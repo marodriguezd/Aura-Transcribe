@@ -1,27 +1,35 @@
 # Original User Request
 
-## Initial Request — 2026-08-12T11:09:17Z
+## 2026-08-12T21:25:08Z
 
-Implement a Whisperflow-style floating bubble dictation overlay with Android Accessibility Service auto-paste integration on branch feature/floating-bubble-dictation.
+This is a single self-contained feature; keep it small and focused.
+
+Implement edge snapping, smooth magnetic docking, and an inactive semi-transparent collapsed/docked state for the floating dictation bubble (`FloatingOverlayService.java`) in `android_transcribe_app`.
 
 Working directory: /root/GitHub/android_transcribe_app
-Integrity mode: development
+Integrity mode: demo
 
 ## Requirements
 
-### R1. Android Accessibility Service & Auto-Paste
-Implement an AccessibilityService (`FloatingDictationAccessibilityService`) to track the currently focused text field across any application and perform direct text insertion (`ACTION_PASTE` / `ACTION_SET_TEXT`).
+### R1. Edge Snapping and Smooth Docking Animation
+- In `FloatingOverlayService.java`, when the user finishes dragging the floating bubble icon (`ACTION_UP` / `ACTION_CANCEL`), calculate the distance to the left and right screen boundaries.
+- Smoothly animate the floating bubble position (`WindowManager.LayoutParams.x`) to snap to the nearest lateral edge (left or right).
+- Ensure orientation changes and screen boundary metrics (via `DisplayMetrics` / `WindowMetrics`) are accurately handled.
 
-### R2. Floating Dictation Overlay (Whisperflow Style)
-Implement a foreground service with WindowManager (`SYSTEM_ALERT_WINDOW`) displaying a draggable floating bubble icon. Tapping the bubble expands a compact overlay box with status ("Escuchando..."), Cancel button, AI Fix toggle, live streaming transcription window, and Insert/Paste action.
+### R2. Inactive Edge Collapsed / Semi-Transparent State
+- After snapping to an edge, transition the bubble to a docked edge state after 2-3 seconds of inactivity.
+- In the docked state, adjust opacity (e.g. alpha ~0.5) and partially peek from the screen margin so it stays unobtrusive.
+- Tapping or touching the docked bubble restores full opacity and opens/toggles the dictation overlay seamlessly.
 
-### R3. JNI & ASR Integration
-Wire native Rust audio capture and engine callbacks (`voice_session` / `onTextTranscribed` / `onPartialText`) into the floating overlay service.
+### R3. Quality & Regression Safeguards
+- Preserve all existing floating overlay features (expanding overlay box, status indicator, AI Fix toggle, streaming text, cancel/paste actions).
+- Guarantee main UI thread WindowManager safety without crashes, WindowManager leak errors, or exceptions during service destruction (`onDestroy`).
 
 ## Acceptance Criteria
 
-### Functionality & Build
-- [ ] `./gradlew testDebugUnitTest` passes cleanly with 0 failures.
-- [ ] `check_translations.py` passes with all translatable strings present across 7 locales.
-- [ ] `FloatingDictationAccessibilityService` registered in `AndroidManifest.xml` with `BIND_ACCESSIBILITY_SERVICE`.
-- [ ] Floating overlay service handles `SYSTEM_ALERT_WINDOW`, dragging, state toggle, and auto-paste into focused node.
+### Edge Docking & Behavior
+- [ ] Releasing the floating bubble smoothly animates it to the nearest edge (left or right).
+- [ ] Inactive bubble dims to semi-transparent and docks at the lateral margin after inactivity.
+- [ ] Interacting with the docked bubble revives full visibility and opens/toggles dictation as expected.
+- [ ] Unit tests pass (`./gradlew testDebugUnitTest`).
+- [ ] Android build compiles cleanly without errors.
