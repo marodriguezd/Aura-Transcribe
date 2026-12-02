@@ -28,7 +28,7 @@ use crate::sanitize::{
     clamp_context_size, clamp_max_tokens, clamp_threads, format_chatml_prompt, sanitize_output,
 };
 
-const MAX_PREFILL_BATCH: usize = 256;
+const MAX_PREFILL_BATCH: usize = 128;
 const SAMPLER_TEMP: f32 = 0.1;
 const SAMPLER_TOP_P: f32 = 0.9;
 const SAMPLER_SEED: u32 = 42;
@@ -41,9 +41,29 @@ struct LoadedModel {
     model_path: String,
     threads: u32,
     context_size: u32,
-    quantize_kv: bool,
+    quantize_kv: Option<bool>,
     model: LlamaModel,
 }
+
+#[cfg(target_os = "android")]
+fn purge_native_allocator() {
+    use std::os::raw::c_int;
+    const M_PURGE: c_int = -101;
+    const M_PURGE_ALL: c_int = -104;
+    extern "C" {
+        fn mallopt(param: c_int, value: c_int) -> c_int;
+    }
+    // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
+    // when an option is unsupported on older Android API levels.
+    unsafe {
+        if mallopt(M_PURGE_ALL, 0) == 0 {
+            let _ = mallopt(M_PURGE, 0);
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn purge_native_allocator() {}
 
 fn get_backend() -> Result<&'static LlamaBackend> {
     let result = BACKEND.get_or_init(|| {
@@ -102,8 +122,13 @@ pub fn is_model_loaded() -> bool {
 /// Unloads the currently loaded model immediately so resident memory is reclaimed.
 pub fn unload() {
     CANCEL_FLAG.store(true, Ordering::SeqCst);
-    let mut guard = lock_state();
-    if guard.take().is_some() {
+    let dropped = {
+        let mut guard = lock_state();
+        guard.take()
+    };
+    if dropped.is_some() {
+        drop(dropped);
+        purge_native_allocator();
         log::info!("aura-llm: unloaded local GGUF model");
     }
 }
@@ -137,7 +162,10 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     }
 
     // Drop any previously loaded model before allocating the new one.
-    *guard = None;
+    if let Some(prev) = guard.take() {
+        drop(prev);
+        purge_native_allocator();
+    }
 
     let backend = get_backend()?;
     let model_params = LlamaModelParams::default()
@@ -147,38 +175,17 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     let model = LlamaModel::load_from_file(backend, path, &model_params)
         .context("failed to load GGUF model")?;
 
-    // Validate context creation up front so invalid context sizes fail fast,
-    // preferring Q8_0 KV cache quantization to minimize RAM on 4 GB devices
-    // with automatic fallback to F16 if a model architecture disallows it.
-    // Drop the validation context immediately so KV memory stays free until
-    // `generate()` runs.
-    let quantize_kv = match model
-        .new_context(backend, build_context_params(threads, context_size, true))
-    {
-        Ok(_validation_ctx) => true,
-        Err(err) => {
-            log::info!(
-                "aura-llm: Q8_0 KV cache unavailable for this model ({err}); falling back to default KV cache"
-            );
-            let _validation_ctx = model
-                .new_context(backend, build_context_params(threads, context_size, false))
-                .context("failed to initialize validation llama context")?;
-            false
-        }
-    };
-
     *guard = Some(LoadedModel {
         model_path: trimmed_path.to_string(),
         threads,
         context_size,
-        quantize_kv,
+        quantize_kv: None,
         model,
     });
     log::info!(
-        "aura-llm: loaded model (threads={}, context_size={}, kv_q8={})",
+        "aura-llm: loaded model (threads={}, context_size={})",
         threads,
-        context_size,
-        quantize_kv
+        context_size
     );
     Ok(())
 }
@@ -217,15 +224,21 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     CANCEL_FLAG.store(false, Ordering::SeqCst);
     let max_tokens = clamp_max_tokens(max_tokens);
 
-    let guard = lock_state();
+    let mut guard = lock_state();
     let loaded = guard
-        .as_ref()
+        .as_mut()
         .ok_or_else(|| anyhow!("no local LLM model loaded"))?;
+    let LoadedModel {
+        ref model,
+        ref mut quantize_kv,
+        threads,
+        context_size,
+        ..
+    } = *loaded;
     let backend = get_backend()?;
 
-    let prompt = render_prompt(&loaded.model, system_prompt, user_prompt);
-    let prompt_tokens = loaded
-        .model
+    let prompt = render_prompt(model, system_prompt, user_prompt);
+    let prompt_tokens = model
         .str_to_token(&prompt, AddBos::Always)
         .context("failed to tokenize prompt")?;
 
@@ -233,7 +246,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         return Err(anyhow!("tokenized prompt is empty"));
     }
 
-    let ctx_limit = loaded.context_size as usize;
+    let ctx_limit = context_size as usize;
     if prompt_tokens.len() + 8 > ctx_limit {
         return Err(anyhow!(
             "prompt token count ({}) exceeds context window ({})",
@@ -242,71 +255,105 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         ));
     }
 
-    let ctx_params = build_context_params(loaded.threads, loaded.context_size, loaded.quantize_kv);
-    let mut ctx = loaded
-        .model
-        .new_context(backend, ctx_params)
-        .context("failed to create llama context")?;
+    // Prefer Q8_0 KV cache quantization to minimize RAM on 4 GB devices,
+    // probing lazily on first generation with automatic fallback to F16.
+    let mut ctx = if let Some(q8) = *quantize_kv {
+        let params = build_context_params(threads, context_size, q8);
+        model
+            .new_context(backend, params)
+            .context("failed to create llama context")?
+    } else {
+        let q8_params = build_context_params(threads, context_size, true);
+        match model.new_context(backend, q8_params) {
+            Ok(ctx) => {
+                *quantize_kv = Some(true);
+                ctx
+            }
+            Err(err) => {
+                log::info!(
+                    "aura-llm: Q8_0 KV cache unavailable ({err}); falling back to default KV cache"
+                );
+                let params = build_context_params(threads, context_size, false);
+                let ctx = model
+                    .new_context(backend, params)
+                    .context("failed to create llama context")?;
+                *quantize_kv = Some(false);
+                ctx
+            }
+        }
+    };
 
     let batch_cap = MAX_PREFILL_BATCH.min(ctx_limit);
     let mut batch = LlamaBatch::new(batch_cap, 1);
 
-    // Prefill prompt in chunks, checking cancellation before every chunk.
-    let mut pos: i32 = 0;
-    for chunk in prompt_tokens.chunks(batch_cap) {
-        if is_cancelled() {
-            return Ok(None);
+    let generation_res: Result<Option<Vec<u8>>> = (|| {
+        // Prefill prompt in chunks, checking cancellation before every chunk.
+        let mut pos: i32 = 0;
+        for chunk in prompt_tokens.chunks(batch_cap) {
+            if is_cancelled() {
+                return Ok(None);
+            }
+            batch.clear();
+            let is_last_chunk = (pos as usize) + chunk.len() == prompt_tokens.len();
+            for (idx, token) in chunk.iter().enumerate() {
+                let need_logits = is_last_chunk && idx + 1 == chunk.len();
+                batch
+                    .add(*token, pos, &[0], need_logits)
+                    .context("failed to add prompt token to batch")?;
+                pos += 1;
+            }
+            ctx.decode(&mut batch)
+                .context("prompt prefill decode failed")?;
         }
-        batch.clear();
-        let is_last_chunk = (pos as usize) + chunk.len() == prompt_tokens.len();
-        for (idx, token) in chunk.iter().enumerate() {
-            let need_logits = is_last_chunk && idx + 1 == chunk.len();
+
+        let mut sampler = LlamaSampler::chain_simple([
+            LlamaSampler::top_p(SAMPLER_TOP_P, 1),
+            LlamaSampler::temp(SAMPLER_TEMP),
+            LlamaSampler::dist(SAMPLER_SEED),
+        ]);
+
+        let remaining_ctx = ctx_limit.saturating_sub(prompt_tokens.len());
+        let token_budget = max_tokens.min(remaining_ctx);
+        let mut output_bytes: Vec<u8> = Vec::with_capacity(token_budget.saturating_mul(4));
+
+        for _ in 0..token_budget {
+            if is_cancelled() {
+                return Ok(None);
+            }
+            let token = sampler.sample(&ctx, batch.n_tokens() - 1);
+            if model.is_eog_token(token) {
+                break;
+            }
+            if let Ok(bytes) = model.token_to_bytes(token, Special::Plaintext) {
+                output_bytes.extend_from_slice(&bytes);
+            }
+
+            if is_cancelled() {
+                return Ok(None);
+            }
+            batch.clear();
             batch
-                .add(*token, pos, &[0], need_logits)
-                .context("failed to add prompt token to batch")?;
+                .add(token, pos, &[0], true)
+                .context("failed to add generated token to batch")?;
             pos += 1;
-        }
-        ctx.decode(&mut batch)
-            .context("prompt prefill decode failed")?;
-    }
-
-    let mut sampler = LlamaSampler::chain_simple([
-        LlamaSampler::top_p(SAMPLER_TOP_P, 1),
-        LlamaSampler::temp(SAMPLER_TEMP),
-        LlamaSampler::dist(SAMPLER_SEED),
-    ]);
-
-    let remaining_ctx = ctx_limit.saturating_sub(prompt_tokens.len());
-    let token_budget = max_tokens.min(remaining_ctx);
-    let mut output_bytes: Vec<u8> = Vec::with_capacity(token_budget.saturating_mul(4));
-
-    for _ in 0..token_budget {
-        if is_cancelled() {
-            return Ok(None);
-        }
-        let token = sampler.sample(&ctx, batch.n_tokens() - 1);
-        if loaded.model.is_eog_token(token) {
-            break;
-        }
-        if let Ok(bytes) = loaded.model.token_to_bytes(token, Special::Plaintext) {
-            output_bytes.extend_from_slice(&bytes);
+            ctx.decode(&mut batch).context("token decode failed")?;
         }
 
         if is_cancelled() {
             return Ok(None);
         }
-        batch.clear();
-        batch
-            .add(token, pos, &[0], true)
-            .context("failed to add generated token to batch")?;
-        pos += 1;
-        ctx.decode(&mut batch).context("token decode failed")?;
-    }
 
-    if is_cancelled() {
+        Ok(Some(output_bytes))
+    })();
+
+    drop(batch);
+    drop(ctx);
+    drop(guard);
+    purge_native_allocator();
+
+    let Some(output_bytes) = generation_res? else {
         return Ok(None);
-    }
-
+    };
     let raw_output = String::from_utf8_lossy(&output_bytes);
     Ok(Some(sanitize_output(&raw_output)))
 }

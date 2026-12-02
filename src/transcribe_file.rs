@@ -13,6 +13,7 @@ struct TranscribeFileState {
     jvm: Arc<jni::JavaVM>,
     target_ref: jni_util::JvmGlobalRef,
     current_cancel: Mutex<Option<Arc<AtomicBool>>>,
+    _busy: engine::AsrBusyGuard,
 }
 
 static STATE: Lazy<Mutex<Option<TranscribeFileState>>> = Lazy::new(|| Mutex::new(None));
@@ -52,6 +53,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         jvm: vm.clone(),
         target_ref: target_ref.clone(),
         current_cancel: Mutex::new(None),
+        _busy: engine::AsrBusyGuard::acquire(),
     };
     if let Some(previous_state) = STATE
         .lock()
@@ -160,7 +162,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         (state.jvm.clone(), state.target_ref.clone())
     };
 
+    let worker_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
+        let _busy = worker_busy;
         let mut env = match jvm.attach_current_thread() {
             Ok(e) => e,
             Err(_) => return,

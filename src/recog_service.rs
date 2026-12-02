@@ -78,6 +78,7 @@ struct Endpoint {
     stream_lock: Mutex<()>,
     jvm: Arc<jni::JavaVM>,
     target: JvmGlobalRef,
+    _busy: engine::AsrBusyGuard,
 }
 
 struct Session {
@@ -238,6 +239,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         stream_lock: Mutex::new(()),
         jvm: jvm.clone(),
         target,
+        _busy: engine::AsrBusyGuard::acquire(),
     });
     let stream_holder: Arc<Mutex<Option<SendStream>>> = Arc::new(Mutex::new(None));
 
@@ -304,6 +306,13 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         "(I)V",
         &[shared.session_id.into()],
     );
+
+    if !engine::is_engine_loaded() {
+        let preload_ref = shared.target.clone();
+        std::thread::spawn(move || {
+            let _ = engine::ensure_loaded_from_thread(&preload_ref);
+        });
+    }
 
     // Endpoint monitor.
     let mon_shared = shared.clone();

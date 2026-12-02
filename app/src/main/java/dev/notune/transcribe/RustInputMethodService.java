@@ -47,11 +47,19 @@ public class RustInputMethodService extends InputMethodService {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.e(TAG, "Failed to load native libraries", t);
             } catch (Throwable ignored) {}
         }
+    }
+
+    private static volatile boolean sWindowVisible = false;
+
+    /** Returns whether the IME window is currently visible on screen. */
+    public static boolean isWindowVisible() {
+        return sWindowVisible;
     }
 
     private TextView statusView;
@@ -484,6 +492,7 @@ public class RustInputMethodService extends InputMethodService {
         super.onWindowShown();
         boolean wasVisible = windowVisible;
         windowVisible = true;
+        sWindowVisible = true;
         SettingsManager sm = new SettingsManager(this);
         AudioDeviceManager.prewarmMicrophone(this, sm.getMicMode());
 
@@ -538,6 +547,7 @@ public class RustInputMethodService extends InputMethodService {
     public void onWindowHidden() {
         super.onWindowHidden();
         windowVisible = false;
+        sWindowVisible = false;
         if (isRecording) {
             if (isStopOnHideEnabled()) {
                 // Opt-in behavior: discard the recording when the keyboard hides.
@@ -698,6 +708,8 @@ public class RustInputMethodService extends InputMethodService {
     @Override
     public void onDestroy() {
         currentSessionId++;
+        windowVisible = false;
+        sWindowVisible = false;
         sessionDictationContext = DictationContext.EMPTY;
         cancelEditObservation();
         learningExecutor.shutdown();
@@ -829,7 +841,7 @@ public class RustInputMethodService extends InputMethodService {
         // Disable recording while transcription is running, but leave the
         // dedicated cancel action enabled so the user can discard the result.
         if (recordContainer != null) {
-            boolean disable = isTranscribing || isWaiting || isError;
+            boolean disable = !isRecording && (isTranscribing || isWaiting || isError);
             recordContainer.setEnabled(!disable);
             recordContainer.setAlpha(disable ? 0.5f : 1.0f);
         }

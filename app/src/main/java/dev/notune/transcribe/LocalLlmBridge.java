@@ -20,7 +20,7 @@ public final class LocalLlmBridge {
     static final int MIN_THREADS = 1;
     static final int MAX_THREADS = 8;
 
-    static final int DEFAULT_CONTEXT_SIZE = 2048;
+    static final int DEFAULT_CONTEXT_SIZE = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
     static final int MIN_CONTEXT_SIZE = 512;
     static final int MAX_CONTEXT_SIZE = 4096;
 
@@ -194,7 +194,7 @@ public final class LocalLlmBridge {
         return Math.max(MIN_THREADS, Math.min(MAX_THREADS, threads));
     }
 
-    /** Clamps requested context window to {@code 512..=4096}, defaulting to {@code 2048} when {@code <= 0}. */
+    /** Clamps requested context window to {@code 512..=4096}, defaulting to {@code 1024} when {@code <= 0}. */
     public static int clampContextSize(int contextSize) {
         if (contextSize <= 0) {
             return DEFAULT_CONTEXT_SIZE;

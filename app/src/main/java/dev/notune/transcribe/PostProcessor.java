@@ -164,7 +164,16 @@ public class PostProcessor {
         }
 
         void scheduleUnload(LocalLlmRunner runner, long delayMs) {
-            if (runner == null || delayMs <= 0L) {
+            if (runner == null) {
+                return;
+            }
+            if (delayMs <= 0L) {
+                cancelPending();
+                try {
+                    runner.unloadIfLoaded();
+                } catch (Exception ignored) {
+                    // Never crash worker thread during immediate post-inference unload.
+                }
                 return;
             }
             synchronized (lock) {
@@ -471,6 +480,11 @@ public class PostProcessor {
     /** Test-only seam: restores lazy production-client creation. */
     static void resetSharedClientForTests() {
         sharedClient = null;
+    }
+
+    /** Returns {@code true} while at least one local LLM request is in flight. */
+    static boolean hasInFlightLocalRequests() {
+        return !LOCAL_REQUESTS.isEmpty();
     }
 
     /**
@@ -936,7 +950,7 @@ public class PostProcessor {
                 }
                 LOCAL_REQUESTS.remove(handle);
                 if (scheduleUnload) {
-                    long unloadDelay = idleUnloadDelayOverrideMs > 0L
+                    long unloadDelay = idleUnloadDelayOverrideMs >= 0L
                             ? idleUnloadDelayOverrideMs
                             : DeviceMemoryPolicy.idleUnloadDelayMs(ramTier);
                     idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay);

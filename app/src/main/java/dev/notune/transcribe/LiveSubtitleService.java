@@ -46,6 +46,7 @@ public class LiveSubtitleService extends Service {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.e(TAG, "Failed to load native libraries", t);
