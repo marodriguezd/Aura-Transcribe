@@ -746,10 +746,7 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.session_cancelled.store(true, Ordering::SeqCst);
     state.stream = None;
     state.busy_guard = None;
-    *state
-        .audio_buffer
-        .lock()
-        .unwrap_or_else(|p| p.into_inner()) = Vec::new();
+    *state.audio_buffer.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
     // Abort the streaming pump (if any); it delivers nothing on cancel.
     if let Some(tx) = state
         .stream_cmd_tx
