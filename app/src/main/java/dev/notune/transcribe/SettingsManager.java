@@ -194,6 +194,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             }),
             message -> Log.e(TAG, message));
 
+    private static volatile Boolean sCachedMarkerEnabled = null;
+    private static volatile String sCachedProviderId = null;
+
     private final Context appContext;
 
     public SettingsManager(Context context) {
@@ -217,12 +220,16 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      * the ordered read, queued behind that import, and finds the credential.
      */
     public boolean isPostProcessSwitchedOn() {
-        return MarkerFileHelper.exists(appContext, PP_ENABLED_FILE)
+        return isPostProcessMarkerSet()
                 && isProviderAvailable(getProviderId());
     }
 
     public boolean isPostProcessMarkerSet() {
-        return MarkerFileHelper.exists(appContext, PP_ENABLED_FILE);
+        Boolean cached = sCachedMarkerEnabled;
+        if (cached != null) return cached;
+        boolean exists = MarkerFileHelper.exists(appContext, PP_ENABLED_FILE);
+        sCachedMarkerEnabled = exists;
+        return exists;
     }
 
     /**
@@ -282,15 +289,30 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      * cannot run in this build is never persisted as enabled.
      */
     public void setPostProcessEnabled(boolean enabled) {
-        if (enabled && !isProviderAvailable(getProviderId())) {
-            MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, false);
-            unloadLocalLlmAsync();
-            return;
-        }
-        MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, enabled);
-        if (!enabled) {
+        boolean effective = enabled && isProviderAvailable(getProviderId());
+        sCachedMarkerEnabled = effective;
+        MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+        if (!effective) {
             unloadLocalLlmAsync();
         }
+    }
+
+    /**
+     * Non-blocking counterpart of {@link #setPostProcessEnabled(boolean)} for UI
+     * toggle listeners: updates the in-memory switch cache immediately and
+     * persists the marker (plus optional local LLM unload) on the background
+     * credential lane so the Android main thread performs zero disk writes.
+     */
+    public void setPostProcessEnabledAsync(boolean enabled) {
+        final boolean effective = enabled && isProviderAvailable(getProviderId());
+        sCachedMarkerEnabled = effective;
+        CREDENTIAL_OPS.submit(() -> {
+            MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+            if (!effective) {
+                LocalLlmBridge.unloadIfLoaded();
+            }
+            return true;
+        }, null, null);
     }
 
     // Ordered credential reads (credential lane)
@@ -406,13 +428,19 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getProviderId() {
+        String cached = sCachedProviderId;
+        if (cached != null) return cached;
         String value = readMarker(PP_PROVIDER_FILE);
-        return (value == null || value.isEmpty()) ? "custom" : value;
+        String resolved = (value == null || value.isEmpty()) ? "custom" : value;
+        sCachedProviderId = resolved;
+        return resolved;
     }
 
     public void setProviderId(String id) {
+        String resolved = (id == null || id.isEmpty()) ? "custom" : id;
+        sCachedProviderId = resolved;
         writeMarker(PP_PROVIDER_FILE, id);
-        if (!PROVIDER_LOCAL_LLM.equals(id)) {
+        if (!PROVIDER_LOCAL_LLM.equals(resolved)) {
             // Reclaim resident local LLM RAM immediately when switching to cloud mode.
             unloadLocalLlmAsync();
         }
@@ -828,15 +856,30 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static boolean runStartupMigration(Context app) {
         File filesDir = app.getFilesDir();
         File sentinel = new File(filesDir, MIGRATION_SENTINEL);
+        boolean ok;
         if (sentinel.exists()) {
             // The ordinary settings migration may already be complete while a
             // previous process could not open Android Keystore. Retry the API
             // key migration independently, keeping its own process lock and
             // still going through the credential lane so it can never interleave
             // with a save or a deletion.
-            return runLegacyApiKeyMigrationRetry(app, filesDir);
+            ok = runLegacyApiKeyMigrationRetry(app, filesDir);
+        } else {
+            ok = runFullMigration(app, filesDir);
         }
-        return runFullMigration(app, filesDir);
+        refreshSwitchCache(filesDir);
+        return ok;
+    }
+
+    private static void refreshSwitchCache(File filesDir) {
+        if (filesDir == null) return;
+        if (sCachedMarkerEnabled == null) {
+            sCachedMarkerEnabled = new File(filesDir, PP_ENABLED_FILE).exists();
+        }
+        if (sCachedProviderId == null) {
+            String value = MarkerFileHelper.readStringFromFile(filesDir, PP_PROVIDER_FILE, null);
+            sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
+        }
     }
 
     /**

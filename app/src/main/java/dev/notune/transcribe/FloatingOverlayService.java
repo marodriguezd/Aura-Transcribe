@@ -162,7 +162,7 @@ public class FloatingOverlayService extends Service {
     private String mLastRawTranscript = null;
     private DictationContext mSessionDictationContext = DictationContext.EMPTY;
     private String mTranscribedResult = null;
-    private boolean mIsDestroyed = false;
+    private volatile boolean mIsDestroyed = false;
 
     @Override
     public void onCreate() {
@@ -525,7 +525,7 @@ public class FloatingOverlayService extends Service {
                 if (mSuppressPpToggle) return;
                 final SettingsManager sm = new SettingsManager(FloatingOverlayService.this);
                 if (!isChecked) {
-                    sm.setPostProcessEnabled(false);
+                    sm.setPostProcessEnabledAsync(false);
                     if (!mIsRecording && mStatusText != null
                             && getString(R.string.ime_refining).equals(mStatusText.getText().toString())) {
                         mCurrentSessionId++;
@@ -548,7 +548,7 @@ public class FloatingOverlayService extends Service {
                         } finally {
                             mSuppressPpToggle = false;
                         }
-                        sm.setPostProcessEnabled(false);
+                        sm.setPostProcessEnabledAsync(false);
                         int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
                                 sm.getProviderId())
                                 ? R.string.pp_local_model_required
@@ -557,7 +557,7 @@ public class FloatingOverlayService extends Service {
                                 guidanceRes, Toast.LENGTH_LONG).show();
                         return;
                     }
-                    sm.setPostProcessEnabled(true);
+                    sm.setPostProcessEnabledAsync(true);
                 });
             });
             syncPostProcessToggle();

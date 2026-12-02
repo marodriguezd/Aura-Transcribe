@@ -164,6 +164,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private String selectedPromptId;
 
     /**
+     * Stored bodies loaded off the main thread, keyed by profile id, so
+     * switching prompts or stashing drafts never performs disk I/O on the UI thread.
+     */
+    private final Map<String, String> storedPromptBodies = new HashMap<>();
+
+    /**
      * Unsaved bodies keyed by profile id. Switching prompts stores the editor
      * text here and restores it when you come back, so browsing the list never
      * discards edits; the Save button is what writes them.
@@ -251,13 +257,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         dropdownProvider.setAdapter(new ArrayAdapter<>(
                 this, android.R.layout.simple_list_item_1, labels));
 
-        String storedProviderId = settings.getProviderId();
-        SettingsManager.Provider current = SettingsManager.isProviderAvailable(storedProviderId)
-                ? SettingsManager.providerById(storedProviderId)
-                : SettingsManager.PROVIDERS[0];
-        selectedProviderId = current.id;
-        dropdownProvider.setText(current.label, false);
-
         dropdownProvider.setOnItemClickListener((parent, view, position, id) -> {
             SettingsManager.Provider p = SettingsManager.PROVIDERS[position];
             selectedProviderId = p.id;
@@ -274,8 +273,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnPromptNew.setOnClickListener(v -> createPromptProfile());
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());
-        switchVoiceEdit.setChecked(settings.isVoiceEditEnabled());
-        rebuildPromptDropdown(settings.getActivePromptProfileId());
 
         // The switch starts off and disabled: the real state (marker AND a usable
         // credential, read on the credential lane) is applied by
@@ -301,12 +298,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 layoutApiKey.setError(null);
             }
         });
-        editApiUrl.setText(settings.getApiUrl());
-        editModel.setText(settings.getModelName());
-        // The saved key is loaded asynchronously by loadApiKeyAndState() below:
-        // reading it here would decrypt with AndroidKeyStore on the UI thread.
-
-        updateProviderUi(current, false);
 
         btnRefreshModels.setOnClickListener(v -> fetchModels());
 
@@ -316,8 +307,57 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnTestConnection = findViewById(R.id.btn_test_connection);
         btnTestConnection.setOnClickListener(v -> testConnection(btnTestConnection));
 
-        // Everything that depends on the credential waits for the ordered read.
-        loadApiKeyAndState();
+        // Load marker files and prompt profiles off the main thread first,
+        // then perform the ordered credential read.
+        switchVoiceEdit.setEnabled(false);
+        dropdownProvider.setEnabled(false);
+        dropdownPromptProfile.setEnabled(false);
+        btnPromptNew.setEnabled(false);
+        btnPromptDelete.setEnabled(false);
+        btnAppProfileRules.setEnabled(false);
+        setActionsEnabled(false);
+        loadInitialSettingsAsync();
+    }
+
+    /** Loads all non-secret settings markers and prompt profiles off the main thread. */
+    private void loadInitialSettingsAsync() {
+        localModelExecutor.execute(() -> {
+            final String storedProviderId = settings.getProviderId();
+            final String apiUrl = settings.getApiUrl();
+            final String modelName = settings.getModelName();
+            final boolean voiceEdit = settings.isVoiceEditEnabled();
+            final String activeProfileId = settings.getActivePromptProfileId();
+            final List<String> profileIds = settings.getPromptProfileIds();
+            final Map<String, String> bodies = readPromptBodies(profileIds);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                SettingsManager.Provider current = SettingsManager.isProviderAvailable(storedProviderId)
+                        ? SettingsManager.providerById(storedProviderId)
+                        : SettingsManager.PROVIDERS[0];
+                selectedProviderId = current.id;
+                dropdownProvider.setText(current.label, false);
+                dropdownProvider.setEnabled(true);
+                switchVoiceEdit.setChecked(voiceEdit);
+                switchVoiceEdit.setEnabled(true);
+                editApiUrl.setText(apiUrl);
+                editModel.setText(modelName);
+                applyLoadedPrompts(profileIds, bodies, activeProfileId);
+                dropdownPromptProfile.setEnabled(true);
+                btnPromptNew.setEnabled(true);
+                btnPromptDelete.setEnabled(true);
+                btnAppProfileRules.setEnabled(true);
+                updateProviderUi(current, false);
+                loadApiKeyAndState();
+            });
+        });
+    }
+
+    private Map<String, String> readPromptBodies(List<String> profileIds) {
+        Map<String, String> bodies = new HashMap<>();
+        for (String id : profileIds) {
+            bodies.put(id, settings.getPromptBody(id));
+        }
+        return bodies;
     }
 
     /**
@@ -391,12 +431,23 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * Refills the prompt dropdown from the stored profiles and shows
-     * {@code selectId} (the default when it no longer exists).
+     * Refills the prompt dropdown from an already-loaded profile snapshot and
+     * shows {@code selectId} (the default when it no longer exists).
      */
-    private void rebuildPromptDropdown(String selectId) {
+    private void applyLoadedPrompts(List<String> profileIds,
+                                    Map<String, String> bodies,
+                                    String selectId) {
+        storedPromptBodies.clear();
+        if (bodies != null) {
+            storedPromptBodies.putAll(bodies);
+        }
         promptProfileIds.clear();
-        promptProfileIds.addAll(settings.getPromptProfileIds());
+        if (profileIds != null) {
+            promptProfileIds.addAll(profileIds);
+        }
+        if (promptProfileIds.isEmpty()) {
+            promptProfileIds.add(SettingsManager.PROMPT_DEFAULT_ID);
+        }
 
         String[] labels = new String[promptProfileIds.size()];
         for (int i = 0; i < labels.length; i++) {
@@ -422,10 +473,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         updatePromptActions();
     }
 
-    /** The body to show for {@code id}: the unsaved draft first, then the store. */
+    /** The body to show for {@code id}: the unsaved draft first, then the cached store value. */
     private String promptBodyFor(String id) {
         String draft = draftPromptBodies.get(id);
-        return draft != null ? draft : settings.getPromptBody(id);
+        if (draft != null) return draft;
+        String stored = storedPromptBodies.get(id);
+        return stored != null ? stored : settings.getDefaultPrompt();
     }
 
     /**
@@ -439,7 +492,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private void stashPromptDraft() {
         if (selectedPromptId == null) return;
         String body = editPrompt.getText().toString();
-        if (body.equals(settings.getPromptBody(selectedPromptId))) {
+        String stored = storedPromptBodies.get(selectedPromptId);
+        String baseline = stored != null ? stored : settings.getDefaultPrompt();
+        if (body.equals(baseline)) {
             draftPromptBodies.remove(selectedPromptId);
         } else if (body.trim().isEmpty()
                 && !SettingsManager.PROMPT_DEFAULT_ID.equals(selectedPromptId)) {
@@ -490,17 +545,34 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     // bodies), so it starts from the shipped prompt instead.
                     String body = editPrompt.getText().toString();
                     if (body.trim().isEmpty()) body = settings.getDefaultPrompt();
-                    String created = settings.createPromptProfile(name, body);
-                    if (created == null) {
-                        Toast.makeText(this, R.string.pp_prompt_create_failed,
-                                Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    draftPromptBodies.remove(created);
-                    settings.setActivePromptProfileId(created);
-                    rebuildPromptDropdown(created);
-                    Toast.makeText(this, R.string.pp_prompt_created,
-                            Toast.LENGTH_SHORT).show();
+                    final String finalBody = body;
+                    btnPromptNew.setEnabled(false);
+                    localModelExecutor.execute(() -> {
+                        final String created = settings.createPromptProfile(name, finalBody);
+                        final List<String> refreshedIds;
+                        final Map<String, String> refreshedBodies;
+                        if (created != null) {
+                            settings.setActivePromptProfileId(created);
+                            refreshedIds = settings.getPromptProfileIds();
+                            refreshedBodies = readPromptBodies(refreshedIds);
+                        } else {
+                            refreshedIds = null;
+                            refreshedBodies = null;
+                        }
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            btnPromptNew.setEnabled(true);
+                            if (created == null) {
+                                Toast.makeText(this, R.string.pp_prompt_create_failed,
+                                        Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            draftPromptBodies.remove(created);
+                            applyLoadedPrompts(refreshedIds, refreshedBodies, created);
+                            Toast.makeText(this, R.string.pp_prompt_created,
+                                    Toast.LENGTH_SHORT).show();
+                        });
+                    });
                 })
                 .show();
     }
@@ -517,12 +589,21 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         if (isFinishing() || isDestroyed()) return;
                         // Empty body = drop the override (and the legacy marker),
                         // so the shipped prompt applies again.
-                        settings.savePromptBody(id, "");
-                        draftPromptBodies.remove(id);
-                        settings.setActivePromptProfileId(id);
-                        rebuildPromptDropdown(id);
-                        Toast.makeText(this, R.string.pp_prompt_reset_done,
-                                Toast.LENGTH_SHORT).show();
+                        btnPromptDelete.setEnabled(false);
+                        localModelExecutor.execute(() -> {
+                            settings.savePromptBody(id, "");
+                            settings.setActivePromptProfileId(id);
+                            final List<String> refreshedIds = settings.getPromptProfileIds();
+                            final Map<String, String> refreshedBodies = readPromptBodies(refreshedIds);
+                            mainHandler.post(() -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                btnPromptDelete.setEnabled(true);
+                                draftPromptBodies.remove(id);
+                                applyLoadedPrompts(refreshedIds, refreshedBodies, id);
+                                Toast.makeText(this, R.string.pp_prompt_reset_done,
+                                        Toast.LENGTH_SHORT).show();
+                            });
+                        });
                     })
                     .show();
             return;
@@ -534,50 +615,73 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.pp_prompt_delete, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (!settings.deletePromptProfile(id)) {
-                        Toast.makeText(this, R.string.pp_prompt_delete_failed,
-                                Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    draftPromptBodies.remove(id);
-                    rebuildPromptDropdown(SettingsManager.PROMPT_DEFAULT_ID);
-                    settings.setActivePromptProfileId(selectedPromptId);
-                    Toast.makeText(this, R.string.pp_prompt_deleted,
-                            Toast.LENGTH_SHORT).show();
+                    btnPromptDelete.setEnabled(false);
+                    localModelExecutor.execute(() -> {
+                        final boolean deleted = settings.deletePromptProfile(id);
+                        final List<String> refreshedIds;
+                        final Map<String, String> refreshedBodies;
+                        if (deleted) {
+                            settings.setActivePromptProfileId(SettingsManager.PROMPT_DEFAULT_ID);
+                            refreshedIds = settings.getPromptProfileIds();
+                            refreshedBodies = readPromptBodies(refreshedIds);
+                        } else {
+                            refreshedIds = null;
+                            refreshedBodies = null;
+                        }
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            btnPromptDelete.setEnabled(true);
+                            if (!deleted) {
+                                Toast.makeText(this, R.string.pp_prompt_delete_failed,
+                                        Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            draftPromptBodies.remove(id);
+                            applyLoadedPrompts(refreshedIds, refreshedBodies,
+                                    SettingsManager.PROMPT_DEFAULT_ID);
+                            Toast.makeText(this, R.string.pp_prompt_deleted,
+                                    Toast.LENGTH_SHORT).show();
+                        });
+                    });
                 })
                 .show();
     }
 
     /** Shows existing per-app prompt rules with tap-to-remove and an Add action. */
     private void showAppRulesDialog() {
-        Map<String, String> rules = settings.getAppProfileRules().loadAll();
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.pp_app_rules_title)
-                .setPositiveButton(R.string.pp_app_rules_add, (dialog, which) -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    showAddAppRuleDialog();
-                })
-                .setNegativeButton(android.R.string.ok, null);
-
-        if (rules.isEmpty()) {
-            builder.setMessage(R.string.pp_app_rules_empty);
-        } else {
-            final String[] packages = new String[rules.size()];
-            final CharSequence[] items = new CharSequence[rules.size()];
-            int i = 0;
-            for (Map.Entry<String, String> entry : rules.entrySet()) {
-                packages[i] = entry.getKey();
-                items[i] = entry.getKey() + " \u2192 " + promptLabel(entry.getValue());
-                i++;
-            }
-            builder.setItems(items, (dialog, which) -> {
+        localModelExecutor.execute(() -> {
+            final Map<String, String> rules = settings.getAppProfileRules().loadAll();
+            mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (which >= 0 && which < packages.length) {
-                    confirmDeleteAppRule(packages[which]);
+                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.pp_app_rules_title)
+                        .setPositiveButton(R.string.pp_app_rules_add, (dialog, which) -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            showAddAppRuleDialog();
+                        })
+                        .setNegativeButton(android.R.string.ok, null);
+
+                if (rules.isEmpty()) {
+                    builder.setMessage(R.string.pp_app_rules_empty);
+                } else {
+                    final String[] packages = new String[rules.size()];
+                    final CharSequence[] items = new CharSequence[rules.size()];
+                    int i = 0;
+                    for (Map.Entry<String, String> entry : rules.entrySet()) {
+                        packages[i] = entry.getKey();
+                        items[i] = entry.getKey() + " \u2192 " + promptLabel(entry.getValue());
+                        i++;
+                    }
+                    builder.setItems(items, (dialog, which) -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (which >= 0 && which < packages.length) {
+                            confirmDeleteAppRule(packages[which]);
+                        }
+                    });
                 }
+                builder.show();
             });
-        }
-        builder.show();
+        });
     }
 
     private void confirmDeleteAppRule(final String appPackage) {
@@ -587,16 +691,25 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.pp_prompt_delete, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
-                    settings.getAppProfileRules().removeRule(appPackage);
-                    Toast.makeText(this, R.string.pp_app_rule_deleted, Toast.LENGTH_SHORT).show();
-                    showAppRulesDialog();
+                    localModelExecutor.execute(() -> {
+                        settings.getAppProfileRules().removeRule(appPackage);
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            Toast.makeText(this, R.string.pp_app_rule_deleted,
+                                    Toast.LENGTH_SHORT).show();
+                            showAppRulesDialog();
+                        });
+                    });
                 })
                 .show();
     }
 
     /** Dialog to add or update a {@code packageName -> profileId} mapping. */
     private void showAddAppRuleDialog() {
-        final List<String> availableIds = settings.getPromptProfileIds();
+        final List<String> availableIds = new ArrayList<>(promptProfileIds);
+        if (availableIds.isEmpty()) {
+            availableIds.add(SettingsManager.PROMPT_DEFAULT_ID);
+        }
         String[] profileLabels = new String[availableIds.size()];
         for (int i = 0; i < availableIds.size(); i++) {
             profileLabels[i] = promptLabel(availableIds.get(i));
@@ -638,19 +751,25 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.pp_save, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
-                    String pkg = pkgInput.getText().toString().trim();
+                    final String pkg = pkgInput.getText().toString().trim();
                     if (!AppProfileRules.isValidPackageName(pkg)) {
                         Toast.makeText(this, R.string.pp_app_rule_invalid_package,
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
                     int pos = profileSpinner.getSelectedItemPosition();
-                    String targetId = (pos >= 0 && pos < availableIds.size())
+                    final String targetId = (pos >= 0 && pos < availableIds.size())
                             ? availableIds.get(pos)
                             : SettingsManager.PROMPT_DEFAULT_ID;
-                    settings.getAppProfileRules().putRule(pkg, targetId);
-                    Toast.makeText(this, R.string.pp_app_rule_saved, Toast.LENGTH_SHORT).show();
-                    showAppRulesDialog();
+                    localModelExecutor.execute(() -> {
+                        settings.getAppProfileRules().putRule(pkg, targetId);
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            Toast.makeText(this, R.string.pp_app_rule_saved,
+                                    Toast.LENGTH_SHORT).show();
+                            showAppRulesDialog();
+                        });
+                    });
                 })
                 .show();
     }
@@ -856,18 +975,27 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     }
 
     private void importLocalModelUri(final Uri uri) {
-        final String displayName = querySafDisplayName(uri);
-        final long declaredSize = querySafFileSize(uri);
-        if (!LocalLlmModelStore.isValidFileName(displayName)) {
-            Toast.makeText(this,
-                    getString(R.string.pp_local_model_import_failed, "invalid .gguf filename"),
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        Toast.makeText(this, R.string.pp_local_model_importing, Toast.LENGTH_SHORT).show();
         btnManageLocalModels.setEnabled(false);
 
         localModelExecutor.execute(() -> {
+            final String displayName = querySafDisplayName(uri);
+            final long declaredSize = querySafFileSize(uri);
+            if (!LocalLlmModelStore.isValidFileName(displayName)) {
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    btnManageLocalModels.setEnabled(true);
+                    Toast.makeText(this,
+                            getString(R.string.pp_local_model_import_failed,
+                                    "invalid .gguf filename"),
+                            Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(this, R.string.pp_local_model_importing, Toast.LENGTH_SHORT).show();
+            });
+
             ModelImportHelper.ImportResult result;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 LocalLlmModelStore store = settings.getLocalLlmModelStore();
@@ -1050,15 +1178,17 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         // The cheap marker state (no credential I/O): it is what every surface
         // consults, and the only thing this needs to know is whether AI fix was on
         // before this save, so turning it off can cancel in-flight calls.
-        boolean wasEnabled = settings.isPostProcessMarkerSet();
-        boolean isLocalLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(selectedProviderId);
+        final boolean wasEnabled = settings.isPostProcessMarkerSet();
+        final String providerToSave = selectedProviderId != null
+                ? selectedProviderId : SettingsManager.PROVIDERS[0].id;
+        final boolean isLocalLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(providerToSave);
         // Never persist "AI fix is on" for a provider that cannot run. This is
         // the last line of defence: the switch is disabled in the UI, but the
         // marker file is what every surface actually consults, so the decision
         // lives in SettingsManager rather than in this screen's view state.
         boolean nowEnabled = SettingsManager.resolveEnabledOnSave(
-                selectedProviderId, switchEnabled.isChecked());
-        String apiKey = editApiKey.getText().toString().trim();
+                providerToSave, switchEnabled.isChecked());
+        final String apiKey = editApiKey.getText().toString().trim();
 
         if (!isLocalLlm && nowEnabled && apiKey.isEmpty()) {
             nowEnabled = false;
@@ -1069,44 +1199,56 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         // The outcome callback runs later, so the validated decision is captured
         // now; only the credential/local-model result can still change it.
         final boolean requestedEnabled = nowEnabled;
-
-        settings.setProviderId(selectedProviderId);
-        settings.setApiUrl(editApiUrl.getText().toString().trim());
-        settings.setModelName(editModel.getText().toString().trim());
-        settings.setVoiceEditEnabled(switchVoiceEdit.isChecked());
+        final String apiUrlToSave = editApiUrl.getText().toString().trim();
+        final String modelToSave = editModel.getText().toString().trim();
+        final boolean voiceEditToSave = switchVoiceEdit.isChecked();
 
         // Prompt profiles: record what the editor holds for the visible profile,
-        // then persist every edited body plus the selection. Writing all drafts
-        // (not just the visible one) means browsing the list before pressing Save
-        // never loses an edit that was made on another prompt.
+        // then snapshot every edited body plus the selection for off-main persistence.
         stashPromptDraft();
-        boolean promptsSaved = true;
-        for (Map.Entry<String, String> entry : new ArrayList<>(draftPromptBodies.entrySet())) {
-            if (settings.savePromptBody(entry.getKey(), entry.getValue())) {
-                draftPromptBodies.remove(entry.getKey());
-            } else {
-                promptsSaved = false;
-            }
-        }
-        settings.setActivePromptProfileId(selectedPromptId);
-        if (!promptsSaved) {
-            // The profile is still on screen and its text is still in the editor:
-            // report the failure instead of closing as if everything was written.
-            Toast.makeText(this, R.string.pp_prompt_save_failed, Toast.LENGTH_LONG).show();
-        }
+        final Map<String, String> draftsSnapshot = new HashMap<>(draftPromptBodies);
+        final String promptIdToSave = selectedPromptId;
 
-        if (isLocalLlm) {
-            // Full-Local mode never touches SecureCredentialStore so any saved
-            // encrypted Groq/OpenAI key stays intact for instant Hybrid switching.
-            setSaving(true);
-            localModelExecutor.execute(() -> {
-                boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
-                boolean nativeOk = LocalLlmBridge.isNativeAvailable();
+        setSaving(true);
+        localModelExecutor.execute(() -> {
+            settings.setProviderId(providerToSave);
+            settings.setApiUrl(apiUrlToSave);
+            settings.setModelName(modelToSave);
+            settings.setVoiceEditEnabled(voiceEditToSave);
+
+            boolean promptsSaved = true;
+            final List<String> savedDraftKeys = new ArrayList<>();
+            final Map<String, String> updatedBodies = new HashMap<>();
+            for (Map.Entry<String, String> entry : draftsSnapshot.entrySet()) {
+                if (settings.savePromptBody(entry.getKey(), entry.getValue())) {
+                    savedDraftKeys.add(entry.getKey());
+                    updatedBodies.put(entry.getKey(), settings.getPromptBody(entry.getKey()));
+                } else {
+                    promptsSaved = false;
+                }
+            }
+            settings.setActivePromptProfileId(promptIdToSave);
+            final boolean allPromptsSaved = promptsSaved;
+
+            if (isLocalLlm) {
+                // Full-Local mode never touches SecureCredentialStore so any saved
+                // encrypted Groq/OpenAI key stays intact for instant Hybrid switching.
+                final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
+                final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
+                final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
+                settings.setPostProcessEnabled(effectiveEnabled);
                 mainHandler.post(() -> {
                     setSaving(false);
                     if (isFinishing() || isDestroyed()) return;
+                    for (String key : savedDraftKeys) {
+                        draftPromptBodies.remove(key);
+                    }
+                    storedPromptBodies.putAll(updatedBodies);
+                    if (!allPromptsSaved) {
+                        Toast.makeText(this, R.string.pp_prompt_save_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
                     hasValidLocalModel = validModel;
-                    boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
                     if (requestedEnabled && !effectiveEnabled) {
                         suppressEnableChecks = true;
                         try {
@@ -1119,7 +1261,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                                         : R.string.pp_local_engine_unavailable,
                                 Toast.LENGTH_LONG).show();
                     }
-                    settings.setPostProcessEnabled(effectiveEnabled);
                     if (wasEnabled && !effectiveEnabled) {
                         PostProcessor.cancelAll();
                         Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
@@ -1128,44 +1269,55 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     }
                     if (afterPersist != null) afterPersist.onPersisted(true);
                 });
+                return;
+            }
+
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                for (String key : savedDraftKeys) {
+                    draftPromptBodies.remove(key);
+                }
+                storedPromptBodies.putAll(updatedBodies);
+                if (!allPromptsSaved) {
+                    Toast.makeText(this, R.string.pp_prompt_save_failed, Toast.LENGTH_LONG).show();
+                }
+
+                settings.setApiKey(apiKey, mainHandler::post, saved -> {
+                    setSaving(false);
+                    if (isFinishing() || isDestroyed()) return;
+
+                    // A failed write stored nothing (there is no plaintext fallback), so
+                    // the feature must not claim to be enabled with a key that will not
+                    // exist at request time. A previously stored credential, if any, is
+                    // left untouched.
+                    boolean effectiveEnabled = requestedEnabled && saved;
+                    settings.setPostProcessEnabledAsync(effectiveEnabled);
+                    if (saved) {
+                        apiKeyUnreadable = false;
+                    }
+
+                    layoutApiKey.setError(apiKey.isEmpty() && effectiveEnabled
+                            ? getString(R.string.pp_api_key_required) : null);
+                    if (!saved) {
+                        switchEnabled.setChecked(false);
+                        layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
+                        Toast.makeText(this, R.string.pp_api_key_save_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
+
+                    // If post-processing is no longer on, cancel any in-flight LLM calls
+                    // in this process and broadcast to the IME component so it cancels its
+                    // own calls immediately instead of waiting for them to time out.
+                    if (wasEnabled && !effectiveEnabled) {
+                        PostProcessor.cancelAll();
+                        Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
+                        cancelIntent.setPackage(getPackageName());
+                        sendBroadcast(cancelIntent);
+                    }
+
+                    if (afterPersist != null) afterPersist.onPersisted(saved);
+                });
             });
-            return;
-        }
-
-        setSaving(true);
-        settings.setApiKey(apiKey, mainHandler::post, saved -> {
-            setSaving(false);
-            if (isFinishing() || isDestroyed()) return;
-
-            // A failed write stored nothing (there is no plaintext fallback), so
-            // the feature must not claim to be enabled with a key that will not
-            // exist at request time. A previously stored credential, if any, is
-            // left untouched.
-            boolean effectiveEnabled = requestedEnabled && saved;
-            settings.setPostProcessEnabled(effectiveEnabled);
-            if (saved) {
-                apiKeyUnreadable = false;
-            }
-
-            layoutApiKey.setError(apiKey.isEmpty() && effectiveEnabled
-                    ? getString(R.string.pp_api_key_required) : null);
-            if (!saved) {
-                switchEnabled.setChecked(false);
-                layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
-                Toast.makeText(this, R.string.pp_api_key_save_failed, Toast.LENGTH_LONG).show();
-            }
-
-            // If post-processing is no longer on, cancel any in-flight LLM calls
-            // in this process and broadcast to the IME component so it cancels its
-            // own calls immediately instead of waiting for them to time out.
-            if (wasEnabled && !effectiveEnabled) {
-                PostProcessor.cancelAll();
-                Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
-                cancelIntent.setPackage(getPackageName());
-                sendBroadcast(cancelIntent);
-            }
-
-            if (afterPersist != null) afterPersist.onPersisted(saved);
         });
     }
 

@@ -15,6 +15,7 @@ fn main() {
             .expect("failed to write empty libpthread.a");
         println!("cargo:rustc-link-search=native={}", out.display());
         println!("cargo:rustc-link-lib=dylib=c++_shared");
+        println!("cargo:rustc-link-lib=dylib=log");
 
         // Enforce 16 KB ELF page-size alignment (Android 15+ / 17).
         println!("cargo:rustc-cdylib-link-arg=-Wl,-z,max-page-size=16384");

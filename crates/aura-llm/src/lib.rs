@@ -13,6 +13,69 @@ use jni::objects::{JClass, JObject, JString};
 use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
+#[cfg(target_os = "android")]
+mod android_log {
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int};
+
+    use log::{Level, LevelFilter, Log, Metadata, Record};
+    use once_cell::sync::OnceCell;
+
+    const ANDROID_LOG_INFO: c_int = 4;
+    const ANDROID_LOG_WARN: c_int = 5;
+    const ANDROID_LOG_ERROR: c_int = 6;
+    const TAG: &[u8] = b"aura_llm\0";
+
+    extern "C" {
+        fn __android_log_write(prio: c_int, tag: *const c_char, text: *const c_char) -> c_int;
+    }
+
+    struct AuraLlmLogger;
+
+    impl Log for AuraLlmLogger {
+        fn enabled(&self, metadata: &Metadata) -> bool {
+            metadata.level() <= Level::Info
+        }
+
+        fn log(&self, record: &Record) {
+            if !self.enabled(record.metadata()) {
+                return;
+            }
+            let prio = match record.level() {
+                Level::Error => ANDROID_LOG_ERROR,
+                Level::Warn => ANDROID_LOG_WARN,
+                _ => ANDROID_LOG_INFO,
+            };
+            let msg = format!("{}", record.args()).replace('\0', " ");
+            if let Ok(c_msg) = CString::new(msg) {
+                let tag = TAG.as_ptr().cast::<c_char>();
+                // SAFETY: TAG is static NUL-terminated and c_msg is a valid CString.
+                unsafe {
+                    let _ = __android_log_write(prio, tag, c_msg.as_ptr());
+                }
+            }
+        }
+
+        fn flush(&self) {}
+    }
+
+    static LOGGER: AuraLlmLogger = AuraLlmLogger;
+    static INIT: OnceCell<()> = OnceCell::new();
+
+    pub fn init() {
+        INIT.get_or_init(|| {
+            if log::set_logger(&LOGGER).is_ok() {
+                log::set_max_level(LevelFilter::Info);
+            }
+        });
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+mod android_log {
+    pub fn init() {}
+}
+
 fn clear_pending_exception(env: &mut JNIEnv) {
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
@@ -41,6 +104,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLo
     context_size: jint,
 ) -> jboolean {
     let result = catch_unwind(AssertUnwindSafe(|| {
+        android_log::init();
         let Some(path) = read_jstring(&mut env, &model_path) else {
             return JNI_FALSE;
         };
@@ -71,6 +135,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeGe
     max_tokens: jint,
 ) -> jstring {
     let result = catch_unwind(AssertUnwindSafe(|| {
+        android_log::init();
         let Some(sys) = read_jstring(&mut env, &system_prompt) else {
             return JObject::null().into_raw();
         };
@@ -119,6 +184,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeUn
     _class: JClass,
 ) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
+        android_log::init();
         engine::unload();
     }));
     clear_pending_exception(&mut env);

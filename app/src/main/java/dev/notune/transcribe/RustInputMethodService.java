@@ -131,7 +131,7 @@ public class RustInputMethodService extends InputMethodService {
 
     // Set to true in onDestroy() so late post-processing callbacks can drop
     // their work instead of touching detached/destroyed views.
-    private boolean isDestroyed = false;
+    private volatile boolean isDestroyed = false;
     // Receives cross-process cancellation signals from the main process when
     // the user toggles post-processing off in Settings, so this IME process
     // can cancel its own in-flight OkHttp calls without waiting for them to
@@ -267,7 +267,7 @@ public class RustInputMethodService extends InputMethodService {
                     final SettingsManager settingsManager =
                             new SettingsManager(RustInputMethodService.this);
                     if (!isChecked) {
-                        settingsManager.setPostProcessEnabled(false);
+                        settingsManager.setPostProcessEnabledAsync(false);
                         if (!isRecording && statusView != null
                                 && getString(R.string.ime_refining).equals(statusView.getText().toString())) {
                             currentSessionId++;
@@ -291,7 +291,7 @@ public class RustInputMethodService extends InputMethodService {
                             } finally {
                                 suppressPpToggle = false;
                             }
-                            settingsManager.setPostProcessEnabled(false);
+                            settingsManager.setPostProcessEnabledAsync(false);
                             int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
                                     settingsManager.getProviderId())
                                     ? R.string.pp_local_model_required
@@ -300,7 +300,7 @@ public class RustInputMethodService extends InputMethodService {
                                     guidanceRes, Toast.LENGTH_LONG).show();
                             return;
                         }
-                        settingsManager.setPostProcessEnabled(true);
+                        settingsManager.setPostProcessEnabledAsync(true);
                     });
                 });
                 syncPostProcessToggle();
@@ -1174,11 +1174,11 @@ public class RustInputMethodService extends InputMethodService {
         if (observed == null || learningExecutor.isShutdown()) return;
         final String original = window.getOriginalInserted();
         final Context appContext = getApplicationContext();
-        final File filesDir = getFilesDir();
         try {
             learningExecutor.execute(() -> {
                 if (new SettingsManager(appContext).isAutoLearnWordsEnabled()) {
-                    new CorrectionLearner(filesDir).recordObservation(original, observed);
+                    new CorrectionLearner(appContext.getFilesDir())
+                            .recordObservation(original, observed);
                 }
             });
         } catch (RuntimeException ignored) {

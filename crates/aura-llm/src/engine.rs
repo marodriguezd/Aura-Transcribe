@@ -223,6 +223,7 @@ fn render_prompt(model: &LlamaModel, system_prompt: &str, user_prompt: &str) -> 
 pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Result<Option<String>> {
     CANCEL_FLAG.store(false, Ordering::SeqCst);
     let max_tokens = clamp_max_tokens(max_tokens);
+    let started = std::time::Instant::now();
 
     let mut guard = lock_state();
     let loaded = guard
@@ -246,28 +247,30 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         return Err(anyhow!("tokenized prompt is empty"));
     }
 
+    let prompt_token_count = prompt_tokens.len();
     let ctx_limit = context_size as usize;
-    if prompt_tokens.len() + 8 > ctx_limit {
+    if prompt_token_count + 8 > ctx_limit {
         return Err(anyhow!(
             "prompt token count ({}) exceeds context window ({})",
-            prompt_tokens.len(),
+            prompt_token_count,
             ctx_limit
         ));
     }
 
     // Prefer Q8_0 KV cache quantization to minimize RAM on 4 GB devices,
     // probing lazily on first generation with automatic fallback to F16.
-    let mut ctx = if let Some(q8) = *quantize_kv {
+    let (mut ctx, used_q8) = if let Some(q8) = *quantize_kv {
         let params = build_context_params(threads, context_size, q8);
-        model
+        let ctx = model
             .new_context(backend, params)
-            .context("failed to create llama context")?
+            .context("failed to create llama context")?;
+        (ctx, q8)
     } else {
         let q8_params = build_context_params(threads, context_size, true);
         match model.new_context(backend, q8_params) {
             Ok(ctx) => {
                 *quantize_kv = Some(true);
-                ctx
+                (ctx, true)
             }
             Err(err) => {
                 log::info!(
@@ -278,7 +281,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                     .new_context(backend, params)
                     .context("failed to create llama context")?;
                 *quantize_kv = Some(false);
-                ctx
+                (ctx, false)
             }
         }
     };
@@ -286,7 +289,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     let batch_cap = MAX_PREFILL_BATCH.min(ctx_limit);
     let mut batch = LlamaBatch::new(batch_cap, 1);
 
-    let generation_res: Result<Option<Vec<u8>>> = (|| {
+    let generation_res: Result<Option<(Vec<u8>, usize)>> = (|| {
         // Prefill prompt in chunks, checking cancellation before every chunk.
         let mut pos: i32 = 0;
         for chunk in prompt_tokens.chunks(batch_cap) {
@@ -294,7 +297,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 return Ok(None);
             }
             batch.clear();
-            let is_last_chunk = (pos as usize) + chunk.len() == prompt_tokens.len();
+            let is_last_chunk = (pos as usize) + chunk.len() == prompt_token_count;
             for (idx, token) in chunk.iter().enumerate() {
                 let need_logits = is_last_chunk && idx + 1 == chunk.len();
                 batch
@@ -312,9 +315,10 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             LlamaSampler::dist(SAMPLER_SEED),
         ]);
 
-        let remaining_ctx = ctx_limit.saturating_sub(prompt_tokens.len());
+        let remaining_ctx = ctx_limit.saturating_sub(prompt_token_count);
         let token_budget = max_tokens.min(remaining_ctx);
         let mut output_bytes: Vec<u8> = Vec::with_capacity(token_budget.saturating_mul(4));
+        let mut generated_tokens: usize = 0;
 
         for _ in 0..token_budget {
             if is_cancelled() {
@@ -324,6 +328,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             if model.is_eog_token(token) {
                 break;
             }
+            generated_tokens += 1;
             if let Ok(bytes) = model.token_to_bytes(token, Special::Plaintext) {
                 output_bytes.extend_from_slice(&bytes);
             }
@@ -343,7 +348,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             return Ok(None);
         }
 
-        Ok(Some(output_bytes))
+        Ok(Some((output_bytes, generated_tokens)))
     })();
 
     drop(batch);
@@ -351,9 +356,24 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     drop(guard);
     purge_native_allocator();
 
-    let Some(output_bytes) = generation_res? else {
+    let Some((output_bytes, generated_tokens)) = generation_res? else {
         return Ok(None);
     };
+    let elapsed = started.elapsed();
+    let elapsed_ms = elapsed.as_millis();
+    let tok_per_sec = if elapsed.as_secs_f64() > 0.0 {
+        generated_tokens as f64 / elapsed.as_secs_f64()
+    } else {
+        0.0
+    };
+    log::info!(
+        "aura-llm: generated {} tokens (prompt={}) in {}ms ({:.1} tok/s, kv_q8={})",
+        generated_tokens,
+        prompt_token_count,
+        elapsed_ms,
+        tok_per_sec,
+        used_q8
+    );
     let raw_output = String::from_utf8_lossy(&output_bytes);
     Ok(Some(sanitize_output(&raw_output)))
 }
