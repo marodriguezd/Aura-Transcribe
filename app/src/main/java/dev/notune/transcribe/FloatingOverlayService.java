@@ -159,6 +159,7 @@ public class FloatingOverlayService extends Service {
     private volatile int mCurrentSessionId = 0;
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
+    private DictationContext mSessionDictationContext = DictationContext.EMPTY;
     private String mTranscribedResult = null;
     private boolean mIsDestroyed = false;
 
@@ -547,8 +548,12 @@ public class FloatingOverlayService extends Service {
                             mSuppressPpToggle = false;
                         }
                         sm.setPostProcessEnabled(false);
+                        int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                                sm.getProviderId())
+                                ? R.string.pp_local_model_required
+                                : R.string.pp_not_configured_prompt;
                         Toast.makeText(FloatingOverlayService.this,
-                                R.string.pp_not_configured_prompt, Toast.LENGTH_LONG).show();
+                                guidanceRes, Toast.LENGTH_LONG).show();
                         return;
                     }
                     sm.setPostProcessEnabled(true);
@@ -919,6 +924,14 @@ public class FloatingOverlayService extends Service {
         mResultPending = false;
         mLastRawTranscript = null;
         mTranscribedResult = null;
+        // Capture target field context right as recording starts so it reflects
+        // the editor and selection before insertion (and survives focus changes
+        // while ASR runs).
+        mSessionDictationContext =
+                FloatingDictationAccessibilityService.captureActiveContextSnapshot();
+        try {
+            setEphemeralContext(mSessionDictationContext.toEphemeralContextText());
+        } catch (Throwable ignored) { }
         mInsertButton.setVisibility(View.GONE);
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_stop);
@@ -948,6 +961,7 @@ public class FloatingOverlayService extends Service {
         mIsRecording = false;
         mResultPending = false;
         mLastRawTranscript = null;
+        mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = null;
         try { cancelRecording(); } catch (Throwable ignored) { }
         AudioDeviceManager.releaseMicrophone(this);
@@ -1041,6 +1055,7 @@ public class FloatingOverlayService extends Service {
     private void deliverFinalText(String text) {
         mResultPending = false;
         mLastRawTranscript = null;
+        mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
@@ -1232,6 +1247,7 @@ public class FloatingOverlayService extends Service {
         sIsRunning = false;
         mIsDestroyed = true;
         mCurrentSessionId++;
+        mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
         cancelInactivityTimer();
         cancelAnimators();
@@ -1715,6 +1731,7 @@ public class FloatingOverlayService extends Service {
     // Native JNI methods: bridge into the Rust cdylib (see AGENTS.md S4.3 naming)
     private native void initNative(FloatingOverlayService service);
     private native void cleanupNative();
+    private native void setEphemeralContext(String context);
     private native void startRecording(boolean autoStop, int sessionId);
     private native void stopRecording();
     private native void cancelRecording();
@@ -1824,6 +1841,7 @@ public class FloatingOverlayService extends Service {
             if (text == null || text.trim().isEmpty()) {
                 mResultPending = false;
                 mLastRawTranscript = null;
+                mSessionDictationContext = DictationContext.EMPTY;
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
                 if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
@@ -1833,6 +1851,7 @@ public class FloatingOverlayService extends Service {
             }
 
             mLastRawTranscript = text;
+            final DictationContext dictationContext = mSessionDictationContext;
             SettingsManager settings = new SettingsManager(this);
             // Cheap switch check (no credential I/O on this thread); PostProcessor
             // performs the ordered credential read and falls back to the raw
@@ -1847,7 +1866,7 @@ public class FloatingOverlayService extends Service {
                 new PostProcessor(settings, mMainHandler,
                         () -> processingSessionId == mCurrentSessionId && !mIsDestroyed,
                         this)
-                        .process(text, new PostProcessor.PostProcessCallback() {
+                        .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
                             @Override
                             public void onSuccess(String refinedText) {
                                 if (processingSessionId != mCurrentSessionId) return;

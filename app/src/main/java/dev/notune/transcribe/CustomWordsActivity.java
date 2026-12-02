@@ -12,7 +12,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Editor for the custom-words dictionary — a marker file in filesDir named
@@ -31,11 +37,21 @@ public class CustomWordsActivity extends AppCompatActivity {
 
     private static final String TAG = "OfflineVoiceInput";
 
+    private SettingsManager settings;
+    private Set<String> initialWords = new HashSet<>();
+    private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "custom-words-io");
+        t.setDaemon(true);
+        return t;
+    });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_custom_words);
+
+        settings = new SettingsManager(this);
 
         View rootView = findViewById(R.id.custom_words_root);
         if (rootView != null) {
@@ -53,20 +69,49 @@ public class CustomWordsActivity extends AppCompatActivity {
             toolbar.setNavigationOnClickListener(v -> finish());
         }
 
+        MaterialSwitch switchAutoLearn = findViewById(R.id.switch_auto_learn_words);
+        switchAutoLearn.setEnabled(false);
+        bgExecutor.execute(() -> {
+            final boolean autoLearn = settings.isAutoLearnWordsEnabled();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                switchAutoLearn.setChecked(autoLearn);
+                switchAutoLearn.setEnabled(true);
+                switchAutoLearn.setOnCheckedChangeListener((buttonView, isChecked) ->
+                        bgExecutor.execute(() -> settings.setAutoLearnWordsEnabled(isChecked)));
+            });
+        });
+
         TextInputEditText edit = findViewById(R.id.edit_words);
-        edit.setText(loadWords());
+        String loaded = loadWords();
+        initialWords = CorrectionLearner.parseCustomWords(loaded);
+        edit.setText(loaded);
 
         Button save = findViewById(R.id.btn_save);
         save.setOnClickListener(v -> {
-            boolean saved = saveWords(edit.getText().toString());
+            String newContent = edit.getText() != null ? edit.getText().toString() : "";
+            boolean saved = saveWords(newContent);
             Toast.makeText(this, saved ? R.string.cw_saved : R.string.cw_save_error,
                     Toast.LENGTH_SHORT).show();
             // Stay on the screen when the write did not take, so the user can
             // retry instead of losing their edits to a silent failure.
             if (saved) {
+                Set<String> remaining = CorrectionLearner.parseCustomWords(newContent);
+                Set<String> removed = new HashSet<>(initialWords);
+                removed.removeAll(remaining);
+                if (!removed.isEmpty()) {
+                    bgExecutor.execute(() -> new CorrectionLearner(getFilesDir())
+                            .removeCandidates(removed));
+                }
                 finish();
             }
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        bgExecutor.shutdown();
     }
 
     private String loadWords() {

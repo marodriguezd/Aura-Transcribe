@@ -184,7 +184,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         if let Some(eng_arc) = engine::get_engine() {
             jni_util::notify_status_with_session(&mut env, obj, "Transcribing...", op_id);
 
-            let res = engine::transcribe_shared(&eng_arc, buffer);
+            let res = engine::transcribe_file_shared(&eng_arc, buffer);
 
             if cancelled.load(Ordering::SeqCst) {
                 return;
