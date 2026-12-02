@@ -67,11 +67,7 @@ fn lock_state() -> std::sync::MutexGuard<'static, Option<LoadedModel>> {
     })
 }
 
-fn build_context_params(
-    threads: u32,
-    context_size: u32,
-    quantize_kv: bool,
-) -> LlamaContextParams {
+fn build_context_params(threads: u32, context_size: u32, quantize_kv: bool) -> LlamaContextParams {
     let n_batch = context_size.min(MAX_PREFILL_BATCH as u32);
     let params = LlamaContextParams::default()
         .with_n_ctx(NonZeroU32::new(context_size))
@@ -156,7 +152,9 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     // with automatic fallback to F16 if a model architecture disallows it.
     // Drop the validation context immediately so KV memory stays free until
     // `generate()` runs.
-    let quantize_kv = match model.new_context(backend, build_context_params(threads, context_size, true)) {
+    let quantize_kv = match model
+        .new_context(backend, build_context_params(threads, context_size, true))
+    {
         Ok(_validation_ctx) => true,
         Err(err) => {
             log::info!(
@@ -215,11 +213,7 @@ fn render_prompt(model: &LlamaModel, system_prompt: &str, user_prompt: &str) -> 
 /// Runs synchronous text generation using the currently loaded model.
 ///
 /// Returns `Ok(None)` when cancelled, or `Ok(Some(sanitized_output))` on completion.
-pub fn generate(
-    system_prompt: &str,
-    user_prompt: &str,
-    max_tokens: i32,
-) -> Result<Option<String>> {
+pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Result<Option<String>> {
     CANCEL_FLAG.store(false, Ordering::SeqCst);
     let max_tokens = clamp_max_tokens(max_tokens);
 
@@ -272,7 +266,8 @@ pub fn generate(
                 .context("failed to add prompt token to batch")?;
             pos += 1;
         }
-        ctx.decode(&mut batch).context("prompt prefill decode failed")?;
+        ctx.decode(&mut batch)
+            .context("prompt prefill decode failed")?;
     }
 
     let mut sampler = LlamaSampler::chain_simple([
