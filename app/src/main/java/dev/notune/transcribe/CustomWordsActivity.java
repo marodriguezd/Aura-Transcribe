@@ -70,41 +70,56 @@ public class CustomWordsActivity extends AppCompatActivity {
         }
 
         MaterialSwitch switchAutoLearn = findViewById(R.id.switch_auto_learn_words);
+        TextInputEditText edit = findViewById(R.id.edit_words);
+        Button save = findViewById(R.id.btn_save);
         switchAutoLearn.setEnabled(false);
+        edit.setEnabled(false);
+        save.setEnabled(false);
+
         bgExecutor.execute(() -> {
             final boolean autoLearn = settings.isAutoLearnWordsEnabled();
+            final String loaded = loadWords();
+            final Set<String> parsedInitial = CorrectionLearner.parseCustomWords(loaded);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 switchAutoLearn.setChecked(autoLearn);
                 switchAutoLearn.setEnabled(true);
                 switchAutoLearn.setOnCheckedChangeListener((buttonView, isChecked) ->
                         bgExecutor.execute(() -> settings.setAutoLearnWordsEnabled(isChecked)));
+                initialWords = parsedInitial;
+                edit.setText(loaded);
+                edit.setEnabled(true);
+                save.setEnabled(true);
             });
         });
 
-        TextInputEditText edit = findViewById(R.id.edit_words);
-        String loaded = loadWords();
-        initialWords = CorrectionLearner.parseCustomWords(loaded);
-        edit.setText(loaded);
-
-        Button save = findViewById(R.id.btn_save);
         save.setOnClickListener(v -> {
-            String newContent = edit.getText() != null ? edit.getText().toString() : "";
-            boolean saved = saveWords(newContent);
-            Toast.makeText(this, saved ? R.string.cw_saved : R.string.cw_save_error,
-                    Toast.LENGTH_SHORT).show();
-            // Stay on the screen when the write did not take, so the user can
-            // retry instead of losing their edits to a silent failure.
-            if (saved) {
-                Set<String> remaining = CorrectionLearner.parseCustomWords(newContent);
-                Set<String> removed = new HashSet<>(initialWords);
-                removed.removeAll(remaining);
-                if (!removed.isEmpty()) {
-                    bgExecutor.execute(() -> new CorrectionLearner(getFilesDir())
-                            .removeCandidates(removed));
+            final String newContent = edit.getText() != null ? edit.getText().toString() : "";
+            final Set<String> initialSnapshot = new HashSet<>(initialWords);
+            save.setEnabled(false);
+            bgExecutor.execute(() -> {
+                final boolean saved = saveWords(newContent);
+                if (saved) {
+                    Set<String> remaining = CorrectionLearner.parseCustomWords(newContent);
+                    Set<String> removed = new HashSet<>(initialSnapshot);
+                    removed.removeAll(remaining);
+                    if (!removed.isEmpty()) {
+                        new CorrectionLearner(getFilesDir()).removeCandidates(removed);
+                    }
                 }
-                finish();
-            }
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Toast.makeText(this, saved ? R.string.cw_saved : R.string.cw_save_error,
+                            Toast.LENGTH_SHORT).show();
+                    // Stay on the screen when the write did not take, so the user can
+                    // retry instead of losing their edits to a silent failure.
+                    if (saved) {
+                        finish();
+                    } else {
+                        save.setEnabled(true);
+                    }
+                });
+            });
         });
     }
 

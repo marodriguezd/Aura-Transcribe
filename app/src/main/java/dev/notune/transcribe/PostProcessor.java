@@ -138,6 +138,13 @@ public class PostProcessor {
                 return t;
             });
 
+    private static final ExecutorService PP_PREP_EXECUTOR =
+            Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "pp-prep");
+                t.setDaemon(true);
+                return t;
+            });
+
     /**
      * Coordinates idle auto-unloading of the native local LLM singleton.
      * Cancels any pending unload before each inference starts and schedules a
@@ -570,6 +577,17 @@ public class PostProcessor {
         }
 
         final DictationContext safeContext = context != null ? context : DictationContext.EMPTY;
+        Runnable prepTask = () -> startProcessInternal(rawText, safeContext, callback, forceRequest);
+        if (uiHandler != null) {
+            PP_PREP_EXECUTOR.execute(prepTask);
+        } else {
+            prepTask.run();
+        }
+    }
+
+    private void startProcessInternal(final String rawText, final DictationContext safeContext,
+                                      final PostProcessCallback callback, boolean forceRequest) {
+        if (validator != null && !validator.getAsBoolean()) return;
 
         if (SettingsManager.PROVIDER_LOCAL_LLM.equals(settings.getProviderId())) {
             // On-device LLM requires no API key and must never touch SecureCredentialStore.
@@ -908,14 +926,18 @@ public class PostProcessor {
                 }
 
                 scheduleUnload = true;
+                long loadStartNs = System.nanoTime();
                 boolean loaded = localRunner.loadModel(trimmedModelPath, threads, contextSize);
+                long loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStartNs);
                 if (!loaded || handle.cancelled.get()) {
                     deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
                             "Failed to load on-device GGUF model");
                     return;
                 }
 
+                long genStartNs = System.nanoTime();
                 String generated = localRunner.generate(systemPrompt, userPrompt, maxTokens);
+                long genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
                 if (handle.cancelled.get()) {
                     deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
                             "Local post-processing cancelled or timed out");
@@ -923,6 +945,8 @@ public class PostProcessor {
                 }
 
                 if (forceRequest) {
+                    infoLog("local_llm diagnostic completed: loadMs=" + loadMs
+                            + ", genMs=" + genMs + ", tier=" + ramTier);
                     String trimmed = generated != null ? generated.trim() : "";
                     if (trimmed.isEmpty()) {
                         deliverLocalFallbackOrError(fallbackText, callback, true,
@@ -935,11 +959,15 @@ public class PostProcessor {
 
                 NeuroSymbolicHarness.VerificationResult verified =
                         NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode);
-                debugLog("Local LLM harness verdict=" + verified.verdict());
+                infoLog("local_llm completed: loadMs=" + loadMs
+                        + ", genMs=" + genMs
+                        + ", verdict=" + verified.verdict()
+                        + ", tier=" + ramTier);
                 final String finalDelivered = verified.finalText();
                 final String offFallback = fallbackText;
+                final boolean switchedOn = settings.isPostProcessSwitchedOn();
                 dispatchToUi(() -> callback.onSuccess(
-                        settings.isPostProcessSwitchedOn() ? finalDelivered : offFallback));
+                        switchedOn ? finalDelivered : offFallback));
             } catch (Exception e) {
                 debugLog("Local LLM post-processing failed: " + e.getClass().getSimpleName());
                 deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
@@ -1128,6 +1156,14 @@ public class PostProcessor {
         }
     }
 
+    /** Logs privacy-safe operational telemetry (never user text or credentials). */
+    private static void infoLog(String message) {
+        try {
+            Log.i(TAG, message);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Keeps diagnostic details out of release logs, including transcript data. */
     private static void debugLog(String message) {
         if (BuildConfig.DEBUG) {
@@ -1152,14 +1188,14 @@ public class PostProcessor {
     /**
      * Where the continuation after the ordered credential read runs.
      *
-     * <p>With a UI handler: on that handler (the caller's thread of record, where
-     * every UI update and validator check already runs). Without one: inline on the
-     * lane thread the read completed on — never on the calling thread, which for
-     * every UI surface is the Android main thread. Either way no credential I/O
-     * happens here; it already happened on the lane.
+     * <p>With a UI handler (production): on {@link #PP_PREP_EXECUTOR} so reading
+     * prompt profiles, app rules, model, and URL markers stays off the Android
+     * main thread (final callbacks still deliver via {@link #dispatchToUi}).
+     * Without one (plain-JVM tests): inline on the lane thread the read
+     * completed on so test latches remain deterministic.</p>
      */
     private java.util.concurrent.Executor continuationExecutor() {
-        return uiHandler != null ? uiHandler::post : Runnable::run;
+        return uiHandler != null ? PP_PREP_EXECUTOR : Runnable::run;
     }
 
     /** Runs {@code action} on the configured handler, if the owner is valid. */
@@ -1177,6 +1213,16 @@ public class PostProcessor {
 
     /** Fetches model IDs from the provider's OpenAI-compatible /models endpoint. */
     public void fetchModels(final ModelsCallback callback) {
+        Runnable prepTask = () -> startFetchModels(callback);
+        if (uiHandler != null) {
+            PP_PREP_EXECUTOR.execute(prepTask);
+        } else {
+            prepTask.run();
+        }
+    }
+
+    private void startFetchModels(final ModelsCallback callback) {
+        if (validator != null && !validator.getAsBoolean()) return;
         if (SettingsManager.PROVIDER_LOCAL_LLM.equals(settings.getProviderId())) {
             dispatchToUi(() -> callback.onError(MISSING_LOCAL_MODEL_ERROR));
             return;

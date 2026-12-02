@@ -17,7 +17,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Toast;
 import androidx.annotation.StringRes;
 
-import java.io.File;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -536,11 +535,11 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (observed == null || mLearningExecutor.isShutdown()) return;
         final String original = window.getOriginalInserted();
         final Context appContext = getApplicationContext();
-        final File filesDir = getFilesDir();
         try {
             mLearningExecutor.execute(() -> {
                 if (new SettingsManager(appContext).isAutoLearnWordsEnabled()) {
-                    new CorrectionLearner(filesDir).recordObservation(original, observed);
+                    new CorrectionLearner(appContext.getFilesDir())
+                            .recordObservation(original, observed);
                 }
             });
         } catch (RuntimeException ignored) {
