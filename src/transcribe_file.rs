@@ -11,7 +11,7 @@ use crate::jni_util;
 
 struct TranscribeFileState {
     jvm: Arc<jni::JavaVM>,
-    target_ref: jni::objects::GlobalRef,
+    target_ref: jni_util::JvmGlobalRef,
     current_cancel: Mutex<Option<Arc<AtomicBool>>>,
 }
 
@@ -37,7 +37,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
             return;
         }
     };
-    let target_ref = match env.new_global_ref(&activity) {
+    let target_ref = match jni_util::JvmGlobalRef::with_jvm(vm.clone(), &env, &activity) {
         Ok(r) => r,
         Err(e) => {
             log::error!(
@@ -69,11 +69,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     }
 
     // Load engine in background: decode setup must not wait for model I/O
-    let vm_clone = vm.clone();
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&vm_clone, &target_ref_clone);
+        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
     });
 }
 

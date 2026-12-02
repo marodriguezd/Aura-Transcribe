@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use jni::objects::{GlobalRef, JObject};
+use jni::objects::JObject;
 use jni::JNIEnv;
 
 use crate::engine;
+use crate::jni_util::JvmGlobalRef;
 
 // Optional auto-stop endpointing (same level heuristics as recog_service)
 /// Absolute smoothed level (0..1) that must be exceeded to count as speech.
@@ -47,7 +48,7 @@ pub struct VoiceSessionState {
     pub stream: Option<SendStream>,
     pub audio_buffer: Arc<Mutex<Vec<f32>>>,
     pub jvm: Arc<jni::JavaVM>,
-    pub target_ref: GlobalRef,
+    pub target_ref: JvmGlobalRef,
     /// Generation supplied by the Java surface for the current recording.
     pub session_id: i32,
     pub last_level_sent_ms: Arc<AtomicU64>,
@@ -89,7 +90,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         }
     };
     let vm_arc = vm;
-    let target_ref = match env.new_global_ref(&target) {
+    let target_ref = match JvmGlobalRef::with_jvm(vm_arc.clone(), &env, &target) {
         Ok(r) => r,
         Err(e) => {
             log::error!("init_session: failed to ref target: {:?}", e);
@@ -113,11 +114,10 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     };
 
     // Load engine in background: never block the caller on model I/O
-    let vm_clone = vm_arc.clone();
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&vm_clone, &target_ref_clone);
+        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
     });
 
     Some(state)
@@ -425,7 +425,7 @@ pub fn start_recording(
 #[allow(clippy::too_many_arguments)]
 fn streaming_pump(
     jvm: Arc<jni::JavaVM>,
-    target_ref: GlobalRef,
+    target_ref: JvmGlobalRef,
     buffer: Arc<Mutex<Vec<f32>>>,
     rx: crossbeam_channel::Receiver<crate::engine::StreamCmd>,
     session_active: Arc<AtomicBool>,
