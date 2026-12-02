@@ -12,10 +12,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use jni::objects::{GlobalRef, JObject};
+use jni::objects::JObject;
 use jni::JNIEnv;
 
 use crate::assets;
+use crate::jni_util::JvmGlobalRef;
 
 /// File in filesDir naming the imported GGUF (a file under `models/`) to use
 /// instead of the bundled model. Absent or empty = bundled model.
@@ -782,9 +783,8 @@ fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
 /// Convenience wrapper around [`ensure_loaded_from_thread`] for JNI entry
 /// points that already hold an attached `JNIEnv`.
 pub fn ensure_loaded(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
-    let jvm = Arc::new(env.get_java_vm().map_err(|e| e.to_string())?);
-    let context_ref = env.new_global_ref(context).map_err(|e| e.to_string())?;
-    ensure_loaded_from_thread(&jvm, &context_ref)
+    let context_ref = JvmGlobalRef::new(env, context).map_err(|e| e.to_string())?;
+    ensure_loaded_from_thread(&context_ref)
 }
 
 /// Ensures the engine is loaded. Safe to call from multiple threads concurrently.
@@ -795,10 +795,8 @@ pub fn ensure_loaded(env: &mut JNIEnv, context: &JObject) -> Result<(), String> 
 /// - If a previous load failed, retries.
 ///
 /// Reports status via the target's `onStatusUpdate` JNI callback.
-pub fn ensure_loaded_from_thread(
-    jvm: &Arc<jni::JavaVM>,
-    target_ref: &GlobalRef,
-) -> Result<(), String> {
+pub fn ensure_loaded_from_thread(target_ref: &JvmGlobalRef) -> Result<(), String> {
+    let jvm = target_ref.jvm();
     let notify = |msg: &str| {
         if let Ok(mut env) = jvm.attach_current_thread() {
             notify_status(&mut env, target_ref.as_obj(), msg);

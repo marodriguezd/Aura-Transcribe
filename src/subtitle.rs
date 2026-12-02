@@ -34,6 +34,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering}
 use std::sync::{Arc, Mutex};
 
 use crate::engine;
+use crate::jni_util::JvmGlobalRef;
 
 /// Monotonic session generation (P0.2). Every `initNative` (and every
 /// `cleanupNative`) bumps it; jobs carry the generation they were created
@@ -472,7 +473,7 @@ fn degrade_to_batch(generation: u32) {
 /// the batch pipeline and exits the stream worker cleanly.
 fn run_stream_worker(
     vm: Arc<jni::JavaVM>,
-    service_ref: jni::objects::GlobalRef,
+    service_ref: JvmGlobalRef,
     generation: u32,
     input_rx: crossbeam_channel::Receiver<StreamInput>,
     partial_text: Arc<Mutex<String>>,
@@ -627,7 +628,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
         Ok(vm) => Arc::new(vm),
         Err(_) => return,
     };
-    let service_ref = match env.new_global_ref(&service) {
+    let service_ref = match JvmGlobalRef::with_jvm(vm.clone(), &env, &service) {
         Ok(r) => r,
         Err(_) => return,
     };
@@ -635,10 +636,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
     // Cold-start preload: if the engine is not loaded yet, kick off a
     // background load so the first utterance does not stall on the UI thread.
     if !engine::is_engine_loaded() {
-        let preload_vm = vm.clone();
         let preload_service_ref = service_ref.clone();
         std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_vm, &preload_service_ref);
+            let _ = engine::ensure_loaded_from_thread(&preload_service_ref);
         });
     }
 

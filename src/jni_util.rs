@@ -4,8 +4,69 @@
 //! (`onStatusUpdate`, `onTextTranscribed`, `onPartialText`, `onAudioLevel`, `onSubtitleText`, `onAutoStop`)
 //! safely from Rust code across all surfaces.
 
-use jni::objects::{JObject, JString, JValue};
+use std::mem::ManuallyDrop;
+use std::sync::Arc;
+
+use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::JNIEnv;
+
+struct JvmGlobalRefInner {
+    jvm: Arc<jni::JavaVM>,
+    reference: ManuallyDrop<GlobalRef>,
+}
+
+impl Drop for JvmGlobalRefInner {
+    fn drop(&mut self) {
+        if self.jvm.get_env().is_ok() {
+            // SAFETY: `self.reference` is initialized on construction and
+            // dropped once here inside `Drop::drop`.
+            unsafe {
+                ManuallyDrop::drop(&mut self.reference);
+            }
+            return;
+        }
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = self.jvm.attach_current_thread();
+            // SAFETY: `self.reference` is dropped once while `_guard` keeps
+            // the current thread attached; `_guard` detaches on scope exit.
+            unsafe {
+                ManuallyDrop::drop(&mut self.reference);
+            }
+        }));
+    }
+}
+
+/// Cloneable [`GlobalRef`] paired with its [`jni::JavaVM`] that guarantees
+/// `DeleteGlobalRef` executes on an attached thread when the last clone drops.
+#[derive(Clone)]
+pub struct JvmGlobalRef(Arc<JvmGlobalRefInner>);
+
+impl JvmGlobalRef {
+    pub fn new(env: &JNIEnv, obj: &JObject) -> Result<Self, jni::errors::Error> {
+        let jvm = Arc::new(env.get_java_vm()?);
+        Self::with_jvm(jvm, env, obj)
+    }
+
+    pub fn with_jvm(
+        jvm: Arc<jni::JavaVM>,
+        env: &JNIEnv,
+        obj: &JObject,
+    ) -> Result<Self, jni::errors::Error> {
+        let reference = env.new_global_ref(obj)?;
+        Ok(Self(Arc::new(JvmGlobalRefInner {
+            jvm,
+            reference: ManuallyDrop::new(reference),
+        })))
+    }
+
+    pub fn jvm(&self) -> &Arc<jni::JavaVM> {
+        &self.0.jvm
+    }
+
+    pub fn as_obj(&self) -> &JObject<'static> {
+        self.0.reference.as_obj()
+    }
+}
 
 /// Clears a pending Java exception, if there is one, and reports whether one
 /// was present. A pending exception must never survive into the next JNI call
