@@ -163,6 +163,18 @@
     <string name="pp_test_success">Le post-traitement fonctionne</string>
     <string name="pp_test_error">Échec du test de post-traitement : %1$s</string>
     <string name="pp_not_configured_prompt">Le post-traitement IA n\'est pas configuré. Veuillez ajouter une clé API dans les paramètres.</string>
+    <string name="pp_voice_edit_enable">Mode d\'édition vocale (modifier le texte sélectionné)</string>
+    <string name="pp_app_rules_button">Règles de prompt par application</string>
+    <string name="pp_app_rules_title">Règles de prompt par application</string>
+    <string name="pp_app_rules_empty">Aucune règle par application. Ajoutez une règle pour utiliser un prompt spécifique dans une application donnée.</string>
+    <string name="pp_app_rules_add">Ajouter une règle</string>
+    <string name="pp_app_rule_add_title">Ajouter une règle par application</string>
+    <string name="pp_app_rule_package_hint">Nom du paquet (ex. com.whatsapp)</string>
+    <string name="pp_app_rule_invalid_package">Entrez un nom de paquet valide</string>
+    <string name="pp_app_rule_saved">Règle enregistrée</string>
+    <string name="pp_app_rule_delete_title">Supprimer la règle ?</string>
+    <string name="pp_app_rule_delete_message">Supprimer la règle de prompt pour %1$s ?</string>
+    <string name="pp_app_rule_deleted">Règle supprimée</string>
 
     <!-- Dictionnaire de mots personnalisés (ajout du fork) : correction phonétique -->
     <string name="cw_card_title">Mots personnalisés</string>
@@ -175,6 +187,7 @@
     <string name="cw_save">Enregistrer</string>
     <string name="cw_saved">Enregistré</string>
     <string name="cw_save_error">Échec de l\'enregistrement du dictionnaire</string>
+    <string name="cw_auto_learn_enable">Apprendre automatiquement les mots corrigés</string>
 
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="debug_model_title">Modèle de débogage requis</string>
@@ -298,4 +311,29 @@
     <string name="setting_language">Langue de l\'app</string>
     <string name="language_auto">Automatique (système)</string>
     <string name="ime_subtype_voice">Voix</string>
+    <!-- On-device LLM post-processing (local_llm) -->
+    <string name="pp_local_model_label">Modèle GGUF local</string>
+    <string name="pp_local_model_none">Aucun modèle GGUF sélectionné</string>
+    <string name="pp_local_model_manage">Gérer les modèles locaux</string>
+    <string name="pp_local_model_required">Importez et sélectionnez d\'abord un modèle GGUF local</string>
+    <string name="pp_local_engine_unavailable">Le moteur LLM local n\'est pas disponible sur cet appareil</string>
+    <string name="pp_local_models_title">Modèles LLM locaux</string>
+    <string name="pp_local_models_empty">Aucun modèle GGUF importé. Importez un fichier .gguf ou parcourez les modèles recommandés.</string>
+    <string name="pp_local_models_import">Importer GGUF</string>
+    <string name="pp_local_models_recommended">Recommandés</string>
+    <string name="pp_local_models_recommended_title">Modèles LLM locaux recommandés</string>
+    <string name="pp_local_model_desc_qwen05b">Par défaut pour 4 Go+ RAM · Q4_K_M (~400 Mo) — nettoyage rapide avec Nemotron ASR</string>
+    <string name="pp_local_model_desc_qwen15b">Optionnel pour 6 Go+ RAM · Q4_K_M (~1,0 Go) — meilleure ponctuation et nettoyage</string>
+    <string name="pp_local_model_desc_qwen3b">Optionnel pour 8 Go+ RAM · Q4_K_M (~2,0 Go) — idéal pour l\'édition vocale et le multilingue</string>
+    <string name="pp_local_model_fit_tight">RAM limitée — peut être plus lent ou déchargé plus tôt</string>
+    <string name="pp_local_model_fit_too_large">Trop volumineux pour la RAM de cet appareil — ignoré pour éviter un plantage</string>
+    <string name="pp_local_model_too_large_error">Le modèle GGUF sélectionné est trop volumineux pour la RAM de cet appareil</string>
+    <string name="pp_local_model_importing">Importation du modèle GGUF…</string>
+    <string name="pp_local_model_imported">%1$s importé</string>
+    <string name="pp_local_model_import_failed">Échec de l\'importation : %1$s</string>
+    <string name="pp_local_model_selected">Modèle local actif : %1$s</string>
+    <string name="pp_local_model_delete_title">Supprimer le modèle local ?</string>
+    <string name="pp_local_model_delete_message">Supprimer « %1$s » du stockage LLM local ?</string>
+    <string name="pp_local_model_deleted">Modèle local supprimé</string>
+    <string name="pp_local_model_use">Utiliser le modèle</string>
 </resources>

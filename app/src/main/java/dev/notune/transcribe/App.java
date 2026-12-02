@@ -1,6 +1,7 @@
 package dev.notune.transcribe;
 
 import android.app.Application;
+import android.content.ComponentCallbacks2;
 import android.os.Build;
 import android.os.StrictMode;
 import android.util.Log;
@@ -89,6 +90,17 @@ public class App extends Application {
                 Log.e(TAG, "First-run language bootstrap failed", t);
             }
         }, "app-bootstrap").start();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // TRIM_MEMORY_BACKGROUND (40) is non-deprecated on Android 14+ (API 34+)
+        // and covers background/low-memory trim levels (>= 40). unloadIfLoaded()
+        // is a strict no-op when libaura_llm.so was never loaded.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            LocalLlmBridge.unloadIfLoaded();
+        }
     }
 
     /**

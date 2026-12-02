@@ -4,7 +4,7 @@
 //! (`onStatusUpdate`, `onTextTranscribed`, `onPartialText`, `onAudioLevel`, `onSubtitleText`, `onAutoStop`)
 //! safely from Rust code across all surfaces.
 
-use jni::objects::{JObject, JValue};
+use jni::objects::{JObject, JString, JValue};
 use jni::JNIEnv;
 
 /// Clears a pending Java exception, if there is one, and reports whether one
@@ -151,4 +151,26 @@ pub fn notify_subtitle(env: &mut JNIEnv, obj: &JObject, text: &str, is_final: bo
 /// Invokes the recording-scoped auto-stop callback.
 pub fn notify_auto_stop_with_session(env: &mut JNIEnv, obj: &JObject, session_id: i32) {
     call_and_clear(env, obj, "onAutoStop", "(I)V", &[session_id.into()]);
+}
+
+/// Safely reads a nullable Java `String` and updates the native corrector's
+/// ephemeral session vocabulary. Clears any pending JNI exception and catches
+/// panics so nothing can unwind across FFI.
+pub fn set_ephemeral_context_from_jstring(env: &mut JNIEnv, context: JString) {
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if context.is_null() {
+            crate::corrector::clear_ephemeral_context();
+            return;
+        }
+        match env.get_string(&context) {
+            Ok(jstr) => {
+                let text = String::from(jstr);
+                crate::corrector::set_ephemeral_context(&text);
+            }
+            Err(_) => {
+                clear_exception(env, "set_ephemeral_context get_string");
+                crate::corrector::clear_ephemeral_context();
+            }
+        }
+    }));
 }

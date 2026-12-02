@@ -41,7 +41,7 @@ jobs:
       run: cargo fmt --all -- --check
 
     - name: Install native build dependencies
-      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev build-essential
+      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev build-essential libclang-dev
 
     - name: Rust workspace tests (hard gate)
       run: cargo test --workspace
@@ -285,7 +285,7 @@ jobs:
       uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2.7.8
 
     - name: Install CMake & Ninja
-      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libclang-dev
 
     - name: Cache cargo-ndk
       id: cache-cargo-ndk
@@ -696,9 +696,9 @@ jobs:
         name: Aura Transcribe v${{ env.VERSION_NAME }}
         tag_name: v${{ env.VERSION_NAME }}
         body_path: RELEASE_NOTES.md
-        prerelease: false
-        draft: false
-        make_latest: true
+        prerelease: true
+        draft: true
+        make_latest: false
         files: |
           Aura_Transcribe_v${{ env.VERSION_NAME }}.apk
           Aura_Transcribe_v${{ env.VERSION_NAME }}.aab

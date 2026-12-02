@@ -66,6 +66,9 @@ pub struct VoiceSessionState {
     /// Serializes the stop-vs-pump-start decision so exactly one path
     /// (streaming pump or whole-buffer) delivers the transcription.
     pub stream_lock: Arc<Mutex<()>>,
+    /// Generation of the ephemeral corrector context captured for this session,
+    /// used to clear it deterministically without clobbering a newer session.
+    pub ephemeral_gen: u64,
 }
 
 use crate::jni_util::{
@@ -106,6 +109,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         stream_cmd_tx: Mutex::new(None),
         streaming_active: Arc::new(AtomicBool::new(false)),
         stream_lock: Arc::new(Mutex::new(())),
+        ephemeral_gen: 0,
     };
 
     // Load engine in background: never block the caller on model I/O
@@ -154,6 +158,7 @@ fn terminate_session(state: &mut VoiceSessionState) {
         &state.session_cancelled,
         &state.stream_cmd_tx,
     );
+    crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
 }
 
 /// Begin microphone capture. With `auto_stop` set, a monitor thread watches
@@ -191,6 +196,7 @@ pub fn start_recording(
         state.streaming_active = Arc::new(AtomicBool::new(false));
     }
     state.session_id = session_id;
+    state.ephemeral_gen = crate::corrector::current_ephemeral_gen();
     state.last_level_sent_ms.store(0, Ordering::Relaxed);
     let buffer_clone = state.audio_buffer.clone();
 
@@ -236,6 +242,7 @@ pub fn start_recording(
     let session_active_monitor = session_active.clone();
     let streaming_active = state.streaming_active.clone();
     let stream_lock = state.stream_lock.clone();
+    let ephemeral_gen = state.ephemeral_gen;
     std::thread::spawn(move || {
         streaming_pump(
             jvm_pump,
@@ -247,6 +254,7 @@ pub fn start_recording(
             session_id_pump,
             streaming_active,
             stream_lock,
+            ephemeral_gen,
         )
     });
 
@@ -425,6 +433,7 @@ fn streaming_pump(
     session_id: i32,
     streaming_active: Arc<AtomicBool>,
     stream_lock: Arc<Mutex<()>>,
+    ephemeral_gen: u64,
 ) {
     // Wait for the engine (a recording can start while it is still loading).
     let engine_arc = loop {
@@ -492,6 +501,7 @@ fn streaming_pump(
         if msg == "Canceled" {
             let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
             streaming_active.store(false, Ordering::SeqCst);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             return;
         }
         let still_active = {
@@ -510,13 +520,20 @@ fn streaming_pump(
                 false
             }
         };
-        if still_active || session_cancelled.load(Ordering::SeqCst) {
+        if still_active {
+            return;
+        }
+        if session_cancelled.load(Ordering::SeqCst) {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             return;
         }
         if local.is_empty() {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             notify_status_with_session(&mut env, obj, &format!("Error: {}", msg), session_id);
         } else {
-            match engine::transcribe_shared(&engine_arc, local) {
+            let fallback = engine::transcribe_shared(&engine_arc, local);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            match fallback {
                 Ok(t) => {
                     if session_cancelled.load(Ordering::SeqCst) {
                         return;
@@ -541,6 +558,8 @@ fn streaming_pump(
         }
         return;
     }
+
+    crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
 
     {
         let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -620,6 +639,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
 
     // Guard against empty buffer (mic permission denied, instant stop, etc.)
     if buffer.is_empty() {
+        crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
         notify_status_with_session(
             &mut env,
             state.target_ref.as_obj(),
@@ -632,6 +652,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     let jvm = state.jvm.clone();
     let target_ref = state.target_ref.clone();
     let session_cancelled = state.session_cancelled.clone();
+    let ephemeral_gen = state.ephemeral_gen;
 
     notify_status_with_session(
         &mut env,
@@ -643,19 +664,24 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     std::thread::spawn(move || {
         let mut env = match jvm.attach_current_thread() {
             Ok(e) => e,
-            Err(_) => return,
+            Err(_) => {
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+                return;
+            }
         };
         let obj = target_ref.as_obj();
 
         // Wait for engine if somehow still loading
         if engine::get_engine().is_none() {
             if let Err(_) = engine::ensure_loaded(&mut env, obj) {
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
                 return;
             }
         }
 
         if let Some(eng_arc) = engine::get_engine() {
             let res = engine::transcribe_shared(&eng_arc, buffer);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
 
             if session_cancelled.load(Ordering::SeqCst) {
                 return;
@@ -682,8 +708,16 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
                     }
                 }
             }
-        } else if !session_cancelled.load(Ordering::SeqCst) {
-            notify_status_with_session(&mut env, obj, "Error: model not loaded", state_session_id);
+        } else {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            if !session_cancelled.load(Ordering::SeqCst) {
+                notify_status_with_session(
+                    &mut env,
+                    obj,
+                    "Error: model not loaded",
+                    state_session_id,
+                );
+            }
         }
     });
 }
@@ -712,6 +746,7 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         .stream_cmd_tx
         .lock()
         .unwrap_or_else(|p| p.into_inner()) = None;
+    crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
     notify_status_with_session(
         &mut env,
         state.target_ref.as_obj(),

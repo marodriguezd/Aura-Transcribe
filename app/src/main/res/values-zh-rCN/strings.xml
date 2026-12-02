@@ -166,6 +166,18 @@
     <string name="pp_test_success">后期处理工作正常</string>
     <string name="pp_test_error">后期处理测试失败：%1$s</string>
     <string name="pp_not_configured_prompt">AI 后期处理尚未配置。请在设置中添加 API 密钥。</string>
+    <string name="pp_voice_edit_enable">语音编辑模式（编辑选中文本）</string>
+    <string name="pp_app_rules_button">按应用提示词规则</string>
+    <string name="pp_app_rules_title">按应用提示词规则</string>
+    <string name="pp_app_rules_empty">尚无应用规则。添加规则以在指定应用中使用特定提示词。</string>
+    <string name="pp_app_rules_add">添加规则</string>
+    <string name="pp_app_rule_add_title">添加应用规则</string>
+    <string name="pp_app_rule_package_hint">应用包名（如 com.whatsapp）</string>
+    <string name="pp_app_rule_invalid_package">请输入有效的应用包名</string>
+    <string name="pp_app_rule_saved">规则已保存</string>
+    <string name="pp_app_rule_delete_title">移除规则？</string>
+    <string name="pp_app_rule_delete_message">移除 %1$s 的提示词规则？</string>
+    <string name="pp_app_rule_deleted">规则已移除</string>
 
     <!-- Custom words dictionary (fork addition): phonetic post-correction -->
     <string name="cw_card_title">自定义词语</string>
@@ -178,6 +190,7 @@
     <string name="cw_save">保存</string>
     <string name="cw_saved">已保存</string>
     <string name="cw_save_error">保存词典失败</string>
+    <string name="cw_auto_learn_enable">自动学习手动修正的词</string>
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="debug_model_title">需要调试模型</string>
@@ -319,4 +332,29 @@
     <string name="setting_language">应用语言</string>
     <string name="language_auto">自动（跟随系统）</string>
     <string name="ime_subtype_voice">语音</string>
+    <!-- On-device LLM post-processing (local_llm) -->
+    <string name="pp_local_model_label">本地 GGUF 模型</string>
+    <string name="pp_local_model_none">未选择 GGUF 模型</string>
+    <string name="pp_local_model_manage">管理本地模型</string>
+    <string name="pp_local_model_required">请先导入并选择一个本地 GGUF 模型</string>
+    <string name="pp_local_engine_unavailable">此设备不支持本地 LLM 引擎</string>
+    <string name="pp_local_models_title">本地 LLM 模型</string>
+    <string name="pp_local_models_empty">尚未导入任何 GGUF 模型。请导入 .gguf 文件或查看推荐模型。</string>
+    <string name="pp_local_models_import">导入 GGUF</string>
+    <string name="pp_local_models_recommended">推荐模型</string>
+    <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
+    <string name="pp_local_model_desc_qwen05b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 搭配 Nemotron ASR 快速润色</string>
+    <string name="pp_local_model_desc_qwen15b">6 GB+ 内存可选 · Q4_K_M（约 1.0 GB）— 更强的标点与文本润色</string>
+    <string name="pp_local_model_desc_qwen3b">8 GB+ 内存可选 · Q4_K_M（约 2.0 GB）— 更适合语音编辑与多语言</string>
+    <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>
+    <string name="pp_local_model_fit_too_large">超出本设备内存上限 — 已跳过以防止崩溃</string>
+    <string name="pp_local_model_too_large_error">所选 GGUF 模型超出本设备内存上限</string>
+    <string name="pp_local_model_importing">正在导入 GGUF 模型…</string>
+    <string name="pp_local_model_imported">已导入 %1$s</string>
+    <string name="pp_local_model_import_failed">导入失败：%1$s</string>
+    <string name="pp_local_model_selected">当前本地模型：%1$s</string>
+    <string name="pp_local_model_delete_title">删除本地模型？</string>
+    <string name="pp_local_model_delete_message">确定要从本地 LLM 存储中删除“%1$s”吗？</string>
+    <string name="pp_local_model_deleted">已删除本地模型</string>
+    <string name="pp_local_model_use">使用此模型</string>
 </resources>

@@ -15,6 +15,8 @@ import android.widget.Toast;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.text.InputType;
 import android.util.Log;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -26,6 +28,8 @@ import android.view.inputmethod.EditorInfo;
 import android.content.res.ColorStateList;
 import android.view.ContextThemeWrapper;
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
@@ -62,6 +66,14 @@ public class RustInputMethodService extends InputMethodService {
     private Button cancelButton;
     private com.google.android.material.materialswitch.MaterialSwitch ppToggle;
     private String lastRawTranscript = null;
+    private DictationContext sessionDictationContext = DictationContext.EMPTY;
+    private CorrectionLearner.ObservationWindow editObservation = null;
+    private final Runnable editDebounceRunnable = this::flushEditObservation;
+    private final ExecutorService learningExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "ime-correction-learner");
+        t.setDaemon(true);
+        return t;
+    });
     private View backspaceButton;
     private View spaceButton;
     private View enterButton;
@@ -272,8 +284,12 @@ public class RustInputMethodService extends InputMethodService {
                                 suppressPpToggle = false;
                             }
                             settingsManager.setPostProcessEnabled(false);
+                            int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                                    settingsManager.getProviderId())
+                                    ? R.string.pp_local_model_required
+                                    : R.string.pp_not_configured_prompt;
                             Toast.makeText(RustInputMethodService.this,
-                                    R.string.pp_not_configured_prompt, Toast.LENGTH_LONG).show();
+                                    guidanceRes, Toast.LENGTH_LONG).show();
                             return;
                         }
                         settingsManager.setPostProcessEnabled(true);
@@ -442,6 +458,11 @@ public class RustInputMethodService extends InputMethodService {
                         if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
                         return;
                     }
+                    cancelEditObservation();
+                    sessionDictationContext = captureDictationContext();
+                    try {
+                        setEphemeralContext(sessionDictationContext.toEphemeralContextText());
+                    } catch (Throwable ignored) { }
                     startRecording(isAutoStopEnabled(), ++currentSessionId);
                     updateRecordButtonUI(true);
                 }
@@ -502,6 +523,11 @@ public class RustInputMethodService extends InputMethodService {
                     if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
                     return;
                 }
+                cancelEditObservation();
+                sessionDictationContext = captureDictationContext();
+                try {
+                    setEphemeralContext(sessionDictationContext.toEphemeralContextText());
+                } catch (Throwable ignored) { }
                 startRecording(autoStop, ++currentSessionId);
                 updateRecordButtonUI(true);
             });
@@ -567,8 +593,35 @@ public class RustInputMethodService extends InputMethodService {
 
     @Override
     public void onFinishInput() {
+        flushEditObservation();
         super.onFinishInput();
         inputActive = false;
+    }
+
+    @Override
+    public void onUpdateSelection(int oldSelStart, int oldSelEnd,
+                                  int newSelStart, int newSelEnd,
+                                  int candidatesStart, int candidatesEnd) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+                candidatesStart, candidatesEnd);
+        if (editObservation == null || isRecording || isDestroyed) return;
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei != null && isSensitiveInputType(ei.inputType)) {
+            cancelEditObservation();
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (editObservation.isExpired(now)) {
+            cancelEditObservation();
+            return;
+        }
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        String observed = readSurroundingTextSafely(ic);
+        if (!observed.isEmpty() && editObservation.onEdit(observed, now) && mainHandler != null) {
+            mainHandler.removeCallbacks(editDebounceRunnable);
+            mainHandler.postDelayed(editDebounceRunnable, CorrectionLearner.DEBOUNCE_MS);
+        }
     }
 
     private void updateRecordButtonUI(boolean recording) {
@@ -645,6 +698,9 @@ public class RustInputMethodService extends InputMethodService {
     @Override
     public void onDestroy() {
         currentSessionId++;
+        sessionDictationContext = DictationContext.EMPTY;
+        cancelEditObservation();
+        learningExecutor.shutdown();
         if (isRecording || resultPending) {
             isRecording = false;
             resultPending = false;
@@ -675,6 +731,7 @@ public class RustInputMethodService extends InputMethodService {
     // Native methods: JNI bridge into the Rust voice session (see AGENTS.md S4.3)
     private native void initNative(RustInputMethodService service);
     private native void cleanupNative();
+    private native void setEphemeralContext(String context);
     private native void startRecording(boolean autoStop, int sessionId);
     private native void stopRecording();
     private native void cancelRecording();
@@ -826,6 +883,7 @@ public class RustInputMethodService extends InputMethodService {
         lastStatus = "Canceled";
         resultPending = false;
         lastRawTranscript = null;
+        sessionDictationContext = DictationContext.EMPTY;
         try { cancelRecording(); } catch (Throwable ignored) { }
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
@@ -852,6 +910,7 @@ public class RustInputMethodService extends InputMethodService {
                 // Nothing recognized — don't insert a stray space.
                 resultPending = false;
                 lastRawTranscript = null;
+                sessionDictationContext = DictationContext.EMPTY;
                 updateRecordButtonUI(false);
                 if (statusView != null) statusView.setText(getString(R.string.ime_tap_to_record));
                 if (pauseAudioActive) {
@@ -866,6 +925,7 @@ public class RustInputMethodService extends InputMethodService {
             }
 
             lastRawTranscript = text;
+            final DictationContext dictationContext = sessionDictationContext;
             SettingsManager settings = new SettingsManager(this);
             // Cheap switch check (no credential I/O on this thread). Whether a
             // usable credential exists is decided inside PostProcessor by a read
@@ -888,7 +948,7 @@ public class RustInputMethodService extends InputMethodService {
                 new PostProcessor(settings, mainHandler,
                         () -> processingSessionId == currentSessionId && !isDestroyed,
                         this)
-                        .process(text, new PostProcessor.PostProcessCallback() {
+                        .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
                     @Override
                     public void onSuccess(String refinedText) {
                         if (processingSessionId != currentSessionId) return;
@@ -948,10 +1008,16 @@ public class RustInputMethodService extends InputMethodService {
     private void commitFinalText(String text) {
         resultPending = false;
         lastRawTranscript = null;
-        String committed = text + " ";
+        boolean replacingSelection = sessionDictationContext != null
+                && !sessionDictationContext.getSelectedText().isEmpty();
+        sessionDictationContext = DictationContext.EMPTY;
+        // When replacing an active selection (e.g. Voice Edit Mode), commit the
+        // exact replacement without appending a stray trailing space.
+        String committed = replacingSelection ? text : (text + " ");
         InputConnection ic = getCurrentInputConnection();
         if (inputActive && ic != null) {
             commitTranscribedText(ic, committed);
+            startEditObservation(text);
         } else {
             // No editor is focused right now (common on long transcribes where
             // a web field in Firefox/Gemini dropped focus while we processed
@@ -1025,6 +1091,112 @@ public class RustInputMethodService extends InputMethodService {
 
     public void onAudioLevel(float level) {
         onAudioLevel(level, currentSessionId);
+    }
+
+    /**
+     * Captures a bounded snapshot of the focused editor right when recording
+     * starts so the context reflects the target field and selection before
+     * insertion (and survives focus loss during long or background recordings).
+     */
+    private DictationContext captureDictationContext() {
+        try {
+            EditorInfo editorInfo = getCurrentInputEditorInfo();
+            String appPackage = editorInfo != null ? editorInfo.packageName : "";
+            InputConnection ic = getCurrentInputConnection();
+            if (ic == null) {
+                return DictationContext.of(appPackage, "", "");
+            }
+            CharSequence before = null;
+            CharSequence selected = null;
+            try {
+                before = ic.getTextBeforeCursor(
+                        DictationContext.MAX_TEXT_BEFORE_CURSOR_LENGTH, 0);
+            } catch (RuntimeException ignored) {
+            }
+            try {
+                selected = ic.getSelectedText(0);
+            } catch (RuntimeException ignored) {
+            }
+            return DictationContext.of(
+                    appPackage,
+                    before != null ? before.toString() : "",
+                    selected != null ? selected.toString() : "");
+        } catch (RuntimeException e) {
+            return DictationContext.EMPTY;
+        }
+    }
+
+    /** Returns true when {@code inputType} marks a password/sensitive field. */
+    static boolean isSensitiveInputType(int inputType) {
+        int inputClass = inputType & InputType.TYPE_MASK_CLASS;
+        int variation = inputType & InputType.TYPE_MASK_VARIATION;
+        if (inputClass == InputType.TYPE_CLASS_TEXT) {
+            return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+        }
+        if (inputClass == InputType.TYPE_CLASS_NUMBER) {
+            return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        }
+        return false;
+    }
+
+    private void startEditObservation(String insertedText) {
+        cancelEditObservation();
+        if (insertedText == null || insertedText.trim().isEmpty()) return;
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei == null || isSensitiveInputType(ei.inputType)) return;
+        String pkg = ei.packageName != null ? ei.packageName : "";
+        editObservation = new CorrectionLearner.ObservationWindow(
+                insertedText, pkg, SystemClock.elapsedRealtime());
+    }
+
+    private void flushEditObservation() {
+        if (mainHandler != null) {
+            mainHandler.removeCallbacks(editDebounceRunnable);
+        }
+        final CorrectionLearner.ObservationWindow window = editObservation;
+        editObservation = null;
+        if (window == null) return;
+        final String observed = window.consumeForEvaluation();
+        if (observed == null || learningExecutor.isShutdown()) return;
+        final String original = window.getOriginalInserted();
+        final Context appContext = getApplicationContext();
+        final File filesDir = getFilesDir();
+        try {
+            learningExecutor.execute(() -> {
+                if (new SettingsManager(appContext).isAutoLearnWordsEnabled()) {
+                    new CorrectionLearner(filesDir).recordObservation(original, observed);
+                }
+            });
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void cancelEditObservation() {
+        if (mainHandler != null) {
+            mainHandler.removeCallbacks(editDebounceRunnable);
+        }
+        if (editObservation != null) {
+            editObservation.cancel();
+            editObservation = null;
+        }
+    }
+
+    private static String readSurroundingTextSafely(InputConnection ic) {
+        CharSequence before = null;
+        CharSequence after = null;
+        try {
+            before = ic.getTextBeforeCursor(DictationContext.MAX_TEXT_BEFORE_CURSOR_LENGTH, 0);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            after = ic.getTextAfterCursor(DictationContext.MAX_TEXT_BEFORE_CURSOR_LENGTH, 0);
+        } catch (RuntimeException ignored) {
+        }
+        String b = before != null ? before.toString() : "";
+        String a = after != null ? after.toString() : "";
+        return b + a;
     }
 
     private boolean isPauseAudioEnabled() {

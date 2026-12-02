@@ -10,11 +10,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Toast;
 import androidx.annotation.StringRes;
+
+import java.io.File;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Optional Accessibility service that inserts already-recognised dictation into
@@ -51,6 +57,16 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
      */
     private AccessibilityNodeInfo mLastFocusedNode = null;
 
+    private final Object mEditLock = new Object();
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService mLearningExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "a11y-correction-learner");
+        t.setDaemon(true);
+        return t;
+    });
+    private CorrectionLearner.ObservationWindow mEditObservation = null;
+    private final Runnable mEditDebounceRunnable = this::flushEditObservation;
+
     public interface FocusChangeListener {
         void onFocusChanged(boolean isEditableFocused);
     }
@@ -81,6 +97,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (sInstance == this) {
             sInstance = null;
         }
+        cancelEditObservation();
         clearLastFocusedNode();
         Log.i(TAG, "FloatingDictationAccessibilityService unbound");
         return super.onUnbind(intent);
@@ -91,6 +108,8 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (sInstance == this) {
             sInstance = null;
         }
+        cancelEditObservation();
+        mLearningExecutor.shutdown();
         clearLastFocusedNode();
         super.onDestroy();
         Log.i(TAG, "FloatingDictationAccessibilityService destroyed");
@@ -117,7 +136,13 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             // to a window that may already be gone. Release it so a later
             // performInsert() cannot target a stale/destroyed node.
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                flushEditObservation();
                 clearLastFocusedNode();
+                return;
+            }
+
+            if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                handleTextChangedEvent(event, eventPkg);
                 return;
             }
 
@@ -209,6 +234,109 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     /**
+     * Thread-safe convenience wrapper that captures a bounded
+     * {@link DictationContext} from the active accessibility service instance,
+     * or returns {@link DictationContext#EMPTY} when the service is disabled.
+     */
+    public static DictationContext captureActiveContextSnapshot() {
+        FloatingDictationAccessibilityService service = sInstance;
+        return service != null ? service.captureContextSnapshot() : DictationContext.EMPTY;
+    }
+
+    /**
+     * Thread-safe snapshot of the currently focused editable field in another
+     * app (package name, text before cursor, and selected text).
+     *
+     * <p>Synchronized consistently with {@link #mLastFocusedNode} and never
+     * retains any {@link AccessibilityNodeInfo} reference beyond this call.
+     * Stale or recycled nodes degrade cleanly to {@link DictationContext#EMPTY}.</p>
+     */
+    public DictationContext captureContextSnapshot() {
+        String ownPackage = null;
+        try {
+            ownPackage = getPackageName();
+        } catch (RuntimeException ignored) {
+        }
+
+        AccessibilityNodeInfo rootNode = null;
+        AccessibilityNodeInfo focusedNode = null;
+        try {
+            rootNode = getRootInActiveWindow();
+            if (rootNode != null) {
+                focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (focusedNode == null) {
+                    focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+                }
+                if (focusedNode != null) {
+                    DictationContext fromActive = extractContextFromNode(focusedNode, ownPackage);
+                    if (!fromActive.isEmpty()) {
+                        return fromActive;
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+        } finally {
+            release(focusedNode);
+            release(rootNode);
+        }
+
+        synchronized (this) {
+            if (mLastFocusedNode == null) {
+                return DictationContext.EMPTY;
+            }
+            try {
+                mLastFocusedNode.refresh();
+                return extractContextFromNode(mLastFocusedNode, ownPackage);
+            } catch (RuntimeException e) {
+                return DictationContext.EMPTY;
+            }
+        }
+    }
+
+    private static DictationContext extractContextFromNode(
+            AccessibilityNodeInfo node, String ownPackage) {
+        if (node == null) return DictationContext.EMPTY;
+        CharSequence pkgSeq = node.getPackageName();
+        String pkg = pkgSeq != null ? pkgSeq.toString() : "";
+        if (ownPackage != null && ownPackage.equals(pkg)) {
+            return DictationContext.EMPTY;
+        }
+        if (!node.isEditable() || !node.isEnabled()) {
+            return DictationContext.EMPTY;
+        }
+        if (node.isPassword()) {
+            return DictationContext.of(pkg, "", "");
+        }
+        CharSequence textSeq = node.getText();
+        String fullText = textSeq != null ? textSeq.toString() : "";
+        int selStart = node.getTextSelectionStart();
+        int selEnd = node.getTextSelectionEnd();
+        return extractContextFromText(pkg, fullText, selStart, selEnd);
+    }
+
+    /**
+     * Pure helper that slices {@code fullText} into {@code textBeforeCursor}
+     * and {@code selectedText} using the reported selection offsets.
+     *
+     * <p>Unknown or out-of-range offsets (some fields report {@code -1})
+     * degrade to treating the full text as preceding context with no selection,
+     * matching {@link #insertAtSelection}.</p>
+     */
+    static DictationContext extractContextFromText(
+            String appPackage, String fullText, int selStart, int selEnd) {
+        String text = fullText != null ? fullText : "";
+        int len = text.length();
+        if (selStart >= 0 && selEnd >= 0 && selStart <= len && selEnd <= len) {
+            int start = Math.min(selStart, selEnd);
+            int end = Math.max(selStart, selEnd);
+            String before = text.substring(0, start);
+            String selected = end > start ? text.substring(start, end) : "";
+            return DictationContext.of(appPackage, before, selected);
+        }
+        return DictationContext.of(appPackage, text, "");
+    }
+
+    /**
      * Inserts {@code text} into the active focused text field, falling back to
      * the clipboard when that is not possible.
      *
@@ -269,10 +397,23 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
         try {
             if (targetNode != null && targetNode.isEditable() && targetNode.isEnabled()) {
+                boolean isPassword = targetNode.isPassword();
+                CharSequence targetPkgSeq = targetNode.getPackageName();
+                String targetPkg = targetPkgSeq != null ? targetPkgSeq.toString() : "";
+                String ownPkg = "";
+                try {
+                    ownPkg = getPackageName();
+                } catch (RuntimeException ignored) {
+                }
+                cancelEditObservation();
+
                 // Priority 1: ACTION_PASTE inserts at the cursor and replaces the
                 // selection, exactly like a user pressing Paste.
                 if (setClipboardSafely(this, text) && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
+                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
+                        startEditObservation(text.toString(), targetPkg);
+                    }
                     return true;
                 }
 
@@ -282,6 +423,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 // sentence appended to the end, and dictating over a selection
                 // destroyed the field's content order. Insert at the real
                 // selection instead, and leave the caret after the inserted text.
+                targetNode.refresh();
                 int selStart = targetNode.getTextSelectionStart();
                 int selEnd = targetNode.getTextSelectionEnd();
                 CharSequence existing = targetNode.getText();
@@ -299,6 +441,9 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret);
                     targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
                     Log.i(TAG, "Inserted text via ACTION_SET_TEXT at cursor");
+                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
+                        startEditObservation(text.toString(), targetPkg);
+                    }
                     return true;
                 }
             }
@@ -314,10 +459,111 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return copyToClipboardFallback(this, text);
     }
 
+    private void startEditObservation(String insertedText, String targetPackage) {
+        if (insertedText == null || insertedText.trim().isEmpty()) return;
+        synchronized (mEditLock) {
+            mMainHandler.removeCallbacks(mEditDebounceRunnable);
+            if (mEditObservation != null) {
+                mEditObservation.cancel();
+            }
+            mEditObservation = new CorrectionLearner.ObservationWindow(
+                    insertedText, targetPackage, SystemClock.elapsedRealtime());
+        }
+    }
+
+    private void handleTextChangedEvent(AccessibilityEvent event, CharSequence eventPkg) {
+        if (eventPkg == null) return;
+        final long now = SystemClock.elapsedRealtime();
+        synchronized (mEditLock) {
+            if (mEditObservation == null) return;
+            if (!mEditObservation.getTargetPackage().contentEquals(eventPkg)) return;
+            if (mEditObservation.isExpired(now)) {
+                mEditObservation.cancel();
+                mEditObservation = null;
+                mMainHandler.removeCallbacks(mEditDebounceRunnable);
+                return;
+            }
+        }
+
+        String updatedText = null;
+        AccessibilityNodeInfo source = null;
+        try {
+            source = event.getSource();
+            if (source != null) {
+                if (source.isPassword() || !source.isEditable()) {
+                    cancelEditObservation();
+                    return;
+                }
+                CharSequence t = source.getText();
+                if (t != null) {
+                    updatedText = t.toString();
+                }
+            }
+        } catch (RuntimeException ignored) {
+        } finally {
+            release(source);
+        }
+
+        if (updatedText == null) {
+            List<CharSequence> texts = event.getText();
+            if (texts != null && !texts.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (CharSequence cs : texts) {
+                    if (cs != null) sb.append(cs);
+                }
+                updatedText = sb.toString();
+            }
+        }
+        if (updatedText == null || updatedText.isEmpty()) return;
+
+        synchronized (mEditLock) {
+            if (mEditObservation != null && mEditObservation.onEdit(updatedText, now)) {
+                mMainHandler.removeCallbacks(mEditDebounceRunnable);
+                mMainHandler.postDelayed(mEditDebounceRunnable, CorrectionLearner.DEBOUNCE_MS);
+            }
+        }
+    }
+
+    private void flushEditObservation() {
+        final CorrectionLearner.ObservationWindow window;
+        synchronized (mEditLock) {
+            mMainHandler.removeCallbacks(mEditDebounceRunnable);
+            window = mEditObservation;
+            mEditObservation = null;
+        }
+        if (window == null) return;
+        final String observed = window.consumeForEvaluation();
+        if (observed == null || mLearningExecutor.isShutdown()) return;
+        final String original = window.getOriginalInserted();
+        final Context appContext = getApplicationContext();
+        final File filesDir = getFilesDir();
+        try {
+            mLearningExecutor.execute(() -> {
+                if (new SettingsManager(appContext).isAutoLearnWordsEnabled()) {
+                    new CorrectionLearner(filesDir).recordObservation(original, observed);
+                }
+            });
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void cancelEditObservation() {
+        synchronized (mEditLock) {
+            mMainHandler.removeCallbacks(mEditDebounceRunnable);
+            if (mEditObservation != null) {
+                mEditObservation.cancel();
+                mEditObservation = null;
+            }
+        }
+    }
+
     /**
      * Splices {@code insert} into {@code existing} at the current selection,
-     * replacing the selected range. Pure and side-effect free so the insertion
-     * contract is unit-testable without a device.
+     * replacing only the selected range. Reversed selection bounds
+     * ({@code selStart > selEnd}, e.g. from right-to-left handle drags) are
+     * normalized to {@code [min, max]} to match {@link #extractContextFromText}.
+     * Pure and side-effect free so the insertion contract is unit-testable
+     * without a device.
      *
      * <p>An unknown or out-of-range selection (some fields report -1) degrades to
      * appending at the end, which is the previous behaviour for the cases where
@@ -326,9 +572,12 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     static String insertAtSelection(String existing, int selStart, int selEnd, String insert) {
         String base = existing == null ? "" : existing;
         String addition = insert == null ? "" : insert;
-        int start = selStart;
-        int end = selEnd;
-        if (start < 0 || end < 0 || start > base.length() || end > base.length() || start > end) {
+        int start;
+        int end;
+        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
+            start = Math.min(selStart, selEnd);
+            end = Math.max(selStart, selEnd);
+        } else {
             start = base.length();
             end = base.length();
         }
@@ -338,9 +587,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     /** Caret offset after {@link #insertAtSelection} has been applied. */
     static int caretAfterInsert(String existing, int selStart, int selEnd, int insertLength) {
         String base = existing == null ? "" : existing;
-        int start = selStart;
-        int end = selEnd;
-        if (start < 0 || end < 0 || start > base.length() || end > base.length() || start > end) {
+        int start;
+        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
+            start = Math.min(selStart, selEnd);
+        } else {
             start = base.length();
         }
         return start + Math.max(insertLength, 0);

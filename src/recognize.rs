@@ -43,6 +43,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RecognizeActivity_start
 ) {
     with_recog_state(|state| {
         if let Some(state) = state.as_mut() {
+            // RecognizeActivity has no editor cursor context; clear any stale
+            // ephemeral terms from IME/overlay before starting.
+            crate::corrector::clear_ephemeral_context();
             voice_session::start_recording(env, state, auto_stop != 0, session_id as i32);
         }
     });

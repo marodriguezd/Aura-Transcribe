@@ -596,7 +596,17 @@ pub fn get_engine() -> Option<Arc<Mutex<Engine>>> {
 /// normal error, and a lock poisoned by an earlier panic is recovered instead
 /// of propagating the poison forever.
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None)
+    transcribe_shared_with_task(engine, samples, None, true)
+}
+
+/// Runs a transcription on the shared engine for file transcription, using only
+/// the persistent `custom_words` dictionary so ephemeral dictation-session
+/// terms from IME/overlay never leak into audio-file transcripts.
+pub fn transcribe_file_shared(
+    engine: &Arc<Mutex<Engine>>,
+    samples: Vec<f32>,
+) -> Result<String, String> {
+    transcribe_shared_with_task(engine, samples, None, false)
 }
 
 /// Runs a transcription on the shared engine for the live-subtitle path,
@@ -608,14 +618,21 @@ pub fn transcribe_subtitle(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
 ) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, Some(transcribe_cpp::Task::Transcribe))
+    transcribe_shared_with_task(
+        engine,
+        samples,
+        Some(transcribe_cpp::Task::Transcribe),
+        false,
+    )
 }
 
-/// Shared implementation behind [`transcribe_shared`] / [`transcribe_subtitle`].
+/// Shared implementation behind [`transcribe_shared`] / [`transcribe_file_shared`]
+/// / [`transcribe_subtitle`].
 fn transcribe_shared_with_task(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
     task: Option<transcribe_cpp::Task>,
+    use_ephemeral: bool,
 ) -> Result<String, String> {
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
@@ -636,7 +653,11 @@ fn transcribe_shared_with_task(
     // the engine's own resilience pattern (AGENTS.md §5.1).
     let result = result.map(|text| {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            crate::corrector::correct_if_enabled(&text)
+            if use_ephemeral {
+                crate::corrector::correct_if_enabled(&text)
+            } else {
+                crate::corrector::correct_persistent_only(&text)
+            }
         }))
         .unwrap_or_else(|_| {
             log::error!("corrector panicked; returning raw transcript");
@@ -699,7 +720,11 @@ fn stream_shared(
     });
     result.map(|text| {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            crate::corrector::correct_if_enabled(&text)
+            if surface == StreamSurface::Subtitle {
+                crate::corrector::correct_persistent_only(&text)
+            } else {
+                crate::corrector::correct_if_enabled(&text)
+            }
         }))
         .unwrap_or_else(|_| {
             log::error!("corrector panicked; returning raw transcript");
@@ -743,6 +768,7 @@ pub fn reset() {
     }
     *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) = None;
     STREAMING_CAPABLE.store(false, Ordering::SeqCst);
+    crate::corrector::clear_ephemeral_context();
     *state = LoadState::Idle;
 }
 

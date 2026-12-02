@@ -163,6 +163,18 @@
     <string name="pp_test_success">Постобработка работает</string>
     <string name="pp_test_error">Ошибка проверки постобработки: %1$s</string>
     <string name="pp_not_configured_prompt">Постобработка ИИ не настроена. Добавьте ключ API в настройках.</string>
+    <string name="pp_voice_edit_enable">Режим голосового редактирования (выделенный текст)</string>
+    <string name="pp_app_rules_button">Правила промптов по приложениям</string>
+    <string name="pp_app_rules_title">Правила промптов по приложениям</string>
+    <string name="pp_app_rules_empty">Правил для приложений пока нет. Добавьте правило, чтобы использовать отдельный промпт в нужном приложении.</string>
+    <string name="pp_app_rules_add">Добавить правило</string>
+    <string name="pp_app_rule_add_title">Новое правило для приложения</string>
+    <string name="pp_app_rule_package_hint">Имя пакета приложения (напр. com.whatsapp)</string>
+    <string name="pp_app_rule_invalid_package">Введите корректное имя пакета</string>
+    <string name="pp_app_rule_saved">Правило сохранено</string>
+    <string name="pp_app_rule_delete_title">Удалить правило?</string>
+    <string name="pp_app_rule_delete_message">Удалить правило промпта для %1$s?</string>
+    <string name="pp_app_rule_deleted">Правило удалено</string>
 
     <!-- Словарь пользовательских слов (добавление форка): фонетическая коррекция -->
     <string name="cw_card_title">Свои слова</string>
@@ -175,6 +187,7 @@
     <string name="cw_save">Сохранить</string>
     <string name="cw_saved">Сохранено</string>
     <string name="cw_save_error">Не удалось сохранить словарь</string>
+    <string name="cw_auto_learn_enable">Автоматически запоминать исправленные слова</string>
 
     <!-- Отладочная сборка: модель скачивается при первом запуске, чтобы APK оставался небольшим -->
     <string name="debug_model_title">Требуется отладочная модель</string>
@@ -298,4 +311,29 @@
     <string name="setting_language">Язык приложения</string>
     <string name="language_auto">Автоматически (система)</string>
     <string name="ime_subtype_voice">Голос</string>
+    <!-- On-device LLM post-processing (local_llm) -->
+    <string name="pp_local_model_label">Локальная модель GGUF</string>
+    <string name="pp_local_model_none">Модель GGUF не выбрана</string>
+    <string name="pp_local_model_manage">Управление локальными моделями</string>
+    <string name="pp_local_model_required">Сначала импортируйте и выберите локальную модель GGUF</string>
+    <string name="pp_local_engine_unavailable">Локальный движок LLM недоступен на этом устройстве</string>
+    <string name="pp_local_models_title">Локальные модели LLM</string>
+    <string name="pp_local_models_empty">Модели GGUF ещё не импортированы. Импортируйте файл .gguf или откройте рекомендуемые модели.</string>
+    <string name="pp_local_models_import">Импорт GGUF</string>
+    <string name="pp_local_models_recommended">Рекомендуемые</string>
+    <string name="pp_local_models_recommended_title">Рекомендуемые локальные модели LLM</string>
+    <string name="pp_local_model_desc_qwen05b">По умолчанию для 4 ГБ+ ОЗУ · Q4_K_M (~400 МБ) — быстрая очистка вместе с Nemotron ASR</string>
+    <string name="pp_local_model_desc_qwen15b">Опционально для 6 ГБ+ ОЗУ · Q4_K_M (~1,0 ГБ) — улучшенная пунктуация и очистка</string>
+    <string name="pp_local_model_desc_qwen3b">Опционально для 8 ГБ+ ОЗУ · Q4_K_M (~2,0 ГБ) — лучше для голосового редактирования и нескольких языков</string>
+    <string name="pp_local_model_fit_tight">ОЗУ на пределе — возможны замедления или ранняя выгрузка</string>
+    <string name="pp_local_model_fit_too_large">Слишком велика для ОЗУ этого устройства — пропущена во избежание сбоев</string>
+    <string name="pp_local_model_too_large_error">Выбранная модель GGUF слишком велика для ОЗУ этого устройства</string>
+    <string name="pp_local_model_importing">Импорт модели GGUF…</string>
+    <string name="pp_local_model_imported">Импортировано: %1$s</string>
+    <string name="pp_local_model_import_failed">Ошибка импорта: %1$s</string>
+    <string name="pp_local_model_selected">Активная локальная модель: %1$s</string>
+    <string name="pp_local_model_delete_title">Удалить локальную модель?</string>
+    <string name="pp_local_model_delete_message">Удалить «%1$s» из локального хранилища LLM?</string>
+    <string name="pp_local_model_deleted">Локальная модель удалена</string>
+    <string name="pp_local_model_use">Использовать модель</string>
 </resources>

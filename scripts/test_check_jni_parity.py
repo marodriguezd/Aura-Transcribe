@@ -433,6 +433,28 @@ class JniParityGateTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertEqual(0, self.verified_count(out))
 
+    def test_workspace_crate_export_passes(self) -> None:
+        root = self.build_tree(
+            {
+                "com/example/Bridge.java": (
+                    "package com.example;\n"
+                    "public class Bridge {\n"
+                    "    private static native boolean ping();\n"
+                    "}\n"
+                )
+            },
+            {"lib.rs": "pub mod engine;\n"},
+        )
+        crate_src = root / "crates" / "aura-llm" / "src"
+        crate_src.mkdir(parents=True, exist_ok=True)
+        (crate_src / "lib.rs").write_text(
+            rust_export("Java_com_example_Bridge_ping"),
+            encoding="utf-8",
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(1, self.verified_count(out))
+
     def test_real_repo_sources_pass(self) -> None:
         proc = subprocess.run(
             [sys.executable, str(GATE)],
@@ -454,6 +476,12 @@ class JniParityGateTest(unittest.TestCase):
         )
         for source in (REPO_ROOT / "src").glob("*.rs"):
             shutil.copy2(source, copy / "src" / source.name)
+        crates_dir = REPO_ROOT / "crates"
+        if crates_dir.is_dir():
+            for crate_src in sorted(crates_dir.glob("*/src")):
+                if crate_src.is_dir():
+                    dest_crate_src = copy / crate_src.relative_to(REPO_ROOT)
+                    shutil.copytree(crate_src, dest_crate_src)
 
         code, out = self.run_gate(copy)
         self.assertEqual(0, code, out)

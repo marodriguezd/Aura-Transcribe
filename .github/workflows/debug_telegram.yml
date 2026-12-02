@@ -44,7 +44,7 @@ jobs:
       run: cargo fmt --all -- --check
 
     - name: Install native build dependencies
-      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev build-essential
+      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev build-essential libclang-dev
 
     - name: Rust workspace tests (hard gate)
       run: |
@@ -240,7 +240,7 @@ jobs:
       uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2.7.8
 
     - name: Install CMake & Ninja
-      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+      run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libclang-dev
 
     - name: Cache cargo-ndk
       id: cache-cargo-ndk
@@ -333,7 +333,7 @@ jobs:
         fi
 
         APK_ENTRIES=$(unzip -Z1 "$APK_SRC")
-        for LIB in lib/arm64-v8a/libandroid_transcribe_app.so lib/arm64-v8a/libc++_shared.so; do
+        for LIB in lib/arm64-v8a/libandroid_transcribe_app.so lib/arm64-v8a/libaura_llm.so lib/arm64-v8a/libc++_shared.so; do
           if ! grep -Fqx "$LIB" <<< "$APK_ENTRIES"; then
             echo "ERROR: $APK_SRC is missing $LIB"
             exit 1
