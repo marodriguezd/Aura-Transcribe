@@ -87,7 +87,10 @@ pub fn clear_ephemeral_context_if_gen(expected_gen: u64) {
 
 /// Returns the current generation counter of the ephemeral session vocabulary.
 pub fn current_ephemeral_gen() -> u64 {
-    EPHEMERAL.lock().unwrap_or_else(|p| p.into_inner()).generation
+    EPHEMERAL
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .generation
 }
 
 /// Publish the filesDir path so the corrector can locate the dictionary.

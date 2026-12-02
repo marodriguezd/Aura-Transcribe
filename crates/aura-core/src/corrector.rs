@@ -560,11 +560,7 @@ mod tests {
         let ephemeral = vec!["mycustomnemotron".to_string(), "Madriz".to_string()];
 
         assert_eq!(
-            correct_with_ephemeral(
-                "usando mycustomnemotron en madriz",
-                &persistent,
-                &ephemeral
-            ),
+            correct_with_ephemeral("usando mycustomnemotron en madriz", &persistent, &ephemeral),
             "usando MyCustomNemotron en Madrid"
         );
     }

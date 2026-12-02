@@ -176,7 +176,8 @@ mod tests {
 
     #[test]
     fn sanitizes_single_and_multiline_think_blocks() {
-        let raw = "<think>\nStep 1: analyze Spanish punctuation.\nStep 2: fix.\n</think>\n\nHola, mundo.";
+        let raw =
+            "<think>\nStep 1: analyze Spanish punctuation.\nStep 2: fix.\n</think>\n\nHola, mundo.";
         assert_eq!(sanitize_output(raw), "Hola, mundo.");
 
         let multi = "<THINK>first</THINK>Hello <think>second\nline</think>world!";

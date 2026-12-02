@@ -162,20 +162,16 @@ fn classify_token(token: &str, at_sentence_start: bool) -> Option<bool> {
             return Some(true);
         }
 
-        let has_tech_marker = chars.iter().any(|&c| {
-            c.is_ascii_digit() || matches!(c, '_' | '-' | '.' | '/' | '+')
-        });
+        let has_tech_marker = chars
+            .iter()
+            .any(|&c| c.is_ascii_digit() || matches!(c, '_' | '-' | '.' | '/' | '+'));
         if has_tech_marker {
             return Some(true);
         }
     }
 
     // 2. ALL-CAPS acronyms: 3..=12 uppercase letters/digits.
-    if (3..=12).contains(&len)
-        && chars
-            .iter()
-            .all(|c| c.is_uppercase() || c.is_ascii_digit())
-    {
+    if (3..=12).contains(&len) && chars.iter().all(|c| c.is_uppercase() || c.is_ascii_digit()) {
         return Some(true);
     }
 
