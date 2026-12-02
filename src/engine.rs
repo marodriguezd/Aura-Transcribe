@@ -9,7 +9,7 @@
 
 use once_cell::sync::Lazy;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 use jni::objects::JObject;
@@ -567,6 +567,46 @@ static GLOBAL_ENGINE: Lazy<Mutex<Option<Arc<Mutex<Engine>>>>> = Lazy::new(|| Mut
 /// `do_load` and cleared by `reset`.
 static STREAMING_CAPABLE: AtomicBool = AtomicBool::new(false);
 
+/// Count of active ASR sessions or in-flight inference workers. While > 0,
+/// `unload_if_idle` refuses to drop the loaded engine.
+static ACTIVE_CLIENTS: AtomicUsize = AtomicUsize::new(0);
+
+/// RAII guard marking an ASR surface or worker as active so background memory
+/// trim cannot unload the engine mid-session.
+pub struct AsrBusyGuard(());
+
+impl AsrBusyGuard {
+    pub fn acquire() -> Self {
+        ACTIVE_CLIENTS.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for AsrBusyGuard {
+    fn drop(&mut self) {
+        ACTIVE_CLIENTS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(target_os = "android")]
+fn purge_native_allocator() {
+    const M_PURGE: libc::c_int = -101;
+    const M_PURGE_ALL: libc::c_int = -104;
+    extern "C" {
+        fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
+    }
+    // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
+    // when an option is unsupported on older Android API levels.
+    unsafe {
+        if mallopt(M_PURGE_ALL, 0) == 0 {
+            let _ = mallopt(M_PURGE, 0);
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn purge_native_allocator() {}
+
 /// Loading coordination state + condvar for waiters.
 static LOAD_STATE: Lazy<(Mutex<LoadState>, Condvar)> =
     Lazy::new(|| (Mutex::new(LoadState::Idle), Condvar::new()));
@@ -635,6 +675,7 @@ fn transcribe_shared_with_task(
     task: Option<transcribe_cpp::Task>,
     use_ephemeral: bool,
 ) -> Result<String, String> {
+    let _busy = AsrBusyGuard::acquire();
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -709,6 +750,7 @@ fn stream_shared(
     drain: &mut dyn FnMut(&mut Vec<f32>),
     on_partial: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
+    let _busy = AsrBusyGuard::acquire();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut guard = engine
             .lock()
@@ -767,10 +809,76 @@ pub fn reset() {
     while *state == LoadState::Loading {
         state = cvar.wait(state).unwrap_or_else(|p| p.into_inner());
     }
-    *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    let dropped = GLOBAL_ENGINE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .take();
     STREAMING_CAPABLE.store(false, Ordering::SeqCst);
     crate::corrector::clear_ephemeral_context();
     *state = LoadState::Idle;
+    drop(state);
+    drop(dropped);
+    purge_native_allocator();
+}
+
+/// Unloads the shared ASR engine if and only if no session is active, no load
+/// is in progress, and no worker holds a reference to the engine. Drops the
+/// engine outside all locks and purges Android's native heap allocator so
+/// freed pages return promptly to the OS.
+pub fn unload_if_idle() -> bool {
+    if ACTIVE_CLIENTS.load(Ordering::SeqCst) > 0 {
+        log::info!("engine: skipping memory-trim unload (active ASR session)");
+        return false;
+    }
+    let (lock, _cvar) = &*LOAD_STATE;
+    let mut state = match lock.try_lock() {
+        Ok(g) => g,
+        Err(_) => return false,
+    };
+    if *state == LoadState::Loading {
+        log::info!("engine: skipping memory-trim unload (model load in progress)");
+        return false;
+    }
+    if ACTIVE_CLIENTS.load(Ordering::SeqCst) > 0 {
+        return false;
+    }
+    let mut global_guard = GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(engine_arc) = global_guard.as_ref() else {
+        return false;
+    };
+    if Arc::strong_count(engine_arc) > 1 || engine_arc.try_lock().is_err() {
+        log::info!("engine: skipping memory-trim unload (engine in use)");
+        return false;
+    }
+    let dropped = global_guard.take();
+    STREAMING_CAPABLE.store(false, Ordering::SeqCst);
+    *state = LoadState::Idle;
+    drop(global_guard);
+    drop(state);
+    drop(dropped);
+    purge_native_allocator();
+    log::info!("engine: unloaded idle ASR model on memory trim");
+    true
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_dev_notune_transcribe_AsrEngineBridge_nativeUnloadIfIdle(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+) -> jni::sys::jboolean {
+    let unloaded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(unload_if_idle))
+        .unwrap_or_else(|_| {
+            log::error!("AsrEngineBridge.nativeUnloadIfIdle panicked");
+            false
+        });
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    if unloaded {
+        jni::sys::JNI_TRUE
+    } else {
+        jni::sys::JNI_FALSE
+    }
 }
 
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
@@ -1083,5 +1191,27 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
             notify_status(env, context, &format!("Error: {}", msg));
             Err(msg)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asr_busy_guard_tracks_active_clients_and_blocks_idle_unload() {
+        let before = ACTIVE_CLIENTS.load(Ordering::SeqCst);
+        assert!(!unload_if_idle());
+        {
+            let _g1 = AsrBusyGuard::acquire();
+            assert_eq!(ACTIVE_CLIENTS.load(Ordering::SeqCst), before + 1);
+            assert!(!unload_if_idle());
+            {
+                let _g2 = AsrBusyGuard::acquire();
+                assert_eq!(ACTIVE_CLIENTS.load(Ordering::SeqCst), before + 2);
+            }
+            assert_eq!(ACTIVE_CLIENTS.load(Ordering::SeqCst), before + 1);
+        }
+        assert_eq!(ACTIVE_CLIENTS.load(Ordering::SeqCst), before);
     }
 }

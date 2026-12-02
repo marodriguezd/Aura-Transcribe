@@ -413,6 +413,8 @@ struct LiveSubtitleState {
     /// Ordered audio + boundary items of the current utterance, for the
     /// streaming worker (see [`StreamInput`]). `None` once degraded to batch.
     stream_tx: Option<crossbeam_channel::Sender<StreamInput>>,
+    /// Keeps the shared ASR engine pinned while a live subtitle session runs.
+    _busy: engine::AsrBusyGuard,
 }
 
 static LIVE_STATE: Lazy<Mutex<Option<LiveSubtitleState>>> = Lazy::new(|| Mutex::new(None));
@@ -503,6 +505,7 @@ fn run_stream_worker(
         if !generation_is_current(generation, GENERATION.load(Ordering::SeqCst)) {
             break;
         }
+        let _job_busy = engine::AsrBusyGuard::acquire();
         let engine_arc = match engine::get_engine() {
             Some(arc) => arc,
             None => {
@@ -691,6 +694,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
         } else {
             None
         },
+        _busy: engine::AsrBusyGuard::acquire(),
     });
 
     if pipeline.is_streaming() {
@@ -815,6 +819,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
                     gap_pending = true;
                 }
             } else if let Some(engine_arc) = engine::get_engine() {
+                let _job_busy = engine::AsrBusyGuard::acquire();
                 // Re-check before the expensive engine call too: cleanup may
                 // have raced in between the checks above.
                 if job.generation != GENERATION.load(Ordering::SeqCst) {

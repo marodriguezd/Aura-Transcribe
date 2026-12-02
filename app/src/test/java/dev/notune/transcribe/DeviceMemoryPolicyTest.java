@@ -15,7 +15,7 @@ public class DeviceMemoryPolicyTest {
     public void universalBaselineDefaultsMatch4GbTarget() {
         assertEquals(1024, DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE);
         assertEquals(4, DeviceMemoryPolicy.BASELINE_THREADS);
-        assertEquals(30_000L, DeviceMemoryPolicy.BASELINE_IDLE_UNLOAD_MS);
+        assertEquals(0L, DeviceMemoryPolicy.BASELINE_IDLE_UNLOAD_MS);
     }
 
     @Test
@@ -93,10 +93,10 @@ public class DeviceMemoryPolicyTest {
 
     @Test
     public void idleUnloadDelaysMatchRamTiers() {
-        assertEquals(30_000L, DeviceMemoryPolicy.idleUnloadDelayMs(DeviceMemoryPolicy.RamTier.BASELINE_4GB));
+        assertEquals(0L, DeviceMemoryPolicy.idleUnloadDelayMs(DeviceMemoryPolicy.RamTier.BASELINE_4GB));
         assertEquals(90_000L, DeviceMemoryPolicy.idleUnloadDelayMs(DeviceMemoryPolicy.RamTier.MID_6GB));
         assertEquals(180_000L, DeviceMemoryPolicy.idleUnloadDelayMs(DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS));
-        assertEquals(30_000L, DeviceMemoryPolicy.idleUnloadDelayMs(null));
+        assertEquals(0L, DeviceMemoryPolicy.idleUnloadDelayMs(null));
     }
 
     @Test

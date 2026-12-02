@@ -70,6 +70,8 @@ pub struct VoiceSessionState {
     /// Generation of the ephemeral corrector context captured for this session,
     /// used to clear it deterministically without clobbering a newer session.
     pub ephemeral_gen: u64,
+    /// Held while recording so background memory trim cannot unload the ASR engine.
+    pub busy_guard: Option<engine::AsrBusyGuard>,
 }
 
 use crate::jni_util::{
@@ -111,6 +113,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         streaming_active: Arc::new(AtomicBool::new(false)),
         stream_lock: Arc::new(Mutex::new(())),
         ephemeral_gen: 0,
+        busy_guard: None,
     };
 
     // Load engine in background: never block the caller on model I/O
@@ -153,6 +156,7 @@ fn terminate_session_latches(
 /// dropping the capture stream if one exists.
 fn terminate_session(state: &mut VoiceSessionState) {
     state.stream = None;
+    state.busy_guard = None;
     terminate_session_latches(
         &state.session_active,
         &state.session_cancelled,
@@ -197,7 +201,14 @@ pub fn start_recording(
     }
     state.session_id = session_id;
     state.ephemeral_gen = crate::corrector::current_ephemeral_gen();
+    state.busy_guard = Some(engine::AsrBusyGuard::acquire());
     state.last_level_sent_ms.store(0, Ordering::Relaxed);
+    if !engine::is_engine_loaded() {
+        let preload_ref = state.target_ref.clone();
+        std::thread::spawn(move || {
+            let _ = engine::ensure_loaded_from_thread(&preload_ref);
+        });
+    }
     let buffer_clone = state.audio_buffer.clone();
 
     // End any previous session's monitor, then arm a fresh flag.
@@ -243,6 +254,7 @@ pub fn start_recording(
     let streaming_active = state.streaming_active.clone();
     let stream_lock = state.stream_lock.clone();
     let ephemeral_gen = state.ephemeral_gen;
+    let pump_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
         streaming_pump(
             jvm_pump,
@@ -255,6 +267,7 @@ pub fn start_recording(
             streaming_active,
             stream_lock,
             ephemeral_gen,
+            pump_busy,
         )
     });
 
@@ -434,6 +447,7 @@ fn streaming_pump(
     streaming_active: Arc<AtomicBool>,
     stream_lock: Arc<Mutex<()>>,
     ephemeral_gen: u64,
+    _busy: engine::AsrBusyGuard,
 ) {
     // Wait for the engine (a recording can start while it is still loading).
     let engine_arc = loop {
@@ -624,6 +638,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
                 .stream_cmd_tx
                 .lock()
                 .unwrap_or_else(|p| p.into_inner()) = None;
+            state.busy_guard = None;
             return;
         }
     }
@@ -639,6 +654,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
 
     // Guard against empty buffer (mic permission denied, instant stop, etc.)
     if buffer.is_empty() {
+        state.busy_guard = None;
         crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
         notify_status_with_session(
             &mut env,
@@ -661,7 +677,10 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         state.session_id,
     );
 
+    let worker_busy = engine::AsrBusyGuard::acquire();
+    state.busy_guard = None;
     std::thread::spawn(move || {
+        let _busy = worker_busy;
         let mut env = match jvm.attach_current_thread() {
             Ok(e) => e,
             Err(_) => {
@@ -726,11 +745,11 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.session_active.store(false, Ordering::SeqCst);
     state.session_cancelled.store(true, Ordering::SeqCst);
     state.stream = None;
-    state
+    state.busy_guard = None;
+    *state
         .audio_buffer
         .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .clear();
+        .unwrap_or_else(|p| p.into_inner()) = Vec::new();
     // Abort the streaming pump (if any); it delivers nothing on cancel.
     if let Some(tx) = state
         .stream_cmd_tx

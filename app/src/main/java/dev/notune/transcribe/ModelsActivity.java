@@ -67,6 +67,7 @@ public class ModelsActivity extends AppCompatActivity {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.w(TAG, "Failed to load native libraries", t);

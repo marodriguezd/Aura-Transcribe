@@ -1786,4 +1786,56 @@ public class PostProcessorTest {
         }
     }
 
+    @Test
+    public void localLlmBaseline4GbUnloadsImmediatelyAfterInference() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Hola mundo.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+
+            @Override
+            public void unloadIfLoaded() {
+                unloadCount.incrementAndGet();
+                unloadLatch.countDown();
+            }
+        };
+
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(), runner, 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertTrue("BASELINE_4GB must unload immediately after inference",
+                unloadLatch.await(2, TimeUnit.SECONDS));
+        assertEquals(1, unloadCount.get());
+    }
+
 }

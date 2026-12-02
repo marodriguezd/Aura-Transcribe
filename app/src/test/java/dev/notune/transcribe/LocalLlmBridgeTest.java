@@ -77,7 +77,7 @@ public class LocalLlmBridgeTest {
         assertEquals(1, LocalLlmBridge.clampThreads(1));
         assertEquals(8, LocalLlmBridge.clampThreads(32));
 
-        assertEquals(2048, LocalLlmBridge.clampContextSize(0));
+        assertEquals(1024, LocalLlmBridge.clampContextSize(0));
         assertEquals(512, LocalLlmBridge.clampContextSize(128));
         assertEquals(4096, LocalLlmBridge.clampContextSize(16384));
 

@@ -16,8 +16,12 @@ public final class DeviceMemoryPolicy {
     /** Universal 4 GB baseline CPU thread count. */
     public static final int BASELINE_THREADS = 4;
 
-    /** Idle auto-unload delay for 4 GB baseline devices (30 seconds). */
-    public static final long BASELINE_IDLE_UNLOAD_MS = 30_000L;
+    /**
+     * Idle auto-unload delay for 4 GB baseline devices: {@code 0 ms} so the
+     * local LLM unloads immediately after inference completes, keeping ASR and
+     * LLM memory footprints overlapping only during the brief refinement window.
+     */
+    public static final long BASELINE_IDLE_UNLOAD_MS = 0L;
 
     /** Idle auto-unload delay for 6 GB mid-tier devices (90 seconds). */
     public static final long MID_IDLE_UNLOAD_MS = 90_000L;
