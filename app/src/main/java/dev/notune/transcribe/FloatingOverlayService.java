@@ -187,6 +187,8 @@ public class FloatingOverlayService extends Service {
     private boolean mScopeHidden = false;
     private boolean mTextFieldFocused = false;
     private boolean mScopeStateKnown = false;
+    /** The start-up focus read is retried once; see {@link #seedScopeFromCurrentFocus}. */
+    private boolean mScopeSeedRetried = false;
 
     public static boolean isRunning() {
         return sIsRunning;
@@ -451,13 +453,22 @@ public class FloatingOverlayService extends Service {
      * waiting for the next focus change: a pill switched on from our settings
      * must not hang over the home screen until the user happens to tap a
      * field. When the focus cannot be read yet (the accessibility service
-     * connects a moment later), the pill stays visible and the service
+     * connects a moment later) the read is retried once, and the service
      * reports the field as soon as it is up.
      */
     private void seedScopeFromCurrentFocus() {
         Boolean fieldFocused = FloatingDictationAccessibilityService.probeInputFieldFocused();
-        if (fieldFocused == null) return;
-        mTextFieldFocused = fieldFocused;
+        if (fieldFocused == null && !mScopeSeedRetried && mMainHandler != null) {
+            // The accessibility service can connect a moment after the window
+            // appears, with no window list to read yet. Ask once more shortly
+            // after instead of waiting for the next focus change.
+            mScopeSeedRetried = true;
+            mMainHandler.postDelayed(this::seedScopeFromCurrentFocus, 700L);
+            return;
+        }
+        if (fieldFocused != null) {
+            mTextFieldFocused = fieldFocused;
+        }
         mScopeStateKnown = true;
         // Applied at once rather than faded: the window was just added, and a
         // fade-out on the first frame would flash the pill before it leaves.

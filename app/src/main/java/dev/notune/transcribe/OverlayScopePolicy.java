@@ -37,8 +37,8 @@ final class OverlayScopePolicy {
      *                          focus of another app can be observed at all
      * @param stateKnown        at least one focus event has arrived since the
      *                          overlay started; before that the bubble stays
-     *                          visible instead of vanishing for a user who
-     *                          has just turned it on
+     *                          out of the way, because "a field is focused"
+     *                          has not been observed yet
      * @param sessionActive     recording, transcribing, an open card, or a
      *                          transcript waiting for Insert
      * @param textFieldFocused  an editable field in another app holds input
@@ -51,8 +51,10 @@ final class OverlayScopePolicy {
                               boolean textFieldFocused) {
         if (!scopeEnabled) return true;
         if (!accessibilityReady) return true;
-        if (!stateKnown) return true;
         if (sessionActive) return true;
-        return textFieldFocused;
+        // Only show once a field has actually been seen holding focus: the
+        // pill is a control for the field the user is typing into, not a
+        // badge over every screen.
+        return stateKnown && textFieldFocused;
     }
 }
