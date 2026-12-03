@@ -137,7 +137,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="6dp"
-                android:text="@string/floating_ai_fix_toggle"
+                android:text="@string/ime_ai_fix_toggle"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -161,7 +161,7 @@
                 android:paddingEnd="8dp"
                 android:paddingTop="6dp"
                 android:paddingBottom="6dp"
-                android:text="@string/floating_action_cancel"
+                android:text="@string/action_cancel"
                 android:textColor="?attr/colorError"
                 android:visibility="gone" />
 

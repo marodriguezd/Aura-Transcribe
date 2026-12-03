@@ -256,13 +256,10 @@
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Schwebende Sprachdiktat-Blase</string>
     <string name="floating_status_idle">Tippen Sie auf die Blase, um zu sprechen</string>
-    <string name="floating_status_listening">Zuhören…</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
     <string name="floating_status_inserted">✓ Eingefügt</string>
-    <string name="floating_action_cancel">Abbrechen</string>
     <string name="floating_action_insert">Einfügen</string>
-    <string name="floating_ai_fix_toggle">KI-Korrektur</string>
     <string name="floating_action_more">Weitere Aktionen</string>
     <string name="floating_overlay_permission_title">Überlagerungsberechtigung erforderlich</string>
     <string name="floating_overlay_permission_msg">Bitte erteilen Sie die Berechtigung Über anderen Apps anzeigen, um die schwebende Diktierblase zu verwenden.</string>

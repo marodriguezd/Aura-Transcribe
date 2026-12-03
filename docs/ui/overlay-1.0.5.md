@@ -1,9 +1,9 @@
 # Floating overlay redesign — 1.0.5 brief
 
-> Status: **Phases A, B and C are implemented, and Phase D has landed its blur
-> and TalkBack work** on `feat/flow-ui-v1.0.5`; nothing is released yet and 1.0.5
-> still does not exist in `app/build.gradle.kts` (`1.0.4` / `versionCode 55`).
-> Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
+> Status: **Phases A–D are implemented, with the device smoke test still pending**
+> on `feat/flow-ui-v1.0.5`; nothing is released yet and 1.0.5 still does not exist
+> in `app/build.gradle.kts` (`1.0.4` / `versionCode 55`). Baseline:
+> `feat/local-llm-v1.0.4-draft` at `f113620`.
 
 ## 1. Goal
 
@@ -99,6 +99,12 @@ Colors are theme attributes only (`?attr/colorPrimary` listening,
 `?attr/colorOnSurfaceVariant` idle/processing, `?attr/colorError` error). No hex
 literals outside the documented scrim fallback. Status is never color-only: a
 status dot plus a word always accompanies it.
+
+**Shared with the keyboard (Phase D):** the voice keyboard's transcript window
+uses the same `bg_dictation_card` drawable, and both dictation surfaces read the
+same string keys (`ime_ai_fix_toggle`, `action_cancel`, `ime_listening`,
+`ime_tap_to_record`, `ime_tap_to_stop`). The keyboard keeps its structure and its
+fixed 56 dp window — only the floating card grows line by line.
 
 ## 5. Motion
 
@@ -223,9 +229,13 @@ it keep the Insert action on screen. Long-press on the body copies (reusing
   expanded and `isCrossWindowBlurEnabled()` is true, and `applyCardSurfaceAlpha()`
   drives the card drawable's alpha (184 with blur, 224 for the ~88 % scrim, 255
   for the pill). TalkBack: motion skipped under touch exploration, the final
-  transcript announced once, 48 dp Insert target. **Remaining:** sharing
-  drawables/strings with `ime_layout.xml`, the dark/night visual check and the
-  device smoke test.
+  transcript announced once, 48 dp Insert target. Shared tokens: `ime_layout.xml`
+  takes `bg_dictation_card` for its transcript window, and the duplicate
+  `floating_ai_fix_toggle`, `floating_action_cancel` and
+  `floating_status_listening` keys were removed in favour of `ime_ai_fix_toggle`,
+  `action_cancel` and `ime_listening` (the overlay now says exactly what the
+  keyboard says in every locale). **Remaining:** the dark/night visual check and
+  the device smoke test.
 
 **Landed with Phase B:** the resting state is the compact pill (§12.5), not the
 14 dp edge handle. `INACTIVITY_REST_DELAY_MS` (2.5 s) now shrinks the pill in
@@ -267,6 +277,10 @@ The loop is:
    with it turned off (accessibility settings / battery saver) to confirm the
    scrim fallback, dark/light, TalkBack (final transcript announced once, no
    motion while touch exploration is on), Voice Edit mode, long-press stop.
+5. Keyboard parity: open the voice keyboard and confirm its transcript window
+   reads as the same surface as the floating card (it now shares the 28 dp card
+   drawable inside the same fixed 56 dp band), and that AI Fix, Cancel and
+   "Listening…" are worded identically on both surfaces in every locale.
 4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.

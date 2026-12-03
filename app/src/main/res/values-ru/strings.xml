@@ -256,13 +256,10 @@
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Плавающий пузырь голосового диктовщика</string>
     <string name="floating_status_idle">Нажмите на пузырь, чтобы говорить</string>
-    <string name="floating_status_listening">Прослушивание…</string>
     <string name="floating_status_transcribing">Транскрибирование…</string>
     <string name="floating_status_ready">Готово</string>
     <string name="floating_status_inserted">✓ Вставлено</string>
-    <string name="floating_action_cancel">Отмена</string>
     <string name="floating_action_insert">Вставить</string>
-    <string name="floating_ai_fix_toggle">ИИ-исправление</string>
     <string name="floating_action_more">Другие действия</string>
     <string name="floating_overlay_permission_title">Требуется разрешение на наложение</string>
     <string name="floating_overlay_permission_msg">Предоставьте разрешение на отображение поверх других приложений для использования плавающего пузыря диктовки.</string>
