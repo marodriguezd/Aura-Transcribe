@@ -277,6 +277,7 @@
     <string name="floating_action_cancel">取消</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_ai_fix_toggle">AI 修复</string>
+    <string name="floating_action_more">更多操作</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="floating_service_name">悬浮听写覆盖层</string>
