@@ -48,6 +48,10 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 57 = v1.0.6 (2026-12-03): text-field scope for the
+        // floating bubble (appears next to a focused text field, steps aside
+        // otherwise, always-visible switch), keyboard windows no longer read
+        // as focus loss, and CI unit-test failures reported as annotations.
         // versionCode 56 = v1.0.5 (2026-12-03): floating overlay redesigned as
         // a dictation surface (waveform pill, transcript card growing 1->6
         // lines, compact resting pill, Inserted confirmation, cross-window blur
@@ -64,8 +68,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 56
-        versionName = "1.0.5"
+        versionCode = 57
+        versionName = "1.0.6"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is

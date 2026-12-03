@@ -4,6 +4,19 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-03 (versionCode 57)
+
+### Added
+- **Text-field scope for the floating bubble.** The pill now appears when a text field in another app takes input focus and steps aside when that field goes away, like desktop dictation bubbles, instead of hovering over every app (`OverlayScopePolicy`, `FloatingOverlayService.onTextFieldFocusChanged`). A 400 ms grace period absorbs apps that tear their field down and rebuild it when the keyboard opens; recording, an open card or a transcript waiting for Insert always keep the control on screen; without Accessibility access it stays visible because focus cannot be observed. The new `switch_floating_field_scope` setting (marker `floating_text_field_scope`, default on) restores the previous always-visible pill and re-evaluates a running overlay through `ACTION_REFRESH_SCOPE`.
+- `FloatingDictationAccessibilityService` now publishes that focus flag to the overlay and caches the enabled keyboard packages, so IME windows and key focus are no longer read as the text field losing focus.
+
+### Changed
+- `FloatingOverlayService` hides the overlay with a visibility change on the attached window instead of stopping the foreground service: reappearing is instant, a session is never interrupted, and the hidden state survives theme re-inflation and the idle timer.
+
+### Fixed
+- **CI diagnostics for the unit-test gate.** Its Gradle log was never published, so a red run reported only "exit code 1". `scripts/report_unit_test_failures.py` turns the JUnit XML into per-test annotations and a job summary, and falls back to the Gradle log tail when compilation failed before any test ran.
+- The keyboard opening no longer clears the remembered insert target, which used to cost the accessibility paste path its fallback node the moment the user started typing.
+
 ## [1.0.5] - 2026-12-03 (versionCode 56)
 
 ### Changed
