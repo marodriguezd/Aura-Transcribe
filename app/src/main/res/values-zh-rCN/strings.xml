@@ -307,6 +307,8 @@
     <string name="accessibility_paste_failed">粘贴文本失败</string>
     <string name="floating_card_title">悬浮听写与无障碍</string>
     <string name="floating_card_subtitle">Whisperflow 风格悬浮气泡，支持无障碍直接自动粘贴。</string>
+    <string name="switch_floating_field_scope">仅在文本框中显示</string>
+    <string name="desc_floating_field_scope">当你在其他应用中聚焦文本框时气泡出现，否则自动隐藏。需要无障碍权限。</string>
     <string name="btn_overlay_permission">悬浮窗权限</string>
     <string name="btn_accessibility_permission">无障碍权限</string>
 

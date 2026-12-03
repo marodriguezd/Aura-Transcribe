@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Не удалось вставить текст</string>
     <string name="floating_card_title">Плавающий ввод и Специальные возможности</string>
     <string name="floating_card_subtitle">Плавающий пузырь в стиле Whisperflow с автовставкой через Специальные возможности.</string>
+    <string name="switch_floating_field_scope">Показывать только в текстовых полях</string>
+    <string name="desc_floating_field_scope">Пузырь появляется, когда вы выбираете текстовое поле в другом приложении, и убирается в остальных случаях. Требуется доступ к специальным возможностям.</string>
     <string name="btn_overlay_permission">Наложение поверх</string>
     <string name="btn_accessibility_permission">Спец. возможности</string>
 

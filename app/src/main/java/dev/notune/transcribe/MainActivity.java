@@ -431,6 +431,33 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
+        // Text-field scope: the bubble appears next to a focused text field
+        // and steps aside otherwise (see OverlayScopePolicy). The switch is
+        // independent of the overlay permission: it only changes when the
+        // running overlay is allowed to show.
+        MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
+        if (switchFieldScope != null) {
+            // setupFloatingModeControls() runs again on every onResume; drop
+            // the previous listener instead of stacking one per resume.
+            switchFieldScope.setOnCheckedChangeListener(null);
+            SettingsManager scopeSettings = new SettingsManager(this);
+            switchFieldScope.setChecked(scopeSettings.isFloatingFieldScopeEnabled());
+            switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
+                // A running overlay re-evaluates now, so turning the scope off
+                // brings the bubble straight back instead of waiting for the
+                // next focus event.
+                if (isServiceRunning(FloatingOverlayService.class)) {
+                    try {
+                        startService(new Intent(this, FloatingOverlayService.class)
+                                .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Error refreshing the floating scope", t);
+                    }
+                }
+            });
+        }
+
         switchFloating.setOnCheckedChangeListener(null);
         boolean canOverlay = Settings.canDrawOverlays(this);
         boolean isFloatingEnabled = canOverlay && isServiceRunning(FloatingOverlayService.class);

@@ -103,6 +103,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
     private static final String MIC_MODE_FILE = "mic_mode";
     private static final String AUTO_LEARN_WORDS_FILE = "auto_learn_words";
+    private static final String FLOATING_FIELD_SCOPE_FILE = "floating_text_field_scope";
 
     // Sentinel that guarantees the legacy -> marker migration runs at most once.
     private static final String MIGRATION_SENTINEL = "pp_migrated";
@@ -800,6 +801,26 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public void setAutoLearnWordsEnabled(boolean enabled) {
         writeMarker(AUTO_LEARN_WORDS_FILE, enabled ? "1" : "0");
+    }
+
+    /**
+     * Whether the floating bubble should only appear while a text field in
+     * another app has input focus (default {@code true}: that is the behaviour
+     * of desktop dictation bubbles, and the reason the setting exists).
+     *
+     * <p>Stored as marker {@code floating_text_field_scope} ({@code "1"} /
+     * {@code "0"}), so the setting survives process death the same way every
+     * other non-secret setting does. Only the overlay service reads it, and it
+     * reads it on the main thread when focus changes settle — never per frame.</p>
+     */
+    public boolean isFloatingFieldScopeEnabled() {
+        String value = readMarker(FLOATING_FIELD_SCOPE_FILE);
+        if (value == null || value.isEmpty()) return true;
+        return !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setFloatingFieldScopeEnabled(boolean enabled) {
+        writeMarker(FLOATING_FIELD_SCOPE_FILE, enabled ? "1" : "0");
     }
 
     // Marker file helpers: typed read/write over filesDir markers for Rust

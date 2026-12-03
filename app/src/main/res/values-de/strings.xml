@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
     <string name="floating_card_title">Schwebendes Diktat &amp; Barrierefreiheit</string>
     <string name="floating_card_subtitle">Schwebende Blase im Whisperflow-Stil mit automatischer Einfügung.</string>
+    <string name="switch_floating_field_scope">Nur in Textfeldern anzeigen</string>
+    <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
     <string name="btn_overlay_permission">Überlagerungsberechtigung</string>
     <string name="btn_accessibility_permission">Barrierefreiheit-Berechtigung</string>
 

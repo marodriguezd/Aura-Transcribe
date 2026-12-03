@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Échec du collage du texte</string>
     <string name="floating_card_title">Dictée Flottante et Accessibilité</string>
     <string name="floating_card_subtitle">Bulle flottante style Whisperflow avec collage automatique par Accessibilité.</string>
+    <string name="switch_floating_field_scope">Afficher uniquement dans les champs de texte</string>
+    <string name="desc_floating_field_scope">La bulle apparaît lorsque vous activez un champ de texte dans une autre app et s\'efface sinon. Nécessite l\'accès Accessibilité.</string>
     <string name="btn_overlay_permission">Permission Superposition</string>
     <string name="btn_accessibility_permission">Permission Accessibilité</string>
 

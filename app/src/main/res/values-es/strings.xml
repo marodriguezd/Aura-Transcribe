@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Error al pegar texto</string>
     <string name="floating_card_title">Dictado Flotante y Accesibilidad</string>
     <string name="floating_card_subtitle">Burbuja flotante tipo Whisperflow con pegado automático por Accesibilidad.</string>
+    <string name="switch_floating_field_scope">Mostrar solo en campos de texto</string>
+    <string name="desc_floating_field_scope">La burbuja aparece cuando enfocas un campo de texto en otra app y se aparta en el resto de casos. Requiere acceso de accesibilidad.</string>
     <string name="btn_overlay_permission">Permiso de superposición</string>
     <string name="btn_accessibility_permission">Permiso de accesibilidad</string>
 
