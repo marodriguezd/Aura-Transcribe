@@ -177,75 +177,96 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
-        <!-- Live streaming partial transcription (Nemotron etc.): the card
-             body. The transcript is the surface, so it has no box of its own; the
-             card grows line by line as words arrive, up to six lines, and past
-             that the text scrolls internally pinned to the newest words. The
-             height is set from the TextView's own laid-out lines (a ScrollView
-             ignores android:maxHeight), which is why this stays wrap_content
-             here instead of a fixed 56 dp box. -->
-        <ScrollView
-            android:id="@+id/floating_partial_scroll"
+        <!-- Card body: ONE region, two contents. Before the first word arrives
+             the region is the record row; once text streams in, the same region
+             holds the transcript and the row steps aside. Sharing the slot is
+             deliberate: the 132 dp record block used to sit *under* the text, so
+             the card grew once for the transcript and again for the mic, and it
+             also changed height whenever the keyboard appeared (the record
+             block was hidden with the IME). Now the card has a single height
+             source: the header plus this region. -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="4dp"
-            android:fillViewport="true"
-            android:overScrollMode="never"
-            android:scrollbars="none"
-            android:visibility="gone">
+            android:layout_marginBottom="4dp">
 
-            <TextView
-                android:id="@+id/floating_partial_text"
+            <!-- Live streaming partial transcription (Nemotron etc.). The
+                 transcript is the surface, so it has no box of its own; the card
+                 grows line by line as words arrive, up to six lines, and past
+                 that the text scrolls internally pinned to the newest words. The
+                 height is set from the TextView's own laid-out lines (a ScrollView
+                 ignores android:maxHeight), which is why this stays wrap_content
+                 here instead of a fixed box. -->
+            <ScrollView
+                android:id="@+id/floating_partial_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
-                android:textColor="?attr/colorOnSurface" />
-        </ScrollView>
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
 
-        <!-- Record area: pulsing mic glow behind a circular record button,
-             matching the 132 dp IME proportions and tap target. The body text
-             above it does not replace it; folding the record area into the card
-             body is Phase C's handoff work. -->
-        <FrameLayout
-            android:id="@+id/floating_record_container"
-            android:layout_width="match_parent"
-            android:layout_height="132dp"
-            android:clickable="true"
-            android:focusable="true">
+                <TextView
+                    android:id="@+id/floating_partial_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface" />
+            </ScrollView>
 
-            <dev.notune.transcribe.MicLevelView
-                android:id="@+id/floating_mic_level"
-                android:layout_width="132dp"
-                android:layout_height="132dp"
-                android:layout_gravity="center" />
-
-            <View
-                android:id="@+id/floating_record_circle"
-                android:layout_width="84dp"
-                android:layout_height="84dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_ime_record" />
-
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/floating_mic_icon"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_mic"
-                app:tint="?attr/colorOnPrimaryContainer" />
-
-            <TextView
-                android:id="@+id/floating_hint"
-                android:layout_width="wrap_content"
+            <!-- Record row: the record button and its hint folded into a single
+                 48 dp line inside the body. Starting, stopping and reading the
+                 transcript can no longer stack, and the 132 dp target is gone:
+                 the whole row is the tap target, which keeps 48 dp and is wider
+                 than the old circle. -->
+            <LinearLayout
+                android:id="@+id/floating_record_row"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal|bottom"
-                android:layout_marginBottom="8dp"
-                android:accessibilityLiveRegion="polite"
-                android:text="@string/ime_tap_to_record"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="8dp">
+
+                <FrameLayout
+                    android:layout_width="48dp"
+                    android:layout_height="48dp">
+
+                    <View
+                        android:id="@+id/floating_record_circle"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_ime_record" />
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/floating_mic_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_mic"
+                        app:tint="?attr/colorOnPrimaryContainer" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/floating_hint"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:accessibilityLiveRegion="polite"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="@string/ime_tap_to_record"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
         </FrameLayout>
 
         <!-- Insert result button: full-width action when the transcript is ready

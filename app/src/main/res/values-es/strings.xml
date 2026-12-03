@@ -259,6 +259,7 @@
     <string name="floating_status_listening">Escuchando…</string>
     <string name="floating_status_transcribing">Transcribiendo…</string>
     <string name="floating_status_ready">Listo</string>
+    <string name="floating_status_inserted">✓ Insertado</string>
     <string name="floating_action_cancel">Cancelar</string>
     <string name="floating_action_insert">Insertar</string>
     <string name="floating_ai_fix_toggle">Corrección IA</string>
