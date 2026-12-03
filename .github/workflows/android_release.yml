@@ -465,6 +465,22 @@ jobs:
         # accept any other certificate; this comparison does not.
         python3 scripts/verify_signing_identity.py --observed "$RELEASE_SHA"
 
+        # Presence of every shipped native library inside the artifact itself:
+        # checkNativeAlignment proves the .so files on disk are aligned and
+        # complete, but a packaging regression could still drop one from the
+        # archive, and the JNI load would then only fail on a user's device.
+        mapfile -t APK_ENTRIES < <(unzip -Z1 "$APK")
+        for LIB in lib/arm64-v8a/libandroid_transcribe_app.so \
+                   lib/arm64-v8a/libaura_llm.so \
+                   lib/arm64-v8a/libc++_shared.so; do
+          if ! printf '%s\n' "${APK_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+            echo "::error::$APK is missing $LIB"
+            exit 1
+          fi
+        done
+        printf '%s\n' "${APK_ENTRIES[@]}" | grep '^lib/arm64-v8a/.*\.so$' \
+          | sed 's/^/  native: /' || true
+
         # Independent, content-hash based verification of the packaged model: the
         # bytes in the artifact must equal the verified source asset.
         python3 scripts/verify_release_artifact.py --kind apk --archive "$APK"
@@ -541,6 +557,20 @@ jobs:
         # Independent trust anchor: same pinned production certificate as the APK
         # (equality between APK and AAB follows from both matching the pin).
         python3 scripts/verify_signing_identity.py --observed "$BUNDLE_SHA"
+
+        # Same native-library presence gate as the APK, at the bundle's path: an
+        # AAB stores each module's native libraries under `<module>/lib/`.
+        mapfile -t AAB_ENTRIES < <(unzip -Z1 "$AAB")
+        for LIB in base/lib/arm64-v8a/libandroid_transcribe_app.so \
+                   base/lib/arm64-v8a/libaura_llm.so \
+                   base/lib/arm64-v8a/libc++_shared.so; do
+          if ! printf '%s\n' "${AAB_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+            echo "::error::$AAB is missing $LIB"
+            exit 1
+          fi
+        done
+        printf '%s\n' "${AAB_ENTRIES[@]}" | grep '^base/lib/arm64-v8a/.*\.so$' \
+          | sed 's/^/  native: /' || true
 
         # Proves the model is inside the :model_assets pack, exactly once, and not
         # duplicated into the base module (which would deliver ~750 MB twice).
