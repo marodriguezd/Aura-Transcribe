@@ -161,17 +161,19 @@ All animation must coalesce: one frame per UI batch, never one animator per
 ## 10. Phases and file map
 
 - **Phase A — surface.** New `res/drawable/bg_dictation_pill.xml` and
-  `bg_dictation_card.xml`, reworked `overlay_floating_dictation.xml`, geometry in
+  `bg_dictation_card.xml`, reworked `overlay_floating_dictation.xml`, the
+  collapsed waveform pill (§12.1) and the action chevron (§12.3), geometry in
   `FloatingOverlayService` (`expandPanel`, `collapsePanel`, `resizeWindow`,
-  `measurePanelHeight`, `reapplyTheme`), blur/scrim switch. Optional new
+  `measurePanelHeight`, `reapplyTheme`), scrim background. Optional new
   `WaveformView` (or a compact mode on `MicLevelView`).
 - **Phase B — live text.** Body-rendered partials (`onPartialText`,
   `clearPartialText`), content-driven height, bottom pinning, partial → final
   swap (`deliverFinalText`).
 - **Phase C — handoff.** `✓ Inserted` state, Insert/copy fallbacks, error and
   empty states, inactivity timers preserved.
-- **Phase D — parity and polish.** Shared drawables/strings with `ime_layout.xml`
-  (no IME rewrite), dark/night, TalkBack pass, device smoke test.
+- **Phase D — parity and polish.** Cross-window blur behind the scrim gate
+  (§12.2), shared drawables/strings with `ime_layout.xml` (no IME rewrite),
+  dark/night, TalkBack pass, device smoke test.
 
 Version bookkeeping when 1.0.5 starts: `app/build.gradle.kts` →
 `versionCode 56`, `versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section;
@@ -198,16 +200,30 @@ The loop is:
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.
 
-## 12. Open decisions
+## 12. Decisions (locked 2026-12-03)
 
-1. **Collapsed shape:** horizontal waveform pill (Flow-like) or keep the 64 dp
-   circle with the existing glow. The pill needs a new drawable and a width-aware
-   drag clamp; the circle reuses everything.
-2. **Blur:** real cross-window blur on API 31+ with a scrim fallback, or a scrim
-   only everywhere. Blur is cheaper to keep consistent, but needs device proof on
-   this overlay window type.
-3. **Hidden chrome:** actions behind a chevron in the top row (discoverable) or
-   behind long-press on the body (cleaner, less discoverable).
+1. **Collapsed shape: horizontal waveform pill.** The 64 dp circle is the
+   chunky element the redesign exists to remove, and a pill reads as a dictation
+   bar rather than a floating button. Consequences: new
+   `res/drawable/bg_dictation_pill.xml`, a width-aware drag clamp and edge snap
+   in `FloatingOverlayService` (the current `mBubbleX` clamp assumes a square
+   bubble), `MicLevelView` reused behind the pill at 48 dp height, and the saved
+   `floating_bubble_pos` marker re-read as the pill's left/top instead of a
+   center. Phase A.
+2. **Background: cross-window blur on API 31+, scrim fallback.** The blurred
+   card is the visual quality being chased, and it degrades cleanly: guard with
+   `WindowManager.isCrossWindowBlurEnabled()`, apply
+   `setBlurBehindRadius(24 dp)` + `FLAG_BLUR_BEHIND`, keep
+   `setBlurAutoUpdate(false)` at rest, and fall back to the ~88 % scrim when blur
+   is unsupported, disabled by the user or unavailable. Deliberately delivered in
+   **Phase D**, so Phase A ships the scrim and the surface is validated on device
+   before blur is layered on. Phase D.
+3. **Hidden chrome: chevron in the top row.** Long-press is already the
+   "stop the overlay" affordance on the bubble and has no discoverable affordance
+   for TalkBack, so a 48 dp chevron with a content description is the only option
+   that stays both clean and reachable. It expands a compact strip holding AI Fix,
+   Cancel and the close action, rotating 0° → 180° over 200 ms. Long-press inside
+   the card body stays copy-to-clipboard in the Ready state. Phase A.
 
 ## 13. Out of scope
 
