@@ -22,6 +22,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -170,6 +171,14 @@ public class FloatingOverlayService extends Service {
     private boolean mIsRestingLeft = false;
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
+    /**
+     * How long a touch on the control holds the scope back. The pill is small
+     * and a finger takes a moment to reach it: the scope must never fade it
+     * away from under that finger.
+     */
+    private static final long SCOPE_TOUCH_HOLD_MS = 2500L;
+    private long mScopeHoldUntil = 0L;
+    private final Runnable mScopeHoldRecheckRunnable = this::applyScopeVisibility;
     private static volatile boolean sIsRunning = false;
 
     // Text-field scope (see OverlayScopePolicy): the pill is only on screen
@@ -567,8 +576,38 @@ public class FloatingOverlayService extends Service {
                 FloatingDictationAccessibilityService.isEnabled(),
                 mScopeStateKnown,
                 isSessionActive(),
-                mTextFieldFocused);
+                // The keyboard is up: the user is typing into the field it
+                // serves, so the control is wanted even when the field's own
+                // focus event has not arrived (some apps report the toolbar
+                // instead) or has already been dropped. The inset listener
+                // keeps this fresh while the window is on screen, and the
+                // value is only consulted to decide whether to show.
+                mTextFieldFocused || mLastImeHeight > 0);
+        if (!show && isScopeHoldActive()) {
+            // A finger is on (or just left) the control: wait for the hold to
+            // expire instead of taking the pill away as the user reaches for
+            // it, and re-decide then.
+            scheduleScopeHoldRecheck();
+            return;
+        }
         setScopeVisible(show, animate);
+    }
+
+    /** The user touched the control: keep it on screen while the finger is there. */
+    private void noteScopeTouch() {
+        mScopeHoldUntil = SystemClock.elapsedRealtime() + SCOPE_TOUCH_HOLD_MS;
+        cancelScopeHide();
+    }
+
+    private boolean isScopeHoldActive() {
+        return SystemClock.elapsedRealtime() < mScopeHoldUntil;
+    }
+
+    private void scheduleScopeHoldRecheck() {
+        if (mMainHandler == null) return;
+        long delay = Math.max(0L, mScopeHoldUntil - SystemClock.elapsedRealtime());
+        mMainHandler.removeCallbacks(mScopeHoldRecheckRunnable);
+        mMainHandler.postDelayed(mScopeHoldRecheckRunnable, delay + 50L);
     }
 
     /**
@@ -663,6 +702,7 @@ public class FloatingOverlayService extends Service {
                 }
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
+                        noteScopeTouch();
                         cancelInactivityTimer();
                         cancelAnimators();
                         mWasRestingOnDown = mIsResting;
@@ -677,6 +717,7 @@ public class FloatingOverlayService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_MOVE:
+                        noteScopeTouch();
                         int dx = (int) (event.getRawX() - initialTouchX);
                         int dy = (int) (event.getRawY() - initialTouchY);
                         if (!mHasStartedDrag && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
