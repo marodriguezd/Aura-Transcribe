@@ -14,6 +14,7 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 - `FloatingOverlayService` hides the overlay with a visibility change on the attached window instead of stopping the foreground service: reappearing is instant, a session is never interrupted, and the hidden state survives theme re-inflation and the idle timer.
 
 ### Fixed
+- **The 1.0.5 verification was red because of a hidden platform API.** `applyWindowBlur` called `WindowManager.LayoutParams.setBlurAutoUpdate(false)`, which is `@hide` and absent from the public SDK, so `:app:compileDebugJavaWithJavac` failed and the unit-test gate never ran a single test on that branch. The call is removed, the public `setBlurBehindRadius` and `FLAG_BLUR_BEHIND` stay, and 1.0.6 is the first green verification of the redesigned overlay.
 - **CI diagnostics for the unit-test gate.** Its Gradle log was never published, so a red run reported only "exit code 1". `scripts/report_unit_test_failures.py` turns the JUnit XML into per-test annotations and a job summary, and falls back to the Gradle log tail when compilation failed before any test ran.
 - The keyboard opening no longer clears the remembered insert target, which used to cost the accessibility paste path its fallback node the moment the user started typing.
 
