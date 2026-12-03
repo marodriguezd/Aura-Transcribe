@@ -1,9 +1,9 @@
 # Floating overlay redesign — 1.0.5 brief
 
-> Status: **Phases A, B and C are implemented** on `feat/flow-ui-v1.0.5`; nothing
-> is released yet and 1.0.5 still does not exist in `app/build.gradle.kts`
-> (`1.0.4` / `versionCode 55`). Baseline: `feat/local-llm-v1.0.4-draft` at
-> `f113620`.
+> Status: **Phases A, B and C are implemented, and Phase D has landed its blur
+> and TalkBack work** on `feat/flow-ui-v1.0.5`; nothing is released yet and 1.0.5
+> still does not exist in `app/build.gradle.kts` (`1.0.4` / `versionCode 55`).
+> Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
 
 ## 1. Goal
 
@@ -93,7 +93,7 @@ spinner, AI Fix switch, Cancel and close.
 | Waveform | 5 bars, each 10 % of the view's width, up to 92 % of its height, equal gaps |
 | Status dot | 8 dp, adjacent to the waveform |
 | Elevation | flat while collapsed, M3 level 4 while expanded |
-| Surface | opaque `?attr/colorSurfaceContainerHigh` + `?attr/colorOutlineVariant` hairline in Phase A; translucency and cross-window blur in Phase D |
+| Surface | `?attr/colorSurfaceContainerHigh` + `?attr/colorOutlineVariant` hairline; opaque in Phase A, translucent over cross-window blur in Phase D (drawable alpha 184 vs 224 for the scrim fallback) |
 
 Colors are theme attributes only (`?attr/colorPrimary` listening,
 `?attr/colorOnSurfaceVariant` idle/processing, `?attr/colorError` error). No hex
@@ -112,6 +112,10 @@ status dot plus a word always accompanies it.
 All animation must coalesce: one frame per UI batch, never one animator per
 `onPartialText` callback. Skip transforms entirely when
 `AccessibilityManager.isTouchExplorationEnabled()` is true.
+**Landed:** the listening pulse, the chevron rotation, the dismiss-target scale
+and the inserted-confirmation fade are each replaced by their resting state under
+touch exploration; the window itself still moves (edge snap, IME avoidance),
+because that is navigation rather than decoration.
 
 ## 6. Text behavior
 
@@ -159,9 +163,13 @@ it keep the Insert action on screen. Long-press on the body copies (reusing
 - `floating_status_text` is the polite live region, so each state change
   (Listening, Transcribing, Ready) is announced once, and so is the
   `✓ Inserted` confirmation. The body text is deliberately **not** a live region:
-  partials arrive ~20×/s and a polite region would announce every one. Announcing
-  the final result once is part of the Phase D TalkBack pass.
+  partials arrive ~20×/s and a polite region would announce every one.
+  **Landed:** when a result is kept on screen for Insert, `deliverFinalText()`
+  announces the transcript once with `announceForAccessibility`, so a screen
+  reader hears the text and not only "Ready".
 - Every interactive target ≥ 48 dp × 48 dp, including the chevron/close affordance.
+  **Landed:** the record row is a 48 dp line and the Insert button carries
+  `android:minHeight="48dp"` (the M3 button is 40 dp by spec).
 - Status changes carry text or content descriptions, never color alone.
 - Motion is skipped under touch exploration; no information is carried only by an
   animation.
@@ -210,6 +218,14 @@ it keep the Insert action on screen. Long-press on the body copies (reusing
 - **Phase D — parity and polish.** Cross-window blur behind the scrim gate
   (§12.2), shared drawables/strings with `ime_layout.xml` (no IME rewrite),
   dark/night, TalkBack pass, device smoke test.
+  **Landed:** `applyWindowBlur()` sets `setBlurBehindRadius(24 dp)` +
+  `FLAG_BLUR_BEHIND` with `setBlurAutoUpdate(false)` only while the card is
+  expanded and `isCrossWindowBlurEnabled()` is true, and `applyCardSurfaceAlpha()`
+  drives the card drawable's alpha (184 with blur, 224 for the ~88 % scrim, 255
+  for the pill). TalkBack: motion skipped under touch exploration, the final
+  transcript announced once, 48 dp Insert target. **Remaining:** sharing
+  drawables/strings with `ime_layout.xml`, the dark/night visual check and the
+  device smoke test.
 
 **Landed with Phase B:** the resting state is the compact pill (§12.5), not the
 14 dp edge handle. `INACTIVITY_REST_DELAY_MS` (2.5 s) now shrinks the pill in
@@ -247,7 +263,10 @@ The loop is:
    partials growing 1→6 lines and then scrolling, the card keeping one height
    with the keyboard open and closed, `✓ Inserted` before the collapse,
    auto-paste into Chrome/WhatsApp/Telegram, Insert and long-press copy when
-   accessibility is off, dark/light, TalkBack, Voice Edit mode, long-press stop.
+   accessibility is off, the card over blur with cross-window blur on **and**
+   with it turned off (accessibility settings / battery saver) to confirm the
+   scrim fallback, dark/light, TalkBack (final transcript announced once, no
+   motion while touch exploration is on), Voice Edit mode, long-press stop.
 4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.
@@ -269,7 +288,8 @@ The loop is:
    `setBlurAutoUpdate(false)` at rest, and fall back to the ~88 % scrim when blur
    is unsupported, disabled by the user or unavailable. Deliberately delivered in
    **Phase D**, so Phase A ships the scrim and the surface is validated on device
-   before blur is layered on. Phase D.
+   before blur is layered on. Landed in Phase D: the blur is only requested while
+   the card is expanded, and the fallback is the same drawable at 224/255 alpha.
 3. **Hidden chrome: chevron in the top row.** Long-press is already the
    "stop the overlay" affordance on the bubble and has no discoverable affordance
    for TalkBack, so a 48 dp chevron with a content description is the only option
