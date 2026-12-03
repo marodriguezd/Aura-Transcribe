@@ -1002,9 +1002,11 @@ public class FloatingOverlayService extends Service {
                 float density = getResources().getDisplayMetrics().density;
                 mParams.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
                 mParams.setBlurBehindRadius((int) (BLUR_BEHIND_RADIUS_DP * density));
-                // Only the transcript changes, and that redraws the window, so
-                // there is no reason to keep re-blurring what is behind it.
-                mParams.setBlurAutoUpdate(false);
+                // Deliberately no setBlurAutoUpdate(false): that method is
+                // @hide in the platform and absent from the public SDK, so
+                // calling it does not compile (it failed the 1.0.5 unit-test
+                // gate on compileDebugJavaWithJavac). The default auto-update
+                // stays in effect; only the transcript redraws this window.
             } else {
                 mParams.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
             }
