@@ -1,9 +1,9 @@
 # Floating overlay redesign — 1.0.5 brief
 
 > Status: **Phases A–D are implemented, with the device smoke test still pending**
-> on `feat/flow-ui-v1.0.5`; nothing is released yet and 1.0.5 still does not exist
-> in `app/build.gradle.kts` (`1.0.4` / `versionCode 55`). Baseline:
-> `feat/local-llm-v1.0.4-draft` at `f113620`.
+> on `feat/flow-ui-v1.0.5`, which is versioned as `1.0.5` (`versionCode 56`) and
+> branched from the released v1.0.4 line (`feat/local-llm-v1.0.4-draft` at
+> `a39ac01`). **No 1.0.5 tag or release exists.**
 
 ## 1. Goal
 
@@ -164,6 +164,12 @@ it writes the transcript to the clipboard first, and only if that also fails doe
 it keep the Insert action on screen. Long-press on the body copies (reusing
 `a11y_copied_to_clipboard`), and an empty result falls back to the record row.
 
+Because the record row shares the body slot, the Ready card's actions are Insert,
+long-press copy and the chevron strip (Cancel/close): a new session starts from
+the pill once the card is closed. That is deliberate — the alternative was
+showing the record row *and* the transcript at once, which is the double growth
+this phase removed.
+
 ## 8. Accessibility
 
 - `floating_status_text` is the polite live region, so each state change
@@ -249,10 +255,11 @@ Still open for a device pass: the resting pill's hit area against gesture
 navigation (it sits in the same edge strip the old handle did) and whether 2.5 s
 is the right delay before the shrink.
 
-Version bookkeeping when 1.0.5 starts: `app/build.gradle.kts` →
-`versionCode 56`, `versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section;
-`AGENTS.md` version line and declaration/export count; `RELEASE_NOTES.md` under
-its 125–250 word rule.
+Version bookkeeping landed: `app/build.gradle.kts` → `versionCode 56`,
+`versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section; `AGENTS.md` version
+line; `RELEASE_NOTES.md` rewritten for v1.0.5 under its 125–250 word rule.
+Nothing is tagged or published — `android_release.yml` still only publishes from
+a `vX.Y.Z` tag, and its manual dispatch defaults to `validation_only: true`.
 
 ## 11. Verification
 
