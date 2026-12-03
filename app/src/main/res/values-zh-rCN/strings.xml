@@ -271,13 +271,10 @@
     <!-- Floating overlay &amp; accessibility auto-paste (feature/floating-bubble-dictation) -->
     <string name="floating_bubble_description">悬浮语音听写气泡</string>
     <string name="floating_status_idle">点击气泡说话</string>
-    <string name="floating_status_listening">正在聆听…</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
     <string name="floating_status_inserted">✓ 已插入</string>
-    <string name="floating_action_cancel">取消</string>
     <string name="floating_action_insert">插入</string>
-    <string name="floating_ai_fix_toggle">AI 修复</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>

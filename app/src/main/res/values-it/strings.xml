@@ -256,13 +256,10 @@
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Bolla fluttuante per dettatura vocale</string>
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
-    <string name="floating_status_listening">Ascolto in corso…</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
     <string name="floating_status_inserted">✓ Inserito</string>
-    <string name="floating_action_cancel">Annulla</string>
     <string name="floating_action_insert">Inserisci</string>
-    <string name="floating_ai_fix_toggle">Correzione IA</string>
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_overlay_permission_title">Autorizzazione sovrapposizione richiesta</string>
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>

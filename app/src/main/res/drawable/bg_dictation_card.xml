@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Expanded dictation card surface: M3 surface container with a hairline
-     outline and a 28 dp radius. The fill stays a theme role; the service sets
-     this drawable's alpha (Drawable#setAlpha) to make the card translucent when
-     cross-window blur is live and to use the ~88 % scrim when it is not, so
-     there is a single surface definition for every API level. -->
+<!-- Dictation surface: M3 surface container with a hairline outline and a
+     28 dp radius. Shared by the floating card (overlay_floating_dictation.xml)
+     and the voice keyboard's transcript window (ime_layout.xml), so the two
+     dictation surfaces cannot drift apart. The fill stays a theme role; the
+     overlay service sets this drawable's alpha (Drawable#setAlpha) on its own
+     copy to make the card translucent when cross-window blur is live and to use
+     the ~88 % scrim when it is not, so there is a single surface definition for
+     every API level. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?attr/colorSurfaceContainerHigh" />

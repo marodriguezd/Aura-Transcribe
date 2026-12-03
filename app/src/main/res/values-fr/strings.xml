@@ -256,13 +256,10 @@
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Bulle flottante de dictée vocale</string>
     <string name="floating_status_idle">Touchez la bulle pour parler</string>
-    <string name="floating_status_listening">Écoute en cours…</string>
     <string name="floating_status_transcribing">Transcription en cours…</string>
     <string name="floating_status_ready">Prêt</string>
     <string name="floating_status_inserted">✓ Inséré</string>
-    <string name="floating_action_cancel">Annuler</string>
     <string name="floating_action_insert">Insérer</string>
-    <string name="floating_ai_fix_toggle">Correction IA</string>
     <string name="floating_action_more">Autres actions</string>
     <string name="floating_overlay_permission_title">Autorisation de superposition requise</string>
     <string name="floating_overlay_permission_msg">Veuillez accorder l\'autorisation Afficher par-dessus d\'autres applications pour utiliser la bulle flottante de dictée.</string>

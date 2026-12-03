@@ -1118,7 +1118,7 @@ public class FloatingOverlayService extends Service {
         clearPartialText();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_stop);
-        mStatusText.setText(getString(R.string.floating_status_listening));
+        mStatusText.setText(getString(R.string.ime_listening));
         mCancelButton.setVisibility(View.VISIBLE);
         startPulseAnimation();
         startRecording(new File(getFilesDir(), "auto_stop").exists(), ++mCurrentSessionId);
