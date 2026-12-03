@@ -4,6 +4,20 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-03 (versionCode 56)
+
+### Changed
+- **Floating overlay rebuilt as one dictation surface.** The 64 dp bubble and the always-visible IME-style panel became a 48 dp waveform pill that expands into a card whose only permanent row is the transcript header (status dot, waveform, status word, progress, chevron). AI Fix, Cancel and close moved into a strip the chevron opens (`floating_action_more` in all 8 locales); no new JNI surface, service or process.
+- **Live transcript is the card body.** Partials render in `floating_partial_scroll` (no result box), grow 1→6 lines from the text's own laid-out lines (`resizeBodyToText`, `MAX_BODY_LINES`) and then scroll pinned to the newest words; `deliverFinalText` reuses the same body instead of emptying it. The 132 dp record area was folded into that region as a 48 dp record row, so the card no longer grows for text and again for the mic, and its height no longer changes when the keyboard opens (`handleImeVisibility` now only calls `keepPanelAboveBottom`).
+- **Resting state without an edge handle.** After 2.5 s idle the pill shrinks in place to a 56 dp icon-only pill flush to the edge (`RESTING_PILL_WIDTH_DP`, `calculateRestingX`, `applyRestingAppearance`) and comes back to full size on tap or drag; the timer restarts from the edge snap, the collapse and the end of a session. `bg_docked_pill_left/right` and the `DOCKED_*` geometry were removed.
+- **Result handoff.** Auto-paste now confirms with `✓ Inserted` for 700 ms, fades and collapses to the saved pill position; the Insert action falls back to the clipboard if accessibility insertion is refused, long-press copies the transcript, and an empty result returns to the record row without a toast.
+- **Depth and accessibility.** On API 31+ the expanded card requests a 24 dp cross-window blur when `WindowManager.isCrossWindowBlurEnabled()` is true and falls back to the same surface at 88 % alpha otherwise (`applyWindowBlur`, `applyCardSurfaceAlpha`); the pulse, chevron rotation, dismiss scale and inserted fade are skipped under touch exploration, the kept transcript is announced once, the Insert action is pinned to 48 dp, and the voice keyboard shares `bg_dictation_card` plus the `ime_*` / `action_cancel` labels (the duplicate `floating_ai_fix_toggle`, `floating_action_cancel` and `floating_status_listening` keys were removed from all 8 locales).
+
+### Fixed
+- Overlay geometry for a non-square surface: `measureBubbleWidth` drives the drag clamp, the saved `floating_bubble_pos` marker is read as the pill's left/top (resting pill included) and the edge snap can no longer park a wide pill half off screen.
+- `reapplyTheme` restores the record row and the transcript body it had before the re-inflation, so a light/dark switch mid-session no longer leaves an empty card.
+- Stopping a session that already shows text is reliable: the transcript ScrollView and the card both carry the stop target, instead of relying on a click that the scrolling body could consume.
+
 ## [1.0.4] - 2026-12-03 (versionCode 55)
 
 ### Added

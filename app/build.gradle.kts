@@ -48,6 +48,10 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 56 = v1.0.5 (2026-12-03): floating overlay redesigned as
+        // a dictation surface (waveform pill, transcript card growing 1->6
+        // lines, compact resting pill, Inserted confirmation, cross-window blur
+        // behind the card, shared surface and labels with the voice keyboard).
         // versionCode 55 = v1.0.4 (2026-12-03): isolated on-device LLM
         // post-processing (libaura_llm.so over llama.cpp, optional and lazily
         // loaded), GGUF models imported into filesDir/llm_models/ instead of
@@ -60,8 +64,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 55
-        versionName = "1.0.4"
+        versionCode = 56
+        versionName = "1.0.5"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
