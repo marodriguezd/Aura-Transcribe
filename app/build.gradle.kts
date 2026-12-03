@@ -48,7 +48,12 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // versionCode 54 = v1.0.3 (2026-11-21): live-subtitle native cache-aware
+        // versionCode 55 = v1.0.4 (2026-12-03): isolated on-device LLM
+        // post-processing (libaura_llm.so over llama.cpp, optional and lazily
+        // loaded), GGUF models imported into filesDir/llm_models/ instead of
+        // being bundled, memory reclaimed on trim and after inference, no disk
+        // IO on the main thread during sessions, and local-LLM telemetry.
+        // versionCode 54 = v1.0.3: live-subtitle native cache-aware
         // streaming (80 ms ticks), adaptive noise-floor VAD, hybrid punctuation
         // and prosody segmentation, source-language stopword detection with
         // session memory and audio-language selector, progressive target-only

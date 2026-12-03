@@ -4,9 +4,21 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-03 (versionCode 55)
+
+### Added
+- **Context-aware dictation:** `DictationContext` captures bounded screen, cursor and selection text, and the native engine (`crates/aura-core/src/context.rs`) derives an ephemeral per-session phonetic vocabulary so high-signal technical terms and proper nouns are favoured without ever polluting persistent custom words.
+- **Per-app prompt routing:** `AppProfileRules` maps package names to prompt profiles, and `SettingsManager.getPromptBodyForApp` resolves the body with the selected profile as fallback.
+- **Voice Edit Mode:** selected text is rewritten through spoken commands from both the voice keyboard and the accessibility overlay.
+- **Automatic custom-word learning:** `CorrectionLearner` tracks single-word corrections made right after dictation off the main thread and promotes repeatedly consistent ones into custom words.
+- **Neuro-Symbolic Harness:** `NeuroSymbolicHarness` pre-cleans stutters and repetitions, caps the local context budget, strips small-model chatter, blocks repetition loops, preserves numbers, negations, URLs and technical casing, and aligns cursor-continuation capitalization with guaranteed fallback safety.
+- **Local on-device LLM post-processing (`crates/aura-llm`, `libaura_llm.so`):** an isolated `llama.cpp` GGUF engine (`llama-cpp-2` / `llama-cpp-sys-2` pinned `=0.1.146`, own version script and 16 KB-aligned ELF) reached through `LocalLlmBridge` (lazy `c++_shared` → `aura_llm` load) and offered as an optional `local_llm` backend of `PostProcessor`, so post-processing can run fully offline instead of only against the cloud endpoint.
+- **Local model management:** GGUF files are imported atomically into `filesDir()/llm_models/` by `LocalLlmModelStore` (active model recorded in the `pp_local_model` marker) and are never bundled with the app; deleting or replacing the active model unloads the engine.
+- **Resource discipline and telemetry:** idle ASR/LLM memory is reclaimed on `onTrimMemory` and after inference (`App`, `SettingsManager`), the session paths no longer perform disk IO on the main thread, and local-LLM generation is reported by the existing telemetry hooks.
+
 ### Changed & Cleaned
 - **Repository & Distribution Hygiene:** Removed unused F-Droid (`FDROID.md`) and Google Play/Fastlane (`fastlane/`) descriptors, the unexecuted `:benchmark` Macrobenchmark module and synthetic benchmark scripts, redundant translated `README_*.md` files, duplicate nested lockfiles, `.cargo/config.toml.example`, `LICENSE_AUDIT.md`, and obsolete `UserDictionaryHelper` / `READ_USER_DICTIONARY` code.
-- **Dead Surface Removal:** Removed the non-functional on-device `S1-mini` (`local_s1`) post-processing path across Java, Rust (`post_processor.rs`, `normalizer.rs`), and resources (leaving 29 verified JNI declarations), alongside unused Material 3 resource definitions.
+- **Dead Surface Removal:** Removed the non-functional on-device `S1-mini` (`local_s1`) post-processing path across Java, Rust (`post_processor.rs`, `normalizer.rs`), and resources (leaving 29 verified JNI declarations at that point; the local LLM bridge adds 8 more), alongside unused Material 3 resource definitions.
 - **Build & CI Hardening:** Pruned benchmark/window/profileinstaller dependencies and `benchmark` buildType, deduplicated `downloadModels` / `copyModelLicense`, fixed `.cargo/config.toml` ARMv8.2 target features (`+neon,+fp16,+dotprod`), removed CI `sed` mutations on `gradle.properties`, enforced `PUBLISH_GUARD` on release artifact uploads, and moved version/tag verification earlier in `android_release.yml`.
 - **Docs & Legal Sync:** Updated and compacted `AGENTS.md`, synced `MODEL_LICENSE.md` and `THIRD_PARTY_NOTICES.md` byte-identically with packaged assets, and updated `README.md` and Python verification gates (`check_license_docs.py`, `check_release_notes.py`, `check_release_workflow.py`, `send_telegram.py`, `check_translations.py`).
 
