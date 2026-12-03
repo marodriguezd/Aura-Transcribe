@@ -14,10 +14,14 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 import androidx.annotation.StringRes;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -35,6 +39,12 @@ import java.util.concurrent.Executors;
  * {@code res/xml/accessibility_service_config.xml}: only
  * {@code typeViewFocused} and {@code typeWindowStateChanged} events are
  * subscribed to, and interactive-window enumeration is not requested.
+ *
+ * <p>The service also reports whether <em>some</em> editable field in another
+ * app currently holds input focus. That single boolean is what lets the
+ * floating bubble appear only next to a text field (see
+ * {@link OverlayScopePolicy}); no window content, package names or text ever
+ * leave this service, and the flag lives only in the overlay service's memory.
  *
  * <p>Users are told all of this before they are sent to Android's Accessibility
  * settings — see {@link AccessibilityDisclosureActivity}. Accessibility access is
@@ -84,11 +94,65 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return sInstance != null;
     }
 
+    /**
+     * Enabled keyboard packages, read once when the service connects and
+     * cached: {@code getEnabledInputMethodList()} is a binder call, and this
+     * runs for every accessibility event. A freshly enabled keyboard shows up
+     * on the next service reconnect, which is also when Android restarts this
+     * service after an IME change.
+     */
+    private volatile Set<String> mInputMethodPackages = null;
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         sInstance = this;
+        refreshInputMethodPackages();
         Log.i(TAG, "FloatingDictationAccessibilityService connected");
+    }
+
+    private void refreshInputMethodPackages() {
+        try {
+            InputMethodManager imm =
+                    (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm == null) return;
+            HashSet<String> packages = new HashSet<>();
+            for (InputMethodInfo info : imm.getEnabledInputMethodList()) {
+                String pkg = info.getPackageName();
+                if (pkg != null) packages.add(pkg);
+            }
+            mInputMethodPackages = packages;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not list the enabled keyboards", e);
+        }
+    }
+
+    /**
+     * Whether {@code pkg} is one of the installed on-screen keyboards. The
+     * keyboard is a separate window over the field, so its window changes and
+     * key focus must never be read as the user leaving the text field.
+     */
+    private boolean isInputMethodPackage(CharSequence pkg) {
+        if (pkg == null) return false;
+        Set<String> packages = mInputMethodPackages;
+        // Unreadable list: rather keep the bubble than hide it on a window
+        // this service could not classify.
+        return packages != null && packages.contains(pkg.toString());
+    }
+
+    /**
+     * True when the changed window is one of our own activities. Our overlay's
+     * window reports its root view class, so it is never mistaken for this.
+     */
+    private boolean isOwnActivityWindow(CharSequence className) {
+        if (className == null) return false;
+        String name = className.toString();
+        return name.startsWith(getPackageName() + ".") && name.endsWith("Activity");
+    }
+
+    private static void notifyFocusListener(boolean isEditableFocused) {
+        FocusChangeListener l = sFocusListener;
+        if (l != null) l.onFocusChanged(isEditableFocused);
     }
 
     @Override
@@ -126,10 +190,24 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 return;
             }
             CharSequence eventPkg = event.getPackageName();
+            int eventType = event.getEventType();
             if (eventPkg != null && getPackageName().contentEquals(eventPkg)) {
+                // Our own windows are the overlay and the voice keyboard.
+                // The overlay's own window changes must not look like the user
+                // leaving a text field, but opening one of our activities is a
+                // real change: the field in the other app is gone.
+                if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                        && isOwnActivityWindow(event.getClassName())) {
+                    notifyFocusListener(false);
+                }
                 return;
             }
-            int eventType = event.getEventType();
+            // The on-screen keyboard is another app's window: opening it or
+            // tapping its keys must not read as the text field losing focus,
+            // or the bubble would disappear exactly when the user types.
+            if (isInputMethodPackage(eventPkg)) {
+                return;
+            }
 
             // The focused window changed: the previously remembered node belongs
             // to a window that may already be gone. Release it so a later
@@ -156,7 +234,12 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 if (source.isEditable() && source.isEnabled()) {
                     setLastFocusedNode(source);
                 } else {
+                    // A button, a list row or a menu took focus: the field
+                    // lost the cursor. The remembered node stays (a later
+                    // insert may still target it), but the overlay is told so
+                    // a bubble scoped to text fields can step aside.
                     release(source);
+                    notifyFocusListener(false);
                 }
             }
         } catch (RuntimeException t) {
@@ -178,8 +261,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             mLastFocusedNode = node;
         }
         if (node != null) {
-            FocusChangeListener l = sFocusListener;
-            if (l != null) l.onFocusChanged(true);
+            notifyFocusListener(true);
         }
     }
 
@@ -193,8 +275,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             }
         }
         if (cleared) {
-            FocusChangeListener l = sFocusListener;
-            if (l != null) l.onFocusChanged(false);
+            notifyFocusListener(false);
         }
     }
 

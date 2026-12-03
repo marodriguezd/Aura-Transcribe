@@ -74,6 +74,9 @@ public class FloatingOverlayService extends Service {
 
     public static final String ACTION_START = "dev.notune.transcribe.action.START_FLOATING";
     public static final String ACTION_STOP = "dev.notune.transcribe.action.STOP_FLOATING";
+    /** Re-evaluates the text-field scope after the user flips its switch. */
+    public static final String ACTION_REFRESH_SCOPE =
+            "dev.notune.transcribe.action.REFRESH_FLOATING_SCOPE";
 
     // Marker file in filesDir() holding the bubble position as "x,y", so the
     // bubble comes back where the user left it across service restarts.
@@ -166,6 +169,16 @@ public class FloatingOverlayService extends Service {
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
     private static volatile boolean sIsRunning = false;
+
+    // Text-field scope (see OverlayScopePolicy): the pill is only on screen
+    // while another app's text field has input focus. Kept as a visibility
+    // change on the attached window, never as a service stop, so appearing
+    // again is instant and a session is never interrupted.
+    private static final long SCOPE_HIDE_DELAY_MS = OverlayScopePolicy.HIDE_DELAY_MS;
+    private final Runnable mScopeHideRunnable = this::applyScopeVisibility;
+    private boolean mScopeHidden = false;
+    private boolean mTextFieldFocused = false;
+    private boolean mScopeStateKnown = false;
 
     public static boolean isRunning() {
         return sIsRunning;
@@ -415,28 +428,123 @@ public class FloatingOverlayService extends Service {
         mLastScreenWidth = getRealScreenWidth();
         attachWindowInsetsListener();
         FloatingDictationAccessibilityService.setFocusListener(isEditableFocused -> {
-            if (mMainHandler != null) {
-                mMainHandler.post(() -> {
-                    if (mIsDestroyed) return;
-                    if (isEditableFocused) {
-                        int imeHeight = 0;
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mWindowManager != null) {
-                            try {
-                                imeHeight = mWindowManager.getCurrentWindowMetrics()
-                                        .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
-                            } catch (Throwable ignored) {}
-                        }
-                        if (imeHeight <= 0) {
-                            imeHeight = (int) (getRealScreenHeight() * 0.35f);
-                        }
-                        handleImeVisibility(imeHeight);
-                    } else {
-                        handleImeVisibility(0);
-                    }
-                });
-            }
+            if (mMainHandler == null) return;
+            mMainHandler.post(() -> {
+                if (mIsDestroyed) return;
+                onTextFieldFocusChanged(isEditableFocused);
+            });
         });
         scheduleInactivityTimer();
+    }
+
+    /**
+     * A text field in another app gained or lost input focus. This one
+     * callback drives two things: the pill lifts above the keyboard, and the
+     * text-field scope shows or hides the bubble (see
+     * {@link OverlayScopePolicy}).
+     */
+    private void onTextFieldFocusChanged(boolean focused) {
+        mTextFieldFocused = focused;
+        mScopeStateKnown = true;
+        if (focused) {
+            cancelScopeHide();
+            applyScopeVisibility();
+            int imeHeight = currentImeHeight();
+            if (imeHeight <= 0) {
+                imeHeight = (int) (getRealScreenHeight() * 0.35f);
+            }
+            handleImeVisibility(imeHeight);
+            return;
+        }
+        handleImeVisibility(0);
+        scheduleScopeHide();
+    }
+
+    private int currentImeHeight() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || mWindowManager == null) return 0;
+        try {
+            return mWindowManager.getCurrentWindowMetrics()
+                    .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * Delays the hide after the field lost focus: several apps tear the field
+     * down and rebuild it when the keyboard opens (the window switches first
+     * and the field reports focus a moment later), so hiding on the first
+     * event would flicker the pill away exactly when the user starts typing.
+     */
+    private void scheduleScopeHide() {
+        if (mMainHandler == null) return;
+        mMainHandler.removeCallbacks(mScopeHideRunnable);
+        mMainHandler.postDelayed(mScopeHideRunnable, SCOPE_HIDE_DELAY_MS);
+    }
+
+    private void cancelScopeHide() {
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mScopeHideRunnable);
+        }
+    }
+
+    /** True while dictating or handing the result off: the bubble must stay. */
+    private boolean isSessionActive() {
+        return mIsRecording
+                || mResultPending
+                || mTranscribedResult != null
+                || (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
+    }
+
+    private boolean isFieldScopeEnabled() {
+        try {
+            return new SettingsManager(this).isFloatingFieldScopeEnabled();
+        } catch (RuntimeException e) {
+            // A settings read must never strand or hide the control: fall
+            // back to the previous always-visible behaviour.
+            return false;
+        }
+    }
+
+    /**
+     * Applies the current decision right away (no debounce): when the field
+     * gains focus, when a session ends, when the user flips the switch and
+     * after a theme reapply.
+     */
+    private void applyScopeVisibility() {
+        if (mIsDestroyed || mOverlayView == null) return;
+        boolean show = OverlayScopePolicy.shouldShow(
+                isFieldScopeEnabled(),
+                FloatingDictationAccessibilityService.isEnabled(),
+                mScopeStateKnown,
+                isSessionActive(),
+                mTextFieldFocused);
+        setScopeVisible(show);
+    }
+
+    /**
+     * Shows or hides the overlay window without touching the session. Hiding
+     * is a visibility change on the attached window, not a service stop: the
+     * foreground service keeps running so the pill reappears instantly, and an
+     * active session never hides (see {@link #isSessionActive()}).
+     */
+    private void setScopeVisible(boolean visible) {
+        if (mIsDestroyed || mOverlayView == null) return;
+        if (visible == !mScopeHidden) return;
+        if (visible) {
+            mOverlayView.setVisibility(View.VISIBLE);
+            // The Inserted confirmation fades the window out; coming back
+            // must not restore a half-faded overlay.
+            mOverlayView.setAlpha(1f);
+            mScopeHidden = false;
+            scheduleInactivityTimer();
+        } else {
+            cancelScopeHide();
+            cancelInactivityTimer();
+            cancelAnimators();
+            mOverlayView.setVisibility(View.GONE);
+            mScopeHidden = true;
+        }
     }
 
     private void setupGestureAndListeners() {
@@ -782,8 +890,16 @@ public class FloatingOverlayService extends Service {
         // settle into the compact resting state on its own: collapsing is what
         // used to leave the full pill on screen until the next gesture.
         clearPartialText();
+        // The body just lost the transcript, so a result waiting for Insert is
+        // no longer reachable: drop it, or it would keep the bubble pinned on
+        // screen for the text-field scope (see isSessionActive).
+        mTranscribedResult = null;
+        if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
         snapToNearestEdge(null);
+        // Closing the card ends the only reason the bubble had to stay
+        // visible without a focused field.
+        applyScopeVisibility();
     }
 
     /**
@@ -1161,6 +1277,7 @@ public class FloatingOverlayService extends Service {
         mInsertButton.setVisibility(View.GONE);
         clearPartialText();
         scheduleInactivityTimer();
+        applyScopeVisibility();
     }
 
     /**
@@ -1381,6 +1498,7 @@ public class FloatingOverlayService extends Service {
         }
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
+        applyScopeVisibility();
     }
 
     /**
@@ -1479,6 +1597,13 @@ public class FloatingOverlayService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_REFRESH_SCOPE.equals(intent.getAction())) {
+            // The user flipped the text-field scope switch: apply it now
+            // instead of waiting for the next focus event, so turning the
+            // setting off brings the bubble back immediately.
+            applyScopeVisibility();
+            return START_STICKY;
+        }
         checkReapplyTheme();
         return START_STICKY;
     }
@@ -1570,6 +1695,7 @@ public class FloatingOverlayService extends Service {
         int currentX = mParams.x;
         int currentY = mParams.y;
         boolean wasResting = mIsResting;
+        boolean wasScopeHidden = mScopeHidden;
 
         cancelInactivityTimer();
         cancelAnimators();
@@ -1658,6 +1784,14 @@ public class FloatingOverlayService extends Service {
         if (wasResting) {
             applyRestingAppearance(mIsRestingLeft);
         }
+        // The fresh view starts visible: restore a scoped-away overlay so a
+        // theme change does not pop the pill back over an app without a
+        // focused field.
+        mScopeHidden = wasScopeHidden;
+        if (mScopeHidden) {
+            mOverlayView.setVisibility(View.GONE);
+        }
+
 
         setupGestureAndListeners();
         applyOverlayIconTints();
@@ -1966,6 +2100,9 @@ public class FloatingOverlayService extends Service {
     private void scheduleInactivityTimer() {
         cancelInactivityTimer();
         if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        // A scoped-away overlay has no pill to shrink, and its idle timer
+        // would only wake the service for a GONE window.
+        if (mScopeHidden) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
         if (mMainHandler != null) {
             mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
@@ -2258,6 +2395,7 @@ public class FloatingOverlayService extends Service {
                 // blocked behind stale partial text.
                 clearPartialText();
                 scheduleInactivityTimer();
+                applyScopeVisibility();
             }
         });
     }
@@ -2326,6 +2464,7 @@ public class FloatingOverlayService extends Service {
                 // modal or a toast.
                 clearPartialText();
                 scheduleInactivityTimer();
+                applyScopeVisibility();
                 return;
             }
 

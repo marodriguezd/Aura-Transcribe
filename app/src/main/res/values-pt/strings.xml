@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Falha ao colar texto</string>
     <string name="floating_card_title">Ditado Flutuante e Acessibilidade</string>
     <string name="floating_card_subtitle">Bolha flutuante estilo Whisperflow com colagem automática por Acessibilidade.</string>
+    <string name="switch_floating_field_scope">Mostrar apenas em campos de texto</string>
+    <string name="desc_floating_field_scope">A bolha aparece quando você foca um campo de texto em outro app e se afasta nos demais casos. Requer acesso de Acessibilidade.</string>
     <string name="btn_overlay_permission">Permissão Sobreposição</string>
     <string name="btn_accessibility_permission">Permissão Acessibilidade</string>
 

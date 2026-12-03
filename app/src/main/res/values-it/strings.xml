@@ -286,6 +286,8 @@
     <string name="accessibility_paste_failed">Impossibile incollare il testo</string>
     <string name="floating_card_title">Dettatura Fluttuante e Accessibilità</string>
     <string name="floating_card_subtitle">Bolla fluttuante stile Whisperflow con incolla automatico via Accessibilità.</string>
+    <string name="switch_floating_field_scope">Mostra solo nei campi di testo</string>
+    <string name="desc_floating_field_scope">La bolla compare quando attivi un campo di testo in un\'altra app e si ritira altrimenti. Richiede l\'accesso Accessibilità.</string>
     <string name="btn_overlay_permission">Autorizzazione Sovrapposizione</string>
     <string name="btn_accessibility_permission">Autorizzazione Accessibilità</string>
 

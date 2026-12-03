@@ -315,6 +315,8 @@
     <string name="accessibility_paste_failed">Failed to paste text</string>
     <string name="floating_card_title">Floating Dictation &amp; Accessibility</string>
     <string name="floating_card_subtitle">Whisperflow-style floating bubble with direct Accessibility auto-paste.</string>
+    <string name="switch_floating_field_scope">Show only in text fields</string>
+    <string name="desc_floating_field_scope">The bubble appears when you focus a text field in another app and steps aside otherwise. Requires Accessibility access.</string>
     <string name="btn_overlay_permission">Overlay Permission</string>
     <string name="btn_accessibility_permission">Accessibility Permission</string>
 
