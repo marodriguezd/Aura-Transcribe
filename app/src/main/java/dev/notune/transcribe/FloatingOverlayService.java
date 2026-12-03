@@ -609,13 +609,16 @@ public class FloatingOverlayService extends Service {
         });
 
         // While words are on screen the record row is gone, so the transcript
-        // itself is the stop target. Without this a running session that has
-        // produced text would have no visible way to stop.
-        mPanelRoot.setOnClickListener(v -> {
-            if (mIsRecording && mRecordRow != null && mRecordRow.getVisibility() == View.GONE) {
-                stopRecordingSession();
-            }
-        });
+        // itself is the stop target. The listener goes on the body ScrollView as
+        // well as on the card: a scrolling transcript consumes the touch itself,
+        // so without this a long transcript would have no reliable way to stop.
+        View.OnClickListener stopWhenRecording = v -> {
+            if (mIsRecording) stopRecordingSession();
+        };
+        mPanelRoot.setOnClickListener(stopWhenRecording);
+        if (mPartialScroll != null) {
+            mPartialScroll.setOnClickListener(stopWhenRecording);
+        }
 
         // Long-press copies the finished transcript: the fallback when neither
         // accessibility insertion nor the Insert button can deliver it.
