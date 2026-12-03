@@ -2,7 +2,7 @@
 
 > Repository: `Aura-Transcribe` (fork of `notune/android_transcribe_app`)
 > Runtime package: `com.auratranscribe.app` (internal Java/JNI namespace: `dev.notune.transcribe`)
-> Version in `app/build.gradle.kts`: `1.0.5` (`versionCode 56`). Check tags/releases before assuming a version is published.
+> Version in `app/build.gradle.kts`: `1.0.6` (`versionCode 57`). Check tags/releases before assuming a version is published.
 > Language: `AGENTS.md` is written in **English**. Multilingual product support (ES+EN phonetic encoder with seseo/yeísmo and `ñ`→`ny`, diacritics folding, 8 UI locales, 40 ASR locales) is an intentional core feature — never strip non-English phonetic rules or locale fixtures.
 
 ---
@@ -108,7 +108,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 | `assets.rs`, `jni_util.rs`, `main_activity.rs` | `MainActivity`, internal | Bundled GGUF extraction check (closes stream on all error paths), JNI callback helpers |
 
 ### 4.3 Settings Markers & Encrypted Credentials
-- Plain markers in `filesDir()` (write via `MarkerFileHelper` unique temp + `fsync` + atomic rename): `auto_record`, `select_transcription`, `pause_audio`, `stop_on_hide`, `auto_stop`, `model_language`, `model_translate`, `active_model`, `model_threads`, `stream_context_right` (`13`/`6`/`1`/`0`), `hardware_backend` (`cpu` only — no NNAPI/Vulkan backend exists), `custom_words`, `pp_prompt_profile`, `pp_prompts/<id>` (via `PromptProfiles`, strips `.tmp`), `subtitle_translation_target`, `subtitle_source_language`.
+- Plain markers in `filesDir()` (write via `MarkerFileHelper` unique temp + `fsync` + atomic rename): `auto_record`, `select_transcription`, `pause_audio`, `stop_on_hide`, `auto_stop`, `model_language`, `model_translate`, `active_model`, `model_threads`, `stream_context_right` (`13`/`6`/`1`/`0`), `hardware_backend` (`cpu` only — no NNAPI/Vulkan backend exists), `custom_words`, `pp_prompt_profile`, `pp_prompts/<id>` (via `PromptProfiles`, strips `.tmp`), `subtitle_translation_target`, `subtitle_source_language`, `floating_text_field_scope` (`1`/`0`, absent = on — the overlay reads it on focus changes only).
 - **Active local model (`pp_local_model`):** owned by `LocalLlmModelStore`, which records the selected GGUF filename inside `filesDir()/llm_models/` with its own unique-temp + `fsync` + `ATOMIC_MOVE` write (not `MarkerFileHelper`). Deleting or replacing the active model unloads the engine first (`LocalLlmBridge.unloadIfLoaded()`), and the marker is cleared whenever the file disappears.
 - **Encrypted API key (`pp_api_key_enc`):** AES-256-GCM + AndroidKeyStore (`SecureCredentialStore`). Legacy migration (`CredentialMigration`) uses verify-before-delete. All reads & writes run asynchronously on `CredentialOperations` (`credential-ops` thread) via `SettingsManager.readApiKey`/`setApiKey`/`readPostProcessEnabled` — **never read credentials synchronously on the main thread**. Deleting sets the `deleted` tombstone before removal and `store()`/`migrate()` enforce it strictly (never falling back to plaintext or legacy copies; **Rust never sees the API key**).
 
@@ -128,6 +128,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
   - M3 DayNight + `DynamicColors`; style everything with `?attr/color*` (no hex literals except documented overlay scrims / semantic status). Wrap `RustInputMethodService` & `FloatingOverlayService` context explicitly with `ThemePrefs.wrapForNight` + `DynamicColors.wrapContextIfAvailable`.
   - Minimum **48 dp × 48 dp** touch targets (never `android:minWidth/Height="0dp"`). Preserve `resultPending` as the single source of truth for showing `ime_cancel` after stop.
   - `MainActivity` probes models off the main thread (`ModelAvailability` on `"model-probe"` with generation guard). `TranscribeFileActivity` decodes bounded 30s chunks with `opId`, restricts fallback URI scheme to `content`/`android.resource`, and stops waiting cleanly on decode `"Error"`. `FloatingDictationAccessibilityService` synchronizes `mLastFocusedNode`, ignores own-package events, and sets cursor selection via `ACTION_SET_SELECTION`.
+  - **Text-field scope (1.0.6):** `OverlayScopePolicy.shouldShow` decides whether the pill is on screen. Hiding is `View.GONE` on the attached overlay window — never `stopSelf` — so the foreground service keeps running and reappearing is instant; `isSessionActive` (recording, result pending, transcript awaiting Insert, open card) always wins over the scope, and `mScopeStateKnown` keeps the bubble visible until the first focus event. `FloatingDictationAccessibilityService` reports focus loss from non-editable nodes and treats enabled keyboard packages as non-app windows: never let an IME window hide the bubble or clear `mLastFocusedNode`.
 
 ---
 
