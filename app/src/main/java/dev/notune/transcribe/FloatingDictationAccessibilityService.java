@@ -126,6 +126,17 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         sInstance = this;
         refreshInputMethodPackages();
         Log.i(TAG, "FloatingDictationAccessibilityService connected");
+        // An overlay that is already up was waiting for this service to know
+        // the focus state: report the field that is focused right now, so it
+        // does not keep showing or hiding until the next focus change.
+        try {
+            Boolean fieldFocused = probeInputFieldFocus();
+            if (fieldFocused != null) {
+                notifyFocusListener(fieldFocused);
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not report the focus state on connect", e);
+        }
     }
 
     private void refreshInputMethodPackages() {
@@ -191,13 +202,39 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     private void verifyInputFocus() {
         final int expectedWindowId = mPendingFocusWindowId;
         mPendingFocusWindowId = -1;
+        AccessibilityNodeInfo field = null;
+        try {
+            field = findUsableInputField(expectedWindowId);
+            if (field == null) return;
+            Log.i(TAG, "input focus verified on a text field");
+            // setLastFocusedNode keeps the node for a later insert and tells
+            // the overlay a field is focused; the node is no longer ours to
+            // release once it is remembered.
+            setLastFocusedNode(field);
+            field = null;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not verify the input focus", e);
+        } finally {
+            release(field);
+        }
+    }
+
+    /**
+     * The node that holds input focus and is a field the user can type into,
+     * or {@code null} when the focused node is anything else. The caller owns
+     * the returned node.
+     *
+     * @param expectedWindowId only accept a field in this window, or -1 to
+     *                         accept any window
+     */
+    private AccessibilityNodeInfo findUsableInputField(int expectedWindowId) {
         AccessibilityNodeInfo rootNode = null;
         AccessibilityNodeInfo focusedNode = null;
         try {
             rootNode = getRootInActiveWindow();
-            if (rootNode == null) return;
+            if (rootNode == null) return null;
             focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            if (focusedNode == null) return;
+            if (focusedNode == null) return null;
             CharSequence pkgSeq = focusedNode.getPackageName();
             boolean ownPackage = pkgSeq != null && getPackageName().contentEquals(pkgSeq);
             int windowId = -1;
@@ -221,20 +258,50 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     focusedNode.isEnabled(),
                     widthPx,
                     heightPx)) {
-                return;
+                return null;
             }
-            Log.i(TAG, "input focus verified on a text field");
-            // setLastFocusedNode keeps the node for a later insert and tells
-            // the overlay a field is focused; the node is no longer ours to
-            // release once it is remembered.
-            setLastFocusedNode(focusedNode);
+            AccessibilityNodeInfo result = focusedNode;
             focusedNode = null;
+            return result;
         } catch (RuntimeException e) {
-            Log.w(TAG, "Could not verify the input focus", e);
+            Log.w(TAG, "Could not read the input focus", e);
+            return null;
         } finally {
             release(focusedNode);
             release(rootNode);
         }
+    }
+
+    /**
+     * Whether a usable text field holds input focus right now, or
+     * {@code null} when that cannot be read (there is no active window).
+     */
+    private Boolean probeInputFieldFocus() {
+        AccessibilityNodeInfo rootNode = null;
+        AccessibilityNodeInfo field = null;
+        try {
+            rootNode = getRootInActiveWindow();
+            if (rootNode == null) return null;
+            // A window with nothing focused means no field, which is a state
+            // this service can report; only an unreadable window is unknown.
+            field = findUsableInputField(-1);
+            return field != null;
+        } finally {
+            release(field);
+            release(rootNode);
+        }
+    }
+
+    /**
+     * Snapshot for the overlay's start-up: whether a field the user can type
+     * into holds input focus right now, or {@code null} when the service is
+     * not connected or cannot read the focus. Lets the pill start hidden over
+     * the home screen instead of waiting for the first focus event.
+     */
+    public static Boolean probeInputFieldFocused() {
+        FloatingDictationAccessibilityService service = sInstance;
+        if (service == null) return null;
+        return service.probeInputFieldFocus();
     }
 
     private static void notifyFocusListener(boolean isEditableFocused) {

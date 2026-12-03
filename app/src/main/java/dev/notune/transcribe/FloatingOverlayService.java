@@ -36,6 +36,8 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityManager;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -175,6 +177,12 @@ public class FloatingOverlayService extends Service {
     // change on the attached window, never as a service stop, so appearing
     // again is instant and a session is never interrupted.
     private static final long SCOPE_HIDE_DELAY_MS = OverlayScopePolicy.HIDE_DELAY_MS;
+    /**
+     * How long the pill takes to fade when the scope shows or hides it. Short
+     * enough to feel immediate, long enough that the pill does not pop in and
+     * out when the user moves between fields.
+     */
+    private static final long SCOPE_FADE_MS = 160L;
     private final Runnable mScopeHideRunnable = this::applyScopeVisibility;
     private boolean mScopeHidden = false;
     private boolean mTextFieldFocused = false;
@@ -434,7 +442,26 @@ public class FloatingOverlayService extends Service {
                 onTextFieldFocusChanged(isEditableFocused);
             });
         });
+        seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
+    }
+
+    /**
+     * Puts the scope in the state the screen is in right now instead of
+     * waiting for the next focus change: a pill switched on from our settings
+     * must not hang over the home screen until the user happens to tap a
+     * field. When the focus cannot be read yet (the accessibility service
+     * connects a moment later), the pill stays visible and the service
+     * reports the field as soon as it is up.
+     */
+    private void seedScopeFromCurrentFocus() {
+        Boolean fieldFocused = FloatingDictationAccessibilityService.probeInputFieldFocused();
+        if (fieldFocused == null) return;
+        mTextFieldFocused = fieldFocused;
+        mScopeStateKnown = true;
+        // Applied at once rather than faded: the window was just added, and a
+        // fade-out on the first frame would flash the pill before it leaves.
+        applyScopeVisibility(false);
     }
 
     /**
@@ -512,6 +539,17 @@ public class FloatingOverlayService extends Service {
      * after a theme reapply.
      */
     private void applyScopeVisibility() {
+        applyScopeVisibility(true);
+    }
+
+    /**
+     * Applies the current decision right away.
+     *
+     * @param animate whether the change fades; the first decision after the
+     *                window is added is applied at once so the pill does not
+     *                flash before it leaves the screen
+     */
+    private void applyScopeVisibility(boolean animate) {
         if (mIsDestroyed || mOverlayView == null) return;
         boolean show = OverlayScopePolicy.shouldShow(
                 isFieldScopeEnabled(),
@@ -519,7 +557,7 @@ public class FloatingOverlayService extends Service {
                 mScopeStateKnown,
                 isSessionActive(),
                 mTextFieldFocused);
-        setScopeVisible(show);
+        setScopeVisible(show, animate);
     }
 
     /**
@@ -528,23 +566,69 @@ public class FloatingOverlayService extends Service {
      * foreground service keeps running so the pill reappears instantly, and an
      * active session never hides (see {@link #isSessionActive()}).
      */
-    private void setScopeVisible(boolean visible) {
+    private void setScopeVisible(boolean visible, boolean animate) {
         if (mIsDestroyed || mOverlayView == null) return;
         if (visible == !mScopeHidden) return;
+        // A fade in either direction may still be running (the user moved
+        // straight from one field into another): restart from the state the
+        // window is actually in instead of stacking animations.
+        mOverlayView.animate().cancel();
+        if (!animate) {
+            if (visible) {
+                mScopeHidden = false;
+                mOverlayView.setVisibility(View.VISIBLE);
+                mOverlayView.setAlpha(1f);
+                scheduleInactivityTimer();
+            } else {
+                cancelScopeHide();
+                cancelInactivityTimer();
+                cancelAnimators();
+                mScopeHidden = true;
+                mOverlayView.setVisibility(View.GONE);
+                mOverlayView.setAlpha(1f);
+            }
+            return;
+        }
         if (visible) {
-            mOverlayView.setVisibility(View.VISIBLE);
-            // The Inserted confirmation fades the window out; coming back
-            // must not restore a half-faded overlay.
-            mOverlayView.setAlpha(1f);
             mScopeHidden = false;
+            mOverlayView.setVisibility(View.VISIBLE);
+            mOverlayView.setAlpha(0f);
+            mOverlayView.animate()
+                    .alpha(1f)
+                    .setDuration(SCOPE_FADE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
             scheduleInactivityTimer();
         } else {
             cancelScopeHide();
             cancelInactivityTimer();
             cancelAnimators();
-            mOverlayView.setVisibility(View.GONE);
             mScopeHidden = true;
+            mOverlayView.animate()
+                    .alpha(0f)
+                    .setDuration(SCOPE_FADE_MS)
+                    .setInterpolator(new AccelerateInterpolator())
+                    .withEndAction(this::finishScopeHide)
+                    .start();
         }
+    }
+
+    /**
+     * Ends a scope fade-out: the window leaves the screen but the service and
+     * the attached view stay, so the pill can come back without a window add.
+     * The alpha is restored so the next appearance fades in rather than
+     * popping back at full opacity.
+     */
+    private void finishScopeHide() {
+        if (mIsDestroyed || mOverlayView == null) return;
+        // The field came back while the fade ran; the show path already
+        // cancelled this animation.
+        if (!mScopeHidden) {
+            mOverlayView.setAlpha(1f);
+            return;
+        }
+        mOverlayView.setVisibility(View.GONE);
+        mOverlayView.setAlpha(1f);
     }
 
     private void setupGestureAndListeners() {
