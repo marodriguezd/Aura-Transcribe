@@ -2,7 +2,7 @@
 
 > Repository: `Aura-Transcribe` (fork of `notune/android_transcribe_app`)
 > Runtime package: `com.auratranscribe.app` (internal Java/JNI namespace: `dev.notune.transcribe`)
-> Version in `app/build.gradle.kts`: `1.0.3` (`versionCode 54`). Check tags/releases before assuming a version is published.
+> Version in `app/build.gradle.kts`: `1.0.4` (`versionCode 55`). Check tags/releases before assuming a version is published.
 > Language: `AGENTS.md` is written in **English**. Multilingual product support (ES+EN phonetic encoder with seseo/yeísmo and `ñ`→`ny`, diacritics folding, 8 UI locales, 40 ASR locales) is an intentional core feature — never strip non-English phonetic rules or locale fixtures.
 
 ---
@@ -30,8 +30,9 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 | Layer | Technology | Pinned Version / Contract |
 |---|---|---|
-| Native language | **Rust** (edition `2021`, `crate-type = ["cdylib"]`) | Workspace root + `crates/aura-core` |
+| Native language | **Rust** (edition `2021`, `crate-type = ["cdylib"]`) | Workspace root + `crates/aura-core` + `crates/aura-llm` (separate `libaura_llm.so`) |
 | ASR backend | `transcribe-cpp` (ggml + whisper/nemotron fork) | `0.1.3` |
+| Local LLM backend | `llama-cpp-2` / `llama-cpp-sys-2` (own library, lazily loaded) | Pinned `=0.1.146`; GGUF imported into `filesDir()/llm_models/`, never bundled |
 | Audio capture | `cpal` (native) + `AudioRecordBridge` (`VOICE_COMMUNICATION`) | `0.15` |
 | JNI / Concurrency | `jni` `0.21`, `crossbeam-channel`, `once_cell`, `anyhow`, `log` + `android_logger` (`Info`) | No `.unwrap()`/`.expect()` across JNI |
 | Android UI / HTTP | **Java 17** (no Kotlin), Material Components `1.14.0`, OkHttp `4.12.0` | Non-transitive R classes (`androidx.appcompat.R.attr.*` vs `com.google.android.material.R.attr.*`) |
@@ -51,6 +52,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 ### Native & Bundled-Model Build Wiring (`app/build.gradle.kts`, `.cargo/config.toml`)
 - `cargoNdkBuild` attaches to `preBuild` only when `needsNativeBuild(requestedTaskNames)` returns `true` (pure `test*`/`lint*`/`check*`/`verify*` skip it). Delete `app/src/main/jniLibs/arm64-v8a/libandroid_transcribe_app.so` to force a native rebuild.
+- The isolated LLM library is a second, independent build: `cargoNdkBuildLlm` produces `libaura_llm.so` (own version script, same 16 KB page-size / `+neon,+fp16,+dotprod` flags), `cargoNdkBuild` depends on it, and `REQUIRED_PROJECT_NATIVE_LIBS` is `libandroid_transcribe_app.so`, `libaura_llm.so`, `libc++_shared.so` — `checkNativeAlignment` and the release verification of the built artifacts demand all three. Delete `app/src/main/jniLibs/arm64-v8a/libaura_llm.so` to force an LLM rebuild.
 - `GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16` is pinned in `cargoNdkBuild`, and `.cargo/config.toml` passes `-C link-arg=-Wl,-z,max-page-size=16384`, `-C link-arg=-lc++_shared`, and `-C target-feature=+neon,+fp16,+dotprod`. **Never lower these**: quantized inference drops ≥4× slower or `check_cpu_features` rejects incompatible CPUs cleanly at load time. `libc++_shared.so` is copied from NDK `28.2.13676358` into `app/src/main/jniLibs/arm64-v8a/`.
 - **Mutually exclusive APK vs AAB model delivery:**
   - **Release APK:** GGUF (`~560 MB` Q5_K_M) in base module (`assets/builtin-model/<name>`), because AGP ignores asset packs when building APKs. Debug builds intentionally ship without the GGUF.
@@ -81,8 +83,8 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 ## 4. Code Conventions & Critical Subsystem Contracts
 
 ### 4.1 JNI Boundary (`Java_dev_notune_transcribe_<Class>_<method>`)
-- **Strict parity:** Every Java `native` declaration and Rust `#[no_mangle] pub unsafe extern "system" fn` export (**29 declarations/exports**) is checked by `scripts/check_jni_parity.py`. Never rename/add/remove one side without the other. Keep JNI symbols covered in `app/proguard-rules.pro`.
-- **Load order:** Every surface holding `native` methods runs `System.loadLibrary("c++_shared")` (inside `try/catch (UnsatisfiedLinkError)`) followed by `System.loadLibrary("android_transcribe_app")`.
+- **Strict parity:** Every Java `native` declaration and Rust `#[no_mangle] pub unsafe extern "system" fn` export (**37 declarations/exports**, including the 8 `LocalLlmBridge` ones in `crates/aura-llm`) is checked by `scripts/check_jni_parity.py`. Never rename/add/remove one side without the other. Keep JNI symbols covered in `app/proguard-rules.pro`.
+- **Load order:** Every surface holding `native` methods runs `System.loadLibrary("c++_shared")` (inside `try/catch (UnsatisfiedLinkError)`) followed by its own engine: `System.loadLibrary("android_transcribe_app")` for the ASR surfaces, `System.loadLibrary("aura_llm")` for `LocalLlmBridge` (`ensureLoaded()`, so the LLM library stays unloaded until local post-processing is actually used).
 - **Callbacks:** Keep exact method names/signatures on Java targets: `onStatusUpdate(String)` / `(String, int)`, `onTextTranscribed(String)` / `(String, int)`, `onAudioLevel(float)` / `(float, int)`, `onRmsChanged(float)`, `onSubtitleText(String, boolean)`, `onPartialText(String)` / `(String, int)`, `onAutoStop()` / `(int)`.
   - `RecognizeActivity`, `RustInputMethodService`, and `FloatingOverlayService` use integer `sessionId` generation guards to drop stale callbacks.
   - `TranscribeFileActivity` uses a per-decode monotonic `opId` (`AtomicInteger`) and `isFinishing()/isDestroyed()` checks.
@@ -101,15 +103,17 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 | `subtitle.rs` | `LiveSubtitleService` | Dual-pipeline (`StreamInput` FIFO vs batch fallback), `SubtitleVad` rolling noise floor, `SubtitlePipelineState` generation & one-way degradation |
 | `models.rs` | `ModelsActivity` | Imports/lists GGUF models in `filesDir()/models/`, triggers `engine::reset()` |
 | `transcribe_file.rs` | `TranscribeFileActivity` | Chunked decoding with `opId`, lock-free PCM copy, previous cancel flag cancelled on re-init/cleanup |
+| `crates/aura-llm/src/{engine,sanitize}.rs` | `LocalLlmBridge`, `LocalLlmModelStore` (`PostProcessSettingsActivity`, `PostProcessor` `local_llm` backend) | Optional and lazily loaded; `nativeCancel`/`nativeUnload` are no-ops when the library is not loaded; models live in `filesDir()/llm_models/` |
 | `corrector.rs` (+ `crates/aura-core`) | (`CustomWordsActivity`) | ES+EN phonetic key (`seseo`/`yeísmo`, `ñ`→`ny`, accented vowels folded, `gü`→`gw`) + char-count Levenshtein ≤ 2 + bigram tiebreak; invalidates cache if `metadata`/`modified()` fails |
 | `assets.rs`, `jni_util.rs`, `main_activity.rs` | `MainActivity`, internal | Bundled GGUF extraction check (closes stream on all error paths), JNI callback helpers |
 
 ### 4.3 Settings Markers & Encrypted Credentials
 - Plain markers in `filesDir()` (write via `MarkerFileHelper` unique temp + `fsync` + atomic rename): `auto_record`, `select_transcription`, `pause_audio`, `stop_on_hide`, `auto_stop`, `model_language`, `model_translate`, `active_model`, `model_threads`, `stream_context_right` (`13`/`6`/`1`/`0`), `hardware_backend` (`cpu` only — no NNAPI/Vulkan backend exists), `custom_words`, `pp_prompt_profile`, `pp_prompts/<id>` (via `PromptProfiles`, strips `.tmp`), `subtitle_translation_target`, `subtitle_source_language`.
+- **Active local model (`pp_local_model`):** owned by `LocalLlmModelStore`, which records the selected GGUF filename inside `filesDir()/llm_models/` with its own unique-temp + `fsync` + `ATOMIC_MOVE` write (not `MarkerFileHelper`). Deleting or replacing the active model unloads the engine first (`LocalLlmBridge.unloadIfLoaded()`), and the marker is cleared whenever the file disappears.
 - **Encrypted API key (`pp_api_key_enc`):** AES-256-GCM + AndroidKeyStore (`SecureCredentialStore`). Legacy migration (`CredentialMigration`) uses verify-before-delete. All reads & writes run asynchronously on `CredentialOperations` (`credential-ops` thread) via `SettingsManager.readApiKey`/`setApiKey`/`readPostProcessEnabled` — **never read credentials synchronously on the main thread**. Deleting sets the `deleted` tombstone before removal and `store()`/`migrate()` enforce it strictly (never falling back to plaintext or legacy copies; **Rust never sees the API key**).
 
 ### 4.4 Post-Processing, Subtitles, Audio Routing & UI Contracts
-- **Post-Processing (`PostProcessor.java`):** Optional cloud OpenAI-compatible HTTP only, OFF by default. `pp_default_prompt` MUST stay a single XML line with `\n` escapes (AAPT2 collapses literal newlines). `${output}` injects once (`injected` guard avoids duplicate transcript). Final-only (never post-process `onPartialText`), per-owner cancellation via `CallRegistry` (`cancelAllFor(owner)`), mandatory raw-text fallback on error/cancel/timeout, `Authorization` header dropped on cross-host HTTP redirects, raw transcript logs gated behind `BuildConfig.DEBUG`.
+- **Post-Processing (`PostProcessor.java`):** Optional cloud OpenAI-compatible HTTP or the optional local GGUF backend (`local_llm`, isolated `libaura_llm.so`), OFF by default. The local path refuses models `DeviceMemoryPolicy` rates `TOO_LARGE` for the device RAM tier, cancels on its request timeout, auto-unloads when idle (`IdleUnloadCoordinator`), runs generation off the main thread (`dispatchToUi` for results), and every failure/cancel delivers the raw transcript with a diagnostic error code. `pp_default_prompt` MUST stay a single XML line with `\n` escapes (AAPT2 collapses literal newlines). `${output}` injects once (`injected` guard avoids duplicate transcript). Final-only (never post-process `onPartialText`), per-owner cancellation via `CallRegistry` (`cancelAllFor(owner)`), mandatory raw-text fallback on error/cancel/timeout, `Authorization` header dropped on cross-host HTTP redirects, raw transcript logs gated behind `BuildConfig.DEBUG`.
 - **Live Subtitles (`LiveSubtitleService`, `OnDeviceSubtitleTranslator`, `SourceLanguageResolver`, `SubtitleDisplayStabilizer`):**
   - Pipeline chosen once per session (native 80 ms streaming vs batch fallback; one-way permanent degradation on stream failure).
   - Do not raise `MAX_FINAL_LAG_SAMPLES = 8 s`, `MAX_PARTIAL_LAG_SAMPLES = 3 s`, or `MAX_PARTIAL_COST_SECS = 2.0` without device testing.
@@ -129,7 +133,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 ## 5. Legal & Packaging Verification Rules
 
-- **Dual licensing:** App source is **MIT** (`LICENSE`, `UPSTREAM-MIT.txt`, `Cargo.toml`, `crates/aura-core/Cargo.toml`, `README.md`, `ABOUT.md`). Bundled Nemotron GGUF (`nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf`) is **OpenMDW-1.1** (`MODEL_LICENSE.md`, `MODEL_NOTICE.md`, `licenses/OpenMDW-1.1.txt`) — **never describe the model as MIT or CC-BY-4.0**, and **never distribute audio fixtures**.
+- **Dual licensing:** App source is **MIT** (`LICENSE`, `UPSTREAM-MIT.txt`, `Cargo.toml`, `crates/aura-core/Cargo.toml`, `crates/aura-llm/Cargo.toml`, `README.md`, `ABOUT.md`). Bundled Nemotron GGUF (`nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf`) is **OpenMDW-1.1** (`MODEL_LICENSE.md`, `MODEL_NOTICE.md`, `licenses/OpenMDW-1.1.txt`) — **never describe the model as MIT or CC-BY-4.0**, and **never distribute audio fixtures**.
 - **Pinned download integrity:** Keep Hugging Face commit `53ce288f69326b415aeef030cfcb02a08a8096dd` and SHA-256 `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65` synchronized across `app/build.gradle.kts`, `MainActivity.java`, `MODEL_LICENSE.md`, and `MODEL_NOTICE.md`.
 - **Immutable/synced notices:** Never edit `LICENSE`, `MODEL_NOTICE.md`, or `licenses/*`. Keep `THIRD_PARTY_NOTICES.md` and `MODEL_LICENSE.md` byte-identical to their packaged copies in `app/src/main/assets/` and `model_assets/src/main/assets/`. Enforced by `scripts/check_license_docs.py` and `scripts/verify_artifact_notices.py`.
 
