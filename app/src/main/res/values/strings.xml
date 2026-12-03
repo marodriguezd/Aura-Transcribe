@@ -285,6 +285,7 @@
     <string name="floating_action_cancel">Cancel</string>
     <string name="floating_action_insert">Insert</string>
     <string name="floating_ai_fix_toggle">AI Fix</string>
+    <string name="floating_action_more">More actions</string>
     <string name="floating_overlay_permission_title">Overlay Permission Required</string>
     <string name="floating_overlay_permission_msg">Please grant Display Over Other Apps permission to use the floating dictation bubble.</string>
     <string name="floating_service_name">Floating Dictation Overlay</string>

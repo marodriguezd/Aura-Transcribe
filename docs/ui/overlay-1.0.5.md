@@ -59,7 +59,7 @@ One surface, two shapes, four states.
 
 | State | Surface | Content |
 |---|---|---|
-| **Idle** | Pastille, ~48 dp tall, bounded width | waveform bars + short status word |
+| **Idle** | Pill, 48 dp tall, wrap width | waveform bars + mic/headset glyph (the status word stays in the card header) |
 | **Listening** | Grows to the text | live partial transcript, waveform animated by mic level |
 | **Processing** | Same card | transcript frozen, thin indeterminate line under it |
 | **Ready** | Same card | final text; auto-paste → `✓ Inserted`, otherwise Insert action |
@@ -85,13 +85,13 @@ spinner, AI Fix switch, Cancel and close.
 | Collapsed width | wrap, ~120–168 dp |
 | Expanded width | `min(screenWidth − 32 dp, 420 dp)` |
 | Corner radius | 24 dp collapsed, 28 dp expanded |
-| Card padding | 14 dp horizontal, 12 dp vertical |
+| Card padding | 12 dp |
 | Transcript type | `?attr/textAppearanceBodyLarge`, ~17 sp, 24 sp line height |
 | Transcript lines | 1 → 6, then internal scroll; bottom-pinned |
-| Waveform | 5 bars, 3 dp wide, up to 22 dp tall, 3 dp gaps |
+| Waveform | 5 bars, each 10 % of the view's width, up to 92 % of its height, equal gaps |
 | Status dot | 8 dp, adjacent to the waveform |
-| Elevation | M3 level 3 while collapsed, level 4 while expanded |
-| Surface | `?attr/colorSurface` at ~92 % alpha; documented scrim fallback |
+| Elevation | flat while collapsed, M3 level 4 while expanded |
+| Surface | opaque `?attr/colorSurfaceContainerHigh` + `?attr/colorOutlineVariant` hairline in Phase A; translucency and cross-window blur in Phase D |
 
 Colors are theme attributes only (`?attr/colorPrimary` listening,
 `?attr/colorOnSurfaceVariant` idle/processing, `?attr/colorError` error). No hex
@@ -160,12 +160,17 @@ All animation must coalesce: one frame per UI batch, never one animator per
 
 ## 10. Phases and file map
 
-- **Phase A — surface.** New `res/drawable/bg_dictation_pill.xml` and
-  `bg_dictation_card.xml`, reworked `overlay_floating_dictation.xml`, the
-  collapsed waveform pill (§12.1) and the action chevron (§12.3), geometry in
+- **Phase A — surface.** New `res/drawable/bg_dictation_pill.xml`,
+  `bg_dictation_card.xml`, `bg_status_dot.xml` and `ic_chevron_down.xml`, new
+  `WaveformView`, reworked `overlay_floating_dictation.xml` with the collapsed
+  waveform pill (§12.1) and the action chevron (§12.3), and geometry in
   `FloatingOverlayService` (`expandPanel`, `collapsePanel`, `resizeWindow`,
-  `measurePanelHeight`, `reapplyTheme`), scrim background. Optional new
-  `WaveformView` (or a compact mode on `MicLevelView`).
+  `measurePanelHeight`, `measureBubbleWidth`, `loadBubblePosition`,
+  `applyDockedAppearance`, `applyUndockedAppearance`, `applyOverlayIconTints`,
+  `reapplyTheme`). The partial box and the 132 dp record area deliberately stay
+  for Phase B, so Phase A changes the surface and not the text flow.
+  **Landed:** pill, card surface, chevron strip, capped width and pill-aware
+  position/drag bounds; the card stays opaque until Phase D.
 - **Phase B — live text.** Body-rendered partials (`onPartialText`,
   `clearPartialText`), content-driven height, bottom pinning, partial → final
   swap (`deliverFinalText`).
@@ -174,6 +179,12 @@ All animation must coalesce: one frame per UI batch, never one animator per
 - **Phase D — parity and polish.** Cross-window blur behind the scrim gate
   (§12.2), shared drawables/strings with `ime_layout.xml` (no IME rewrite),
   dark/night, TalkBack pass, device smoke test.
+
+**Known gap after Phase A:** the resting state is still the docked 14 dp edge
+handle (`INACTIVITY_DOCK_DELAY_MS` = 2.5 s), so the full pill only shows while
+dragging or collapsing. Whether resting should become an always-visible small
+pill is still open: it changes the inactivity timer, the 80 % docked alpha and
+the hit area, so it needs device testing rather than a layout-only change.
 
 Version bookkeeping when 1.0.5 starts: `app/build.gradle.kts` →
 `versionCode 56`, `versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section;

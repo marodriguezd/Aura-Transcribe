@@ -33,7 +33,6 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -94,8 +93,12 @@ public class FloatingOverlayService extends Service {
     private boolean mViewIsNight;
 
     private View mBubbleRoot;
-    private View mBubbleCircle;
-    private MicLevelView mBubbleMicLevel;
+    private View mBubbleContent;
+    private WaveformView mBubbleWaveform;
+    private WaveformView mPanelWaveform;
+    private View mStatusDot;
+    private ImageView mMoreButton;
+    private View mActionStrip;
     private View mPanelRoot;
     private View mRecordCircle;
 
@@ -336,8 +339,12 @@ public class FloatingOverlayService extends Service {
         mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
 
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
-        mBubbleCircle = mOverlayView.findViewById(R.id.floating_bubble_circle);
-        mBubbleMicLevel = mOverlayView.findViewById(R.id.floating_bubble_mic_level);
+        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
+        mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
+        mPanelWaveform = mOverlayView.findViewById(R.id.floating_panel_waveform);
+        mStatusDot = mOverlayView.findViewById(R.id.floating_status_dot);
+        mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
+        mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
@@ -456,7 +463,7 @@ public class FloatingOverlayService extends Service {
                             undockAndRestoreOpacity(false);
                             if (mWasDockedOnDown) {
                                 float density = getResources().getDisplayMetrics().density;
-                                int fullWidth = (int) (64 * density);
+                                int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
                                 initialX = mIsDockedLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
                             }
                             showDismissTarget();
@@ -515,6 +522,14 @@ public class FloatingOverlayService extends Service {
         });
 
         mCloseButton.setOnClickListener(v -> collapsePanel());
+
+        if (mMoreButton != null) {
+            mMoreButton.setOnClickListener(v -> {
+                boolean expanded = mActionStrip == null
+                        || mActionStrip.getVisibility() != View.VISIBLE;
+                setActionStripExpanded(expanded);
+            });
+        }
 
         if (mPpToggle != null) {
             // Starts disabled and off: whether AI fix is on *and usable* comes from
@@ -712,6 +727,9 @@ public class FloatingOverlayService extends Service {
     private void expandPanel() {
         cancelInactivityTimer();
         undockAndRestoreOpacity(false);
+        // Open with the minimal card: the action strip only shows on demand.
+        if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
+        if (mMoreButton != null) mMoreButton.setRotation(0f);
         mBubbleRoot.setVisibility(View.GONE);
         mPanelRoot.setVisibility(View.VISIBLE);
         if (mPpToggle != null) {
@@ -725,9 +743,24 @@ public class FloatingOverlayService extends Service {
     private void collapsePanel() {
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
-        // Back to the small draggable bubble at the saved position.
+        // Back to the small draggable pill at the saved position.
         resizeWindow(false);
         snapToNearestEdge(null);
+    }
+
+    /**
+     * Opens or closes the compact action strip behind the header chevron. The
+     * window height stays wrap_content, so the card simply grows downward and
+     * the window does not need to be re-anchored (re-anchoring would jump the
+     * card back towards the pill's centre on every toggle). The chevron rotates
+     * to show the state instead of swapping icons.
+     */
+    private void setActionStripExpanded(boolean expanded) {
+        if (mActionStrip == null) return;
+        mActionStrip.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        if (mMoreButton != null) {
+            mMoreButton.animate().rotation(expanded ? 180f : 0f).setDuration(200).start();
+        }
     }
 
     /**
@@ -748,7 +781,11 @@ public class FloatingOverlayService extends Service {
                 int statusBar = bars[0];
                 int navBar = bars[1];
 
-                int panelWidth = screenWidth - margin * 2;
+                // Cap the card instead of stretching it across a tablet or a
+                // landscape phone: the transcript stays readable and the
+                // overlay stops looking like an app window.
+                int panelWidth = Math.min(screenWidth - margin * 2, (int) (420 * density));
+                panelWidth = Math.max(panelWidth, (int) (280 * density));
                 int panelHeight = measurePanelHeight(panelWidth);
 
                 // Open the panel as close as possible to where the bubble is
@@ -757,7 +794,7 @@ public class FloatingOverlayService extends Service {
                 // is clamped so the whole panel stays on screen.
                 int screenHeight = getRealScreenHeight();
                 int bubbleHeight = mBubbleRoot != null && mBubbleRoot.getHeight() > 0
-                        ? mBubbleRoot.getHeight() : (int) (64 * density);
+                        ? mBubbleRoot.getHeight() : (int) (48 * density);
                 int bubbleCenterY = mBubbleY + bubbleHeight / 2;
                 int minTop = statusBar + margin;
                 int maxTop = screenHeight - navBar - panelHeight - margin - mLastImeHeight;
@@ -816,6 +853,27 @@ public class FloatingOverlayService extends Service {
     }
 
     /**
+     * Measures the collapsed pill at its natural size, so the saved position
+     * and the drag bounds know how much of the screen it covers. Falls back to
+     * a safe estimate when the view cannot be measured.
+     */
+    private int measureBubbleWidth() {
+        float density = getResources().getDisplayMetrics().density;
+        int fallback = (int) (150 * density);
+        if (mBubbleRoot == null) return fallback;
+        try {
+            int widthSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            int heightSpec = View.MeasureSpec.makeMeasureSpec(
+                    (int) (48 * density), View.MeasureSpec.EXACTLY);
+            mBubbleRoot.measure(widthSpec, heightSpec);
+            int measured = mBubbleRoot.getMeasuredWidth();
+            return measured > 0 ? measured : fallback;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    /**
      * Restores the bubble position saved in the marker file, clamped to the
      * current screen so a position saved on a different screen size (e.g.
      * after rotation) can never leave the bubble off-screen.
@@ -832,8 +890,18 @@ public class FloatingOverlayService extends Service {
             int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
             int screenWidth = getRealScreenWidth();
             int screenHeight = getRealScreenHeight();
-            int maxY = Math.max(0, screenHeight - (int) (52 * density));
-            mBubbleX = Math.max(0, Math.min(x, Math.max(0, screenWidth - handleWidth)));
+            int maxY = Math.max(0, screenHeight - (int) (48 * density));
+            // A saved docked offset stays a docked handle; an undocked pill is
+            // clamped by its real width, because the old square-bubble clamp
+            // (screen - handle) would let a wider pill come back half
+            // off-screen after a rotation.
+            int dockZoneRight = screenWidth - handleWidth - (int) (10 * density);
+            if (x <= 0 || x >= dockZoneRight) {
+                mBubbleX = x <= 0 ? 0 : Math.max(0, screenWidth - handleWidth);
+            } else {
+                mBubbleX = Math.max(0,
+                        Math.min(x, Math.max(0, screenWidth - measureBubbleWidth())));
+            }
             mBubbleY = Math.max(0, Math.min(y, maxY));
         } catch (NumberFormatException e) {
             Log.w(TAG, "Invalid saved bubble position", e);
@@ -979,9 +1047,11 @@ public class FloatingOverlayService extends Service {
     }
 
     /**
-     * Breathing scale pulse on the mic circles while listening, matching the
+     * Breathing scale pulse on the record circle while listening, matching the
      * IME's live feel. Stopped on stop/cancel/error/destroy; always resets the
-     * scale so a later session restarts from a clean state.
+     * scale so a later session restarts from a clean state. The collapsed pill
+     * is deliberately not scaled: a pill that breathes reads as a wobble, and its
+     * waveform already carries the level.
      */
     private void startPulseAnimation() {
         stopPulseAnimation();
@@ -995,10 +1065,6 @@ public class FloatingOverlayService extends Service {
                 mRecordCircle.setScaleX(s);
                 mRecordCircle.setScaleY(s);
             }
-            if (mBubbleCircle != null) {
-                mBubbleCircle.setScaleX(s);
-                mBubbleCircle.setScaleY(s);
-            }
         });
         mPulseAnimator.start();
     }
@@ -1011,10 +1077,6 @@ public class FloatingOverlayService extends Service {
         if (mRecordCircle != null) {
             mRecordCircle.setScaleX(1f);
             mRecordCircle.setScaleY(1f);
-        }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
         }
     }
 
@@ -1114,6 +1176,23 @@ public class FloatingOverlayService extends Service {
                     MaterialColors.getColor(mBubbleIcon,
                             com.google.android.material.R.attr.colorOnPrimary)));
         }
+        // The pill is a primary surface, so its bars take colorOnPrimary; the
+        // card's bars and dot take the accent while listening and the muted
+        // variant otherwise, always next to text that says the same thing.
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
+                    com.google.android.material.R.attr.colorOnPrimary));
+        }
+        int waveAttr = mIsRecording
+                ? androidx.appcompat.R.attr.colorPrimary
+                : com.google.android.material.R.attr.colorOnSurfaceVariant;
+        if (mPanelWaveform != null) {
+            mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
+        }
+        if (mStatusDot != null) {
+            mStatusDot.setBackgroundTintList(ColorStateList.valueOf(
+                    MaterialColors.getColor(mStatusDot, waveAttr)));
+        }
         if (mCloseButton != null) {
             ImageViewCompat.setImageTintList(mCloseButton, ColorStateList.valueOf(
                     MaterialColors.getColor(mCloseButton,
@@ -1149,6 +1228,8 @@ public class FloatingOverlayService extends Service {
         int partialScrollVis = (mPartialScroll != null) ? mPartialScroll.getVisibility() : View.GONE;
         boolean isRecordCircleVis = (mRecordCircle != null && mRecordCircle.getVisibility() == View.VISIBLE);
         boolean isInsertVis = (mInsertButton != null && mInsertButton.getVisibility() == View.VISIBLE);
+        boolean isActionStripVis = (mActionStrip != null
+                && mActionStrip.getVisibility() == View.VISIBLE);
         float currentAlpha = mOverlayView.getAlpha();
         int currentX = mParams.x;
         int currentY = mParams.y;
@@ -1172,8 +1253,12 @@ public class FloatingOverlayService extends Service {
         mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
 
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
-        mBubbleCircle = mOverlayView.findViewById(R.id.floating_bubble_circle);
-        mBubbleMicLevel = mOverlayView.findViewById(R.id.floating_bubble_mic_level);
+        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
+        mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
+        mPanelWaveform = mOverlayView.findViewById(R.id.floating_panel_waveform);
+        mStatusDot = mOverlayView.findViewById(R.id.floating_status_dot);
+        mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
+        mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
@@ -1221,6 +1306,12 @@ public class FloatingOverlayService extends Service {
         }
         if (mInsertButton != null) {
             mInsertButton.setVisibility(isInsertVis ? View.VISIBLE : View.GONE);
+        }
+        if (mActionStrip != null) {
+            mActionStrip.setVisibility(isActionStripVis ? View.VISIBLE : View.GONE);
+        }
+        if (mMoreButton != null) {
+            mMoreButton.setRotation(isActionStripVis ? 180f : 0f);
         }
         mOverlayView.setAlpha(currentAlpha);
         mParams.x = currentX;
@@ -1365,31 +1456,31 @@ public class FloatingOverlayService extends Service {
         int handleHeight = (int) (52 * density);
         int iconSize = (int) (10 * density);
 
-        if (mBubbleMicLevel != null) {
-            mBubbleMicLevel.setVisibility(View.GONE);
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setVisibility(View.GONE);
         }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setBackgroundResource(isLeft ? R.drawable.bg_docked_pill_left : R.drawable.bg_docked_pill_right);
-            mBubbleCircle.setTranslationX(0f);
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
-            FrameLayout.LayoutParams circleLp = (FrameLayout.LayoutParams) mBubbleCircle.getLayoutParams();
-            if (circleLp != null) {
-                circleLp.width = FrameLayout.LayoutParams.MATCH_PARENT;
-                circleLp.height = FrameLayout.LayoutParams.MATCH_PARENT;
-                circleLp.gravity = Gravity.CENTER;
-                mBubbleCircle.setLayoutParams(circleLp);
-            }
+        // The pill surface lives on the root, so the docked handle swaps the
+        // pill background for the lateral one and drops the content padding
+        // (14 dp of padding would clip the handle down to nothing).
+        if (mBubbleRoot != null) {
+            mBubbleRoot.setBackgroundResource(isLeft
+                    ? R.drawable.bg_docked_pill_left
+                    : R.drawable.bg_docked_pill_right);
+        }
+        if (mBubbleContent != null) {
+            mBubbleContent.setPadding(0, 0, 0, 0);
         }
         if (mBubbleIcon != null) {
             mBubbleIcon.setTranslationX(0f);
             mBubbleIcon.setScaleX(1f);
             mBubbleIcon.setScaleY(1f);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) mBubbleIcon.getLayoutParams();
+            // The icon now sits in the pill's linear content row, not directly
+            // in a FrameLayout: keep the generic layout params so the change of
+            // parent cannot throw a ClassCastException mid-gesture.
+            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
             if (iconLp != null) {
                 iconLp.width = iconSize;
                 iconLp.height = iconSize;
-                iconLp.gravity = Gravity.CENTER;
                 mBubbleIcon.setLayoutParams(iconLp);
             }
         }
@@ -1414,43 +1505,35 @@ public class FloatingOverlayService extends Service {
     private void applyUndockedAppearance() {
         mIsDocked = false;
         float density = getResources().getDisplayMetrics().density;
-        int normalRootSize = (int) (64 * density);
-        int normalCircleSize = (int) (52 * density);
-        int normalIconSize = (int) (26 * density);
+        int pillPadding = (int) (14 * density);
+        int normalRootHeight = (int) (48 * density);
+        int normalIconSize = (int) (18 * density);
 
-        if (mBubbleMicLevel != null) {
-            mBubbleMicLevel.setVisibility(View.VISIBLE);
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setVisibility(View.VISIBLE);
         }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setBackgroundResource(R.drawable.bg_record_circle);
-            mBubbleCircle.setTranslationX(0f);
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
-            FrameLayout.LayoutParams circleLp = (FrameLayout.LayoutParams) mBubbleCircle.getLayoutParams();
-            if (circleLp != null) {
-                circleLp.width = normalCircleSize;
-                circleLp.height = normalCircleSize;
-                circleLp.gravity = Gravity.CENTER;
-                mBubbleCircle.setLayoutParams(circleLp);
-            }
+        if (mBubbleRoot != null) {
+            mBubbleRoot.setBackgroundResource(R.drawable.bg_dictation_pill);
+        }
+        if (mBubbleContent != null) {
+            mBubbleContent.setPadding(pillPadding, 0, pillPadding, 0);
         }
         if (mBubbleIcon != null) {
             mBubbleIcon.setTranslationX(0f);
             mBubbleIcon.setScaleX(1f);
             mBubbleIcon.setScaleY(1f);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) mBubbleIcon.getLayoutParams();
+            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
             if (iconLp != null) {
                 iconLp.width = normalIconSize;
                 iconLp.height = normalIconSize;
-                iconLp.gravity = Gravity.CENTER;
                 mBubbleIcon.setLayoutParams(iconLp);
             }
         }
         if (mBubbleRoot != null) {
             ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
             if (rootLp != null) {
-                rootLp.width = normalRootSize;
-                rootLp.height = normalRootSize;
+                rootLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                rootLp.height = normalRootHeight;
                 mBubbleRoot.setLayoutParams(rootLp);
             }
             mBubbleRoot.setAlpha(1.0f);
@@ -1481,7 +1564,7 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : (int) (64 * density);
+                ? mBubbleRoot.getHeight() : (int) (48 * density);
         int screenHeight = getRealScreenHeight();
         int statusBar = systemBarInsets()[0];
         int margin = (int) (16 * density);
@@ -1579,9 +1662,9 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : (int) (64 * density);
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : (int) (64 * density);
+                ? mBubbleRoot.getHeight() : (int) (48 * density);
 
         int screenWidth = getRealScreenWidth();
         int screenHeight = getRealScreenHeight();
@@ -1673,7 +1756,7 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : (int) (64 * density);
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int screenWidth = getRealScreenWidth();
 
         int targetX = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth);
@@ -1788,7 +1871,8 @@ public class FloatingOverlayService extends Service {
         if (sessionId != mCurrentSessionId) return;
         mMainHandler.post(() -> {
             if (sessionId == mCurrentSessionId && !mIsDestroyed) {
-                if (mBubbleMicLevel != null) mBubbleMicLevel.setLevel(level);
+                if (mBubbleWaveform != null) mBubbleWaveform.setLevel(level);
+                if (mPanelWaveform != null) mPanelWaveform.setLevel(level);
                 if (mMicLevelView != null) mMicLevelView.setLevel(level);
             }
         });
