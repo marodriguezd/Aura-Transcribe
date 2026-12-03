@@ -1,8 +1,8 @@
 # Floating overlay redesign — 1.0.5 brief
 
-> Status: **planning only**. Nothing in this document is implemented yet; 1.0.5
-> does not exist in `app/build.gradle.kts` (still `1.0.4` / `versionCode 55`).
-> Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
+> Status: **Phases A and B are implemented** on `feat/flow-ui-v1.0.5`; nothing is
+> released yet and 1.0.5 still does not exist in `app/build.gradle.kts` (`1.0.4` /
+> `versionCode 55`). Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
 
 ## 1. Goal
 
@@ -83,6 +83,7 @@ spinner, AI Fix switch, Cancel and close.
 |---|---|
 | Collapsed height | 48 dp (touch target is the whole pill, so ≥ 48 dp holds) |
 | Collapsed width | wrap, ~120–168 dp |
+| Resting width | 56 dp (icon only, 48 dp tall, flush to the edge) |
 | Expanded width | `min(screenWidth − 32 dp, 420 dp)` |
 | Corner radius | 24 dp collapsed, 28 dp expanded |
 | Card padding | 12 dp |
@@ -115,6 +116,10 @@ All animation must coalesce: one frame per UI batch, never one animator per
 
 - Partial text renders in the **card body**, not in a separate 56 dp box; the
   existing `floating_partial_scroll` is retired or repurposed.
+  **Landed:** it is now the body (wrap content, no `bg_result` box, no 8 dp
+  padding); `resizeBodyToText()` caps it at six laid-out lines and
+  `keepPanelAboveBottom()` only nudges the window when the growth would run
+  past the IME or the navigation bar.
 - The card grows line by line as words arrive; past 6 lines the content scrolls
   internally and stays pinned to the newest text.
 - Partial → final swap must not jump the layout: reserve the same height when the
@@ -135,8 +140,11 @@ All animation must coalesce: one frame per UI batch, never one animator per
 
 ## 8. Accessibility
 
-- `floating_partial_text` keeps `accessibilityLiveRegion="polite"`; the final
-  result is announced once, not per partial.
+- `floating_status_text` is the polite live region, so each state change
+  (Listening, Transcribing, Ready) is announced once. The body text is
+  deliberately **not** a live region: partials arrive ~20×/s and a polite region
+  would announce every one. Announcing the final result once (and the `✓ Inserted`
+  confirmation) is part of the Phase D TalkBack pass.
 - Every interactive target ≥ 48 dp × 48 dp, including the chevron/close affordance.
 - Status changes carry text or content descriptions, never color alone.
 - Motion is skipped under touch exploration; no information is carried only by an
@@ -174,17 +182,29 @@ All animation must coalesce: one frame per UI batch, never one animator per
 - **Phase B — live text.** Body-rendered partials (`onPartialText`,
   `clearPartialText`), content-driven height, bottom pinning, partial → final
   swap (`deliverFinalText`).
+  **Landed:** `showBodyText()` / `resizeBodyToText()` cap the body at
+  `MAX_BODY_LINES` from the text's own laid-out lines (a `ScrollView` ignores
+  `android:maxHeight`), the newest words stay pinned with
+  `fullScroll(FOCUS_DOWN)`, `deliverFinalText()` renders the final text in the
+  same body instead of emptying it, and the body is cleared on collapse and at
+  the start of a session.
 - **Phase C — handoff.** `✓ Inserted` state, Insert/copy fallbacks, error and
   empty states, inactivity timers preserved.
 - **Phase D — parity and polish.** Cross-window blur behind the scrim gate
   (§12.2), shared drawables/strings with `ime_layout.xml` (no IME rewrite),
   dark/night, TalkBack pass, device smoke test.
 
-**Known gap after Phase A:** the resting state is still the docked 14 dp edge
-handle (`INACTIVITY_DOCK_DELAY_MS` = 2.5 s), so the full pill only shows while
-dragging or collapsing. Whether resting should become an always-visible small
-pill is still open: it changes the inactivity timer, the 80 % docked alpha and
-the hit area, so it needs device testing rather than a layout-only change.
+**Landed with Phase B:** the resting state is the compact pill (§12.4), not the
+14 dp edge handle. `INACTIVITY_REST_DELAY_MS` (2.5 s) now shrinks the pill in
+place at the nearest edge (`RESTING_PILL_WIDTH_DP` = 56, icon only, full alpha)
+and the timer is restarted from every idle path — the end of the edge snap, a
+collapse and the end of a session — so the pill settles on its own instead of
+only while dragging. The width change is a single relayout: animating the window
+width would mean a `WindowManager` relayout per frame.
+
+Still open for a device pass: the resting pill's hit area against gesture
+navigation (it sits in the same edge strip the old handle did) and whether 2.5 s
+is the right delay before the shrink.
 
 Version bookkeeping when 1.0.5 starts: `app/build.gradle.kts` →
 `versionCode 56`, `versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section;
@@ -203,10 +223,12 @@ The loop is:
    `assembleDebug`, then delivers the debug APK to Telegram. Debug builds ship
    **without** the GGUF, so local LLM post-processing needs a manually imported
    model in `filesDir()/llm_models/`.
-3. Device checklist: collapsed position and edge snap, expand/collapse, live
-   partials, auto-paste into Chrome/WhatsApp/Telegram, Insert when accessibility
-   is off, keyboard open (IME insets), dark/light, TalkBack, Voice Edit mode,
-   long-press stop.
+3. Device checklist: collapsed position and edge snap, the shrink to the resting
+   pill 2.5 s after a drag, a collapse or a finished session (and the full pill
+   coming back when it is tapped or dragged), expand/collapse, live partials
+   growing 1→6 lines and then scrolling, auto-paste into Chrome/WhatsApp/Telegram,
+   Insert when accessibility is off, keyboard open (IME insets), dark/light,
+   TalkBack, Voice Edit mode, long-press stop.
 4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.
@@ -235,6 +257,14 @@ The loop is:
    that stays both clean and reachable. It expands a compact strip holding AI Fix,
    Cancel and the close action, rotating 0° → 180° over 200 ms. Long-press inside
    the card body stays copy-to-clipboard in the Ready state. Phase A.
+4. **Resting state: a compact pill, not an edge handle.** The 14 dp handle left
+   a 14 dp-wide target against the bezel, dimmed to 80 % alpha, and the full pill
+   never came back on its own; resting as the same pill shrunk (56 dp wide, 48 dp
+   tall, icon only, full alpha, flush to the edge) keeps a real target and still
+   gets the control out of the way. Consequences: `RESTING_PILL_WIDTH_DP`,
+   `calculateRestingX()` and the compact `applyRestingAppearance()`, the
+   `bg_docked_pill_left/right` drawables deleted, and the idle timer restarted
+   from the edge snap, the collapse and the end of a session. Phase B.
 
 ## 13. Out of scope
 
