@@ -25,13 +25,25 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
 RESULTS_GLOB = "app/build/test-results/testDebugUnitTest/*.xml"
 LOG_PATH = "gradle_test.log"
 MAX_SUMMARY_DETAIL = 4000
-MAX_LOG_LINES = 60
+MAX_LOG_LINES = 80
+MAX_EXCERPT_CHARS = 6000
+
+# Lines that identify why Gradle stopped, in the shapes Gradle and javac
+# actually print them ("What went wrong", "Execution failed for task",
+# "e: file.kt: (12, 3): unresolved reference", "Caused by: ..."). The task
+# summary line ("12 actionable tasks: 12 executed") is deliberately not one of
+# them: it says nothing about the cause.
+ERROR_LINE_RE = re.compile(
+    r"(?i)(error:|^e: |FAILURE:|What went wrong|Execution failed for task|"
+    r"Could not resolve|Caused by:|\.java:\d+:|\.kt:\d+:)"
+)
 
 
 def escape_command_value(text: str) -> str:
@@ -70,13 +82,57 @@ def collect_failures(paths):
     return failures
 
 
-def collect_log_tail(path, limit=MAX_LOG_LINES):
+def read_log(path):
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
-            lines = handle.read().splitlines()
+            return handle.read().splitlines()
     except OSError:
         return []
-    return [line for line in lines if line.strip()][-limit:]
+
+
+def collect_log_tail(path, limit=MAX_LOG_LINES):
+    return [line for line in read_log(path) if line.strip()][-limit:]
+
+
+def collect_error_excerpt(path):
+    """The lines that explain a Gradle failure, or the log tail if none do.
+
+    A `--stacktrace` run ends with dozens of framework stack frames, so a plain
+    tail is dominated by lines that say nothing about the cause; the excerpt
+    keeps the error-shaped lines and the `What went wrong` block instead.
+    """
+    lines = read_log(path)
+    if not lines:
+        return []
+
+    excerpt = []
+    for index, line in enumerate(lines):
+        if not ERROR_LINE_RE.search(line):
+            continue
+        stripped = line.rstrip()
+        excerpt.append(stripped)
+        # "What went wrong" is followed by the failing task and its cause:
+        # keep that block, stopping at the blank line that ends it (the
+        # "12 actionable tasks" footer follows it and diagnoses nothing).
+        if "What went wrong" in line:
+            for following in lines[index + 1:index + 12]:
+                if not following.strip():
+                    break
+                excerpt.append(following.rstrip())
+    if not excerpt:
+        return collect_log_tail(path)
+
+    # Preserve order, drop exact duplicates, and cap the size so the excerpt
+    # stays readable as a single annotation.
+    seen = set()
+    unique = []
+    for line in excerpt:
+        if line in seen:
+            continue
+        seen.add(line)
+        unique.append(line)
+    text = "\n".join(unique)
+    return text[-MAX_EXCERPT_CHARS:].splitlines()
 
 
 def write_summary(blocks):
@@ -105,23 +161,25 @@ def main():
         )
     else:
         # Nothing in the JUnit XML means Gradle failed before/while running the
-        # tests: compilation, dependency resolution, or a crashed JVM.
-        tail = collect_log_tail(LOG_PATH)
-        if tail:
-            hint = first_line(
-                next(
-                    (line for line in tail if "error:" in line or "FAILURE:" in line),
-                    tail[-1],
-                )
+        # tests: compilation, dependency resolution, a configuration error, or
+        # a crashed JVM. Publish the lines that name the cause.
+        excerpt = collect_error_excerpt(LOG_PATH)
+        if excerpt:
+            print(f"::error title=UnitTestCompilation::{escape_command_value(excerpt[0])}")
+            print(
+                "::error title=GradleFailureLog::"
+                + escape_command_value(" | ".join(excerpt[:40]))
             )
-            print(f"::error title=UnitTestCompilation::{escape_command_value(hint)}")
             summary_blocks.append(
-                "Gradle failed before reporting any test result.\n\n"
-                "```text\n" + "\n".join(tail) + "\n```\n"
+                "Gradle failed before reporting any test result. Cause:\n\n"
+                "```text\n" + "\n".join(excerpt) + "\n```\n"
+            )
+            tail = collect_log_tail(LOG_PATH)
+            summary_blocks.append(
+                "Last log lines:\n\n```text\n" + "\n".join(tail) + "\n```\n"
             )
         else:
             print("::error title=UnitTests::no test results and no Gradle log were produced.")
-        if not tail:
             print("No test results and no Gradle log were found.", file=sys.stderr)
 
     write_summary(summary_blocks)
