@@ -63,18 +63,15 @@ public class FloatingOverlayTest {
     }
 
     @Test
-    public void testCalculateDockedX() {
+    public void testRestingPillIgnoresTheFullPillWidth() {
         int screenWidth = 1080;
-        int bubbleWidth = 100;
-        float peekRatio = 0.45f;
-        int expectedPeekOffset = (int) (100 * 0.45f); // 45
+        int restingWidth = 168; // 56 dp at 3x
 
-        // Left edge docked -> -45
-        assertEquals(-expectedPeekOffset, FloatingOverlayService.calculateDockedX(true, bubbleWidth, screenWidth, peekRatio));
-
-        // Right edge docked -> 1080 - 100 + 45 = 1025
-        int expectedRightDocked = 1080 - 100 + expectedPeekOffset;
-        assertEquals(expectedRightDocked, FloatingOverlayService.calculateDockedX(false, bubbleWidth, screenWidth, peekRatio));
+        // The resting offset comes from the compact pill's own width, so the
+        // full pill's width is not a parameter and cannot push it off screen.
+        assertEquals(0, FloatingOverlayService.calculateRestingX(true, screenWidth, restingWidth));
+        assertEquals(screenWidth - restingWidth,
+                FloatingOverlayService.calculateRestingX(false, screenWidth, restingWidth));
     }
 
     @Test
@@ -105,15 +102,20 @@ public class FloatingOverlayTest {
     }
 
     @Test
-    public void testCalculateDockedXVariousPeekRatios() {
+    public void testRestingPillStaysFullyOnScreen() {
         int screenWidth = 1000;
-        int bubbleWidth = 100;
-        // 0% peek -> 0 on left, 900 on right
-        assertEquals(0, FloatingOverlayService.calculateDockedX(true, bubbleWidth, screenWidth, 0.0f));
-        assertEquals(900, FloatingOverlayService.calculateDockedX(false, bubbleWidth, screenWidth, 0.0f));
-        // 50% peek -> -50 on left, 950 on right
-        assertEquals(-50, FloatingOverlayService.calculateDockedX(true, bubbleWidth, screenWidth, 0.5f));
-        assertEquals(950, FloatingOverlayService.calculateDockedX(false, bubbleWidth, screenWidth, 0.5f));
+        int[] restingWidths = {168, 126, 240};
+
+        for (int restingWidth : restingWidths) {
+            int left = FloatingOverlayService.calculateRestingX(true, screenWidth, restingWidth);
+            int right = FloatingOverlayService.calculateRestingX(false, screenWidth, restingWidth);
+            // The 14 dp edge handle rested 75% off screen; the compact pill
+            // must stay entirely visible on both edges, or the tap that opens
+            // it would miss.
+            assertEquals(0, left);
+            assertTrue(right >= 0);
+            assertEquals(restingWidth, screenWidth - right);
+        }
     }
 
     @Test
@@ -139,34 +141,28 @@ public class FloatingOverlayTest {
     }
 
     @Test
-    public void testCalculateDockedXHandle() {
-        int screenWidth = 1080;
-        int bubbleWidth = 128;
-        float offscreenRatio = FloatingOverlayService.DOCKED_OFFSCREEN_RATIO; // 0.75f
+    public void testRestingPillKeepsAFullTouchTarget() {
+        // 56 dp of pill is 168 px at 3x, which keeps the resting target far
+        // above the 14 dp sliver the old edge handle left on screen.
+        int restingWidthPx = FloatingOverlayService.RESTING_PILL_WIDTH_DP * 3;
 
-        // Left edge: -(128 * 0.75) = -96, leaving 32 visible
-        int leftDocked = FloatingOverlayService.calculateDockedX(true, bubbleWidth, screenWidth, offscreenRatio);
-        assertEquals(-96, leftDocked);
-
-        // Right edge: 1080 - 128 + 96 = 1048, leaving 32 visible
-        int rightDocked = FloatingOverlayService.calculateDockedX(false, bubbleWidth, screenWidth, offscreenRatio);
-        assertEquals(1048, rightDocked);
+        assertEquals(168, restingWidthPx);
+        assertTrue(restingWidthPx > 14 * 3);
     }
 
     @Test
-    public void testCalculateDockedXVisibleWidth() {
+    public void testCalculateRestingXFlushWithEdge() {
         int screenWidth = 1080;
-        int bubbleWidth = 128;
-        int visibleWidth = 42; // e.g. 14dp @ 3x density
+        int restingWidth = 42;
 
-        // Left edge: exactly 0, flush with bezel
-        int leftDocked = FloatingOverlayService.calculateDockedX(true, bubbleWidth, screenWidth, visibleWidth);
-        assertEquals(0, leftDocked);
+        // Left edge: exactly 0, flush with the bezel
+        assertEquals(0, FloatingOverlayService.calculateRestingX(true, screenWidth, restingWidth));
 
-        // Right edge: screenWidth - visibleWidth (1080 - 42 = 1038), flush with bezel
-        int rightDocked = FloatingOverlayService.calculateDockedX(false, bubbleWidth, screenWidth, visibleWidth);
-        assertEquals(1038, rightDocked);
-        assertEquals(visibleWidth, screenWidth - rightDocked);
+        // Right edge: screenWidth - restingWidth (1080 - 42 = 1038), flush with
+        // the bezel, so the resting pill never leaves a gap at the edge
+        int rightResting = FloatingOverlayService.calculateRestingX(false, screenWidth, restingWidth);
+        assertEquals(1038, rightResting);
+        assertEquals(restingWidth, screenWidth - rightResting);
     }
 
     @Test

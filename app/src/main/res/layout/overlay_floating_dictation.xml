@@ -6,9 +6,10 @@
 
     <!-- Collapsed dictation pill: 48 dp tall, as wide as its contents. The
          waveform replaces the 64 dp circular glow (a circle cannot read as a
-         pill), and the window stays wrap_content while collapsed. The service
-         rewrites this root's background to bg_docked_pill_left/right when the
-         pill docks as an edge handle, so the surface lives on the root. -->
+         pill), and the window stays wrap_content while collapsed. The resting
+         state keeps this same surface, background and rounding: the service
+         only hides the waveform and pins the root to 56 dp, so the surface
+         lives on the root and never turns into a separate edge handle. -->
     <FrameLayout
         android:id="@+id/floating_bubble_root"
         android:layout_width="wrap_content"
@@ -23,6 +24,7 @@
             android:id="@+id/floating_bubble_content"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:layout_gravity="center"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="14dp"
@@ -49,7 +51,8 @@
          permanent row is the header (status dot, waveform, status word,
          progress, chevron); AI Fix, Cancel and close live in a strip that the
          chevron opens, so the resting card is not a toolbar. The service caps
-         the width at min(screen - 32 dp, 420 dp). -->
+         the width at min(screen - 32 dp, 420 dp) and shrinks the pill to a
+         compact icon-only pill after a moment idle (no docked edge handle). -->
     <LinearLayout
         android:id="@+id/floating_panel_root"
         android:layout_width="match_parent"
@@ -88,6 +91,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
                 android:ellipsize="end"
                 android:paddingEnd="4dp"
                 android:singleLine="true"
@@ -173,19 +177,21 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
-        <!-- Live streaming partial transcription (Nemotron etc.): a two-line
-             window matching the IME layout with auto-scroll pinning to the
-             newest words. Phase B replaces this fixed box with the card body. -->
+        <!-- Live streaming partial transcription (Nemotron etc.): the card
+             body. The transcript is the surface, so it has no box of its own; the
+             card grows line by line as words arrive, up to six lines, and past
+             that the text scrolls internally pinned to the newest words. The
+             height is set from the TextView's own laid-out lines (a ScrollView
+             ignores android:maxHeight), which is why this stays wrap_content
+             here instead of a fixed 56 dp box. -->
         <ScrollView
             android:id="@+id/floating_partial_scroll"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_result"
             android:fillViewport="true"
             android:overScrollMode="never"
-            android:padding="8dp"
             android:scrollbars="none"
             android:visibility="gone">
 
@@ -193,15 +199,14 @@
                 android:id="@+id/floating_partial_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
                 android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurface" />
         </ScrollView>
 
         <!-- Record area: pulsing mic glow behind a circular record button,
-             matching the 132 dp IME proportions and tap target. Phase B folds
-             this into the card body. -->
+             matching the 132 dp IME proportions and tap target. The body text
+             above it does not replace it; folding the record area into the card
+             body is Phase C's handoff work. -->
         <FrameLayout
             android:id="@+id/floating_record_container"
             android:layout_width="match_parent"

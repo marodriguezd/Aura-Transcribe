@@ -136,16 +136,20 @@ public class FloatingOverlayService extends Service {
     // Safety net that stops the service if the fade animation gets cancelled.
     private final Runnable mFadeStopFallback = this::stopSelf;
 
-    private static final long INACTIVITY_DOCK_DELAY_MS = 2500L;
-    public static final int DOCKED_HANDLE_WIDTH_DP = 14;
-    public static final int DOCKED_VISIBLE_WIDTH_DP = 14;
-    public static final float DOCKED_OFFSCREEN_RATIO = 0.75f;
-    private static final float DOCKED_RESTING_ALPHA = 0.80f;
+    // Idle time before the pill shrinks to its compact resting state. The
+    // resting state is a small icon-only pill that stays fully visible, not the
+    // 14 dp edge handle it used to dock into: a sliver is hard to hit, and the
+    // redesign exists to stop hiding the control.
+    private static final long INACTIVITY_REST_DELAY_MS = 2500L;
+    /** Width of the compact resting pill (48 dp tall, icon only). */
+    public static final int RESTING_PILL_WIDTH_DP = 56;
+    /** Live transcript lines in the card body before it starts scrolling. */
+    private static final int MAX_BODY_LINES = 6;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
     private ValueAnimator mYAnimator;
-    private boolean mIsDocked = false;
-    private boolean mIsDockedLeft = false;
+    private boolean mIsResting = false;
+    private boolean mIsRestingLeft = false;
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
     private static volatile boolean sIsRunning = false;
@@ -154,7 +158,7 @@ public class FloatingOverlayService extends Service {
         return sIsRunning;
     }
 
-    private final Runnable mInactivityRunnable = this::enterDockedState;
+    private final Runnable mInactivityRunnable = this::enterRestingState;
     private int mLastScreenWidth = 0;
 
     private Handler mMainHandler;
@@ -377,16 +381,18 @@ public class FloatingOverlayService extends Service {
         mParams.x = mBubbleX;
         mParams.y = mBubbleY;
         float startupDensity = getResources().getDisplayMetrics().density;
-        int startupHandleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * startupDensity);
+        int startupRestingWidth = (int) (RESTING_PILL_WIDTH_DP * startupDensity);
         int startupScreenWidth = getRealScreenWidth();
+        // A saved position at an edge means the overlay was last left resting
+        // there, so it comes back in the compact state instead of full size.
         if (mBubbleX <= 0) {
-            mParams.x = 0;
-            mBubbleX = 0;
-            applyDockedAppearance(true);
-        } else if (mBubbleX >= startupScreenWidth - startupHandleWidth - (int) (10 * startupDensity)) {
-            mParams.x = Math.max(0, startupScreenWidth - startupHandleWidth);
+            mParams.x = calculateRestingX(true, startupScreenWidth, startupRestingWidth);
             mBubbleX = mParams.x;
-            applyDockedAppearance(false);
+            applyRestingAppearance(true);
+        } else if (mBubbleX >= startupScreenWidth - startupRestingWidth) {
+            mParams.x = calculateRestingX(false, startupScreenWidth, startupRestingWidth);
+            mBubbleX = mParams.x;
+            applyRestingAppearance(false);
         }
 
         setupGestureAndListeners();
@@ -429,7 +435,7 @@ public class FloatingOverlayService extends Service {
             private float initialTouchX, initialTouchY;
             private boolean isClick = false;
             private boolean mHasStartedDrag = false;
-            private boolean mWasDockedOnDown = false;
+            private boolean mWasRestingOnDown = false;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -442,7 +448,7 @@ public class FloatingOverlayService extends Service {
                     case MotionEvent.ACTION_DOWN:
                         cancelInactivityTimer();
                         cancelAnimators();
-                        mWasDockedOnDown = mIsDocked;
+                        mWasRestingOnDown = mIsResting;
                         initialX = mParams.x;
                         initialY = mParams.y;
                         initialTouchX = event.getRawX();
@@ -460,11 +466,11 @@ public class FloatingOverlayService extends Service {
                             mHasStartedDrag = true;
                             isClick = false;
                             mPreImeY = -1;
-                            undockAndRestoreOpacity(false);
-                            if (mWasDockedOnDown) {
+                            leaveRestingState(false);
+                            if (mWasRestingOnDown) {
                                 float density = getResources().getDisplayMetrics().density;
                                 int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
-                                initialX = mIsDockedLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
+                                initialX = mIsRestingLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
                             }
                             showDismissTarget();
                             if (v != null) {
@@ -502,7 +508,7 @@ public class FloatingOverlayService extends Service {
                         if (dismissRequested) {
                             fadeOutAndStop();
                         } else if (isClick) {
-                            if (mWasDockedOnDown) {
+                            if (mWasRestingOnDown) {
                                 expandPanel();
                                 startRecordingSession();
                             } else {
@@ -726,7 +732,7 @@ public class FloatingOverlayService extends Service {
 
     private void expandPanel() {
         cancelInactivityTimer();
-        undockAndRestoreOpacity(false);
+        leaveRestingState(false);
         // Open with the minimal card: the action strip only shows on demand.
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
         if (mMoreButton != null) mMoreButton.setRotation(0f);
@@ -743,7 +749,10 @@ public class FloatingOverlayService extends Service {
     private void collapsePanel() {
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
-        // Back to the small draggable pill at the saved position.
+        // Back to the small draggable pill at the saved position, then let it
+        // settle into the compact resting state on its own: collapsing is what
+        // used to leave the full pill on screen until the next gesture.
+        clearPartialText();
         resizeWindow(false);
         snapToNearestEdge(null);
     }
@@ -887,17 +896,16 @@ public class FloatingOverlayService extends Service {
             int x = Integer.parseInt(saved.substring(0, comma).trim());
             int y = Integer.parseInt(saved.substring(comma + 1).trim());
             float density = getResources().getDisplayMetrics().density;
-            int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
+            int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
             int screenWidth = getRealScreenWidth();
             int screenHeight = getRealScreenHeight();
             int maxY = Math.max(0, screenHeight - (int) (48 * density));
-            // A saved docked offset stays a docked handle; an undocked pill is
-            // clamped by its real width, because the old square-bubble clamp
-            // (screen - handle) would let a wider pill come back half
-            // off-screen after a rotation.
-            int dockZoneRight = screenWidth - handleWidth - (int) (10 * density);
-            if (x <= 0 || x >= dockZoneRight) {
-                mBubbleX = x <= 0 ? 0 : Math.max(0, screenWidth - handleWidth);
+            // A position at either edge is a saved resting pill; anything else
+            // is a full pill, clamped by its own real width because the old
+            // square-bubble clamp (screen - handle) would let a wider pill come
+            // back half off-screen after a rotation.
+            if (x <= 0 || x >= screenWidth - restingWidth) {
+                mBubbleX = calculateRestingX(x <= 0, screenWidth, restingWidth);
             } else {
                 mBubbleX = Math.max(0,
                         Math.min(x, Math.max(0, screenWidth - measureBubbleWidth())));
@@ -984,11 +992,11 @@ public class FloatingOverlayService extends Service {
             // Explicit "Bluetooth only" mode but no Bluetooth microphone could
             // be routed: keep the bubble idle and tell the user instead of
             // silently capturing from a device they excluded.
-            undockAndRestoreOpacity(false);
+            leaveRestingState(false);
             if (mStatusText != null) mStatusText.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
         }
-        undockAndRestoreOpacity(false);
+        leaveRestingState(false);
         mIsRecording = true;
         mResultPending = false;
         mLastRawTranscript = null;
@@ -1002,6 +1010,9 @@ public class FloatingOverlayService extends Service {
             setEphemeralContext(mSessionDictationContext.toEphemeralContextText());
         } catch (Throwable ignored) { }
         mInsertButton.setVisibility(View.GONE);
+        // A new session starts with an empty body: the previous transcript
+        // stays reachable in the field it was inserted into, not in the card.
+        clearPartialText();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_stop);
         mStatusText.setText(getString(R.string.floating_status_listening));
@@ -1013,7 +1024,7 @@ public class FloatingOverlayService extends Service {
 
     private void stopRecordingSession() {
         cancelInactivityTimer();
-        undockAndRestoreOpacity(false);
+        leaveRestingState(false);
         mIsRecording = false;
         mResultPending = true;
         mStatusText.setText(getString(R.string.floating_status_transcribing));
@@ -1112,7 +1123,105 @@ public class FloatingOverlayService extends Service {
 
     private void clearPartialText() {
         if (mPartialText != null) mPartialText.setText("");
-        if (mPartialScroll != null) mPartialScroll.setVisibility(View.GONE);
+        if (mPartialScroll == null) return;
+        mPartialScroll.setVisibility(View.GONE);
+        // Back to wrap content: the card body has to shrink with the text it
+        // no longer shows, or the capped height would stay behind as empty
+        // space.
+        ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
+        if (lp != null && lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            mPartialScroll.setLayoutParams(lp);
+        }
+    }
+
+    /**
+     * Renders live text in the card body: the partials replace the old fixed
+     * 56 dp two-line box, so the card itself is the transcript. The body grows
+     * with the text up to {@link #MAX_BODY_LINES} lines and stays pinned to the
+     * newest words, because the user is speaking and reading at the same time.
+     *
+     * @param pinToNewest scroll the body to its last line after the relayout;
+     *     false for the final text, which reads from the start
+     */
+    private void showBodyText(String text, boolean pinToNewest) {
+        if (mPartialText == null || mPartialScroll == null) return;
+        // A GONE view has no width, so the first partial of a session measures
+        // the body again once it has laid out.
+        boolean needsLayout = mPartialScroll.getWidth() <= 0;
+        mPartialText.setText(text);
+        mPartialScroll.setVisibility(View.VISIBLE);
+        resizeBodyToText();
+        if (needsLayout) {
+            mPartialScroll.post(this::resizeBodyToText);
+        }
+        if (pinToNewest) {
+            mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
+        }
+    }
+
+    /**
+     * Sizes the card body to the text's own line count, capped at
+     * {@link #MAX_BODY_LINES}. A {@link ScrollView} ignores
+     * {@code android:maxHeight}, so the height has to come from the laid-out
+     * text. This runs once per partial and returns early when the line count
+     * has not changed, because partials arrive ~20 times a second and a card
+     * relayout per partial would re-measure the whole card on the UI thread.
+     */
+    private void resizeBodyToText() {
+        if (mPartialText == null || mPartialScroll == null) return;
+        int width = mPartialScroll.getWidth() - mPartialScroll.getPaddingLeft()
+                - mPartialScroll.getPaddingRight();
+        // Not laid out yet (first partial of a session): the next partial
+        // measures and sizes the body.
+        if (width <= 0) return;
+        try {
+            mPartialText.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            android.text.Layout layout = mPartialText.getLayout();
+            if (layout == null || layout.getLineCount() <= 0) return;
+            // Layout has no getLineHeight(), and TextView's is API 29; the
+            // first line's top/bottom pair is the line height on every level.
+            int lineHeight = layout.getLineBottom(0) - layout.getLineTop(0);
+            int targetHeight = Math.min(layout.getHeight(),
+                    MAX_BODY_LINES * Math.max(1, lineHeight));
+            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
+            if (lp == null || lp.height == targetHeight) return;
+            lp.height = targetHeight;
+            mPartialScroll.setLayoutParams(lp);
+            mPartialScroll.post(this::keepPanelAboveBottom);
+        } catch (Throwable t) {
+            // A measurement failure must not kill the live transcript: the
+            // body keeps its previous height and the text still streams.
+            Log.w(TAG, "Failed to size the card body", t);
+        }
+    }
+
+    /**
+     * Keeps the card's bottom above the IME and the navigation bar after the
+     * body grows. It only nudges the window when the growth would push the
+     * card off screen; re-anchoring on every line would make the card drift
+     * upwards while the user is still speaking.
+     */
+    private void keepPanelAboveBottom() {
+        if (mIsDestroyed || mParams == null || mPanelRoot == null
+                || mWindowManager == null || mOverlayView == null) return;
+        if (mPanelRoot.getVisibility() != View.VISIBLE) return;
+        int panelHeight = mPanelRoot.getHeight();
+        if (panelHeight <= 0) return;
+        float density = getResources().getDisplayMetrics().density;
+        int margin = (int) (16 * density);
+        int[] bars = systemBarInsets();
+        int bottomLimit = getRealScreenHeight() - bars[1] - mLastImeHeight - margin;
+        int maxTop = Math.max(bars[0] + margin, bottomLimit - panelHeight);
+        if (mParams.y <= maxTop) return;
+        mParams.y = maxTop;
+        try {
+            mWindowManager.updateViewLayout(mOverlayView, mParams);
+        } catch (Throwable t) {
+            Log.w(TAG, "updateViewLayout failed while keeping the card on screen", t);
+        }
     }
 
     private void deliverFinalText(String text) {
@@ -1124,12 +1233,14 @@ public class FloatingOverlayService extends Service {
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
         mStatusText.setText(getString(R.string.floating_status_ready));
         mCancelButton.setVisibility(View.GONE);
-        clearPartialText();
 
         // Attempt direct insertion via AccessibilityService first
         boolean pasted = FloatingDictationAccessibilityService.pasteText(this, text);
         if (!pasted) {
-            // Accessibility not enabled or insertion unavailable: show Insert button
+            // Keep the final text where the partials were: the card holds its
+            // height instead of emptying the body and popping the Insert button
+            // in, which made the card jump on every result.
+            showBodyText(text, false);
             mInsertButton.setVisibility(View.VISIBLE);
             scheduleInactivityTimer();
         } else {
@@ -1233,7 +1344,7 @@ public class FloatingOverlayService extends Service {
         float currentAlpha = mOverlayView.getAlpha();
         int currentX = mParams.x;
         int currentY = mParams.y;
-        boolean wasDocked = mIsDocked;
+        boolean wasResting = mIsResting;
 
         cancelInactivityTimer();
         cancelAnimators();
@@ -1316,9 +1427,9 @@ public class FloatingOverlayService extends Service {
         mOverlayView.setAlpha(currentAlpha);
         mParams.x = currentX;
         mParams.y = currentY;
-        mIsDocked = wasDocked;
-        if (wasDocked) {
-            applyDockedAppearance(mIsDockedLeft);
+        mIsResting = wasResting;
+        if (wasResting) {
+            applyRestingAppearance(mIsRestingLeft);
         }
 
         setupGestureAndListeners();
@@ -1402,7 +1513,7 @@ public class FloatingOverlayService extends Service {
             if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
                 resizeWindow(true);
             } else {
-                undockAndRestoreOpacity(false);
+                leaveRestingState(false);
                 if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) {
                     mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
                 }
@@ -1426,13 +1537,14 @@ public class FloatingOverlayService extends Service {
         return Math.max(effectiveStatusBar, Math.min(y, maxY));
     }
 
-    static int calculateDockedX(boolean isLeft, int bubbleWidth, int screenWidth, float peekRatio) {
-        int peekOffset = (int) (bubbleWidth * peekRatio);
-        return isLeft ? -peekOffset : (screenWidth - bubbleWidth + peekOffset);
-    }
-
-    static int calculateDockedX(boolean isLeft, int bubbleWidth, int screenWidth, int visibleWidth) {
-        return isLeft ? 0 : Math.max(0, screenWidth - visibleWidth);
+    /**
+     * Window offset for the pill resting flush against an edge. Deliberately
+     * independent of the full pill's width: resting is the compact pill, which
+     * is narrower, so its own width decides how far in from the right edge it
+     * sits. The left edge is always 0.
+     */
+    static int calculateRestingX(boolean isLeft, int screenWidth, int restingWidth) {
+        return isLeft ? 0 : Math.max(0, screenWidth - restingWidth);
     }
 
     static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight, int statusBarHeight, int imeHeight, int margin) {
@@ -1448,32 +1560,32 @@ public class FloatingOverlayService extends Service {
         return currentY;
     }
 
-    private void applyDockedAppearance(boolean isLeft) {
-        mIsDocked = true;
-        mIsDockedLeft = isLeft;
+    /**
+     * Shrinks the pill to its compact resting state: the same primary pill
+     * 48 dp tall, narrower, with only the mic/headset glyph (the waveform is
+     * hidden) and no dimming. It is not a lateral edge handle: the surface,
+     * the rounding and the hit area stay the ones the user just used, so the
+     * resting control reads as the same button shrunk, and it is still a full
+     * 48 dp target instead of a 14 dp sliver.
+     */
+    private void applyRestingAppearance(boolean isLeft) {
+        mIsResting = true;
+        mIsRestingLeft = isLeft;
         float density = getResources().getDisplayMetrics().density;
-        int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
-        int handleHeight = (int) (52 * density);
-        int iconSize = (int) (10 * density);
+        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
+        int restingHeight = (int) (48 * density);
+        int iconSize = (int) (18 * density);
 
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setVisibility(View.GONE);
         }
-        // The pill surface lives on the root, so the docked handle swaps the
-        // pill background for the lateral one and drops the content padding
-        // (14 dp of padding would clip the handle down to nothing).
-        if (mBubbleRoot != null) {
-            mBubbleRoot.setBackgroundResource(isLeft
-                    ? R.drawable.bg_docked_pill_left
-                    : R.drawable.bg_docked_pill_right);
-        }
+        // The content is centred in the resting pill by the layout's
+        // layout_gravity, so the icon stays centred once the waveform is gone
+        // and the 14 dp content padding has nothing left to pad.
         if (mBubbleContent != null) {
             mBubbleContent.setPadding(0, 0, 0, 0);
         }
         if (mBubbleIcon != null) {
-            mBubbleIcon.setTranslationX(0f);
-            mBubbleIcon.setScaleX(1f);
-            mBubbleIcon.setScaleY(1f);
             // The icon now sits in the pill's linear content row, not directly
             // in a FrameLayout: keep the generic layout params so the change of
             // parent cannot throw a ClassCastException mid-gesture.
@@ -1487,11 +1599,11 @@ public class FloatingOverlayService extends Service {
         if (mBubbleRoot != null) {
             ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
             if (rootLp != null) {
-                rootLp.width = handleWidth;
-                rootLp.height = handleHeight;
+                rootLp.width = restingWidth;
+                rootLp.height = restingHeight;
                 mBubbleRoot.setLayoutParams(rootLp);
             }
-            mBubbleRoot.setAlpha(DOCKED_RESTING_ALPHA);
+            mBubbleRoot.setAlpha(1.0f);
         }
         if (mParams != null && mWindowManager != null && mOverlayView != null) {
             mParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
@@ -1502,8 +1614,8 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private void applyUndockedAppearance() {
-        mIsDocked = false;
+    private void applyPillAppearance() {
+        mIsResting = false;
         float density = getResources().getDisplayMetrics().density;
         int pillPadding = (int) (14 * density);
         int normalRootHeight = (int) (48 * density);
@@ -1511,9 +1623,6 @@ public class FloatingOverlayService extends Service {
 
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setVisibility(View.VISIBLE);
-        }
-        if (mBubbleRoot != null) {
-            mBubbleRoot.setBackgroundResource(R.drawable.bg_dictation_pill);
         }
         if (mBubbleContent != null) {
             mBubbleContent.setPadding(pillPadding, 0, pillPadding, 0);
@@ -1626,10 +1735,10 @@ public class FloatingOverlayService extends Service {
 
     private void scheduleInactivityTimer() {
         cancelInactivityTimer();
-        if (mIsDestroyed || mIsRecording || mResultPending) return;
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
         if (mMainHandler != null) {
-            mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_DOCK_DELAY_MS);
+            mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
         }
     }
 
@@ -1654,6 +1763,12 @@ public class FloatingOverlayService extends Service {
         }
     }
 
+    /**
+     * Slides the full pill flush against the nearest edge and restarts the idle
+     * timer. Snapping does not shrink the pill: the shrink happens on its own
+     * after {@link #INACTIVITY_REST_DELAY_MS}, so releasing a drag leaves the
+     * pill where the user put it and it settles a moment later.
+     */
     private void snapToNearestEdge(Runnable onEnd) {
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) {
             return;
@@ -1671,10 +1786,7 @@ public class FloatingOverlayService extends Service {
         int statusBar = systemBarInsets()[0];
 
         int startX = mParams.x;
-        int nearestEdgeX = calculateNearestEdgeX(startX, bubbleWidth, screenWidth);
-        boolean isLeft = (nearestEdgeX == 0);
-        int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
-        int targetX = calculateDockedX(isLeft, bubbleWidth, screenWidth, handleWidth);
+        int targetX = calculateNearestEdgeX(startX, bubbleWidth, screenWidth);
 
         int startY = mParams.y;
         int targetY = clampY(startY, bubbleHeight, screenHeight, statusBar);
@@ -1683,7 +1795,6 @@ public class FloatingOverlayService extends Service {
         mBubbleY = targetY;
 
         if (startX == targetX) {
-            applyDockedAppearance(isLeft);
             mParams.x = targetX;
             mBubbleX = targetX;
             saveBubblePosition();
@@ -1693,6 +1804,7 @@ public class FloatingOverlayService extends Service {
                 Log.w(TAG, "updateViewLayout failed in snapToNearestEdge", t);
             }
             if (onEnd != null) onEnd.run();
+            scheduleInactivityTimer();
             return;
         }
 
@@ -1725,7 +1837,6 @@ public class FloatingOverlayService extends Service {
                 if (mIsDestroyed || mCanceled) return;
                 mParams.x = targetX;
                 mBubbleX = targetX;
-                applyDockedAppearance(isLeft);
                 if (mBubbleRoot != null) {
                     try {
                         mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1733,22 +1844,72 @@ public class FloatingOverlayService extends Service {
                 }
                 saveBubblePosition();
                 if (onEnd != null) onEnd.run();
+                scheduleInactivityTimer();
             }
         });
         mSnapAnimator.start();
     }
 
-    private void enterDockedState() {
-        if (mIsDestroyed || mIsRecording || mResultPending || mIsDocked) return;
+    /**
+     * Shrinks the pill to its compact resting state at the nearest edge, once
+     * the idle timer has fired. The resting pill is anchored to the edge (the
+     * window is wrap_content, so changing the pill's width alone would leave a
+     * gap on the right) and that position is the one that gets saved.
+     */
+    private void enterRestingState() {
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
-        snapToNearestEdge(null);
+        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        cancelInactivityTimer();
+
+        // A pill left mid-screen (a position restored from the marker file, or a
+        // rotation) slides to the edge first: shrinking it where it stands and
+        // then jumping it to the edge reads as a teleport. Once it is at the
+        // edge, the shrink is only a width change.
+        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int edgeX = calculateNearestEdgeX(mParams.x, bubbleWidth, getRealScreenWidth());
+        if (mParams.x != edgeX) {
+            snapToNearestEdge(this::shrinkToRestingState);
+            return;
+        }
+        shrinkToRestingState();
     }
 
-    private void undockAndRestoreOpacity(boolean animateX) {
+    /**
+     * Applies the compact resting pill once the pill is already against an
+     * edge. The width change is a single relayout: animating the window width
+     * would mean a WindowManager relayout per frame, which is the cost the flat
+     * 48 dp pill exists to avoid.
+     */
+    private void shrinkToRestingState() {
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
+        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        cancelAnimators();
+
+        float density = getResources().getDisplayMetrics().density;
+        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int screenWidth = getRealScreenWidth();
+        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
+        boolean isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
+        int targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
+
+        // The new x goes in before the appearance change: applyRestingAppearance
+        // ends with the window update, so the shrink and the move land in one
+        // frame instead of the pill shifting twice.
+        mParams.x = targetX;
+        mBubbleX = targetX;
+        applyRestingAppearance(isLeft);
+        saveBubblePosition();
+    }
+
+    private void leaveRestingState(boolean animateX) {
         cancelInactivityTimer();
-        boolean wasDocked = mIsDocked;
-        applyUndockedAppearance();
-        if (!wasDocked) return;
+        boolean wasResting = mIsResting;
+        applyPillAppearance();
+        if (!wasResting) return;
 
         cancelAnimators();
 
@@ -1882,11 +2043,8 @@ public class FloatingOverlayService extends Service {
         if (sessionId != mCurrentSessionId) return;
         mMainHandler.post(() -> {
             if (sessionId != mCurrentSessionId || mIsDestroyed) return;
-            if (mIsRecording && mPartialText != null && mPartialScroll != null
-                    && text != null && !text.trim().isEmpty()) {
-                mPartialText.setText(text);
-                mPartialScroll.setVisibility(View.VISIBLE);
-                mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
+            if (mIsRecording && text != null && !text.trim().isEmpty()) {
+                showBodyText(text, true);
             }
         });
     }

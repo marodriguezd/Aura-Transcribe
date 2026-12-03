@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Collapsed dictation pill surface: tonal primary, 24 dp pill radius.
-     The docked state swaps this for bg_docked_pill_left/right so the pill can
-     rest as an edge handle; applyUndockedAppearance restores this drawable. -->
+     The compact resting state keeps this surface: it only hides the waveform
+     and narrows the pill, so resting still looks like the control the user
+     just used instead of a separate edge handle. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?attr/colorPrimary" />
