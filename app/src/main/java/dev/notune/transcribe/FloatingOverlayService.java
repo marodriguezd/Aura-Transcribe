@@ -17,6 +17,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -34,6 +35,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -150,6 +152,12 @@ public class FloatingOverlayService extends Service {
     private static final long INSERT_CONFIRM_HOLD_MS = 700L;
     /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
     private static final long INSERT_CONFIRM_FADE_MS = 180L;
+    /** Cross-window blur radius behind the expanded card (API 31+). */
+    private static final int BLUR_BEHIND_RADIUS_DP = 24;
+    /** Card surface alpha while the platform is blurring behind it. */
+    private static final int CARD_ALPHA_WITH_BLUR = 184;
+    /** Card surface alpha when the platform cannot blur (~88 % scrim). */
+    private static final int CARD_ALPHA_SCRIM = 224;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
     private ValueAnimator mYAnimator;
@@ -702,11 +710,16 @@ public class FloatingOverlayService extends Service {
     private void setDismissHoverState(boolean hovering) {
         mIsHoveringDismiss = hovering;
         if (mDismissCircle != null) {
-            if (hovering) {
-                mDismissCircle.setBackgroundResource(R.drawable.bg_dismiss_circle_hover);
+            mDismissCircle.setBackgroundResource(
+                    hovering ? R.drawable.bg_dismiss_circle_hover : R.drawable.bg_dismiss_circle);
+            if (isTouchExplorationEnabled()) {
+                // The colour change already marks the hover; the scale transform
+                // is skipped like every other one under touch exploration.
+                mDismissCircle.setScaleX(1f);
+                mDismissCircle.setScaleY(1f);
+            } else if (hovering) {
                 mDismissCircle.animate().scaleX(1.25f).scaleY(1.25f).setDuration(120).start();
             } else {
-                mDismissCircle.setBackgroundResource(R.drawable.bg_dismiss_circle);
                 mDismissCircle.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start();
             }
         }
@@ -781,7 +794,14 @@ public class FloatingOverlayService extends Service {
         if (mActionStrip == null) return;
         mActionStrip.setVisibility(expanded ? View.VISIBLE : View.GONE);
         if (mMoreButton != null) {
-            mMoreButton.animate().rotation(expanded ? 180f : 0f).setDuration(200).start();
+            // Under touch exploration the chevron jumps to its final angle: the
+            // rotation is decoration, and nothing may move under the reader's
+            // finger.
+            if (isTouchExplorationEnabled()) {
+                mMoreButton.setRotation(expanded ? 180f : 0f);
+            } else {
+                mMoreButton.animate().rotation(expanded ? 180f : 0f).setDuration(200).start();
+            }
         }
     }
 
@@ -833,11 +853,80 @@ public class FloatingOverlayService extends Service {
                 mParams.x = mBubbleX;
                 mParams.y = mBubbleY;
             }
+            // Blur and surface translucency belong to the expanded card only;
+            // the pill is a tonal primary surface and stays opaque.
+            applyWindowBlur(expanded);
             mWindowManager.updateViewLayout(mOverlayView, mParams);
         } catch (Throwable t) {
             // Never crash on a cosmetic resize failure; the panel still shows
             // with its previous size.
             Log.w(TAG, "resizeWindow failed", t);
+        }
+    }
+
+    /**
+     * Background treatment for the expanded card: cross-window blur where the
+     * platform supports it and the user has not turned it off, a translucent
+     * scrim everywhere else. The pill never blurs — a blurred 48 dp primary
+     * surface buys nothing for the GPU cost.
+     *
+     * <p>Guarded by {@link WindowManager#isCrossWindowBlurEnabled()} because
+     * "supported" is not "on": blur can be disabled system-wide (accessibility
+     * settings, battery saver, developer options), and requesting it in that
+     * state leaves us with a translucent card over unblurred content.
+     */
+    private void applyWindowBlur(boolean expanded) {
+        if (mParams == null) return;
+        boolean blur = expanded && isCrossWindowBlurAvailable();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (blur) {
+                float density = getResources().getDisplayMetrics().density;
+                mParams.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+                mParams.setBlurBehindRadius((int) (BLUR_BEHIND_RADIUS_DP * density));
+                // Only the transcript changes, and that redraws the window, so
+                // there is no reason to keep re-blurring what is behind it.
+                mParams.setBlurAutoUpdate(false);
+            } else {
+                mParams.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+            }
+        }
+        applyCardSurfaceAlpha(expanded ? (blur ? CARD_ALPHA_WITH_BLUR : CARD_ALPHA_SCRIM) : 255);
+    }
+
+    private boolean isCrossWindowBlurAvailable() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mWindowManager == null) return false;
+        try {
+            return mWindowManager.isCrossWindowBlurEnabled();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Sets the card surface opacity without swapping drawables: the theme's
+     * surface role supplies the colour, and the drawable's own fill alpha gives
+     * the translucency. 255 is the opaque Phase A look (and what the hidden
+     * card keeps while collapsed).
+     */
+    private void applyCardSurfaceAlpha(int alpha) {
+        if (mPanelRoot == null) return;
+        Drawable background = mPanelRoot.getBackground();
+        if (background == null) return;
+        background.mutate().setAlpha(alpha);
+    }
+
+    /**
+     * True while a screen reader is exploring by touch. Under that mode every
+     * transform the brief lists (scale pulse, chevron rotation, fade) is
+     * replaced by its resting state, so nothing moves under the reader's finger
+     * and no information is carried only by an animation.
+     */
+    private boolean isTouchExplorationEnabled() {
+        try {
+            AccessibilityManager am = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+            return am != null && am.isTouchExplorationEnabled();
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -1080,6 +1169,10 @@ public class FloatingOverlayService extends Service {
      */
     private void startPulseAnimation() {
         stopPulseAnimation();
+        // Skipped under touch exploration: a breathing control under the
+        // reader's finger reads as jitter, and the waveform already carries the
+        // level.
+        if (isTouchExplorationEnabled()) return;
         mPulseAnimator = ValueAnimator.ofFloat(1f, 1.08f);
         mPulseAnimator.setDuration(600);
         mPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -1277,6 +1370,12 @@ public class FloatingOverlayService extends Service {
         // as the way out. Holding the body height keeps the card from jumping.
         mStatusText.setText(getString(R.string.floating_status_ready));
         showBodyText(text, false);
+        // Announce the transcript once. The body is deliberately not a live
+        // region (partials arrive ~20×/s), so without this a screen reader would
+        // only hear "Ready" and never the text it is offering to insert.
+        if (mPartialText != null) {
+            mPartialText.announceForAccessibility(text);
+        }
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
     }
@@ -1305,6 +1404,12 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed || mOverlayView == null) return;
         // A new session started while the confirmation was on screen: keep it.
         if (mIsRecording) return;
+        // No fade under touch exploration: collapse straight from the
+        // confirmation so nothing animates under the reader.
+        if (isTouchExplorationEnabled()) {
+            collapsePanel();
+            return;
+        }
         mOverlayView.animate()
                 .alpha(0f)
                 .setDuration(INSERT_CONFIRM_FADE_MS)
@@ -1553,6 +1658,9 @@ public class FloatingOverlayService extends Service {
 
         setupGestureAndListeners();
         applyOverlayIconTints();
+        // reapplyTheme() re-adds the window, so the blur flags and the card's
+        // translucency have to be restored on the fresh params/view here.
+        applyWindowBlur(isPanelVisible);
 
         try {
             mWindowManager.addView(mOverlayView, mParams);

@@ -270,13 +270,15 @@
         </FrameLayout>
 
         <!-- Insert result button: full-width action when the transcript is ready
-             and accessibility auto-paste is unavailable -->
+             and accessibility auto-paste is unavailable. minHeight pins the M3
+             button (40 dp by spec) to the project's 48 dp touch-target rule. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/floating_insert_button"
             style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:minHeight="48dp"
             android:text="@string/floating_action_insert"
             android:visibility="gone" />
     </LinearLayout>

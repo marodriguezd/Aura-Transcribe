@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Expanded dictation card surface: M3 surface container with a hairline
-     outline and a 28 dp radius. Opaque for now: translucency and cross-window
-     blur are Phase D of the 1.0.5 brief, so this stays a plain themed surface
-     that renders identically on every API level. -->
+     outline and a 28 dp radius. The fill stays a theme role; the service sets
+     this drawable's alpha (Drawable#setAlpha) to make the card translucent when
+     cross-window blur is live and to use the ~88 % scrim when it is not, so
+     there is a single surface definition for every API level. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?attr/colorSurfaceContainerHigh" />
