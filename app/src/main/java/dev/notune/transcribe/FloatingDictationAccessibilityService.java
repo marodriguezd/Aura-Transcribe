@@ -6,6 +6,7 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -75,6 +76,22 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     });
     private CorrectionLearner.ObservationWindow mEditObservation = null;
     private final Runnable mEditDebounceRunnable = this::flushEditObservation;
+
+    /**
+     * How long to wait before reading the real input focus after a focus
+     * event that was not a text field, so the field the keyboard is attached
+     * to has settled.
+     */
+    private static final long FOCUS_VERIFY_DELAY_MS = 150L;
+
+    /**
+     * Window of the focus event that was not a text field, or -1 when the
+     * event carried no window. The verification pass only accepts a field in
+     * that same window, so a field behind a dialog cannot keep the bubble
+     * on screen.
+     */
+    private volatile int mPendingFocusWindowId = -1;
+    private final Runnable mFocusVerifyRunnable = this::verifyInputFocus;
 
     public interface FocusChangeListener {
         void onFocusChanged(boolean isEditableFocused);
@@ -148,6 +165,76 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (className == null) return false;
         String name = className.toString();
         return name.startsWith(getPackageName() + ".") && name.endsWith("Activity");
+    }
+
+    /**
+     * Schedules a short verification pass after a focus event that was not a
+     * text field, replacing any pass already queued.
+     */
+    private void scheduleInputFocusVerification(int windowId) {
+        mPendingFocusWindowId = windowId;
+        mMainHandler.removeCallbacks(mFocusVerifyRunnable);
+        mMainHandler.postDelayed(mFocusVerifyRunnable, FOCUS_VERIFY_DELAY_MS);
+    }
+
+    /** Drops a queued verification pass, e.g. when the field itself reported focus. */
+    private void cancelInputFocusVerification() {
+        mMainHandler.removeCallbacks(mFocusVerifyRunnable);
+        mPendingFocusWindowId = -1;
+    }
+
+    /**
+     * Reads the node that actually holds input focus and reports it to the
+     * overlay when it is a usable text field. Only runs after a focus event
+     * that was not a field, so the common path costs no extra binder calls.
+     */
+    private void verifyInputFocus() {
+        final int expectedWindowId = mPendingFocusWindowId;
+        mPendingFocusWindowId = -1;
+        AccessibilityNodeInfo rootNode = null;
+        AccessibilityNodeInfo focusedNode = null;
+        try {
+            rootNode = getRootInActiveWindow();
+            if (rootNode == null) return;
+            focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (focusedNode == null) return;
+            CharSequence pkgSeq = focusedNode.getPackageName();
+            boolean ownPackage = pkgSeq != null && getPackageName().contentEquals(pkgSeq);
+            int windowId = -1;
+            int widthPx = 0;
+            int heightPx = 0;
+            try {
+                windowId = focusedNode.getWindowId();
+            } catch (RuntimeException ignored) {
+            }
+            try {
+                Rect bounds = new Rect();
+                focusedNode.getBoundsInScreen(bounds);
+                widthPx = bounds.width();
+                heightPx = bounds.height();
+            } catch (RuntimeException ignored) {
+            }
+            boolean sameWindow = expectedWindowId < 0 || windowId == expectedWindowId;
+            if (!sameWindow || !InputFieldHeuristic.isUsableTextField(
+                    ownPackage,
+                    focusedNode.isEditable(),
+                    focusedNode.isEnabled(),
+                    widthPx,
+                    heightPx)) {
+                return;
+            }
+            Log.i(TAG, "input focus verified on a text field");
+            // setLastFocusedNode keeps the node for a later insert and tells
+            // the overlay a field is focused; the node is no longer ours to
+            // release once it is remembered.
+            setLastFocusedNode(focusedNode);
+            focusedNode = null;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not verify the input focus", e);
+        } finally {
+            release(focusedNode);
+            release(rootNode);
+        }
     }
 
     private static void notifyFocusListener(boolean isEditableFocused) {
@@ -225,21 +312,41 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
             if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
                 AccessibilityNodeInfo source = event.getSource();
-                if (source == null) return;
+                if (source == null) {
+                    // Some fields report focus without an event source. Ask
+                    // the active window afterwards which node holds focus
+                    // instead of guessing from an event with no node.
+                    scheduleInputFocusVerification(-1);
+                    return;
+                }
                 CharSequence sourcePkg = source.getPackageName();
                 if (sourcePkg != null && getPackageName().contentEquals(sourcePkg)) {
                     release(source);
                     return;
                 }
                 if (source.isEditable() && source.isEnabled()) {
+                    cancelInputFocusVerification();
                     setLastFocusedNode(source);
                 } else {
-                    // A button, a list row or a menu took focus: the field
-                    // lost the cursor. The remembered node stays (a later
-                    // insert may still target it), but the overlay is told so
-                    // a bubble scoped to text fields can step aside.
+                    // A button, a list row or a menu took focus: as far as
+                    // this event says, the field lost the cursor. The
+                    // remembered node stays (a later insert may still target
+                    // it), but the overlay is told so a bubble scoped to text
+                    // fields can step aside.
+                    int sourceWindowId = -1;
+                    try {
+                        sourceWindowId = source.getWindowId();
+                        Log.i(TAG, "focus left the field: " + source.getClassName());
+                    } catch (RuntimeException ignored) {
+                    }
                     release(source);
                     notifyFocusListener(false);
+                    // Custom toolbars (Chrome's URL bar, for one) report the
+                    // toolbar as accessible focus and never send a second
+                    // event for the field itself, even though the field
+                    // still holds input focus. Verify what the window's real
+                    // input focus is before leaving the bubble hidden.
+                    scheduleInputFocusVerification(sourceWindowId);
                 }
             }
         } catch (RuntimeException t) {
