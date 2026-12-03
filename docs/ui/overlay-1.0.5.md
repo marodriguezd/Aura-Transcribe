@@ -1,0 +1,217 @@
+# Floating overlay redesign — 1.0.5 brief
+
+> Status: **planning only**. Nothing in this document is implemented yet; 1.0.5
+> does not exist in `app/build.gradle.kts` (still `1.0.4` / `versionCode 55`).
+> Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
+
+## 1. Goal
+
+Make the floating dictation overlay feel like a purpose-built dictation surface
+instead of the voice keyboard rendered into a `SYSTEM_ALERT_WINDOW`. The reference
+experience (Wispr Flow on Android) is one compact floating surface where the
+transcript is the UI: text streams in while speaking, the chrome is barely there,
+and the result lands in the focused field without a button press.
+
+Hard requirement: stay inside the existing architecture. Same
+`FloatingOverlayService` (`TYPE_APPLICATION_OVERLAY`, **no** `android:process`),
+same Rust JNI callbacks, same `FloatingDictationAccessibilityService.pasteText`
+fallback path, same `MarkerFileHelper`-style position persistence.
+
+## 2. Current surface (as-is)
+
+`app/src/main/res/layout/overlay_floating_dictation.xml` (204 lines):
+
+- **Collapsed:** fixed 64 dp bubble — `floating_bubble_root` with
+  `MicLevelView` glow (`floating_bubble_mic_level`), a 52 dp circle
+  (`floating_bubble_circle`) and a 26 dp mic/headset icon
+  (`floating_bubble_icon`).
+- **Expanded:** `floating_panel_root`, a `match_parent` card
+  (`bg_voice_panel`, elevation level 4, 12 dp padding) with:
+  - a header row carrying `floating_status_text`, the `floating_progress`
+    spinner, the `floating_pp_toggle` AI Fix switch, `floating_cancel_button`
+    and `floating_close_button`;
+  - `floating_partial_scroll`, a **fixed 56 dp** two-line partial window with
+    `floating_partial_text`;
+  - `floating_record_container`, a **132 dp** area with an 84 dp circle and a
+    44 dp mic icon;
+  - `floating_insert_button`, a full-width action shown when accessibility
+    auto-paste is unavailable.
+
+`FloatingOverlayService.java` (1890 lines) drives it:
+
+| Concern | Where |
+|---|---|
+| Collapse/expand | `togglePanel()` (~704), `expandPanel()` (~712), `collapsePanel()` (~725) |
+| Window geometry | `resizeWindow(boolean)` (~731): near-full-screen width, 16 dp margins, centers on the bubble, clamps to `mLastImeHeight` |
+| Height measurement | `measurePanelHeight(int panelWidth)` (~807) |
+| IME tracking | `mLastImeHeight` (147), `handleImeVisibility(int)` (~1469) |
+| Live partials | `onPartialText(String, int)` (~1797): 56 dp box, `fullScroll(FOCUS_DOWN)` |
+| Result | `deliverFinalText(String)` (~1048): auto-paste, else Insert; `collapsePanel()` |
+| Theme | `reapplyTheme()` (~1160) via `ThemePrefs.wrapForNight` |
+
+So the expanded state is the IME panel: five permanent header controls, a
+separate two-line transcript box, and a 132 dp record target. It reads as a
+miniature app window, not a dictation bar.
+
+## 3. Target experience
+
+One surface, two shapes, four states.
+
+| State | Surface | Content |
+|---|---|---|
+| **Idle** | Pastille, ~48 dp tall, bounded width | waveform bars + short status word |
+| **Listening** | Grows to the text | live partial transcript, waveform animated by mic level |
+| **Processing** | Same card | transcript frozen, thin indeterminate line under it |
+| **Ready** | Same card | final text; auto-paste → `✓ Inserted`, otherwise Insert action |
+
+States map to existing callbacks (`onStatusUpdate`, `onPartialText`,
+`onTextTranscribed`, `onAutoStop`) — no new JNI surface, so
+`scripts/check_jni_parity.py` stays at its current count.
+
+### References to the current surface
+
+Keep: the bubble drag + edge snap, the dismiss target (`showDismissTarget`,
+`hideDismissTarget`), the long-press-to-stop affordance, `MicLevelView`'s
+level-driven glow, and the inactivity timers.
+
+Remove from the default view: the always-visible header row with status text,
+spinner, AI Fix switch, Cancel and close.
+
+## 4. Visual spec (target)
+
+| Token | Value |
+|---|---|
+| Collapsed height | 48 dp (touch target is the whole pill, so ≥ 48 dp holds) |
+| Collapsed width | wrap, ~120–168 dp |
+| Expanded width | `min(screenWidth − 32 dp, 420 dp)` |
+| Corner radius | 24 dp collapsed, 28 dp expanded |
+| Card padding | 14 dp horizontal, 12 dp vertical |
+| Transcript type | `?attr/textAppearanceBodyLarge`, ~17 sp, 24 sp line height |
+| Transcript lines | 1 → 6, then internal scroll; bottom-pinned |
+| Waveform | 5 bars, 3 dp wide, up to 22 dp tall, 3 dp gaps |
+| Status dot | 8 dp, adjacent to the waveform |
+| Elevation | M3 level 3 while collapsed, level 4 while expanded |
+| Surface | `?attr/colorSurface` at ~92 % alpha; documented scrim fallback |
+
+Colors are theme attributes only (`?attr/colorPrimary` listening,
+`?attr/colorOnSurfaceVariant` idle/processing, `?attr/colorError` error). No hex
+literals outside the documented scrim fallback. Status is never color-only: a
+status dot plus a word always accompanies it.
+
+## 5. Motion
+
+- Expand: 220 ms, M3 *emphasized-decelerate*, scale 0.92 → 1 with alpha.
+- Collapse (to bubble): 160 ms, *emphasized-accelerate*.
+- New transcript line: alpha 0 → 1 plus 4 dp translate, 140 ms.
+- Inserted confirmation: hold 700 ms, fade out 180 ms, then collapse.
+- Waveform: unchanged — `MicLevelView` already reuses one `ValueAnimator` at
+  60 ms. **Do not** create one animator per update; partials arrive at ~20 Hz.
+
+All animation must coalesce: one frame per UI batch, never one animator per
+`onPartialText` callback. Skip transforms entirely when
+`AccessibilityManager.isTouchExplorationEnabled()` is true.
+
+## 6. Text behavior
+
+- Partial text renders in the **card body**, not in a separate 56 dp box; the
+  existing `floating_partial_scroll` is retired or repurposed.
+- The card grows line by line as words arrive; past 6 lines the content scrolls
+  internally and stays pinned to the newest text.
+- Partial → final swap must not jump the layout: reserve the same height when the
+  final length is close, reflow once otherwise.
+- The text stays selectable in the Ready state (long-press to copy) as a fallback
+  when neither accessibility nor the Insert button can deliver it.
+
+## 7. Result handoff
+
+1. Auto-paste via `FloatingDictationAccessibilityService.pasteText` succeeds →
+   show `✓ Inserted` for 700 ms, fade, collapse to the bubble's saved position.
+2. Paste unavailable or fails → keep the transcript visible with
+   `floating_action_insert`; long-press copies.
+3. Empty transcript → return to Idle without a modal or a toast.
+4. Post-processing path (`PostProcessor` with `local_llm` or cloud) keeps the
+   current ordering: `Processing…` state, raw-text fallback on error/cancel, never
+   a dead end.
+
+## 8. Accessibility
+
+- `floating_partial_text` keeps `accessibilityLiveRegion="polite"`; the final
+  result is announced once, not per partial.
+- Every interactive target ≥ 48 dp × 48 dp, including the chevron/close affordance.
+- Status changes carry text or content descriptions, never color alone.
+- Motion is skipped under touch exploration; no information is carried only by an
+  animation.
+- New strings land in all 8 `values*/strings.xml` locales (base + ES, DE, FR, IT,
+  PT, RU, ZH); `scripts/check_translations.py` must stay green.
+
+## 9. Constraints and invariants
+
+- Single process: no `android:process`, no second overlay window, no new service.
+- `ThemePrefs.wrapForNight` + `DynamicColors.wrapContextIfAvailable` before any
+  inflated overlay view; `reapplyTheme()` keeps saving/restoring state.
+- No new permissions and no new dependencies; background blur only via
+  `WindowManager.LayoutParams.setBlurBehindRadius` guarded by
+  `isCrossWindowBlurEnabled()` (API 31+), with the scrim fallback.
+- Position persistence stays out of `SharedPreferences` (marker file, as today).
+- Overlay callbacks stay O(1) and non-blocking; no credential or disk I/O on the
+  UI thread.
+- `R8` full mode: keep `FloatingOverlayService` and any new view class reachable
+  (manifest declaration or existing keep rules).
+
+## 10. Phases and file map
+
+- **Phase A — surface.** New `res/drawable/bg_dictation_pill.xml` and
+  `bg_dictation_card.xml`, reworked `overlay_floating_dictation.xml`, geometry in
+  `FloatingOverlayService` (`expandPanel`, `collapsePanel`, `resizeWindow`,
+  `measurePanelHeight`, `reapplyTheme`), blur/scrim switch. Optional new
+  `WaveformView` (or a compact mode on `MicLevelView`).
+- **Phase B — live text.** Body-rendered partials (`onPartialText`,
+  `clearPartialText`), content-driven height, bottom pinning, partial → final
+  swap (`deliverFinalText`).
+- **Phase C — handoff.** `✓ Inserted` state, Insert/copy fallbacks, error and
+  empty states, inactivity timers preserved.
+- **Phase D — parity and polish.** Shared drawables/strings with `ime_layout.xml`
+  (no IME rewrite), dark/night, TalkBack pass, device smoke test.
+
+Version bookkeeping when 1.0.5 starts: `app/build.gradle.kts` →
+`versionCode 56`, `versionName = "1.0.5"`; `CHANGELOG.md` `## [1.0.5]` section;
+`AGENTS.md` version line and declaration/export count; `RELEASE_NOTES.md` under
+its 125–250 word rule.
+
+## 11. Verification
+
+This host is aarch64 Termux, so no Gradle or Cargo locally (`AGENTS.md` §3).
+The loop is:
+
+1. Lightweight gates: `scripts/check_translations.py`,
+   `scripts/check_license_docs.py`, `scripts/check_release_workflow.py`,
+   `scripts/check_repo_hygiene.py`, `scripts/check_jni_parity.py`.
+2. Push to `feat/**`; `.github/workflows/debug_telegram.yml` runs the gates and
+   `assembleDebug`, then delivers the debug APK to Telegram. Debug builds ship
+   **without** the GGUF, so local LLM post-processing needs a manually imported
+   model in `filesDir()/llm_models/`.
+3. Device checklist: collapsed position and edge snap, expand/collapse, live
+   partials, auto-paste into Chrome/WhatsApp/Telegram, Insert when accessibility
+   is off, keyboard open (IME insets), dark/light, TalkBack, Voice Edit mode,
+   long-press stop.
+4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
+   (debug build), plus a visual check that the card growth does not jump the
+   window each frame.
+
+## 12. Open decisions
+
+1. **Collapsed shape:** horizontal waveform pill (Flow-like) or keep the 64 dp
+   circle with the existing glow. The pill needs a new drawable and a width-aware
+   drag clamp; the circle reuses everything.
+2. **Blur:** real cross-window blur on API 31+ with a scrim fallback, or a scrim
+   only everywhere. Blur is cheaper to keep consistent, but needs device proof on
+   this overlay window type.
+3. **Hidden chrome:** actions behind a chevron in the top row (discoverable) or
+   behind long-press on the body (cleaner, less discoverable).
+
+## 13. Out of scope
+
+- Rewriting `ime_layout.xml` / `RustInputMethodService` beyond shared drawables
+  and strings.
+- Cloud post-processing changes, new models, new permissions, or new dependencies.
+- Any change to the JNI surface, the ASR pipeline, or `crates/aura-llm`.
