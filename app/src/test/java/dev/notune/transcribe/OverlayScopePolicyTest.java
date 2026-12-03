@@ -58,11 +58,16 @@ public class OverlayScopePolicyTest {
     }
 
     @Test
-    public void testShowsUntilTheFirstFocusEvent() {
-        // A user who just turned the bubble on must see it, not a switch
-        // that appears to do nothing.
-        assertTrue(OverlayScopePolicy.shouldShow(
+    public void testStaysHiddenUntilAFieldIsSeen() {
+        // The pill is a control for the field the user is typing into: until
+        // one is seen holding focus, it stays out of the way, even when the
+        // user has just turned the scope on.
+        assertFalse(OverlayScopePolicy.shouldShow(
                 SCOPE, A11Y, UNKNOWN, IDLE, UNFOCUSED));
+        // A field that is focused but was never reported is not trusted
+        // either: the state has to be observed, not assumed.
+        assertFalse(OverlayScopePolicy.shouldShow(
+                SCOPE, A11Y, UNKNOWN, IDLE, FOCUSED));
     }
 
     @Test
