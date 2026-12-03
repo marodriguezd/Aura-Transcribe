@@ -119,6 +119,34 @@ class ReporterTest(unittest.TestCase):
         self.assertIn("cannot find symbol", output)
         self.assertIn("cannot find symbol", summary)
 
+    def test_reports_the_what_went_wrong_block_not_the_task_summary(self):
+        log = self.dir / "gradle_test.log"
+        log.write_text(
+            "\n".join([
+                "* Try:",
+                "Execute with --stacktrace",
+                "",
+                "FAILURE: Build failed with an exception.",
+                "",
+                "* What went wrong:",
+                "Execution failed for task ':app:testDebugUnitTest'.",
+                "> There were failing tests.",
+                "",
+                "12 actionable tasks: 12 executed",
+            ])
+            + "\n",
+            encoding="utf-8",
+        )
+        code, output, summary = self.run_reporter([], log_path=log)
+
+        self.assertEqual(0, code)
+        self.assertIn("::error title=UnitTestCompilation::", output)
+        self.assertIn("There were failing tests", summary)
+        self.assertIn("testDebugUnitTest", summary)
+        # The task-count footer is not a diagnosis: it must not become the
+        # annotation that CI readers see.
+        self.assertNotIn("::error title=UnitTestCompilation::12 actionable tasks", output)
+
     def test_never_fails_when_there_is_nothing_to_report(self):
         code, output, summary = self.run_reporter([])
         self.assertEqual(0, code)
