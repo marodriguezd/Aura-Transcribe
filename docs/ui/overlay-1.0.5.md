@@ -1,8 +1,9 @@
 # Floating overlay redesign — 1.0.5 brief
 
-> Status: **Phases A and B are implemented** on `feat/flow-ui-v1.0.5`; nothing is
-> released yet and 1.0.5 still does not exist in `app/build.gradle.kts` (`1.0.4` /
-> `versionCode 55`). Baseline: `feat/local-llm-v1.0.4-draft` at `f113620`.
+> Status: **Phases A, B and C are implemented** on `feat/flow-ui-v1.0.5`; nothing
+> is released yet and 1.0.5 still does not exist in `app/build.gradle.kts`
+> (`1.0.4` / `versionCode 55`). Baseline: `feat/local-llm-v1.0.4-draft` at
+> `f113620`.
 
 ## 1. Goal
 
@@ -124,8 +125,14 @@ All animation must coalesce: one frame per UI batch, never one animator per
   internally and stays pinned to the newest text.
 - Partial → final swap must not jump the layout: reserve the same height when the
   final length is close, reflow once otherwise.
-- The text stays selectable in the Ready state (long-press to copy) as a fallback
-  when neither accessibility nor the Insert button can deliver it.
+- Long-press on the body copies the finished transcript, as a fallback when
+  neither accessibility nor the Insert button can deliver it. Text selection
+  handles are not an option here: the overlay window is `FLAG_NOT_FOCUSABLE`, so
+  it never takes input focus and the handles could not be dragged.
+- The body region holds one of two contents, never both: the transcript once
+  words arrive, the compact record row before that. The 132 dp record block is
+  gone, so the card no longer grows once for text and again for the mic, and its
+  height no longer changes when the keyboard appears.
 
 ## 7. Result handoff
 
@@ -138,13 +145,22 @@ All animation must coalesce: one frame per UI batch, never one animator per
    current ordering: `Processing…` state, raw-text fallback on error/cancel, never
    a dead end.
 
+**Landed (Phase C):** `floating_status_inserted` (`✓ Inserted`, all 8 locales) is
+shown for `INSERT_CONFIRM_HOLD_MS` (700 ms) with the body emptied to the header,
+then the card fades over `INSERT_CONFIRM_FADE_MS` (180 ms) and collapses to the
+saved pill position. A new session or an expand during that window cancels the
+collapse. The Insert action reuses the same confirmation; if insertion is refused
+it writes the transcript to the clipboard first, and only if that also fails does
+it keep the Insert action on screen. Long-press on the body copies (reusing
+`a11y_copied_to_clipboard`), and an empty result falls back to the record row.
+
 ## 8. Accessibility
 
 - `floating_status_text` is the polite live region, so each state change
-  (Listening, Transcribing, Ready) is announced once. The body text is
-  deliberately **not** a live region: partials arrive ~20×/s and a polite region
-  would announce every one. Announcing the final result once (and the `✓ Inserted`
-  confirmation) is part of the Phase D TalkBack pass.
+  (Listening, Transcribing, Ready) is announced once, and so is the
+  `✓ Inserted` confirmation. The body text is deliberately **not** a live region:
+  partials arrive ~20×/s and a polite region would announce every one. Announcing
+  the final result once is part of the Phase D TalkBack pass.
 - Every interactive target ≥ 48 dp × 48 dp, including the chevron/close affordance.
 - Status changes carry text or content descriptions, never color alone.
 - Motion is skipped under touch exploration; no information is carried only by an
@@ -189,12 +205,13 @@ All animation must coalesce: one frame per UI batch, never one animator per
   same body instead of emptying it, and the body is cleared on collapse and at
   the start of a session.
 - **Phase C — handoff.** `✓ Inserted` state, Insert/copy fallbacks, error and
-  empty states, inactivity timers preserved.
+  empty states, inactivity timers preserved, and the 132 dp record area folded
+  into the card body (it is the body region until the first word arrives).
 - **Phase D — parity and polish.** Cross-window blur behind the scrim gate
   (§12.2), shared drawables/strings with `ime_layout.xml` (no IME rewrite),
   dark/night, TalkBack pass, device smoke test.
 
-**Landed with Phase B:** the resting state is the compact pill (§12.4), not the
+**Landed with Phase B:** the resting state is the compact pill (§12.5), not the
 14 dp edge handle. `INACTIVITY_REST_DELAY_MS` (2.5 s) now shrinks the pill in
 place at the nearest edge (`RESTING_PILL_WIDTH_DP` = 56, icon only, full alpha)
 and the timer is restarted from every idle path — the end of the edge snap, a
@@ -225,10 +242,12 @@ The loop is:
    model in `filesDir()/llm_models/`.
 3. Device checklist: collapsed position and edge snap, the shrink to the resting
    pill 2.5 s after a drag, a collapse or a finished session (and the full pill
-   coming back when it is tapped or dragged), expand/collapse, live partials
-   growing 1→6 lines and then scrolling, auto-paste into Chrome/WhatsApp/Telegram,
-   Insert when accessibility is off, keyboard open (IME insets), dark/light,
-   TalkBack, Voice Edit mode, long-press stop.
+   coming back when it is tapped or dragged), expand/collapse, the record row as
+   the body before the first word (and after a cancel or an empty result), live
+   partials growing 1→6 lines and then scrolling, the card keeping one height
+   with the keyboard open and closed, `✓ Inserted` before the collapse,
+   auto-paste into Chrome/WhatsApp/Telegram, Insert and long-press copy when
+   accessibility is off, dark/light, TalkBack, Voice Edit mode, long-press stop.
 4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.
@@ -257,7 +276,15 @@ The loop is:
    that stays both clean and reachable. It expands a compact strip holding AI Fix,
    Cancel and the close action, rotating 0° → 180° over 200 ms. Long-press inside
    the card body stays copy-to-clipboard in the Ready state. Phase A.
-4. **Resting state: a compact pill, not an edge handle.** The 14 dp handle left
+4. **Record area: folded into the card body, not a block under it.** The 132 dp
+   area with the 84 dp circle was a second growth source: the card grew for the
+   transcript and again for the mic, and the IME branch hid the block and
+   re-anchored the window, so the card changed height with the keyboard too.
+   The body is now one region with two contents — transcript or a 48 dp record
+   row (mic button + hint) — and only one is visible at a time. The whole row is
+   the tap target, the pulse stays on the record circle, and the header waveform
+   carries the mic level that the 132 dp `MicLevelView` used to show. Phase C.
+5. **Resting state: a compact pill, not an edge handle.** The 14 dp handle left
    a 14 dp-wide target against the bezel, dimmed to 80 % alpha, and the full pill
    never came back on its own; resting as the same pill shrunk (56 dp wide, 48 dp
    tall, icon only, full alpha, flush to the edge) keeps a real target and still

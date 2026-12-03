@@ -274,6 +274,7 @@
     <string name="floating_status_listening">正在聆听…</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
+    <string name="floating_status_inserted">✓ 已插入</string>
     <string name="floating_action_cancel">取消</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_ai_fix_toggle">AI 修复</string>

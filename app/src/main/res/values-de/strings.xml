@@ -259,6 +259,7 @@
     <string name="floating_status_listening">Zuhören…</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
+    <string name="floating_status_inserted">✓ Eingefügt</string>
     <string name="floating_action_cancel">Abbrechen</string>
     <string name="floating_action_insert">Einfügen</string>
     <string name="floating_ai_fix_toggle">KI-Korrektur</string>

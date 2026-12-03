@@ -7,6 +7,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -114,8 +116,7 @@ public class FloatingOverlayService extends Service {
     private ScrollView mPartialScroll;
     private TextView mPartialText;
 
-    private View mRecordContainer;
-    private MicLevelView mMicLevelView;
+    private View mRecordRow;
     private ImageView mBubbleIcon;
     private ImageView mMicIcon;
     private Button mInsertButton;
@@ -145,6 +146,10 @@ public class FloatingOverlayService extends Service {
     public static final int RESTING_PILL_WIDTH_DP = 56;
     /** Live transcript lines in the card body before it starts scrolling. */
     private static final int MAX_BODY_LINES = 6;
+    /** How long the "Inserted" confirmation holds before the card fades out. */
+    private static final long INSERT_CONFIRM_HOLD_MS = 700L;
+    /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
+    private static final long INSERT_CONFIRM_FADE_MS = 180L;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
     private ValueAnimator mYAnimator;
@@ -159,6 +164,8 @@ public class FloatingOverlayService extends Service {
     }
 
     private final Runnable mInactivityRunnable = this::enterRestingState;
+    /** Collapses the card once the "Inserted" confirmation has been shown. */
+    private final Runnable mInsertedConfirmRunnable = this::fadeOutInsertedConfirmation;
     private int mLastScreenWidth = 0;
 
     private Handler mMainHandler;
@@ -359,8 +366,7 @@ public class FloatingOverlayService extends Service {
         mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
         mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
 
-        mRecordContainer = mOverlayView.findViewById(R.id.floating_record_container);
-        mMicLevelView = mOverlayView.findViewById(R.id.floating_mic_level);
+        mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
@@ -586,7 +592,7 @@ public class FloatingOverlayService extends Service {
 
         mCancelButton.setOnClickListener(v -> cancelCurrentTranscription());
 
-        mRecordContainer.setOnClickListener(v -> {
+        mRecordRow.setOnClickListener(v -> {
             if (mIsRecording) {
                 stopRecordingSession();
             } else {
@@ -594,20 +600,26 @@ public class FloatingOverlayService extends Service {
             }
         });
 
+        // While words are on screen the record row is gone, so the transcript
+        // itself is the stop target. Without this a running session that has
+        // produced text would have no visible way to stop.
         mPanelRoot.setOnClickListener(v -> {
-            if (mIsRecording && mRecordContainer != null && mRecordContainer.getVisibility() == View.GONE) {
+            if (mIsRecording && mRecordRow != null && mRecordRow.getVisibility() == View.GONE) {
                 stopRecordingSession();
             }
         });
 
-        mInsertButton.setOnClickListener(v -> {
-            if (mTranscribedResult != null && !mTranscribedResult.trim().isEmpty()) {
-                FloatingDictationAccessibilityService.pasteText(this, mTranscribedResult);
-                mTranscribedResult = null;
-                mInsertButton.setVisibility(View.GONE);
-                collapsePanel();
-            }
-        });
+        // Long-press copies the finished transcript: the fallback when neither
+        // accessibility insertion nor the Insert button can deliver it.
+        if (mPartialText != null) {
+            mPartialText.setOnLongClickListener(v -> {
+                String text = mTranscribedResult;
+                if (text == null || text.trim().isEmpty()) return false;
+                return copyTranscriptToClipboard(text);
+            });
+        }
+
+        mInsertButton.setOnClickListener(v -> insertPendingResult());
     }
 
     private void setupDismissTargetView() {
@@ -732,6 +744,7 @@ public class FloatingOverlayService extends Service {
 
     private void expandPanel() {
         cancelInactivityTimer();
+        cancelInsertedConfirmation();
         leaveRestingState(false);
         // Open with the minimal card: the action strip only shows on demand.
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
@@ -987,6 +1000,7 @@ public class FloatingOverlayService extends Service {
 
     private void startRecordingSession() {
         cancelInactivityTimer();
+        cancelInsertedConfirmation();
         SettingsManager sm = new SettingsManager(this);
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
             // Explicit "Bluetooth only" mode but no Bluetooth microphone could
@@ -1123,16 +1137,30 @@ public class FloatingOverlayService extends Service {
 
     private void clearPartialText() {
         if (mPartialText != null) mPartialText.setText("");
-        if (mPartialScroll == null) return;
-        mPartialScroll.setVisibility(View.GONE);
-        // Back to wrap content: the card body has to shrink with the text it
-        // no longer shows, or the capped height would stay behind as empty
-        // space.
-        ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
-        if (lp != null && lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            mPartialScroll.setLayoutParams(lp);
+        if (mPartialScroll != null) {
+            mPartialScroll.setVisibility(View.GONE);
+            // Back to wrap content: the card body has to shrink with the text
+            // it no longer shows, or the capped height would stay behind as
+            // empty space.
+            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
+            if (lp != null && lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                mPartialScroll.setLayoutParams(lp);
+            }
         }
+        // With no transcript in the body, the region falls back to the record
+        // row: the two share one slot, so the card keeps a single height.
+        if (mRecordRow != null) mRecordRow.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Empties the body region without falling back to the record row, used by
+     * the "Inserted" confirmation: the card then shows nothing but its header.
+     */
+    private void hideBodyContent() {
+        if (mPartialText != null) mPartialText.setText("");
+        if (mPartialScroll != null) mPartialScroll.setVisibility(View.GONE);
+        if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
     }
 
     /**
@@ -1150,6 +1178,9 @@ public class FloatingOverlayService extends Service {
         // the body again once it has laid out.
         boolean needsLayout = mPartialScroll.getWidth() <= 0;
         mPartialText.setText(text);
+        // The body region holds one of the two: text replaces the record row
+        // instead of stacking underneath it.
+        if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
         mPartialScroll.setVisibility(View.VISIBLE);
         resizeBodyToText();
         if (needsLayout) {
@@ -1231,21 +1262,106 @@ public class FloatingOverlayService extends Service {
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
-        mStatusText.setText(getString(R.string.floating_status_ready));
-        mCancelButton.setVisibility(View.GONE);
+        if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
         // Attempt direct insertion via AccessibilityService first
         boolean pasted = FloatingDictationAccessibilityService.pasteText(this, text);
-        if (!pasted) {
-            // Keep the final text where the partials were: the card holds its
-            // height instead of emptying the body and popping the Insert button
-            // in, which made the card jump on every result.
-            showBodyText(text, false);
-            mInsertButton.setVisibility(View.VISIBLE);
-            scheduleInactivityTimer();
-        } else {
+        if (pasted) {
+            mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
-            collapsePanel();
+            showInsertedConfirmation();
+            return;
+        }
+        // Insertion is unavailable: keep the finished transcript where the
+        // partials were and leave the Insert action (plus long-press to copy)
+        // as the way out. Holding the body height keeps the card from jumping.
+        mStatusText.setText(getString(R.string.floating_status_ready));
+        showBodyText(text, false);
+        mInsertButton.setVisibility(View.VISIBLE);
+        scheduleInactivityTimer();
+    }
+
+    /**
+     * Hands the finished transcript off with a confirmation instead of dropping
+     * the card: the header says "Inserted" for {@link #INSERT_CONFIRM_HOLD_MS},
+     * then the card fades out and collapses to the saved pill position. The old
+     * path collapsed instantly, so a successful insert looked exactly like the
+     * card simply disappearing.
+     */
+    private void showInsertedConfirmation() {
+        cancelInsertedConfirmation();
+        // The card was closed by hand while the result was in flight: there is
+        // no surface to confirm on, and fading the pill out would read as a
+        // flicker.
+        if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) return;
+        hideBodyContent();
+        mStatusText.setText(getString(R.string.floating_status_inserted));
+        if (mMainHandler != null) {
+            mMainHandler.postDelayed(mInsertedConfirmRunnable, INSERT_CONFIRM_HOLD_MS);
+        }
+    }
+
+    private void fadeOutInsertedConfirmation() {
+        if (mIsDestroyed || mOverlayView == null) return;
+        // A new session started while the confirmation was on screen: keep it.
+        if (mIsRecording) return;
+        mOverlayView.animate()
+                .alpha(0f)
+                .setDuration(INSERT_CONFIRM_FADE_MS)
+                .withEndAction(() -> {
+                    if (mIsDestroyed || mOverlayView == null) return;
+                    collapsePanel();
+                    mOverlayView.animate().alpha(1f).setDuration(120).start();
+                })
+                .start();
+    }
+
+    private void cancelInsertedConfirmation() {
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mInsertedConfirmRunnable);
+        }
+    }
+
+    /**
+     * Delivers the transcript the Insert button is showing. Accessibility
+     * insertion first; if that is refused the text is copied here, so the button
+     * is never a dead end.
+     */
+    private void insertPendingResult() {
+        String text = mTranscribedResult;
+        if (text == null || text.trim().isEmpty()) return;
+        mTranscribedResult = null;
+        if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+        if (FloatingDictationAccessibilityService.pasteText(this, text)) {
+            showInsertedConfirmation();
+            return;
+        }
+        if (!copyTranscriptToClipboard(text)) {
+            // Nothing could deliver it: put the Insert action back so the text
+            // is not stranded on screen with no way out.
+            mTranscribedResult = text;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.VISIBLE);
+            return;
+        }
+        collapsePanel();
+    }
+
+    /**
+     * Copies the transcript for the long-press and Insert fallbacks. Never
+     * throws: a failed clipboard write leaves the text on screen, not a crash.
+     */
+    private boolean copyTranscriptToClipboard(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null) return false;
+            cm.setPrimaryClip(ClipData.newPlainText(
+                    getString(R.string.floating_service_name), text));
+            Toast.makeText(this, R.string.a11y_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not copy the transcript", t);
+            return false;
         }
     }
 
@@ -1337,6 +1453,7 @@ public class FloatingOverlayService extends Service {
         CharSequence hintText = (mHintText != null) ? mHintText.getText() : null;
         CharSequence partialText = (mPartialText != null) ? mPartialText.getText() : null;
         int partialScrollVis = (mPartialScroll != null) ? mPartialScroll.getVisibility() : View.GONE;
+        int recordRowVis = (mRecordRow != null) ? mRecordRow.getVisibility() : View.VISIBLE;
         boolean isRecordCircleVis = (mRecordCircle != null && mRecordCircle.getVisibility() == View.VISIBLE);
         boolean isInsertVis = (mInsertButton != null && mInsertButton.getVisibility() == View.VISIBLE);
         boolean isActionStripVis = (mActionStrip != null
@@ -1380,8 +1497,7 @@ public class FloatingOverlayService extends Service {
         mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
         mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
 
-        mRecordContainer = mOverlayView.findViewById(R.id.floating_record_container);
-        mMicLevelView = mOverlayView.findViewById(R.id.floating_mic_level);
+        mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
@@ -1411,6 +1527,9 @@ public class FloatingOverlayService extends Service {
         }
         if (mPartialScroll != null) {
             mPartialScroll.setVisibility(partialScrollVis);
+        }
+        if (mRecordRow != null) {
+            mRecordRow.setVisibility(recordRowVis);
         }
         if (mRecordCircle != null) {
             mRecordCircle.setVisibility(isRecordCircleVis ? View.VISIBLE : View.GONE);
@@ -1663,11 +1782,11 @@ public class FloatingOverlayService extends Service {
 
         boolean isPanelOpen = (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
         if (isPanelOpen) {
-            int targetVisibility = imeHeight > 0 ? View.GONE : View.VISIBLE;
-            if (mRecordContainer != null && mRecordContainer.getVisibility() != targetVisibility) {
-                mRecordContainer.setVisibility(targetVisibility);
-                resizeWindow(true);
-            }
+            // The card no longer changes height with the keyboard: the record
+            // control lives in the body region, which holds the transcript
+            // while the IME is open. Only nudge the card up if the IME would
+            // cover its bottom edge.
+            keepPanelAboveBottom();
             return;
         }
 
@@ -2023,6 +2142,10 @@ public class FloatingOverlayService extends Service {
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
                 if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
                 if (mStatusText != null) mStatusText.setText(mLastStatus);
+                // The error lives in the header: give the body back to the
+                // record row so a new session is one tap away instead of being
+                // blocked behind stale partial text.
+                clearPartialText();
                 scheduleInactivityTimer();
             }
         });
@@ -2034,7 +2157,6 @@ public class FloatingOverlayService extends Service {
             if (sessionId == mCurrentSessionId && !mIsDestroyed) {
                 if (mBubbleWaveform != null) mBubbleWaveform.setLevel(level);
                 if (mPanelWaveform != null) mPanelWaveform.setLevel(level);
-                if (mMicLevelView != null) mMicLevelView.setLevel(level);
             }
         });
     }
@@ -2089,6 +2211,9 @@ public class FloatingOverlayService extends Service {
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
                 if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
                 if (mStatusText != null) mStatusText.setText(getString(R.string.floating_status_ready));
+                // Nothing to hand off: go back to the record row without a
+                // modal or a toast.
+                clearPartialText();
                 scheduleInactivityTimer();
                 return;
             }
