@@ -158,6 +158,12 @@ public class FloatingOverlayService extends Service {
     // 14 dp edge handle it used to dock into: a sliver is hard to hit, and the
     // redesign exists to stop hiding the control.
     private static final long INACTIVITY_REST_DELAY_MS = 2500L;
+    /**
+     * Duration of a caret anchor slide. Short enough that the pill has caught
+     * up before the user starts a dictation in the new field, long enough that
+     * the eye can follow it across the screen instead of seeing a flicker.
+     */
+    private static final long ANCHOR_MOVE_MS = 200L;
     /** Width of the compact resting pill (48 dp tall, icon only). */
     public static final int RESTING_PILL_WIDTH_DP = 56;
     /** Live transcript lines in the card body before it starts scrolling. */
@@ -182,7 +188,18 @@ public class FloatingOverlayService extends Service {
     private static final int CARD_ALPHA_SCRIM = 224;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
-    private ValueAnimator mYAnimator;
+    /**
+     * The one animator that moves the pill on both axes (caret anchor, IME
+     * avoidance). A single animator owns the position: two of them writing
+     * {@link #mParams} at once would fight over x and y.
+     */
+    private ValueAnimator mMoveAnimator;
+    /** Where a running move is headed, i.e. the pill's real target x. */
+    private int mMoveTargetX;
+    /** Where a running move is headed, i.e. the pill's real target y. */
+    private int mMoveTargetY;
+    /** True while {@link #mMoveTargetX} / {@link #mMoveTargetY} are a target. */
+    private boolean mMoveTargetValid = false;
     private boolean mIsResting = false;
     private boolean mIsRestingLeft = false;
     /**
@@ -604,6 +621,10 @@ public class FloatingOverlayService extends Service {
         }
         handleImeVisibility(0);
         scheduleScopeHide();
+        // With the field scope off the pill stays on screen: it slides back to
+        // the spot the user placed it at instead of hovering where this
+        // field's caret happened to be.
+        returnToSavedSpot();
     }
 
     private int currentImeHeight() {
@@ -782,12 +803,22 @@ public class FloatingOverlayService extends Service {
     }
 
     /**
-     * True while the pill belongs to the focused field: the field scope is on
-     * and a usable field holds input focus. This is the state in which the
-     * pill follows the caret instead of the position it was saved at.
+     * True while a usable field holds input focus: the pill then follows that
+     * field's caret instead of the position it was saved at.
+     *
+     * <p>The field scope and the anchor answer different questions. The scope
+     * decides *whether* the pill is on screen (it fades it out over the home
+     * screen and brings it back on the next field), while the anchor decides
+     * *where* the pill sits. A control that belongs next to the caret while
+     * the scope is on belongs there with the scope off too: that mode only
+     * keeps the pill visible over every app as well, and it must not turn a
+     * dictation control into a widget that has to be hunted for after each
+     * focus change. With the scope off the pill therefore still follows the
+     * caret, and {@link #returnToSavedSpot()} brings it back to the spot the
+     * user chose once no field is focused.
      */
     private boolean isAnchoredToField() {
-        return isFieldScopeEnabled() && mTextFieldFocused;
+        return mTextFieldFocused;
     }
 
     /**
@@ -803,9 +834,11 @@ public class FloatingOverlayService extends Service {
      * because moving the control by hand is an explicit request for that spot.
      *
      * <p>Skipped while the pill is resting (the compact pill is deliberately
-     * small and out of the way), while the card is open (the card has its own
-     * placement) and with the field scope off (the pill is then following
-     * the user across apps, so the saved position is the honest one).
+     * small and out of the way) and while the card is open (the card has its
+     * own placement).
+     *
+     * <p>The move is a slide, not a jump: a teleport between two fields
+     * reads as a flicker, and the eye loses the control it was just using.
      */
     private void anchorToCaret() {
         if (mIsDestroyed || mParams == null || mOverlayView == null
@@ -827,23 +860,37 @@ public class FloatingOverlayService extends Service {
                 pillWidth, pillHeight,
                 getRealScreenWidth(), getRealScreenHeight(),
                 bars[0], bars[1], (int) (OverlayAnchorPolicy.GAP_DP * density));
-        if (offsets[0] == mParams.x && offsets[1] == mParams.y) return;
-        // A snap or an IME animation from the previous field may still be
-        // running: the anchor replaces it instead of stacking on top of it.
-        cancelAnimators();
-        mParams.x = offsets[0];
-        mParams.y = offsets[1];
-        mBubbleX = offsets[0];
-        mBubbleY = offsets[1];
+        if (offsets[0] == currentMoveTargetX() && offsets[1] == currentMoveTargetY()) return;
         // The IME that is about to open must not "restore" the old spot: the
         // pre-IME position belongs to the anchored one, not to where the pill
         // was before the field took focus.
         mPreImeY = -1;
-        try {
-            mWindowManager.updateViewLayout(mOverlayView, mParams);
-        } catch (Throwable t) {
-            Log.w(TAG, "updateViewLayout failed while anchoring to the caret", t);
-        }
+        // A snap or an IME animation from the previous field is cancelled by
+        // the move itself, so the anchor replaces it instead of stacking on
+        // top of it.
+        animateMoveTo(offsets[0], offsets[1], null);
+    }
+
+    /**
+     * Slides the pill back to the spot the user put it at once no field holds
+     * focus.
+     *
+     * <p>With the field scope off the pill is on screen over every app, so
+     * leaving a field cannot leave the control hovering wherever that field's
+     * caret happened to be: the saved spot is the one the user chose, and it
+     * is the one {@link #loadBubblePosition()} restores at start-up. With the
+     * scope on the pill is fading out instead and there is nothing to return
+     * to.
+     */
+    private void returnToSavedSpot() {
+        if (mIsDestroyed || mParams == null || mOverlayView == null
+                || mWindowManager == null) return;
+        if (mTextFieldFocused || isFieldScopeEnabled()) return;
+        if (mSnoozed || mScopeHidden || isSessionActive()) return;
+        int[] spot = savedSpot();
+        if (spot == null) return;
+        if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
+        animateMoveTo(spot[0], spot[1], null);
     }
 
     private void setupGestureAndListeners() {
@@ -1453,10 +1500,21 @@ public class FloatingOverlayService extends Service {
      * after rotation) can never leave the bubble off-screen.
      */
     private void loadBubblePosition() {
+        int[] spot = savedSpot();
+        if (spot == null) return;
+        mBubbleX = spot[0];
+        mBubbleY = spot[1];
+    }
+
+    /**
+     * The saved spot the user put the pill at, clamped to the current screen,
+     * or {@code null} when nothing usable was saved.
+     */
+    private int[] savedSpot() {
         String saved = MarkerFileHelper.readString(this, BUBBLE_POS_MARKER, null);
-        if (saved == null || saved.isEmpty()) return;
+        if (saved == null || saved.isEmpty()) return null;
         int comma = saved.indexOf(',');
-        if (comma <= 0) return;
+        if (comma <= 0) return null;
         try {
             int x = Integer.parseInt(saved.substring(0, comma).trim());
             int y = Integer.parseInt(saved.substring(comma + 1).trim());
@@ -1470,14 +1528,15 @@ public class FloatingOverlayService extends Service {
             // square-bubble clamp (screen - handle) would let a wider pill come
             // back half off-screen after a rotation.
             if (x <= 0 || x >= screenWidth - restingWidth) {
-                mBubbleX = calculateRestingX(x <= 0, screenWidth, restingWidth);
+                x = calculateRestingX(x <= 0, screenWidth, restingWidth);
             } else {
-                mBubbleX = Math.max(0,
+                x = Math.max(0,
                         Math.min(x, Math.max(0, screenWidth - measureBubbleWidth())));
             }
-            mBubbleY = Math.max(0, Math.min(y, maxY));
+            return new int[]{x, Math.max(0, Math.min(y, maxY))};
         } catch (NumberFormatException e) {
             Log.w(TAG, "Invalid saved bubble position", e);
+            return null;
         }
     }
 
@@ -2109,6 +2168,7 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             applyScopeVisibility();
             anchorToCaret();
+            returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_SHOW.equals(intent.getAction())) {
@@ -2119,6 +2179,7 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             setScopeVisible(true, true);
             anchorToCaret();
+            returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_START.equals(intent.getAction())) {
@@ -2128,6 +2189,7 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             applyScopeVisibility();
             anchorToCaret();
+            returnToSavedSpot();
             return START_STICKY;
         }
         checkReapplyTheme();
@@ -2357,8 +2419,10 @@ public class FloatingOverlayService extends Service {
         // Best-effort: persist the last position even if the service dies
         // mid-gesture (covers the long-press stop path too). Only when the
         // overlay was actually set up: a failed startup (permission missing)
-        // must never clobber a saved position with the defaults.
-        if (mOverlayView != null) {
+        // must never clobber a saved position with the defaults. A pill
+        // anchored to a caret sits where that caret is, which is not a spot
+        // the user chose.
+        if (mOverlayView != null && !isAnchoredToField()) {
             saveBubblePosition();
         }
         if (mIsRecording || mResultPending) {
@@ -2573,10 +2637,15 @@ public class FloatingOverlayService extends Service {
         int margin = (int) (16 * density);
 
         if (imeHeight > 0) {
-            int targetY = calculateImeAvoidanceY(mParams.y, bubbleHeight, screenHeight, statusBar, imeHeight, margin);
+            // An anchor slide that is still running already owns the pill's
+            // final spot: the keyboard target starts from that spot, not from
+            // the frame the animation happens to be on, and the pre-IME
+            // position restored later is the anchored one.
+            int baseY = currentMoveTargetY();
+            int targetY = calculateImeAvoidanceY(baseY, bubbleHeight, screenHeight, statusBar, imeHeight, margin);
             if (targetY != mParams.y) {
                 if (mPreImeY < 0) {
-                    mPreImeY = mParams.y;
+                    mPreImeY = baseY;
                 }
                 animateToY(targetY);
             }
@@ -2589,42 +2658,95 @@ public class FloatingOverlayService extends Service {
         }
     }
 
+    /**
+     * Slides the pill out of the keyboard's way, keeping whatever x the pill
+     * is already heading to: an anchor move that is still running has not
+     * finished placing the control next to the caret yet.
+     */
     private void animateToY(int targetY) {
-        if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
-        if (mParams.y == targetY) return;
-        if (mYAnimator != null) {
-            mYAnimator.cancel();
-            mYAnimator = null;
+        animateMoveTo(currentMoveTargetX(), targetY, null);
+    }
+
+    /** The x a running move is headed to, or the pill's x when none runs. */
+    private int currentMoveTargetX() {
+        if (mMoveTargetValid) return mMoveTargetX;
+        return mParams != null ? mParams.x : 0;
+    }
+
+    /** The y a running move is headed to, or the pill's y when none runs. */
+    private int currentMoveTargetY() {
+        if (mMoveTargetValid) return mMoveTargetY;
+        return mParams != null ? mParams.y : 0;
+    }
+
+    /**
+     * Slides the pill from where it is to a new spot, both axes at once.
+     *
+     * <p>The caret anchor and the keyboard avoidance share this one animator
+     * on purpose: the IME usually opens right after a field takes focus, and a
+     * second animator would cancel the anchor halfway, leaving the pill
+     * stranded between the old spot and the caret. The keyboard target is
+     * therefore computed from {@link #currentMoveTargetY()} and this animator
+     * retargets the same slide. A snap or a dock from a previous gesture is
+     * cancelled first, because one animator must own the window position.
+     */
+    private void animateMoveTo(int targetX, int targetY, Runnable onEnd) {
+        if (mIsDestroyed || mParams == null || mWindowManager == null
+                || mOverlayView == null) return;
+        if (targetX == currentMoveTargetX() && targetY == currentMoveTargetY()) {
+            if (onEnd != null) onEnd.run();
+            return;
         }
-        int startY = mParams.y;
-        mYAnimator = ValueAnimator.ofInt(startY, targetY);
-        mYAnimator.setDuration(250);
-        mYAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        mYAnimator.addUpdateListener(anim -> {
-            if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
-            int yVal = (int) anim.getAnimatedValue();
-            mParams.y = yVal;
+        cancelAnimators();
+        final int startX = mParams.x;
+        final int startY = mParams.y;
+        mMoveTargetX = targetX;
+        mMoveTargetY = targetY;
+        mMoveTargetValid = true;
+        mMoveAnimator = ValueAnimator.ofFloat(0f, 1f);
+        mMoveAnimator.setDuration(ANCHOR_MOVE_MS);
+        mMoveAnimator.setInterpolator(new DecelerateInterpolator());
+        mMoveAnimator.addUpdateListener(anim -> {
+            if (mIsDestroyed || mWindowManager == null || mOverlayView == null
+                    || mParams == null) return;
+            float progress = (float) anim.getAnimatedValue();
+            int x = Math.round(startX + (targetX - startX) * progress);
+            int y = Math.round(startY + (targetY - startY) * progress);
+            mParams.x = x;
+            mParams.y = y;
             if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
-                mBubbleY = yVal;
+                mBubbleX = x;
+                mBubbleY = y;
             }
             try {
                 mWindowManager.updateViewLayout(mOverlayView, mParams);
             } catch (Throwable ignored) {}
         });
-        mYAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+        mMoveAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean mCanceled = false;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                mCanceled = true;
+            }
+
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                if (mIsDestroyed) return;
+                if (mCanceled || mIsDestroyed) return;
+                if (mMoveAnimator != animation) return;
+                mMoveAnimator = null;
+                mMoveTargetValid = false;
+                mParams.x = targetX;
                 mParams.y = targetY;
-                if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
-                    mBubbleY = targetY;
-                }
+                mBubbleX = targetX;
+                mBubbleY = targetY;
                 try {
                     mWindowManager.updateViewLayout(mOverlayView, mParams);
                 } catch (Throwable ignored) {}
+                if (onEnd != null) onEnd.run();
             }
         });
-        mYAnimator.start();
+        mMoveAnimator.start();
     }
 
     private void scheduleInactivityTimer() {
@@ -2654,10 +2776,19 @@ public class FloatingOverlayService extends Service {
             mDockAnimator.cancel();
             mDockAnimator = null;
         }
-        if (mYAnimator != null) {
-            mYAnimator.cancel();
-            mYAnimator = null;
+        cancelMoveAnimator();
+    }
+
+    /**
+     * Stops a running move and forgets its target, so a later reader of
+     * {@link #currentMoveTargetX()} sees where the pill actually is.
+     */
+    private void cancelMoveAnimator() {
+        if (mMoveAnimator != null) {
+            mMoveAnimator.cancel();
+            mMoveAnimator = null;
         }
+        mMoveTargetValid = false;
     }
 
     /**
@@ -2816,7 +2947,13 @@ public class FloatingOverlayService extends Service {
         mParams.x = targetX;
         mBubbleX = targetX;
         applyRestingAppearance(isLeft);
-        saveBubblePosition();
+        if (!anchored) {
+            // A pill resting next to the caret sits at a spot the caret
+            // picked, not one the user dragged it to. Saving it would move
+            // the pill's own spot on every focus change, and with the field
+            // scope off that saved spot is exactly where the pill comes back.
+            saveBubblePosition();
+        }
     }
 
     private void leaveRestingState(boolean animateX) {
