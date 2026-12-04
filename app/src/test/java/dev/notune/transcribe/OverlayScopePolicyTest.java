@@ -21,6 +21,8 @@ public class OverlayScopePolicyTest {
     private static final boolean IDLE = false;
     private static final boolean FOCUSED = true;
     private static final boolean UNFOCUSED = false;
+    private static final boolean SNOOZED = true;
+    private static final boolean NOT_SNOOZED = false;
 
     @Test
     public void testShowsInAFocusedTextField() {
@@ -68,6 +70,28 @@ public class OverlayScopePolicyTest {
         // either: the state has to be observed, not assumed.
         assertFalse(OverlayScopePolicy.shouldShow(
                 SCOPE, A11Y, UNKNOWN, IDLE, FOCUSED));
+    }
+
+    @Test
+    public void testSnoozeHidesUntilAskedBack() {
+        // The hide target means "not now": the pill stays off screen even
+        // though a text field is focused, and only an explicit request or the
+        // next field brings it back (see the service's leaveSnooze()).
+        assertTrue(OverlayScopePolicy.shouldHideForSnooze(SNOOZED, IDLE));
+    }
+
+    @Test
+    public void testSnoozeNeverHidesAnActiveSession() {
+        // Recording, transcribing, an open card or a transcript waiting for
+        // Insert are never dropped by a stale snooze: the session wins, as it
+        // does everywhere else in this policy.
+        assertFalse(OverlayScopePolicy.shouldHideForSnooze(SNOOZED, SESSION));
+    }
+
+    @Test
+    public void testWithoutASnoozeNothingIsHidden() {
+        assertFalse(OverlayScopePolicy.shouldHideForSnooze(NOT_SNOOZED, IDLE));
+        assertFalse(OverlayScopePolicy.shouldHideForSnooze(NOT_SNOOZED, SESSION));
     }
 
     @Test

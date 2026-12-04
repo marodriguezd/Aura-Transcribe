@@ -49,8 +49,10 @@ import java.util.concurrent.Executors;
  *
  * <p>Users are told all of this before they are sent to Android's Accessibility
  * settings — see {@link AccessibilityDisclosureActivity}. Accessibility access is
- * never required: when it is unavailable, {@link #pasteText} falls back to
+ * never required: when it is unavailable, {@link #deliverText} falls back to
  * copying the transcript to the clipboard so the user can paste it themselves.
+ * The result says which of the two happened, because the overlay tells the user
+ * "Inserted" only when the text really landed in the field.
  */
 public class FloatingDictationAccessibilityService extends AccessibilityService {
 
@@ -595,17 +597,33 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     /**
+     * How a finished transcript reached the user's app: the overlay reports
+     * what actually happened instead of calling every outcome an insertion.
+     */
+    public enum Delivery {
+        /** The text was inserted at the cursor of the focused field. */
+        INSERTED,
+        /** Direct insertion was refused; the text is on the clipboard. */
+        COPIED,
+        /** Neither insertion nor the clipboard write worked. */
+        FAILED
+    }
+
+    /**
      * Inserts {@code text} into the active focused text field, falling back to
      * the clipboard when that is not possible.
      *
-     * @return true if the text was inserted <em>or</em> copied to the clipboard.
+     * @return which of the two mechanisms delivered the text, so the caller can
+     *     tell the user the truth ("Inserted" or "Copied to clipboard").
      */
-    public static boolean pasteText(Context context, CharSequence text) {
+    public static Delivery deliverText(Context context, CharSequence text) {
+        if (text == null || text.length() == 0) return Delivery.FAILED;
         FloatingDictationAccessibilityService service = sInstance;
-        if (service != null && service.performInsert(text)) {
-            return true;
-        }
-        return copyToClipboardFallback(context, text);
+        if (service != null) return service.performInsert(text);
+        // The accessibility service is not connected (the user never enabled
+        // it, or Android unbound it): the clipboard is the only mechanism
+        // left, and the caller says so rather than claiming an insertion.
+        return copyToClipboardFallback(context, text) ? Delivery.COPIED : Delivery.FAILED;
     }
 
     /**
@@ -617,10 +635,14 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
      *       an explicit resulting selection, then</li>
      *   <li>clipboard write + toast.</li>
      * </ol>
+     *
+     * @return {@link Delivery#INSERTED} for the two insert actions,
+     *     {@link Delivery#COPIED} for the clipboard fallback and
+     *     {@link Delivery#FAILED} when nothing could be delivered.
      */
-    public boolean performInsert(CharSequence text) {
+    public Delivery performInsert(CharSequence text) {
         if (text == null || text.length() == 0) {
-            return false;
+            return Delivery.FAILED;
         }
 
         AccessibilityNodeInfo rootNode = null;
@@ -672,7 +694,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
                         startEditObservation(text.toString(), targetPkg);
                     }
-                    return true;
+                    return Delivery.INSERTED;
                 }
 
                 // Priority 2: ACTION_SET_TEXT. The previous implementation
@@ -702,7 +724,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
                         startEditObservation(text.toString(), targetPkg);
                     }
-                    return true;
+                    return Delivery.INSERTED;
                 }
             }
         } catch (RuntimeException e) {
@@ -713,8 +735,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             }
         }
 
-        // Priority 3: fallback clipboard write.
-        return copyToClipboardFallback(this, text);
+        // Priority 3: fallback clipboard write. No focused field, a field that
+        // refused both actions, or a password field: the text is copied and the
+        // caller tells the user to paste it instead of pretending it landed.
+        return copyToClipboardFallback(this, text) ? Delivery.COPIED : Delivery.FAILED;
     }
 
     private void startEditObservation(String insertedText, String targetPackage) {

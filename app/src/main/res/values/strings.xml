@@ -282,6 +282,10 @@
     <string name="floating_status_transcribing">Transcribing…</string>
     <string name="floating_status_ready">Ready</string>
     <string name="floating_status_inserted">✓ Inserted</string>
+    <string name="floating_status_copied">✓ Copied — long-press to paste</string>
+    <string name="floating_dismiss_description">Hide the bubble for now</string>
+    <string name="floating_notification_show">Show bubble</string>
+    <string name="floating_notification_hidden_body">Bubble hidden — tap to show it again</string>
     <string name="floating_action_insert">Insert</string>
     <string name="floating_hint_tap_or_hold">Tap to dictate · hold the bubble to talk</string>
     <string name="floating_session_limit_warning">1 minute left in this dictation</string>
@@ -291,7 +295,6 @@
     <string name="floating_service_name">Floating Dictation Overlay</string>
     <string name="floating_service_description">Floating bubble for quick voice dictation and overlay panel.</string>
     <string name="floating_notification_stop">Stop</string>
-    <string name="floating_stopped">Floating dictation stopped</string>
     <string name="floating_need_mic_body">Grant microphone permission to use the floating dictation bubble.</string>
     <string name="floating_start_failed_body">The floating bubble could not start. Check overlay and microphone permissions.</string>
     <string name="accessibility_service_name">Aura Transcribe dictation insertion</string>

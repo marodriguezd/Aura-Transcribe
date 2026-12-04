@@ -48,6 +48,7 @@ import android.widget.Toast;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import androidx.annotation.StringRes;
 import androidx.core.app.NotificationCompat;
 import androidx.core.widget.ImageViewCompat;
 
@@ -80,6 +81,9 @@ public class FloatingOverlayService extends Service {
     /** Re-evaluates the text-field scope after the user flips its switch. */
     public static final String ACTION_REFRESH_SCOPE =
             "dev.notune.transcribe.action.REFRESH_FLOATING_SCOPE";
+    /** Brings a snoozed pill back on screen from the notification shade. */
+    public static final String ACTION_SHOW =
+            "dev.notune.transcribe.action.SHOW_FLOATING";
 
     // Marker file in filesDir() holding the bubble position as "x,y", so the
     // bubble comes back where the user left it across service restarts.
@@ -135,15 +139,12 @@ public class FloatingOverlayService extends Service {
     private int mBubbleX = 20;
     private int mBubbleY = 200;
 
-    // Drag-to-dismiss target view overlay at bottom center of screen
+    // Drag-to-hide target view overlay at bottom center of screen
     private View mDismissTargetView;
     private View mDismissCircle;
     private WindowManager.LayoutParams mDismissParams;
     private boolean mIsDismissTargetAttached = false;
     private boolean mIsHoveringDismiss = false;
-
-    // Safety net that stops the service if the fade animation gets cancelled.
-    private final Runnable mFadeStopFallback = this::stopSelf;
 
     // Idle time before the pill shrinks to its compact resting state. The
     // resting state is a small icon-only pill that stays fully visible, not the
@@ -155,9 +156,9 @@ public class FloatingOverlayService extends Service {
     /** Live transcript lines in the card body before it starts scrolling. */
     private static final int MAX_BODY_LINES = 6;
     /** How long the "Inserted" confirmation holds before the card fades out. */
-    private static final long INSERT_CONFIRM_HOLD_MS = 700L;
+    private static final long DELIVERY_CONFIRM_HOLD_MS = 700L;
     /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
-    private static final long INSERT_CONFIRM_FADE_MS = 180L;
+    private static final long DELIVERY_CONFIRM_FADE_MS = 180L;
     /**
      * Press-and-hold on the pill before it records push-to-talk. Below this
      * the gesture stays the tap that opens the card, so a quick tap never
@@ -217,13 +218,22 @@ public class FloatingOverlayService extends Service {
     /** The start-up focus read is retried once; see {@link #seedScopeFromCurrentFocus}. */
     private boolean mScopeSeedRetried = false;
 
+    /**
+     * The user dragged the pill onto the hide target: the control is off screen
+     * for now, but the service keeps running, so a text field (or the
+     * notification's Show action) brings it straight back without asking for
+     * the overlay permission again. Deliberately not a stop; stopping is the
+     * notification's Stop action.
+     */
+    private boolean mSnoozed = false;
+
     public static boolean isRunning() {
         return sIsRunning;
     }
 
     private final Runnable mInactivityRunnable = this::enterRestingState;
     /** Collapses the card once the "Inserted" confirmation has been shown. */
-    private final Runnable mInsertedConfirmRunnable = this::fadeOutInsertedConfirmation;
+    private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
 
     private Handler mMainHandler;
@@ -343,19 +353,57 @@ public class FloatingOverlayService extends Service {
                 2,
                 stopIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        // Tapping the notification, and the "Show" action while the pill is
+        // snoozed, ask for the control back. A snoozed pill is hidden on
+        // purpose, so the shade is the one place that can always undo it, even
+        // on a screen no text field is focused on.
+        Intent showIntent = new Intent(this, FloatingOverlayService.class);
+        showIntent.setAction(ACTION_SHOW);
+        PendingIntent showPi = PendingIntent.getService(
+                this,
+                3,
+                showIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(getString(R.string.floating_service_name))
-                .setContentText(getString(R.string.floating_service_description))
+                // While snoozed the notification is the only surface left, so
+                // it says how to get the pill back instead of repeating the
+                // generic service description.
+                .setContentText(getString(mSnoozed
+                        ? R.string.floating_notification_hidden_body
+                        : R.string.floating_service_description))
                 .setSmallIcon(R.drawable.ic_mic)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
-                // App-owned glyph instead of a framework drawable: Android's
-                // framework icons are not themed, are not guaranteed to exist
-                // across OEM builds, and make the notification look like a
-                // system message rather than a product one.
-                .addAction(R.drawable.ic_close,
+                .setContentIntent(showPi);
+        // App-owned glyph instead of a framework drawable: Android's framework
+        // icons are not themed, are not guaranteed to exist across OEM builds,
+        // and make the notification look like a system message rather than a
+        // product one.
+        if (mSnoozed) {
+            builder.addAction(R.drawable.ic_mic,
+                    getString(R.string.floating_notification_show), showPi);
+        }
+        return builder.addAction(R.drawable.ic_close,
                         getString(R.string.floating_notification_stop), stopPi)
                 .build();
+    }
+
+    /**
+     * Rebuilds the ongoing notification after the snooze state changed, so the
+     * shade offers how to bring the pill back (and stops offering an action
+     * that no longer applies). Never throws: a notification update failure
+     * must not take the overlay down with it.
+     */
+    private void refreshNotification() {
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) {
+                nm.notify(NOTIFICATION_ID, buildNotification());
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not update the floating notification", t);
+        }
     }
 
     /**
@@ -512,6 +560,9 @@ public class FloatingOverlayService extends Service {
         mTextFieldFocused = focused;
         mScopeStateKnown = true;
         if (focused) {
+            // A field is where the control is wanted: a snooze asked for
+            // exactly that moment, so it ends here.
+            leaveSnooze();
             cancelScopeHide();
             applyScopeVisibility();
             int imeHeight = currentImeHeight();
@@ -589,7 +640,8 @@ public class FloatingOverlayService extends Service {
      */
     private void applyScopeVisibility(boolean animate) {
         if (mIsDestroyed || mOverlayView == null) return;
-        boolean show = OverlayScopePolicy.shouldShow(
+        boolean show = !OverlayScopePolicy.shouldHideForSnooze(mSnoozed, isSessionActive())
+                && OverlayScopePolicy.shouldShow(
                 isFieldScopeEnabled(),
                 FloatingDictationAccessibilityService.isEnabled(),
                 mScopeStateKnown,
@@ -701,9 +753,12 @@ public class FloatingOverlayService extends Service {
 
     private void setupGestureAndListeners() {
         // Drag bubble vs tap to toggle panel.
-        // Dragging displays a dismiss target ("X") at the bottom of the screen.
-        // Releasing the bubble over the "X" target closes the overlay entirely.
-        // Holding/long-pressing allows moving the bubble around without closing.
+        // Dragging displays a hide target ("X") at the bottom of the screen.
+        // Releasing the bubble over it hides the pill for now (see
+        // hideForNow): the service keeps running and the next text field, the
+        // field-scope switch or the notification brings it back. Stopping the
+        // overlay is the notification's Stop action.
+        // Holding the pill is push-to-talk; a drag owns the gesture instead.
         mBubbleRoot.setOnTouchListener(new View.OnTouchListener() {
             private int initialX, initialY;
             private float initialTouchX, initialTouchY;
@@ -804,7 +859,7 @@ public class FloatingOverlayService extends Service {
                         boolean dismissRequested = mIsHoveringDismiss;
                         hideDismissTarget();
                         if (dismissRequested) {
-                            fadeOutAndStop();
+                            hideForNow();
                         } else if (wasHoldRecording) {
                             snapToNearestEdge(null);
                         } else if (isClick) {
@@ -1050,7 +1105,7 @@ public class FloatingOverlayService extends Service {
 
     private void expandPanel() {
         cancelInactivityTimer();
-        cancelInsertedConfirmation();
+        cancelDeliveryConfirmation();
         leaveRestingState(false);
         // Open with the minimal card: the action strip only shows on demand.
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
@@ -1499,7 +1554,7 @@ public class FloatingOverlayService extends Service {
 
     private void startRecordingSession() {
         cancelInactivityTimer();
-        cancelInsertedConfirmation();
+        cancelDeliveryConfirmation();
         SettingsManager sm = new SettingsManager(this);
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
             // Explicit "Bluetooth only" mode but no Bluetooth microphone could
@@ -1616,33 +1671,44 @@ public class FloatingOverlayService extends Service {
     }
 
     /**
-     * Feedback when the user long-presses the bubble to stop it: fade the
-     * overlay out before stopping so the dismissal feels deliberate (the app
-     * is usually in the background here, where a toast may be suppressed on
-     * Android 12+, so the animation is the reliable cue). A best-effort toast
-     * is attempted too — it shows on older devices or when the app happens to
-     * be in the foreground.
+     * Hides the pill for now when the user drags it onto the hide target.
+     * Deliberately not a stop: the drag means "not now", so the service keeps
+     * running and the control comes back the moment a text field takes focus
+     * (or from the notification's Show action) without asking for the overlay
+     * permission again. Stopping is the notification's Stop action.
      */
-    private void fadeOutAndStop() {
-        // On Android 12+ a background app's toast is reduced to a bare app icon
-        // (no text), which looks like a glitch — the fade animation is the real
-        // cue there, so only attempt the toast on older versions.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            try {
-                Toast.makeText(this, R.string.floating_stopped, Toast.LENGTH_SHORT).show();
-            } catch (Throwable ignored) {
-            }
+    private void hideForNow() {
+        if (mIsDestroyed) return;
+        mSnoozed = true;
+        // The gesture just ended on the hide target, so the hold that protects
+        // a finger reaching for the pill does not apply here: without this the
+        // hide would wait for that hold to expire and the pill would linger
+        // after the user already dropped it.
+        mScopeHoldUntil = 0L;
+        // A window that is about to leave the screen has nothing to show a
+        // session on, and leaving the microphone open behind the user's back is
+        // worse than dropping the words they dragged the control away from.
+        if (mIsRecording || mResultPending) {
+            cancelCurrentTranscription();
         }
-        if (mOverlayView != null && !mIsDestroyed) {
-            mOverlayView.animate().alpha(0f).setDuration(220)
-                    .withEndAction(this::stopSelf)
-                    .start();
-            // Safety net: if the animation is cancelled (e.g. view detached
-            // first), still stop shortly after. stopSelf is idempotent.
-            mMainHandler.postDelayed(mFadeStopFallback, 500);
-        } else {
-            stopSelf();
+        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
+            collapsePanel();
         }
+        applyScopeVisibility();
+        // The shade is the only surface left, so it has to offer the way back
+        // instead of the generic description.
+        refreshNotification();
+    }
+
+    /**
+     * Ends a snooze: a text field took focus, the user flipped the field-scope
+     * switch, or asked for the pill from the notification. Does nothing when
+     * the pill is not snoozed, so it is safe on every focus event.
+     */
+    private void leaveSnooze() {
+        if (!mSnoozed) return;
+        mSnoozed = false;
+        refreshNotification();
     }
 
     private void clearPartialText() {
@@ -1775,11 +1841,12 @@ public class FloatingOverlayService extends Service {
         if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
         // Attempt direct insertion via AccessibilityService first
-        boolean pasted = FloatingDictationAccessibilityService.pasteText(this, text);
-        if (pasted) {
+        FloatingDictationAccessibilityService.Delivery delivery =
+                FloatingDictationAccessibilityService.deliverText(this, text);
+        if (delivery == FloatingDictationAccessibilityService.Delivery.INSERTED) {
             mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
-            showInsertedConfirmation();
+            showDeliveryConfirmation(R.string.floating_status_inserted);
             // A push-to-talk session never opened the card, so the collapse
             // that normally restarts the idle timer does not run here: without
             // these two calls the pill would stay expanded forever after an
@@ -1797,7 +1864,14 @@ public class FloatingOverlayService extends Service {
         if (mPanelRoot != null && mPanelRoot.getVisibility() != View.VISIBLE) {
             expandPanel();
         }
-        mStatusText.setText(getString(R.string.floating_status_ready));
+        // COPIED: the field refused the insertion and the text is on the
+        // clipboard instead, so the header says that. A background toast (the
+        // other cue) is reduced to a bare app icon on Android 12+, and
+        // "Inserted" would be a lie. The Insert action stays available in
+        // case the user taps back into a field and wants it typed after all.
+        mStatusText.setText(delivery == FloatingDictationAccessibilityService.Delivery.COPIED
+                ? R.string.floating_status_copied
+                : R.string.floating_status_ready);
         showBodyText(text, false);
         // Announce the transcript once. The body is deliberately not a live
         // region (partials arrive ~20×/s), so without this a screen reader would
@@ -1812,25 +1886,30 @@ public class FloatingOverlayService extends Service {
 
     /**
      * Hands the finished transcript off with a confirmation instead of dropping
-     * the card: the header says "Inserted" for {@link #INSERT_CONFIRM_HOLD_MS},
-     * then the card fades out and collapses to the saved pill position. The old
-     * path collapsed instantly, so a successful insert looked exactly like the
-     * card simply disappearing.
+     * the card: the header shows {@code statusRes} for
+     * {@link #DELIVERY_CONFIRM_HOLD_MS}, then the card fades out and
+     * collapses to the saved pill position. The old path collapsed instantly,
+     * so a successful delivery looked exactly like the card simply
+     * disappearing.
+     *
+     * @param statusRes the header for what actually happened: "Inserted", or
+     *     "Copied" when the field refused the text and it went to the
+     *     clipboard
      */
-    private void showInsertedConfirmation() {
-        cancelInsertedConfirmation();
+    private void showDeliveryConfirmation(@StringRes int statusRes) {
+        cancelDeliveryConfirmation();
         // The card was closed by hand while the result was in flight: there is
         // no surface to confirm on, and fading the pill out would read as a
         // flicker.
         if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) return;
         hideBodyContent();
-        mStatusText.setText(getString(R.string.floating_status_inserted));
+        mStatusText.setText(statusRes);
         if (mMainHandler != null) {
-            mMainHandler.postDelayed(mInsertedConfirmRunnable, INSERT_CONFIRM_HOLD_MS);
+            mMainHandler.postDelayed(mDeliveryConfirmRunnable, DELIVERY_CONFIRM_HOLD_MS);
         }
     }
 
-    private void fadeOutInsertedConfirmation() {
+    private void fadeOutDeliveryConfirmation() {
         if (mIsDestroyed || mOverlayView == null) return;
         // A new session started while the confirmation was on screen: keep it.
         if (mIsRecording) return;
@@ -1842,7 +1921,7 @@ public class FloatingOverlayService extends Service {
         }
         mOverlayView.animate()
                 .alpha(0f)
-                .setDuration(INSERT_CONFIRM_FADE_MS)
+                .setDuration(DELIVERY_CONFIRM_FADE_MS)
                 .withEndAction(() -> {
                     if (mIsDestroyed || mOverlayView == null) return;
                     collapsePanel();
@@ -1851,9 +1930,9 @@ public class FloatingOverlayService extends Service {
                 .start();
     }
 
-    private void cancelInsertedConfirmation() {
+    private void cancelDeliveryConfirmation() {
         if (mMainHandler != null) {
-            mMainHandler.removeCallbacks(mInsertedConfirmRunnable);
+            mMainHandler.removeCallbacks(mDeliveryConfirmRunnable);
         }
     }
 
@@ -1865,10 +1944,17 @@ public class FloatingOverlayService extends Service {
     private void insertPendingResult() {
         String text = mTranscribedResult;
         if (text == null || text.trim().isEmpty()) return;
-        mTranscribedResult = null;
-        if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
-        if (FloatingDictationAccessibilityService.pasteText(this, text)) {
-            showInsertedConfirmation();
+        FloatingDictationAccessibilityService.Delivery delivery =
+                FloatingDictationAccessibilityService.deliverText(this, text);
+        if (delivery != FloatingDictationAccessibilityService.Delivery.FAILED) {
+            mTranscribedResult = null;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+            // The retry can land in the field or fall back to the clipboard
+            // again; the header reports which one happened.
+            showDeliveryConfirmation(delivery
+                    == FloatingDictationAccessibilityService.Delivery.INSERTED
+                    ? R.string.floating_status_inserted
+                    : R.string.floating_status_copied);
             return;
         }
         if (!copyTranscriptToClipboard(text)) {
@@ -1909,8 +1995,19 @@ public class FloatingOverlayService extends Service {
         if (intent != null && ACTION_REFRESH_SCOPE.equals(intent.getAction())) {
             // The user flipped the text-field scope switch: apply it now
             // instead of waiting for the next focus event, so turning the
-            // setting off brings the bubble back immediately.
+            // setting off brings the bubble back immediately. The flip is an
+            // explicit fresh start, so it also ends a snooze.
+            leaveSnooze();
             applyScopeVisibility();
+            return START_STICKY;
+        }
+        if (intent != null && ACTION_SHOW.equals(intent.getAction())) {
+            // The user asked for the pill from the notification shade: the
+            // explicit request wins over the text-field scope, so the control
+            // appears even over a screen no field is focused on. The next
+            // focus change re-evaluates the scope.
+            leaveSnooze();
+            setScopeVisible(true, true);
             return START_STICKY;
         }
         checkReapplyTheme();
