@@ -252,10 +252,14 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             } catch (RuntimeException ignored) {
             }
             boolean sameWindow = expectedWindowId < 0 || windowId == expectedWindowId;
+            // A password field is editable and laid out like any other: the
+            // pill must not offer dictation into one, so the heuristic drops
+            // it here and every caller inherits the refusal.
             if (!sameWindow || !InputFieldHeuristic.isUsableTextField(
                     ownPackage,
                     focusedNode.isEditable(),
                     focusedNode.isEnabled(),
+                    focusedNode.isPassword(),
                     widthPx,
                     heightPx)) {
                 return null;
@@ -391,7 +395,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     release(source);
                     return;
                 }
-                if (source.isEditable() && source.isEnabled()) {
+                if (source.isEditable() && source.isEnabled() && !source.isPassword()) {
                     cancelInputFocusVerification();
                     setLastFocusedNode(source);
                 } else {

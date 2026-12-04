@@ -263,7 +263,7 @@
                     android:accessibilityLiveRegion="polite"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="@string/ime_tap_to_record"
+                    android:text="@string/floating_hint_tap_or_hold"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>

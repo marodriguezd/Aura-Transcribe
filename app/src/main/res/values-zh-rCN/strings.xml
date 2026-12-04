@@ -275,6 +275,8 @@
     <string name="floating_status_ready">就绪</string>
     <string name="floating_status_inserted">✓ 已插入</string>
     <string name="floating_action_insert">插入</string>
+    <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>

@@ -260,6 +260,8 @@
     <string name="floating_status_ready">Pronto</string>
     <string name="floating_status_inserted">✓ Inserido</string>
     <string name="floating_action_insert">Inserir</string>
+    <string name="floating_hint_tap_or_hold">Toque para ditar · mantenha a bolha premida para falar</string>
+    <string name="floating_session_limit_warning">Falta 1 minuto de ditado</string>
     <string name="floating_action_more">Mais ações</string>
     <string name="floating_overlay_permission_title">Permissão de sobreposição necessária</string>
     <string name="floating_overlay_permission_msg">Conceda a permissão Sobrepor a outros aplicativos para usar a bolha flutuante de ditado.</string>

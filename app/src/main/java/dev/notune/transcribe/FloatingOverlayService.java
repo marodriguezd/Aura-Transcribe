@@ -158,6 +158,14 @@ public class FloatingOverlayService extends Service {
     private static final long INSERT_CONFIRM_HOLD_MS = 700L;
     /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
     private static final long INSERT_CONFIRM_FADE_MS = 180L;
+    /**
+     * Press-and-hold on the pill before it records push-to-talk. Below this
+     * the gesture stays the tap that opens the card, so a quick tap never
+     * leaves a recording running behind the user's finger.
+     */
+    private static final long HOLD_TO_TALK_DELAY_MS = 200L;
+    /** How long the last-minute warning holds the header before "Listening…". */
+    private static final long SESSION_WARNING_DISPLAY_MS = 4000L;
     /** Cross-window blur radius behind the expanded card (API 31+). */
     private static final int BLUR_BEHIND_RADIUS_DP = 24;
     /** Card surface alpha while the platform is blurring behind it. */
@@ -171,6 +179,16 @@ public class FloatingOverlayService extends Service {
     private boolean mIsRestingLeft = false;
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
+
+    /** A finger is down and may still turn into a push-to-talk hold. */
+    private boolean mHoldArmed = false;
+    /** This recording was started by holding the pill, so the release submits. */
+    private boolean mHoldRecording = false;
+    private final Runnable mHoldStartRunnable = this::beginHoldRecording;
+    /** Five-minute session ceiling; see {@link DictationSessionLimit}. */
+    private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
+    private final Runnable mSessionStopRunnable = this::stopAtSessionLimit;
+    private final Runnable mSessionWarningClearRunnable = this::clearSessionLimitWarning;
     /**
      * How long a touch on the control holds the scope back. The pill is small
      * and a finger takes a moment to reach it: the scope must never fade it
@@ -692,6 +710,9 @@ public class FloatingOverlayService extends Service {
             private boolean isClick = false;
             private boolean mHasStartedDrag = false;
             private boolean mWasRestingOnDown = false;
+            /** Session id when the finger went down, to spot a session that
+             *  already ran and ended inside the same gesture (auto-stop, cap). */
+            private int mSessionIdOnDown = 0;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -712,6 +733,10 @@ public class FloatingOverlayService extends Service {
                         initialTouchY = event.getRawY();
                         isClick = true;
                         mHasStartedDrag = false;
+                        mSessionIdOnDown = mCurrentSessionId;
+                        // Holding the pill is push-to-talk; the arm is dropped
+                        // the moment the gesture becomes a drag or a release.
+                        armHoldToTalk();
                         if (mBubbleRoot != null) {
                             mBubbleRoot.setAlpha(1.0f);
                         }
@@ -723,6 +748,9 @@ public class FloatingOverlayService extends Service {
                         if (!mHasStartedDrag && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
                             mHasStartedDrag = true;
                             isClick = false;
+                            // Dragging owns the gesture: a hold must not start
+                            // recording halfway through a reposition.
+                            cancelHoldToTalk();
                             mPreImeY = -1;
                             leaveRestingState(false);
                             if (mWasRestingOnDown) {
@@ -761,22 +789,40 @@ public class FloatingOverlayService extends Service {
                         // this an accessibility service receives no click event
                         // from the bubble (ClickableViewAccessibility).
                         v.performClick();
+                        // The finger left the pill: a hold that never armed is
+                        // cancelled, and a push-to-talk recording is submitted
+                        // right here instead of waiting for a second tap.
+                        cancelHoldToTalk();
+                        boolean wasHoldRecording = mHoldRecording;
+                        if (wasHoldRecording) finishHoldRecording();
+                        // A push-to-talk session may also have ended on its own
+                        // inside this gesture (silence auto-stop, five-minute
+                        // cap). The release must then neither submit again nor
+                        // start a fresh session from the resting pill.
+                        boolean sessionRanDuringGesture =
+                                mCurrentSessionId != mSessionIdOnDown;
                         boolean dismissRequested = mIsHoveringDismiss;
                         hideDismissTarget();
                         if (dismissRequested) {
                             fadeOutAndStop();
+                        } else if (wasHoldRecording) {
+                            snapToNearestEdge(null);
                         } else if (isClick) {
-                            if (mWasRestingOnDown) {
+                            if (mWasRestingOnDown && !sessionRanDuringGesture) {
                                 expandPanel();
                                 startRecordingSession();
-                            } else {
+                            } else if (!mWasRestingOnDown) {
                                 togglePanel();
+                            } else {
+                                snapToNearestEdge(null);
                             }
                         } else {
                             snapToNearestEdge(null);
                         }
                         return true;
                     case MotionEvent.ACTION_CANCEL:
+                        cancelHoldToTalk();
+                        if (mHoldRecording) finishHoldRecording();
                         hideDismissTarget();
                         snapToNearestEdge(null);
                         return true;
@@ -1344,6 +1390,113 @@ public class FloatingOverlayService extends Service {
         }
     }
 
+    /**
+     * Arms push-to-talk on the pill. The recording starts only if the finger is
+     * still down after {@link #HOLD_TO_TALK_DELAY_MS}; a release before that
+     * stays the tap that opens the card, and a drag cancels the arm.
+     */
+    private void armHoldToTalk() {
+        if (mIsDestroyed || mIsRecording || mResultPending || mMainHandler == null) return;
+        // Explore-by-touch reports a touch then a hover, not a hold: arming
+        // here would record while the reader is only passing over the pill.
+        if (isTouchExplorationEnabled()) return;
+        mHoldArmed = true;
+        mMainHandler.removeCallbacks(mHoldStartRunnable);
+        mMainHandler.postDelayed(mHoldStartRunnable, HOLD_TO_TALK_DELAY_MS);
+    }
+
+    private void cancelHoldToTalk() {
+        mHoldArmed = false;
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mHoldStartRunnable);
+        }
+    }
+
+    /**
+     * Starts the push-to-talk recording once the hold has lasted long enough.
+     * The card stays closed on purpose: the pill already shows the waveform,
+     * and opening a panel mid-sentence would cover the field being dictated
+     * into. If accessibility cannot insert the result, {@link #deliverFinalText}
+     * opens the card so the transcript is never left without a surface.
+     */
+    private void beginHoldRecording() {
+        if (!mHoldArmed || mIsDestroyed || mIsRecording || mResultPending) {
+            mHoldArmed = false;
+            return;
+        }
+        mHoldArmed = false;
+        mHoldRecording = true;
+        if (mBubbleRoot != null) {
+            try {
+                mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            } catch (Throwable ignored) {
+            }
+        }
+        startRecordingSession();
+    }
+
+    /** Submits a push-to-talk recording when the finger leaves the pill. */
+    private void finishHoldRecording() {
+        if (!mHoldRecording) return;
+        mHoldRecording = false;
+        if (mIsRecording) {
+            stopRecordingSession();
+        }
+    }
+
+    /**
+     * Starts the five-minute ceiling for this session. Scheduled only once the
+     * recording is really running, so a microphone that could not be acquired
+     * never leaves a cap armed against a session that does not exist.
+     */
+    private void scheduleSessionLimit() {
+        if (mMainHandler == null) return;
+        cancelSessionLimit();
+        mMainHandler.postDelayed(mSessionWarningRunnable,
+                DictationSessionLimit.WARNING_AT_MS);
+        mMainHandler.postDelayed(mSessionStopRunnable,
+                DictationSessionLimit.LIMIT_MS);
+    }
+
+    private void cancelSessionLimit() {
+        if (mMainHandler == null) return;
+        mMainHandler.removeCallbacks(mSessionWarningRunnable);
+        mMainHandler.removeCallbacks(mSessionStopRunnable);
+        mMainHandler.removeCallbacks(mSessionWarningClearRunnable);
+    }
+
+    /**
+     * Last minute of a long dictation: the header says so instead of letting
+     * the cap end the session without warning, and goes back to "Listening…"
+     * once the message has been read.
+     */
+    private void showSessionLimitWarning() {
+        if (mIsDestroyed || !mIsRecording) return;
+        if (mStatusText != null) {
+            mStatusText.setText(R.string.floating_session_limit_warning);
+        }
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mSessionWarningClearRunnable);
+            mMainHandler.postDelayed(mSessionWarningClearRunnable,
+                    SESSION_WARNING_DISPLAY_MS);
+        }
+    }
+
+    private void clearSessionLimitWarning() {
+        if (mIsDestroyed || !mIsRecording || mStatusText == null) return;
+        mStatusText.setText(R.string.ime_listening);
+    }
+
+    /**
+     * Submits at the cap through the ordinary stop path, so what the user
+     * already said is transcribed and handed off instead of being dropped.
+     */
+    private void stopAtSessionLimit() {
+        if (mIsDestroyed || !mIsRecording) return;
+        mHoldRecording = false;
+        stopRecordingSession();
+    }
+
     private void startRecordingSession() {
         cancelInactivityTimer();
         cancelInsertedConfirmation();
@@ -1352,6 +1505,7 @@ public class FloatingOverlayService extends Service {
             // Explicit "Bluetooth only" mode but no Bluetooth microphone could
             // be routed: keep the bubble idle and tell the user instead of
             // silently capturing from a device they excluded.
+            mHoldRecording = false;
             leaveRestingState(false);
             if (mStatusText != null) mStatusText.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
@@ -1379,17 +1533,20 @@ public class FloatingOverlayService extends Service {
         mCancelButton.setVisibility(View.VISIBLE);
         startPulseAnimation();
         startRecording(new File(getFilesDir(), "auto_stop").exists(), ++mCurrentSessionId);
+        scheduleSessionLimit();
         applyOverlayIconTints();
     }
 
     private void stopRecordingSession() {
         cancelInactivityTimer();
+        cancelSessionLimit();
+        mHoldRecording = false;
         leaveRestingState(false);
         mIsRecording = false;
         mResultPending = true;
         mStatusText.setText(getString(R.string.floating_status_transcribing));
         if (mProgress != null) mProgress.setVisibility(View.VISIBLE);
-        if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
+        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
         applyOverlayIconTints();
         stopPulseAnimation();
         AudioDeviceManager.releaseMicrophone(this);
@@ -1398,6 +1555,8 @@ public class FloatingOverlayService extends Service {
 
     private void cancelCurrentTranscription() {
         mCurrentSessionId++;
+        cancelSessionLimit();
+        mHoldRecording = false;
         mIsRecording = false;
         mResultPending = false;
         mLastRawTranscript = null;
@@ -1409,7 +1568,7 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         applyOverlayIconTints();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
-        if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
+        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
         mStatusText.setText(getString(R.string.floating_status_ready));
         mCancelButton.setVisibility(View.GONE);
         mInsertButton.setVisibility(View.GONE);
@@ -1612,7 +1771,7 @@ public class FloatingOverlayService extends Service {
         mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
-        if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
+        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
         if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
         // Attempt direct insertion via AccessibilityService first
@@ -1621,11 +1780,23 @@ public class FloatingOverlayService extends Service {
             mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
             showInsertedConfirmation();
+            // A push-to-talk session never opened the card, so the collapse
+            // that normally restarts the idle timer does not run here: without
+            // these two calls the pill would stay expanded forever after an
+            // insert that succeeded on the first try.
+            scheduleInactivityTimer();
+            applyScopeVisibility();
             return;
         }
         // Insertion is unavailable: keep the finished transcript where the
         // partials were and leave the Insert action (plus long-press to copy)
         // as the way out. Holding the body height keeps the card from jumping.
+        // A push-to-talk session kept the card closed, so it has to be opened
+        // here: otherwise the transcript and its Insert button would live in a
+        // panel the user never sees.
+        if (mPanelRoot != null && mPanelRoot.getVisibility() != View.VISIBLE) {
+            expandPanel();
+        }
         mStatusText.setText(getString(R.string.floating_status_ready));
         showBodyText(text, false);
         // Announce the transcript once. The body is deliberately not a live
@@ -2518,6 +2689,8 @@ public class FloatingOverlayService extends Service {
                     try { cancelRecording(); } catch (Throwable ignored) { }
                 }
                 mResultPending = false;
+                cancelSessionLimit();
+                mHoldRecording = false;
                 if (mIsRecording) {
                     mIsRecording = false;
                     AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
@@ -2526,7 +2699,7 @@ public class FloatingOverlayService extends Service {
                 applyOverlayIconTints();
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
-                if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
+                if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
                 if (mStatusText != null) mStatusText.setText(mLastStatus);
                 // The error lives in the header: give the body back to the
                 // record row so a new session is one tap away instead of being
@@ -2596,7 +2769,7 @@ public class FloatingOverlayService extends Service {
                 mSessionDictationContext = DictationContext.EMPTY;
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
-                if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
+                if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
                 if (mStatusText != null) mStatusText.setText(getString(R.string.floating_status_ready));
                 // Nothing to hand off: go back to the record row without a
                 // modal or a toast.
