@@ -107,6 +107,21 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         sFocusListener = listener;
     }
 
+    /**
+     * Tells the overlay that the caret moved inside the field it is serving,
+     * so the pill can follow it instead of staying where the caret was when
+     * the field took focus.
+     */
+    public interface CaretMoveListener {
+        void onCaretMoved();
+    }
+
+    private static volatile CaretMoveListener sCaretMoveListener = null;
+
+    public static void setCaretMoveListener(CaretMoveListener listener) {
+        sCaretMoveListener = listener;
+    }
+
     public static FloatingDictationAccessibilityService getInstance() {
         return sInstance;
     }
@@ -445,6 +460,39 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (l != null) l.onFocusChanged(isEditableFocused);
     }
 
+    private static void notifyCaretMoveListener() {
+        CaretMoveListener l = sCaretMoveListener;
+        if (l != null) l.onCaretMoved();
+    }
+
+    /**
+     * Reports a caret move only when it happened in the field the overlay is
+     * already anchored to.
+     *
+     * <p>A selection change carries no text, only the indices, and those are
+     * ignored here: the event is used as a signal that the caret moved, not
+     * as a source of anything. The package and window of the event must match
+     * the remembered field, because a background editor that moves its own
+     * selection (a field in another app, or another window of the same app)
+     * must not drag the pill across the screen while the user types here.
+     */
+    private void handleSelectionChangedEvent(AccessibilityEvent event, CharSequence eventPkg) {
+        if (eventPkg == null) return;
+        AccessibilityNodeInfo field;
+        synchronized (this) {
+            field = mLastFocusedNode;
+        }
+        if (field == null) return;
+        CharSequence fieldPkg = field.getPackageName();
+        if (fieldPkg == null || !fieldPkg.toString().contentEquals(eventPkg)) return;
+        int eventWindowId = event.getWindowId();
+        if (eventWindowId >= 0) {
+            int fieldWindowId = field.getWindowId();
+            if (fieldWindowId >= 0 && fieldWindowId != eventWindowId) return;
+        }
+        notifyCaretMoveListener();
+    }
+
     @Override
     public boolean onUnbind(Intent intent) {
         if (sInstance == this) {
@@ -510,6 +558,14 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
             if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
                 handleTextChangedEvent(event, eventPkg);
+                return;
+            }
+
+            // The caret moved inside a field (a keystroke, an arrow key, a
+            // tap): the pill belongs next to the new position, and the
+            // overlay decides how often it may re-read it.
+            if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+                handleSelectionChangedEvent(event, eventPkg);
                 return;
             }
 
