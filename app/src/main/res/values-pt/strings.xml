@@ -243,6 +243,7 @@
     <string name="subs_notification_stop">Parar</string>
     <string name="action_close">Fechar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_stop">Parar</string>
     <string name="ime_cancelled">Transcrição cancelada</string>
     <string name="file_cancelled">Transcrição cancelada</string>
     <string name="debug_model_cannot_create_dir">Não foi possível criar a pasta de modelos</string>

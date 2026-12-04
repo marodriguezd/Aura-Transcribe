@@ -99,13 +99,40 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <ProgressBar
-                android:id="@+id/floating_progress"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_marginEnd="4dp"
-                android:visibility="gone" />
+            <!-- Header action slot: ONE 48 dp target that shows the spinner
+                 while the transcript is refined after the microphone closed
+                 and the stop control while the live transcript has taken the
+                 record row's place. Only one of the two is ever visible, so
+                 the header never changes width between listening and
+                 transcribing. -->
+            <FrameLayout
+                android:layout_width="48dp"
+                android:layout_height="48dp">
+
+                <ProgressBar
+                    android:id="@+id/floating_progress"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:visibility="gone" />
+
+                <!-- Stop control (1.0.7): once words stream in they replace
+                     the record row, and the card otherwise had no visible way
+                     to end the session. The same square Flow keeps on its bar
+                     while listening, tinted as the error action of the card
+                     so it reads as stop, never as an action on the text. -->
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/floating_stop_button"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_stop"
+                    android:padding="15dp"
+                    android:src="@drawable/ic_stop"
+                    android:visibility="gone"
+                    app:tint="?attr/colorError" />
+            </FrameLayout>
 
             <!-- 48 dp target that opens the compact action strip; the service
                  rotates it 180 degrees to show the strip is open. -->

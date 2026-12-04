@@ -256,6 +256,7 @@
     <!-- Shared -->
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
+    <string name="action_stop">停止</string>
     <string name="ime_cancelled">转写已取消</string>
     <string name="file_cancelled">转写已取消</string>
 
