@@ -243,6 +243,7 @@
     <string name="subs_notification_stop">Стоп</string>
     <string name="action_close">Закрыть</string>
     <string name="action_cancel">Отмена</string>
+    <string name="action_stop">Стоп</string>
     <string name="ime_cancelled">Транскрипция отменена</string>
     <string name="file_cancelled">Транскрипция отменена</string>
     <string name="debug_model_cannot_create_dir">Не удалось создать папку моделей</string>

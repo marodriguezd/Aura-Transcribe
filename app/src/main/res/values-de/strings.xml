@@ -243,6 +243,7 @@
     <string name="subs_notification_stop">Stopp</string>
     <string name="action_close">Schließen</string>
     <string name="action_cancel">Abbrechen</string>
+    <string name="action_stop">Stopp</string>
     <string name="ime_cancelled">Transkription abgebrochen</string>
     <string name="file_cancelled">Transkription abgebrochen</string>
     <string name="debug_model_cannot_create_dir">Modellverzeichnis konnte nicht erstellt werden</string>

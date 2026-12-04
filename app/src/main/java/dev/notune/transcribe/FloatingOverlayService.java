@@ -140,6 +140,13 @@ public class FloatingOverlayService extends Service {
     private ImageView mMicIcon;
     private Button mInsertButton;
     private TextView mHintText;
+    /**
+     * Stop target in the card header. The live transcript takes the record
+     * row's slot as soon as words arrive, so without it the card would have no
+     * visible control that ends the session; see
+     * {@link #updateStopButtonVisibility()}.
+     */
+    private ImageView mStopButton;
 
     /**
      * Owns the pill's post-delivery check glyph: a new delivery or a session
@@ -535,6 +542,7 @@ public class FloatingOverlayService extends Service {
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
         mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
+        mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
 
         int layoutFlag = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
 
@@ -1177,6 +1185,15 @@ public class FloatingOverlayService extends Service {
                 String text = mTranscribedResult;
                 if (text == null || text.trim().isEmpty()) return false;
                 return copyTranscriptToClipboard(text);
+            });
+        }
+
+        // While words stream in they replace the record row, so the header's
+        // stop control is the one tap target that ends the session without
+        // having to guess that the transcript itself stops it.
+        if (mStopButton != null) {
+            mStopButton.setOnClickListener(v -> {
+                if (mIsRecording) stopRecordingSession();
             });
         }
 
@@ -1846,6 +1863,9 @@ public class FloatingOverlayService extends Service {
         mIsRecording = false;
         mResultPending = true;
         mStatusText.setText(getString(R.string.floating_status_transcribing));
+        // The microphone is closed: the header's stop control goes with it and
+        // the spinner takes the slot until the transcript is ready.
+        updateStopButtonVisibility();
         if (mProgress != null) mProgress.setVisibility(View.VISIBLE);
         if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
         applyOverlayIconTints();
@@ -1977,6 +1997,7 @@ public class FloatingOverlayService extends Service {
         // With no transcript in the body, the region falls back to the record
         // row: the two share one slot, so the card keeps a single height.
         if (mRecordRow != null) mRecordRow.setVisibility(View.VISIBLE);
+        updateStopButtonVisibility();
     }
 
     /**
@@ -1987,6 +2008,23 @@ public class FloatingOverlayService extends Service {
         if (mPartialText != null) mPartialText.setText("");
         if (mPartialScroll != null) mPartialScroll.setVisibility(View.GONE);
         if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
+        updateStopButtonVisibility();
+    }
+
+    /**
+     * Decides the one stop target the card shows. Before the first word the
+     * record row is the stop, while words are streaming the header carries the
+     * stop, and outside a session neither is on screen. Derived from the live
+     * state instead of being toggled per path, so no transition (stop, cancel,
+     * error, delivery, theme reapply) can leave a stop over a closed session or
+     * a session with no stop.
+     */
+    private void updateStopButtonVisibility() {
+        if (mStopButton == null) return;
+        boolean bodyShowsTranscript = mPartialScroll != null
+                && mPartialScroll.getVisibility() == View.VISIBLE;
+        mStopButton.setVisibility(mIsRecording && bodyShowsTranscript
+                ? View.VISIBLE : View.GONE);
     }
 
     /**
@@ -2008,6 +2046,9 @@ public class FloatingOverlayService extends Service {
         // instead of stacking underneath it.
         if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
         mPartialScroll.setVisibility(View.VISIBLE);
+        // The record row just stepped aside: the header's stop control takes
+        // over so a running session still has a visible way to end.
+        updateStopButtonVisibility();
         resizeBodyToText();
         if (needsLayout) {
             mPartialScroll.post(this::resizeBodyToText);
@@ -2455,6 +2496,7 @@ public class FloatingOverlayService extends Service {
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
         mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
+        mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
 
         if (mPanelRoot != null) {
             mPanelRoot.setVisibility(isPanelVisible ? View.VISIBLE : View.GONE);
@@ -2513,6 +2555,10 @@ public class FloatingOverlayService extends Service {
 
         setupGestureAndListeners();
         applyOverlayIconTints();
+        // Derived from the session state, not copied: the fresh view starts
+        // with the stop control hidden, and a theme change while listening
+        // must not leave the session with no visible way to end it.
+        updateStopButtonVisibility();
         // reapplyTheme() re-adds the window, so the blur flags and the card's
         // translucency have to be restored on the fresh params/view here.
         applyWindowBlur(isPanelVisible);
