@@ -40,8 +40,10 @@ import java.util.concurrent.Executors;
  * and destroy), and never performs an action the user did not initiate through
  * the floating bubble. The narrow behaviour is reflected in
  * {@code res/xml/accessibility_service_config.xml}: only
- * {@code typeViewFocused} and {@code typeWindowStateChanged} events are
- * subscribed to, and interactive-window enumeration is not requested.
+ * {@code typeViewFocused}, {@code typeWindowStateChanged} and
+ * {@code typeViewTextSelectionChanged} events are subscribed to (the last one
+ * only to notice that the caret moved, so the floating pill can follow it), and
+ * interactive-window enumeration is not requested.
  *
  * <p>The service also reports whether <em>some</em> editable field in another
  * app currently holds input focus. That single boolean is what lets the
