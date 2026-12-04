@@ -164,6 +164,13 @@ public class FloatingOverlayService extends Service {
      * the eye can follow it across the screen instead of seeing a flicker.
      */
     private static final long ANCHOR_MOVE_MS = 200L;
+    /**
+     * How long a caret move waits before the anchor follows it. Typing emits
+     * one selection change per keystroke, and each anchor costs a binder
+     * round trip into the field plus a window relayout: this coalesces a burst
+     * of keystrokes into one move without the pill lagging behind the cursor.
+     */
+    private static final long CARET_ANCHOR_DELAY_MS = 120L;
     /** Width of the compact resting pill (48 dp tall, icon only). */
     public static final int RESTING_PILL_WIDTH_DP = 56;
     /** Live transcript lines in the card body before it starts scrolling. */
@@ -242,6 +249,8 @@ public class FloatingOverlayService extends Service {
      */
     private static final long SCOPE_FADE_MS = 160L;
     private final Runnable mScopeHideRunnable = this::applyScopeVisibility;
+    /** Re-reads the caret after a burst of selection changes; see {@link #onCaretMoved()}. */
+    private final Runnable mCaretAnchorRunnable = this::anchorToCaret;
     private boolean mScopeHidden = false;
     private boolean mTextFieldFocused = false;
     private boolean mScopeStateKnown = false;
@@ -553,6 +562,7 @@ public class FloatingOverlayService extends Service {
                 onTextFieldFocusChanged(isEditableFocused);
             });
         });
+        FloatingDictationAccessibilityService.setCaretMoveListener(this::onCaretMoved);
         seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
     }
@@ -869,6 +879,29 @@ public class FloatingOverlayService extends Service {
         // the move itself, so the anchor replaces it instead of stacking on
         // top of it.
         animateMoveTo(offsets[0], offsets[1], null);
+    }
+
+    /**
+     * The caret moved inside the field that has focus (a keystroke, an arrow
+     * key, a tap), so the pill belongs next to the new position instead of
+     * where the caret was when the field took focus.
+     *
+     * <p>Coalesced through {@link #CARET_ANCHOR_DELAY_MS}: a burst of
+     * keystrokes becomes one move, and the pill still trails the cursor
+     * closely enough to read as attached to it. Skipped while recording and
+     * while a result is pending (the pill is a target under the user's finger
+     * or the card's anchor), while the card is open (it has its own
+     * placement) and while the pill is resting (the compact pill is out of the
+     * way on purpose); {@link #anchorToCaret()} applies the rest of the
+     * rules.
+     */
+    private void onCaretMoved() {
+        if (mIsDestroyed || mMainHandler == null) return;
+        if (!isAnchoredToField()) return;
+        if (mIsRecording || mResultPending) return;
+        if (mIsResting) return;
+        mMainHandler.removeCallbacks(mCaretAnchorRunnable);
+        mMainHandler.postDelayed(mCaretAnchorRunnable, CARET_ANCHOR_DELAY_MS);
     }
 
     /**
@@ -2408,6 +2441,7 @@ public class FloatingOverlayService extends Service {
         mCurrentSessionId++;
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
+        FloatingDictationAccessibilityService.setCaretMoveListener(null);
         cancelInactivityTimer();
         cancelAnimators();
         if (mBubbleRoot != null) {
