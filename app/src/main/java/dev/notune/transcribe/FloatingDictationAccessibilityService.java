@@ -7,10 +7,12 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
@@ -308,6 +310,134 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         FloatingDictationAccessibilityService service = sInstance;
         if (service == null) return null;
         return service.probeInputFieldFocus();
+    }
+
+    /**
+     * Where the caret of the focused field sits on screen, in screen pixels.
+     *
+     * <p>This is a position only, never any text: the overlay needs a spot to
+     * put the pill next to, and nothing else. When the field publishes the
+     * on-screen rectangle of its characters (TextView-based fields do), the
+     * rectangle is the caret's own character and {@link #exact} is true; for
+     * fields that do not (WebView, Compose), only the field's bounds are
+     * known and the rectangle is the field's own top and bottom.
+     */
+    public static final class CaretAnchor {
+        /** Left edge of the caret, or of the field when only the field is known. */
+        public final float x;
+        /** Top of the caret's line, or of the field when only the field is known. */
+        public final float top;
+        /** Bottom of the caret's line, or of the field when only the field is known. */
+        public final float bottom;
+        /** True when the rectangle is the caret itself, false for the field. */
+        public final boolean exact;
+
+        CaretAnchor(float x, float top, float bottom, boolean exact) {
+            this.x = x;
+            this.top = top;
+            this.bottom = bottom;
+            this.exact = exact;
+        }
+    }
+
+    /**
+     * Reads the caret position of the focused field for the overlay's anchor,
+     * or {@code null} when the service is not connected, no usable field holds
+     * focus, or the field's bounds cannot be read.
+     */
+    public static CaretAnchor probeCaretAnchor() {
+        FloatingDictationAccessibilityService service = sInstance;
+        if (service == null) return null;
+        return service.readCaretAnchor();
+    }
+
+    /**
+     * Snapshot of the focused field's caret for the overlay. The same
+     * password and usability heuristic as every other path applies, so the
+     * pill never anchors to a field the app refuses to dictate into.
+     */
+    private CaretAnchor readCaretAnchor() {
+        AccessibilityNodeInfo field = null;
+        try {
+            // findUsableInputField() reads the active window itself, and this
+            // runs once per focus change, so no extra binder round trip is
+            // spent on a second getRootInActiveWindow().
+            field = findUsableInputField(-1);
+            if (field == null) return null;
+            Rect bounds = new Rect();
+            field.getBoundsInScreen(bounds);
+            if (bounds.isEmpty()) return null;
+            RectF caret = caretRect(field);
+            if (caret != null) {
+                return new CaretAnchor(caret.left, caret.top, caret.bottom, true);
+            }
+            // The field does not publish character locations: its own top and
+            // bottom are the honest fallback, and the policy puts the pill
+            // at its left edge instead of guessing a column.
+            return new CaretAnchor(bounds.left, bounds.top, bounds.bottom, false);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not read the caret position", e);
+            return null;
+        } finally {
+            release(field);
+        }
+    }
+
+    /**
+     * The on-screen rectangle of the character the caret sits on, or
+     * {@code null} when the field cannot report it.
+     *
+     * <p>Accessibility exposes character locations only on request through
+     * {@link AccessibilityNodeInfo#refreshWithExtraData}, which is a round trip
+     * into the app's own view. Only TextView-based fields answer it; a
+     * WebView or a Compose field returns false and the caller falls back to
+     * the field's bounds. The rectangle of the character <em>before</em> the
+     * caret is what a caret hangs from, so an empty selection still has a
+     * position; at the start of the field the first character is used.</p>
+     */
+    private RectF caretRect(AccessibilityNodeInfo field) {
+        // Character locations arrived in API 26, which is this app's minSdk.
+        CharSequence textSeq = field.getText();
+        if (textSeq == null) return null;
+        int length = textSeq.length();
+        if (length == 0) return null;
+        int selStart = field.getTextSelectionStart();
+        if (selStart < 0 || selStart > length) return null;
+        int index = selStart > 0 ? selStart - 1 : 0;
+        Bundle args = new Bundle();
+        args.putInt(
+                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, index);
+        args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 1);
+        boolean refreshed = field.refreshWithExtraData(
+                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
+        if (!refreshed) return null;
+        Bundle extras = field.getExtras();
+        if (extras == null) return null;
+        Parcelable[] locations = characterLocations(extras);
+        if (locations == null || locations.length == 0) return null;
+        // Characters that do not exist or are off screen come back as null
+        // entries, not as empty rectangles.
+        Parcelable location = locations[0];
+        if (!(location instanceof RectF)) return null;
+        RectF rect = new RectF((RectF) location);
+        if (rect.isEmpty()) return null;
+        return rect;
+    }
+
+    /**
+     * Reads the per-character rectangles out of a field's extras.
+     *
+     * <p>The typed overload is API 33; the untyped one is deprecated there
+     * but is the only form on API 26-32, and both return the same
+     * {@link RectF} array. The suppression is for that deprecated call alone.
+     */
+    @SuppressWarnings("deprecation")
+    private static Parcelable[] characterLocations(Bundle extras) {
+        String key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return extras.getParcelableArray(key, Parcelable.class);
+        }
+        return extras.getParcelableArray(key);
     }
 
     private static void notifyFocusListener(boolean isEditableFocused) {
