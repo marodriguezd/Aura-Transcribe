@@ -4,6 +4,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-04 (versionCode 58)
+
+### Added
+- **Push-to-talk on the floating pill.** Holding the bubble records and the release submits, matching the hold gesture dictation tools expose next to the tap; the hold is armed after `HOLD_TO_TALK_DELAY_MS` and cancelled by a drag, so repositioning never starts a session (`armHoldToTalk`, `beginHoldRecording`, `finishHoldRecording`). A push-to-talk session keeps the card closed and opens it only when accessibility insertion is refused, and a gesture whose session already ended on its own (silence auto-stop, cap) does not start another one on release.
+- **Five-minute dictation cap.** `DictationSessionLimit` bounds a single session, the header warns one minute before the cap, and the cap submits through the ordinary stop path so the transcript is still handed off.
+
+### Changed
+- **The pill steps out of password fields.** `InputFieldHeuristic.isUsableTextField` now takes the node's `isPassword()` flag, so a password box is refused everywhere the focus is observed, and the floating card hint (`floating_hint_tap_or_hold`, all 8 locales) teaches tap and hold.
+
 ## [1.0.6] - 2026-12-03 (versionCode 57)
 
 ### Added
