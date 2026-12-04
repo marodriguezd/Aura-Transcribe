@@ -175,6 +175,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.w(TAG, "Failed to load native libraries", t);
@@ -426,6 +427,33 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(new Intent(this, AccessibilityDisclosureActivity.class));
                 } catch (RuntimeException t) {
                     Log.e(TAG, "Error opening the accessibility disclosure", t);
+                }
+            });
+        }
+
+        // Text-field scope: the bubble appears next to a focused text field
+        // and steps aside otherwise (see OverlayScopePolicy). The switch is
+        // independent of the overlay permission: it only changes when the
+        // running overlay is allowed to show.
+        MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
+        if (switchFieldScope != null) {
+            // setupFloatingModeControls() runs again on every onResume; drop
+            // the previous listener instead of stacking one per resume.
+            switchFieldScope.setOnCheckedChangeListener(null);
+            SettingsManager scopeSettings = new SettingsManager(this);
+            switchFieldScope.setChecked(scopeSettings.isFloatingFieldScopeEnabled());
+            switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
+                // A running overlay re-evaluates now, so turning the scope off
+                // brings the bubble straight back instead of waiting for the
+                // next focus event.
+                if (isServiceRunning(FloatingOverlayService.class)) {
+                    try {
+                        startService(new Intent(this, FloatingOverlayService.class)
+                                .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
+                    } catch (Throwable t) {
+                        Log.e(TAG, "Error refreshing the floating scope", t);
+                    }
                 }
             });
         }

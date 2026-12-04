@@ -2,6 +2,7 @@
 members = [
     ".",
     "crates/aura-core",
+    "crates/aura-llm",
 ]
 
 [package]

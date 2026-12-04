@@ -65,11 +65,40 @@ public class AccessibilityInsertionTest {
     }
 
     @Test
-    public void invertedSelectionIsTreatedAsUnknown() {
-        // start > end must not throw (substring would).
-        assertEquals("abc z",
+    public void replacesSelectionAtStartOfText() {
+        assertEquals("Hi world",
+                FloatingDictationAccessibilityService.insertAtSelection(
+                        "Hello world", 0, 5, "Hi"));
+        assertEquals(2,
+                FloatingDictationAccessibilityService.caretAfterInsert(
+                        "Hello world", 0, 5, 2));
+    }
+
+    @Test
+    public void replacesFullTextSelection() {
+        assertEquals("Completely new",
+                FloatingDictationAccessibilityService.insertAtSelection(
+                        "Old sentence", 0, 12, "Completely new"));
+        assertEquals(14,
+                FloatingDictationAccessibilityService.caretAfterInsert(
+                        "Old sentence", 0, 12, 14));
+    }
+
+    @Test
+    public void reversedSelectionBoundsReplaceSelectedRange() {
+        // Right-to-left selection drags report selStart > selEnd; normalize to [min, max].
+        assertEquals("Hello bold world",
+                FloatingDictationAccessibilityService.insertAtSelection(
+                        "Hello brave world", 11, 6, "bold"));
+        assertEquals(10,
+                FloatingDictationAccessibilityService.caretAfterInsert(
+                        "Hello brave world", 11, 6, 4));
+        assertEquals("a z",
                 FloatingDictationAccessibilityService.insertAtSelection(
                         "abc", 3, 1, " z"));
+        assertEquals(3,
+                FloatingDictationAccessibilityService.caretAfterInsert(
+                        "abc", 3, 1, 2));
     }
 
     @Test

@@ -11,8 +11,9 @@ use crate::jni_util;
 
 struct TranscribeFileState {
     jvm: Arc<jni::JavaVM>,
-    target_ref: jni::objects::GlobalRef,
+    target_ref: jni_util::JvmGlobalRef,
     current_cancel: Mutex<Option<Arc<AtomicBool>>>,
+    _busy: engine::AsrBusyGuard,
 }
 
 static STATE: Lazy<Mutex<Option<TranscribeFileState>>> = Lazy::new(|| Mutex::new(None));
@@ -37,7 +38,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
             return;
         }
     };
-    let target_ref = match env.new_global_ref(&activity) {
+    let target_ref = match jni_util::JvmGlobalRef::with_jvm(vm.clone(), &env, &activity) {
         Ok(r) => r,
         Err(e) => {
             log::error!(
@@ -52,6 +53,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         jvm: vm.clone(),
         target_ref: target_ref.clone(),
         current_cancel: Mutex::new(None),
+        _busy: engine::AsrBusyGuard::acquire(),
     };
     if let Some(previous_state) = STATE
         .lock()
@@ -69,11 +71,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     }
 
     // Load engine in background: decode setup must not wait for model I/O
-    let vm_clone = vm.clone();
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&vm_clone, &target_ref_clone);
+        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
     });
 }
 
@@ -161,7 +162,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         (state.jvm.clone(), state.target_ref.clone())
     };
 
+    let worker_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
+        let _busy = worker_busy;
         let mut env = match jvm.attach_current_thread() {
             Ok(e) => e,
             Err(_) => return,
@@ -184,7 +187,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         if let Some(eng_arc) = engine::get_engine() {
             jni_util::notify_status_with_session(&mut env, obj, "Transcribing...", op_id);
 
-            let res = engine::transcribe_shared(&eng_arc, buffer);
+            let res = engine::transcribe_file_shared(&eng_arc, buffer);
 
             if cancelled.load(Ordering::SeqCst) {
                 return;

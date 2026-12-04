@@ -19,6 +19,7 @@ import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -95,9 +96,14 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     // so a prompt saved by an older build keeps applying after the upgrade.
     private static final String PP_PROMPT_FILE = "pp_prompt";
     private static final String PP_PROMPT_PROFILE_FILE = "pp_prompt_profile";
+    private static final String PP_VOICE_EDIT_FILE = "pp_voice_edit";
+    private static final String PP_LOCAL_THREADS_FILE = "pp_local_threads";
+    private static final String PP_LOCAL_CTX_FILE = "pp_local_ctx";
     // Same file the credential store reads and removes (single source of truth).
     private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
     private static final String MIC_MODE_FILE = "mic_mode";
+    private static final String AUTO_LEARN_WORDS_FILE = "auto_learn_words";
+    private static final String FLOATING_FIELD_SCOPE_FILE = "floating_text_field_scope";
 
     // Sentinel that guarantees the legacy -> marker migration runs at most once.
     private static final String MIGRATION_SENTINEL = "pp_migrated";
@@ -149,7 +155,11 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         }
     }
 
+    /** Provider ID for the isolated on-device llama.cpp GGUF backend ({@code libaura_llm.so}). */
+    public static final String PROVIDER_LOCAL_LLM = "local_llm";
+
     public static final Provider[] PROVIDERS = new Provider[] {
+        new Provider(PROVIDER_LOCAL_LLM, "On-Device GGUF (Local)", null, ""),
         new Provider("groq",      "Groq",       "https://api.groq.com/openai/v1",       "llama-3.3-70b-versatile"),
         new Provider("openai",    "OpenAI",     "https://api.openai.com/v1",            "gpt-4o-mini"),
         new Provider("cerebras",  "Cerebras",   "https://api.cerebras.ai/v1",           "llama-3.3-70b"),
@@ -185,6 +195,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             }),
             message -> Log.e(TAG, message));
 
+    private static volatile Boolean sCachedMarkerEnabled = null;
+    private static volatile String sCachedProviderId = null;
+
     private final Context appContext;
 
     public SettingsManager(Context context) {
@@ -208,12 +221,16 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      * the ordered read, queued behind that import, and finds the credential.
      */
     public boolean isPostProcessSwitchedOn() {
-        return MarkerFileHelper.exists(appContext, PP_ENABLED_FILE)
+        return isPostProcessMarkerSet()
                 && isProviderAvailable(getProviderId());
     }
 
     public boolean isPostProcessMarkerSet() {
-        return MarkerFileHelper.exists(appContext, PP_ENABLED_FILE);
+        Boolean cached = sCachedMarkerEnabled;
+        if (cached != null) return cached;
+        boolean exists = MarkerFileHelper.exists(appContext, PP_ENABLED_FILE);
+        sCachedMarkerEnabled = exists;
+        return exists;
     }
 
     /**
@@ -224,8 +241,23 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      */
     public static boolean resolvePostProcessConfigured(String providerId,
                                                       ApiKeyRead credential) {
+        return resolvePostProcessConfigured(providerId, credential, false, false);
+    }
+
+    /**
+     * Full configuration guard supporting both cloud providers (credential-backed)
+     * and {@link #PROVIDER_LOCAL_LLM} (on-device GGUF model + native library,
+     * requiring no API key and never touching {@link SecureCredentialStore}).
+     */
+    public static boolean resolvePostProcessConfigured(String providerId,
+                                                      ApiKeyRead credential,
+                                                      boolean hasValidLocalModel,
+                                                      boolean isLocalNativeAvailable) {
         if (!isProviderAvailable(providerId)) {
             return false;
+        }
+        if (PROVIDER_LOCAL_LLM.equals(providerId)) {
+            return hasValidLocalModel && isLocalNativeAvailable;
         }
         return credential != null && credential.hasCredential();
     }
@@ -238,7 +270,16 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      */
     public static boolean resolvePostProcessEnabled(boolean switchedOn, String providerId,
                                                    ApiKeyRead credential) {
-        return switchedOn && resolvePostProcessConfigured(providerId, credential);
+        return resolvePostProcessEnabled(switchedOn, providerId, credential, false, false);
+    }
+
+    /** Full enabled guard supporting both cloud providers and {@link #PROVIDER_LOCAL_LLM}. */
+    public static boolean resolvePostProcessEnabled(boolean switchedOn, String providerId,
+                                                   ApiKeyRead credential,
+                                                   boolean hasValidLocalModel,
+                                                   boolean isLocalNativeAvailable) {
+        return switchedOn && resolvePostProcessConfigured(
+                providerId, credential, hasValidLocalModel, isLocalNativeAvailable);
     }
 
     /**
@@ -249,11 +290,30 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      * cannot run in this build is never persisted as enabled.
      */
     public void setPostProcessEnabled(boolean enabled) {
-        if (enabled && !isProviderAvailable(getProviderId())) {
-            MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, false);
-            return;
+        boolean effective = enabled && isProviderAvailable(getProviderId());
+        sCachedMarkerEnabled = effective;
+        MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+        if (!effective) {
+            unloadLocalLlmAsync();
         }
-        MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, enabled);
+    }
+
+    /**
+     * Non-blocking counterpart of {@link #setPostProcessEnabled(boolean)} for UI
+     * toggle listeners: updates the in-memory switch cache immediately and
+     * persists the marker (plus optional local LLM unload) on the background
+     * credential lane so the Android main thread performs zero disk writes.
+     */
+    public void setPostProcessEnabledAsync(boolean enabled) {
+        final boolean effective = enabled && isProviderAvailable(getProviderId());
+        sCachedMarkerEnabled = effective;
+        CREDENTIAL_OPS.submit(() -> {
+            MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+            if (!effective) {
+                LocalLlmBridge.unloadIfLoaded();
+            }
+            return true;
+        }, null, null);
     }
 
     // Ordered credential reads (credential lane)
@@ -280,27 +340,49 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     /**
      * Ordered, off-main "is AI fix on and usable?" check: the switch state combined
-     * with a credential read queued behind every pending mutation.
+     * with a credential read (cloud) or local GGUF model + native availability check
+     * ({@link #PROVIDER_LOCAL_LLM}) queued behind every pending mutation.
      */
     public void readPostProcessEnabled(Executor callbackExecutor, Consumer<Boolean> callback) {
         if (callback == null) return;
         CREDENTIAL_OPS.submitValue(
-                () -> resolvePostProcessEnabled(isPostProcessSwitchedOn(), getProviderId(),
-                        readApiKeyOnLane()),
+                () -> {
+                    String providerId = getProviderId();
+                    boolean switchedOn = isPostProcessSwitchedOn();
+                    if (PROVIDER_LOCAL_LLM.equals(providerId)) {
+                        return resolvePostProcessEnabled(
+                                switchedOn,
+                                providerId,
+                                null,
+                                getLocalLlmModelStore().hasValidActiveModel(),
+                                LocalLlmBridge.isNativeAvailable());
+                    }
+                    return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
+                },
                 callbackExecutor,
                 enabled -> callback.accept(Boolean.TRUE.equals(enabled)));
     }
 
     /**
      * Ordered, off-main "is AI fix configured and ready to use?" check: the credential
-     * state queued behind every pending mutation, ignoring whether
-     * the switch is currently on. Used when toggling AI fix from the keyboard or overlay.
+     * state (cloud) or local GGUF model + native availability check ({@link #PROVIDER_LOCAL_LLM}),
+     * ignoring whether the switch is currently on. Used when toggling AI fix from the
+     * keyboard or overlay.
      */
     public void readPostProcessConfigured(Executor callbackExecutor, Consumer<Boolean> callback) {
         if (callback == null) return;
         CREDENTIAL_OPS.submitValue(
-                () -> resolvePostProcessConfigured(getProviderId(),
-                        readApiKeyOnLane()),
+                () -> {
+                    String providerId = getProviderId();
+                    if (PROVIDER_LOCAL_LLM.equals(providerId)) {
+                        return resolvePostProcessConfigured(
+                                providerId,
+                                null,
+                                getLocalLlmModelStore().hasValidActiveModel(),
+                                LocalLlmBridge.isNativeAvailable());
+                    }
+                    return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
+                },
                 callbackExecutor,
                 configured -> callback.accept(Boolean.TRUE.equals(configured)));
     }
@@ -347,12 +429,89 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getProviderId() {
+        String cached = sCachedProviderId;
+        if (cached != null) return cached;
         String value = readMarker(PP_PROVIDER_FILE);
-        return (value == null || value.isEmpty()) ? "custom" : value;
+        String resolved = (value == null || value.isEmpty()) ? "custom" : value;
+        sCachedProviderId = resolved;
+        return resolved;
     }
 
     public void setProviderId(String id) {
+        String resolved = (id == null || id.isEmpty()) ? "custom" : id;
+        sCachedProviderId = resolved;
         writeMarker(PP_PROVIDER_FILE, id);
+        if (!PROVIDER_LOCAL_LLM.equals(resolved)) {
+            // Reclaim resident local LLM RAM immediately when switching to cloud mode.
+            unloadLocalLlmAsync();
+        }
+    }
+
+    /** Dedicated storage for on-device LLM GGUF weights ({@code filesDir/llm_models/}). */
+    public LocalLlmModelStore getLocalLlmModelStore() {
+        return new LocalLlmModelStore(appContext.getFilesDir());
+    }
+
+    @Override
+    public String getLocalModelPath() {
+        File active = getLocalLlmModelStore().resolveActiveModelFile();
+        return active != null ? active.getAbsolutePath() : "";
+    }
+
+    @Override
+    public int getLocalThreads() {
+        return LocalLlmBridge.clampThreads(readIntMarker(PP_LOCAL_THREADS_FILE,
+                DeviceMemoryPolicy.BASELINE_THREADS));
+    }
+
+    public void setLocalThreads(int threads) {
+        writeMarker(PP_LOCAL_THREADS_FILE, String.valueOf(LocalLlmBridge.clampThreads(threads)));
+    }
+
+    @Override
+    public int getLocalContextSize() {
+        return LocalLlmBridge.clampContextSize(readIntMarker(PP_LOCAL_CTX_FILE,
+                DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE));
+    }
+
+    public void setLocalContextSize(int contextSize) {
+        writeMarker(PP_LOCAL_CTX_FILE,
+                String.valueOf(LocalLlmBridge.clampContextSize(contextSize)));
+    }
+
+    @Override
+    public DeviceMemoryPolicy.RamTier getDeviceRamTier() {
+        try {
+            android.app.ActivityManager am =
+                    (android.app.ActivityManager) appContext.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                return DeviceMemoryPolicy.classifyTier(mi.totalMem, am.isLowRamDevice());
+            }
+        } catch (Exception ignored) {
+            // Fall back conservatively to the 4 GB baseline tier.
+        }
+        return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+    }
+
+    private int readIntMarker(String fileName, int defaultValue) {
+        String raw = readMarker(fileName);
+        if (raw == null || raw.trim().isEmpty()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException ignored) {
+            return defaultValue;
+        }
+    }
+
+    private static void unloadLocalLlmAsync() {
+        CREDENTIAL_OPS.submit(() -> {
+            LocalLlmBridge.unloadIfLoaded();
+            return true;
+        }, null, null);
     }
 
     public String getEffectiveApiUrl() {
@@ -499,6 +658,72 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return appContext.getString(R.string.pp_default_prompt);
     }
 
+    @Override
+    public String getVoiceEditPrompt() {
+        return appContext.getString(R.string.pp_voice_edit_prompt);
+    }
+
+    /**
+     * Whether selection-aware Voice Edit Mode is enabled (default {@code true}).
+     * Stored as marker {@code pp_voice_edit} ({@code "1"} / {@code "0"}).
+     */
+    @Override
+    public boolean isVoiceEditEnabled() {
+        String value = readMarker(PP_VOICE_EDIT_FILE);
+        if (value == null || value.isEmpty()) return true;
+        return !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setVoiceEditEnabled(boolean enabled) {
+        writeMarker(PP_VOICE_EDIT_FILE, enabled ? "1" : "0");
+    }
+
+    /** Per-app prompt profile routing rules stored in {@code filesDir()}. */
+    public AppProfileRules getAppProfileRules() {
+        return new AppProfileRules(appContext.getFilesDir());
+    }
+
+    /**
+     * Resolves the prompt body for {@code appPackage} via {@link AppProfileRules},
+     * falling back to the global active prompt when no rule matches or the mapped
+     * profile no longer exists.
+     */
+    @Override
+    public String getPromptBodyForApp(String appPackage) {
+        if (appPackage == null || appPackage.trim().isEmpty()) {
+            return getActivePromptBody();
+        }
+        String fallbackId = getActivePromptProfileId();
+        String resolvedId = getAppProfileRules().resolveProfileId(
+                appPackage, fallbackId, new HashSet<>(getPromptProfileIds()));
+        return getPromptBody(resolvedId);
+    }
+
+    @Override
+    public boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
+        String resolvedId;
+        if (appPackage == null || appPackage.trim().isEmpty()) {
+            resolvedId = getActivePromptProfileId();
+        } else {
+            String fallbackId = getActivePromptProfileId();
+            resolvedId = getAppProfileRules().resolveProfileId(
+                    appPackage, fallbackId, new HashSet<>(getPromptProfileIds()));
+        }
+        if (!PROMPT_DEFAULT_ID.equals(resolvedId)) {
+            return false;
+        }
+        String defaultPromptTrimmed = getDefaultPrompt().trim();
+        String storedOverride = PromptProfiles.read(appContext.getFilesDir(), PROMPT_DEFAULT_ID);
+        if (storedOverride != null && !storedOverride.trim().isEmpty()) {
+            return storedOverride.trim().equals(defaultPromptTrimmed);
+        }
+        String legacy = readMarker(PP_PROMPT_FILE);
+        if (legacy != null && !legacy.trim().isEmpty()) {
+            return legacy.trim().equals(defaultPromptTrimmed);
+        }
+        return true;
+    }
+
     /**
      * Stores the body of prompt {@code id}.
      *
@@ -546,8 +771,11 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     public boolean deletePromptProfile(String id) {
         if (id == null || PROMPT_DEFAULT_ID.equals(id)) return false;
         boolean deleted = PromptProfiles.delete(appContext.getFilesDir(), id);
-        if (deleted && id.equals(getActivePromptProfileId())) {
-            setActivePromptProfileId(PROMPT_DEFAULT_ID);
+        if (deleted) {
+            if (id.equals(getActivePromptProfileId())) {
+                setActivePromptProfileId(PROMPT_DEFAULT_ID);
+            }
+            getAppProfileRules().pruneMissingProfiles(new HashSet<>(getPromptProfileIds()));
         }
         return deleted;
     }
@@ -559,6 +787,40 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public void setMicMode(String mode) {
         writeMarker(MIC_MODE_FILE, mode != null ? mode : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY);
+    }
+
+    /**
+     * Whether automatic learning of user post-dictation corrections into
+     * {@code custom_words} is enabled (default {@code true}).
+     */
+    public boolean isAutoLearnWordsEnabled() {
+        String value = readMarker(AUTO_LEARN_WORDS_FILE);
+        if (value == null || value.isEmpty()) return true;
+        return !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setAutoLearnWordsEnabled(boolean enabled) {
+        writeMarker(AUTO_LEARN_WORDS_FILE, enabled ? "1" : "0");
+    }
+
+    /**
+     * Whether the floating bubble should only appear while a text field in
+     * another app has input focus (default {@code true}: that is the behaviour
+     * of desktop dictation bubbles, and the reason the setting exists).
+     *
+     * <p>Stored as marker {@code floating_text_field_scope} ({@code "1"} /
+     * {@code "0"}), so the setting survives process death the same way every
+     * other non-secret setting does. Only the overlay service reads it, and it
+     * reads it on the main thread when focus changes settle — never per frame.</p>
+     */
+    public boolean isFloatingFieldScopeEnabled() {
+        String value = readMarker(FLOATING_FIELD_SCOPE_FILE);
+        if (value == null || value.isEmpty()) return true;
+        return !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setFloatingFieldScopeEnabled(boolean enabled) {
+        writeMarker(FLOATING_FIELD_SCOPE_FILE, enabled ? "1" : "0");
     }
 
     // Marker file helpers: typed read/write over filesDir markers for Rust
@@ -615,15 +877,30 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static boolean runStartupMigration(Context app) {
         File filesDir = app.getFilesDir();
         File sentinel = new File(filesDir, MIGRATION_SENTINEL);
+        boolean ok;
         if (sentinel.exists()) {
             // The ordinary settings migration may already be complete while a
             // previous process could not open Android Keystore. Retry the API
             // key migration independently, keeping its own process lock and
             // still going through the credential lane so it can never interleave
             // with a save or a deletion.
-            return runLegacyApiKeyMigrationRetry(app, filesDir);
+            ok = runLegacyApiKeyMigrationRetry(app, filesDir);
+        } else {
+            ok = runFullMigration(app, filesDir);
         }
-        return runFullMigration(app, filesDir);
+        refreshSwitchCache(filesDir);
+        return ok;
+    }
+
+    private static void refreshSwitchCache(File filesDir) {
+        if (filesDir == null) return;
+        if (sCachedMarkerEnabled == null) {
+            sCachedMarkerEnabled = new File(filesDir, PP_ENABLED_FILE).exists();
+        }
+        if (sCachedProviderId == null) {
+            String value = MarkerFileHelper.readStringFromFile(filesDir, PP_PROVIDER_FILE, null);
+            sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
+        }
     }
 
     /**

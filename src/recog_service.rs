@@ -13,12 +13,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use jni::objects::{GlobalRef, JClass, JObject};
+use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
 use once_cell::sync::Lazy;
 
 use crate::engine;
-use crate::jni_util;
+use crate::jni_util::{self, JvmGlobalRef};
 use crate::voice_session::SendStream;
 
 // Endpointing / VAD tuning
@@ -77,7 +77,8 @@ struct Endpoint {
     /// delivers the transcription.
     stream_lock: Mutex<()>,
     jvm: Arc<jni::JavaVM>,
-    target: GlobalRef,
+    target: JvmGlobalRef,
+    _busy: engine::AsrBusyGuard,
 }
 
 struct Session {
@@ -171,17 +172,13 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
 
-    let jvm = match env.get_java_vm() {
-        Ok(vm) => Arc::new(vm),
-        Err(_) => return,
-    };
-    let target_ref = match env.new_global_ref(&service) {
+    let target_ref = match JvmGlobalRef::new(&env, &service) {
         Ok(r) => r,
         Err(_) => return,
     };
 
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&jvm, &target_ref);
+        let _ = engine::ensure_loaded_from_thread(&target_ref);
     });
 }
 
@@ -198,7 +195,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         Ok(vm) => Arc::new(vm),
         Err(_) => return,
     };
-    let target = match env.new_global_ref(&service) {
+    let target = match JvmGlobalRef::with_jvm(jvm.clone(), &env, &service) {
         Ok(r) => r,
         Err(_) => return,
     };
@@ -242,6 +239,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         stream_lock: Mutex::new(()),
         jvm: jvm.clone(),
         target,
+        _busy: engine::AsrBusyGuard::acquire(),
     });
     let stream_holder: Arc<Mutex<Option<SendStream>>> = Arc::new(Mutex::new(None));
 
@@ -308,6 +306,13 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         "(I)V",
         &[shared.session_id.into()],
     );
+
+    if !engine::is_engine_loaded() {
+        let preload_ref = shared.target.clone();
+        std::thread::spawn(move || {
+            let _ = engine::ensure_loaded_from_thread(&preload_ref);
+        });
+    }
 
     // Endpoint monitor.
     let mon_shared = shared.clone();

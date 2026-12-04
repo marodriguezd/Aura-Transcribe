@@ -163,6 +163,18 @@
     <string name="pp_test_success">Nachbearbeitung funktioniert</string>
     <string name="pp_test_error">Nachbearbeitungstest fehlgeschlagen: %1$s</string>
     <string name="pp_not_configured_prompt">KI-Nachbearbeitung ist nicht konfiguriert. Bitte fügen Sie einen API-Schlüssel in den Einstellungen hinzu.</string>
+    <string name="pp_voice_edit_enable">Sprachbearbeitungsmodus (markierten Text bearbeiten)</string>
+    <string name="pp_app_rules_button">Prompt-Regeln pro App</string>
+    <string name="pp_app_rules_title">Prompt-Regeln pro App</string>
+    <string name="pp_app_rules_empty">Noch keine App-Regeln vorhanden. Fügen Sie eine Regel hinzu, um in einer bestimmten App einen eigenen Prompt zu verwenden.</string>
+    <string name="pp_app_rules_add">Regel hinzufügen</string>
+    <string name="pp_app_rule_add_title">App-Regel hinzufügen</string>
+    <string name="pp_app_rule_package_hint">App-Paketname (z. B. com.whatsapp)</string>
+    <string name="pp_app_rule_invalid_package">Gültigen App-Paketnamen eingeben</string>
+    <string name="pp_app_rule_saved">Regel gespeichert</string>
+    <string name="pp_app_rule_delete_title">Regel entfernen?</string>
+    <string name="pp_app_rule_delete_message">Prompt-Regel für %1$s entfernen?</string>
+    <string name="pp_app_rule_deleted">Regel entfernt</string>
 
     <!-- Benutzerwörterbuch (Fork-Zusatz): phonetische Nachbearbeitung -->
     <string name="cw_card_title">Eigene Wörter</string>
@@ -175,6 +187,7 @@
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Speichern des Wörterbuchs fehlgeschlagen</string>
+    <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="debug_model_title">Debug-Modell erforderlich</string>
@@ -243,12 +256,11 @@
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Schwebende Sprachdiktat-Blase</string>
     <string name="floating_status_idle">Tippen Sie auf die Blase, um zu sprechen</string>
-    <string name="floating_status_listening">Zuhören…</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
-    <string name="floating_action_cancel">Abbrechen</string>
+    <string name="floating_status_inserted">✓ Eingefügt</string>
     <string name="floating_action_insert">Einfügen</string>
-    <string name="floating_ai_fix_toggle">KI-Korrektur</string>
+    <string name="floating_action_more">Weitere Aktionen</string>
     <string name="floating_overlay_permission_title">Überlagerungsberechtigung erforderlich</string>
     <string name="floating_overlay_permission_msg">Bitte erteilen Sie die Berechtigung Über anderen Apps anzeigen, um die schwebende Diktierblase zu verwenden.</string>
     <string name="floating_service_name">Schwebendes Diktat-Overlay</string>
@@ -274,6 +286,8 @@
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
     <string name="floating_card_title">Schwebendes Diktat &amp; Barrierefreiheit</string>
     <string name="floating_card_subtitle">Schwebende Blase im Whisperflow-Stil mit automatischer Einfügung.</string>
+    <string name="switch_floating_field_scope">Nur in Textfeldern anzeigen</string>
+    <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
     <string name="btn_overlay_permission">Überlagerungsberechtigung</string>
     <string name="btn_accessibility_permission">Barrierefreiheit-Berechtigung</string>
 
@@ -298,4 +312,29 @@
     <string name="setting_language">App-Sprache</string>
     <string name="language_auto">Automatisch (System)</string>
     <string name="ime_subtype_voice">Sprache</string>
+    <!-- On-device LLM post-processing (local_llm) -->
+    <string name="pp_local_model_label">Lokales GGUF-Modell</string>
+    <string name="pp_local_model_none">Kein GGUF-Modell ausgewählt</string>
+    <string name="pp_local_model_manage">Lokale Modelle verwalten</string>
+    <string name="pp_local_model_required">Importiere und wähle zuerst ein lokales GGUF-Modell aus</string>
+    <string name="pp_local_engine_unavailable">Die lokale LLM-Engine ist auf diesem Gerät nicht verfügbar</string>
+    <string name="pp_local_models_title">Lokale LLM-Modelle</string>
+    <string name="pp_local_models_empty">Noch keine GGUF-Modelle importiert. Importiere eine .gguf-Datei oder durchsuche empfohlene Modelle.</string>
+    <string name="pp_local_models_import">GGUF importieren</string>
+    <string name="pp_local_models_recommended">Empfohlen</string>
+    <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
+    <string name="pp_local_model_desc_qwen05b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Bereinigung neben Nemotron ASR</string>
+    <string name="pp_local_model_desc_qwen15b">Optional für 6 GB+ RAM · Q4_K_M (~1,0 GB) — stärkere Zeichensetzung &amp; Korrektur</string>
+    <string name="pp_local_model_desc_qwen3b">Optional für 8 GB+ RAM · Q4_K_M (~2,0 GB) — am besten für Sprachbearbeitung &amp; Mehrsprachigkeit</string>
+    <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>
+    <string name="pp_local_model_fit_too_large">Zu groß für den RAM dieses Geräts — wird übersprungen, um Abstürze zu vermeiden</string>
+    <string name="pp_local_model_too_large_error">Das ausgewählte GGUF-Modell ist zu groß für den RAM dieses Geräts</string>
+    <string name="pp_local_model_importing">GGUF-Modell wird importiert…</string>
+    <string name="pp_local_model_imported">%1$s importiert</string>
+    <string name="pp_local_model_import_failed">Import fehlgeschlagen: %1$s</string>
+    <string name="pp_local_model_selected">Aktives lokales Modell: %1$s</string>
+    <string name="pp_local_model_delete_title">Lokales Modell löschen?</string>
+    <string name="pp_local_model_delete_message">„%1$s“ aus dem lokalen LLM-Speicher löschen?</string>
+    <string name="pp_local_model_deleted">Lokales Modell gelöscht</string>
+    <string name="pp_local_model_use">Modell verwenden</string>
 </resources>

@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use jni::objects::{JClass, JObject};
+use jni::objects::{JClass, JObject, JString};
 use jni::JNIEnv;
 use once_cell::sync::Lazy;
 
@@ -34,7 +34,17 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     _env: JNIEnv,
     _class: JClass,
 ) {
+    crate::corrector::clear_ephemeral_context();
     *FLOATING_STATE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_setEphemeralContext(
+    mut env: JNIEnv,
+    _class: JClass,
+    context: JString,
+) {
+    crate::jni_util::set_ephemeral_context_from_jstring(&mut env, context);
 }
 
 #[no_mangle]

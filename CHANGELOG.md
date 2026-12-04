@@ -4,9 +4,49 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-03 (versionCode 57)
+
+### Added
+- **Text-field scope for the floating bubble.** The pill now appears when a text field in another app takes input focus and steps aside when that field goes away, like desktop dictation bubbles, instead of hovering over every app (`OverlayScopePolicy`, `FloatingOverlayService.onTextFieldFocusChanged`). A 400 ms grace period absorbs apps that tear their field down and rebuild it when the keyboard opens; recording, an open card or a transcript waiting for Insert always keep the control on screen; without Accessibility access it stays visible because focus cannot be observed. The new `switch_floating_field_scope` setting (marker `floating_text_field_scope`, default on) restores the previous always-visible pill and re-evaluates a running overlay through `ACTION_REFRESH_SCOPE`.
+- `FloatingDictationAccessibilityService` now publishes that focus flag to the overlay and caches the enabled keyboard packages, so IME windows and key focus are no longer read as the text field losing focus.
+
+### Changed
+- `FloatingOverlayService` hides the overlay with a visibility change on the attached window instead of stopping the foreground service: reappearing is instant, a session is never interrupted, and the hidden state survives theme re-inflation and the idle timer.
+
+### Fixed
+- **The 1.0.5 verification was red because of a hidden platform API.** `applyWindowBlur` called `WindowManager.LayoutParams.setBlurAutoUpdate(false)`, which is `@hide` and absent from the public SDK, so `:app:compileDebugJavaWithJavac` failed and the unit-test gate never ran a single test on that branch. The call is removed, the public `setBlurBehindRadius` and `FLAG_BLUR_BEHIND` stay, and 1.0.6 is the first green verification of the redesigned overlay.
+- **CI diagnostics for the unit-test gate.** Its Gradle log was never published, so a red run reported only "exit code 1". `scripts/report_unit_test_failures.py` turns the JUnit XML into per-test annotations and a job summary, and falls back to the Gradle log tail when compilation failed before any test ran.
+- The keyboard opening no longer clears the remembered insert target, which used to cost the accessibility paste path its fallback node the moment the user started typing.
+
+## [1.0.5] - 2026-12-03 (versionCode 56)
+
+### Changed
+- **Floating overlay rebuilt as one dictation surface.** The 64 dp bubble and the always-visible IME-style panel became a 48 dp waveform pill that expands into a card whose only permanent row is the transcript header (status dot, waveform, status word, progress, chevron). AI Fix, Cancel and close moved into a strip the chevron opens (`floating_action_more` in all 8 locales); no new JNI surface, service or process.
+- **Live transcript is the card body.** Partials render in `floating_partial_scroll` (no result box), grow 1→6 lines from the text's own laid-out lines (`resizeBodyToText`, `MAX_BODY_LINES`) and then scroll pinned to the newest words; `deliverFinalText` reuses the same body instead of emptying it. The 132 dp record area was folded into that region as a 48 dp record row, so the card no longer grows for text and again for the mic, and its height no longer changes when the keyboard opens (`handleImeVisibility` now only calls `keepPanelAboveBottom`).
+- **Resting state without an edge handle.** After 2.5 s idle the pill shrinks in place to a 56 dp icon-only pill flush to the edge (`RESTING_PILL_WIDTH_DP`, `calculateRestingX`, `applyRestingAppearance`) and comes back to full size on tap or drag; the timer restarts from the edge snap, the collapse and the end of a session. `bg_docked_pill_left/right` and the `DOCKED_*` geometry were removed.
+- **Result handoff.** Auto-paste now confirms with `✓ Inserted` for 700 ms, fades and collapses to the saved pill position; the Insert action falls back to the clipboard if accessibility insertion is refused, long-press copies the transcript, and an empty result returns to the record row without a toast.
+- **Depth and accessibility.** On API 31+ the expanded card requests a 24 dp cross-window blur when `WindowManager.isCrossWindowBlurEnabled()` is true and falls back to the same surface at 88 % alpha otherwise (`applyWindowBlur`, `applyCardSurfaceAlpha`); the pulse, chevron rotation, dismiss scale and inserted fade are skipped under touch exploration, the kept transcript is announced once, the Insert action is pinned to 48 dp, and the voice keyboard shares `bg_dictation_card` plus the `ime_*` / `action_cancel` labels (the duplicate `floating_ai_fix_toggle`, `floating_action_cancel` and `floating_status_listening` keys were removed from all 8 locales).
+
+### Fixed
+- Overlay geometry for a non-square surface: `measureBubbleWidth` drives the drag clamp, the saved `floating_bubble_pos` marker is read as the pill's left/top (resting pill included) and the edge snap can no longer park a wide pill half off screen.
+- `reapplyTheme` restores the record row and the transcript body it had before the re-inflation, so a light/dark switch mid-session no longer leaves an empty card.
+- Stopping a session that already shows text is reliable: the transcript ScrollView and the card both carry the stop target, instead of relying on a click that the scrolling body could consume.
+
+## [1.0.4] - 2026-12-03 (versionCode 55)
+
+### Added
+- **Context-aware dictation:** `DictationContext` captures bounded screen, cursor and selection text, and the native engine (`crates/aura-core/src/context.rs`) derives an ephemeral per-session phonetic vocabulary so high-signal technical terms and proper nouns are favoured without ever polluting persistent custom words.
+- **Per-app prompt routing:** `AppProfileRules` maps package names to prompt profiles, and `SettingsManager.getPromptBodyForApp` resolves the body with the selected profile as fallback.
+- **Voice Edit Mode:** selected text is rewritten through spoken commands from both the voice keyboard and the accessibility overlay.
+- **Automatic custom-word learning:** `CorrectionLearner` tracks single-word corrections made right after dictation off the main thread and promotes repeatedly consistent ones into custom words.
+- **Neuro-Symbolic Harness:** `NeuroSymbolicHarness` pre-cleans stutters and repetitions, caps the local context budget, strips small-model chatter, blocks repetition loops, preserves numbers, negations, URLs and technical casing, and aligns cursor-continuation capitalization with guaranteed fallback safety.
+- **Local on-device LLM post-processing (`crates/aura-llm`, `libaura_llm.so`):** an isolated `llama.cpp` GGUF engine (`llama-cpp-2` / `llama-cpp-sys-2` pinned `=0.1.146`, own version script and 16 KB-aligned ELF) reached through `LocalLlmBridge` (lazy `c++_shared` → `aura_llm` load) and offered as an optional `local_llm` backend of `PostProcessor`, so post-processing can run fully offline instead of only against the cloud endpoint.
+- **Local model management:** GGUF files are imported atomically into `filesDir()/llm_models/` by `LocalLlmModelStore` (active model recorded in the `pp_local_model` marker) and are never bundled with the app; deleting or replacing the active model unloads the engine.
+- **Resource discipline and telemetry:** idle ASR/LLM memory is reclaimed on `onTrimMemory` and after inference (`App`, `SettingsManager`), the session paths no longer perform disk IO on the main thread, and local-LLM generation is reported by the existing telemetry hooks.
+
 ### Changed & Cleaned
 - **Repository & Distribution Hygiene:** Removed unused F-Droid (`FDROID.md`) and Google Play/Fastlane (`fastlane/`) descriptors, the unexecuted `:benchmark` Macrobenchmark module and synthetic benchmark scripts, redundant translated `README_*.md` files, duplicate nested lockfiles, `.cargo/config.toml.example`, `LICENSE_AUDIT.md`, and obsolete `UserDictionaryHelper` / `READ_USER_DICTIONARY` code.
-- **Dead Surface Removal:** Removed the non-functional on-device `S1-mini` (`local_s1`) post-processing path across Java, Rust (`post_processor.rs`, `normalizer.rs`), and resources (leaving 29 verified JNI declarations), alongside unused Material 3 resource definitions.
+- **Dead Surface Removal:** Removed the non-functional on-device `S1-mini` (`local_s1`) post-processing path across Java, Rust (`post_processor.rs`, `normalizer.rs`), and resources (leaving 29 verified JNI declarations at that point; the local LLM bridge adds 8 more), alongside unused Material 3 resource definitions.
 - **Build & CI Hardening:** Pruned benchmark/window/profileinstaller dependencies and `benchmark` buildType, deduplicated `downloadModels` / `copyModelLicense`, fixed `.cargo/config.toml` ARMv8.2 target features (`+neon,+fp16,+dotprod`), removed CI `sed` mutations on `gradle.properties`, enforced `PUBLISH_GUARD` on release artifact uploads, and moved version/tag verification earlier in `android_release.yml`.
 - **Docs & Legal Sync:** Updated and compacted `AGENTS.md`, synced `MODEL_LICENSE.md` and `THIRD_PARTY_NOTICES.md` byte-identically with packaged assets, and updated `README.md` and Python verification gates (`check_license_docs.py`, `check_release_notes.py`, `check_release_workflow.py`, `send_telegram.py`, `check_translations.py`).
 

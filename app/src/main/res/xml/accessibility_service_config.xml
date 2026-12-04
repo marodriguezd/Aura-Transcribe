@@ -4,7 +4,10 @@
 
   Narrow by design (Google Play "Use of AccessibilityService APIs" and data
   minimisation): the service exists only to put already-recognised text into the
-  text field the user is currently focused on.
+  text field the user is currently focused on, and to report whether such a field
+  currently has focus (a single boolean the floating bubble uses to appear only
+  next to a text field — see OverlayScopePolicy). No window content, text or
+  package name leaves the service.
 
   Compared with the previous configuration:
     * typeViewClicked and typeViewTextSelectionChanged were removed. The service

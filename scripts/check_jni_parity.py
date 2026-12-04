@@ -497,8 +497,17 @@ def scan_rust(root: Path) -> list[RustExport]:
     src_root = root / "src"
     if not src_root.is_dir():
         raise GateError(f"Rust source tree not found: {src_root}")
+    rust_roots = [src_root]
+    crates_dir = root / "crates"
+    if crates_dir.is_dir():
+        for crate_src in sorted(crates_dir.glob("*/src")):
+            if crate_src.is_dir():
+                rust_roots.append(crate_src)
     exports: list[RustExport] = []
-    for path in sorted(src_root.rglob("*.rs")):
+    rust_files = sorted(
+        path for rust_root in rust_roots for path in rust_root.rglob("*.rs")
+    )
+    for path in rust_files:
         text = path.read_text(encoding="utf-8", errors="replace")
         code = strip_rust_literals_and_comments(text)
         scopes = test_cfg_scopes(code)

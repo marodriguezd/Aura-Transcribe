@@ -32,6 +32,7 @@ public class RecognizeActivity extends AppCompatActivity {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.e(TAG, "Failed to load native libraries", t);
@@ -298,7 +299,7 @@ public class RecognizeActivity extends AppCompatActivity {
                 // user speech into production logcat.
                 if (BuildConfig.DEBUG) {
                     Log.i(TAG, "Post-processing enabled, sending final transcript ("
-                            + text.length() + " chars) to " + settings.getEffectiveApiUrl());
+                            + text.length() + " chars) via provider=" + settings.getProviderId());
                     Log.i(TAG, "PP-RAW: " + text);
                 }
 

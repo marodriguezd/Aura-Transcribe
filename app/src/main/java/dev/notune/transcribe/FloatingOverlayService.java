@@ -7,6 +7,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -15,10 +17,12 @@ import android.content.res.ColorStateList;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
@@ -32,8 +36,10 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
+import android.view.accessibility.AccessibilityManager;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -71,6 +77,9 @@ public class FloatingOverlayService extends Service {
 
     public static final String ACTION_START = "dev.notune.transcribe.action.START_FLOATING";
     public static final String ACTION_STOP = "dev.notune.transcribe.action.STOP_FLOATING";
+    /** Re-evaluates the text-field scope after the user flips its switch. */
+    public static final String ACTION_REFRESH_SCOPE =
+            "dev.notune.transcribe.action.REFRESH_FLOATING_SCOPE";
 
     // Marker file in filesDir() holding the bubble position as "x,y", so the
     // bubble comes back where the user left it across service restarts.
@@ -80,6 +89,7 @@ public class FloatingOverlayService extends Service {
         try {
             System.loadLibrary("c++_shared");
             System.loadLibrary("android_transcribe_app");
+            AsrEngineBridge.markNativeLoaded();
         } catch (Throwable t) {
             try {
                 Log.e(TAG, "Failed to load native libraries", t);
@@ -93,8 +103,12 @@ public class FloatingOverlayService extends Service {
     private boolean mViewIsNight;
 
     private View mBubbleRoot;
-    private View mBubbleCircle;
-    private MicLevelView mBubbleMicLevel;
+    private View mBubbleContent;
+    private WaveformView mBubbleWaveform;
+    private WaveformView mPanelWaveform;
+    private View mStatusDot;
+    private ImageView mMoreButton;
+    private View mActionStrip;
     private View mPanelRoot;
     private View mRecordCircle;
 
@@ -110,8 +124,7 @@ public class FloatingOverlayService extends Service {
     private ScrollView mPartialScroll;
     private TextView mPartialText;
 
-    private View mRecordContainer;
-    private MicLevelView mMicLevelView;
+    private View mRecordRow;
     private ImageView mBubbleIcon;
     private ImageView mMicIcon;
     private Button mInsertButton;
@@ -132,25 +145,67 @@ public class FloatingOverlayService extends Service {
     // Safety net that stops the service if the fade animation gets cancelled.
     private final Runnable mFadeStopFallback = this::stopSelf;
 
-    private static final long INACTIVITY_DOCK_DELAY_MS = 2500L;
-    public static final int DOCKED_HANDLE_WIDTH_DP = 14;
-    public static final int DOCKED_VISIBLE_WIDTH_DP = 14;
-    public static final float DOCKED_OFFSCREEN_RATIO = 0.75f;
-    private static final float DOCKED_RESTING_ALPHA = 0.80f;
+    // Idle time before the pill shrinks to its compact resting state. The
+    // resting state is a small icon-only pill that stays fully visible, not the
+    // 14 dp edge handle it used to dock into: a sliver is hard to hit, and the
+    // redesign exists to stop hiding the control.
+    private static final long INACTIVITY_REST_DELAY_MS = 2500L;
+    /** Width of the compact resting pill (48 dp tall, icon only). */
+    public static final int RESTING_PILL_WIDTH_DP = 56;
+    /** Live transcript lines in the card body before it starts scrolling. */
+    private static final int MAX_BODY_LINES = 6;
+    /** How long the "Inserted" confirmation holds before the card fades out. */
+    private static final long INSERT_CONFIRM_HOLD_MS = 700L;
+    /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
+    private static final long INSERT_CONFIRM_FADE_MS = 180L;
+    /** Cross-window blur radius behind the expanded card (API 31+). */
+    private static final int BLUR_BEHIND_RADIUS_DP = 24;
+    /** Card surface alpha while the platform is blurring behind it. */
+    private static final int CARD_ALPHA_WITH_BLUR = 184;
+    /** Card surface alpha when the platform cannot blur (~88 % scrim). */
+    private static final int CARD_ALPHA_SCRIM = 224;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
     private ValueAnimator mYAnimator;
-    private boolean mIsDocked = false;
-    private boolean mIsDockedLeft = false;
+    private boolean mIsResting = false;
+    private boolean mIsRestingLeft = false;
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
+    /**
+     * How long a touch on the control holds the scope back. The pill is small
+     * and a finger takes a moment to reach it: the scope must never fade it
+     * away from under that finger.
+     */
+    private static final long SCOPE_TOUCH_HOLD_MS = 2500L;
+    private long mScopeHoldUntil = 0L;
+    private final Runnable mScopeHoldRecheckRunnable = this::applyScopeVisibility;
     private static volatile boolean sIsRunning = false;
+
+    // Text-field scope (see OverlayScopePolicy): the pill is only on screen
+    // while another app's text field has input focus. Kept as a visibility
+    // change on the attached window, never as a service stop, so appearing
+    // again is instant and a session is never interrupted.
+    private static final long SCOPE_HIDE_DELAY_MS = OverlayScopePolicy.HIDE_DELAY_MS;
+    /**
+     * How long the pill takes to fade when the scope shows or hides it. Short
+     * enough to feel immediate, long enough that the pill does not pop in and
+     * out when the user moves between fields.
+     */
+    private static final long SCOPE_FADE_MS = 160L;
+    private final Runnable mScopeHideRunnable = this::applyScopeVisibility;
+    private boolean mScopeHidden = false;
+    private boolean mTextFieldFocused = false;
+    private boolean mScopeStateKnown = false;
+    /** The start-up focus read is retried once; see {@link #seedScopeFromCurrentFocus}. */
+    private boolean mScopeSeedRetried = false;
 
     public static boolean isRunning() {
         return sIsRunning;
     }
 
-    private final Runnable mInactivityRunnable = this::enterDockedState;
+    private final Runnable mInactivityRunnable = this::enterRestingState;
+    /** Collapses the card once the "Inserted" confirmation has been shown. */
+    private final Runnable mInsertedConfirmRunnable = this::fadeOutInsertedConfirmation;
     private int mLastScreenWidth = 0;
 
     private Handler mMainHandler;
@@ -159,8 +214,9 @@ public class FloatingOverlayService extends Service {
     private volatile int mCurrentSessionId = 0;
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
+    private DictationContext mSessionDictationContext = DictationContext.EMPTY;
     private String mTranscribedResult = null;
-    private boolean mIsDestroyed = false;
+    private volatile boolean mIsDestroyed = false;
 
     @Override
     public void onCreate() {
@@ -334,8 +390,12 @@ public class FloatingOverlayService extends Service {
         mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
 
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
-        mBubbleCircle = mOverlayView.findViewById(R.id.floating_bubble_circle);
-        mBubbleMicLevel = mOverlayView.findViewById(R.id.floating_bubble_mic_level);
+        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
+        mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
+        mPanelWaveform = mOverlayView.findViewById(R.id.floating_panel_waveform);
+        mStatusDot = mOverlayView.findViewById(R.id.floating_status_dot);
+        mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
+        mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
@@ -346,8 +406,7 @@ public class FloatingOverlayService extends Service {
         mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
         mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
 
-        mRecordContainer = mOverlayView.findViewById(R.id.floating_record_container);
-        mMicLevelView = mOverlayView.findViewById(R.id.floating_mic_level);
+        mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
@@ -368,16 +427,18 @@ public class FloatingOverlayService extends Service {
         mParams.x = mBubbleX;
         mParams.y = mBubbleY;
         float startupDensity = getResources().getDisplayMetrics().density;
-        int startupHandleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * startupDensity);
+        int startupRestingWidth = (int) (RESTING_PILL_WIDTH_DP * startupDensity);
         int startupScreenWidth = getRealScreenWidth();
+        // A saved position at an edge means the overlay was last left resting
+        // there, so it comes back in the compact state instead of full size.
         if (mBubbleX <= 0) {
-            mParams.x = 0;
-            mBubbleX = 0;
-            applyDockedAppearance(true);
-        } else if (mBubbleX >= startupScreenWidth - startupHandleWidth - (int) (10 * startupDensity)) {
-            mParams.x = Math.max(0, startupScreenWidth - startupHandleWidth);
+            mParams.x = calculateRestingX(true, startupScreenWidth, startupRestingWidth);
             mBubbleX = mParams.x;
-            applyDockedAppearance(false);
+            applyRestingAppearance(true);
+        } else if (mBubbleX >= startupScreenWidth - startupRestingWidth) {
+            mParams.x = calculateRestingX(false, startupScreenWidth, startupRestingWidth);
+            mBubbleX = mParams.x;
+            applyRestingAppearance(false);
         }
 
         setupGestureAndListeners();
@@ -386,28 +447,238 @@ public class FloatingOverlayService extends Service {
         mLastScreenWidth = getRealScreenWidth();
         attachWindowInsetsListener();
         FloatingDictationAccessibilityService.setFocusListener(isEditableFocused -> {
-            if (mMainHandler != null) {
-                mMainHandler.post(() -> {
-                    if (mIsDestroyed) return;
-                    if (isEditableFocused) {
-                        int imeHeight = 0;
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mWindowManager != null) {
-                            try {
-                                imeHeight = mWindowManager.getCurrentWindowMetrics()
-                                        .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
-                            } catch (Throwable ignored) {}
-                        }
-                        if (imeHeight <= 0) {
-                            imeHeight = (int) (getRealScreenHeight() * 0.35f);
-                        }
-                        handleImeVisibility(imeHeight);
-                    } else {
-                        handleImeVisibility(0);
-                    }
-                });
-            }
+            if (mMainHandler == null) return;
+            mMainHandler.post(() -> {
+                if (mIsDestroyed) return;
+                onTextFieldFocusChanged(isEditableFocused);
+            });
         });
+        seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
+    }
+
+    /**
+     * Puts the scope in the state the screen is in right now instead of
+     * waiting for the next focus change: a pill switched on from our settings
+     * must not hang over the home screen until the user happens to tap a
+     * field. When the focus cannot be read yet (the accessibility service
+     * connects a moment later) the read is retried once, and the service
+     * reports the field as soon as it is up.
+     */
+    private void seedScopeFromCurrentFocus() {
+        Boolean fieldFocused = FloatingDictationAccessibilityService.probeInputFieldFocused();
+        if (fieldFocused == null && !mScopeSeedRetried && mMainHandler != null) {
+            // The accessibility service can connect a moment after the window
+            // appears, with no window list to read yet. Ask once more shortly
+            // after instead of waiting for the next focus change.
+            mScopeSeedRetried = true;
+            mMainHandler.postDelayed(this::seedScopeFromCurrentFocus, 700L);
+            return;
+        }
+        if (fieldFocused != null) {
+            mTextFieldFocused = fieldFocused;
+        }
+        mScopeStateKnown = true;
+        // Applied at once rather than faded: the window was just added, and a
+        // fade-out on the first frame would flash the pill before it leaves.
+        applyScopeVisibility(false);
+    }
+
+    /**
+     * A text field in another app gained or lost input focus. This one
+     * callback drives two things: the pill lifts above the keyboard, and the
+     * text-field scope shows or hides the bubble (see
+     * {@link OverlayScopePolicy}).
+     */
+    private void onTextFieldFocusChanged(boolean focused) {
+        mTextFieldFocused = focused;
+        mScopeStateKnown = true;
+        if (focused) {
+            cancelScopeHide();
+            applyScopeVisibility();
+            int imeHeight = currentImeHeight();
+            if (imeHeight <= 0) {
+                imeHeight = (int) (getRealScreenHeight() * 0.35f);
+            }
+            handleImeVisibility(imeHeight);
+            return;
+        }
+        handleImeVisibility(0);
+        scheduleScopeHide();
+    }
+
+    private int currentImeHeight() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || mWindowManager == null) return 0;
+        try {
+            return mWindowManager.getCurrentWindowMetrics()
+                    .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * Delays the hide after the field lost focus: several apps tear the field
+     * down and rebuild it when the keyboard opens (the window switches first
+     * and the field reports focus a moment later), so hiding on the first
+     * event would flicker the pill away exactly when the user starts typing.
+     */
+    private void scheduleScopeHide() {
+        if (mMainHandler == null) return;
+        mMainHandler.removeCallbacks(mScopeHideRunnable);
+        mMainHandler.postDelayed(mScopeHideRunnable, SCOPE_HIDE_DELAY_MS);
+    }
+
+    private void cancelScopeHide() {
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mScopeHideRunnable);
+        }
+    }
+
+    /** True while dictating or handing the result off: the bubble must stay. */
+    private boolean isSessionActive() {
+        return mIsRecording
+                || mResultPending
+                || mTranscribedResult != null
+                || (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
+    }
+
+    private boolean isFieldScopeEnabled() {
+        try {
+            return new SettingsManager(this).isFloatingFieldScopeEnabled();
+        } catch (RuntimeException e) {
+            // A settings read must never strand or hide the control: fall
+            // back to the previous always-visible behaviour.
+            return false;
+        }
+    }
+
+    /**
+     * Applies the current decision right away (no debounce): when the field
+     * gains focus, when a session ends, when the user flips the switch and
+     * after a theme reapply.
+     */
+    private void applyScopeVisibility() {
+        applyScopeVisibility(true);
+    }
+
+    /**
+     * Applies the current decision right away.
+     *
+     * @param animate whether the change fades; the first decision after the
+     *                window is added is applied at once so the pill does not
+     *                flash before it leaves the screen
+     */
+    private void applyScopeVisibility(boolean animate) {
+        if (mIsDestroyed || mOverlayView == null) return;
+        boolean show = OverlayScopePolicy.shouldShow(
+                isFieldScopeEnabled(),
+                FloatingDictationAccessibilityService.isEnabled(),
+                mScopeStateKnown,
+                isSessionActive(),
+                // The keyboard is up: the user is typing into the field it
+                // serves, so the control is wanted even when the field's own
+                // focus event has not arrived (some apps report the toolbar
+                // instead) or has already been dropped. The inset listener
+                // keeps this fresh while the window is on screen, and the
+                // value is only consulted to decide whether to show.
+                mTextFieldFocused || mLastImeHeight > 0);
+        if (!show && isScopeHoldActive()) {
+            // A finger is on (or just left) the control: wait for the hold to
+            // expire instead of taking the pill away as the user reaches for
+            // it, and re-decide then.
+            scheduleScopeHoldRecheck();
+            return;
+        }
+        setScopeVisible(show, animate);
+    }
+
+    /** The user touched the control: keep it on screen while the finger is there. */
+    private void noteScopeTouch() {
+        mScopeHoldUntil = SystemClock.elapsedRealtime() + SCOPE_TOUCH_HOLD_MS;
+        cancelScopeHide();
+    }
+
+    private boolean isScopeHoldActive() {
+        return SystemClock.elapsedRealtime() < mScopeHoldUntil;
+    }
+
+    private void scheduleScopeHoldRecheck() {
+        if (mMainHandler == null) return;
+        long delay = Math.max(0L, mScopeHoldUntil - SystemClock.elapsedRealtime());
+        mMainHandler.removeCallbacks(mScopeHoldRecheckRunnable);
+        mMainHandler.postDelayed(mScopeHoldRecheckRunnable, delay + 50L);
+    }
+
+    /**
+     * Shows or hides the overlay window without touching the session. Hiding
+     * is a visibility change on the attached window, not a service stop: the
+     * foreground service keeps running so the pill reappears instantly, and an
+     * active session never hides (see {@link #isSessionActive()}).
+     */
+    private void setScopeVisible(boolean visible, boolean animate) {
+        if (mIsDestroyed || mOverlayView == null) return;
+        if (visible == !mScopeHidden) return;
+        // A fade in either direction may still be running (the user moved
+        // straight from one field into another): restart from the state the
+        // window is actually in instead of stacking animations.
+        mOverlayView.animate().cancel();
+        if (!animate) {
+            if (visible) {
+                mScopeHidden = false;
+                mOverlayView.setVisibility(View.VISIBLE);
+                mOverlayView.setAlpha(1f);
+                scheduleInactivityTimer();
+            } else {
+                cancelScopeHide();
+                cancelInactivityTimer();
+                cancelAnimators();
+                mScopeHidden = true;
+                mOverlayView.setVisibility(View.GONE);
+                mOverlayView.setAlpha(1f);
+            }
+            return;
+        }
+        if (visible) {
+            mScopeHidden = false;
+            mOverlayView.setVisibility(View.VISIBLE);
+            mOverlayView.setAlpha(0f);
+            mOverlayView.animate()
+                    .alpha(1f)
+                    .setDuration(SCOPE_FADE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+            scheduleInactivityTimer();
+        } else {
+            cancelScopeHide();
+            cancelInactivityTimer();
+            cancelAnimators();
+            mScopeHidden = true;
+            mOverlayView.animate()
+                    .alpha(0f)
+                    .setDuration(SCOPE_FADE_MS)
+                    .setInterpolator(new AccelerateInterpolator())
+                    .withEndAction(this::finishScopeHide)
+                    .start();
+        }
+    }
+
+    /**
+     * Ends a scope fade-out: the window leaves the screen but the service and
+     * the attached view stay, so the pill can come back without a window add.
+     * The alpha is restored so the next appearance fades in rather than
+     * popping back at full opacity.
+     */
+    private void finishScopeHide() {
+        if (mIsDestroyed || mOverlayView == null) return;
+        // The field came back while the fade ran; the show path already
+        // cancelled this animation.
+        if (!mScopeHidden) {
+            mOverlayView.setAlpha(1f);
+            return;
+        }
+        mOverlayView.setVisibility(View.GONE);
+        mOverlayView.setAlpha(1f);
     }
 
     private void setupGestureAndListeners() {
@@ -420,7 +691,7 @@ public class FloatingOverlayService extends Service {
             private float initialTouchX, initialTouchY;
             private boolean isClick = false;
             private boolean mHasStartedDrag = false;
-            private boolean mWasDockedOnDown = false;
+            private boolean mWasRestingOnDown = false;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -431,9 +702,10 @@ public class FloatingOverlayService extends Service {
                 }
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
+                        noteScopeTouch();
                         cancelInactivityTimer();
                         cancelAnimators();
-                        mWasDockedOnDown = mIsDocked;
+                        mWasRestingOnDown = mIsResting;
                         initialX = mParams.x;
                         initialY = mParams.y;
                         initialTouchX = event.getRawX();
@@ -445,17 +717,18 @@ public class FloatingOverlayService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_MOVE:
+                        noteScopeTouch();
                         int dx = (int) (event.getRawX() - initialTouchX);
                         int dy = (int) (event.getRawY() - initialTouchY);
                         if (!mHasStartedDrag && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
                             mHasStartedDrag = true;
                             isClick = false;
                             mPreImeY = -1;
-                            undockAndRestoreOpacity(false);
-                            if (mWasDockedOnDown) {
+                            leaveRestingState(false);
+                            if (mWasRestingOnDown) {
                                 float density = getResources().getDisplayMetrics().density;
-                                int fullWidth = (int) (64 * density);
-                                initialX = mIsDockedLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
+                                int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
+                                initialX = mIsRestingLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
                             }
                             showDismissTarget();
                             if (v != null) {
@@ -493,7 +766,7 @@ public class FloatingOverlayService extends Service {
                         if (dismissRequested) {
                             fadeOutAndStop();
                         } else if (isClick) {
-                            if (mWasDockedOnDown) {
+                            if (mWasRestingOnDown) {
                                 expandPanel();
                                 startRecordingSession();
                             } else {
@@ -514,6 +787,14 @@ public class FloatingOverlayService extends Service {
 
         mCloseButton.setOnClickListener(v -> collapsePanel());
 
+        if (mMoreButton != null) {
+            mMoreButton.setOnClickListener(v -> {
+                boolean expanded = mActionStrip == null
+                        || mActionStrip.getVisibility() != View.VISIBLE;
+                setActionStripExpanded(expanded);
+            });
+        }
+
         if (mPpToggle != null) {
             // Starts disabled and off: whether AI fix is on *and usable* comes from
             // an ordered credential read on the lane (syncPostProcessToggle), never
@@ -523,7 +804,7 @@ public class FloatingOverlayService extends Service {
                 if (mSuppressPpToggle) return;
                 final SettingsManager sm = new SettingsManager(FloatingOverlayService.this);
                 if (!isChecked) {
-                    sm.setPostProcessEnabled(false);
+                    sm.setPostProcessEnabledAsync(false);
                     if (!mIsRecording && mStatusText != null
                             && getString(R.string.ime_refining).equals(mStatusText.getText().toString())) {
                         mCurrentSessionId++;
@@ -546,12 +827,16 @@ public class FloatingOverlayService extends Service {
                         } finally {
                             mSuppressPpToggle = false;
                         }
-                        sm.setPostProcessEnabled(false);
+                        sm.setPostProcessEnabledAsync(false);
+                        int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                                sm.getProviderId())
+                                ? R.string.pp_local_model_required
+                                : R.string.pp_not_configured_prompt;
                         Toast.makeText(FloatingOverlayService.this,
-                                R.string.pp_not_configured_prompt, Toast.LENGTH_LONG).show();
+                                guidanceRes, Toast.LENGTH_LONG).show();
                         return;
                     }
-                    sm.setPostProcessEnabled(true);
+                    sm.setPostProcessEnabledAsync(true);
                 });
             });
             syncPostProcessToggle();
@@ -559,7 +844,7 @@ public class FloatingOverlayService extends Service {
 
         mCancelButton.setOnClickListener(v -> cancelCurrentTranscription());
 
-        mRecordContainer.setOnClickListener(v -> {
+        mRecordRow.setOnClickListener(v -> {
             if (mIsRecording) {
                 stopRecordingSession();
             } else {
@@ -567,20 +852,29 @@ public class FloatingOverlayService extends Service {
             }
         });
 
-        mPanelRoot.setOnClickListener(v -> {
-            if (mIsRecording && mRecordContainer != null && mRecordContainer.getVisibility() == View.GONE) {
-                stopRecordingSession();
-            }
-        });
+        // While words are on screen the record row is gone, so the transcript
+        // itself is the stop target. The listener goes on the body ScrollView as
+        // well as on the card: a scrolling transcript consumes the touch itself,
+        // so without this a long transcript would have no reliable way to stop.
+        View.OnClickListener stopWhenRecording = v -> {
+            if (mIsRecording) stopRecordingSession();
+        };
+        mPanelRoot.setOnClickListener(stopWhenRecording);
+        if (mPartialScroll != null) {
+            mPartialScroll.setOnClickListener(stopWhenRecording);
+        }
 
-        mInsertButton.setOnClickListener(v -> {
-            if (mTranscribedResult != null && !mTranscribedResult.trim().isEmpty()) {
-                FloatingDictationAccessibilityService.pasteText(this, mTranscribedResult);
-                mTranscribedResult = null;
-                mInsertButton.setVisibility(View.GONE);
-                collapsePanel();
-            }
-        });
+        // Long-press copies the finished transcript: the fallback when neither
+        // accessibility insertion nor the Insert button can deliver it.
+        if (mPartialText != null) {
+            mPartialText.setOnLongClickListener(v -> {
+                String text = mTranscribedResult;
+                if (text == null || text.trim().isEmpty()) return false;
+                return copyTranscriptToClipboard(text);
+            });
+        }
+
+        mInsertButton.setOnClickListener(v -> insertPendingResult());
     }
 
     private void setupDismissTargetView() {
@@ -663,11 +957,16 @@ public class FloatingOverlayService extends Service {
     private void setDismissHoverState(boolean hovering) {
         mIsHoveringDismiss = hovering;
         if (mDismissCircle != null) {
-            if (hovering) {
-                mDismissCircle.setBackgroundResource(R.drawable.bg_dismiss_circle_hover);
+            mDismissCircle.setBackgroundResource(
+                    hovering ? R.drawable.bg_dismiss_circle_hover : R.drawable.bg_dismiss_circle);
+            if (isTouchExplorationEnabled()) {
+                // The colour change already marks the hover; the scale transform
+                // is skipped like every other one under touch exploration.
+                mDismissCircle.setScaleX(1f);
+                mDismissCircle.setScaleY(1f);
+            } else if (hovering) {
                 mDismissCircle.animate().scaleX(1.25f).scaleY(1.25f).setDuration(120).start();
             } else {
-                mDismissCircle.setBackgroundResource(R.drawable.bg_dismiss_circle);
                 mDismissCircle.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start();
             }
         }
@@ -705,7 +1004,11 @@ public class FloatingOverlayService extends Service {
 
     private void expandPanel() {
         cancelInactivityTimer();
-        undockAndRestoreOpacity(false);
+        cancelInsertedConfirmation();
+        leaveRestingState(false);
+        // Open with the minimal card: the action strip only shows on demand.
+        if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
+        if (mMoreButton != null) mMoreButton.setRotation(0f);
         mBubbleRoot.setVisibility(View.GONE);
         mPanelRoot.setVisibility(View.VISIBLE);
         if (mPpToggle != null) {
@@ -719,9 +1022,42 @@ public class FloatingOverlayService extends Service {
     private void collapsePanel() {
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
-        // Back to the small draggable bubble at the saved position.
+        // Back to the small draggable pill at the saved position, then let it
+        // settle into the compact resting state on its own: collapsing is what
+        // used to leave the full pill on screen until the next gesture.
+        clearPartialText();
+        // The body just lost the transcript, so a result waiting for Insert is
+        // no longer reachable: drop it, or it would keep the bubble pinned on
+        // screen for the text-field scope (see isSessionActive).
+        mTranscribedResult = null;
+        if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
         snapToNearestEdge(null);
+        // Closing the card ends the only reason the bubble had to stay
+        // visible without a focused field.
+        applyScopeVisibility();
+    }
+
+    /**
+     * Opens or closes the compact action strip behind the header chevron. The
+     * window height stays wrap_content, so the card simply grows downward and
+     * the window does not need to be re-anchored (re-anchoring would jump the
+     * card back towards the pill's centre on every toggle). The chevron rotates
+     * to show the state instead of swapping icons.
+     */
+    private void setActionStripExpanded(boolean expanded) {
+        if (mActionStrip == null) return;
+        mActionStrip.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        if (mMoreButton != null) {
+            // Under touch exploration the chevron jumps to its final angle: the
+            // rotation is decoration, and nothing may move under the reader's
+            // finger.
+            if (isTouchExplorationEnabled()) {
+                mMoreButton.setRotation(expanded ? 180f : 0f);
+            } else {
+                mMoreButton.animate().rotation(expanded ? 180f : 0f).setDuration(200).start();
+            }
+        }
     }
 
     /**
@@ -742,7 +1078,11 @@ public class FloatingOverlayService extends Service {
                 int statusBar = bars[0];
                 int navBar = bars[1];
 
-                int panelWidth = screenWidth - margin * 2;
+                // Cap the card instead of stretching it across a tablet or a
+                // landscape phone: the transcript stays readable and the
+                // overlay stops looking like an app window.
+                int panelWidth = Math.min(screenWidth - margin * 2, (int) (420 * density));
+                panelWidth = Math.max(panelWidth, (int) (280 * density));
                 int panelHeight = measurePanelHeight(panelWidth);
 
                 // Open the panel as close as possible to where the bubble is
@@ -751,7 +1091,7 @@ public class FloatingOverlayService extends Service {
                 // is clamped so the whole panel stays on screen.
                 int screenHeight = getRealScreenHeight();
                 int bubbleHeight = mBubbleRoot != null && mBubbleRoot.getHeight() > 0
-                        ? mBubbleRoot.getHeight() : (int) (64 * density);
+                        ? mBubbleRoot.getHeight() : (int) (48 * density);
                 int bubbleCenterY = mBubbleY + bubbleHeight / 2;
                 int minTop = statusBar + margin;
                 int maxTop = screenHeight - navBar - panelHeight - margin - mLastImeHeight;
@@ -768,11 +1108,82 @@ public class FloatingOverlayService extends Service {
                 mParams.x = mBubbleX;
                 mParams.y = mBubbleY;
             }
+            // Blur and surface translucency belong to the expanded card only;
+            // the pill is a tonal primary surface and stays opaque.
+            applyWindowBlur(expanded);
             mWindowManager.updateViewLayout(mOverlayView, mParams);
         } catch (Throwable t) {
             // Never crash on a cosmetic resize failure; the panel still shows
             // with its previous size.
             Log.w(TAG, "resizeWindow failed", t);
+        }
+    }
+
+    /**
+     * Background treatment for the expanded card: cross-window blur where the
+     * platform supports it and the user has not turned it off, a translucent
+     * scrim everywhere else. The pill never blurs — a blurred 48 dp primary
+     * surface buys nothing for the GPU cost.
+     *
+     * <p>Guarded by {@link WindowManager#isCrossWindowBlurEnabled()} because
+     * "supported" is not "on": blur can be disabled system-wide (accessibility
+     * settings, battery saver, developer options), and requesting it in that
+     * state leaves us with a translucent card over unblurred content.
+     */
+    private void applyWindowBlur(boolean expanded) {
+        if (mParams == null) return;
+        boolean blur = expanded && isCrossWindowBlurAvailable();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (blur) {
+                float density = getResources().getDisplayMetrics().density;
+                mParams.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+                mParams.setBlurBehindRadius((int) (BLUR_BEHIND_RADIUS_DP * density));
+                // Deliberately no setBlurAutoUpdate(false): that method is
+                // @hide in the platform and absent from the public SDK, so
+                // calling it does not compile (it failed the 1.0.5 unit-test
+                // gate on compileDebugJavaWithJavac). The default auto-update
+                // stays in effect; only the transcript redraws this window.
+            } else {
+                mParams.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+            }
+        }
+        applyCardSurfaceAlpha(expanded ? (blur ? CARD_ALPHA_WITH_BLUR : CARD_ALPHA_SCRIM) : 255);
+    }
+
+    private boolean isCrossWindowBlurAvailable() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mWindowManager == null) return false;
+        try {
+            return mWindowManager.isCrossWindowBlurEnabled();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Sets the card surface opacity without swapping drawables: the theme's
+     * surface role supplies the colour, and the drawable's own fill alpha gives
+     * the translucency. 255 is the opaque Phase A look (and what the hidden
+     * card keeps while collapsed).
+     */
+    private void applyCardSurfaceAlpha(int alpha) {
+        if (mPanelRoot == null) return;
+        Drawable background = mPanelRoot.getBackground();
+        if (background == null) return;
+        background.mutate().setAlpha(alpha);
+    }
+
+    /**
+     * True while a screen reader is exploring by touch. Under that mode every
+     * transform the brief lists (scale pulse, chevron rotation, fade) is
+     * replaced by its resting state, so nothing moves under the reader's finger
+     * and no information is carried only by an animation.
+     */
+    private boolean isTouchExplorationEnabled() {
+        try {
+            AccessibilityManager am = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+            return am != null && am.isTouchExplorationEnabled();
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -810,6 +1221,27 @@ public class FloatingOverlayService extends Service {
     }
 
     /**
+     * Measures the collapsed pill at its natural size, so the saved position
+     * and the drag bounds know how much of the screen it covers. Falls back to
+     * a safe estimate when the view cannot be measured.
+     */
+    private int measureBubbleWidth() {
+        float density = getResources().getDisplayMetrics().density;
+        int fallback = (int) (150 * density);
+        if (mBubbleRoot == null) return fallback;
+        try {
+            int widthSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            int heightSpec = View.MeasureSpec.makeMeasureSpec(
+                    (int) (48 * density), View.MeasureSpec.EXACTLY);
+            mBubbleRoot.measure(widthSpec, heightSpec);
+            int measured = mBubbleRoot.getMeasuredWidth();
+            return measured > 0 ? measured : fallback;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    /**
      * Restores the bubble position saved in the marker file, clamped to the
      * current screen so a position saved on a different screen size (e.g.
      * after rotation) can never leave the bubble off-screen.
@@ -823,11 +1255,20 @@ public class FloatingOverlayService extends Service {
             int x = Integer.parseInt(saved.substring(0, comma).trim());
             int y = Integer.parseInt(saved.substring(comma + 1).trim());
             float density = getResources().getDisplayMetrics().density;
-            int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
+            int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
             int screenWidth = getRealScreenWidth();
             int screenHeight = getRealScreenHeight();
-            int maxY = Math.max(0, screenHeight - (int) (52 * density));
-            mBubbleX = Math.max(0, Math.min(x, Math.max(0, screenWidth - handleWidth)));
+            int maxY = Math.max(0, screenHeight - (int) (48 * density));
+            // A position at either edge is a saved resting pill; anything else
+            // is a full pill, clamped by its own real width because the old
+            // square-bubble clamp (screen - handle) would let a wider pill come
+            // back half off-screen after a rotation.
+            if (x <= 0 || x >= screenWidth - restingWidth) {
+                mBubbleX = calculateRestingX(x <= 0, screenWidth, restingWidth);
+            } else {
+                mBubbleX = Math.max(0,
+                        Math.min(x, Math.max(0, screenWidth - measureBubbleWidth())));
+            }
             mBubbleY = Math.max(0, Math.min(y, maxY));
         } catch (NumberFormatException e) {
             Log.w(TAG, "Invalid saved bubble position", e);
@@ -905,24 +1346,36 @@ public class FloatingOverlayService extends Service {
 
     private void startRecordingSession() {
         cancelInactivityTimer();
+        cancelInsertedConfirmation();
         SettingsManager sm = new SettingsManager(this);
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
             // Explicit "Bluetooth only" mode but no Bluetooth microphone could
             // be routed: keep the bubble idle and tell the user instead of
             // silently capturing from a device they excluded.
-            undockAndRestoreOpacity(false);
+            leaveRestingState(false);
             if (mStatusText != null) mStatusText.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
         }
-        undockAndRestoreOpacity(false);
+        leaveRestingState(false);
         mIsRecording = true;
         mResultPending = false;
         mLastRawTranscript = null;
         mTranscribedResult = null;
+        // Capture target field context right as recording starts so it reflects
+        // the editor and selection before insertion (and survives focus changes
+        // while ASR runs).
+        mSessionDictationContext =
+                FloatingDictationAccessibilityService.captureActiveContextSnapshot();
+        try {
+            setEphemeralContext(mSessionDictationContext.toEphemeralContextText());
+        } catch (Throwable ignored) { }
         mInsertButton.setVisibility(View.GONE);
+        // A new session starts with an empty body: the previous transcript
+        // stays reachable in the field it was inserted into, not in the card.
+        clearPartialText();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_stop);
-        mStatusText.setText(getString(R.string.floating_status_listening));
+        mStatusText.setText(getString(R.string.ime_listening));
         mCancelButton.setVisibility(View.VISIBLE);
         startPulseAnimation();
         startRecording(new File(getFilesDir(), "auto_stop").exists(), ++mCurrentSessionId);
@@ -931,7 +1384,7 @@ public class FloatingOverlayService extends Service {
 
     private void stopRecordingSession() {
         cancelInactivityTimer();
-        undockAndRestoreOpacity(false);
+        leaveRestingState(false);
         mIsRecording = false;
         mResultPending = true;
         mStatusText.setText(getString(R.string.floating_status_transcribing));
@@ -948,6 +1401,7 @@ public class FloatingOverlayService extends Service {
         mIsRecording = false;
         mResultPending = false;
         mLastRawTranscript = null;
+        mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = null;
         try { cancelRecording(); } catch (Throwable ignored) { }
         AudioDeviceManager.releaseMicrophone(this);
@@ -961,15 +1415,22 @@ public class FloatingOverlayService extends Service {
         mInsertButton.setVisibility(View.GONE);
         clearPartialText();
         scheduleInactivityTimer();
+        applyScopeVisibility();
     }
 
     /**
-     * Breathing scale pulse on the mic circles while listening, matching the
+     * Breathing scale pulse on the record circle while listening, matching the
      * IME's live feel. Stopped on stop/cancel/error/destroy; always resets the
-     * scale so a later session restarts from a clean state.
+     * scale so a later session restarts from a clean state. The collapsed pill
+     * is deliberately not scaled: a pill that breathes reads as a wobble, and its
+     * waveform already carries the level.
      */
     private void startPulseAnimation() {
         stopPulseAnimation();
+        // Skipped under touch exploration: a breathing control under the
+        // reader's finger reads as jitter, and the waveform already carries the
+        // level.
+        if (isTouchExplorationEnabled()) return;
         mPulseAnimator = ValueAnimator.ofFloat(1f, 1.08f);
         mPulseAnimator.setDuration(600);
         mPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -979,10 +1440,6 @@ public class FloatingOverlayService extends Service {
             if (mRecordCircle != null) {
                 mRecordCircle.setScaleX(s);
                 mRecordCircle.setScaleY(s);
-            }
-            if (mBubbleCircle != null) {
-                mBubbleCircle.setScaleX(s);
-                mBubbleCircle.setScaleY(s);
             }
         });
         mPulseAnimator.start();
@@ -996,10 +1453,6 @@ public class FloatingOverlayService extends Service {
         if (mRecordCircle != null) {
             mRecordCircle.setScaleX(1f);
             mRecordCircle.setScaleY(1f);
-        }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
         }
     }
 
@@ -1035,28 +1488,244 @@ public class FloatingOverlayService extends Service {
 
     private void clearPartialText() {
         if (mPartialText != null) mPartialText.setText("");
+        if (mPartialScroll != null) {
+            mPartialScroll.setVisibility(View.GONE);
+            // Back to wrap content: the card body has to shrink with the text
+            // it no longer shows, or the capped height would stay behind as
+            // empty space.
+            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
+            if (lp != null && lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                mPartialScroll.setLayoutParams(lp);
+            }
+        }
+        // With no transcript in the body, the region falls back to the record
+        // row: the two share one slot, so the card keeps a single height.
+        if (mRecordRow != null) mRecordRow.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Empties the body region without falling back to the record row, used by
+     * the "Inserted" confirmation: the card then shows nothing but its header.
+     */
+    private void hideBodyContent() {
+        if (mPartialText != null) mPartialText.setText("");
         if (mPartialScroll != null) mPartialScroll.setVisibility(View.GONE);
+        if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
+    }
+
+    /**
+     * Renders live text in the card body: the partials replace the old fixed
+     * 56 dp two-line box, so the card itself is the transcript. The body grows
+     * with the text up to {@link #MAX_BODY_LINES} lines and stays pinned to the
+     * newest words, because the user is speaking and reading at the same time.
+     *
+     * @param pinToNewest scroll the body to its last line after the relayout;
+     *     false for the final text, which reads from the start
+     */
+    private void showBodyText(String text, boolean pinToNewest) {
+        if (mPartialText == null || mPartialScroll == null) return;
+        // A GONE view has no width, so the first partial of a session measures
+        // the body again once it has laid out.
+        boolean needsLayout = mPartialScroll.getWidth() <= 0;
+        mPartialText.setText(text);
+        // The body region holds one of the two: text replaces the record row
+        // instead of stacking underneath it.
+        if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
+        mPartialScroll.setVisibility(View.VISIBLE);
+        resizeBodyToText();
+        if (needsLayout) {
+            mPartialScroll.post(this::resizeBodyToText);
+        }
+        if (pinToNewest) {
+            mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
+        }
+    }
+
+    /**
+     * Sizes the card body to the text's own line count, capped at
+     * {@link #MAX_BODY_LINES}. A {@link ScrollView} ignores
+     * {@code android:maxHeight}, so the height has to come from the laid-out
+     * text. This runs once per partial and returns early when the line count
+     * has not changed, because partials arrive ~20 times a second and a card
+     * relayout per partial would re-measure the whole card on the UI thread.
+     */
+    private void resizeBodyToText() {
+        if (mPartialText == null || mPartialScroll == null) return;
+        int width = mPartialScroll.getWidth() - mPartialScroll.getPaddingLeft()
+                - mPartialScroll.getPaddingRight();
+        // Not laid out yet (first partial of a session): the next partial
+        // measures and sizes the body.
+        if (width <= 0) return;
+        try {
+            mPartialText.measure(
+                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            android.text.Layout layout = mPartialText.getLayout();
+            if (layout == null || layout.getLineCount() <= 0) return;
+            // Layout has no getLineHeight(), and TextView's is API 29; the
+            // first line's top/bottom pair is the line height on every level.
+            int lineHeight = layout.getLineBottom(0) - layout.getLineTop(0);
+            int targetHeight = Math.min(layout.getHeight(),
+                    MAX_BODY_LINES * Math.max(1, lineHeight));
+            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
+            if (lp == null || lp.height == targetHeight) return;
+            lp.height = targetHeight;
+            mPartialScroll.setLayoutParams(lp);
+            mPartialScroll.post(this::keepPanelAboveBottom);
+        } catch (Throwable t) {
+            // A measurement failure must not kill the live transcript: the
+            // body keeps its previous height and the text still streams.
+            Log.w(TAG, "Failed to size the card body", t);
+        }
+    }
+
+    /**
+     * Keeps the card's bottom above the IME and the navigation bar after the
+     * body grows. It only nudges the window when the growth would push the
+     * card off screen; re-anchoring on every line would make the card drift
+     * upwards while the user is still speaking.
+     */
+    private void keepPanelAboveBottom() {
+        if (mIsDestroyed || mParams == null || mPanelRoot == null
+                || mWindowManager == null || mOverlayView == null) return;
+        if (mPanelRoot.getVisibility() != View.VISIBLE) return;
+        int panelHeight = mPanelRoot.getHeight();
+        if (panelHeight <= 0) return;
+        float density = getResources().getDisplayMetrics().density;
+        int margin = (int) (16 * density);
+        int[] bars = systemBarInsets();
+        int bottomLimit = getRealScreenHeight() - bars[1] - mLastImeHeight - margin;
+        int maxTop = Math.max(bars[0] + margin, bottomLimit - panelHeight);
+        if (mParams.y <= maxTop) return;
+        mParams.y = maxTop;
+        try {
+            mWindowManager.updateViewLayout(mOverlayView, mParams);
+        } catch (Throwable t) {
+            Log.w(TAG, "updateViewLayout failed while keeping the card on screen", t);
+        }
     }
 
     private void deliverFinalText(String text) {
         mResultPending = false;
         mLastRawTranscript = null;
+        mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
-        mStatusText.setText(getString(R.string.floating_status_ready));
-        mCancelButton.setVisibility(View.GONE);
-        clearPartialText();
+        if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
         // Attempt direct insertion via AccessibilityService first
         boolean pasted = FloatingDictationAccessibilityService.pasteText(this, text);
-        if (!pasted) {
-            // Accessibility not enabled or insertion unavailable: show Insert button
-            mInsertButton.setVisibility(View.VISIBLE);
-            scheduleInactivityTimer();
-        } else {
+        if (pasted) {
+            mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
+            showInsertedConfirmation();
+            return;
+        }
+        // Insertion is unavailable: keep the finished transcript where the
+        // partials were and leave the Insert action (plus long-press to copy)
+        // as the way out. Holding the body height keeps the card from jumping.
+        mStatusText.setText(getString(R.string.floating_status_ready));
+        showBodyText(text, false);
+        // Announce the transcript once. The body is deliberately not a live
+        // region (partials arrive ~20×/s), so without this a screen reader would
+        // only hear "Ready" and never the text it is offering to insert.
+        if (mPartialText != null) {
+            mPartialText.announceForAccessibility(text);
+        }
+        mInsertButton.setVisibility(View.VISIBLE);
+        scheduleInactivityTimer();
+        applyScopeVisibility();
+    }
+
+    /**
+     * Hands the finished transcript off with a confirmation instead of dropping
+     * the card: the header says "Inserted" for {@link #INSERT_CONFIRM_HOLD_MS},
+     * then the card fades out and collapses to the saved pill position. The old
+     * path collapsed instantly, so a successful insert looked exactly like the
+     * card simply disappearing.
+     */
+    private void showInsertedConfirmation() {
+        cancelInsertedConfirmation();
+        // The card was closed by hand while the result was in flight: there is
+        // no surface to confirm on, and fading the pill out would read as a
+        // flicker.
+        if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) return;
+        hideBodyContent();
+        mStatusText.setText(getString(R.string.floating_status_inserted));
+        if (mMainHandler != null) {
+            mMainHandler.postDelayed(mInsertedConfirmRunnable, INSERT_CONFIRM_HOLD_MS);
+        }
+    }
+
+    private void fadeOutInsertedConfirmation() {
+        if (mIsDestroyed || mOverlayView == null) return;
+        // A new session started while the confirmation was on screen: keep it.
+        if (mIsRecording) return;
+        // No fade under touch exploration: collapse straight from the
+        // confirmation so nothing animates under the reader.
+        if (isTouchExplorationEnabled()) {
             collapsePanel();
+            return;
+        }
+        mOverlayView.animate()
+                .alpha(0f)
+                .setDuration(INSERT_CONFIRM_FADE_MS)
+                .withEndAction(() -> {
+                    if (mIsDestroyed || mOverlayView == null) return;
+                    collapsePanel();
+                    mOverlayView.animate().alpha(1f).setDuration(120).start();
+                })
+                .start();
+    }
+
+    private void cancelInsertedConfirmation() {
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mInsertedConfirmRunnable);
+        }
+    }
+
+    /**
+     * Delivers the transcript the Insert button is showing. Accessibility
+     * insertion first; if that is refused the text is copied here, so the button
+     * is never a dead end.
+     */
+    private void insertPendingResult() {
+        String text = mTranscribedResult;
+        if (text == null || text.trim().isEmpty()) return;
+        mTranscribedResult = null;
+        if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+        if (FloatingDictationAccessibilityService.pasteText(this, text)) {
+            showInsertedConfirmation();
+            return;
+        }
+        if (!copyTranscriptToClipboard(text)) {
+            // Nothing could deliver it: put the Insert action back so the text
+            // is not stranded on screen with no way out.
+            mTranscribedResult = text;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.VISIBLE);
+            return;
+        }
+        collapsePanel();
+    }
+
+    /**
+     * Copies the transcript for the long-press and Insert fallbacks. Never
+     * throws: a failed clipboard write leaves the text on screen, not a crash.
+     */
+    private boolean copyTranscriptToClipboard(String text) {
+        if (text == null || text.trim().isEmpty()) return false;
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null) return false;
+            cm.setPrimaryClip(ClipData.newPlainText(
+                    getString(R.string.floating_service_name), text));
+            Toast.makeText(this, R.string.a11y_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not copy the transcript", t);
+            return false;
         }
     }
 
@@ -1065,6 +1734,13 @@ public class FloatingOverlayService extends Service {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopSelf();
             return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_REFRESH_SCOPE.equals(intent.getAction())) {
+            // The user flipped the text-field scope switch: apply it now
+            // instead of waiting for the next focus event, so turning the
+            // setting off brings the bubble back immediately.
+            applyScopeVisibility();
+            return START_STICKY;
         }
         checkReapplyTheme();
         return START_STICKY;
@@ -1097,6 +1773,23 @@ public class FloatingOverlayService extends Service {
             ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
                     MaterialColors.getColor(mBubbleIcon,
                             com.google.android.material.R.attr.colorOnPrimary)));
+        }
+        // The pill is a primary surface, so its bars take colorOnPrimary; the
+        // card's bars and dot take the accent while listening and the muted
+        // variant otherwise, always next to text that says the same thing.
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
+                    com.google.android.material.R.attr.colorOnPrimary));
+        }
+        int waveAttr = mIsRecording
+                ? androidx.appcompat.R.attr.colorPrimary
+                : com.google.android.material.R.attr.colorOnSurfaceVariant;
+        if (mPanelWaveform != null) {
+            mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
+        }
+        if (mStatusDot != null) {
+            mStatusDot.setBackgroundTintList(ColorStateList.valueOf(
+                    MaterialColors.getColor(mStatusDot, waveAttr)));
         }
         if (mCloseButton != null) {
             ImageViewCompat.setImageTintList(mCloseButton, ColorStateList.valueOf(
@@ -1131,12 +1824,16 @@ public class FloatingOverlayService extends Service {
         CharSequence hintText = (mHintText != null) ? mHintText.getText() : null;
         CharSequence partialText = (mPartialText != null) ? mPartialText.getText() : null;
         int partialScrollVis = (mPartialScroll != null) ? mPartialScroll.getVisibility() : View.GONE;
+        int recordRowVis = (mRecordRow != null) ? mRecordRow.getVisibility() : View.VISIBLE;
         boolean isRecordCircleVis = (mRecordCircle != null && mRecordCircle.getVisibility() == View.VISIBLE);
         boolean isInsertVis = (mInsertButton != null && mInsertButton.getVisibility() == View.VISIBLE);
+        boolean isActionStripVis = (mActionStrip != null
+                && mActionStrip.getVisibility() == View.VISIBLE);
         float currentAlpha = mOverlayView.getAlpha();
         int currentX = mParams.x;
         int currentY = mParams.y;
-        boolean wasDocked = mIsDocked;
+        boolean wasResting = mIsResting;
+        boolean wasScopeHidden = mScopeHidden;
 
         cancelInactivityTimer();
         cancelAnimators();
@@ -1156,8 +1853,12 @@ public class FloatingOverlayService extends Service {
         mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
 
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
-        mBubbleCircle = mOverlayView.findViewById(R.id.floating_bubble_circle);
-        mBubbleMicLevel = mOverlayView.findViewById(R.id.floating_bubble_mic_level);
+        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
+        mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
+        mPanelWaveform = mOverlayView.findViewById(R.id.floating_panel_waveform);
+        mStatusDot = mOverlayView.findViewById(R.id.floating_status_dot);
+        mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
+        mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
@@ -1168,8 +1869,7 @@ public class FloatingOverlayService extends Service {
         mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
         mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
 
-        mRecordContainer = mOverlayView.findViewById(R.id.floating_record_container);
-        mMicLevelView = mOverlayView.findViewById(R.id.floating_mic_level);
+        mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
@@ -1200,22 +1900,42 @@ public class FloatingOverlayService extends Service {
         if (mPartialScroll != null) {
             mPartialScroll.setVisibility(partialScrollVis);
         }
+        if (mRecordRow != null) {
+            mRecordRow.setVisibility(recordRowVis);
+        }
         if (mRecordCircle != null) {
             mRecordCircle.setVisibility(isRecordCircleVis ? View.VISIBLE : View.GONE);
         }
         if (mInsertButton != null) {
             mInsertButton.setVisibility(isInsertVis ? View.VISIBLE : View.GONE);
         }
+        if (mActionStrip != null) {
+            mActionStrip.setVisibility(isActionStripVis ? View.VISIBLE : View.GONE);
+        }
+        if (mMoreButton != null) {
+            mMoreButton.setRotation(isActionStripVis ? 180f : 0f);
+        }
         mOverlayView.setAlpha(currentAlpha);
         mParams.x = currentX;
         mParams.y = currentY;
-        mIsDocked = wasDocked;
-        if (wasDocked) {
-            applyDockedAppearance(mIsDockedLeft);
+        mIsResting = wasResting;
+        if (wasResting) {
+            applyRestingAppearance(mIsRestingLeft);
         }
+        // The fresh view starts visible: restore a scoped-away overlay so a
+        // theme change does not pop the pill back over an app without a
+        // focused field.
+        mScopeHidden = wasScopeHidden;
+        if (mScopeHidden) {
+            mOverlayView.setVisibility(View.GONE);
+        }
+
 
         setupGestureAndListeners();
         applyOverlayIconTints();
+        // reapplyTheme() re-adds the window, so the blur flags and the card's
+        // translucency have to be restored on the fresh params/view here.
+        applyWindowBlur(isPanelVisible);
 
         try {
             mWindowManager.addView(mOverlayView, mParams);
@@ -1232,6 +1952,7 @@ public class FloatingOverlayService extends Service {
         sIsRunning = false;
         mIsDestroyed = true;
         mCurrentSessionId++;
+        mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
         cancelInactivityTimer();
         cancelAnimators();
@@ -1294,7 +2015,7 @@ public class FloatingOverlayService extends Service {
             if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
                 resizeWindow(true);
             } else {
-                undockAndRestoreOpacity(false);
+                leaveRestingState(false);
                 if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) {
                     mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
                 }
@@ -1318,13 +2039,14 @@ public class FloatingOverlayService extends Service {
         return Math.max(effectiveStatusBar, Math.min(y, maxY));
     }
 
-    static int calculateDockedX(boolean isLeft, int bubbleWidth, int screenWidth, float peekRatio) {
-        int peekOffset = (int) (bubbleWidth * peekRatio);
-        return isLeft ? -peekOffset : (screenWidth - bubbleWidth + peekOffset);
-    }
-
-    static int calculateDockedX(boolean isLeft, int bubbleWidth, int screenWidth, int visibleWidth) {
-        return isLeft ? 0 : Math.max(0, screenWidth - visibleWidth);
+    /**
+     * Window offset for the pill resting flush against an edge. Deliberately
+     * independent of the full pill's width: resting is the compact pill, which
+     * is narrower, so its own width decides how far in from the right edge it
+     * sits. The left edge is always 0.
+     */
+    static int calculateRestingX(boolean isLeft, int screenWidth, int restingWidth) {
+        return isLeft ? 0 : Math.max(0, screenWidth - restingWidth);
     }
 
     static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight, int statusBarHeight, int imeHeight, int margin) {
@@ -1340,50 +2062,50 @@ public class FloatingOverlayService extends Service {
         return currentY;
     }
 
-    private void applyDockedAppearance(boolean isLeft) {
-        mIsDocked = true;
-        mIsDockedLeft = isLeft;
+    /**
+     * Shrinks the pill to its compact resting state: the same primary pill
+     * 48 dp tall, narrower, with only the mic/headset glyph (the waveform is
+     * hidden) and no dimming. It is not a lateral edge handle: the surface,
+     * the rounding and the hit area stay the ones the user just used, so the
+     * resting control reads as the same button shrunk, and it is still a full
+     * 48 dp target instead of a 14 dp sliver.
+     */
+    private void applyRestingAppearance(boolean isLeft) {
+        mIsResting = true;
+        mIsRestingLeft = isLeft;
         float density = getResources().getDisplayMetrics().density;
-        int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
-        int handleHeight = (int) (52 * density);
-        int iconSize = (int) (10 * density);
+        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
+        int restingHeight = (int) (48 * density);
+        int iconSize = (int) (18 * density);
 
-        if (mBubbleMicLevel != null) {
-            mBubbleMicLevel.setVisibility(View.GONE);
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setVisibility(View.GONE);
         }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setBackgroundResource(isLeft ? R.drawable.bg_docked_pill_left : R.drawable.bg_docked_pill_right);
-            mBubbleCircle.setTranslationX(0f);
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
-            FrameLayout.LayoutParams circleLp = (FrameLayout.LayoutParams) mBubbleCircle.getLayoutParams();
-            if (circleLp != null) {
-                circleLp.width = FrameLayout.LayoutParams.MATCH_PARENT;
-                circleLp.height = FrameLayout.LayoutParams.MATCH_PARENT;
-                circleLp.gravity = Gravity.CENTER;
-                mBubbleCircle.setLayoutParams(circleLp);
-            }
+        // The content is centred in the resting pill by the layout's
+        // layout_gravity, so the icon stays centred once the waveform is gone
+        // and the 14 dp content padding has nothing left to pad.
+        if (mBubbleContent != null) {
+            mBubbleContent.setPadding(0, 0, 0, 0);
         }
         if (mBubbleIcon != null) {
-            mBubbleIcon.setTranslationX(0f);
-            mBubbleIcon.setScaleX(1f);
-            mBubbleIcon.setScaleY(1f);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) mBubbleIcon.getLayoutParams();
+            // The icon now sits in the pill's linear content row, not directly
+            // in a FrameLayout: keep the generic layout params so the change of
+            // parent cannot throw a ClassCastException mid-gesture.
+            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
             if (iconLp != null) {
                 iconLp.width = iconSize;
                 iconLp.height = iconSize;
-                iconLp.gravity = Gravity.CENTER;
                 mBubbleIcon.setLayoutParams(iconLp);
             }
         }
         if (mBubbleRoot != null) {
             ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
             if (rootLp != null) {
-                rootLp.width = handleWidth;
-                rootLp.height = handleHeight;
+                rootLp.width = restingWidth;
+                rootLp.height = restingHeight;
                 mBubbleRoot.setLayoutParams(rootLp);
             }
-            mBubbleRoot.setAlpha(DOCKED_RESTING_ALPHA);
+            mBubbleRoot.setAlpha(1.0f);
         }
         if (mParams != null && mWindowManager != null && mOverlayView != null) {
             mParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
@@ -1394,46 +2116,35 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private void applyUndockedAppearance() {
-        mIsDocked = false;
+    private void applyPillAppearance() {
+        mIsResting = false;
         float density = getResources().getDisplayMetrics().density;
-        int normalRootSize = (int) (64 * density);
-        int normalCircleSize = (int) (52 * density);
-        int normalIconSize = (int) (26 * density);
+        int pillPadding = (int) (14 * density);
+        int normalRootHeight = (int) (48 * density);
+        int normalIconSize = (int) (18 * density);
 
-        if (mBubbleMicLevel != null) {
-            mBubbleMicLevel.setVisibility(View.VISIBLE);
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setVisibility(View.VISIBLE);
         }
-        if (mBubbleCircle != null) {
-            mBubbleCircle.setBackgroundResource(R.drawable.bg_record_circle);
-            mBubbleCircle.setTranslationX(0f);
-            mBubbleCircle.setScaleX(1f);
-            mBubbleCircle.setScaleY(1f);
-            FrameLayout.LayoutParams circleLp = (FrameLayout.LayoutParams) mBubbleCircle.getLayoutParams();
-            if (circleLp != null) {
-                circleLp.width = normalCircleSize;
-                circleLp.height = normalCircleSize;
-                circleLp.gravity = Gravity.CENTER;
-                mBubbleCircle.setLayoutParams(circleLp);
-            }
+        if (mBubbleContent != null) {
+            mBubbleContent.setPadding(pillPadding, 0, pillPadding, 0);
         }
         if (mBubbleIcon != null) {
             mBubbleIcon.setTranslationX(0f);
             mBubbleIcon.setScaleX(1f);
             mBubbleIcon.setScaleY(1f);
-            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) mBubbleIcon.getLayoutParams();
+            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
             if (iconLp != null) {
                 iconLp.width = normalIconSize;
                 iconLp.height = normalIconSize;
-                iconLp.gravity = Gravity.CENTER;
                 mBubbleIcon.setLayoutParams(iconLp);
             }
         }
         if (mBubbleRoot != null) {
             ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
             if (rootLp != null) {
-                rootLp.width = normalRootSize;
-                rootLp.height = normalRootSize;
+                rootLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                rootLp.height = normalRootHeight;
                 mBubbleRoot.setLayoutParams(rootLp);
             }
             mBubbleRoot.setAlpha(1.0f);
@@ -1454,17 +2165,17 @@ public class FloatingOverlayService extends Service {
 
         boolean isPanelOpen = (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
         if (isPanelOpen) {
-            int targetVisibility = imeHeight > 0 ? View.GONE : View.VISIBLE;
-            if (mRecordContainer != null && mRecordContainer.getVisibility() != targetVisibility) {
-                mRecordContainer.setVisibility(targetVisibility);
-                resizeWindow(true);
-            }
+            // The card no longer changes height with the keyboard: the record
+            // control lives in the body region, which holds the transcript
+            // while the IME is open. Only nudge the card up if the IME would
+            // cover its bottom edge.
+            keepPanelAboveBottom();
             return;
         }
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : (int) (64 * density);
+                ? mBubbleRoot.getHeight() : (int) (48 * density);
         int screenHeight = getRealScreenHeight();
         int statusBar = systemBarInsets()[0];
         int margin = (int) (16 * density);
@@ -1526,10 +2237,13 @@ public class FloatingOverlayService extends Service {
 
     private void scheduleInactivityTimer() {
         cancelInactivityTimer();
-        if (mIsDestroyed || mIsRecording || mResultPending) return;
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        // A scoped-away overlay has no pill to shrink, and its idle timer
+        // would only wake the service for a GONE window.
+        if (mScopeHidden) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
         if (mMainHandler != null) {
-            mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_DOCK_DELAY_MS);
+            mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
         }
     }
 
@@ -1554,6 +2268,12 @@ public class FloatingOverlayService extends Service {
         }
     }
 
+    /**
+     * Slides the full pill flush against the nearest edge and restarts the idle
+     * timer. Snapping does not shrink the pill: the shrink happens on its own
+     * after {@link #INACTIVITY_REST_DELAY_MS}, so releasing a drag leaves the
+     * pill where the user put it and it settles a moment later.
+     */
     private void snapToNearestEdge(Runnable onEnd) {
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) {
             return;
@@ -1562,19 +2282,16 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : (int) (64 * density);
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : (int) (64 * density);
+                ? mBubbleRoot.getHeight() : (int) (48 * density);
 
         int screenWidth = getRealScreenWidth();
         int screenHeight = getRealScreenHeight();
         int statusBar = systemBarInsets()[0];
 
         int startX = mParams.x;
-        int nearestEdgeX = calculateNearestEdgeX(startX, bubbleWidth, screenWidth);
-        boolean isLeft = (nearestEdgeX == 0);
-        int handleWidth = (int) (DOCKED_HANDLE_WIDTH_DP * density);
-        int targetX = calculateDockedX(isLeft, bubbleWidth, screenWidth, handleWidth);
+        int targetX = calculateNearestEdgeX(startX, bubbleWidth, screenWidth);
 
         int startY = mParams.y;
         int targetY = clampY(startY, bubbleHeight, screenHeight, statusBar);
@@ -1583,7 +2300,6 @@ public class FloatingOverlayService extends Service {
         mBubbleY = targetY;
 
         if (startX == targetX) {
-            applyDockedAppearance(isLeft);
             mParams.x = targetX;
             mBubbleX = targetX;
             saveBubblePosition();
@@ -1593,6 +2309,7 @@ public class FloatingOverlayService extends Service {
                 Log.w(TAG, "updateViewLayout failed in snapToNearestEdge", t);
             }
             if (onEnd != null) onEnd.run();
+            scheduleInactivityTimer();
             return;
         }
 
@@ -1625,7 +2342,6 @@ public class FloatingOverlayService extends Service {
                 if (mIsDestroyed || mCanceled) return;
                 mParams.x = targetX;
                 mBubbleX = targetX;
-                applyDockedAppearance(isLeft);
                 if (mBubbleRoot != null) {
                     try {
                         mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1633,22 +2349,72 @@ public class FloatingOverlayService extends Service {
                 }
                 saveBubblePosition();
                 if (onEnd != null) onEnd.run();
+                scheduleInactivityTimer();
             }
         });
         mSnapAnimator.start();
     }
 
-    private void enterDockedState() {
-        if (mIsDestroyed || mIsRecording || mResultPending || mIsDocked) return;
+    /**
+     * Shrinks the pill to its compact resting state at the nearest edge, once
+     * the idle timer has fired. The resting pill is anchored to the edge (the
+     * window is wrap_content, so changing the pill's width alone would leave a
+     * gap on the right) and that position is the one that gets saved.
+     */
+    private void enterRestingState() {
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
-        snapToNearestEdge(null);
+        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        cancelInactivityTimer();
+
+        // A pill left mid-screen (a position restored from the marker file, or a
+        // rotation) slides to the edge first: shrinking it where it stands and
+        // then jumping it to the edge reads as a teleport. Once it is at the
+        // edge, the shrink is only a width change.
+        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int edgeX = calculateNearestEdgeX(mParams.x, bubbleWidth, getRealScreenWidth());
+        if (mParams.x != edgeX) {
+            snapToNearestEdge(this::shrinkToRestingState);
+            return;
+        }
+        shrinkToRestingState();
     }
 
-    private void undockAndRestoreOpacity(boolean animateX) {
+    /**
+     * Applies the compact resting pill once the pill is already against an
+     * edge. The width change is a single relayout: animating the window width
+     * would mean a WindowManager relayout per frame, which is the cost the flat
+     * 48 dp pill exists to avoid.
+     */
+    private void shrinkToRestingState() {
+        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
+        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        cancelAnimators();
+
+        float density = getResources().getDisplayMetrics().density;
+        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int screenWidth = getRealScreenWidth();
+        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
+        boolean isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
+        int targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
+
+        // The new x goes in before the appearance change: applyRestingAppearance
+        // ends with the window update, so the shrink and the move land in one
+        // frame instead of the pill shifting twice.
+        mParams.x = targetX;
+        mBubbleX = targetX;
+        applyRestingAppearance(isLeft);
+        saveBubblePosition();
+    }
+
+    private void leaveRestingState(boolean animateX) {
         cancelInactivityTimer();
-        boolean wasDocked = mIsDocked;
-        applyUndockedAppearance();
-        if (!wasDocked) return;
+        boolean wasResting = mIsResting;
+        applyPillAppearance();
+        if (!wasResting) return;
 
         cancelAnimators();
 
@@ -1656,7 +2422,7 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : (int) (64 * density);
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int screenWidth = getRealScreenWidth();
 
         int targetX = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth);
@@ -1715,6 +2481,7 @@ public class FloatingOverlayService extends Service {
     // Native JNI methods: bridge into the Rust cdylib (see AGENTS.md S4.3 naming)
     private native void initNative(FloatingOverlayService service);
     private native void cleanupNative();
+    private native void setEphemeralContext(String context);
     private native void startRecording(boolean autoStop, int sessionId);
     private native void stopRecording();
     private native void cancelRecording();
@@ -1761,7 +2528,12 @@ public class FloatingOverlayService extends Service {
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
                 if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
                 if (mStatusText != null) mStatusText.setText(mLastStatus);
+                // The error lives in the header: give the body back to the
+                // record row so a new session is one tap away instead of being
+                // blocked behind stale partial text.
+                clearPartialText();
                 scheduleInactivityTimer();
+                applyScopeVisibility();
             }
         });
     }
@@ -1770,8 +2542,8 @@ public class FloatingOverlayService extends Service {
         if (sessionId != mCurrentSessionId) return;
         mMainHandler.post(() -> {
             if (sessionId == mCurrentSessionId && !mIsDestroyed) {
-                if (mBubbleMicLevel != null) mBubbleMicLevel.setLevel(level);
-                if (mMicLevelView != null) mMicLevelView.setLevel(level);
+                if (mBubbleWaveform != null) mBubbleWaveform.setLevel(level);
+                if (mPanelWaveform != null) mPanelWaveform.setLevel(level);
             }
         });
     }
@@ -1780,11 +2552,8 @@ public class FloatingOverlayService extends Service {
         if (sessionId != mCurrentSessionId) return;
         mMainHandler.post(() -> {
             if (sessionId != mCurrentSessionId || mIsDestroyed) return;
-            if (mIsRecording && mPartialText != null && mPartialScroll != null
-                    && text != null && !text.trim().isEmpty()) {
-                mPartialText.setText(text);
-                mPartialScroll.setVisibility(View.VISIBLE);
-                mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
+            if (mIsRecording && text != null && !text.trim().isEmpty()) {
+                showBodyText(text, true);
             }
         });
     }
@@ -1824,15 +2593,21 @@ public class FloatingOverlayService extends Service {
             if (text == null || text.trim().isEmpty()) {
                 mResultPending = false;
                 mLastRawTranscript = null;
+                mSessionDictationContext = DictationContext.EMPTY;
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
                 if (mHintText != null) mHintText.setText(R.string.ime_tap_to_record);
                 if (mStatusText != null) mStatusText.setText(getString(R.string.floating_status_ready));
+                // Nothing to hand off: go back to the record row without a
+                // modal or a toast.
+                clearPartialText();
                 scheduleInactivityTimer();
+                applyScopeVisibility();
                 return;
             }
 
             mLastRawTranscript = text;
+            final DictationContext dictationContext = mSessionDictationContext;
             SettingsManager settings = new SettingsManager(this);
             // Cheap switch check (no credential I/O on this thread); PostProcessor
             // performs the ordered credential read and falls back to the raw
@@ -1847,7 +2622,7 @@ public class FloatingOverlayService extends Service {
                 new PostProcessor(settings, mMainHandler,
                         () -> processingSessionId == mCurrentSessionId && !mIsDestroyed,
                         this)
-                        .process(text, new PostProcessor.PostProcessCallback() {
+                        .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
                             @Override
                             public void onSuccess(String refinedText) {
                                 if (processingSessionId != mCurrentSessionId) return;

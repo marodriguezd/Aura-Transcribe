@@ -8,14 +8,17 @@
 //! fully testable and runnable natively on any architecture.
 
 pub mod bigram;
+pub mod context;
 pub mod corrector;
 pub mod phonetic;
 
 // Convenient re-exports: single import path for downstream crates
 pub use bigram::{bigram_cosine, compute_bigrams, cosine_similarity_precomputed};
+pub use context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
 pub use corrector::{
-    apply_case, best_term, correct, is_word_char, parse_dict, tokenize, Dictionary, Segment, Term,
-    MAX_PHONETIC_DISTANCE,
+    apply_case, best_term, best_term_ephemeral, build_ephemeral_terms, build_term, correct,
+    correct_with_ephemeral, correct_with_ephemeral_terms, is_word_char, parse_dict, tokenize,
+    Dictionary, Segment, Term, MAX_PHONETIC_DISTANCE,
 };
 pub use phonetic::{collapse_duplicates, levenshtein_distance, phonetic_distance, phonetic_key};
 

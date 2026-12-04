@@ -61,6 +61,11 @@ a short identifier.
   ships in the APK/AAB; its license text is preserved as
   [`licenses/miniz-MIT.txt`](licenses/miniz-MIT.txt), byte-identical to the
   license traveling with the vendored snapshot.
+- `llama-cpp-2` 0.1.146 (`llama-cpp-sys-2`) — MIT OR Apache-2.0, wrapping
+  `llama.cpp` (MIT, Copyright The ggml authors) compiled CPU-only into the
+  isolated native library `libaura_llm.so` (with non-JNI symbols hidden via
+  linker version script). See [`licenses/ggml-MIT.txt`](licenses/ggml-MIT.txt)
+  and [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt).
 - `cpal` — Apache-2.0; see [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt).
 - `libc++_shared.so` — the C++ runtime copied from Android NDK 28.2.13676358
   (LLVM libc++), dual-licensed under the University of Illinois/NCSA license and
@@ -68,10 +73,10 @@ a short identifier.
   [`licenses/libc++-NOTICE.txt`](licenses/libc++-NOTICE.txt) and
   [`licenses/LLVM-exception.txt`](licenses/LLVM-exception.txt). It is shipped
   dynamically because `transcribe-cpp` links against it.
-- Other direct crates declared in the workspace (`Cargo.toml` and
-  `crates/aura-core/Cargo.toml`: `anyhow`, `log`, `android_logger`, `jni`,
-  `libc`, `once_cell`, `crossbeam-channel`, `strsim`) use permissive upstream
-  options, commonly MIT and/or Apache-2.0.
+- Other direct crates declared in the workspace (`Cargo.toml`,
+  `crates/aura-core/Cargo.toml`, and `crates/aura-llm/Cargo.toml`: `anyhow`,
+  `log`, `android_logger`, `jni`, `libc`, `once_cell`, `crossbeam-channel`,
+  `strsim`) use permissive upstream options, commonly MIT and/or Apache-2.0.
 - Every Rust-built binary additionally carries the Rust standard library's own
   vendored dependencies (`miniz_oxide`, `addr2line`, `gimli`, `hashbrown`,
   `rustc-demangle`, `object`, `libc`, `memchr`; MIT and/or Apache-2.0). These

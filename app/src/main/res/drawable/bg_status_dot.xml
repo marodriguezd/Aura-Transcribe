@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status dot for the expanded card's header row. The base colour is the muted
+     on-surface variant; FloatingOverlayService tints it to colorPrimary while a
+     session is listening, so the state is never carried by colour alone (the
+     status text changes too). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="?attr/colorOnSurfaceVariant" />
+</shape>

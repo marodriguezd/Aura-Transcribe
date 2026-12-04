@@ -1,0 +1,6 @@
+{
+    global:
+        Java_dev_notune_transcribe_LocalLlmBridge_*;
+    local:
+        *;
+};

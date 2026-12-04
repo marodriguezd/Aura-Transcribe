@@ -48,15 +48,28 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // versionCode 54 = v1.0.3 (2026-11-21): live-subtitle native cache-aware
+        // versionCode 57 = v1.0.6 (2026-12-03): text-field scope for the
+        // floating bubble (appears next to a focused text field, steps aside
+        // otherwise, always-visible switch), keyboard windows no longer read
+        // as focus loss, and CI unit-test failures reported as annotations.
+        // versionCode 56 = v1.0.5 (2026-12-03): floating overlay redesigned as
+        // a dictation surface (waveform pill, transcript card growing 1->6
+        // lines, compact resting pill, Inserted confirmation, cross-window blur
+        // behind the card, shared surface and labels with the voice keyboard).
+        // versionCode 55 = v1.0.4 (2026-12-03): isolated on-device LLM
+        // post-processing (libaura_llm.so over llama.cpp, optional and lazily
+        // loaded), GGUF models imported into filesDir/llm_models/ instead of
+        // being bundled, memory reclaimed on trim and after inference, no disk
+        // IO on the main thread during sessions, and local-LLM telemetry.
+        // versionCode 54 = v1.0.3: live-subtitle native cache-aware
         // streaming (80 ms ticks), adaptive noise-floor VAD, hybrid punctuation
         // and prosody segmentation, source-language stopword detection with
         // session memory and audio-language selector, progressive target-only
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 54
-        versionName = "1.0.3"
+        versionCode = 57
+        versionName = "1.0.6"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
@@ -402,9 +415,67 @@ fun androidSdkDir(): String {
     return ""
 }
 
+val cargoNdkBuildLlm = tasks.register<Exec>("cargoNdkBuildLlm") {
+    description = "Build isolated on-device LLM native library (libaura_llm.so) via cargo-ndk"
+    group = "build"
+
+    workingDir = rootProject.projectDir
+
+    val ndkDir = project.findProperty("ndk.dir")?.toString()
+        ?: System.getenv("ANDROID_NDK_HOME")
+        ?: System.getenv("ANDROID_NDK")
+        ?: androidSdkDir().takeIf { it.isNotEmpty() }?.let { "$it/ndk/${android.ndkVersion}" }
+        ?: ""
+    val jniLibsDir = project.file("src/main/jniLibs")
+    val llmSoFile = File(jniLibsDir, "arm64-v8a/libaura_llm.so")
+    val llmSources = rootProject.fileTree(rootProject.projectDir) {
+        include("crates/aura-llm/src/**/*.rs")
+        include("crates/aura-llm/Cargo.toml")
+        include("crates/aura-llm/build.rs")
+        include("crates/aura-llm/exports.map")
+        include("Cargo.toml")
+        include("Cargo.lock")
+        include(".cargo/config.toml")
+    }
+
+    inputs.files(llmSources)
+        .withPropertyName("llmRustSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+
+    inputs.property("androidAbi", "arm64-v8a")
+    inputs.property("targetPlatform", "26")
+    inputs.property("rustFlags", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
+    inputs.property("ggmlArmArch", "armv8.2-a+dotprod+fp16")
+    inputs.property("ndkVersion", android.ndkVersion)
+
+    outputs.file(llmSoFile).withPropertyName("llmNativeLibrary")
+
+    if (ndkDir.isNotEmpty()) {
+        environment("ANDROID_NDK_HOME", ndkDir)
+        environment("ANDROID_NDK_ROOT", ndkDir)
+        environment("ANDROID_NDK", ndkDir)
+        environment("CMAKE_ANDROID_NDK", ndkDir)
+        environment("NDK_HOME", ndkDir)
+        environment("CMAKE_TOOLCHAIN_FILE", "$ndkDir/build/cmake/android.toolchain.cmake")
+        environment("CMAKE_TOOLCHAIN_FILE_aarch64_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
+        environment("CMAKE_TOOLCHAIN_FILE_aarch64_unknown_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
+        environment("CARGO_NDK_PLATFORM", "26")
+        environment("GGML_CPU_ARM_ARCH", "armv8.2-a+dotprod+fp16")
+        environment("RUSTFLAGS", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
+    }
+
+    commandLine(
+        "cargo", "ndk",
+        "-t", "arm64-v8a",
+        "-o", jniLibsDir.absolutePath,
+        "build", "--release", "-p", "aura-llm"
+    )
+}
+
 val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
     description = "Build Rust native code via cargo-ndk"
     group = "build"
+    dependsOn(cargoNdkBuildLlm)
 
     workingDir = rootProject.projectDir   // Cargo.toml lives at project root
 
@@ -420,12 +491,11 @@ val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
     val soFile = File(jniLibsDir, "arm64-v8a/libandroid_transcribe_app.so")
     val rustSources = rootProject.fileTree(rootProject.projectDir) {
         include("src/**/*.rs")
-        include("crates/**/*.rs")
+        include("crates/aura-core/**/*.rs")
         include("Cargo.toml")
         include("Cargo.lock")
         include("build.rs")
-        include("crates/**/Cargo.toml")
-        include("crates/**/Cargo.lock")
+        include("crates/aura-core/Cargo.toml")
         include(".cargo/config.toml")
     }
 
@@ -810,7 +880,7 @@ val verifyPackagingDecision = tasks.register("verifyPackagingDecision") {
 // variant - an APK/AAB missing either fails at load time. Dependency-contributed
 // .so files exist only in AGP's merged output and are never a substitute.
 val REQUIRED_PROJECT_NATIVE_LIBS =
-    listOf("libandroid_transcribe_app.so", "libc++_shared.so")
+    listOf("libandroid_transcribe_app.so", "libaura_llm.so", "libc++_shared.so")
 
 /** Outcome of one native-alignment pass (see [nativeAlignmentVerdict]). */
 data class NativeAlignmentReport(
@@ -1207,6 +1277,7 @@ fun runNativeAlignmentGate(workDir: File) {
     workDir.mkdirs()
 
     val engine = "libandroid_transcribe_app.so"
+    val llmEngine = "libaura_llm.so"
     val cppShared = "libc++_shared.so"
     val unrelated = "libtranslate_jni.so"
 
@@ -1217,22 +1288,23 @@ fun runNativeAlignmentGate(workDir: File) {
         }
     }
 
-    // 1. Empty project dir: fail deterministically, naming BOTH required libs.
+    // 1. Empty project dir: fail deterministically, naming ALL required libs.
     expectNativeAlignmentOutcome(
-        "empty project dir", emptyList(), emptyList(), emptySet(), false, listOf(engine, cppShared),
+        "empty project dir", emptyList(), emptyList(), emptySet(), false,
+        listOf(engine, llmEngine, cppShared),
     )
 
-    // 2. Only libc++_shared.so present: the Engine is what must be demanded,
+    // 2. Only libc++_shared.so present: both Rust libraries must be demanded,
     //    even though another project lib exists.
     expectNativeAlignmentOutcome(
         "only libc++_shared.so", listOf(lib(cppShared)), emptyList(), emptySet(), false,
-        listOf(engine),
+        listOf(engine, llmEngine),
     )
 
-    // 3. Only the Engine present: libc++_shared is not optional (transcribe-cpp
-    //    links it dynamically; Bionic does not bundle it).
+    // 3. Only the ASR Engine present: libaura_llm.so and libc++_shared.so are required.
     expectNativeAlignmentOutcome(
-        "only the Rust engine", listOf(lib(engine)), emptyList(), emptySet(), false, listOf(cppShared),
+        "only the Rust engine", listOf(lib(engine)), emptyList(), emptySet(), false,
+        listOf(llmEngine, cppShared),
     )
 
     // 4. This is the original defect: dependency .so files from the merged
@@ -1241,42 +1313,43 @@ fun runNativeAlignmentGate(workDir: File) {
     val mergedOnly = listOf(lib(unrelated) to "debug/arm64-v8a/$unrelated")
     expectNativeAlignmentOutcome(
         "unrelated dependency libraries only", emptyList(), mergedOnly, emptySet(), false,
-        listOf(engine, cppShared),
+        listOf(engine, llmEngine, cppShared),
     )
 
-    // 5. Both project libraries present and aligned: pass, and the dependency
+    // 5. All required project libraries present and aligned: pass, and the dependency
     //    libraries from the merged output keep being verified (mlkit-translate
     //    regression coverage).
     expectNativeAlignmentOutcome(
-        "both project libraries present", listOf(lib(engine), lib(cppShared)), mergedOnly,
-        emptySet(), true, emptyList(),
-        expectedVerified = listOf(engine, cppShared, "debug/arm64-v8a/$unrelated"),
+        "all project libraries present", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        mergedOnly, emptySet(), true, emptyList(),
+        expectedVerified = listOf(engine, llmEngine, cppShared, "debug/arm64-v8a/$unrelated"),
     )
 
-    // 6. The verifier rejects one project lib: fail naming it (the other lib is
+    // 6. The verifier rejects one project lib: fail naming it (the other libs are
     //    still verified instead of aborting the whole pass).
     expectNativeAlignmentOutcome(
-        "misaligned Rust engine", listOf(lib(engine), lib(cppShared)), emptyList(),
-        setOf(engine), false, emptyList(),
+        "misaligned Rust engine", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        emptyList(), setOf(engine), false, emptyList(),
         expectedFailureLabels = listOf(engine),
-        expectedVerified = listOf(cppShared),
+        expectedVerified = listOf(llmEngine, cppShared),
     )
 
     // 7. The verifier rejects a merged dependency lib: fail naming its variant
-    //    label, while both project libs were verified.
+    //    label, while all project libs were verified.
     val mergedMisaligned = listOf(lib(unrelated) to "release/arm64-v8a/$unrelated")
     expectNativeAlignmentOutcome(
-        "misaligned dependency library", listOf(lib(engine), lib(cppShared)), mergedMisaligned,
-        setOf("release/arm64-v8a/$unrelated"), false, emptyList(),
+        "misaligned dependency library", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        mergedMisaligned, setOf("release/arm64-v8a/$unrelated"), false, emptyList(),
         expectedFailureLabels = listOf("release/arm64-v8a/$unrelated"),
-        expectedVerified = listOf(engine, cppShared),
+        expectedVerified = listOf(engine, llmEngine, cppShared),
     )
 
-    // 8. Every project library is verified, not just the required pair.
+    // 8. Every project library is verified, not just the required set.
     expectNativeAlignmentOutcome(
-        "extra project library", listOf(lib(engine), lib(cppShared), lib("libextra.so")),
+        "extra project library",
+        listOf(lib(engine), lib(llmEngine), lib(cppShared), lib("libextra.so")),
         emptyList(), emptySet(), true, emptyList(),
-        expectedVerified = listOf(engine, cppShared, "libextra.so"),
+        expectedVerified = listOf(engine, llmEngine, cppShared, "libextra.so"),
     )
 
     println(

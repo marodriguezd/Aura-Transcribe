@@ -34,6 +34,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering}
 use std::sync::{Arc, Mutex};
 
 use crate::engine;
+use crate::jni_util::JvmGlobalRef;
 
 /// Monotonic session generation (P0.2). Every `initNative` (and every
 /// `cleanupNative`) bumps it; jobs carry the generation they were created
@@ -412,6 +413,8 @@ struct LiveSubtitleState {
     /// Ordered audio + boundary items of the current utterance, for the
     /// streaming worker (see [`StreamInput`]). `None` once degraded to batch.
     stream_tx: Option<crossbeam_channel::Sender<StreamInput>>,
+    /// Keeps the shared ASR engine pinned while a live subtitle session runs.
+    _busy: engine::AsrBusyGuard,
 }
 
 static LIVE_STATE: Lazy<Mutex<Option<LiveSubtitleState>>> = Lazy::new(|| Mutex::new(None));
@@ -472,7 +475,7 @@ fn degrade_to_batch(generation: u32) {
 /// the batch pipeline and exits the stream worker cleanly.
 fn run_stream_worker(
     vm: Arc<jni::JavaVM>,
-    service_ref: jni::objects::GlobalRef,
+    service_ref: JvmGlobalRef,
     generation: u32,
     input_rx: crossbeam_channel::Receiver<StreamInput>,
     partial_text: Arc<Mutex<String>>,
@@ -502,6 +505,7 @@ fn run_stream_worker(
         if !generation_is_current(generation, GENERATION.load(Ordering::SeqCst)) {
             break;
         }
+        let _job_busy = engine::AsrBusyGuard::acquire();
         let engine_arc = match engine::get_engine() {
             Some(arc) => arc,
             None => {
@@ -627,7 +631,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
         Ok(vm) => Arc::new(vm),
         Err(_) => return,
     };
-    let service_ref = match env.new_global_ref(&service) {
+    let service_ref = match JvmGlobalRef::with_jvm(vm.clone(), &env, &service) {
         Ok(r) => r,
         Err(_) => return,
     };
@@ -635,10 +639,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
     // Cold-start preload: if the engine is not loaded yet, kick off a
     // background load so the first utterance does not stall on the UI thread.
     if !engine::is_engine_loaded() {
-        let preload_vm = vm.clone();
         let preload_service_ref = service_ref.clone();
         std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_vm, &preload_service_ref);
+            let _ = engine::ensure_loaded_from_thread(&preload_service_ref);
         });
     }
 
@@ -691,6 +694,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
         } else {
             None
         },
+        _busy: engine::AsrBusyGuard::acquire(),
     });
 
     if pipeline.is_streaming() {
@@ -815,6 +819,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
                     gap_pending = true;
                 }
             } else if let Some(engine_arc) = engine::get_engine() {
+                let _job_busy = engine::AsrBusyGuard::acquire();
                 // Re-check before the expensive engine call too: cleanup may
                 // have raced in between the checks above.
                 if job.generation != GENERATION.load(Ordering::SeqCst) {

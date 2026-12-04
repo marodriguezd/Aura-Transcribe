@@ -70,13 +70,19 @@
     <!-- Live streaming partial transcription (Nemotron etc.): a two-line
          window that always shows the LATEST words. The ScrollView is
          auto-scrolled to the bottom on every partial, so the tail of the
-         hypothesis never scrolls out of view. Hidden until the first partial arrives. -->
+         hypothesis never scrolls out of view. Hidden until the first partial arrives.
+
+         Surface: this is the same dictation surface as the floating card, so it
+         uses the same drawable instead of the generic result box. The keyboard
+         keeps its structure and its fixed 56 dp window (only the floating card
+         grows line by line); sharing the drawable is what keeps the two surfaces
+         from drifting apart. -->
     <ScrollView
         android:id="@+id/ime_partial_scroll"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_marginBottom="4dp"
-        android:background="@drawable/bg_result"
+        android:background="@drawable/bg_dictation_card"
         android:padding="8dp"
         android:fillViewport="true"
         android:overScrollMode="never"

@@ -67,6 +67,15 @@ public class PostProcessorTest {
         String key = "test-key";
         String model = "test-model";
         String prompt = "";
+        java.util.Map<String, String> appPrompts = new java.util.HashMap<>();
+        boolean voiceEditEnabled = true;
+        String voiceEditPrompt = "";
+        String providerId = "custom";
+        String localModelPath = "";
+        int localThreads = DeviceMemoryPolicy.BASELINE_THREADS;
+        int localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
+        DeviceMemoryPolicy.RamTier ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        AtomicBoolean readApiKeyCalled = new AtomicBoolean(false);
 
         @Override
         public boolean isPostProcessSwitchedOn() {
@@ -81,6 +90,7 @@ public class PostProcessorTest {
         @Override
         public void readApiKey(java.util.concurrent.Executor callbackExecutor,
                                java.util.function.Consumer<ApiKeyRead> callback) {
+            readApiKeyCalled.set(true);
             // Handed straight through the executor the processor passes in: the
             // ordering guarantee itself belongs to the credential lane
             // (SettingsManager), which CredentialOperationsTest drives with real
@@ -100,8 +110,46 @@ public class PostProcessorTest {
         }
 
         @Override
+        public String getPromptBodyForApp(String appPackage) {
+            if (appPackage != null && appPrompts.containsKey(appPackage)) {
+                return appPrompts.get(appPackage);
+            }
+            return prompt;
+        }
+
+        @Override
+        public boolean isVoiceEditEnabled() {
+            return voiceEditEnabled;
+        }
+
+        @Override
+        public String getVoiceEditPrompt() {
+            return voiceEditPrompt;
+        }
+
+        @Override
         public String getProviderId() {
-            return "custom";
+            return providerId;
+        }
+
+        @Override
+        public String getLocalModelPath() {
+            return localModelPath;
+        }
+
+        @Override
+        public int getLocalThreads() {
+            return localThreads;
+        }
+
+        @Override
+        public int getLocalContextSize() {
+            return localContextSize;
+        }
+
+        @Override
+        public DeviceMemoryPolicy.RamTier getDeviceRamTier() {
+            return ramTier;
         }
     }
 
@@ -1027,6 +1075,767 @@ public class PostProcessorTest {
         RecordedRequest followed = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(followed);
         assertEquals("Bearer test-key", followed.getHeader("Authorization"));
+    }
+
+    // ------------------------------------------------------------------
+    // DictationContext placeholders & single-pass substitution
+    // ------------------------------------------------------------------
+
+    @Test
+    public void promptWithoutContextPlaceholdersProducesIdenticalPayloadToLegacy()
+            throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Edit this: ${output}\nFix grammar.";
+
+        DictationContext ctx = DictationContext.of(
+                "com.example.mail", "Hi team, ", "old draft");
+
+        server.enqueue(new MockResponse().setBody(completionJson("refined one")));
+        CountDownLatch firstDone = new CountDownLatch(1);
+        AtomicReference<String> firstOutcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello world",
+                callback("ok:", "err:", firstOutcome, firstDone));
+        assertTrue(firstDone.await(5, TimeUnit.SECONDS));
+        RecordedRequest legacyReq = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(legacyReq);
+        String legacyBody = legacyReq.getBody().readUtf8();
+
+        server.enqueue(new MockResponse().setBody(completionJson("refined two")));
+        CountDownLatch secondDone = new CountDownLatch(1);
+        AtomicReference<String> secondOutcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello world", ctx,
+                callback("ok:", "err:", secondOutcome, secondDone));
+        assertTrue(secondDone.await(5, TimeUnit.SECONDS));
+        RecordedRequest contextReq = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(contextReq);
+        String contextBody = contextReq.getBody().readUtf8();
+
+        assertEquals("payload must be byte-for-byte identical when new placeholders are unused",
+                legacyBody, contextBody);
+    }
+
+    @Test
+    public void contextPlaceholdersAndOutputAreSubstitutedAccurately() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "App: ${app_package}\nBefore: ${text_before}\nSelected: ${selected_text}\nTranscript: ${output}";
+
+        DictationContext ctx = DictationContext.of(
+                "com.whatsapp", "See you at ", "noon");
+        server.enqueue(new MockResponse().setBody(completionJson("3pm")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("three pm", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:3pm", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONArray messages = body.getJSONArray("messages");
+        assertEquals(2, messages.length());
+        assertEquals("App: com.whatsapp\nBefore: See you at \nSelected: noon\nTranscript: three pm",
+                messages.getJSONObject(0).getString("content"));
+        assertEquals("Apply the instructions to the transcript above.",
+                messages.getJSONObject(1).getString("content"));
+    }
+
+    @Test
+    public void contextPlaceholdersWithoutOutputStillSendTranscriptAsUserMessage()
+            throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "App=${app_package} Before=${text_before} Selected=${selected_text}";
+
+        DictationContext ctx = DictationContext.of("com.example.notes", "Intro: ", "old");
+        server.enqueue(new MockResponse().setBody(completionJson("new text")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("spoken words", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:new text", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONArray messages = body.getJSONArray("messages");
+        assertEquals(2, messages.length());
+        assertEquals("App=com.example.notes Before=Intro:  Selected=old",
+                messages.getJSONObject(0).getString("content"));
+        assertEquals("spoken words", messages.getJSONObject(1).getString("content"));
+    }
+
+    @Test
+    public void singlePassSubstitutionPreventsCrossPlaceholderExpansion() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Before=[${text_before}] Selected=[${selected_text}] Output=[${output}]";
+
+        DictationContext ctx = DictationContext.of(
+                "com.example.app",
+                "literal ${output} and ${selected_text}",
+                "literal ${text_before} and ${app_package}");
+        String transcript = "say ${text_before} and ${selected_text} and ${output}";
+        server.enqueue(new MockResponse().setBody(completionJson("ok")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process(transcript, ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:ok", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals(
+                "Before=[literal ${output} and ${selected_text}] "
+                        + "Selected=[literal ${text_before} and ${app_package}] "
+                        + "Output=[say ${text_before} and ${selected_text} and ${output}]",
+                system);
+    }
+
+    @Test
+    public void regexSpecialCharsInTranscriptAndContextDoNotThrowOrCorrupt() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Pkg=${app_package}|Before=${text_before}|Sel=${selected_text}|Out=${output}";
+
+        DictationContext ctx = DictationContext.of(
+                "com.example.app",
+                "Price is $100 \\ $0 \\1",
+                "C:\\Users\\$1\\file");
+        String transcript = "Total $99.50 \\ $1 \\\\ end";
+        server.enqueue(new MockResponse().setBody(completionJson("cleaned")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process(transcript, ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:cleaned", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals(
+                "Pkg=com.example.app|Before=Price is $100 \\ $0 \\1|"
+                        + "Sel=C:\\Users\\$1\\file|Out=Total $99.50 \\ $1 \\\\ end",
+                system);
+    }
+
+    // ------------------------------------------------------------------
+    // Per-app prompt routing & selection-aware Voice Edit Mode (Phase 3)
+    // ------------------------------------------------------------------
+
+    @Test
+    public void perAppRuleSelectsMappedProfileInsteadOfGlobalDefault() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Global prompt: ${output}";
+        settings.appPrompts.put("com.google.android.gm", "Email prompt: ${output}");
+
+        server.enqueue(new MockResponse().setBody(completionJson("Dear team,")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        DictationContext ctx = DictationContext.of("com.google.android.gm", "", "");
+        newProcessor(settings, new Object()).process("dear team", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Dear team,", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Email prompt: dear team", system);
+    }
+
+    @Test
+    public void fallsBackToGlobalProfileWhenNoAppRuleOrMappedProfileMissing() throws Exception {
+        java.io.File tempDir = java.nio.file.Files.createTempDirectory("pp-routing").toFile();
+        try {
+            assertTrue(PromptProfiles.write(tempDir, "Work", "Work prompt: ${output}"));
+            AppProfileRules appRules = new AppProfileRules(tempDir);
+            assertTrue(appRules.putRule("com.deleted.target", "MissingProfile"));
+            assertTrue(appRules.putRule("com.work.app", "Work"));
+
+            FakeSettings settings = new FakeSettings() {
+                @Override
+                public String getPromptBodyForApp(String appPackage) {
+                    java.util.Set<String> ids = new java.util.HashSet<>(
+                            PromptProfiles.customIds(tempDir));
+                    ids.add(PromptProfiles.DEFAULT_ID);
+                    String resolved = appRules.resolveProfileId(
+                            appPackage, PromptProfiles.DEFAULT_ID, ids);
+                    if (PromptProfiles.DEFAULT_ID.equals(resolved)) {
+                        return prompt;
+                    }
+                    String body = PromptProfiles.read(tempDir, resolved);
+                    return body != null ? body : prompt;
+                }
+            };
+            settings.url = server.url("/v1").toString();
+            settings.prompt = "Global prompt: ${output}";
+
+            // Case 1: unmapped package -> global fallback.
+            server.enqueue(new MockResponse().setBody(completionJson("one")));
+            CountDownLatch done1 = new CountDownLatch(1);
+            AtomicReference<String> out1 = new AtomicReference<>("pending");
+            newProcessor(settings, new Object()).process("hello",
+                    DictationContext.of("com.other.app", "", ""),
+                    callback("ok:", "err:", out1, done1));
+            assertTrue(done1.await(5, TimeUnit.SECONDS));
+            RecordedRequest req1 = server.takeRequest(2, TimeUnit.SECONDS);
+            assertNotNull(req1);
+            assertEquals("Global prompt: hello",
+                    new JSONObject(req1.getBody().readUtf8())
+                            .getJSONArray("messages").getJSONObject(0).getString("content"));
+
+            // Case 2: mapped profile deleted -> global fallback.
+            server.enqueue(new MockResponse().setBody(completionJson("two")));
+            CountDownLatch done2 = new CountDownLatch(1);
+            AtomicReference<String> out2 = new AtomicReference<>("pending");
+            newProcessor(settings, new Object()).process("world",
+                    DictationContext.of("com.deleted.target", "", ""),
+                    callback("ok:", "err:", out2, done2));
+            assertTrue(done2.await(5, TimeUnit.SECONDS));
+            RecordedRequest req2 = server.takeRequest(2, TimeUnit.SECONDS);
+            assertNotNull(req2);
+            assertEquals("Global prompt: world",
+                    new JSONObject(req2.getBody().readUtf8())
+                            .getJSONArray("messages").getJSONObject(0).getString("content"));
+
+            // Case 3: mapped profile exists -> mapped profile wins.
+            server.enqueue(new MockResponse().setBody(completionJson("three")));
+            CountDownLatch done3 = new CountDownLatch(1);
+            AtomicReference<String> out3 = new AtomicReference<>("pending");
+            newProcessor(settings, new Object()).process("status",
+                    DictationContext.of("com.work.app", "", ""),
+                    callback("ok:", "err:", out3, done3));
+            assertTrue(done3.await(5, TimeUnit.SECONDS));
+            RecordedRequest req3 = server.takeRequest(2, TimeUnit.SECONDS);
+            assertNotNull(req3);
+            assertEquals("Work prompt: status",
+                    new JSONObject(req3.getBody().readUtf8())
+                            .getJSONArray("messages").getJSONObject(0).getString("content"));
+        } finally {
+            for (java.io.File f : tempDir.listFiles() != null ? tempDir.listFiles() : new java.io.File[0]) {
+                if (f.isDirectory()) {
+                    for (java.io.File c : f.listFiles() != null ? f.listFiles() : new java.io.File[0]) {
+                        c.delete();
+                    }
+                }
+                f.delete();
+            }
+            tempDir.delete();
+        }
+    }
+
+    @Test
+    public void voiceEditModeActivatesWhenSelectedTextNonEmptyAndEnabled() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Normal prompt: ${output}";
+        settings.voiceEditEnabled = true;
+        settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
+
+        server.enqueue(new MockResponse().setBody(completionJson("Hello world")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        DictationContext ctx = DictationContext.of("com.example.notes", "", "Hola mundo");
+        newProcessor(settings, new Object()).process("translate to English", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hello world", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONArray messages = body.getJSONArray("messages");
+        assertEquals("VOICE_EDIT Selected=[Hola mundo] Command=[translate to English]",
+                messages.getJSONObject(0).getString("content"));
+        assertEquals("Apply the instructions to the transcript above.",
+                messages.getJSONObject(1).getString("content"));
+    }
+
+    @Test
+    public void userProfileContainingSelectedTextTakesPrecedenceOverVoiceEditPrompt()
+            throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "CUSTOM_SEL Selected=[${selected_text}] Out=[${output}]";
+        settings.voiceEditEnabled = true;
+        settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
+
+        server.enqueue(new MockResponse().setBody(completionJson("custom result")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        DictationContext ctx = DictationContext.of("com.example.notes", "", "original");
+        newProcessor(settings, new Object()).process("make shorter", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:custom result", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        String system = new JSONObject(req.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("CUSTOM_SEL Selected=[original] Out=[make shorter]", system);
+    }
+
+    @Test
+    public void disablingVoiceEditModeUsesNormalPromptEvenWithSelectedText() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Normal prompt: ${output}";
+        settings.voiceEditEnabled = false;
+        settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
+
+        server.enqueue(new MockResponse().setBody(completionJson("normal result")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        DictationContext ctx = DictationContext.of("com.example.notes", "", "selected words");
+        newProcessor(settings, new Object()).process("dictated words", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:normal result", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        String system = new JSONObject(req.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Normal prompt: dictated words", system);
+    }
+
+    @Test
+    public void voiceEditPromptPreservesSinglePassAntiInjection() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.voiceEditEnabled = true;
+        settings.voiceEditPrompt = "Sel=[${selected_text}] Cmd=[${output}]";
+
+        server.enqueue(new MockResponse().setBody(completionJson("safe")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        DictationContext ctx = DictationContext.of(
+                "com.example.app", "", "literal ${output} token");
+        newProcessor(settings, new Object()).process("keep ${selected_text} literal", ctx,
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:safe", outcome.get());
+
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        String system = new JSONObject(req.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Sel=[literal ${output} token] Cmd=[keep ${selected_text} literal]",
+                system);
+    }
+
+    @Test
+    public void localLlmReusesAppRulesContextPlaceholdersAndVoiceEditWithoutReadingApiKey()
+            throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.key = "";
+        settings.localModelPath = "/data/llm_models/qwen2.5-1.5b.gguf";
+        settings.appPrompts.put("com.whatsapp",
+                "App=${app_package} Before=${text_before} Out=${output}");
+        settings.voiceEditEnabled = true;
+        settings.voiceEditPrompt = "VOICE_EDIT Sel=${selected_text} Cmd=${output}";
+
+        AtomicReference<String> capturedSystem = new AtomicReference<>();
+        AtomicReference<String> capturedUser = new AtomicReference<>();
+        PostProcessor.LocalLlmRunner fakeRunner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return "/data/llm_models/qwen2.5-1.5b.gguf".equals(modelPath);
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                capturedSystem.set(systemPrompt);
+                capturedUser.set(userPrompt);
+                return "Refined locally.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        // 1. Per-app prompt + single-pass context placeholders (no selected text).
+        //    ctx1.textBeforeCursor ("Hello ${output}") ends mid-sentence, so
+        //    NeuroSymbolicHarness cursor-continuation alignment lowercases "Refined" -> "refined".
+        CountDownLatch done1 = new CountDownLatch(1);
+        AtomicReference<String> out1 = new AtomicReference<>();
+        PostProcessor p1 = new PostProcessor(settings, null, null, new Object(), fakeRunner, 5_000L);
+        DictationContext ctx1 = DictationContext.of("com.whatsapp", "Hello ${output}", "");
+        p1.process("hola mundo", ctx1, callback("ok:", "err:", out1, done1));
+
+        assertTrue(done1.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:refined locally.", out1.get());
+        assertFalse("local_llm must never touch readApiKey()", settings.readApiKeyCalled.get());
+        assertEquals("App=com.whatsapp Before=Hello ${output} Out=hola mundo",
+                capturedSystem.get());
+        assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
+
+        // 2. Voice Edit Mode activates when selectedText is non-empty and app prompt omits ${selected_text}.
+        CountDownLatch done2 = new CountDownLatch(1);
+        AtomicReference<String> out2 = new AtomicReference<>();
+        DictationContext ctx2 = DictationContext.of("com.whatsapp", "", "make this better");
+        p1.process("translate to Spanish", ctx2, callback("ok:", "err:", out2, done2));
+
+        assertTrue(done2.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Refined locally.", out2.get());
+        assertEquals("VOICE_EDIT Sel=make this better Cmd=translate to Spanish",
+                capturedSystem.get());
+    }
+
+    @Test
+    public void localLlmOwnerCancelInvokesRunnerCancelAndFallsBackToRaw() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen.gguf";
+
+        CountDownLatch enteredGenerate = new CountDownLatch(1);
+        CountDownLatch cancelInvoked = new CountDownLatch(1);
+        PostProcessor.LocalLlmRunner blockingRunner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                enteredGenerate.countDown();
+                try {
+                    cancelInvoked.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+                return null;
+            }
+
+            @Override
+            public void cancel() {
+                cancelInvoked.countDown();
+            }
+        };
+
+        Object owner = new Object();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, owner, blockingRunner, 30_000L);
+        processor.process("raw transcript fallback", callback("ok:", "err:", outcome, done));
+
+        assertTrue(enteredGenerate.await(5, TimeUnit.SECONDS));
+        PostProcessor.cancelAllFor(owner);
+
+        assertTrue("runner.cancel() must be invoked", cancelInvoked.await(5, TimeUnit.SECONDS));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:raw transcript fallback", outcome.get());
+    }
+
+    @Test
+    public void localLlmBlankOrFailedGenerationFallsBackToRawTranscript() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen.gguf";
+
+        PostProcessor.LocalLlmRunner blankRunner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "   ";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), blankRunner, 5_000L)
+                .process("raw fallback text", callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:raw fallback text", outcome.get());
+    }
+
+    // ------------------------------------------------------------------
+    // Phase 5 — NeuroSymbolicHarness, OOM guard & idle auto-unload
+    // ------------------------------------------------------------------
+
+    @Test
+    public void localLlmAppliesHarnessCasingRestoreAndFallsBackOnNegationDrop() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+
+        AtomicReference<String> scriptedOutput = new AtomicReference<>(
+                "Corrected text: Run postprocessor with q4_k_m.");
+        AtomicInteger capturedMaxTokens = new AtomicInteger();
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                capturedMaxTokens.set(maxTokens);
+                return scriptedOutput.get();
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(), runner, 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        // 1. Good output: preamble stripped, protected casing restored, adaptive maxTokens tight.
+        CountDownLatch done1 = new CountDownLatch(1);
+        AtomicReference<String> out1 = new AtomicReference<>();
+        processor.process("run PostProcessor with Q4_K_M", DictationContext.EMPTY,
+                callback("ok:", "err:", out1, done1));
+        assertTrue(done1.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Run PostProcessor with Q4_K_M.", out1.get());
+        assertTrue("short dictation must use tight adaptive token budget",
+                capturedMaxTokens.get() >= 48 && capturedMaxTokens.get() < 128);
+
+        // 2. Hallucinated / negation-dropped output -> clean deterministicFallbackText.
+        scriptedOutput.set("Quiero desplegar hoy.");
+        CountDownLatch done2 = new CountDownLatch(1);
+        AtomicReference<String> out2 = new AtomicReference<>();
+        processor.process("no   no quiero desplegar hoy", DictationContext.EMPTY,
+                callback("ok:", "err:", out2, done2));
+        assertTrue(done2.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:no quiero desplegar hoy", out2.get());
+    }
+
+    @Test
+    public void localLlmTooLargeModelSkipsLoadAndGenerateAndReturnsFallback() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-3b-q4_k_m.gguf";
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+
+        AtomicInteger loadCalls = new AtomicInteger(0);
+        AtomicInteger generateCalls = new AtomicInteger(0);
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                loadCalls.incrementAndGet();
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                generateCalls.incrementAndGet();
+                return "should not run";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        // 2.0 GiB model on 4 GB baseline -> TOO_LARGE (> 950 MiB).
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(), runner, 5_000L,
+                path -> 2_000L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("el el archivo final", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:el archivo final", out.get());
+        assertEquals("loadModel must be skipped for TOO_LARGE", 0, loadCalls.get());
+        assertEquals("generate must be skipped for TOO_LARGE", 0, generateCalls.get());
+    }
+
+    @Test
+    public void localLlmIdleAutoUnloadTriggersAfterDelayAndResetsOnNewRequest() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Hola mundo.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+
+            @Override
+            public void unloadIfLoaded() {
+                unloadCount.incrementAndGet();
+                unloadLatch.countDown();
+            }
+        };
+
+        java.util.concurrent.ScheduledExecutorService testScheduler =
+                Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "test-idle-unload");
+                    t.setDaemon(true);
+                    return t;
+                });
+        try {
+            PostProcessor.IdleUnloadCoordinator coordinator =
+                    new PostProcessor.IdleUnloadCoordinator(testScheduler);
+            PostProcessor processor = new PostProcessor(
+                    settings, null, null, new Object(), runner, 5_000L,
+                    path -> 400L * DeviceMemoryPolicy.MIB, coordinator, 250L);
+
+            // First request schedules unload in 250 ms.
+            CountDownLatch done1 = new CountDownLatch(1);
+            AtomicReference<String> out1 = new AtomicReference<>();
+            processor.process("hola mundo", DictationContext.EMPTY,
+                    callback("ok:", "err:", out1, done1));
+            assertTrue(done1.await(5, TimeUnit.SECONDS));
+            assertEquals("ok:Hola mundo.", out1.get());
+
+            // Second request arrives after 80 ms (before expiry) -> resets timer!
+            Thread.sleep(80L);
+            assertEquals("must not have unloaded before expiry", 0, unloadCount.get());
+
+            CountDownLatch done2 = new CountDownLatch(1);
+            AtomicReference<String> out2 = new AtomicReference<>();
+            processor.process("hola mundo", DictationContext.EMPTY,
+                    callback("ok:", "err:", out2, done2));
+            assertTrue(done2.await(5, TimeUnit.SECONDS));
+            assertEquals("ok:Hola mundo.", out2.get());
+
+            // After full idle window, unloadIfLoaded() fires exactly once.
+            assertTrue("idle auto-unload must fire after delay",
+                    unloadLatch.await(3, TimeUnit.SECONDS));
+            Thread.sleep(100L);
+            assertEquals("unload should fire once after reset", 1, unloadCount.get());
+        } finally {
+            testScheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    public void localLlmBaseline4GbUnloadsImmediatelyAfterInference() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Hola mundo.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+
+            @Override
+            public void unloadIfLoaded() {
+                unloadCount.incrementAndGet();
+                unloadLatch.countDown();
+            }
+        };
+
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(), runner, 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertTrue("BASELINE_4GB must unload immediately after inference",
+                unloadLatch.await(2, TimeUnit.SECONDS));
+        assertEquals(1, unloadCount.get());
     }
 
 }

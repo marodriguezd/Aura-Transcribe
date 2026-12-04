@@ -244,4 +244,40 @@ public class PostProcessConfigurationGuardTest {
                 errorCalled.get());
         assertEquals("Hola mundo de prueba", resultRef.get());
     }
+
+    @Test
+    public void testLocalLlmConfiguredRequiresModelAndNativeWithoutApiKey() {
+        assertTrue("local_llm must be an available provider",
+                SettingsManager.isProviderAvailable(SettingsManager.PROVIDER_LOCAL_LLM));
+
+        // Full-Local: valid model + native lib -> configured even with absent/empty API key.
+        assertTrue("local_llm with model + native must be configured without API key",
+                SettingsManager.resolvePostProcessConfigured(
+                        SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.absent(), true, true));
+        assertTrue("local_llm with model + native must be configured even when cloud key unreadable",
+                SettingsManager.resolvePostProcessConfigured(
+                        SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.unreadable(), true, true));
+        assertTrue("local_llm enabled when switch ON + model + native",
+                SettingsManager.resolvePostProcessEnabled(
+                        true, SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.absent(), true, true));
+        assertFalse("local_llm disabled when switch OFF",
+                SettingsManager.resolvePostProcessEnabled(
+                        false, SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.absent(), true, true));
+
+        // Missing model or missing native lib -> NOT configured.
+        assertFalse("local_llm without GGUF model must not be configured",
+                SettingsManager.resolvePostProcessConfigured(
+                        SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.loaded("gsk_unused"), false, true));
+        assertFalse("local_llm without native lib must not be configured",
+                SettingsManager.resolvePostProcessConfigured(
+                        SettingsManager.PROVIDER_LOCAL_LLM, ApiKeyRead.loaded("gsk_unused"), true, false));
+
+        // Cloud providers preserve exact existing credential rules regardless of local flags.
+        assertFalse("groq still requires API key even if local model exists",
+                SettingsManager.resolvePostProcessConfigured(
+                        "groq", ApiKeyRead.absent(), true, true));
+        assertTrue("groq remains configured with valid API key even without local model",
+                SettingsManager.resolvePostProcessConfigured(
+                        "groq", ApiKeyRead.loaded("gsk_validKey123"), false, false));
+    }
 }
