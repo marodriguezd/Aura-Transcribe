@@ -260,9 +260,9 @@
     <string name="floating_status_ready">Prêt</string>
     <string name="floating_status_inserted">✓ Inséré</string>
     <string name="floating_status_copied">✓ Copié : appui long pour coller</string>
-    <string name="floating_dismiss_description">Masquer la bulle pour l'instant</string>
+    <string name="floating_dismiss_description">Masquer la bulle pour l\'instant</string>
     <string name="floating_notification_show">Afficher la bulle</string>
-    <string name="floating_notification_hidden_body">Bulle masquée : touchez pour l'afficher</string>
+    <string name="floating_notification_hidden_body">Bulle masquée : touchez pour l\'afficher</string>
     <string name="floating_action_insert">Insérer</string>
     <string name="floating_hint_tap_or_hold">Touchez pour dicter · maintenez la bulle pour parler</string>
     <string name="floating_session_limit_warning">Il reste 1 minute de dictée</string>
