@@ -10,6 +10,11 @@ package dev.notune.transcribe;
  * home screen. A field the user can reach also has to be laid out with a
  * touchable size.
  *
+ * <p>Sensitive fields are refused as well: a password box marks itself with
+ * {@code isPassword()}, and dictating into one would put the transcript on
+ * screen and in the clipboard for no benefit. Desktop dictation tools step
+ * aside there instead of offering the control.
+ *
  * <p>The decision is pure and side-effect free so the whole table is
  * unit-testable off-device (see {@code InputFieldHeuristicTest}).
  */
@@ -33,16 +38,20 @@ final class InputFieldHeuristic {
      *                   target field
      * @param editable   the node accepts text input
      * @param enabled    the node is enabled
+     * @param password   the node is a password field, whose contents never
+     *                   leave the app
      * @param widthPx    the node's laid-out width
      * @param heightPx   the node's laid-out height
      */
     static boolean isUsableTextField(boolean ownPackage,
                                      boolean editable,
                                      boolean enabled,
+                                     boolean password,
                                      int widthPx,
                                      int heightPx) {
         if (ownPackage) return false;
         if (!editable || !enabled) return false;
+        if (password) return false;
         return widthPx >= MIN_VISIBLE_PX && heightPx >= MIN_VISIBLE_PX;
     }
 }

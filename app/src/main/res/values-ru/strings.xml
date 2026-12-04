@@ -260,6 +260,8 @@
     <string name="floating_status_ready">Готово</string>
     <string name="floating_status_inserted">✓ Вставлено</string>
     <string name="floating_action_insert">Вставить</string>
+    <string name="floating_hint_tap_or_hold">Коснитесь для диктовки · удерживайте пузырь для речи</string>
+    <string name="floating_session_limit_warning">Осталась 1 минута диктовки</string>
     <string name="floating_action_more">Другие действия</string>
     <string name="floating_overlay_permission_title">Требуется разрешение на наложение</string>
     <string name="floating_overlay_permission_msg">Предоставьте разрешение на отображение поверх других приложений для использования плавающего пузыря диктовки.</string>
