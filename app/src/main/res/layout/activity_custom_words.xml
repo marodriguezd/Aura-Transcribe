@@ -43,6 +43,14 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:layout_marginBottom="16dp" />
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switch_auto_learn_words"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/min_touch_target"
+                android:text="@string/cw_auto_learn_enable"
+                android:layout_marginBottom="16dp" />
+
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

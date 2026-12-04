@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use jni::objects::{GlobalRef, JObject};
+use jni::objects::JObject;
 use jni::JNIEnv;
 
 use crate::engine;
+use crate::jni_util::JvmGlobalRef;
 
 // Optional auto-stop endpointing (same level heuristics as recog_service)
 /// Absolute smoothed level (0..1) that must be exceeded to count as speech.
@@ -47,7 +48,7 @@ pub struct VoiceSessionState {
     pub stream: Option<SendStream>,
     pub audio_buffer: Arc<Mutex<Vec<f32>>>,
     pub jvm: Arc<jni::JavaVM>,
-    pub target_ref: GlobalRef,
+    pub target_ref: JvmGlobalRef,
     /// Generation supplied by the Java surface for the current recording.
     pub session_id: i32,
     pub last_level_sent_ms: Arc<AtomicU64>,
@@ -66,6 +67,11 @@ pub struct VoiceSessionState {
     /// Serializes the stop-vs-pump-start decision so exactly one path
     /// (streaming pump or whole-buffer) delivers the transcription.
     pub stream_lock: Arc<Mutex<()>>,
+    /// Generation of the ephemeral corrector context captured for this session,
+    /// used to clear it deterministically without clobbering a newer session.
+    pub ephemeral_gen: u64,
+    /// Held while recording so background memory trim cannot unload the ASR engine.
+    pub busy_guard: Option<engine::AsrBusyGuard>,
 }
 
 use crate::jni_util::{
@@ -86,7 +92,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         }
     };
     let vm_arc = vm;
-    let target_ref = match env.new_global_ref(&target) {
+    let target_ref = match JvmGlobalRef::with_jvm(vm_arc.clone(), &env, &target) {
         Ok(r) => r,
         Err(e) => {
             log::error!("init_session: failed to ref target: {:?}", e);
@@ -106,14 +112,15 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         stream_cmd_tx: Mutex::new(None),
         streaming_active: Arc::new(AtomicBool::new(false)),
         stream_lock: Arc::new(Mutex::new(())),
+        ephemeral_gen: 0,
+        busy_guard: None,
     };
 
     // Load engine in background: never block the caller on model I/O
-    let vm_clone = vm_arc.clone();
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&vm_clone, &target_ref_clone);
+        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
     });
 
     Some(state)
@@ -149,11 +156,13 @@ fn terminate_session_latches(
 /// dropping the capture stream if one exists.
 fn terminate_session(state: &mut VoiceSessionState) {
     state.stream = None;
+    state.busy_guard = None;
     terminate_session_latches(
         &state.session_active,
         &state.session_cancelled,
         &state.stream_cmd_tx,
     );
+    crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
 }
 
 /// Begin microphone capture. With `auto_stop` set, a monitor thread watches
@@ -191,7 +200,15 @@ pub fn start_recording(
         state.streaming_active = Arc::new(AtomicBool::new(false));
     }
     state.session_id = session_id;
+    state.ephemeral_gen = crate::corrector::current_ephemeral_gen();
+    state.busy_guard = Some(engine::AsrBusyGuard::acquire());
     state.last_level_sent_ms.store(0, Ordering::Relaxed);
+    if !engine::is_engine_loaded() {
+        let preload_ref = state.target_ref.clone();
+        std::thread::spawn(move || {
+            let _ = engine::ensure_loaded_from_thread(&preload_ref);
+        });
+    }
     let buffer_clone = state.audio_buffer.clone();
 
     // End any previous session's monitor, then arm a fresh flag.
@@ -236,6 +253,8 @@ pub fn start_recording(
     let session_active_monitor = session_active.clone();
     let streaming_active = state.streaming_active.clone();
     let stream_lock = state.stream_lock.clone();
+    let ephemeral_gen = state.ephemeral_gen;
+    let pump_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
         streaming_pump(
             jvm_pump,
@@ -247,6 +266,8 @@ pub fn start_recording(
             session_id_pump,
             streaming_active,
             stream_lock,
+            ephemeral_gen,
+            pump_busy,
         )
     });
 
@@ -417,7 +438,7 @@ pub fn start_recording(
 #[allow(clippy::too_many_arguments)]
 fn streaming_pump(
     jvm: Arc<jni::JavaVM>,
-    target_ref: GlobalRef,
+    target_ref: JvmGlobalRef,
     buffer: Arc<Mutex<Vec<f32>>>,
     rx: crossbeam_channel::Receiver<crate::engine::StreamCmd>,
     session_active: Arc<AtomicBool>,
@@ -425,6 +446,8 @@ fn streaming_pump(
     session_id: i32,
     streaming_active: Arc<AtomicBool>,
     stream_lock: Arc<Mutex<()>>,
+    ephemeral_gen: u64,
+    _busy: engine::AsrBusyGuard,
 ) {
     // Wait for the engine (a recording can start while it is still loading).
     let engine_arc = loop {
@@ -492,6 +515,7 @@ fn streaming_pump(
         if msg == "Canceled" {
             let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
             streaming_active.store(false, Ordering::SeqCst);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             return;
         }
         let still_active = {
@@ -510,13 +534,20 @@ fn streaming_pump(
                 false
             }
         };
-        if still_active || session_cancelled.load(Ordering::SeqCst) {
+        if still_active {
+            return;
+        }
+        if session_cancelled.load(Ordering::SeqCst) {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             return;
         }
         if local.is_empty() {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
             notify_status_with_session(&mut env, obj, &format!("Error: {}", msg), session_id);
         } else {
-            match engine::transcribe_shared(&engine_arc, local) {
+            let fallback = engine::transcribe_shared(&engine_arc, local);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            match fallback {
                 Ok(t) => {
                     if session_cancelled.load(Ordering::SeqCst) {
                         return;
@@ -541,6 +572,8 @@ fn streaming_pump(
         }
         return;
     }
+
+    crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
 
     {
         let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -605,6 +638,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
                 .stream_cmd_tx
                 .lock()
                 .unwrap_or_else(|p| p.into_inner()) = None;
+            state.busy_guard = None;
             return;
         }
     }
@@ -620,6 +654,8 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
 
     // Guard against empty buffer (mic permission denied, instant stop, etc.)
     if buffer.is_empty() {
+        state.busy_guard = None;
+        crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
         notify_status_with_session(
             &mut env,
             state.target_ref.as_obj(),
@@ -632,6 +668,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     let jvm = state.jvm.clone();
     let target_ref = state.target_ref.clone();
     let session_cancelled = state.session_cancelled.clone();
+    let ephemeral_gen = state.ephemeral_gen;
 
     notify_status_with_session(
         &mut env,
@@ -640,22 +677,30 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         state.session_id,
     );
 
+    let worker_busy = engine::AsrBusyGuard::acquire();
+    state.busy_guard = None;
     std::thread::spawn(move || {
+        let _busy = worker_busy;
         let mut env = match jvm.attach_current_thread() {
             Ok(e) => e,
-            Err(_) => return,
+            Err(_) => {
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+                return;
+            }
         };
         let obj = target_ref.as_obj();
 
         // Wait for engine if somehow still loading
         if engine::get_engine().is_none() {
             if let Err(_) = engine::ensure_loaded(&mut env, obj) {
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
                 return;
             }
         }
 
         if let Some(eng_arc) = engine::get_engine() {
             let res = engine::transcribe_shared(&eng_arc, buffer);
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
 
             if session_cancelled.load(Ordering::SeqCst) {
                 return;
@@ -682,8 +727,16 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
                     }
                 }
             }
-        } else if !session_cancelled.load(Ordering::SeqCst) {
-            notify_status_with_session(&mut env, obj, "Error: model not loaded", state_session_id);
+        } else {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            if !session_cancelled.load(Ordering::SeqCst) {
+                notify_status_with_session(
+                    &mut env,
+                    obj,
+                    "Error: model not loaded",
+                    state_session_id,
+                );
+            }
         }
     });
 }
@@ -692,11 +745,8 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.session_active.store(false, Ordering::SeqCst);
     state.session_cancelled.store(true, Ordering::SeqCst);
     state.stream = None;
-    state
-        .audio_buffer
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .clear();
+    state.busy_guard = None;
+    *state.audio_buffer.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
     // Abort the streaming pump (if any); it delivers nothing on cancel.
     if let Some(tx) = state
         .stream_cmd_tx
@@ -712,6 +762,7 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         .stream_cmd_tx
         .lock()
         .unwrap_or_else(|p| p.into_inner()) = None;
+    crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
     notify_status_with_session(
         &mut env,
         state.target_ref.as_obj(),

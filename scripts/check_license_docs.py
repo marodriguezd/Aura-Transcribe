@@ -169,6 +169,8 @@ def check_application_license(root: Path) -> None:
         fail('Cargo.toml must declare license = "MIT"')
     if cargo_license(root, "crates/aura-core/Cargo.toml") != "MIT":
         fail('crates/aura-core/Cargo.toml must declare license = "MIT"')
+    if cargo_license(root, "crates/aura-llm/Cargo.toml") != "MIT":
+        fail('crates/aura-llm/Cargo.toml must declare license = "MIT"')
 
     about = read(root, "ABOUT.md")
     require_phrase("ABOUT.md", about, "MIT License")

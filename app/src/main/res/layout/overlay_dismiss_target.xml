@@ -13,7 +13,7 @@
         android:layout_height="60dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_dismiss_circle"
-        android:contentDescription="@string/floating_action_cancel" />
+        android:contentDescription="@string/action_cancel" />
 
     <ImageView
         android:id="@+id/dismiss_target_icon"

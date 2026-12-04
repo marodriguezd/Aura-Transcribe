@@ -4,73 +4,99 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content">
 
-    <!-- Collapsed Floating Bubble View: fixed 64dp bubble, contents perfectly
-         centered, consistent padding around every element. The window stays
-         wrap_content while collapsed. -->
+    <!-- Collapsed dictation pill: 48 dp tall, as wide as its contents. The
+         waveform replaces the 64 dp circular glow (a circle cannot read as a
+         pill), and the window stays wrap_content while collapsed. The resting
+         state keeps this same surface, background and rounding: the service
+         only hides the waveform and pins the root to 56 dp, so the surface
+         lives on the root and never turns into a separate edge handle. -->
     <FrameLayout
         android:id="@+id/floating_bubble_root"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_dictation_pill"
         android:clickable="true"
+        android:contentDescription="@string/floating_bubble_description"
         android:focusable="true"
-        android:foreground="?attr/selectableItemBackgroundBorderless"
-        android:visibility="visible">
+        android:foreground="?attr/selectableItemBackgroundBorderless">
 
-        <dev.notune.transcribe.MicLevelView
-            android:id="@+id/floating_bubble_mic_level"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_gravity="center" />
-
-        <View
-            android:id="@+id/floating_bubble_circle"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
+        <LinearLayout
+            android:id="@+id/floating_bubble_content"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
             android:layout_gravity="center"
-            android:background="@drawable/bg_record_circle" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
 
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/floating_bubble_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/floating_bubble_description"
-            android:src="@drawable/ic_mic"
-            app:tint="?attr/colorOnPrimary" />
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/floating_bubble_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mic"
+                app:tint="?attr/colorOnPrimary" />
+
+            <dev.notune.transcribe.WaveformView
+                android:id="@+id/floating_bubble_waveform"
+                android:layout_width="40dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
     </FrameLayout>
 
-    <!-- Expanded Dictation Panel View: full-width card (the service resizes the
-         overlay window to near-screen width while expanded, IME style). Header
-         row integrates status / AI Fix / cancel / close like the voice keyboard. -->
+    <!-- Expanded dictation card: the entire surface is the transcript. The only
+         permanent row is the header (status dot, waveform, status word,
+         progress, chevron); AI Fix, Cancel and close live in a strip that the
+         chevron opens, so the resting card is not a toolbar. The service caps
+         the width at min(screen - 32 dp, 420 dp) and shrinks the pill to a
+         compact icon-only pill after a moment idle (no docked edge handle). -->
     <LinearLayout
         android:id="@+id/floating_panel_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_voice_panel"
+        android:background="@drawable/bg_dictation_card"
         android:elevation="@dimen/m3_elevation_level4"
         android:orientation="vertical"
         android:padding="12dp"
         android:visibility="gone">
 
-        <!-- Header: status & progress, AI Fix toggle, cancel, close -->
         <LinearLayout
+            android:id="@+id/floating_header_row"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="8dp">
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/floating_status_dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_status_dot"
+                android:importantForAccessibility="no" />
+
+            <dev.notune.transcribe.WaveformView
+                android:id="@+id/floating_panel_waveform"
+                android:layout_width="32dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/floating_status_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
                 android:ellipsize="end"
-                android:paddingStart="4dp"
                 android:paddingEnd="4dp"
                 android:singleLine="true"
                 android:text="@string/floating_status_idle"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <ProgressBar
@@ -78,24 +104,54 @@
                 style="?android:attr/progressBarStyleSmall"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:visibility="gone" />
+
+            <!-- 48 dp target that opens the compact action strip; the service
+                 rotates it 180 degrees to show the strip is open. -->
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/floating_more_button"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/floating_action_more"
+                android:padding="16dp"
+                android:src="@drawable/ic_chevron_down"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <!-- Compact action strip, hidden until the chevron opens it: AI Fix,
+             Cancel and close keep their 48 dp targets but stop crowding the
+             resting card. -->
+        <LinearLayout
+            android:id="@+id/floating_action_strip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/floating_pp_toggle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:layout_marginEnd="6dp"
-                android:text="@string/floating_ai_fix_toggle"
+                android:text="@string/ime_ai_fix_toggle"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <!-- Borderless button keeps a 48dp touch target while tightening
-                 horizontal padding so the header row stays compact.
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <!-- Borderless button keeps a 48 dp touch target while tightening
+                 horizontal padding so the strip stays compact.
 
                  Position is deliberate, so lint's [ButtonOrder] does not apply:
-                 this is the floating panel's header row (status, spinner, AI-fix
-                 switch, Cancel, close), not a dialog's Cancel/OK pair. -->
+                 this is the card's action strip (AI Fix, Cancel, close), not a
+                 dialog's Cancel/OK pair. -->
             <Button
                 android:id="@+id/floating_cancel_button"
                 style="?attr/borderlessButtonStyle"
@@ -105,11 +161,10 @@
                 android:paddingEnd="8dp"
                 android:paddingTop="6dp"
                 android:paddingBottom="6dp"
-                android:text="@string/floating_action_cancel"
+                android:text="@string/action_cancel"
                 android:textColor="?attr/colorError"
                 android:visibility="gone" />
 
-            <!-- Close icon button with 48dp accessible touch target -->
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/floating_close_button"
                 android:layout_width="48dp"
@@ -122,83 +177,109 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
-        <!-- Live streaming partial transcription (Nemotron etc.): a two-line
-             window matching IME layout with auto-scroll pinning to newest words. -->
-        <ScrollView
-            android:id="@+id/floating_partial_scroll"
+        <!-- Card body: ONE region, two contents. Before the first word arrives
+             the region is the record row; once text streams in, the same region
+             holds the transcript and the row steps aside. Sharing the slot is
+             deliberate: the 132 dp record block used to sit *under* the text, so
+             the card grew once for the transcript and again for the mic, and it
+             also changed height whenever the keyboard appeared (the record
+             block was hidden with the IME). Now the card has a single height
+             source: the header plus this region. -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_result"
-            android:padding="8dp"
-            android:fillViewport="true"
-            android:overScrollMode="never"
-            android:scrollbars="none"
-            android:visibility="gone">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp">
 
-            <TextView
-                android:id="@+id/floating_partial_text"
+            <!-- Live streaming partial transcription (Nemotron etc.). The
+                 transcript is the surface, so it has no box of its own; the card
+                 grows line by line as words arrive, up to six lines, and past
+                 that the text scrolls internally pinned to the newest words. The
+                 height is set from the TextView's own laid-out lines (a ScrollView
+                 ignores android:maxHeight), which is why this stays wrap_content
+                 here instead of a fixed box. -->
+            <ScrollView
+                android:id="@+id/floating_partial_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
-                android:textColor="?attr/colorOnSurface" />
-        </ScrollView>
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
 
-        <!-- Record area: pulsing mic glow behind a circular record button,
-             matching the 132dp IME proportions and tap target -->
-        <FrameLayout
-            android:id="@+id/floating_record_container"
-            android:layout_width="match_parent"
-            android:layout_height="132dp"
-            android:clickable="true"
-            android:focusable="true">
+                <TextView
+                    android:id="@+id/floating_partial_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface" />
+            </ScrollView>
 
-            <dev.notune.transcribe.MicLevelView
-                android:id="@+id/floating_mic_level"
-                android:layout_width="132dp"
-                android:layout_height="132dp"
-                android:layout_gravity="center" />
-
-            <View
-                android:id="@+id/floating_record_circle"
-                android:layout_width="84dp"
-                android:layout_height="84dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_ime_record" />
-
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/floating_mic_icon"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_mic"
-                app:tint="?attr/colorOnPrimaryContainer" />
-
-            <TextView
-                android:id="@+id/floating_hint"
-                android:layout_width="wrap_content"
+            <!-- Record row: the record button and its hint folded into a single
+                 48 dp line inside the body. Starting, stopping and reading the
+                 transcript can no longer stack, and the 132 dp target is gone:
+                 the whole row is the tap target, which keeps 48 dp and is wider
+                 than the old circle. -->
+            <LinearLayout
+                android:id="@+id/floating_record_row"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal|bottom"
-                android:layout_marginBottom="8dp"
-                android:accessibilityLiveRegion="polite"
-                android:text="@string/ime_tap_to_record"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingEnd="8dp">
+
+                <FrameLayout
+                    android:layout_width="48dp"
+                    android:layout_height="48dp">
+
+                    <View
+                        android:id="@+id/floating_record_circle"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_ime_record" />
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/floating_mic_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_mic"
+                        app:tint="?attr/colorOnPrimaryContainer" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/floating_hint"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:accessibilityLiveRegion="polite"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="@string/ime_tap_to_record"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
         </FrameLayout>
 
         <!-- Insert result button: full-width action when the transcript is ready
-             and accessibility auto-paste is unavailable -->
+             and accessibility auto-paste is unavailable. minHeight pins the M3
+             button (40 dp by spec) to the project's 48 dp touch-target rule. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/floating_insert_button"
             style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:minHeight="48dp"
             android:text="@string/floating_action_insert"
             android:visibility="gone" />
     </LinearLayout>
-
 </FrameLayout>

@@ -12,6 +12,20 @@ use crate::phonetic::{levenshtein_distance, phonetic_key};
 /// Maximum Levenshtein distance between two phonetic keys to count as a match.
 pub const MAX_PHONETIC_DISTANCE: usize = 2;
 
+/// Minimum character length of phonetic keys to permit edit distance 1 for
+/// ephemeral session terms (prevents short acronym collisions like SQL/sol or
+/// API/así).
+const EPHEMERAL_MIN_CHARS_DIST_1: usize = 5;
+/// Minimum character length of phonetic keys to permit edit distance 2 for
+/// ephemeral session terms.
+const EPHEMERAL_MIN_CHARS_DIST_2: usize = 7;
+/// Minimum orthographic bigram cosine similarity required for ephemeral
+/// phonetic matches at distance 1.
+const EPHEMERAL_MIN_COSINE_DIST_1: f64 = 0.35;
+/// Minimum orthographic bigram cosine similarity required for ephemeral
+/// phonetic matches at distance 2.
+const EPHEMERAL_MIN_COSINE_DIST_2: f64 = 0.45;
+
 /// A dictionary entry with precomputed lowercase form, phonetic key, and bigrams.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Term {
@@ -50,6 +64,31 @@ impl Dictionary {
     }
 }
 
+/// Builds a precomputed [`Term`] from a single raw string, returning `None` if blank.
+pub fn build_term(raw: &str) -> Option<Term> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_lowercase();
+    let key = phonetic_key(&lower);
+    let key_chars = key.chars().count();
+    let (bigrams, bigram_norm) = compute_bigrams(&lower);
+    Some(Term {
+        text: trimmed.to_string(),
+        lower,
+        key,
+        key_chars,
+        bigrams,
+        bigram_norm,
+    })
+}
+
+/// Precomputes single-word [`Term`] entries from an ephemeral session vocabulary.
+pub fn build_ephemeral_terms(terms: &[String]) -> Vec<Term> {
+    terms.iter().filter_map(|t| build_term(t)).collect()
+}
+
 /// Parses raw dictionary text (one term per line) into single- and multi-word terms.
 /// Lines starting with '#' or blank lines are ignored.
 pub fn parse_dict(raw: &str) -> Dictionary {
@@ -60,19 +99,10 @@ pub fn parse_dict(raw: &str) -> Dictionary {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        let lower = trimmed.to_lowercase();
-        let key = phonetic_key(&lower);
-        let key_chars = key.chars().count();
-        let (bigrams, bigram_norm) = compute_bigrams(&lower);
-        let word_count = trimmed.split_whitespace().count();
-        let term = Term {
-            text: trimmed.to_string(),
-            lower,
-            key,
-            key_chars,
-            bigrams,
-            bigram_norm,
+        let Some(term) = build_term(trimmed) else {
+            continue;
         };
+        let word_count = trimmed.split_whitespace().count();
         if word_count > 1 {
             multi.entry(word_count).or_default().push(term);
         } else {
@@ -118,6 +148,70 @@ pub fn best_term(word_lower: &str, terms: &[Term]) -> Option<String> {
         // Lazy-compute bigrams for the search word only when candidate passes phonetic filter
         let (wb, wb_norm) = word_bigrams.get_or_insert_with(|| compute_bigrams(word_lower));
         let sim = cosine_similarity_precomputed(wb, *wb_norm, &t.bigrams, t.bigram_norm);
+        let neg = -sim;
+        match best {
+            Some((bd, bn, _)) if (dist, neg) >= (bd, bn) => {}
+            _ => best = Some((dist, neg, idx)),
+        }
+    }
+    best.map(|(_, _, idx)| terms[idx].text.clone())
+}
+
+/// Stricter variant of [`best_term`] for auto-extracted ephemeral session terms.
+///
+/// Exact case-insensitive matches and exact phonetic-key matches (`dist == 0`,
+/// length >= 3) always succeed; non-zero phonetic edit distances require longer
+/// keys and a minimum orthographic bigram similarity so short acronyms (`SQL`,
+/// `API`, `GIT`) never corrupt ordinary conversational words (`sol`, `así`,
+/// `get`).
+pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
+    for t in terms {
+        if t.lower == word_lower {
+            return Some(t.text.clone());
+        }
+    }
+
+    let key = phonetic_key(word_lower);
+    let key_chars = key.chars().count();
+    if key_chars < 3 {
+        return None;
+    }
+
+    let mut best: Option<(usize, f64, usize)> = None;
+    let mut word_bigrams: Option<(HashMap<(char, char), u32>, f64)> = None;
+
+    for (idx, t) in terms.iter().enumerate() {
+        if t.key_chars < 3 {
+            continue;
+        }
+        let max_dist = if key_chars >= EPHEMERAL_MIN_CHARS_DIST_2
+            && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_2
+        {
+            MAX_PHONETIC_DISTANCE
+        } else if key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
+            && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
+        {
+            1
+        } else {
+            0
+        };
+        if key_chars.abs_diff(t.key_chars) > max_dist {
+            continue;
+        }
+        let dist = levenshtein_distance(&key, &t.key);
+        if dist > max_dist {
+            continue;
+        }
+
+        let (wb, wb_norm) = word_bigrams.get_or_insert_with(|| compute_bigrams(word_lower));
+        let sim = cosine_similarity_precomputed(wb, *wb_norm, &t.bigrams, t.bigram_norm);
+        if dist == 1 && sim < EPHEMERAL_MIN_COSINE_DIST_1 {
+            continue;
+        }
+        if dist >= 2 && sim < EPHEMERAL_MIN_COSINE_DIST_2 {
+            continue;
+        }
+
         let neg = -sim;
         match best {
             Some((bd, bn, _)) if (dist, neg) >= (bd, bn) => {}
@@ -196,7 +290,24 @@ pub fn tokenize(text: &str) -> Vec<Segment> {
 
 /// Corrects transcript text against the given dictionary.
 pub fn correct(text: &str, dict: &Dictionary) -> String {
-    if text.trim().is_empty() || dict.is_empty() {
+    correct_with_ephemeral_terms(text, dict, &[])
+}
+
+/// Corrects transcript text against the persistent `dict` (highest priority)
+/// overlaid with optional `ephemeral` session terms.
+pub fn correct_with_ephemeral(text: &str, dict: &Dictionary, ephemeral: &[String]) -> String {
+    if text.trim().is_empty() || (dict.is_empty() && ephemeral.is_empty()) {
+        return text.to_string();
+    }
+    let ephemeral_terms = build_ephemeral_terms(ephemeral);
+    correct_with_ephemeral_terms(text, dict, &ephemeral_terms)
+}
+
+/// Corrects transcript text against the persistent `dict` (highest priority)
+/// overlaid with precomputed `ephemeral` session [`Term`]s without mutating or
+/// rebuilding `dict`.
+pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[Term]) -> String {
+    if text.trim().is_empty() || (dict.is_empty() && ephemeral.is_empty()) {
         return text.to_string();
     }
 
@@ -277,9 +388,17 @@ pub fn correct(text: &str, dict: &Dictionary) -> String {
             continue;
         }
 
-        // Single-word match.
+        // Single-word match: persistent custom_words always take priority over
+        // ephemeral session terms.
         let w = &words[i];
-        if let Some(term) = best_term(w, &dict.single) {
+        let matched_term = best_term(w, &dict.single).or_else(|| {
+            if ephemeral.is_empty() {
+                None
+            } else {
+                best_term_ephemeral(w, ephemeral)
+            }
+        });
+        if let Some(term) = matched_term {
             let seg_idx = word_indices[i];
             if let Segment::Word(orig) = &segments[seg_idx] {
                 output[seg_idx] = apply_case(&term, orig);
@@ -410,6 +529,39 @@ mod tests {
             best_term("東京阪府", &d_cjk.single),
             None,
             "4-char CJK word must use max_dist=1 (not 2 from UTF-8 byte length)"
+        );
+    }
+
+    #[test]
+    fn ephemeral_terms_correct_phonetic_and_case_matches() {
+        let persistent = Dictionary::default();
+        let ephemeral = vec![
+            "Nemotron".to_string(),
+            "JNI".to_string(),
+            "GGUF".to_string(),
+            "Álvaro".to_string(),
+            "Málaga".to_string(),
+            "Q5_K_M".to_string(),
+        ];
+
+        assert_eq!(
+            correct_with_ephemeral(
+                "probando nemotrón con jni y gguf para albaro en malaga usando q5_k_m",
+                &persistent,
+                &ephemeral
+            ),
+            "probando Nemotron con JNI y GGUF para Álvaro en Málaga usando Q5_K_M"
+        );
+    }
+
+    #[test]
+    fn persistent_custom_words_always_override_ephemeral_terms() {
+        let persistent = dict_single(&["MyCustomNemotron", "Madrid"]);
+        let ephemeral = vec!["mycustomnemotron".to_string(), "Madriz".to_string()];
+
+        assert_eq!(
+            correct_with_ephemeral("usando mycustomnemotron en madriz", &persistent, &ephemeral),
+            "usando MyCustomNemotron en Madrid"
         );
     }
 }

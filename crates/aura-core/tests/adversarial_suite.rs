@@ -232,3 +232,34 @@ fn test_tokenize_and_diacritics_preservation() {
     assert_eq!(correct("", &dict), "");
     assert_eq!(correct("   \t\n  ", &dict), "   \t\n  ");
 }
+
+#[test]
+fn test_ephemeral_pipeline_unicode_punctuation_and_priority() {
+    use aura_core::context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
+    use aura_core::corrector::{correct_with_ephemeral, parse_dict};
+
+    let screen_context = "¡Hola! En Málaga trabajamos con (Nemotron3), «Peña», \
+                          [PostProcessor], snake_case y GGUF. Buenos días.";
+    let ephemeral = extract_ephemeral_terms(screen_context, DEFAULT_MAX_EPHEMERAL_TERMS);
+
+    assert!(ephemeral.contains(&"Málaga".to_string()));
+    assert!(ephemeral.contains(&"Nemotron3".to_string()));
+    assert!(ephemeral.contains(&"Peña".to_string()));
+    assert!(ephemeral.contains(&"PostProcessor".to_string()));
+    assert!(ephemeral.contains(&"snake_case".to_string()));
+    assert!(ephemeral.contains(&"GGUF".to_string()));
+    assert!(!ephemeral.iter().any(|t| t.eq_ignore_ascii_case("hola")));
+    assert!(!ephemeral.iter().any(|t| t.eq_ignore_ascii_case("buenos")));
+
+    // Persistent dictionary wins over conflicting ephemeral term
+    let persistent = parse_dict("CustomGGUF");
+    let corrected = correct_with_ephemeral(
+        "ayer en malaga probamos gguf y customgguf con postprocessor",
+        &persistent,
+        &ephemeral,
+    );
+    assert_eq!(
+        corrected,
+        "ayer en Málaga probamos GGUF y CustomGGUF con PostProcessor"
+    );
+}

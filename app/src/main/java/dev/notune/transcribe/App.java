@@ -1,6 +1,7 @@
 package dev.notune.transcribe;
 
 import android.app.Application;
+import android.content.ComponentCallbacks2;
 import android.os.Build;
 import android.os.StrictMode;
 import android.util.Log;
@@ -9,6 +10,8 @@ import com.google.android.material.color.DynamicColors;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Applies the saved dark-mode choice before any activity is created, and enables
@@ -36,6 +39,13 @@ public class App extends Application {
     private static final String TAG = "App";
     private static final String LANGUAGE_FILE = "model_language";
     private static final String DEVICE_LANGUAGE_FILE = "device_language";
+
+    private static final ExecutorService MEMORY_TRIM_EXECUTOR =
+            Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "memory-trim");
+                t.setDaemon(true);
+                return t;
+            });
 
     @Override
     public void onCreate() {
@@ -89,6 +99,25 @@ public class App extends Application {
                 Log.e(TAG, "First-run language bootstrap failed", t);
             }
         }, "app-bootstrap").start();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // TRIM_MEMORY_BACKGROUND (40) is non-deprecated on Android 14+ (API 34+)
+        // and covers background/low-memory trim levels (>= 40). Both unload hooks
+        // are strict no-ops when their native libraries were never loaded, and run
+        // off the main thread so freeing native buffers never stalls the UI thread.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            MEMORY_TRIM_EXECUTOR.execute(() -> {
+                if (!PostProcessor.hasInFlightLocalRequests()) {
+                    LocalLlmBridge.unloadIfLoaded();
+                }
+                if (!RustInputMethodService.isWindowVisible()) {
+                    AsrEngineBridge.unloadIfIdle();
+                }
+            });
+        }
     }
 
     /**
