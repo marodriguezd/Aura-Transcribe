@@ -89,6 +89,13 @@ public class FloatingOverlayService extends Service {
     // bubble comes back where the user left it across service restarts.
     private static final String BUBBLE_POS_MARKER = "floating_bubble_pos";
 
+    // Marker file in filesDir() holding "1" while the pill is snoozed, so a
+    // service the system restarted (START_STICKY after a low-memory kill)
+    // does not bring the control back over the screen the user just cleared
+    // it from. An explicit start, the notification's Show action and a
+    // stopped service all drop it (see hideForNow/leaveSnooze).
+    private static final String SNOOZE_MARKER = "floating_snoozed";
+
     static {
         try {
             System.loadLibrary("c++_shared");
@@ -178,6 +185,12 @@ public class FloatingOverlayService extends Service {
     private ValueAnimator mYAnimator;
     private boolean mIsResting = false;
     private boolean mIsRestingLeft = false;
+    /**
+     * The compact pill is resting where it was anchored, next to the caret,
+     * instead of docked to an edge: expanding or dragging it must then not
+     * slide it away from the field it serves.
+     */
+    private boolean mIsRestingInPlace = false;
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
 
@@ -251,6 +264,10 @@ public class FloatingOverlayService extends Service {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        // "Not now" outlives the process: a service the system restarts has
+        // to come back the way the user left it instead of dropping the pill
+        // on top of the app they were reading.
+        mSnoozed = MarkerFileHelper.exists(this, SNOOZE_MARKER);
 
         // The manifest declares foregroundServiceType="microphone", so
         // startForeground() REQUIRES RECORD_AUDIO on API 31+. Without the
@@ -548,6 +565,11 @@ public class FloatingOverlayService extends Service {
         // Applied at once rather than faded: the window was just added, and a
         // fade-out on the first frame would flash the pill before it leaves.
         applyScopeVisibility(false);
+        if (mTextFieldFocused) {
+            // The service starts while a field is already focused: the pill
+            // belongs next to that field's caret, not at the saved spot.
+            anchorToCaret();
+        }
     }
 
     /**
@@ -565,6 +587,14 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             cancelScopeHide();
             applyScopeVisibility();
+            if (mIsResting && isAnchoredToField()) {
+                // A new field is a fresh dictation: the compact pill comes
+                // back to full size, and the anchor then moves it next to
+                // the new caret instead of leaving it where the previous
+                // field's caret was.
+                leaveRestingState(false);
+            }
+            anchorToCaret();
             int imeHeight = currentImeHeight();
             if (imeHeight <= 0) {
                 imeHeight = (int) (getRealScreenHeight() * 0.35f);
@@ -751,6 +781,71 @@ public class FloatingOverlayService extends Service {
         mOverlayView.setAlpha(1f);
     }
 
+    /**
+     * True while the pill belongs to the focused field: the field scope is on
+     * and a usable field holds input focus. This is the state in which the
+     * pill follows the caret instead of the position it was saved at.
+     */
+    private boolean isAnchoredToField() {
+        return isFieldScopeEnabled() && mTextFieldFocused;
+    }
+
+    /**
+     * Puts the pill next to the caret of the focused field instead of at the
+     * saved screen position.
+     *
+     * <p>A fixed spot is where a desktop widget lives, not a dictation
+     * control: after a focus change the pill can be far from the field it
+     * serves, and the user has to find it before every session. The pill
+     * therefore hangs from the caret's line (see {@link OverlayAnchorPolicy}),
+     * the same way Wispr Flow's control does, and comes back there the next
+     * time a field is focused. A drag still wins until the next focus change,
+     * because moving the control by hand is an explicit request for that spot.
+     *
+     * <p>Skipped while the pill is resting (the compact pill is deliberately
+     * small and out of the way), while the card is open (the card has its own
+     * placement) and with the field scope off (the pill is then following
+     * the user across apps, so the saved position is the honest one).
+     */
+    private void anchorToCaret() {
+        if (mIsDestroyed || mParams == null || mOverlayView == null
+                || mWindowManager == null) return;
+        if (mIsResting) return;
+        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
+        if (!isAnchoredToField()) return;
+        FloatingDictationAccessibilityService.CaretAnchor anchor =
+                FloatingDictationAccessibilityService.probeCaretAnchor();
+        if (anchor == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        int pillWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int pillHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
+                ? mBubbleRoot.getHeight() : (int) (48 * density);
+        int[] bars = systemBarInsets();
+        int[] offsets = OverlayAnchorPolicy.offsets(
+                anchor.x, anchor.top, anchor.bottom, anchor.exact,
+                pillWidth, pillHeight,
+                getRealScreenWidth(), getRealScreenHeight(),
+                bars[0], bars[1], (int) (OverlayAnchorPolicy.GAP_DP * density));
+        if (offsets[0] == mParams.x && offsets[1] == mParams.y) return;
+        // A snap or an IME animation from the previous field may still be
+        // running: the anchor replaces it instead of stacking on top of it.
+        cancelAnimators();
+        mParams.x = offsets[0];
+        mParams.y = offsets[1];
+        mBubbleX = offsets[0];
+        mBubbleY = offsets[1];
+        // The IME that is about to open must not "restore" the old spot: the
+        // pre-IME position belongs to the anchored one, not to where the pill
+        // was before the field took focus.
+        mPreImeY = -1;
+        try {
+            mWindowManager.updateViewLayout(mOverlayView, mParams);
+        } catch (Throwable t) {
+            Log.w(TAG, "updateViewLayout failed while anchoring to the caret", t);
+        }
+    }
+
     private void setupGestureAndListeners() {
         // Drag bubble vs tap to toggle panel.
         // Dragging displays a hide target ("X") at the bottom of the screen.
@@ -765,6 +860,8 @@ public class FloatingOverlayService extends Service {
             private boolean isClick = false;
             private boolean mHasStartedDrag = false;
             private boolean mWasRestingOnDown = false;
+            /** The pill was resting next to the caret, not against an edge. */
+            private boolean mWasRestingInPlaceOnDown = false;
             /** Session id when the finger went down, to spot a session that
              *  already ran and ended inside the same gesture (auto-stop, cap). */
             private int mSessionIdOnDown = 0;
@@ -782,6 +879,7 @@ public class FloatingOverlayService extends Service {
                         cancelInactivityTimer();
                         cancelAnimators();
                         mWasRestingOnDown = mIsResting;
+                        mWasRestingInPlaceOnDown = mIsRestingInPlace;
                         initialX = mParams.x;
                         initialY = mParams.y;
                         initialTouchX = event.getRawX();
@@ -808,7 +906,14 @@ public class FloatingOverlayService extends Service {
                             cancelHoldToTalk();
                             mPreImeY = -1;
                             leaveRestingState(false);
-                            if (mWasRestingOnDown) {
+                            if (mWasRestingOnDown && !mWasRestingInPlaceOnDown) {
+                                // A pill resting against an edge is pulled
+                                // back to that edge before the drag, because
+                                // the compact pill only covered its inner
+                                // half. One that rested next to the caret
+                                // keeps its offset instead: jumping it to
+                                // an edge would teleport it under the
+                                // finger that is dragging it.
                                 float density = getResources().getDisplayMetrics().density;
                                 int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
                                 initialX = mIsRestingLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
@@ -1680,6 +1785,9 @@ public class FloatingOverlayService extends Service {
     private void hideForNow() {
         if (mIsDestroyed) return;
         mSnoozed = true;
+        // Persisted before the window goes: a snooze is a decision about the
+        // screen, not about this process instance.
+        MarkerFileHelper.writeString(this, SNOOZE_MARKER, "1");
         // The gesture just ended on the hide target, so the hold that protects
         // a finger reaching for the pill does not apply here: without this the
         // hide would wait for that hold to expire and the pill would linger
@@ -1708,6 +1816,7 @@ public class FloatingOverlayService extends Service {
     private void leaveSnooze() {
         if (!mSnoozed) return;
         mSnoozed = false;
+        MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
         refreshNotification();
     }
 
@@ -1999,6 +2108,7 @@ public class FloatingOverlayService extends Service {
             // explicit fresh start, so it also ends a snooze.
             leaveSnooze();
             applyScopeVisibility();
+            anchorToCaret();
             return START_STICKY;
         }
         if (intent != null && ACTION_SHOW.equals(intent.getAction())) {
@@ -2008,6 +2118,16 @@ public class FloatingOverlayService extends Service {
             // focus change re-evaluates the scope.
             leaveSnooze();
             setScopeVisible(true, true);
+            anchorToCaret();
+            return START_STICKY;
+        }
+        if (intent != null && ACTION_START.equals(intent.getAction())) {
+            // The user switched the pill on from Settings: an explicit start
+            // ends a persisted snooze, exactly like the notification's Show
+            // action, and the scope then decides where it belongs.
+            leaveSnooze();
+            applyScopeVisibility();
+            anchorToCaret();
             return START_STICKY;
         }
         checkReapplyTheme();
@@ -2219,6 +2339,10 @@ public class FloatingOverlayService extends Service {
     public void onDestroy() {
         sIsRunning = false;
         mIsDestroyed = true;
+        // Turning the pill off entirely is not "not now": the next start
+        // shows it again. A low-memory kill never reaches onDestroy, so the
+        // marker survives exactly the case it exists for.
+        MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
         mCurrentSessionId++;
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
@@ -2635,16 +2759,22 @@ public class FloatingOverlayService extends Service {
         if (mWindowManager == null || mOverlayView == null || mParams == null) return;
         cancelInactivityTimer();
 
-        // A pill left mid-screen (a position restored from the marker file, or a
-        // rotation) slides to the edge first: shrinking it where it stands and
-        // then jumping it to the edge reads as a teleport. Once it is at the
-        // edge, the shrink is only a width change.
-        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : measureBubbleWidth();
-        int edgeX = calculateNearestEdgeX(mParams.x, bubbleWidth, getRealScreenWidth());
-        if (mParams.x != edgeX) {
-            snapToNearestEdge(this::shrinkToRestingState);
-            return;
+        // An anchored pill shrinks where it stands: it is next to the caret
+        // the user is typing at, and sliding it to an edge would take the
+        // control away from the field it serves.
+        if (!isAnchoredToField()) {
+            // A pill left mid-screen (a position restored from the marker
+            // file, or a rotation) slides to the edge first: shrinking it
+            // where it stands and then jumping it to the edge reads as a
+            // teleport. Once it is at the edge, the shrink is only a width
+            // change.
+            int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                    ? mBubbleRoot.getWidth() : measureBubbleWidth();
+            int edgeX = calculateNearestEdgeX(mParams.x, bubbleWidth, getRealScreenWidth());
+            if (mParams.x != edgeX) {
+                snapToNearestEdge(this::shrinkToRestingState);
+                return;
+            }
         }
         shrinkToRestingState();
     }
@@ -2666,8 +2796,19 @@ public class FloatingOverlayService extends Service {
                 ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int screenWidth = getRealScreenWidth();
         int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
-        boolean isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
-        int targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
+        boolean anchored = isAnchoredToField();
+        boolean isLeft;
+        int targetX;
+        if (anchored) {
+            // Anchored to the caret: it shrinks where it already is, and the
+            // glyph side follows the half of the screen the pill sits in.
+            targetX = mParams.x;
+            isLeft = mParams.x + bubbleWidth / 2 < screenWidth / 2;
+        } else {
+            isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
+            targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
+        }
+        mIsRestingInPlace = anchored;
 
         // The new x goes in before the appearance change: applyRestingAppearance
         // ends with the window update, so the shrink and the move land in one
@@ -2681,10 +2822,17 @@ public class FloatingOverlayService extends Service {
     private void leaveRestingState(boolean animateX) {
         cancelInactivityTimer();
         boolean wasResting = mIsResting;
+        boolean wasRestingInPlace = mIsRestingInPlace;
+        mIsRestingInPlace = false;
         applyPillAppearance();
         if (!wasResting) return;
 
         cancelAnimators();
+
+        // A pill that rested where it was anchored only grew back to its full
+        // width: it is still next to the caret, so it must not dock to an
+        // edge. applyPillAppearance() already relaid the window out.
+        if (wasRestingInPlace) return;
 
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
 

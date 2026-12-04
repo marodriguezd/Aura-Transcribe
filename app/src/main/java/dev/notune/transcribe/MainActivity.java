@@ -632,7 +632,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startFloatingService() {
-        Intent serviceIntent = new Intent(this, FloatingOverlayService.class);
+        // The switch is an explicit request for the pill: the action ends a
+        // persisted snooze, so switching it on after an app restart never
+        // leaves the user with a toggle that looks on and a hidden pill.
+        Intent serviceIntent = new Intent(this, FloatingOverlayService.class)
+                .setAction(FloatingOverlayService.ACTION_START);
         ContextCompat.startForegroundService(this, serviceIntent);
     }
 
