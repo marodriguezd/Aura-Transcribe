@@ -1736,12 +1736,9 @@ public class FloatingOverlayService extends Service {
         }
         mHoldArmed = false;
         mHoldRecording = true;
-        if (mBubbleRoot != null) {
-            try {
-                mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            } catch (Throwable ignored) {
-            }
-        }
+        // No tick here: startRecordingSession() confirms the microphone only
+        // once it is really open, so a hold that could not route an input
+        // never buzzes for a session that does not exist.
         startRecordingSession();
     }
 
@@ -1807,6 +1804,18 @@ public class FloatingOverlayService extends Service {
         stopRecordingSession();
     }
 
+    /**
+     * Confirms a session transition under the finger that caused it. Kept in
+     * one place so tapping the pill, tapping the record row, holding the pill,
+     * the silence auto-stop and the five-minute cap all feel the same.
+     */
+    private void tickBubble() {
+        if (mBubbleRoot == null) return;
+        try {
+            mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        } catch (Throwable ignored) {}
+    }
+
     private void startRecordingSession() {
         cancelInactivityTimer();
         cancelDeliveryConfirmation();
@@ -1822,6 +1831,11 @@ public class FloatingOverlayService extends Service {
         }
         leaveRestingState(false);
         mIsRecording = true;
+        // Opening the microphone gets the same tick as closing it, so a
+        // session feels acknowledged at both ends under the finger. It runs
+        // after the routing check: a failed acquire returns above and stays
+        // silent instead of confirming a session that never started.
+        tickBubble();
         mResultPending = false;
         mLastRawTranscript = null;
         mTranscribedResult = null;
@@ -1853,12 +1867,8 @@ public class FloatingOverlayService extends Service {
         mHoldRecording = false;
         // The microphone closing is the one transition the user cannot see in
         // the field they are dictating into: confirm it under the finger that
-        // stopped the session (the hold path already ticks when it starts).
-        if (mBubbleRoot != null) {
-            try {
-                mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            } catch (Throwable ignored) {}
-        }
+        // stopped the session, exactly as startRecordingSession() does.
+        tickBubble();
         leaveRestingState(false);
         mIsRecording = false;
         mResultPending = true;
