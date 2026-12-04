@@ -2,7 +2,7 @@
 
 > Repository: `Aura-Transcribe` (fork of `notune/android_transcribe_app`)
 > Runtime package: `com.auratranscribe.app` (internal Java/JNI namespace: `dev.notune.transcribe`)
-> Version in `app/build.gradle.kts`: `1.0.6` (`versionCode 57`). Check tags/releases before assuming a version is published.
+> Version in `app/build.gradle.kts`: `1.0.7` (`versionCode 58`). Check tags/releases before assuming a version is published.
 > Language: `AGENTS.md` is written in **English**. Multilingual product support (ES+EN phonetic encoder with seseo/yeísmo and `ñ`→`ny`, diacritics folding, 8 UI locales, 40 ASR locales) is an intentional core feature — never strip non-English phonetic rules or locale fixtures.
 
 ---
@@ -128,6 +128,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
   - M3 DayNight + `DynamicColors`; style everything with `?attr/color*` (no hex literals except documented overlay scrims / semantic status). Wrap `RustInputMethodService` & `FloatingOverlayService` context explicitly with `ThemePrefs.wrapForNight` + `DynamicColors.wrapContextIfAvailable`.
   - Minimum **48 dp × 48 dp** touch targets (never `android:minWidth/Height="0dp"`). Preserve `resultPending` as the single source of truth for showing `ime_cancel` after stop.
   - `MainActivity` probes models off the main thread (`ModelAvailability` on `"model-probe"` with generation guard). `TranscribeFileActivity` decodes bounded 30s chunks with `opId`, restricts fallback URI scheme to `content`/`android.resource`, and stops waiting cleanly on decode `"Error"`. `FloatingDictationAccessibilityService` synchronizes `mLastFocusedNode`, ignores own-package events, and sets cursor selection via `ACTION_SET_SELECTION`.
+  - **Push-to-talk & session cap (1.0.7):** holding the pill records and the release submits (`mHoldRecording`, `HOLD_TO_TALK_DELAY_MS`); the hold is cancelled by a drag, skipped under touch exploration, and a gesture whose session already ended (silence auto-stop, five-minute cap) must not start another one on release. `DictationSessionLimit` caps one session at 5 min with a 1-minute warning, and the cap submits through `stopRecordingSession` so the text is never dropped. `InputFieldHeuristic.isUsableTextField` also refuses `isPassword()` nodes: never offer dictation into a password field.
   - **Text-field scope (1.0.6):** `OverlayScopePolicy.shouldShow` decides whether the pill is on screen. Hiding is `View.GONE` on the attached overlay window — never `stopSelf` — so the foreground service keeps running and reappearing is instant; `isSessionActive` (recording, result pending, transcript awaiting Insert, open card) always wins over the scope, and `mScopeStateKnown` keeps the bubble visible until the first focus event. `FloatingDictationAccessibilityService` reports focus loss from non-editable nodes and treats enabled keyboard packages as non-app windows: never let an IME window hide the bubble or clear `mLastFocusedNode`.
 
 ---
