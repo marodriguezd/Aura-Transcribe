@@ -849,16 +849,21 @@ public class FloatingOverlayService extends Service {
      *
      * <p>The move is a slide, not a jump: a teleport between two fields
      * reads as a flicker, and the eye loses the control it was just using.
+     *
+     * @return true when the pill was handed to the field's caret (the move
+     *     is either already there or started), and false when nothing was
+     *     anchored: no focused field, no readable caret, or the card is open
+     *     with its own placement
      */
-    private void anchorToCaret() {
+    private boolean anchorToCaret() {
         if (mIsDestroyed || mParams == null || mOverlayView == null
-                || mWindowManager == null) return;
-        if (mIsResting) return;
-        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
-        if (!isAnchoredToField()) return;
+                || mWindowManager == null) return false;
+        if (mIsResting) return false;
+        if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return false;
+        if (!isAnchoredToField()) return false;
         FloatingDictationAccessibilityService.CaretAnchor anchor =
                 FloatingDictationAccessibilityService.probeCaretAnchor();
-        if (anchor == null) return;
+        if (anchor == null) return false;
         float density = getResources().getDisplayMetrics().density;
         int pillWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
                 ? mBubbleRoot.getWidth() : measureBubbleWidth();
@@ -870,7 +875,7 @@ public class FloatingOverlayService extends Service {
                 pillWidth, pillHeight,
                 getRealScreenWidth(), getRealScreenHeight(),
                 bars[0], bars[1], (int) (OverlayAnchorPolicy.GAP_DP * density));
-        if (offsets[0] == currentMoveTargetX() && offsets[1] == currentMoveTargetY()) return;
+        if (offsets[0] == currentMoveTargetX() && offsets[1] == currentMoveTargetY()) return true;
         // The IME that is about to open must not "restore" the old spot: the
         // pre-IME position belongs to the anchored one, not to where the pill
         // was before the field took focus.
@@ -879,6 +884,7 @@ public class FloatingOverlayService extends Service {
         // the move itself, so the anchor replaces it instead of stacking on
         // top of it.
         animateMoveTo(offsets[0], offsets[1], null);
+        return true;
     }
 
     /**
@@ -1318,7 +1324,20 @@ public class FloatingOverlayService extends Service {
         mTranscribedResult = null;
         if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
-        snapToNearestEdge(null);
+        // Closing the card hands the pill back to the field it serves: the
+        // card was parked at its own placement, so sliding the pill to an
+        // edge would leave it away from the caret the delivered text just
+        // moved. The edge snap stays the fallback for a collapse with no
+        // field focused (or a clipboard fallback, which ends in a toast).
+        // A pill on its way off the screen is not handed anywhere: sliding it
+        // under a fade would only move a window nobody sees.
+        if (!mSnoozed && !mScopeHidden && anchorToCaret()) {
+            // The anchored pill has no edge to settle against, so it needs the
+            // idle timer to shrink into the compact resting state here.
+            scheduleInactivityTimer();
+        } else {
+            snapToNearestEdge(null);
+        }
         // Closing the card ends the only reason the bubble had to stay
         // visible without a focused field.
         applyScopeVisibility();
