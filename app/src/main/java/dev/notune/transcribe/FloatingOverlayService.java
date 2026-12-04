@@ -141,6 +141,14 @@ public class FloatingOverlayService extends Service {
     private Button mInsertButton;
     private TextView mHintText;
 
+    /**
+     * Owns the pill's post-delivery check glyph: a new delivery or a session
+     * start replaces it, so only the reset of the current generation may put
+     * the mic back.
+     */
+    private Runnable mPillConfirmResetRunnable;
+    private int mPillConfirmGeneration;
+
     // Bubble position (window offset) kept while the panel is expanded, so the
     // bubble returns exactly where the user left it after collapsing.
     private int mBubbleX = 20;
@@ -179,6 +187,12 @@ public class FloatingOverlayService extends Service {
     private static final long DELIVERY_CONFIRM_HOLD_MS = 700L;
     /** Fade-out of the card after the confirmation (brief S5: 180 ms). */
     private static final long DELIVERY_CONFIRM_FADE_MS = 180L;
+    /**
+     * How long the pill keeps its check glyph after a delivery that never
+     * opened the card. Slightly longer than the card's confirmation because
+     * there is no fade to carry the eye away from a 56 dp control.
+     */
+    private static final long PILL_CONFIRM_HOLD_MS = 1100L;
     /**
      * Press-and-hold on the pill before it records push-to-talk. Below this
      * the gesture stays the tap that opens the card, so a quick tap never
@@ -1298,6 +1312,14 @@ public class FloatingOverlayService extends Service {
         cancelInactivityTimer();
         cancelDeliveryConfirmation();
         leaveRestingState(false);
+        // The card's header opens on the state the card is actually in. The
+        // idle placeholder talks about the bubble, which this card replaces
+        // while it is open, and a leftover "Inserted" / error line from the
+        // previous session would read as if it had just happened.
+        if (!mIsRecording && !mResultPending && mTranscribedResult == null
+                && mStatusText != null) {
+            mStatusText.setText(R.string.floating_status_ready);
+        }
         // Open with the minimal card: the action strip only shows on demand.
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
         if (mMoreButton != null) mMoreButton.setRotation(0f);
@@ -1812,6 +1834,14 @@ public class FloatingOverlayService extends Service {
         cancelInactivityTimer();
         cancelSessionLimit();
         mHoldRecording = false;
+        // The microphone closing is the one transition the user cannot see in
+        // the field they are dictating into: confirm it under the finger that
+        // stopped the session (the hold path already ticks when it starts).
+        if (mBubbleRoot != null) {
+            try {
+                mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            } catch (Throwable ignored) {}
+        }
         leaveRestingState(false);
         mIsRecording = false;
         mResultPending = true;
@@ -2066,7 +2096,15 @@ public class FloatingOverlayService extends Service {
         if (delivery == FloatingDictationAccessibilityService.Delivery.INSERTED) {
             mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
-            showDeliveryConfirmation(R.string.floating_status_inserted);
+            if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
+                showDeliveryConfirmation(R.string.floating_status_inserted);
+            } else {
+                // Push-to-talk and a card closed mid-session deliver on the
+                // pill alone: the card's confirmation cannot run on a hidden
+                // panel, so without this the control simply went back to idle
+                // after the words landed in the field.
+                showPillDeliveryConfirmation();
+            }
             // A push-to-talk session never opened the card, so the collapse
             // that normally restarts the idle timer does not run here: without
             // these two calls the pill would stay expanded forever after an
@@ -2127,6 +2165,46 @@ public class FloatingOverlayService extends Service {
         if (mMainHandler != null) {
             mMainHandler.postDelayed(mDeliveryConfirmRunnable, DELIVERY_CONFIRM_HOLD_MS);
         }
+    }
+
+    /**
+     * Confirms a card-closed delivery on the pill itself: the mic glyph turns
+     * into a check for {@link #PILL_CONFIRM_HOLD_MS} and a confirm haptic
+     * lands with it. This is the only cue in that path (there is no header to
+     * say "Inserted" and no fade to watch), so it has to be visible without
+     * opening the card over the field the text was just inserted into.
+     */
+    private void showPillDeliveryConfirmation() {
+        if (mIsDestroyed || mBubbleIcon == null) return;
+        final int generation = ++mPillConfirmGeneration;
+        mBubbleIcon.setImageResource(R.drawable.ic_check_circle);
+        ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
+                MaterialColors.getColor(mBubbleIcon,
+                        com.google.android.material.R.attr.colorOnPrimary)));
+        if (mBubbleRoot != null) {
+            try {
+                mBubbleRoot.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.KEYBOARD_TAP);
+            } catch (Throwable ignored) {}
+            // The card announces its confirmation through a live region; the
+            // pill has none, so the glyph alone would tell a screen-reader
+            // user nothing about where the words went.
+            mBubbleRoot.announceForAccessibility(
+                    getString(R.string.floating_status_inserted));
+        }
+        if (mMainHandler == null) return;
+        if (mPillConfirmResetRunnable != null) {
+            mMainHandler.removeCallbacks(mPillConfirmResetRunnable);
+        }
+        mPillConfirmResetRunnable = () -> {
+            if (mIsDestroyed || generation != mPillConfirmGeneration) return;
+            mPillConfirmResetRunnable = null;
+            // Restores the mic/headset glyph and its on-primary tint together,
+            // so a theme reapply and this reset cannot disagree.
+            applyOverlayIconTints();
+        };
+        mMainHandler.postDelayed(mPillConfirmResetRunnable, PILL_CONFIRM_HOLD_MS);
     }
 
     private void fadeOutDeliveryConfirmation() {
