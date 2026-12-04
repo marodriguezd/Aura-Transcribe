@@ -259,6 +259,10 @@
     <string name="floating_status_transcribing">Transcrevendo…</string>
     <string name="floating_status_ready">Pronto</string>
     <string name="floating_status_inserted">✓ Inserido</string>
+    <string name="floating_status_copied">✓ Copiado: mantenha premido para colar</string>
+    <string name="floating_dismiss_description">Ocultar a bolha por agora</string>
+    <string name="floating_notification_show">Mostrar bolha</string>
+    <string name="floating_notification_hidden_body">Bolha oculta: toque para mostrar</string>
     <string name="floating_action_insert">Inserir</string>
     <string name="floating_hint_tap_or_hold">Toque para ditar · mantenha a bolha premida para falar</string>
     <string name="floating_session_limit_warning">Falta 1 minuto de ditado</string>
@@ -268,7 +272,6 @@
     <string name="floating_service_name">Sobreposição de ditado flutuante</string>
     <string name="floating_service_description">Bolha flutuante para ditado de voz rápido e painel sobreposto.</string>
     <string name="floating_notification_stop">Parar</string>
-    <string name="floating_stopped">Ditado flutuante parado</string>
     <string name="floating_need_mic_body">Conceda a permissão do microfone para usar a bolha flutuante de ditado.</string>
     <string name="floating_start_failed_body">Não foi possível iniciar a bolha flutuante. Verifique as permissões de sobreposição e microfone.</string>
     <string name="accessibility_service_name">Inserção de ditado do Aura Transcribe</string>

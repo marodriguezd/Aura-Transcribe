@@ -274,6 +274,10 @@
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
     <string name="floating_status_inserted">✓ 已插入</string>
+    <string name="floating_status_copied">✓ 已复制——长按即可粘贴</string>
+    <string name="floating_dismiss_description">暂时隐藏悬浮按钮</string>
+    <string name="floating_notification_show">显示悬浮按钮</string>
+    <string name="floating_notification_hidden_body">悬浮按钮已隐藏——点按即可恢复</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
@@ -283,7 +287,6 @@
     <string name="floating_service_name">悬浮听写覆盖层</string>
     <string name="floating_service_description">用于快速语音听写和悬浮面板的气泡。</string>
     <string name="floating_notification_stop">停止</string>
-    <string name="floating_stopped">悬浮听写已停止</string>
     <string name="floating_need_mic_body">请授予麦克风权限以使用悬浮听写气泡。</string>
     <string name="floating_start_failed_body">悬浮气泡启动失败，请检查悬浮窗和麦克风权限。</string>
     <string name="accessibility_service_name">Aura Transcribe 听写插入</string>

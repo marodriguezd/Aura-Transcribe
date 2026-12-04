@@ -30,6 +30,20 @@ final class OverlayScopePolicy {
     }
 
     /**
+     * Whether an explicit snooze keeps the pill off screen.
+     *
+     * <p>Dragging the pill onto the hide target means "not now", not "stop":
+     * the control leaves the screen but the service keeps running, so the next
+     * text field (or the notification's Show action) brings it straight back
+     * without asking for the overlay permission again. An active session always
+     * wins, like everywhere else in this policy: a recording, a transcript
+     * waiting for Insert or an open card is something the user is using.
+     */
+    static boolean shouldHideForSnooze(boolean snoozed, boolean sessionActive) {
+        return snoozed && !sessionActive;
+    }
+
+    /**
      * Whether the overlay should currently be on screen.
      *
      * @param scopeEnabled      the user's "only in text fields" switch
