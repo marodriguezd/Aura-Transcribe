@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 909 líneas (−22,9 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 807 líneas (−23,2 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 909** líneas (Java 17 409 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 807** líneas (Java 17 307 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,9 %** (−7 399 líneas; Java −6 373, Rust −1 026) |
+| Avance de reducción | **23,2 %** (−7 501 líneas; Java −6 475, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -138,8 +138,8 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 815 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
-| C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
-| C4 | `CredentialMigration.java` | 414 | 195 | −219 | | — |
+| C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
+| C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 | | — |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 1101 | R |
@@ -418,7 +418,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89) y `LocalLlmModelStore` (188). Siguen `SecureCredentialStore` (220), `CredentialMigration` (251) —compilables en local con `MarkerFileHelper` + `android.jar`— y después la fase 5/4, CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas; lo que resta es fase 5 (clases Android grandes) y fase 4 (Rust), ambas CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -433,3 +433,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S19: compactación de `AudioRoutingPolicy` | 90 → 72 líneas (−18, ≤ 77); unificado `select(...)` con `requireSource` (input vs communication), misma preferencia BT→USB/cable; `javac` + JUnit 4.13.2 real: **15/15** de `AudioRoutingPolicyTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S20: `DictationContext` y `ModelImportHelper` | 105 → 60 y 148 → 90 líneas (ambos en objetivo); `javac` + JUnit 4.13.2 real: **7/7** `DictationContextTest` y **6/6** `ModelImportHelperTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S21: `LocalLlmModelStore` + `ModelImportHelper.copyToTemp` | 346 → 188 y 90 → 89 líneas; el import GGUF reutiliza `copyToTemp` vía `SequenceInputStream` (cabecera 4 B + resto) y conserva validación de magic, mínimo 24 B, temp+promote atómico; `javac` + JUnit 4.13.2 real: **10/10** (`ModelImportHelperTest` 6 + `LocalLlmModelStoreTest` 4); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 2/3 S22: `SecureCredentialStore` y `CredentialMigration` | 220 → 174 y 251 → 195 líneas (ambos ≤ objetivo); mensajes que los tests fijan conservados ("authentication", "version", nombre de la excepción del proveedor, sin secreto); `javac` + JUnit 4.13.2 real: **62/62** (`SecureCredentialStoreTest` + `CredentialMigrationTest`, con `MarkerFileHelper`/`ApiKeyRead`/`CredentialRead` + `android.jar`); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |

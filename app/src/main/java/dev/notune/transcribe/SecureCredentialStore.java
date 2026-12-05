@@ -20,64 +20,41 @@ final class SecureCredentialStore {
     }
 
     static final class CredentialStoreException extends Exception {
-        CredentialStoreException(String message) {
-            super(message);
-        }
-
-        CredentialStoreException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        CredentialStoreException(String message) { super(message); }
+        CredentialStoreException(String message, Throwable cause) { super(message, cause); }
     }
 
-    enum MigrationOutcome {
-        NOT_NEEDED,
-
-        MIGRATED,
-
-        NO_LEGACY,
-
-        LEGACY_UNREADABLE,
-
-        FAILED
-    }
+    enum MigrationOutcome { NOT_NEEDED, MIGRATED, NO_LEGACY, LEGACY_UNREADABLE, FAILED }
 
     private final File dir;
     private final KeyProvider keyProvider;
 
     SecureCredentialStore(File dir, KeyProvider keyProvider) {
-        if (dir == null || keyProvider == null) {
-            throw new IllegalArgumentException("dir and keyProvider are required");
-        }
+        if (dir == null || keyProvider == null) throw new IllegalArgumentException("dir and keyProvider are required");
         this.dir = dir;
         this.keyProvider = keyProvider;
     }
 
-    static String encryptToString(SecretKey key, String plaintext)
-            throws GeneralSecurityException {
+    static String encryptToString(SecretKey key, String plaintext) throws GeneralSecurityException {
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         cipher.init(Cipher.ENCRYPT_MODE, key);
-        byte[] iv = cipher.getIV();
-        byte[] ciphertext = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
         Base64.Encoder b64 = Base64.getEncoder();
-        return FORMAT_PREFIX + b64.encodeToString(iv) + ":" + b64.encodeToString(ciphertext);
+        return FORMAT_PREFIX + b64.encodeToString(cipher.getIV()) + ":"
+                + b64.encodeToString(cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8)));
     }
 
     static String decryptFromString(SecretKey key, String stored)
             throws CredentialStoreException, GeneralSecurityException {
-        if (stored == null || stored.isEmpty()) {
-            throw new CredentialStoreException("credential store is empty");
-        }
+        if (stored == null || stored.isEmpty()) throw new CredentialStoreException("credential store is empty");
         if (!stored.startsWith(FORMAT_PREFIX)) {
-            throw new CredentialStoreException(
-                    "unsupported or corrupt credential format version");
+            throw new CredentialStoreException("unsupported or corrupt credential format version");
         }
         String body = stored.substring(FORMAT_PREFIX.length());
         int separator = body.indexOf(':');
         if (separator <= 0 || separator == body.length() - 1) {
             throw new CredentialStoreException("truncated credential payload");
         }
-        byte[] iv;
-        byte[] ciphertext;
+        byte[] iv, ciphertext;
         try {
             Base64.Decoder b64 = Base64.getDecoder();
             iv = b64.decode(body.substring(0, separator));
@@ -91,8 +68,7 @@ final class SecureCredentialStore {
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
         try {
-            byte[] plain = cipher.doFinal(ciphertext);
-            return new String(plain, StandardCharsets.UTF_8);
+            return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException e) {
             throw new CredentialStoreException("credential failed authentication", e);
         }
@@ -108,33 +84,22 @@ final class SecureCredentialStore {
     }
 
     static String decodeLegacy(String raw) throws CredentialStoreException {
-        if (!isLegacyFormat(raw)) {
-            throw new CredentialStoreException("legacy credential is not valid base64");
-        }
+        if (!isLegacyFormat(raw)) throw new CredentialStoreException("legacy credential is not valid base64");
         return new String(Base64.getDecoder().decode(raw), StandardCharsets.UTF_8);
     }
 
-    boolean exists() {
-        return new File(dir, FILE_NAME).isFile();
-    }
+    boolean exists() { return new File(dir, FILE_NAME).isFile(); }
 
-    private static String reason(Throwable failure) {
-        return failure.getClass().getSimpleName();
-    }
+    private static String reason(Throwable failure) { return failure.getClass().getSimpleName(); }
 
     void store(String secret) throws CredentialStoreException {
-        if (secret == null || secret.isEmpty()) {
-            throw new CredentialStoreException("refusing to store an empty credential");
-        }
-
+        if (secret == null || secret.isEmpty()) throw new CredentialStoreException("refusing to store an empty credential");
         String payload;
         try {
             payload = encryptToString(keyProvider.get(), secret);
         } catch (GeneralSecurityException | RuntimeException e) {
-            throw new CredentialStoreException(
-                    "credential encryption failed (" + reason(e) + ")", e);
+            throw new CredentialStoreException("credential encryption failed (" + reason(e) + ")", e);
         }
-
         MarkerFileHelper.writeStringToFile(dir, FILE_NAME, payload);
         String written = MarkerFileHelper.readStringFromFile(dir, FILE_NAME, null);
         String verified = null;
@@ -143,40 +108,32 @@ final class SecureCredentialStore {
                 verified = decryptFromString(keyProvider.get(), written);
             } catch (GeneralSecurityException | RuntimeException e) {
                 throw new CredentialStoreException(
-                        "encrypted credential could not be verified after writing ("
-                                + reason(e) + ")", e);
+                        "encrypted credential could not be verified after writing (" + reason(e) + ")", e);
             }
         }
         if (!secret.equals(verified)) {
-            throw new CredentialStoreException(
-                    "encrypted credential could not be verified after writing");
+            throw new CredentialStoreException("encrypted credential could not be verified after writing");
         }
     }
 
     String read() throws CredentialStoreException {
         String stored = MarkerFileHelper.readStringFromFile(dir, FILE_NAME, null);
-        if (stored == null || stored.isEmpty()) {
-            return null;
-        }
+        if (stored == null || stored.isEmpty()) return null;
         try {
             return decryptFromString(keyProvider.get(), stored);
         } catch (GeneralSecurityException | RuntimeException e) {
-            throw new CredentialStoreException(
-                    "credential could not be decrypted (" + reason(e) + ")", e);
+            throw new CredentialStoreException("credential could not be decrypted (" + reason(e) + ")", e);
         }
     }
 
     boolean delete() {
         File file = new File(dir, FILE_NAME);
-        if (!file.exists()) return true;
-
-        return file.delete();
+        return !file.exists() || file.delete();
     }
 
     String readLegacyMarker() {
         String raw = MarkerFileHelper.readStringFromFile(dir, LEGACY_MARKER_FILE, null);
-        if (raw == null || raw.isEmpty()) return null;
-        return raw;
+        return raw == null || raw.isEmpty() ? null : raw;
     }
 
     void deleteLegacyMarker() {
@@ -195,9 +152,7 @@ final class SecureCredentialStore {
             }
         }
         String raw = readLegacyMarker();
-        if (raw == null) {
-            return MigrationOutcome.NO_LEGACY;
-        }
+        if (raw == null) return MigrationOutcome.NO_LEGACY;
         String plaintext;
         try {
             plaintext = decodeLegacy(raw);
@@ -213,7 +168,6 @@ final class SecureCredentialStore {
         } catch (CredentialStoreException e) {
             return MigrationOutcome.FAILED;
         }
-
         deleteLegacyMarker();
         return MigrationOutcome.MIGRATED;
     }
