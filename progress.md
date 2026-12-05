@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 440 líneas (−21,3 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 404 líneas (−21,4 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,15 +29,15 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 440** líneas (Java 17 940 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 404** líneas (Java 17 904 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **21,3 %** (−6 868 líneas; Java −5 842, Rust −1 026) |
+| Avance de reducción | **21,4 %** (−6 904 líneas; Java −5 878, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `debug_telegram` run `47561131016` **verde** (JVM tests, lint, native, APK) sobre `171480e`; `javac` + JUnit 4.13.2: **15/15** `PromptProfiles` y **6/6** `AppProfileRules` (2026-12-05) |
+| Última verificación | `debug_telegram` run `47562826156` **verde** (JVM tests, lint, native, APK) sobre `23e968b`; `javac` + JUnit 4.13.2: **6/6** `AppProfileRules` y **8/8** `DeviceMemoryPolicy` (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -166,7 +166,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | | — |
 | C8 | `App.java` | 178 | 86 | −92 | | — |
 | C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 126 | R |
-| C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | | — |
+| C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | 68 | OK |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
 | C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | | — |
 | C8 | `DictationContext.java` | 125 | 60 | −65 | | — |
@@ -418,7 +418,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95, ≤ 96) y `AppProfileRules` (106, `SUELO` por D23) ya están compactados; sigue `DeviceMemoryPolicy`; las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las cuatro clases puras objetivo ya están compactadas: `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23) y `DeviceMemoryPolicy` (68, ≤ 75). Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`. Siguiente: fase 3 (métodos-dios Java) o fase 5; ambos exigen CI.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -426,3 +426,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `CorrectionLearner` | 420 → 324 líneas (−96); `javac` + JUnit 4.13.2 real: **9/9** de `CorrectionLearnerTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `PromptProfiles` | 119 → 95 líneas (−24); `javac` + JUnit 4.13.2 real: **15/15** de `PromptProfilesTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `AppProfileRules` | 146 → 106 líneas (−40); `javac` + JUnit 4.13.2 real: **6/6** de `AppProfileRulesTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 2/3 S16: compactación de `DeviceMemoryPolicy` | 104 → 68 líneas (−36); `javac` + JUnit 4.13.2 real: **8/8** de `DeviceMemoryPolicyTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
