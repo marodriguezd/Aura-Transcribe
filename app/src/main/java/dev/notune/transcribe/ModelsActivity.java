@@ -39,22 +39,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Lets the user pick the speech model: the built-in Parakeet model, or any
- * transcribe.cpp GGUF model imported from a locally downloaded file. Import
- * goes through the system file picker (SAF), so the app itself needs no
- * internet or storage permission — download links are only *shown* here and
- * open in the browser.
- *
- * The selection is stored as marker files in filesDir (same pattern as the
- * other settings), read by the Rust engine loader:
- *   - {@code active_model}: file name of the GGUF under {@code files/models/},
- *     absent/empty = built-in model.
- *   - {@code model_language}: optional language hint for GGUF models.
- */
 public class ModelsActivity extends AppCompatActivity {
     private static final String TAG = "ModelsActivity";
-    /** Keep this much free space beyond the model file itself. */
     private static final long FREE_SPACE_MARGIN = 64L * 1024 * 1024;
 
     private final ActivityResultLauncher<String[]> pickModelLauncher =
@@ -75,8 +61,6 @@ public class ModelsActivity extends AppCompatActivity {
         }
     }
 
-    /** One entry in the curated download list. Names are proper nouns and stay
-     *  untranslated; descriptions are string resources so they localize. */
     private static final class ModelLink {
         final String name;
         final int descRes;
@@ -100,22 +84,14 @@ public class ModelsActivity extends AppCompatActivity {
                     "https://huggingface.co/handy-computer/SenseVoiceSmall-gguf/resolve/main/SenseVoiceSmall-Q8_0.gguf"),
             new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB",
                     "https://huggingface.co/handy-computer/whisper-small-gguf/resolve/main/whisper-small-Q8_0.gguf"),
-            // Pinned to the same verified revision as the bundled artifact
-            // (app/build.gradle.kts, MainActivity): `resolve/main` could hand a
-            // user different bytes than the SHA-256 this release is verified
-            // against. The other catalog entries are third-party models outside
-            // that pin policy.
+
             new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "560 MB",
                     "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf"),
             new ModelLink("Parakeet TDT 0.6B v3 Q8", R.string.model_desc_parakeet_v3_q8, "740 MB",
                     "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/main/parakeet-tdt-0.6b-v3-Q8_0.gguf"),
             new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB",
                     "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q8_0.gguf"),
-            // Accuracy pair: both are batch-only in transcribe.cpp (the GGUF
-            // reports streaming: false), so dictation falls back to the
-            // whole-buffer path and shows no live partials. The engine already
-            // decides that from the model's capabilities, so they need no
-            // special case here -- the descriptions say it instead.
+
             new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB",
                     "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf"),
             new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB",
@@ -158,7 +134,6 @@ public class ModelsActivity extends AppCompatActivity {
                     false
             )
     };
-
     private LinearLayout modelList;
     private TextView statusText;
     private View importArea;
@@ -224,17 +199,6 @@ public class ModelsActivity extends AppCompatActivity {
         refreshList();
     }
 
-    // --- Language selection -------------------------------------------------
-
-    /**
-     * Locales offered in the language dropdown. The empty tag is the model's
-     * automatic mode (true auto-detection: the bundled Nemotron model detects
-     * the spoken language per utterance; models without native detection,
-     * like Canary, fall back to the device language in the engine). Display
-     * names come from {@link Locale#getDisplayName()}, so they follow the
-     * device language without needing translations. Tags a model doesn't
-     * support are degraded by the engine at run time.
-     */
     private static final String[] LANGUAGE_TAGS = {
             "", "bg-BG", "hr-HR", "cs-CZ", "da-DK", "nl-NL", "en-US", "en-GB",
             "et-EE", "fi-FI", "fr-FR", "de-DE", "el-GR", "hu-HU", "it-IT",
@@ -245,13 +209,11 @@ public class ModelsActivity extends AppCompatActivity {
 
     private void setupLanguageSpinner() {
         String stored = readConfig("model_language");
-        // "auto" is stored as the marker value but maps to the empty-tag
-        // (Auto) entry; normalize so the initial setSelection matches and the
-        // onItemSelected guard short-circuits (no spurious reload on open).
+
         if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) stored = "";
 
         List<String> tags = new ArrayList<>(Arrays.asList(LANGUAGE_TAGS));
-        // A value from an older version (free-text field) stays selectable.
+
         if (!stored.isEmpty() && !tags.contains(stored)) {
             tags.add(stored);
         }
@@ -275,9 +237,7 @@ public class ModelsActivity extends AppCompatActivity {
                 String current = readConfig("model_language");
                 if (current.equalsIgnoreCase("auto")) current = "";
                 if (tag.equals(current)) return;
-                // "Auto" selects the model's native automatic detection; the
-                // device language is refreshed as the fallback hint for models
-                // without native detection (Canary-family), resolved in Rust.
+
                 String value = tag.isEmpty() ? "auto" : tag;
                 writeConfig("model_language", value);
                 if (tag.isEmpty()) {
@@ -294,29 +254,13 @@ public class ModelsActivity extends AppCompatActivity {
         });
     }
 
-    /// The device's current language as a BCP-47 tag (e.g. "es-ES", "en-US",
-    /// "fr-FR"). Used when the user picks "Auto" so the model transcribes in
-    /// the phone's system language.
     private static String deviceLanguageTag() {
         return Locale.getDefault().toLanguageTag();
     }
 
-    // --- Streaming latency (cache-aware chunk selector) --------------------
-
-    /**
-     * Cache-aware streaming chunk selector, stored in {@code stream_context_right}.
-     * Applies to streaming models (the bundled Nemotron); ignored otherwise.
-     * Values are the model's training menu {13, 6, 1, 0} → chunk sizes
-     * {1.12 s, 560 ms, 160 ms, 80 ms}. 13 (Balanced) is the model's
-     * max-accuracy default; smaller values make partial hypotheses appear
-     * much sooner on slow devices at a small WER cost (see the engine's
-     * per-session rtf/cadence logcat line to measure the trade-off).
-     */
     private void setupStreamLatencySpinner() {
         Spinner spinner = findViewById(R.id.spinner_stream_latency);
-        // Absent marker = the engine default (13). Normalizing here prevents
-        // the initial setSelection from firing onItemSelected with "13" != ""
-        // and triggering a needless writeConfig + model reload on every open.
+
         String stored = readConfig("stream_context_right");
         if (stored.isEmpty()) stored = "13";
 
@@ -356,14 +300,6 @@ public class ModelsActivity extends AppCompatActivity {
         });
     }
 
-    // --- Inference threads --------------------------------------------------
-
-    /**
-     * CPU thread count for inference, stored in {@code model_threads}. Empty =
-     * automatic (the engine derives it from the CPU topology). Offered values
-     * cover the realistic range on phones; the engine treats anything invalid
-     * as automatic.
-     */
     private void setupThreadsSpinner() {
         Spinner spinner = findViewById(R.id.spinner_threads);
         String stored = readConfig("model_threads");
@@ -400,25 +336,6 @@ public class ModelsActivity extends AppCompatActivity {
         });
     }
 
-    // --- Hardware acceleration backend --------------------------------------
-
-    /**
-     * Inference backend, stored in {@code hardware_backend}.
-     *
-     * <p>Honesty fix (Android 17 pass): this screen used to offer "NPU (NNAPI)"
-     * and "GPU (Vulkan)" next to "CPU". Those options never did anything —
-     * {@code src/engine.rs} reads the {@code hardware_backend} marker and only
-     * logs it; there is no NNAPI or Vulkan code path anywhere in the native
-     * engine, so selecting them silently ran on the CPU while telling the user
-     * the opposite. A control that does not correspond to real behaviour is
-     * worse than no control, so the selector is now a read-only statement of the
-     * one backend that exists (ARM NEON + dotprod + fp16, pinned in
-     * app/build.gradle.kts via GGML_CPU_ARM_ARCH).
-     *
-     * <p>Any previously stored {@code npu}/{@code gpu} value left over from an
-     * older build is normalised to {@code cpu} so the marker can never keep
-     * advertising an unimplemented backend.
-     */
     private void setupBackendSpinner() {
         Spinner spinner = findViewById(R.id.spinner_backend);
         if (spinner == null) return;
@@ -435,13 +352,10 @@ public class ModelsActivity extends AppCompatActivity {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
         spinner.setSelection(0, false);
-        // Read-only: no OnItemSelectedListener, so there is no path that can
-        // write a backend the engine does not implement.
+
         spinner.setEnabled(false);
         spinner.setAlpha(1f);
     }
-
-    // --- Model list -------------------------------------------------------
 
     private File modelsDir() {
         File dir = new File(getFilesDir(), "models");
@@ -453,11 +367,6 @@ public class ModelsActivity extends AppCompatActivity {
         return MarkerFileHelper.readString(this, name, "");
     }
 
-    /**
-     * Every model-setting marker is written through {@link MarkerFileHelper}
-     * (temp file + fsync + rename, delete on empty) so the main process and
-     * a concurrent reader never observes a partially-written value (P1.2).
-     */
     private void writeConfig(String name, String value) {
         MarkerFileHelper.writeString(this, name, value);
     }
@@ -474,7 +383,6 @@ public class ModelsActivity extends AppCompatActivity {
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
 
-        // If the active model's file has disappeared, fall back to built-in.
         if (!active.isEmpty() && !names.contains(active)) {
             writeConfig("active_model", "");
             active = "";
@@ -489,7 +397,6 @@ public class ModelsActivity extends AppCompatActivity {
         }
     }
 
-    /** Adds one selectable row; {@code fileName} is null for the built-in model. */
     private void addModelRow(String title, String subtitle, String fileName, boolean checked) {
         View row = getLayoutInflater().inflate(R.layout.item_model, modelList, false);
         ((TextView) row.findViewById(R.id.txt_model_name)).setText(title);
@@ -539,8 +446,6 @@ public class ModelsActivity extends AppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
-
-    // --- Download links ----------------------------------------------------
 
     private void showLinksDialog() {
         ArrayAdapter<ModelLink> adapter = new ArrayAdapter<ModelLink>(
@@ -603,8 +508,6 @@ public class ModelsActivity extends AppCompatActivity {
                 .show();
     }
 
-    // --- Import ------------------------------------------------------------
-
     private void handleModelImportUri(Uri uri) {
         String name = queryDisplayName(uri);
         long size = querySize(uri);
@@ -617,9 +520,7 @@ public class ModelsActivity extends AppCompatActivity {
                     .show();
             return;
         }
-        // Sanitize the provider-supplied file name (P1.3 hardening): SAF
-        // documents that DISPLAY_NAME has no path separators, but a hostile
-        // or buggy provider could return one and escape filesDir/models.
+
         name = sanitizeModelFileName(name);
         if (name == null) {
             new MaterialAlertDialogBuilder(this)
@@ -655,13 +556,9 @@ public class ModelsActivity extends AppCompatActivity {
 
         File dest = new File(modelsDir(), name);
         File tmp = new File(modelsDir(), name + ".part" + System.currentTimeMillis());
-        // A large GGUF import can outlive this Activity (rotation, task
-        // switch, low-memory kill). The thread must not touch the Activity
-        // or its views after destruction: resolve views on the UI thread
-        // through a weak reference guarded by isFinishing/isDestroyed.
+
         final java.lang.ref.WeakReference<ModelsActivity> weak = new java.lang.ref.WeakReference<>(this);
-        // Application context for pure-storage work (progress is UI-only and
-        // must not touch a dead Activity's views).
+
         final android.content.Context appContext = getApplicationContext();
         final String finalName = name;
 
@@ -695,7 +592,6 @@ public class ModelsActivity extends AppCompatActivity {
         }, "model-import").start();
     }
 
-    /** Runs {@code action} on the UI thread only while the Activity is alive. */
     private static void postOnUi(java.lang.ref.WeakReference<ModelsActivity> weak,
                                  java.util.function.Consumer<ModelsActivity> action) {
         final ModelsActivity activity = weak.get();
@@ -731,12 +627,6 @@ public class ModelsActivity extends AppCompatActivity {
         return -1;
     }
 
-    /**
-     * Rejects file names that could escape {@code filesDir/models/}: path
-     * separators, parent-dir components, control characters and backslashes.
-     * Returns {@code null} when the name is unsafe, so callers can surface
-     * the import error instead of writing outside the sandbox.
-     */
     private static String sanitizeModelFileName(String name) {
         if (name == null) return null;
         String trimmed = name.trim();
@@ -752,7 +642,6 @@ public class ModelsActivity extends AppCompatActivity {
         Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG).show();
     }
 
-    // Called from Rust with load progress ("Loading model...", "Ready", "Error: ...").
     public void onStatusUpdate(String status) {
         runOnUiThread(() -> statusText.setText(status));
     }

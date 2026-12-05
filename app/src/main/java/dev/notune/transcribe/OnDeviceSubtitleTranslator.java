@@ -12,22 +12,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * On-device text translation for live subtitles backed by Google ML Kit
- * Translation (fork addition).
- *
- * <p>ML Kit translates fully on-device once the per-pair language packs are
- * downloaded (the first use downloads them through Google Play Services;
- * afterwards no network involvement is needed for the actual translation). On
- * devices without Play Services — or when a pack download fails — the request
- * falls back to the source text, so subtitles never disappear: the safe-fallback
- * guarantee is the same one the ASR and the AI post-processor already provide.
- *
- * <p>Only the language subset the app actually offers is wired to ML Kit
- * constants ({@link #languageConstant(String)}); unknown codes short-circuit
- * to the source text. Translators are cached per (source, target) pair and
- * pack-download state is remembered per pair for the session.
- */
 public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
     private static final String TAG = "OnDeviceSubtitleTranslator";
 
@@ -38,7 +22,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
     private boolean availabilityChecked = false;
     private boolean available = false;
 
-    /** Maps an ML Kit language code to its {@link TranslateLanguage} constant. */
     private static String languageConstant(String code) {
         if (code == null) return null;
         switch (code) {
@@ -56,12 +39,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         }
     }
 
-    /**
-     * Lazy availability probe. Creating a client on a device without ML Kit /
-     * Google Play Services fails fast, so we remember the outcome for the
-     * session and keep showing the original language instead of spamming
-     * failures per segment.
-     */
     private synchronized boolean isAvailable() {
         if (availabilityChecked) return available;
         availabilityChecked = true;
@@ -96,7 +73,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         }
         if (sourceLanguage == null || targetLanguage == null
                 || sourceLanguage.equals(targetLanguage)) {
-            // Nothing translatable to do — same language is not an outage.
             callback.onSuccess(sourceText);
             return;
         }
@@ -113,7 +89,7 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         final String key = sourceLanguage + ":" + targetLanguage;
         final Translator translator = getOrCreateTranslator(key, callback);
         if (translator == null) {
-            return; // error/unavailable already delivered by getOrCreateTranslator
+            return;
         }
 
         final boolean packDownloaded;
@@ -145,7 +121,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         }
     }
 
-    /** Returns the cached/created translator, or null after notifying {@code callback}. */
     private Translator getOrCreateTranslator(String key, Callback callback) {
         synchronized (this) {
             if (failed.contains(key)) {
@@ -203,13 +178,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
                 });
     }
 
-    /**
-     * Pre-warms the language pack(s) for a (source, target) pair so the first
-     * real translation does not pay the download latency. Invokes
-     * {@code downloadModelIfNeeded()} ahead of time; reports success/failure
-     * through {@code cb} (which may be null). A null/unknown language code or
-     * an unavailable device short-circuits to {@code cb.onUnavailable()}.
-     */
     public void prewarm(String sourceLanguage, String targetLanguage,
                         PrewarmCallback cb) {
         if (sourceLanguage == null || targetLanguage == null
@@ -255,7 +223,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
                 });
     }
 
-    /** Callback for {@link #prewarm(String, String, PrewarmCallback)}. */
     public interface PrewarmCallback {
         void onReady();
         default void onUnavailable() { }
@@ -263,10 +230,6 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
 
     @Override
     public void cancelAll() {
-        // ML Kit Tasks are not cancellable; stale results are rejected by the
-        // generation check before reaching callers. Close every translator
-        // (the documented ML Kit cleanup) so a long-lived process does not
-        // accumulate native resources.
         synchronized (this) {
             generation++;
             for (Translator t : translators.values()) {

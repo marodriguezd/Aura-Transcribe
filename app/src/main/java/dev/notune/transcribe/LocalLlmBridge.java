@@ -2,28 +2,14 @@ package dev.notune.transcribe;
 
 import android.util.Log;
 
-/**
- * Lazy-loaded JNI bridge to the isolated on-device LLM engine ({@code libaura_llm.so}).
- *
- * <p>Unlike the ASR surfaces, this class intentionally has <strong>no</strong> {@code static {}}
- * library-load block: {@code libaura_llm.so} is loaded on demand inside {@link #ensureLoaded()}
- * only when the user actually loads or probes the local LLM backend. Users who rely on offline
- * ASR alone or cloud post-processing pay zero startup or memory cost.
- *
- * <p>All inference and model-loading methods are synchronous and must be invoked from background
- * worker threads (never on the Android main thread).
- */
 public final class LocalLlmBridge {
     private static final String TAG = "LocalLlmBridge";
-
     static final int DEFAULT_THREADS = 4;
     static final int MIN_THREADS = 1;
     static final int MAX_THREADS = 8;
-
     static final int DEFAULT_CONTEXT_SIZE = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
     static final int MIN_CONTEXT_SIZE = 512;
     static final int MAX_CONTEXT_SIZE = 4096;
-
     static final int DEFAULT_MAX_TOKENS = 512;
     static final int MIN_MAX_TOKENS = 16;
     static final int MAX_MAX_TOKENS = 1024;
@@ -34,17 +20,12 @@ public final class LocalLlmBridge {
 
     private static final LibraryLoader SYSTEM_LOADER = System::loadLibrary;
     private static volatile LibraryLoader sLoader = SYSTEM_LOADER;
-
     private static volatile boolean sLoadAttempted = false;
     private static volatile boolean sNativeLoaded = false;
 
     private LocalLlmBridge() {
     }
 
-    /**
-     * Lazily loads {@code libc++_shared.so} followed by {@code libaura_llm.so}.
-     * Safe to call repeatedly; after the first attempt, subsequent calls return immediately.
-     */
     private static boolean ensureLoaded() {
         if (sNativeLoaded) {
             return true;
@@ -64,7 +45,6 @@ public final class LocalLlmBridge {
             try {
                 loader.load("c++_shared");
             } catch (UnsatisfiedLinkError | SecurityException ignored) {
-                // On some environments libc++_shared may already be loaded or absent (JVM tests).
             }
             try {
                 loader.load("aura_llm");
@@ -77,15 +57,10 @@ public final class LocalLlmBridge {
         }
     }
 
-    /** Returns {@code true} if {@code libaura_llm.so} can be loaded and invoked. */
     public static boolean isNativeAvailable() {
         return ensureLoaded();
     }
 
-    /**
-     * Loads a GGUF model from {@code modelPath} with clamped {@code threads} and
-     * {@code contextSize}. Loading the same path and parameters when already loaded is a no-op.
-     */
     public static boolean loadModel(String modelPath, int threads, int contextSize) {
         if (modelPath == null || modelPath.trim().isEmpty()) {
             return false;
@@ -104,11 +79,6 @@ public final class LocalLlmBridge {
         }
     }
 
-    /**
-     * Generates post-processed text synchronously from the currently loaded model.
-     *
-     * @return sanitized generated text, or {@code null} on error, cancellation, or unavailable lib.
-     */
     public static String generate(String systemPrompt, String userPrompt, int maxTokens) {
         if (userPrompt == null || userPrompt.isEmpty()) {
             return null;
@@ -125,7 +95,6 @@ public final class LocalLlmBridge {
         }
     }
 
-    /** Signals any in-flight generation to stop promptly. No-op if native lib is not loaded. */
     public static void cancel() {
         if (!sNativeLoaded) {
             return;
@@ -133,11 +102,9 @@ public final class LocalLlmBridge {
         try {
             nativeCancel();
         } catch (UnsatisfiedLinkError ignored) {
-            // Native library not bound.
         }
     }
 
-    /** Unloads the active model immediately. No-op if native lib is not loaded. */
     public static void unload() {
         if (!sNativeLoaded) {
             return;
@@ -145,14 +112,9 @@ public final class LocalLlmBridge {
         try {
             nativeUnload();
         } catch (UnsatisfiedLinkError ignored) {
-            // Native library not bound.
         }
     }
 
-    /**
-     * Memory-pressure hook (e.g. {@link App#onTrimMemory(int)}): unloads the active model only if
-     * {@code libaura_llm.so} was previously loaded, never triggering a library load.
-     */
     public static void unloadIfLoaded() {
         if (!sNativeLoaded) {
             return;
@@ -160,7 +122,6 @@ public final class LocalLlmBridge {
         unload();
     }
 
-    /** Returns {@code true} if a model is currently loaded. Never triggers library loading. */
     public static boolean isModelLoaded() {
         if (!sNativeLoaded) {
             return false;
@@ -186,7 +147,6 @@ public final class LocalLlmBridge {
         sLoader = loader != null ? loader : SYSTEM_LOADER;
     }
 
-    /** Clamps requested thread count to {@code 1..=8}, defaulting to {@code 4} when {@code <= 0}. */
     public static int clampThreads(int threads) {
         if (threads <= 0) {
             return DEFAULT_THREADS;
@@ -194,7 +154,6 @@ public final class LocalLlmBridge {
         return Math.max(MIN_THREADS, Math.min(MAX_THREADS, threads));
     }
 
-    /** Clamps requested context window to {@code 512..=4096}, defaulting to {@code 1024} when {@code <= 0}. */
     public static int clampContextSize(int contextSize) {
         if (contextSize <= 0) {
             return DEFAULT_CONTEXT_SIZE;
@@ -202,7 +161,6 @@ public final class LocalLlmBridge {
         return Math.max(MIN_CONTEXT_SIZE, Math.min(MAX_CONTEXT_SIZE, contextSize));
     }
 
-    /** Clamps requested max generated tokens to {@code 16..=1024}, defaulting to {@code 512} when {@code <= 0}. */
     public static int clampMaxTokens(int maxTokens) {
         if (maxTokens <= 0) {
             return DEFAULT_MAX_TOKENS;
@@ -210,11 +168,6 @@ public final class LocalLlmBridge {
         return Math.max(MIN_MAX_TOKENS, Math.min(MAX_MAX_TOKENS, maxTokens));
     }
 
-    /**
-     * Pure-Java mirror of native output sanitization: strips {@code <think>...</think>} blocks,
-     * unclosed {@code <think>} tails, orphan leading {@code </think>} prefixes, surrounding
-     * whitespace, and empty markdown code fences.
-     */
     public static String sanitizeOutput(String raw) {
         if (raw == null || raw.isEmpty()) {
             return "";

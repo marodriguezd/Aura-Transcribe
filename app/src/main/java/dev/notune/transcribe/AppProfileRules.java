@@ -7,39 +7,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/**
- * Storage and resolution for per-app post-processing prompt profile rules.
- *
- * <p>Backed by a single marker file ({@code filesDir()/pp_app_profiles}) with
- * one {@code packageName=profileId} mapping per UTF-8 line, written atomically
- * via {@link MarkerFileHelper#writeStringToFile}.</p>
- *
- * <p>Deliberately free of {@code android.*} imports so every validation,
- * serialization, pruning, and resolution rule is directly unit-testable on the
- * JVM.</p>
- */
 public final class AppProfileRules {
-
-    /** Marker file name under {@code filesDir()}. */
     public static final String FILE_NAME = "pp_app_profiles";
-
-    /** Maximum allowed app package name length. */
     public static final int MAX_PACKAGE_LENGTH = DictationContext.MAX_APP_PACKAGE_LENGTH;
 
     private static final Object IO_LOCK = new Object();
-
     private final File filesDir;
 
     public AppProfileRules(File filesDir) {
         this.filesDir = filesDir;
     }
 
-    /**
-     * Validates an Android package name for rule storage: non-empty, at most
-     * {@value #MAX_PACKAGE_LENGTH} characters, containing only
-     * {@code [a-zA-Z0-9._-]} (rejecting whitespace, {@code =}, line breaks, and
-     * path traversal segments).
-     */
     public static boolean isValidPackageName(String appPackage) {
         if (appPackage == null || appPackage.isEmpty()) return false;
         if (appPackage.length() > MAX_PACKAGE_LENGTH) return false;
@@ -55,19 +33,11 @@ public final class AppProfileRules {
         return true;
     }
 
-    /**
-     * Validates a target profile id using {@link PromptProfiles#isSafeId},
-     * additionally requiring no leading or trailing whitespace.
-     */
     public static boolean isValidProfileId(String profileId) {
         if (profileId == null || !PromptProfiles.isSafeId(profileId)) return false;
         return profileId.equals(profileId.trim());
     }
 
-    /**
-     * Loads all valid {@code packageName -> profileId} rules sorted by package
-     * name. Blank and malformed lines are ignored.
-     */
     public Map<String, String> loadAll() {
         if (filesDir == null) return Collections.emptyMap();
         String raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null);
@@ -90,11 +60,6 @@ public final class AppProfileRules {
         return rules;
     }
 
-    /**
-     * Adds or updates a rule mapping {@code appPackage} to {@code profileId}.
-     *
-     * @return {@code true} if the rule was valid and durably written
-     */
     public boolean putRule(String appPackage, String profileId) {
         if (filesDir == null) return false;
         if (!isValidPackageName(appPackage) || !isValidProfileId(profileId)) {
@@ -107,12 +72,6 @@ public final class AppProfileRules {
         }
     }
 
-    /**
-     * Removes any rule for {@code appPackage}.
-     *
-     * @return {@code true} if the package name was valid and the store is now
-     *         free of that rule
-     */
     public boolean removeRule(String appPackage) {
         if (filesDir == null || !isValidPackageName(appPackage)) return false;
         synchronized (IO_LOCK) {
@@ -124,12 +83,6 @@ public final class AppProfileRules {
         }
     }
 
-    /**
-     * Removes any rule whose target profile id is neither
-     * {@link PromptProfiles#DEFAULT_ID} nor present in {@code validIds}.
-     *
-     * @return the number of dangling rules removed
-     */
     public int pruneMissingProfiles(Set<String> validIds) {
         if (filesDir == null) return 0;
         synchronized (IO_LOCK) {
@@ -152,20 +105,11 @@ public final class AppProfileRules {
         }
     }
 
-    /**
-     * Resolves the effective prompt profile id for {@code appPackage}.
-     *
-     * <p>Returns the mapped profile id when a rule exists for
-     * {@code appPackage} and that profile is either
-     * {@link PromptProfiles#DEFAULT_ID} or present in
-     * {@code availableProfileIds}; otherwise returns {@code fallbackProfileId}.</p>
-     */
     public String resolveProfileId(String appPackage, String fallbackProfileId,
                                    Set<String> availableProfileIds) {
         return resolveProfileId(loadAll(), appPackage, fallbackProfileId, availableProfileIds);
     }
 
-    /** Pure resolution helper over an in-memory rule map. */
     static String resolveProfileId(Map<String, String> rules, String appPackage,
                                    String fallbackProfileId, Set<String> availableProfileIds) {
         if (rules == null || rules.isEmpty() || appPackage == null) {

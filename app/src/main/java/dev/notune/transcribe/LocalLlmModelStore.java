@@ -17,30 +17,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Pure-Java storage and validation manager for optional on-device LLM GGUF weights.
- *
- * <p>Stores weights exclusively under {@code filesDir/llm_models/}, completely
- * separate from ASR models in {@code filesDir/models/} so ASR pickers and the
- * native ASR engine never see LLM weights and vice versa.</p>
- *
- * <p>Has zero {@code android.*} imports so all validation, atomic import, active
- * selection, and cleanup behavior is directly unit-testable on the JVM.</p>
- */
 public final class LocalLlmModelStore {
-
     public static final String LLM_MODELS_DIR = "llm_models";
     public static final String ACTIVE_MODEL_MARKER = "pp_local_model";
-
-    /**
-     * Minimum size of a valid GGUF v2/v3 header: 4-byte magic ("GGUF") +
-     * 4-byte version + 8-byte tensor count + 8-byte metadata KV count.
-     */
     public static final int MIN_GGUF_BYTES = 24;
-
     private static final int COPY_BUFFER_BYTES = 256 * 1024;
 
-    /** Immutable descriptor for an installed GGUF file in {@code llm_models/}. */
     public static final class ModelEntry {
         public final String name;
         public final long sizeBytes;
@@ -66,11 +48,6 @@ public final class LocalLlmModelStore {
         return modelsDir;
     }
 
-    /**
-     * Strict filename validation: rejects null/blank names, path separators,
-     * traversal sequences ({@code ..}), temporary suffixes, control characters,
-     * and non-{@code .gguf} extensions.
-     */
     public static boolean isValidFileName(String filename) {
         if (filename == null) {
             return false;
@@ -95,14 +72,11 @@ public final class LocalLlmModelStore {
         if (!lower.endsWith(".gguf")) {
             return false;
         }
-        // Require at least one non-dot character before ".gguf".
+
         String stem = trimmed.substring(0, trimmed.length() - 5);
         return !stem.isEmpty() && !stem.equals(".");
     }
 
-    /**
-     * Verifies the 4-byte ASCII GGUF magic ({@code 0x47 0x47 0x55 0x46} = {@code "GGUF"}).
-     */
     public static boolean isValidGgufMagic(byte[] first4) {
         return first4 != null
                 && first4.length >= 4
@@ -112,10 +86,6 @@ public final class LocalLlmModelStore {
                 && first4[3] == 0x46;
     }
 
-    /**
-     * Verifies that {@code file} exists, is readable, meets {@link #MIN_GGUF_BYTES},
-     * and starts with the 4-byte {@code GGUF} magic.
-     */
     public static boolean isValidGgufHeader(File file) {
         if (file == null || !file.isFile() || !file.canRead()) {
             return false;
@@ -139,7 +109,6 @@ public final class LocalLlmModelStore {
         return isValidGgufMagic(header);
     }
 
-    /** Returns sorted installed {@code .gguf} models inside {@code llm_models/}. */
     public List<ModelEntry> listModels() {
         if (!modelsDir.isDirectory()) {
             return Collections.emptyList();
@@ -158,7 +127,6 @@ public final class LocalLlmModelStore {
         return out;
     }
 
-    /** Returns the persisted active model filename, or {@code ""} if unset/invalid. */
     public String getActiveModelName() {
         String raw = readMarkerString(ACTIVE_MODEL_MARKER);
         if (raw == null) {
@@ -168,10 +136,6 @@ public final class LocalLlmModelStore {
         return isValidFileName(trimmed) ? trimmed : "";
     }
 
-    /**
-     * Returns the active {@link File} inside {@code llm_models/} if it exists,
-     * is readable, and has a valid GGUF header; otherwise {@code null}.
-     */
     public File resolveActiveModelFile() {
         String name = getActiveModelName();
         if (name.isEmpty()) {
@@ -184,15 +148,10 @@ public final class LocalLlmModelStore {
         return candidate;
     }
 
-    /** Returns {@code true} iff an active GGUF model exists and passes header validation. */
     public boolean hasValidActiveModel() {
         return resolveActiveModelFile() != null;
     }
 
-    /**
-     * Persists {@code filename} as the active local LLM model (or clears the marker
-     * when {@code filename} is null/empty).
-     */
     public boolean setActiveModel(String filename) {
         if (filename == null || filename.trim().isEmpty()) {
             return deleteMarker(ACTIVE_MODEL_MARKER);
@@ -203,10 +162,6 @@ public final class LocalLlmModelStore {
         return writeMarkerAtomically(ACTIVE_MODEL_MARKER, filename);
     }
 
-    /**
-     * Deletes {@code filename} from {@code llm_models/} and clears {@code pp_local_model}
-     * if it was the active model.
-     */
     public boolean deleteModel(String filename) {
         if (!isValidFileName(filename)) {
             return false;
@@ -220,12 +175,6 @@ public final class LocalLlmModelStore {
         return deleted && existed;
     }
 
-    /**
-     * Imports a GGUF stream atomically into {@code llm_models/<displayName>}.
-     * Validates the filename, checks the 4-byte {@code GGUF} magic before writing
-     * the full payload, fsyncs a unique {@code .tmp} file, and promotes atomically.
-     * Deletes the {@code .tmp} file on any failure.
-     */
     public ModelImportHelper.ImportResult importFromStream(InputStream in, String displayName) {
         return importFromStream(in, displayName, -1L, ModelImportHelper.MAX_MODEL_SIZE_BYTES, null);
     }
@@ -257,7 +206,6 @@ public final class LocalLlmModelStore {
                     "Model exceeds maximum allowed size of " + maxSizeBytes + " bytes");
         }
 
-        // Read and verify the 4-byte GGUF magic before creating any files on disk.
         byte[] header = new byte[4];
         int headerRead = 0;
         try {
@@ -364,7 +312,6 @@ public final class LocalLlmModelStore {
                 return true;
             }
         } catch (IOException ignored) {
-            // Fall through to temp cleanup.
         }
         if (tmp.exists()) {
             //noinspection ResultOfMethodCallIgnored

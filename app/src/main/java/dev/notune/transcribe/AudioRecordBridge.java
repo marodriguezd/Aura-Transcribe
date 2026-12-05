@@ -13,27 +13,13 @@ import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Robust Android AudioRecord bridge following FUTO Keyboard & AOSP best practices.
- *
- * <p>Captures 16000 Hz mono 16-bit PCM via standard short[] arrays to avoid HAL driver
- * direct-buffer discrepancies, computes real-time RMS audio levels, and delivers
- * direct ByteBuffers to native JNI engine.</p>
- *
- * <p>RECORD_AUDIO is verified at runtime before any capture object is created:
- * the manifest declaration alone is not enough, and without this check a denied
- * permission would surface as an opaque HAL failure from startRecording()
- * rather than an actionable error (and it is what lets lint's MissingPermission
- * check pass without a class-level suppression).</p>
- */
 public class AudioRecordBridge {
     private static final String TAG = "AudioRecordBridge";
-
     public static final int SAMPLE_RATE = 16000;
     public static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
     public static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
-    public static final int SAMPLES_PER_CHUNK = 1600; // 100ms at 16kHz
-    public static final int CHUNK_SIZE_BYTES = SAMPLES_PER_CHUNK * 2; // 3200 bytes
+    public static final int SAMPLES_PER_CHUNK = 1600;
+    public static final int CHUNK_SIZE_BYTES = SAMPLES_PER_CHUNK * 2;
 
     public interface Callback {
         void onAudioChunk(ByteBuffer directBuffer, int bytesRead);
@@ -62,9 +48,6 @@ public class AudioRecordBridge {
         try {
             boolean routed = AudioDeviceManager.acquireMicrophone(context, micPreference);
             if (!routed) {
-                // Only reachable in the explicit "Bluetooth only" mode: the platform
-                // did not confirm a Bluetooth input route. Falling back to the built-in
-                // mic here would silently contradict the user's explicit choice.
                 Log.e(TAG, "Bluetooth-only routing failed; refusing to capture from another device");
                 if (callback != null) callback.onError("Bluetooth microphone requested but unavailable");
                 AudioDeviceManager.releaseMicrophone(context);
@@ -92,7 +75,6 @@ public class AudioRecordBridge {
                 return false;
             }
             isRecording.set(true);
-
             final ByteBuffer nativeBuffer = directBuffer;
             final ShortBuffer nativeShortBuffer = nativeBuffer.asShortBuffer();
             captureThread = new Thread(() -> {
