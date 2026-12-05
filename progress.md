@@ -33,9 +33,9 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | 0 % (−0 líneas; aún no se toca producción) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **111 casos verdes** en 12 archivos |
+| Bucket K (verde obligatorio) | **132 casos verdes** en 14 archivos |
 | Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
-| Tests viejos restantes | **35 de 47** |
+| Tests viejos restantes | **33 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `javac` + shim JUnit: 38/38, 54/54 y 19/19 verdes (2026-12-05) |
 | Device smoke | no hecho |
@@ -59,7 +59,7 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (111/559 casos, 12/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (132/559 casos, 14/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
 - [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
@@ -264,11 +264,11 @@ y ese destino esté escrito y verde.
 | 13 | `NeuroSymbolicHarnessTest.java` | 234 | por asignar (T0) | pendiente |
 | 14 | `FloatingOverlayTest.java` | 224 | por asignar (T0) | pendiente |
 | 15 | `CorrectionLearnerTest.java` | 219 | por asignar (T0) | pendiente |
-| 16 | `PromptProfilesTest.java` | 214 | por asignar (T0) | pendiente |
+| 16 | `PromptProfilesTest.java` | 184 | **K** | sustituido 2026-12-05 (184 líneas) |
 | 17 | `SubtitleAudioLoopTest.java` | 192 | por asignar (T0) | pendiente |
 | 18 | `ModelImportHelperTest.java` | 190 | por asignar (T0) | pendiente |
 | 19 | `CallRegistryTest.java` | 177 | por asignar (T0) | pendiente |
-| 20 | `AppProfileRulesTest.java` | 171 | por asignar (T0) | pendiente |
+| 20 | `AppProfileRulesTest.java` | 161 | **K** | sustituido 2026-12-05 (161 líneas) |
 | 21 | `LocalLlmModelStoreTest.java` | 170 | por asignar (T0) | pendiente |
 | 22 | `CredentialReadTest.java` | 149 | por asignar (T0) | pendiente |
 | 23 | `AccessibilityInsertionTest.java` | 147 | por asignar (T0) | pendiente |
@@ -344,6 +344,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `8809148` | Flota final, primera tanda (C1 políticas + límite de sesión) | `javac` + shim JUnit: **38/38 verdes**; 527 → 328 líneas de test (−38 %) |
 | 2026-12-05 | `d733a56` | Flota final, tanda C7 (resolución de idioma, estabilizador, chunks, routing) | `javac` + shim JUnit: **54/54 verdes**; 1103 → 500 líneas |
 | 2026-12-05 | `5dd6381` | Flota final, tanda C5/C8 (memoria, sesión nativa, contexto de dictado) | `javac` + shim JUnit: **19/19 verdes** |
+| 2026-12-05 | en curso | Flota final, tanda C5 (prompt profiles + reglas por app) | `javac` + shim JUnit: **21/21 verdes**; 387 → 345 líneas |
 | 2026-12-05 | en curso | Bucket T abierto (`TextFieldSelectionTest`) | `run.sh`: `TARGET SKIPPED 0/1`; el test falla al compilar contra el tipo inexistente, que es el rojo buscado |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
