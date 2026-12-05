@@ -1,0 +1,99 @@
+package dev.notune.transcribe;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public class OverlayWindowGeometryTest {
+
+    @Test
+    public void aPillLeftOfCentreSnapsToTheLeftEdge() {
+        assertEquals(0, OverlayWindowGeometry.calculateNearestEdgeX(100, 120, 1080));
+    }
+
+    @Test
+    public void aPillRightOfCentreSnapsToTheRightEdge() {
+        assertEquals(960, OverlayWindowGeometry.calculateNearestEdgeX(800, 120, 1080));
+    }
+
+    @Test
+    public void theExactMidpointSnapsRightAndOnePixelLeftSnapsLeft() {
+        assertEquals(900, OverlayWindowGeometry.calculateNearestEdgeX(450, 100, 1000));
+        assertEquals(0, OverlayWindowGeometry.calculateNearestEdgeX(449, 100, 1000));
+    }
+
+    @Test
+    public void negativeAndOvershootingPositionsStayInsideTheScreen() {
+        assertEquals(0, OverlayWindowGeometry.calculateNearestEdgeX(-200, 120, 1080));
+        assertEquals(960, OverlayWindowGeometry.calculateNearestEdgeX(1500, 120, 1080));
+        assertEquals(0, OverlayWindowGeometry.calculateNearestEdgeX(0, 150, 100));
+    }
+
+    @Test
+    public void clampYKeepsTheBubbleBetweenTheStatusBarAndTheBottom() {
+        assertEquals(500, OverlayWindowGeometry.clampY(500, 120, 1920, 48));
+        assertEquals(48, OverlayWindowGeometry.clampY(10, 120, 1920, 48));
+        assertEquals(1800, OverlayWindowGeometry.clampY(2000, 120, 1920, 48));
+    }
+
+    @Test
+    public void clampYHandlesAZeroStatusBarAndAStatusBarTallerThanTheMaxY() {
+        assertEquals(0, OverlayWindowGeometry.clampY(-50, 100, 800, 0));
+        assertEquals(700, OverlayWindowGeometry.clampY(900, 100, 800, 0));
+        assertEquals(30, OverlayWindowGeometry.clampY(50, 120, 150, 100));
+    }
+
+    @Test
+    public void restingXUsesTheCompactPillWidthWithoutLeavingTheScreen() {
+        assertEquals(0, OverlayWindowGeometry.calculateRestingX(true, 1080, 168));
+        assertEquals(1080 - 168, OverlayWindowGeometry.calculateRestingX(false, 1080, 168));
+        assertEquals(0, OverlayWindowGeometry.calculateRestingX(true, 1080, 42));
+        assertEquals(1038, OverlayWindowGeometry.calculateRestingX(false, 1080, 42));
+    }
+
+    @Test
+    public void everyRestingWidthStaysFullyVisibleOnBothEdges() {
+        int screenWidth = 1000;
+        int[] restingWidths = {168, 126, 240};
+        for (int restingWidth : restingWidths) {
+            int left = OverlayWindowGeometry.calculateRestingX(true, screenWidth, restingWidth);
+            int right = OverlayWindowGeometry.calculateRestingX(false, screenWidth, restingWidth);
+            assertEquals(0, left);
+            assertTrue(right >= 0);
+            assertEquals(restingWidth, screenWidth - right);
+        }
+    }
+
+    @Test
+    public void imeAvoidanceLiftsACoveredBubbleAboveTheKeyboard() {
+        int targetY = OverlayWindowGeometry.calculateImeAvoidanceY(
+                1500, 120, 1920, 48, 600, 24);
+        assertEquals(1176, targetY);
+        assertTrue(targetY + 120 <= 1920 - 600);
+    }
+
+    @Test
+    public void imeAvoidanceLeavesAnUncoveredBubbleAlone() {
+        assertEquals(500, OverlayWindowGeometry.calculateImeAvoidanceY(
+                500, 120, 1920, 48, 600, 24));
+        assertEquals(1500, OverlayWindowGeometry.calculateImeAvoidanceY(
+                1500, 120, 1920, 48, 0, 24));
+        assertEquals(1500, OverlayWindowGeometry.calculateImeAvoidanceY(
+                1500, 120, 1920, 48, -100, 24));
+    }
+
+    @Test
+    public void imeAvoidanceNeverMovesTheBubbleAboveTheStatusBar() {
+        assertEquals(100, OverlayWindowGeometry.calculateImeAvoidanceY(
+                500, 200, 1000, 100, 900, 50));
+    }
+
+    @Test
+    public void anOrientationChangeKeepsTheRightEdgeAttached() {
+        int oldScreenWidth = 1080;
+        int newScreenWidth = 2400;
+        int scaledX = (int) ((long) 960 * newScreenWidth / oldScreenWidth);
+        assertEquals(2280, OverlayWindowGeometry.calculateNearestEdgeX(scaledX, 120, newScreenWidth));
+    }
+}

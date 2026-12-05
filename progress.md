@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 620 líneas (−20,7 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 641 líneas (−20,6 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T — flota final en construcción** (4.ª tanda: primer seam promocionado) |
+| Fase actual | **T — flota final en construcción** (5.ª tanda: dos seams promocionados) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 620** líneas (Java 18 120 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 641** líneas (Java 18 141 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,7 %** (−6 688 líneas; Java −5 662, Rust −1 026) |
+| Avance de reducción | **20,6 %** (−6 667 líneas; Java −5 641, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **229 casos verdes** en 31 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (el seam `TextFieldSelection` ya está promocionado a K) |
+| Bucket K (verde obligatorio) | **241 casos verdes** en 32 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection` y `OverlayWindowGeometry` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit real 4.13.2: **75/75** verdes (lote puro) y **6/6** del seam promocionado (2026-12-05) |
+| Última verificación | `javac` + JUnit real 4.13.2: **87/87** verdes (lote puro ampliado, incluye ambos seams) (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -59,13 +59,14 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (229/559 casos, 31/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (241/559 casos, 32/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
 - [x] T2-T: `y` congelado y registrado (`TARGET PASS 0/0`; el único archivo del bucket pasó a K)
 - [ ] T3: mapeo `viejo → nuevo` completo para los 47 archivos
 - [ ] T3: borrado progresivo de la flota vieja por clúster
 - [x] T4: primer `git mv` de promoción (`TextFieldSelectionTest`, 6/6 verde)
+- [x] T4: segundo `git mv` (`OverlayWindowGeometryTest`, 12/12 verde)
 
 ### Fase 1 — Comentarios y blancos
 
@@ -133,7 +134,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | | — |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2749 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 816 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | | — |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | | — |
@@ -224,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas) nace en la fase T como el seam puro de selección/caret exigido por `plan.md` §13. Suma +18 líneas netas ahora; el cuerpo antiguo desaparecerá del servicio cuando `AccessibilityInsertionTest` y `FloatingOverlayTest` se sustituyan, y la fase 5 lo reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas) y `OverlayWindowGeometry` (36 líneas) nacen en la fase T como los seams puros exigidos por `plan.md` §13. Suman +39 líneas netas ahora; los cuerpos antiguos desaparecerán de los servicios cuando `AccessibilityInsertionTest` y `FloatingOverlayTest` se sustituyan, y la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -362,6 +363,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `8c6dc4e` | Flota final C8/C7 (lectura de credenciales, pipeline de traducción) | `javac` + shim: **10/10** y **15/15** verdes; 2 guards estructurales retirados (D14/D17) |
 | 2026-12-05 | `8c6dc4e` | Limpieza de miembros privados muertos (`isCjk`, 3 `TAG` sin uso) | Producción Java −6 líneas; sin cambio de comportamiento |
 | 2026-12-05 | en curso | Seam `TextFieldSelection` + promoción de `TextFieldSelectionTest` (T4) | `javac` + JUnit 4.13.2 real: **6/6** del seam y **75/75** del lote puro; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
+| 2026-12-05 | en curso | Seam `OverlayWindowGeometry` + promoción de `OverlayWindowGeometryTest` (T4) | `javac` + JUnit 4.13.2 real: **12/12** del seam y **87/87** del lote puro; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -398,11 +400,13 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    Los seams puros (`TextFieldSelection`, `OverlayWindowGeometry`, `OverlaySnoozeController`,
    `MarkerStore`…) se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
 2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
-   congelado en `tests/pending/` antes de tocar producción. Los candidatos que
-   `plan.md` §13 ya nombra son `OverlayWindowGeometry` (absorbe los `calculate*`,
-   `calculateRestingX`, `calculateImeAvoidanceY`, `clampY` que hoy prueban
-   `FloatingOverlayTest`) y `TextFieldSelection` para insert/caret (absorbe
-   `AccessibilityInsertionTest`).
+   congelado en `tests/pending/` antes de tocar producción. Ya existen
+   `TextFieldSelection` (extract/insert/caret) y `OverlayWindowGeometry`; los que
+   `plan.md` §13 aún nombra son `OverlaySnoozeController`, `OverlayDelivery`,
+   `OverlayTheming`, `OverlayGestures`, `OverlayNotifications`, `MarkerStore` y
+   `NativeLibraries`. El siguiente candidato verificado es `MarkerStore` (tabla de
+   markers) seguido de `OverlaySnoozeController` (ventana de 10 min sobre el
+   marker `floating_snoozed`).
 3. Producción: el siguiente recorte verificable sigue siendo compactar las clases
    puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
    `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por
