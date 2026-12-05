@@ -33,7 +33,7 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 - [x] `javac` off-device check for the changed Java files
 - [x] Python gates (translations, JNI parity, hygiene, release notes, licenses,
       release workflow) all pass
-- [ ] CI green on `feat/v1.0.7`
+- [x] CI green on `feat/v1.0.7` (run `47453375351`: both jobs success)
 - [ ] Device smoke test (busy glyph, warning glyph, one-tap Paste, snooze return)
 
 ## Verification log
@@ -49,6 +49,10 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 - `scripts/check_release_notes.py`: PASS, 250 words, 1 version header.
 - `scripts/check_license_docs.py`: consistent.
 - `scripts/check_release_workflow.py`: publishing guards intact.
+- CI run `47453375351` on `d70ad2a`: **success** — "🛡️ Verification & Gauntlet
+  Tests" (including `./gradlew testDebugUnitTest`, so the new
+  `OverlayPillPolicyTest` and the extended `InputFieldHeuristicTest` ran) and
+  "🚀 Build & Deploy APK".
 
 ## Not verified here
 
