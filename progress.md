@@ -37,7 +37,7 @@
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `debug_telegram` run `47546281601` **verde** (JVM tests, lint, native, APK); `javac` + JUnit 4.13.2: **87/87** (lote puro) (2026-12-05) |
+| Última verificación | `debug_telegram` run `47547803925` **verde** (JVM tests, lint, native, APK) sobre `236d831`; `javac` + JUnit 4.13.2: **87/87** (lote puro) y **2/2** `MarkerStore` (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -367,8 +367,9 @@ Viejos restantes:__/47
 | 2026-12-05 | en curso | Seam `TextFieldSelection` + promoción de `TextFieldSelectionTest` (T4) | `javac` + JUnit 4.13.2 real: **6/6** del seam y **75/75** del lote puro; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 | 2026-12-05 | en curso | Seam `OverlayWindowGeometry` + promoción de `OverlayWindowGeometryTest` (T4) | `javac` + JUnit 4.13.2 real: **12/12** del seam y **87/87** del lote puro; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 | 2026-12-05 | `be4f3aa`+`f118d07` | **CI real** `debug_telegram` run `47546281601` (PR #26) | **success**: `testDebugUnitTest`, lint, build nativo arm64, APK debug; valida ambos seams en hardware de CI |
-| 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
-| 2026-12-05 | `1fc5f20` | Fase 2 S9: `MarkerStore` (tabla de 13 markers) + test congelado | Rojo verificado (`javac` sin el tipo) → verde: **2/2** con JUnit 4.13.2 real; test promocionado con `git mv`; `javac` de `MarkerStore` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; `SettingsManager` (842 líneas) referencia la tabla |
+| 2026-12-05 | `f118d07` | **CI real** `android_release` validation run `47546325102` (`validation_only=true`) | **success**: mismas comprobaciones de release sin publicar |
+| 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; **CI run `47547803925` success** |
+| 2026-12-05 | `1fc5f20` | Fase 2 S9: `MarkerStore` (tabla de 13 markers) + test congelado | Rojo verificado (`javac` sin el tipo) → verde: **2/2** con JUnit 4.13.2 real; test promocionado con `git mv`; `javac` de `MarkerStore` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; `SettingsManager` (842 líneas) referencia la tabla; **CI run `47547803925` success** |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
