@@ -14,57 +14,37 @@ public final class AppProfileRules {
     private static final Object IO_LOCK = new Object();
     private final File filesDir;
 
-    public AppProfileRules(File filesDir) {
-        this.filesDir = filesDir;
-    }
+    public AppProfileRules(File filesDir) { this.filesDir = filesDir; }
 
     public static boolean isValidPackageName(String appPackage) {
-        if (appPackage == null || appPackage.isEmpty()) return false;
-        if (appPackage.length() > MAX_PACKAGE_LENGTH) return false;
-        if (".".equals(appPackage) || "..".equals(appPackage)) return false;
-        for (int i = 0; i < appPackage.length(); i++) {
-            char c = appPackage.charAt(i);
-            boolean allowed = (c >= 'a' && c <= 'z')
-                    || (c >= 'A' && c <= 'Z')
-                    || (c >= '0' && c <= '9')
-                    || c == '.' || c == '_' || c == '-';
-            if (!allowed) return false;
-        }
-        return true;
+        if (appPackage == null || appPackage.isEmpty() || appPackage.length() > MAX_PACKAGE_LENGTH
+                || ".".equals(appPackage) || "..".equals(appPackage)) return false;
+        return appPackage.matches("[A-Za-z0-9._-]+");
     }
 
     public static boolean isValidProfileId(String profileId) {
-        if (profileId == null || !PromptProfiles.isSafeId(profileId)) return false;
-        return profileId.equals(profileId.trim());
+        return profileId != null && PromptProfiles.isSafeId(profileId)
+                && profileId.equals(profileId.trim());
     }
 
     public Map<String, String> loadAll() {
         if (filesDir == null) return Collections.emptyMap();
-        String raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null);
-        if (raw == null || raw.isEmpty()) {
-            return new TreeMap<>();
-        }
         Map<String, String> rules = new TreeMap<>();
-        String[] lines = raw.split("\\r?\\n");
-        for (String line : lines) {
-            if (line == null) continue;
+        String raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null);
+        if (raw == null || raw.isEmpty()) return rules;
+        for (String line : raw.split("\\r?\\n")) {
             String trimmed = line.trim();
-            if (trimmed.isEmpty()) continue;
             int eq = trimmed.indexOf('=');
             if (eq <= 0 || eq >= trimmed.length() - 1) continue;
-            String pkg = trimmed.substring(0, eq).trim();
-            String profileId = trimmed.substring(eq + 1).trim();
-            if (!isValidPackageName(pkg) || !isValidProfileId(profileId)) continue;
-            rules.put(pkg, profileId);
+            String pkg = trimmed.substring(0, eq).trim(), profileId = trimmed.substring(eq + 1).trim();
+            if (isValidPackageName(pkg) && isValidProfileId(profileId)) rules.put(pkg, profileId);
         }
         return rules;
     }
 
     public boolean putRule(String appPackage, String profileId) {
-        if (filesDir == null) return false;
-        if (!isValidPackageName(appPackage) || !isValidProfileId(profileId)) {
-            return false;
-        }
+        if (filesDir == null || !isValidPackageName(appPackage)
+                || !isValidProfileId(profileId)) return false;
         synchronized (IO_LOCK) {
             Map<String, String> rules = loadAll();
             rules.put(appPackage, profileId);
@@ -76,10 +56,7 @@ public final class AppProfileRules {
         if (filesDir == null || !isValidPackageName(appPackage)) return false;
         synchronized (IO_LOCK) {
             Map<String, String> rules = loadAll();
-            if (rules.remove(appPackage) == null) {
-                return true;
-            }
-            return saveAllLocked(rules);
+            return rules.remove(appPackage) == null || saveAllLocked(rules);
         }
     }
 
@@ -91,16 +68,13 @@ public final class AppProfileRules {
             Iterator<Map.Entry<String, String>> it = rules.entrySet().iterator();
             while (it.hasNext()) {
                 String profileId = it.next().getValue();
-                boolean exists = PromptProfiles.DEFAULT_ID.equals(profileId)
-                        || (validIds != null && validIds.contains(profileId));
-                if (!exists) {
+                if (!PromptProfiles.DEFAULT_ID.equals(profileId)
+                        && (validIds == null || !validIds.contains(profileId))) {
                     it.remove();
                     removed++;
                 }
             }
-            if (removed > 0) {
-                saveAllLocked(rules);
-            }
+            if (removed > 0) saveAllLocked(rules);
             return removed;
         }
     }
@@ -112,34 +86,20 @@ public final class AppProfileRules {
 
     static String resolveProfileId(Map<String, String> rules, String appPackage,
                                    String fallbackProfileId, Set<String> availableProfileIds) {
-        if (rules == null || rules.isEmpty() || appPackage == null) {
-            return fallbackProfileId;
-        }
+        if (rules == null || rules.isEmpty() || appPackage == null) return fallbackProfileId;
         String pkg = appPackage.trim();
-        if (pkg.isEmpty()) {
-            return fallbackProfileId;
-        }
+        if (pkg.isEmpty()) return fallbackProfileId;
         String mapped = rules.get(pkg);
-        if (mapped == null) {
-            return fallbackProfileId;
-        }
-        if (PromptProfiles.DEFAULT_ID.equals(mapped)
-                || (availableProfileIds != null && availableProfileIds.contains(mapped))) {
-            return mapped;
-        }
-        return fallbackProfileId;
+        if (mapped == null) return fallbackProfileId;
+        return PromptProfiles.DEFAULT_ID.equals(mapped)
+                || (availableProfileIds != null && availableProfileIds.contains(mapped))
+                ? mapped : fallbackProfileId;
     }
 
     private boolean saveAllLocked(Map<String, String> rules) {
-        if (rules.isEmpty()) {
-            return MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, "");
-        }
         StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> entry : rules.entrySet()) {
-            if (sb.length() > 0) {
-                sb.append('\n');
-            }
-            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        for (Map.Entry<String, String> e : rules.entrySet()) {
+            sb.append(sb.length() > 0 ? "\n" : "").append(e.getKey()).append('=').append(e.getValue());
         }
         return MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString());
     }
