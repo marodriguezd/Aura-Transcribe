@@ -11,7 +11,7 @@
    heredado.
 2. Ese comportamiento se re-expresa en la flota nueva: bucket **K**
    (`app/src/test/...`) si el código actual ya lo cumple, bucket **T**
-   (`tests/target/...`) si depende de una costura que la refactorización todavía
+   (`tests/pending/...`) si depende de una costura que la refactorización todavía
    no ha creado (`plan.md` §13).
 3. Cuando todos los casos de un archivo heredado están cubiertos, el archivo se
    borra y `progress.md` §4.2 lo marca `sustituido`.
