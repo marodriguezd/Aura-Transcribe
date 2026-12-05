@@ -13,8 +13,6 @@ Termux
 "#;
     let dict = parse_dict(dict_content);
 
-    // Common Spanish and English everyday sentences that have NO phonetic or semantic
-    // overlap with the dictionary terms. None of them should be mutated.
     let negative_inputs = [
         "hola como estas hoy por la manana",
         "el gato camina por el tejado de la casa",
@@ -46,7 +44,6 @@ Aura
 "#;
     let dict = parse_dict(dict_content);
 
-    // Exact matches or close phonetic misspellings should be corrected
     let test_cases = [
         (
             "tengo un cluster de kubernetes",
@@ -66,9 +63,6 @@ Aura
 
 #[test]
 fn test_ephemeral_context_never_corrupts_conversational_es_en_sentences() {
-    // Rich technical + proper-noun context including short acronyms (SQL, API,
-    // GIT, CDN, JNI, GGUF) that are phonetically close to everyday short words
-    // ("sol", "así", "aquí", "get", "can").
     let screen_context = "Hola equipo. Revisamos SQL, API, GIT, CDN, JNI, GGUF, NDK, \
                           Q5_K_M, camelCase, snake_case, kebab-case, Nemotron, Málaga, \
                           Álvaro y Peña antes del release v1.0.3.";

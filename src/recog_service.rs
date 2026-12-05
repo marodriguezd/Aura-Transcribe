@@ -1,13 +1,3 @@
-//! Native backend for `VoiceRecognitionService`, the `android.speech.RecognitionService`
-//! implementation that lets *other* keyboards/apps (SwiftKey, Gboard, …) use this app
-//! as their offline speech-to-text provider via the system `SpeechRecognizer` API.
-//!
-//! Unlike the IME / `RecognizeActivity` surfaces (which have their own UI and a manual
-//! "tap to stop" control via `voice_session`), a `RecognitionService` has no UI of its
-//! own: the calling keyboard expects *us* to decide when the user has finished speaking.
-//! So this module adds trailing-silence endpointing on top of the same `engine` model,
-//! and finalises automatically (it also honours an explicit `stopListening`/`cancel`).
-
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -21,44 +11,28 @@ use crate::engine;
 use crate::jni_util::{self, JvmGlobalRef};
 use crate::voice_session::SendStream;
 
-// Endpointing / VAD tuning
-// These are deliberately simple heuristics on the smoothed mic level. Mic gain
-// varies a lot between devices, so they may need tuning; finalisation always
-// transcribes whatever was captured, so a mis-tuned threshold only affects the
-// auto-stop *timing*, never whether text is returned.
-//
-/// Absolute smoothed level (0..1) that must be exceeded to count as speech.
 const MIN_SPEECH_LEVEL: f32 = 0.12;
-/// How far above the running noise floor a level must be to count as speech.
+
 const SPEECH_MARGIN: f32 = 0.08;
-/// Trailing silence after confirmed speech that triggers auto-finalisation.
+
 const SILENCE_MS: u64 = 1500;
-/// Require a short continuous speech run before arming trailing-silence
-/// endpointing. This filters microphone pops/initial noise without dropping
-/// samples: the complete audio buffer is still retained for transcription.
-const MIN_SPEECH_SAMPLES: usize = 1_600; // 100 ms at 16 kHz
-/// If no speech is ever detected, finalise after this long anyway.
+
+const MIN_SPEECH_SAMPLES: usize = 1_600;
+
 const NO_SPEECH_TIMEOUT_MS: u64 = 7000;
-/// Hard cap on a single utterance (the engine internally chunks long audio).
+
 const MAX_SESSION_MS: u64 = 60000;
-/// Throttle interval for `rmsChanged` UI callbacks (10 Hz is plenty for a
-/// keyboard waveform).
+
 const LEVEL_UPDATE_MS: u64 = 100;
 
-// Mirror of android.speech.SpeechRecognizer error codes we report.
 const ERROR_AUDIO: i32 = 3;
 const ERROR_SERVER: i32 = 4;
 const ERROR_NO_MATCH: i32 = 7;
 
-/// State shared between the audio callback, the endpoint-monitor thread and the
-/// finaliser. Deliberately does NOT hold the cpal stream, to avoid an Arc cycle
-/// (the stream's callback holds an `Arc<Endpoint>`).
 struct Endpoint {
-    /// Java generation for this recognition session.
     session_id: i32,
     audio_buffer: Mutex<Vec<f32>>,
-    /// Total samples ever pushed (monotonic, unlike the drained buffer) —
-    /// used for the minimum-audio check before transcribing.
+
     total_pushed: AtomicUsize,
     last_voice_ms: AtomicU64,
     noise_floor_bits: AtomicU32,
@@ -68,13 +42,11 @@ struct Endpoint {
     finalized: AtomicBool,
     cancelled: AtomicBool,
     started_at: Instant,
-    /// Command channel to the streaming pump (created per session).
+
     stream_cmd_tx: Mutex<Option<crossbeam_channel::Sender<crate::engine::StreamCmd>>>,
-    /// True while the streaming pump is actively streaming (so finalize
-    /// routes to the pump instead of the whole-buffer path).
+
     streaming_active: AtomicBool,
-    /// Serializes the finalize-vs-pump-start decision so exactly one path
-    /// delivers the transcription.
+
     stream_lock: Mutex<()>,
     jvm: Arc<jni::JavaVM>,
     target: JvmGlobalRef,
@@ -87,19 +59,6 @@ struct Session {
 }
 
 static SESSION: Lazy<Mutex<Option<Session>>> = Lazy::new(|| Mutex::new(None));
-
-// JNI callbacks into VoiceRecognitionService
-//
-// Every callback goes through `jni_util::call_and_clear`: `call_method`
-// reports a Java exception as `Err` but does NOT clear it, and a pending
-// exception would break every later JNI call on the same thread — for the
-// audio callback that is the cpal thread itself, so an uncleared failure would
-// silence the rms/level stream and, right after `onBeginningOfSpeech`, the
-// final results too. A failed callback is logged and cleared; native state
-// (endpointing, finalisation) is unaffected.
-//
-// The `new_string` failure paths clear as well: allocation failures can leave
-// a pending OutOfMemoryError behind.
 
 fn call_rms(env: &mut JNIEnv, obj: &JObject, rms_db: f32, session_id: i32) {
     jni_util::call_and_clear(
@@ -151,17 +110,12 @@ fn call_partial(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
             );
         }
         Err(e) => {
-            // Partials are visual-only: report and keep streaming.
             log::warn!("Could not allocate onPartialText text: {}", e);
             jni_util::clear_exception(env, "onPartialText");
         }
     }
 }
 
-// JNI entry points
-
-/// Called from `onCreate`. Warms up the model in the background so the first
-/// recognition after a cold bind is as fast as possible.
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_initNative(
     env: JNIEnv,
@@ -182,8 +136,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     });
 }
 
-/// Called from `onStartListening`. Begins microphone capture and arms the
-/// silence-based endpoint monitor.
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_startListening(
     mut env: JNIEnv,
@@ -200,9 +152,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         Err(_) => return,
     };
 
-    // Tear down any session that is still around (e.g. the keyboard called
-    // startListening twice without cancel) so its monitor/finaliser can never
-    // deliver stale results to this new session.
     {
         let mut guard = SESSION.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(old) = guard.take() {
@@ -243,8 +192,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     });
     let stream_holder: Arc<Mutex<Option<SendStream>>> = Arc::new(Mutex::new(None));
 
-    // Open the microphone (16 kHz mono, matching the model + voice_session) before
-    // notifying the client that recognition is ready.
     let host = cpal::default_host();
     let device = match host.default_input_device() {
         Some(d) => d,
@@ -298,7 +245,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         }
     }
 
-    // Tell the keyboard we're ready to receive speech now that capture is active.
     jni_util::call_and_clear(
         &mut env,
         shared.target.as_obj(),
@@ -314,15 +260,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         });
     }
 
-    // Endpoint monitor.
     let mon_shared = shared.clone();
     let mon_stream = stream_holder.clone();
     std::thread::spawn(move || endpoint_monitor(mon_shared, mon_stream));
 
-    // Streaming pump (Nemotron-family models): feeds the captured audio into
-    // a cache-aware transcribe.cpp stream and reports partial hypotheses via
-    // onPartialText. Exits silently for models without native streaming, in
-    // which case finalize uses the whole-buffer path as before.
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<crate::engine::StreamCmd>();
     *shared
         .stream_cmd_tx
@@ -338,8 +279,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     });
 }
 
-/// Called from `onStopListening`: the keyboard asked us to finish now. Finalise
-/// with whatever we've captured so far.
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_stopListening(
     _env: JNIEnv,
@@ -355,7 +294,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     }
 }
 
-/// Called from `onCancel`: discard everything, return nothing.
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_cancelNative(
     _env: JNIEnv,
@@ -387,8 +325,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     Java_dev_notune_transcribe_VoiceRecognitionService_cancelNative(env, class);
 }
 
-// Audio + endpointing
-
 fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
     if shared.finalized.load(Ordering::SeqCst) {
         return;
@@ -401,7 +337,6 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
         .extend_from_slice(data);
     shared.total_pushed.fetch_add(data.len(), Ordering::SeqCst);
 
-    // Vectorized RMS via SIMD/NEON: keep the audio callback O(1)
     let rms = crate::audio::fast_rms(data);
     let level = (rms * 6.0).clamp(0.0, 1.0);
 
@@ -411,13 +346,8 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
     if is_speech {
         let elapsed_ms = shared.started_at.elapsed().as_millis() as u64;
         if shared.speech_started.load(Ordering::Acquire) {
-            // Once speech has been confirmed, every speech frame refreshes the
-            // trailing-silence clock (lock-free).
             shared.last_voice_ms.store(elapsed_ms, Ordering::Release);
         } else {
-            // Do not arm trailing-silence endpointing for a single microphone
-            // pop or initial noise spike. Require a continuous 100 ms speech
-            // run first; all samples remain in audio_buffer.
             let run = shared
                 .speech_run_samples
                 .fetch_add(data.len(), Ordering::SeqCst)
@@ -439,10 +369,9 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
         }
     } else {
         if !shared.speech_started.load(Ordering::SeqCst) {
-            // The candidate speech run must be continuous.
             shared.speech_run_samples.store(0, Ordering::SeqCst);
         }
-        // Slowly adapt the noise floor while no speech is present (lock-free CAS).
+
         let mut current_bits = shared.noise_floor_bits.load(Ordering::Relaxed);
         loop {
             let current_val = f32::from_bits(current_bits);
@@ -459,7 +388,6 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
         }
     }
 
-    // Throttled mic-level updates for the keyboard's waveform UI (lock-free).
     let now_ms = shared.started_at.elapsed().as_millis() as u64;
     let last = shared.last_level_sent_ms.load(Ordering::Relaxed);
     if now_ms >= last + LEVEL_UPDATE_MS {
@@ -500,15 +428,10 @@ fn endpoint_monitor(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>
     }
 }
 
-/// Feeds the recording into a cache-aware streaming run and delivers partial
-/// hypotheses via `onPartialText` and the final text via `onResults` (or an
-/// error code). Exits without delivering anything when the model has no
-/// native streaming — `finalize` then falls back to the whole-buffer path.
 fn streaming_pump(
     shared: Arc<Endpoint>,
     rx: crossbeam_channel::Receiver<crate::engine::StreamCmd>,
 ) {
-    // Wait for the engine (a session can start while it is still loading).
     let engine_arc = loop {
         if let Some(e) = engine::get_engine() {
             break e;
@@ -519,16 +442,13 @@ fn streaming_pump(
         std::thread::sleep(Duration::from_millis(100));
     };
 
-    // Serialize the start decision with finalize/cancel so exactly one path
-    // delivers the transcription (see finalize). Check the lock-free capability
-    // mirror under stream_lock to avoid blocking behind another active stream.
     {
         let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if shared.finalized.load(Ordering::SeqCst) || shared.cancelled.load(Ordering::SeqCst) {
             return;
         }
         if !engine::is_streaming_capable() {
-            return; // finalize falls back to the whole-buffer path
+            return;
         }
         shared.streaming_active.store(true, Ordering::SeqCst);
     }
@@ -543,9 +463,6 @@ fn streaming_pump(
     };
     let target = shared.target.as_obj();
 
-    // Everything drained stays here so a failed/mid-stream fallback can
-    // re-transcribe the whole recording offline (no text lost).
-    // Pre-allocate 30 seconds to prevent dynamic reallocation during streaming.
     let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
 
     let result = {
@@ -590,9 +507,6 @@ fn streaming_pump(
             clear_session(&shared);
         }
         Err(msg) => {
-            // If the session has not yet been finalized or cancelled, put
-            // drained audio back into audio_buffer under stream_lock so
-            // finalize() falls back cleanly without duplicate callbacks.
             let handoff_to_finalize = {
                 let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
                 shared.streaming_active.store(false, Ordering::SeqCst);
@@ -645,20 +559,15 @@ fn streaming_pump(
     }
 }
 
-/// Stop capture, run the model on the buffered audio and deliver results/error.
-/// Idempotent: only the first caller (monitor or explicit stop) does the work.
-/// With a streaming model active, signals the pump instead (it finalizes and
-/// delivers, so exactly one path reports results).
 fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     if shared
         .finalized
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        return; // already finalised/cancelled
+        return;
     }
 
-    // Stop the microphone (also drops the audio callback's Arc<Endpoint>).
     *stream.lock().unwrap_or_else(|p| p.into_inner()) = None;
 
     let mut env = match shared.jvm.attach_current_thread() {
@@ -680,8 +589,6 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
 
     let speech = shared.speech_started.load(Ordering::SeqCst);
     if speech {
-        // A pending exception here would make the following call_results /
-        // call_error fail too — exactly the "never lose text" path.
         jni_util::call_and_clear(
             &mut env,
             target,
@@ -691,10 +598,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
         );
     }
 
-    // ~0.2s minimum of audio to bother transcribing (total pushed, not the
-    // drained buffer, which the pump consumes as it goes).
     if shared.total_pushed.load(Ordering::SeqCst) < 3200 {
-        // Abort the streaming pump (if any) so it delivers nothing.
         if let Some(tx) = shared
             .stream_cmd_tx
             .lock()
@@ -719,8 +623,6 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     {
         let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if shared.streaming_active.load(Ordering::SeqCst) {
-            // Streaming pump owns the transcription: signal end of input; the
-            // pump finalizes, delivers the results and clears the session.
             if let Some(tx) = shared
                 .stream_cmd_tx
                 .lock()
@@ -733,7 +635,6 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
         }
     }
 
-    // Whole-buffer path (non-streaming models, or the pump never started).
     let buffer = {
         let mut guard = shared
             .audio_buffer
@@ -761,8 +662,6 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     clear_session(&shared);
 }
 
-/// Clear the global session, but only if it is still *this* session — a newer
-/// `startListening` may already have installed a fresh one.
 fn clear_session(shared: &Arc<Endpoint>) {
     let mut guard = SESSION.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(s) = guard.as_ref() {
