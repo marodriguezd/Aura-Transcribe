@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 Sprachen inkl. Chinesisch, Japanisch, Koreanisch, Arabisch, Hindi; mit Interpunktion</string>
     <string name="model_desc_parakeet_v3_q8">25 europäische Sprachen, hohe Präzision</string>
     <string name="model_desc_whisper_turbo">99 Sprachen, am genauesten in dieser Liste; kann nicht übersetzen</string>
+    <string name="model_desc_qwen3_asr">Die genaueste Option: 30 Sprachen mit automatischer Erkennung (am besten für Englisch und Spanisch). Keine Live-Teilresultate: der Text erscheint, wenn du aufhörst.</string>
+    <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~1,6 GB, keine Live-Teilresultate.</string>
     <string name="model_desc_browse">Alle transcribe.cpp-Modelle durchstöbern</string>
     <string name="pack_ultralight_title">⚡ Ultraleichtes Offline-Paket (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M für ultraschnelle, speicherschonende 100% Offline-Transkription.</string>
@@ -336,9 +338,9 @@
     <string name="pp_local_models_import">GGUF importieren</string>
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
-    <string name="pp_local_model_desc_qwen05b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Bereinigung neben Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Optional für 6 GB+ RAM · Q4_K_M (~1,0 GB) — stärkere Zeichensetzung &amp; Korrektur</string>
-    <string name="pp_local_model_desc_qwen3b">Optional für 8 GB+ RAM · Q4_K_M (~2,0 GB) — am besten für Sprachbearbeitung &amp; Mehrsprachigkeit</string>
+    <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Bereinigung und die Formell/Locker-Presets auf kleinen Geräten</string>
+    <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · Q4_K_M (~1,0 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
+    <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>
     <string name="pp_local_model_fit_too_large">Zu groß für den RAM dieses Geräts — wird übersprungen, um Abstürze zu vermeiden</string>
     <string name="pp_local_model_too_large_error">Das ausgewählte GGUF-Modell ist zu groß für den RAM dieses Geräts</string>

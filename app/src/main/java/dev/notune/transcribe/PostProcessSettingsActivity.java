@@ -92,17 +92,17 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private static final LocalModelLink[] RECOMMENDED_LOCAL_MODELS = new LocalModelLink[] {
             new LocalModelLink(
-                    "Qwen 2.5 0.5B Instruct (GGUF)",
-                    R.string.pp_local_model_desc_qwen05b,
-                    "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF"),
+                    "Qwen3 0.6B (GGUF)",
+                    R.string.pp_local_model_desc_qwen3_06b,
+                    "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF"),
             new LocalModelLink(
-                    "Qwen 2.5 1.5B Instruct (GGUF)",
-                    R.string.pp_local_model_desc_qwen15b,
-                    "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF"),
+                    "Qwen3 1.7B (GGUF)",
+                    R.string.pp_local_model_desc_qwen3_17b,
+                    "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF"),
             new LocalModelLink(
-                    "Qwen 2.5 3B Instruct (GGUF)",
-                    R.string.pp_local_model_desc_qwen3b,
-                    "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF"),
+                    "Qwen3 4B (GGUF)",
+                    R.string.pp_local_model_desc_qwen3_4b,
+                    "https://huggingface.co/Qwen/Qwen3-4B-GGUF"),
     };
 
     private final ActivityResultLauncher<String[]> pickLocalModelLauncher =

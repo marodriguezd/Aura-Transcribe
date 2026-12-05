@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 idiomas incl. chinês, japonês, coreano, árabe, híndi; com pontuação</string>
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeus, alta precisão</string>
     <string name="model_desc_whisper_turbo">99 idiomas, o mais preciso desta lista; não traduz</string>
+    <string name="model_desc_qwen3_asr">A opção mais precisa: 30 idiomas com deteção automática (melhor em inglês e espanhol). Sem parciais ao vivo: o texto aparece quando paras.</string>
+    <string name="model_desc_cohere_transcribe">A maior precisão local em 14 idiomas (espanhol incluído). O idioma tem de ser escolhido nas definições, ~1,6 GB e sem parciais ao vivo.</string>
     <string name="model_desc_browse">Ver todos os modelos transcribe.cpp</string>
     <string name="pack_ultralight_title">⚡ Pacote Ultraleve Offline (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para transcrição 100% offline, ultrarrápida e de baixo consumo.</string>
@@ -336,9 +338,9 @@
     <string name="pp_local_models_import">Importar GGUF</string>
     <string name="pp_local_models_recommended">Recomendados</string>
     <string name="pp_local_models_recommended_title">Modelos LLM locais recomendados</string>
-    <string name="pp_local_model_desc_qwen05b">Padrão para 4 GB+ RAM · Q4_K_M (~400 MB) — limpeza rápida junto ao Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Opcional para 6 GB+ RAM · Q4_K_M (~1,0 GB) — pontuação e limpeza mais fortes</string>
-    <string name="pp_local_model_desc_qwen3b">Opcional para 8 GB+ RAM · Q4_K_M (~2,0 GB) — melhor para edição por voz e multilíngue</string>
+    <string name="pp_local_model_desc_qwen3_06b">Padrão para 4 GB+ RAM · Q4_K_M (~400 MB) — limpeza rápida e os presets Formal/Informal em telefones pequenos</string>
+    <string name="pp_local_model_desc_qwen3_17b">Opcional para 6 GB+ RAM · Q4_K_M (~1,0 GB) — melhor pontuação, listas e autocorreções</string>
+    <string name="pp_local_model_desc_qwen3_4b">Opcional para 8 GB+ RAM · Q4_K_M (~2,5 GB) — melhor para edição por voz e ditado noutros idiomas</string>
     <string name="pp_local_model_fit_tight">RAM apertada — pode ficar mais lento ou descarregar antes</string>
     <string name="pp_local_model_fit_too_large">Grande demais para a RAM deste dispositivo — ignorado para evitar falhas</string>
     <string name="pp_local_model_too_large_error">O modelo GGUF selecionado é grande demais para a RAM deste dispositivo</string>

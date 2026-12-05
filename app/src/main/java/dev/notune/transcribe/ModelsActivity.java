@@ -111,6 +111,15 @@ public class ModelsActivity extends AppCompatActivity {
                     "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/main/parakeet-tdt-0.6b-v3-Q8_0.gguf"),
             new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB",
                     "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q8_0.gguf"),
+            // Accuracy pair: both are batch-only in transcribe.cpp (the GGUF
+            // reports streaming: false), so dictation falls back to the
+            // whole-buffer path and shows no live partials. The engine already
+            // decides that from the model's capabilities, so they need no
+            // special case here -- the descriptions say it instead.
+            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB",
+                    "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf"),
+            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB",
+                    "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/main/cohere-transcribe-03-2026-Q4_K_M.gguf"),
             new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, "",
                     "https://huggingface.co/handy-computer"),
     };

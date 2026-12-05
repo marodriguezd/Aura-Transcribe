@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 langues dont chinois, japonais, coréen, arabe, hindi ; avec ponctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 langues européennes, haute précision</string>
     <string name="model_desc_whisper_turbo">99 langues, le plus précis de cette liste ; ne traduit pas</string>
+    <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand tu t\'arrêtes.</string>
+    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les réglages, ~1,6 Go, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
     <string name="pack_ultralight_title">⚡ Pack Ultraléger Hors Ligne (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M pour une transcription 100% hors ligne ultra-rapide et économe.</string>
@@ -336,9 +338,9 @@
     <string name="pp_local_models_import">Importer GGUF</string>
     <string name="pp_local_models_recommended">Recommandés</string>
     <string name="pp_local_models_recommended_title">Modèles LLM locaux recommandés</string>
-    <string name="pp_local_model_desc_qwen05b">Par défaut pour 4 Go+ RAM · Q4_K_M (~400 Mo) — nettoyage rapide avec Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Optionnel pour 6 Go+ RAM · Q4_K_M (~1,0 Go) — meilleure ponctuation et nettoyage</string>
-    <string name="pp_local_model_desc_qwen3b">Optionnel pour 8 Go+ RAM · Q4_K_M (~2,0 Go) — idéal pour l\'édition vocale et le multilingue</string>
+    <string name="pp_local_model_desc_qwen3_06b">Par défaut pour 4 Go+ RAM · Q4_K_M (~400 Mo) — nettoyage rapide et les presets Formel/Décontracté sur les petits téléphones</string>
+    <string name="pp_local_model_desc_qwen3_17b">Optionnel pour 6 Go+ RAM · Q4_K_M (~1,0 Go) — meilleure ponctuation, listes et autocorrections</string>
+    <string name="pp_local_model_desc_qwen3_4b">Optionnel pour 8 Go+ RAM · Q4_K_M (~2,5 Go) — idéal pour l\'édition vocale et la dictée en d\'autres langues</string>
     <string name="pp_local_model_fit_tight">RAM limitée — peut être plus lent ou déchargé plus tôt</string>
     <string name="pp_local_model_fit_too_large">Trop volumineux pour la RAM de cet appareil — ignoré pour éviter un plantage</string>
     <string name="pp_local_model_too_large_error">Le modèle GGUF sélectionné est trop volumineux pour la RAM de cet appareil</string>
