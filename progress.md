@@ -33,9 +33,9 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | 0 % (−0 líneas; aún no se toca producción) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **146 casos verdes** en 16 archivos |
+| Bucket K (verde obligatorio) | **162 casos verdes** en 20 archivos |
 | Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
-| Tests viejos restantes | **31 de 47** |
+| Tests viejos restantes | **27 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `javac` + shim JUnit: 38/38, 54/54 y 19/19 verdes (2026-12-05) |
 | Device smoke | no hecho |
@@ -59,7 +59,7 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (146/559 casos, 16/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (162/559 casos, 20/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
 - [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
@@ -256,7 +256,7 @@ y ese destino esté escrito y verde.
 | 5 | `SessionIdVisibilityTest.java` | 394 | por asignar (T0) | pendiente |
 | 6 | `AudioRoutingPolicyTest.java` | 201 | **K** | sustituido 2026-12-05 (201 líneas) |
 | 7 | `PostProcessConfigurationGuardTest.java` | 283 | por asignar (T0) | pendiente |
-| 8 | `BoundedSourceCopyTest.java` | 279 | por asignar (T0) | pendiente |
+| 8 | `BoundedSourceCopyTest.java` | 173 | **K** | sustituido 2026-12-05 (173 líneas) |
 | 9 | `FileAudioChunksTest.java` | 152 | **K** | sustituido 2026-12-05 (152 líneas) |
 | 10 | `SourceLanguageResolverTest.java` | 117 | **K** | sustituido 2026-12-05 (117 líneas) |
 | 11 | `AudioRecordBridgeTest.java` | 243 | por asignar (T0) | pendiente |
@@ -265,7 +265,7 @@ y ese destino esté escrito y verde.
 | 14 | `FloatingOverlayTest.java` | 224 | por asignar (T0) | pendiente |
 | 15 | `CorrectionLearnerTest.java` | 219 | por asignar (T0) | pendiente |
 | 16 | `PromptProfilesTest.java` | 184 | **K** | sustituido 2026-12-05 (184 líneas) |
-| 17 | `SubtitleAudioLoopTest.java` | 192 | por asignar (T0) | pendiente |
+| 17 | `SubtitleAudioLoopTest.java` | 62 | **K** | sustituido 2026-12-05 (62 líneas; sin guards de código fuente, D14) |
 | 18 | `ModelImportHelperTest.java` | 190 | por asignar (T0) | pendiente |
 | 19 | `CallRegistryTest.java` | 122 | **K** | sustituido 2026-12-05 (122 líneas, fake `Call`) |
 | 20 | `AppProfileRulesTest.java` | 161 | **K** | sustituido 2026-12-05 (161 líneas) |
@@ -292,8 +292,8 @@ y ese destino esté escrito y verde.
 | 41 | `AuraTranscribeBrandingTest.java` | 79 | por asignar (T0) | pendiente |
 | 42 | `SubtitlePrefsTest.java` | 75 | por asignar (T0) | pendiente |
 | 43 | `DictationSessionLimitTest.java` | 42 | **K** | sustituido 2026-12-05 (42 líneas) |
-| 44 | `SubtitleTranslationTargetsTest.java` | 64 | por asignar (T0) | pendiente |
-| 45 | `FileSha256Test.java` | 61 | por asignar (T0) | pendiente |
+| 44 | `SubtitleTranslationTargetsTest.java` | 58 | **K** | sustituido 2026-12-05 (58 líneas) |
+| 45 | `FileSha256Test.java` | 41 | **K** | sustituido 2026-12-05 (41 líneas) |
 | 46 | `ThemePrefsTest.java` | 50 | por asignar (T0) | pendiente |
 | 47 | `AsrEngineBridgeTest.java` | 45 | por asignar (T0) | pendiente |
 | | **47 archivos** | **11176** | | |
@@ -330,6 +330,7 @@ Viejos restantes:__/47
 | D14 | Se elimina el test de "wiring" que lee el código fuente con expresiones regulares | No prueba comportamiento y ata la flota a nombres de variables (`mIsRecording`), que la fase 5 va a cambiar; la tabla de decisión que lo motivaba sí está cubierta |
 | D15 | La selección de texto del servicio de accesibilidad pasa al bucket T como `TextFieldSelection` | Hoy vive en un `static` de un servicio Android; la flota no puede instanciar Android y el refactor debe extraerlo a una costura pura, así que el test se escribe contra la costura final |
 | D16 | Los tests nuevos agrupan casos de una misma tabla de verdad en un solo método | Un método por fila multiplica el ruido sin añadir diagnóstico (el `assertEquals` ya muestra esperado/real). El contrato exige cubrir el caso, no un método por caso |
+| D17 | D14 se extiende a la reflexión estructural: caen los guards que leen `LiveSubtitleService.java` y el que comprueba `volatile` por reflexión | `plan.md` §13 prohíbe reflexión y nombres de miembros privados; la volatilidad es del compilador, no un comportamiento observable en JVM |
 
 ---
 
@@ -345,6 +346,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `d733a56` | Flota final, tanda C7 (resolución de idioma, estabilizador, chunks, routing) | `javac` + shim JUnit: **54/54 verdes**; 1103 → 500 líneas |
 | 2026-12-05 | `5dd6381` | Flota final, tanda C5/C8 (memoria, sesión nativa, contexto de dictado) | `javac` + shim JUnit: **19/19 verdes** |
 | 2026-12-05 | en curso | Flota final, tanda C5 (prompt profiles + reglas por app) | `javac` + shim JUnit: **21/21 verdes**; 387 → 345 líneas |
+| 2026-12-05 | en curso | Flota final C8/C7 (sha256, targets, copy, audio loop) | `javac` + shim: **7/7** y **9/9** verdes; 596 → 334 líneas |
 | 2026-12-05 | en curso | Flota final C8 (harness + registry) | `javac` + shim: **10/10** y **4/4** verdes; 411 → 306 líneas |
 | 2026-12-05 | en curso | Bucket T abierto (`TextFieldSelectionTest`) | `run.sh`: `TARGET SKIPPED 0/1`; el test falla al compilar contra el tipo inexistente, que es el rojo buscado |
 
