@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T — flota final en construcción** (5.ª tanda: dos seams promocionados) |
+| Fase actual | **T — flota final en construcción** (5.ª tanda + helper `NativeLibraries`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 641** líneas (Java 18 141 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 601** líneas (Java 18 101 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,6 %** (−6 667 líneas; Java −5 641, Rust −1 026) |
+| Avance de reducción | **20,8 %** (−6 707 líneas; Java −5 681, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **241 casos verdes** en 32 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection` y `OverlayWindowGeometry` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit real 4.13.2: **87/87** verdes (lote puro ampliado, incluye ambos seams) (2026-12-05) |
+| Última verificación | `debug_telegram` run `47546281601` **verde** (JVM tests, lint, native, APK); `javac` + JUnit 4.13.2: **87/87** (lote puro) (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -79,7 +79,7 @@
 
 ### Fase 2 — Helpers transversales (S1, S3, S4, S6, S9–S13)
 
-- [ ] `NativeLibraries.ensureLoaded()` (16 `System.loadLibrary` unificados)
+- [x] `NativeLibraries.ensureAsrLoaded()` (16 `System.loadLibrary` de las 8 superficies ASR unificados; `LocalLlmBridge` conserva su carga perezosa inyectable)
 - [ ] `Notifications` + `UiNotify` (42 toasts, 3 builders de FGS)
 - [ ] `ThemePrefs.themedInflater()`
 - [x] `bindOverlayViews()` (mata el bloque de 23 líneas duplicado)
@@ -134,9 +134,9 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2749 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2741 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 816 | R |
-| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | | — |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1021 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | | — |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | | — |
@@ -147,15 +147,15 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | | — |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | | — |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 | | — |
-| C6 | `ModelsActivity.java` | 761 | 353 | −408 | | — |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | | — |
-| C6 | `RecognizeActivity.java` | 369 | 171 | −198 | | — |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | 1013 | R |
+| C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 600 | R |
+| C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | | — |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | | — |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1070 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | | — |
-| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | | — |
+| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 235 | R |
 | C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
 | C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | | — |
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | | — |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas) y `OverlayWindowGeometry` (36 líneas) nacen en la fase T como los seams puros exigidos por `plan.md` §13. Suman +39 líneas netas ahora; los cuerpos antiguos desaparecerán de los servicios cuando `AccessibilityInsertionTest` y `FloatingOverlayTest` se sustituyan, y la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36) y `NativeLibraries` (24) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Sus cuerpos antiguos ya desaparecieron de los servicios (los dos primeros) o de las 8 superficies ASR (el tercero), que delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -336,6 +336,7 @@ Viejos restantes:__/47
 | D16 | Los tests nuevos agrupan casos de una misma tabla de verdad en un solo método | Un método por fila multiplica el ruido sin añadir diagnóstico (el `assertEquals` ya muestra esperado/real). El contrato exige cubrir el caso, no un método por caso |
 | D17 | D14 se extiende a la reflexión estructural: caen los guards que leen `LiveSubtitleService.java` y el que comprueba `volatile` por reflexión | `plan.md` §13 prohíbe reflexión y nombres de miembros privados; la volatilidad es del compilador, no un comportamiento observable en JVM |
 | D18 | `TextFieldSelection.extract` fija dos reglas que el test congelado exige: `fullText == null` ⇒ `DictationContext.EMPTY`, y los límites fuera de rango se recortan a `[0, len]` en vez de caer al texto completo | El test es el contrato; la producción nunca pasa `null` (convierte antes a `""`) y las selecciones reales de `AccessibilityNodeInfo` están en rango o son `-1`, así que el recorte solo mejora un caso degenerado sin cambiar el camino normal |
+| D19 | `NativeLibraries` no recibe test JVM: su contrato es el orden `c++_shared → android_transcribe_app → markNativeLoaded()` y el `try/catch (Throwable)` | `plan.md` §13 prohíbe mockear JNI y el comportamiento solo se observa cargando las `.so` reales; lo cubre el build nativo de `debug_telegram` (que enlaza y ejecuta el APK) más la compilación de CI. Un test con loader inyectable sería metaprogramación para ocultar la ausencia de prueba real |
 
 ---
 
@@ -364,6 +365,8 @@ Viejos restantes:__/47
 | 2026-12-05 | `8c6dc4e` | Limpieza de miembros privados muertos (`isCjk`, 3 `TAG` sin uso) | Producción Java −6 líneas; sin cambio de comportamiento |
 | 2026-12-05 | en curso | Seam `TextFieldSelection` + promoción de `TextFieldSelectionTest` (T4) | `javac` + JUnit 4.13.2 real: **6/6** del seam y **75/75** del lote puro; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 | 2026-12-05 | en curso | Seam `OverlayWindowGeometry` + promoción de `OverlayWindowGeometryTest` (T4) | `javac` + JUnit 4.13.2 real: **12/12** del seam y **87/87** del lote puro; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
+| 2026-12-05 | `be4f3aa`+`f118d07` | **CI real** `debug_telegram` run `47546281601` (PR #26) | **success**: `testDebugUnitTest`, lint, build nativo arm64, APK debug; valida ambos seams en hardware de CI |
+| 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -401,12 +404,12 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `MarkerStore`…) se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
 2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
    congelado en `tests/pending/` antes de tocar producción. Ya existen
-   `TextFieldSelection` (extract/insert/caret) y `OverlayWindowGeometry`; los que
+   `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry` y
+   `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI); los que
    `plan.md` §13 aún nombra son `OverlaySnoozeController`, `OverlayDelivery`,
-   `OverlayTheming`, `OverlayGestures`, `OverlayNotifications`, `MarkerStore` y
-   `NativeLibraries`. El siguiente candidato verificado es `MarkerStore` (tabla de
-   markers) seguido de `OverlaySnoozeController` (ventana de 10 min sobre el
-   marker `floating_snoozed`).
+   `OverlayTheming`, `OverlayGestures`, `OverlayNotifications` y `MarkerStore`. El
+   siguiente candidato verificado es `MarkerStore` (tabla de markers) seguido de
+   `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
 3. Producción: el siguiente recorte verificable sigue siendo compactar las clases
    puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
    `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por

@@ -71,15 +71,7 @@ public class FloatingOverlayService extends Service {
     private static final String SNOOZE_MARKER = "floating_snoozed";
 
     static {
-        try {
-            System.loadLibrary("c++_shared");
-            System.loadLibrary("android_transcribe_app");
-            AsrEngineBridge.markNativeLoaded();
-        } catch (Throwable t) {
-            try {
-                Log.e(TAG, "Failed to load native libraries", t);
-            } catch (Throwable ignored) {}
-        }
+        NativeLibraries.ensureAsrLoaded(TAG, false);
     }
 
     private WindowManager mWindowManager;

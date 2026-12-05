@@ -56,15 +56,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private static final long CHUNK_RESULT_TIMEOUT_MS = 10 * 60 * 1000L;
 
     static {
-        try {
-            System.loadLibrary("c++_shared");
-            System.loadLibrary("android_transcribe_app");
-            AsrEngineBridge.markNativeLoaded();
-        } catch (Throwable t) {
-            try {
-                Log.e(TAG, "Failed to load native libraries", t);
-            } catch (Throwable ignored) {}
-        }
+        NativeLibraries.ensureAsrLoaded(TAG, false);
     }
 
     private TextView statusText;
