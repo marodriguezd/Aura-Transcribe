@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 480 líneas (−21,1 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 440 líneas (−21,3 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,15 +29,15 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 480** líneas (Java 17 980 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 440** líneas (Java 17 940 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **21,1 %** (−6 828 líneas; Java −5 802, Rust −1 026) |
+| Avance de reducción | **21,3 %** (−6 868 líneas; Java −5 842, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `debug_telegram` run `47559170741` **verde** (JVM tests, lint, native, APK) sobre `daaa84e`; `javac` + JUnit 4.13.2: **9/9** `CorrectionLearner` y **15/15** `PromptProfiles` (2026-12-05) |
+| Última verificación | `debug_telegram` run `47561131016` **verde** (JVM tests, lint, native, APK) sobre `171480e`; `javac` + JUnit 4.13.2: **15/15** `PromptProfiles` y **6/6** `AppProfileRules` (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -146,7 +146,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | | — |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
-| C5 | `AppProfileRules.java` | 202 | 95 | −107 | | — |
+| C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
 | C6 | `MainActivity.java` | 1187 | 550 | −637 | 988 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
@@ -340,6 +340,7 @@ Viejos restantes:__/47
 | D20 | `MarkerStore` posee los **13** markers de `SettingsManager`; `pp_api_key` sigue en `SecureCredentialStore` | Los nombres son contrato con Rust y se copiaron literalmente, congelados por test. `pp_api_key` pertenece al store de credenciales: incluirlo crearía una dependencia inversa `SecureCredentialStore → MarkerStore` sin ganancia |
 | D21 | El helper de canales `Notifications` se midió en **+8 líneas** y se descartó; `themedInflater` se aplaza (el IME añade `DynamicColors`, el overlay no, y sale ~+2) | El programa reduce líneas: un helper de 3 usos que engorda el total no entra. `postToUi` sí fue rentable (−23) porque colapsa 6 bloques de 8 líneas. Los siguientes recortes reales están en compactar clases puras o en la fase 5, no en envoltorios de 1:1 |
 | D22 | `CorrectionLearner` baja 420 → 324 (−96) y se marca `SUELO`; el déficit de 81 líneas frente al objetivo 243 se redistribuye | El resto es algoritmo puro y contrato de la flota K (9 casos): `extractSingleWordCorrection`, validación, folding/Levenshtein y `ObservationWindow` con sus tiempos. Comprimirlo más exigiría fusionar ramas o borrar el `toString` probado, y la §6 fase 6 manda revertir lo ilegible |
+| D23 | `AppProfileRules` baja 146 → 106 (−40) y se marca `SUELO`; el déficit de 11 líneas frente al objetivo 95 se redistribuye | Quedan guardas de validación, IO atómica y el contrato de la flota K (6 casos). Comprimir más obligaría a borrar `isValidProfileId` (API pública aunque sin usos externos) o a eliminar la separación entre métodos, y la §6 fase 6 manda revertir lo ilegible |
 
 ---
 
@@ -417,10 +418,11 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. `CorrectionLearner` (324, `SUELO` por D22) y `PromptProfiles` (95, ≤ 96) ya están compactados; siguen `AppProfileRules` y `DeviceMemoryPolicy`; las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95, ≤ 96) y `AppProfileRules` (106, `SUELO` por D23) ya están compactados; sigue `DeviceMemoryPolicy`; las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
 5. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `CorrectionLearner` | 420 → 324 líneas (−96); `javac` + JUnit 4.13.2 real: **9/9** de `CorrectionLearnerTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `PromptProfiles` | 119 → 95 líneas (−24); `javac` + JUnit 4.13.2 real: **15/15** de `PromptProfilesTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 2/3 S16: compactación de `AppProfileRules` | 146 → 106 líneas (−40); `javac` + JUnit 4.13.2 real: **6/6** de `AppProfileRulesTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
