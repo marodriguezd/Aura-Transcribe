@@ -110,6 +110,31 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     /**
+     * Tells the overlay whether this service is connected, so the pill can warn
+     * the user instead of pretending it can type into the field.
+     *
+     * <p>{@link #isEnabled()} answers the question, but it only changes when
+     * the service connects or is revoked, and neither of those is a focus
+     * event: without this listener an overlay that is already on screen would
+     * keep showing the old state until the user happens to move to another
+     * field.
+     */
+    public interface AvailabilityListener {
+        void onAvailabilityChanged(boolean available);
+    }
+
+    private static volatile AvailabilityListener sAvailabilityListener = null;
+
+    public static void setAvailabilityListener(AvailabilityListener listener) {
+        sAvailabilityListener = listener;
+    }
+
+    private static void notifyAvailabilityListener() {
+        AvailabilityListener l = sAvailabilityListener;
+        if (l != null) l.onAvailabilityChanged(isEnabled());
+    }
+
+    /**
      * Tells the overlay that the caret moved inside the field it is serving,
      * so the pill can follow it instead of staying where the caret was when
      * the field took focus.
@@ -146,6 +171,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         super.onServiceConnected();
         sInstance = this;
         refreshInputMethodPackages();
+        notifyAvailabilityListener();
         Log.i(TAG, "FloatingDictationAccessibilityService connected");
         // An overlay that is already up was waiting for this service to know
         // the focus state: report the field that is focused right now, so it
@@ -281,6 +307,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     focusedNode.isEditable(),
                     focusedNode.isEnabled(),
                     focusedNode.isPassword(),
+                    focusedNode.getInputType(),
                     widthPx,
                     heightPx)) {
                 return null;
@@ -502,6 +529,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
         cancelEditObservation();
         clearLastFocusedNode();
+        notifyAvailabilityListener();
         Log.i(TAG, "FloatingDictationAccessibilityService unbound");
         return super.onUnbind(intent);
     }
@@ -514,6 +542,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         cancelEditObservation();
         mLearningExecutor.shutdown();
         clearLastFocusedNode();
+        notifyAvailabilityListener();
         super.onDestroy();
         Log.i(TAG, "FloatingDictationAccessibilityService destroyed");
     }
@@ -585,7 +614,8 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     release(source);
                     return;
                 }
-                if (source.isEditable() && source.isEnabled() && !source.isPassword()) {
+                if (source.isEditable() && source.isEnabled() && !source.isPassword()
+                        && !InputFieldHeuristic.isDigitalField(source.getInputType())) {
                     cancelInputFocusVerification();
                     setLastFocusedNode(source);
                 } else {

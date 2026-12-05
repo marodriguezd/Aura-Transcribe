@@ -271,6 +271,10 @@
 
     <!-- Floating overlay &amp; accessibility auto-paste (feature/floating-bubble-dictation) -->
     <string name="floating_bubble_description">悬浮语音听写气泡</string>
+    <string name="floating_bubble_processing">正在转写：轻触气泡查看</string>
+    <string name="floating_bubble_paste">从剪贴板粘贴转写文本</string>
+    <string name="floating_bubble_no_accessibility">无障碍权限已关闭：结果会复制到剪贴板</string>
+    <string name="floating_hint_no_accessibility">无障碍已关闭：结果会复制到剪贴板</string>
     <string name="floating_status_idle">点击气泡说话</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
