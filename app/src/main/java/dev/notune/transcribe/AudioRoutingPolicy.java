@@ -13,66 +13,48 @@ public final class AudioRoutingPolicy {
     public static final int TYPE_BLE_SPEAKER = 27;
 
     public static final class Candidate {
-        public final int type;
-        public final boolean source;
-        public final int id;
-
-        public Candidate(int type, boolean source, int id) {
-            this.type = type;
-            this.source = source;
-            this.id = id;
-        }
+        public final int type; public final boolean source; public final int id;
+        public Candidate(int type, boolean source, int id) { this.type = type; this.source = source; this.id = id; }
     }
 
-    private AudioRoutingPolicy() {
-    }
+    private AudioRoutingPolicy() {}
 
     public static boolean isBluetoothInputType(int type) {
-        return type == TYPE_BLUETOOTH_SCO
-                || type == TYPE_BLE_HEADSET
-                || type == TYPE_HEARING_AID;
+        return type == TYPE_BLUETOOTH_SCO || type == TYPE_BLE_HEADSET || type == TYPE_HEARING_AID;
     }
 
     public static boolean isWiredOrUsbInputType(int type) {
-        return type == TYPE_WIRED_HEADSET
-                || type == TYPE_USB_HEADSET
-                || type == TYPE_USB_DEVICE;
+        return type == TYPE_WIRED_HEADSET || type == TYPE_USB_HEADSET || type == TYPE_USB_DEVICE;
+    }
+
+    private static Candidate select(List<Candidate> devices, boolean bluetoothAllowed,
+                                    boolean wiredUsbAllowed, boolean requireSource) {
+        if (devices == null || devices.isEmpty()) return null;
+        if (bluetoothAllowed) {
+            for (Candidate c : devices) {
+                if (c != null && (!requireSource || c.source) && isBluetoothInputType(c.type)) return c;
+            }
+        }
+        if (wiredUsbAllowed) {
+            for (Candidate c : devices) {
+                if (c != null && (!requireSource || c.source) && isWiredOrUsbInputType(c.type)) return c;
+            }
+        }
+        return null;
     }
 
     public static Candidate selectInputCandidate(
             List<Candidate> devices, boolean bluetoothAllowed, boolean wiredUsbAllowed) {
-        if (devices == null || devices.isEmpty()) return null;
-        if (bluetoothAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && c.source && isBluetoothInputType(c.type)) return c;
-            }
-        }
-        if (wiredUsbAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && c.source && isWiredOrUsbInputType(c.type)) return c;
-            }
-        }
-        return null;
-    }
-
-    public static boolean hasBluetoothInput(List<Candidate> devices) {
-        return selectInputCandidate(devices, true, false) != null;
+        return select(devices, bluetoothAllowed, wiredUsbAllowed, true);
     }
 
     public static Candidate selectCommunicationCandidate(
             List<Candidate> devices, boolean bluetoothAllowed, boolean wiredUsbAllowed) {
-        if (devices == null || devices.isEmpty()) return null;
-        if (bluetoothAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && isBluetoothInputType(c.type)) return c;
-            }
-        }
-        if (wiredUsbAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && isWiredOrUsbInputType(c.type)) return c;
-            }
-        }
-        return null;
+        return select(devices, bluetoothAllowed, wiredUsbAllowed, false);
+    }
+
+    public static boolean hasBluetoothInput(List<Candidate> devices) {
+        return selectInputCandidate(devices, true, false) != null;
     }
 
     public static boolean hasBluetoothCommunicationDevice(List<Candidate> devices) {
