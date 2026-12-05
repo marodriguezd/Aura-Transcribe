@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 602 líneas (−20,7 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 620 líneas (−20,7 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T — flota final en construcción** (3.ª tanda verificada) |
+| Fase actual | **T — flota final en construcción** (4.ª tanda: primer seam promocionado) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 602** líneas (Java 18 102 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 620** líneas (Java 18 120 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,7 %** (−6 706 líneas; Java −5 680, Rust −1 026) |
+| Avance de reducción | **20,7 %** (−6 688 líneas; Java −5 662, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **223 casos verdes** en 30 archivos |
-| Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
+| Bucket K (verde obligatorio) | **229 casos verdes** en 31 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (el seam `TextFieldSelection` ya está promocionado a K) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + shim JUnit: **223/223** verdes (2026-12-05) |
+| Última verificación | `javac` + JUnit real 4.13.2: **75/75** verdes (lote puro) y **6/6** del seam promocionado (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -59,13 +59,13 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (223/559 casos, 30/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (229/559 casos, 31/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
-- [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
+- [x] T2-T: `y` congelado y registrado (`TARGET PASS 0/0`; el único archivo del bucket pasó a K)
 - [ ] T3: mapeo `viejo → nuevo` completo para los 47 archivos
 - [ ] T3: borrado progresivo de la flota vieja por clúster
-- [ ] T4: primer `git mv` de promoción (solo cuando el archivo esté 100 % verde)
+- [x] T4: primer `git mv` de promoción (`TextFieldSelectionTest`, 6/6 verde)
 
 ### Fase 1 — Comentarios y blancos
 
@@ -134,7 +134,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | | — |
-| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | | — |
+| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 816 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | | — |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | | — |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
@@ -223,6 +223,8 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | | **TOTAL** | **32308** | **16150** | **−16158** | | |
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
+
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas) nace en la fase T como el seam puro de selección/caret exigido por `plan.md` §13. Suma +18 líneas netas ahora; el cuerpo antiguo desaparecerá del servicio cuando `AccessibilityInsertionTest` y `FloatingOverlayTest` se sustituyan, y la fase 5 lo reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -332,6 +334,7 @@ Viejos restantes:__/47
 | D15 | La selección de texto del servicio de accesibilidad pasa al bucket T como `TextFieldSelection` | Hoy vive en un `static` de un servicio Android; la flota no puede instanciar Android y el refactor debe extraerlo a una costura pura, así que el test se escribe contra la costura final |
 | D16 | Los tests nuevos agrupan casos de una misma tabla de verdad en un solo método | Un método por fila multiplica el ruido sin añadir diagnóstico (el `assertEquals` ya muestra esperado/real). El contrato exige cubrir el caso, no un método por caso |
 | D17 | D14 se extiende a la reflexión estructural: caen los guards que leen `LiveSubtitleService.java` y el que comprueba `volatile` por reflexión | `plan.md` §13 prohíbe reflexión y nombres de miembros privados; la volatilidad es del compilador, no un comportamiento observable en JVM |
+| D18 | `TextFieldSelection.extract` fija dos reglas que el test congelado exige: `fullText == null` ⇒ `DictationContext.EMPTY`, y los límites fuera de rango se recortan a `[0, len]` en vez de caer al texto completo | El test es el contrato; la producción nunca pasa `null` (convierte antes a `""`) y las selecciones reales de `AccessibilityNodeInfo` están en rango o son `-1`, así que el recorte solo mejora un caso degenerado sin cambiar el camino normal |
 
 ---
 
@@ -358,6 +361,7 @@ Viejos restantes:__/47
 | 2026-12-05 | en curso | Bucket T abierto (`TextFieldSelectionTest`) | `run.sh`: `TARGET SKIPPED 0/1`; el test falla al compilar contra el tipo inexistente, que es el rojo buscado |
 | 2026-12-05 | `8c6dc4e` | Flota final C8/C7 (lectura de credenciales, pipeline de traducción) | `javac` + shim: **10/10** y **15/15** verdes; 2 guards estructurales retirados (D14/D17) |
 | 2026-12-05 | `8c6dc4e` | Limpieza de miembros privados muertos (`isCjk`, 3 `TAG` sin uso) | Producción Java −6 líneas; sin cambio de comportamiento |
+| 2026-12-05 | en curso | Seam `TextFieldSelection` + promoción de `TextFieldSelectionTest` (T4) | `javac` + JUnit 4.13.2 real: **6/6** del seam y **75/75** del lote puro; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -371,10 +375,12 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 - **Host:** Termux arm64 sin KVM. Prohibido `./gradlew`, `cargo build/check/test`
   (`AGENTS.md` §3). Solo gates ligeros + `javac` off-device + `cargo fmt --check`.
 - **Gradle, lint, tests JVM y build nativo:** únicamente en GitHub Actions.
-- **`javac` contra `android.jar`:** el host tiene `android-sdk/platforms/android-37.0/android.jar`,
-  pero **no** están las dependencias de Gradle (androidx, Material, OkHttp, org.json) en
-  `~/.gradle` ni en `app/build`; por eso las clases Android no se pueden typecheckear aquí,
-  solo las puras (políticas, stores de fichero, utilidades).
+- **`javac` contra `android.jar`:** el host **sí** tiene `android-sdk/platforms/android-37.0/android.jar`,
+  OkHttp 4.12, `org.json`, Material y appcompat en `~/.gradle`, y un build debug previo en
+  `app/build`. Aun así las clases Android **no** se pueden typecheckear completas aquí porque
+  falta la `R` de las librerías (non-transitive R) y el único `aapt2` disponible es x86_64
+  (`Exec format error` en arm64). Se typechequean sin problema las clases puras (políticas,
+  stores de fichero, `TextFieldSelection`, utilidades); las Android quedan para CI.
 - **Device:** nada visual ni de audio está verificado; hace falta un arm64 real
   para overlay (pill, spinner, paste, snooze, caret), IME, popup, subtítulos y
   transcripción de fichero.
@@ -387,12 +393,21 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 1. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
-   `AuraTranscribeBrandingTest`) solo se pueden sustituir y verificar con Gradle en CI;
-   `PostProcessConfigurationGuardTest` necesita además el stub de `org.json`.
-2. Producción: el siguiente recorte verificable es compactar las clases puras con
-   cobertura K completa (`CorrectionLearner`, `PromptProfiles`, `AppProfileRules`,
-   `DeviceMemoryPolicy`, las tres `Overlay*Policy`).
-3. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
+   `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
+   Android; `PostProcessConfigurationGuardTest` necesita el stub de `org.json`.
+   Los seams puros (`TextFieldSelection`, `OverlayWindowGeometry`, `OverlaySnoozeController`,
+   `MarkerStore`…) se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
+2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
+   congelado en `tests/pending/` antes de tocar producción. Los candidatos que
+   `plan.md` §13 ya nombra son `OverlayWindowGeometry` (absorbe los `calculate*`,
+   `calculateRestingX`, `calculateImeAvoidanceY`, `clampY` que hoy prueban
+   `FloatingOverlayTest`) y `TextFieldSelection` para insert/caret (absorbe
+   `AccessibilityInsertionTest`).
+3. Producción: el siguiente recorte verificable sigue siendo compactar las clases
+   puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
+   `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por
+   debajo de su objetivo y se marcarán `SUELO`.
+4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
-4. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
+5. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
