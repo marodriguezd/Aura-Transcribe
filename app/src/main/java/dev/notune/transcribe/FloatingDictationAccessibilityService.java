@@ -19,7 +19,6 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Toast;
 import androidx.annotation.StringRes;
 
 import java.util.HashSet;
@@ -807,7 +806,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     private static void toast(Context appContext, @StringRes int resId) {
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
-                Toast.makeText(appContext, resId, Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(appContext, resId);
             } catch (RuntimeException e) {
                 Log.w(TAG, "Could not show the toast", e);
             }

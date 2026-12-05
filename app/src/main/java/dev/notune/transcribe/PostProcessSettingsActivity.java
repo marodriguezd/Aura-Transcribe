@@ -20,7 +20,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -214,7 +213,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             if (SettingsManager.PROVIDER_LOCAL_LLM.equals(selectedProviderId)) {
                 layoutApiKey.setError(null);
                 if (isChecked && !hasValidLocalModel) {
-                    Toast.makeText(this, R.string.pp_local_model_required, Toast.LENGTH_SHORT).show();
+                    UiNotify.shortToast(this, R.string.pp_local_model_required);
                 }
                 return;
             }
@@ -416,8 +415,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     String name = PromptProfiles.sanitizeName(input.getText().toString());
                     if (name == null) {
-                        Toast.makeText(this, R.string.pp_prompt_name_required,
-                                Toast.LENGTH_SHORT).show();
+                        UiNotify.shortToast(this, R.string.pp_prompt_name_required);
                         return;
                     }
                     stashPromptDraft();
@@ -442,14 +440,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) return;
                             btnPromptNew.setEnabled(true);
                             if (created == null) {
-                                Toast.makeText(this, R.string.pp_prompt_create_failed,
-                                        Toast.LENGTH_LONG).show();
+                                UiNotify.longToast(this, R.string.pp_prompt_create_failed);
                                 return;
                             }
                             draftPromptBodies.remove(created);
                             applyLoadedPrompts(refreshedIds, refreshedBodies, created);
-                            Toast.makeText(this, R.string.pp_prompt_created,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_prompt_created);
                         });
                     });
                 })
@@ -477,8 +473,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                                 btnPromptDelete.setEnabled(true);
                                 draftPromptBodies.remove(id);
                                 applyLoadedPrompts(refreshedIds, refreshedBodies, id);
-                                Toast.makeText(this, R.string.pp_prompt_reset_done,
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, R.string.pp_prompt_reset_done);
                             });
                         });
                     })
@@ -509,15 +504,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) return;
                             btnPromptDelete.setEnabled(true);
                             if (!deleted) {
-                                Toast.makeText(this, R.string.pp_prompt_delete_failed,
-                                        Toast.LENGTH_LONG).show();
+                                UiNotify.longToast(this, R.string.pp_prompt_delete_failed);
                                 return;
                             }
                             draftPromptBodies.remove(id);
                             applyLoadedPrompts(refreshedIds, refreshedBodies,
                                     SettingsManager.PROMPT_DEFAULT_ID);
-                            Toast.makeText(this, R.string.pp_prompt_deleted,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_prompt_deleted);
                         });
                     });
                 })
@@ -571,8 +564,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         settings.getAppProfileRules().removeRule(appPackage);
                         mainHandler.post(() -> {
                             if (isFinishing() || isDestroyed()) return;
-                            Toast.makeText(this, R.string.pp_app_rule_deleted,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_app_rule_deleted);
                             showAppRulesDialog();
                         });
                     });
@@ -628,8 +620,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     final String pkg = pkgInput.getText().toString().trim();
                     if (!AppProfileRules.isValidPackageName(pkg)) {
-                        Toast.makeText(this, R.string.pp_app_rule_invalid_package,
-                                Toast.LENGTH_SHORT).show();
+                        UiNotify.shortToast(this, R.string.pp_app_rule_invalid_package);
                         return;
                     }
                     int pos = profileSpinner.getSelectedItemPosition();
@@ -640,8 +631,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         settings.getAppProfileRules().putRule(pkg, targetId);
                         mainHandler.post(() -> {
                             if (isFinishing() || isDestroyed()) return;
-                            Toast.makeText(this, R.string.pp_app_rule_saved,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_app_rule_saved);
                             showAppRulesDialog();
                         });
                     });
@@ -774,9 +764,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             settings.getLocalLlmModelStore().setActiveModel(fileName);
                             mainHandler.post(() -> {
                                 if (isFinishing() || isDestroyed()) return;
-                                Toast.makeText(this,
-                                        getString(R.string.pp_local_model_selected, fileName),
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, getString(R.string.pp_local_model_selected, fileName));
                                 refreshLocalModelSummaryAsync();
                             });
                         }))
@@ -801,8 +789,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             store.deleteModel(fileName);
                             mainHandler.post(() -> {
                                 if (isFinishing() || isDestroyed()) return;
-                                Toast.makeText(this, R.string.pp_local_model_deleted,
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, R.string.pp_local_model_deleted);
                                 refreshLocalModelSummaryAsync();
                             });
                         }))
@@ -825,8 +812,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         try {
                             startActivity(view);
                         } catch (android.content.ActivityNotFoundException e) {
-                            Toast.makeText(this, R.string.models_no_browser,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.models_no_browser);
                         }
                     }
                 })
@@ -844,16 +830,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     btnManageLocalModels.setEnabled(true);
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_import_failed,
-                                    "invalid .gguf filename"),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, "invalid .gguf filename"));
                 });
                 return;
             }
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                Toast.makeText(this, R.string.pp_local_model_importing, Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(this, R.string.pp_local_model_importing);
             });
             ModelImportHelper.ImportResult result;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -871,16 +854,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 btnManageLocalModels.setEnabled(true);
                 if (finalResult.success) {
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_imported, displayName),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_imported, displayName));
                     refreshLocalModelSummaryAsync();
                 } else {
                     String err = finalResult.errorMessage != null
                             ? finalResult.errorMessage : "unknown error";
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_import_failed, err),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, err));
                 }
             });
         });
@@ -933,9 +912,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 editModel.setAdapter(new ArrayAdapter<>(
                         PostProcessSettingsActivity.this,
                         android.R.layout.simple_list_item_1, models));
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_models_loaded) + " (" + models.size() + ")",
-                        Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_loaded) + " (" + models.size() + ")");
                 editModel.showDropDown();
             }
 
@@ -944,9 +921,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 btnRefreshModels.setEnabled(true);
                 String detail = PostProcessor.MISSING_API_KEY_ERROR.equals(error)
                         ? getString(R.string.pp_api_key_required) : error;
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_models_error) + ": " + detail,
-                        Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_error) + ": " + detail);
             }
         });
     }
@@ -963,8 +938,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             @Override
             public void onSuccess(String refinedText) {
                 button.setEnabled(true);
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_test_success), Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_test_success));
             }
 
             @Override
@@ -982,8 +956,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 } else {
                     detail = error;
                 }
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_test_error, detail), Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_test_error, detail));
             }
         });
     }
@@ -991,7 +964,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private void saveAndClose() {
         persistSettings(saved -> {
             if (!saved) return;
-            Toast.makeText(this, R.string.pp_saved, Toast.LENGTH_SHORT).show();
+            UiNotify.shortToast(this, R.string.pp_saved);
             finish();
         });
     }
@@ -1014,7 +987,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             nowEnabled = false;
             switchEnabled.setChecked(false);
             layoutApiKey.setError(getString(R.string.pp_api_key_required));
-            Toast.makeText(this, R.string.pp_api_key_required, Toast.LENGTH_SHORT).show();
+            UiNotify.shortToast(this, R.string.pp_api_key_required);
         }
 
         final boolean requestedEnabled = nowEnabled;
@@ -1059,8 +1032,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     }
                     storedPromptBodies.putAll(updatedBodies);
                     if (!allPromptsSaved) {
-                        Toast.makeText(this, R.string.pp_prompt_save_failed,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, R.string.pp_prompt_save_failed);
                     }
                     hasValidLocalModel = validModel;
                     if (requestedEnabled && !effectiveEnabled) {
@@ -1070,10 +1042,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         } finally {
                             suppressEnableChecks = false;
                         }
-                        Toast.makeText(this,
-                                !validModel ? R.string.pp_local_model_required
-                                        : R.string.pp_local_engine_unavailable,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, !validModel ? R.string.pp_local_model_required : R.string.pp_local_engine_unavailable);
                     }
                     if (wasEnabled && !effectiveEnabled) {
                         PostProcessor.cancelAll();
@@ -1093,7 +1062,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 }
                 storedPromptBodies.putAll(updatedBodies);
                 if (!allPromptsSaved) {
-                    Toast.makeText(this, R.string.pp_prompt_save_failed, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, R.string.pp_prompt_save_failed);
                 }
 
                 settings.setApiKey(apiKey, mainHandler::post, saved -> {
@@ -1110,8 +1079,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (!saved) {
                         switchEnabled.setChecked(false);
                         layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
-                        Toast.makeText(this, R.string.pp_api_key_save_failed,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, R.string.pp_api_key_save_failed);
                     }
 
                     if (wasEnabled && !effectiveEnabled) {

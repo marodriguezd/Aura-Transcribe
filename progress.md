@@ -27,11 +27,11 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (helpers `NativeLibraries` y `MarkerStore` extraídos) |
+| Fase actual | **T + fase 2** (helpers `NativeLibraries`, `MarkerStore` y `UiNotify` extraídos) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 645** líneas (Java 18 145 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 624** líneas (Java 18 124 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,6 %** (−6 663 líneas; Java −5 637, Rust −1 026) |
+| Avance de reducción | **20,7 %** (−6 684 líneas; Java −5 658, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -80,7 +80,7 @@
 ### Fase 2 — Helpers transversales (S1, S3, S4, S6, S9–S13)
 
 - [x] `NativeLibraries.ensureAsrLoaded()` (16 `System.loadLibrary` de las 8 superficies ASR unificados; `LocalLlmBridge` conserva su carga perezosa inyectable)
-- [ ] `Notifications` + `UiNotify` (42 toasts, 3 builders de FGS)
+- [ ] `Notifications` + `UiNotify` (42 toasts unificados en `UiNotify`; faltan los 3 builders de FGS)
 - [ ] `ThemePrefs.themedInflater()`
 - [x] `bindOverlayViews()` (mata el bloque de 23 líneas duplicado)
 - [ ] `safely()` + narrowing de `catch (Throwable)` (104 sitios; 45 en overlay)
@@ -134,25 +134,25 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2741 | R |
-| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 816 | R |
-| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1021 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2739 | R |
+| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 815 | R |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | | — |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 | | — |
-| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | | — |
+| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 1101 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | | — |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | | — |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | | — |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 | 1013 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | 1012 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 600 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
-| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | | — |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1070 | R |
+| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1067 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | | — |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 235 | R |
@@ -165,7 +165,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 | | — |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | | — |
 | C8 | `App.java` | 178 | 86 | −92 | | — |
-| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | | — |
+| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 126 | R |
 | C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | | — |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
 | C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | | — |
@@ -178,7 +178,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `LocalePrefs.java` | 103 | 60 | −43 | | — |
 | C8 | `MicLevelView.java` | 103 | 60 | −43 | | — |
 | C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 | | — |
-| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 | | — |
+| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 | 64 | R |
 | C8 | `ApiKeyRead.java` | 88 | 60 | −28 | | — |
 | C8 | `InputFieldHeuristic.java` | 85 | 60 | −25 | | — |
 | C8 | `ModelAvailability.java` | 85 | 60 | −25 | | — |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24) y `MarkerStore` (44) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero) y de la tabla de constantes de `SettingsManager` (el cuarto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44) y `UiNotify` (25) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -369,6 +369,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `be4f3aa`+`f118d07` | **CI real** `debug_telegram` run `47546281601` (PR #26) | **success**: `testDebugUnitTest`, lint, build nativo arm64, APK debug; valida ambos seams en hardware de CI |
 | 2026-12-05 | `f118d07` | **CI real** `android_release` validation run `47546325102` (`validation_only=true`) | **success**: mismas comprobaciones de release sin publicar |
 | 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; **CI run `47547803925` success** |
+| 2026-12-05 | en curso | Fase 2 S12/S13 (parcial): `UiNotify` sobre los 42 `Toast.makeText` | 42 llamadas unificadas (`shortToast`/`longToast`, `int`/`CharSequence`); 9 imports de `Toast` retirados; −46 líneas netas con helper de 25; `javac` de `UiNotify` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | `1fc5f20` | Fase 2 S9: `MarkerStore` (tabla de 13 markers) + test congelado | Rojo verificado (`javac` sin el tipo) → verde: **2/2** con JUnit 4.13.2 real; test promocionado con `git mv`; `javac` de `MarkerStore` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; `SettingsManager` (842 líneas) referencia la tabla; **CI run `47547803925` success** |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
@@ -413,7 +414,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Producción: el siguiente recorte verificable sigue siendo compactar las clases
+3. Fase 2 pendiente inmediata: `Notifications` (3 builders de FGS) → `ThemePrefs.themedInflater()` → `MainActivity.postToUi()`; después, compactar las clases
    puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
    `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por
    debajo de su objetivo y se marcarán `SUELO`.

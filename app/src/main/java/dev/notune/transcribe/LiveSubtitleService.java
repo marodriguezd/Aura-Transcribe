@@ -29,7 +29,6 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 
 import androidx.core.content.IntentCompat;
 
@@ -760,8 +759,7 @@ public class LiveSubtitleService extends Service {
                     if (mTranslationUnavailableNotified) return;
                     mTranslationUnavailableNotified = true;
                     mTranslationFallbackToOriginal = true;
-                    Toast.makeText(LiveSubtitleService.this,
-                            R.string.subs_translation_unavailable, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(LiveSubtitleService.this, R.string.subs_translation_unavailable);
                 });
             }
         });
@@ -873,8 +871,7 @@ public class LiveSubtitleService extends Service {
                     mTranslationFallbackToOriginal = true;
                     if (mTranslationUnavailableNotified) return;
                     mTranslationUnavailableNotified = true;
-                    Toast.makeText(LiveSubtitleService.this,
-                            R.string.subs_translation_unavailable, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(LiveSubtitleService.this, R.string.subs_translation_unavailable);
                 });
             }
         });

@@ -12,7 +12,6 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -38,7 +37,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     private final ActivityResultLauncher<Intent> projectionLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() != RESULT_OK || result.getData() == null) {
-                    Toast.makeText(this, getString(R.string.subs_screen_capture_denied), Toast.LENGTH_SHORT).show();
+                    UiNotify.shortToast(this, getString(R.string.subs_screen_capture_denied));
                     finish();
                     return;
                 }
@@ -95,7 +94,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     }
 
     private void openOverlaySettings() {
-        Toast.makeText(this, getString(R.string.subs_grant_overlay_permission), Toast.LENGTH_LONG).show();
+        UiNotify.longToast(this, getString(R.string.subs_grant_overlay_permission));
 
         try {
             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -110,10 +109,10 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                         Uri.parse("package:" + getPackageName()));
                 appSettings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(appSettings);
-                Toast.makeText(this, getString(R.string.subs_enable_overlay_app_settings), Toast.LENGTH_LONG).show();
+                UiNotify.longToast(this, getString(R.string.subs_enable_overlay_app_settings));
             } catch (Exception e2) {
                 Log.e(TAG, "Failed to open app settings", e2);
-                Toast.makeText(this, getString(R.string.subs_enable_overlay_settings), Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(this, getString(R.string.subs_enable_overlay_settings));
                 finish();
             }
         }
@@ -128,7 +127,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
             if (Settings.canDrawOverlays(this)) {
                 startProjection();
             } else {
-                Toast.makeText(this, getString(R.string.subs_overlay_required), Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(this, getString(R.string.subs_overlay_required));
             }
         }
     }

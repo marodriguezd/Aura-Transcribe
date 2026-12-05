@@ -3,7 +3,6 @@ package dev.notune.transcribe;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -93,8 +92,7 @@ public class CustomWordsActivity extends AppCompatActivity {
                 }
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    Toast.makeText(this, saved ? R.string.cw_saved : R.string.cw_save_error,
-                            Toast.LENGTH_SHORT).show();
+                    UiNotify.shortToast(this, saved ? R.string.cw_saved : R.string.cw_save_error);
 
                     if (saved) {
                         finish();

@@ -23,7 +23,6 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -131,7 +130,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                     clip.getDescription().setExtras(extras);
                 }
                 clipboard.setPrimaryClip(clip);
-                Toast.makeText(this, getString(R.string.file_copied), Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(this, getString(R.string.file_copied));
             }
         });
 

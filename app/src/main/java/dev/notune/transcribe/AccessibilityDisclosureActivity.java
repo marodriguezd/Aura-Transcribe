@@ -56,8 +56,7 @@ public class AccessibilityDisclosureActivity extends AppCompatActivity {
             try {
                 startActivity(new Intent(Settings.ACTION_SETTINGS));
             } catch (android.content.ActivityNotFoundException e) {
-                android.widget.Toast.makeText(this, R.string.a11y_disclosure_no_settings,
-                        android.widget.Toast.LENGTH_LONG).show();
+                UiNotify.longToast(this, R.string.a11y_disclosure_no_settings);
             }
         }
         finish();
