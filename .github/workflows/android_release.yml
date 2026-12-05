@@ -479,7 +479,7 @@ jobs:
         set -euo pipefail
         ./gradlew bundleRelease
 
-    - name: Verify release AAB (bundle signature and asset-pack delivery)
+    - name: Verify release AAB (bundle signature and notices)
       run: |
         set -euo pipefail
         AAB_DIR=app/build/outputs/bundle/release
