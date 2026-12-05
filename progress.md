@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 641 líneas (−20,6 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 504 líneas (−21,1 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 600** líneas (Java 18 100 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 504** líneas (Java 18 004 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,8 %** (−6 708 líneas; Java −5 682, Rust −1 026) |
+| Avance de reducción | **21,1 %** (−6 804 líneas; Java −5 778, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -162,7 +162,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | | — |
 | C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
 | C8 | `NeuroSymbolicHarness.java` | 857 | -102 | −959 | | — |
-| C8 | `CorrectionLearner.java` | 503 | 243 | −260 | | — |
+| C8 | `CorrectionLearner.java` | 503 | 243 | −260 | 324 | SUELO (déficit 81) |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | | — |
 | C8 | `App.java` | 178 | 86 | −92 | | — |
 | C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 126 | R |
@@ -339,6 +339,7 @@ Viejos restantes:__/47
 | D19 | `NativeLibraries` no recibe test JVM: su contrato es el orden `c++_shared → android_transcribe_app → markNativeLoaded()` y el `try/catch (Throwable)` | `plan.md` §13 prohíbe mockear JNI y el comportamiento solo se observa cargando las `.so` reales; lo cubre el build nativo de `debug_telegram` (que enlaza y ejecuta el APK) más la compilación de CI. Un test con loader inyectable sería metaprogramación para ocultar la ausencia de prueba real |
 | D20 | `MarkerStore` posee los **13** markers de `SettingsManager`; `pp_api_key` sigue en `SecureCredentialStore` | Los nombres son contrato con Rust y se copiaron literalmente, congelados por test. `pp_api_key` pertenece al store de credenciales: incluirlo crearía una dependencia inversa `SecureCredentialStore → MarkerStore` sin ganancia |
 | D21 | El helper de canales `Notifications` se midió en **+8 líneas** y se descartó; `themedInflater` se aplaza (el IME añade `DynamicColors`, el overlay no, y sale ~+2) | El programa reduce líneas: un helper de 3 usos que engorda el total no entra. `postToUi` sí fue rentable (−23) porque colapsa 6 bloques de 8 líneas. Los siguientes recortes reales están en compactar clases puras o en la fase 5, no en envoltorios de 1:1 |
+| D22 | `CorrectionLearner` baja 420 → 324 (−96) y se marca `SUELO`; el déficit de 81 líneas frente al objetivo 243 se redistribuye | El resto es algoritmo puro y contrato de la flota K (9 casos): `extractSingleWordCorrection`, validación, folding/Levenshtein y `ObservationWindow` con sus tiempos. Comprimirlo más exigiría fusionar ramas o borrar el `toString` probado, y la §6 fase 6 manda revertir lo ilegible |
 
 ---
 
@@ -416,11 +417,9 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21; el siguiente recorte verificable es compactar las clases
-   puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
-   `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por
-   debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. `CorrectionLearner` ya está compactado (324, `SUELO` por D22); siguen `PromptProfiles`, `AppProfileRules` y `DeviceMemoryPolicy`; las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
 5. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
+| 2026-12-05 | en curso | Fase 2/3 S16: compactación de `CorrectionLearner` | 420 → 324 líneas (−96); `javac` + JUnit 4.13.2 real: **9/9** de `CorrectionLearnerTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
