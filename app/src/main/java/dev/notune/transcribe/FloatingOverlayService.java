@@ -44,7 +44,6 @@ import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
@@ -796,8 +795,7 @@ public class FloatingOverlayService extends Service {
                                 sm.getProviderId())
                                 ? R.string.pp_local_model_required
                                 : R.string.pp_not_configured_prompt;
-                        Toast.makeText(FloatingOverlayService.this,
-                                guidanceRes, Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(FloatingOverlayService.this, guidanceRes);
                         return;
                     }
                     sm.setPostProcessEnabledAsync(true);
@@ -1759,7 +1757,7 @@ public class FloatingOverlayService extends Service {
             if (cm == null) return false;
             cm.setPrimaryClip(ClipData.newPlainText(
                     getString(R.string.floating_service_name), text));
-            Toast.makeText(this, R.string.a11y_copied_to_clipboard, Toast.LENGTH_SHORT).show();
+            UiNotify.shortToast(this, R.string.a11y_copied_to_clipboard);
             return true;
         } catch (Throwable t) {
             Log.w(TAG, "Could not copy the transcript", t);

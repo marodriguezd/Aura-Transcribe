@@ -11,7 +11,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -212,8 +211,7 @@ public class RustInputMethodService extends InputMethodService {
                                     settingsManager.getProviderId())
                                     ? R.string.pp_local_model_required
                                     : R.string.pp_not_configured_prompt;
-                            Toast.makeText(RustInputMethodService.this,
-                                    guidanceRes, Toast.LENGTH_LONG).show();
+                            UiNotify.longToast(RustInputMethodService.this, guidanceRes);
                             return;
                         }
                         settingsManager.setPostProcessEnabledAsync(true);

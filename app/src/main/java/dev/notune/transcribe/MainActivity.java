@@ -25,7 +25,6 @@ import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.RadioGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -393,7 +392,7 @@ public class MainActivity extends AppCompatActivity {
         switchFloating.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked) {
                 if (!Settings.canDrawOverlays(this)) {
-                    Toast.makeText(this, R.string.floating_overlay_permission_msg, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
                     try {
                         Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:" + getPackageName()));
