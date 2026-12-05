@@ -1,0 +1,362 @@
+# progress.md — Programa de reducción de código 1.0.8
+
+> **Estado: planificación cerrada. Ejecución NO iniciada.**
+> Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
+> Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
+> Este archivo es el **único tracker**: si no está aquí, no está hecho.
+
+---
+
+## 0. Cómo reanudar (leer primero)
+
+1. Lee `plan.md` §0 (contrato de equivalencia), §2 (presupuesto), §6 (fases),
+   §12 (reglas de la flota de tests) y §13 (API objetivo).
+2. Lee la sección **Estado global** y **Siguiente acción exacta** de este archivo.
+3. Reglas que no admiten interpretación:
+   - **Nunca** se edita un test (solo `git mv` al promocionar).
+   - **Nunca** `./gradlew`, `cargo build`, `cargo check`, `cargo test` en este host
+     (Termux arm64 sin KVM). Verificación completa solo en CI.
+   - **Nunca** se borran features para ahorrar líneas.
+   - Un commit = un archivo o un helper. Verde antes y después.
+4. Al cerrar cada commit: actualiza **Estado global**, la fila del archivo en
+   **Presupuesto por archivo**, y **Registro de verificación**.
+
+---
+
+## 1. Estado global
+
+| Campo | Valor |
+|---|---|
+| Fase actual | **0 — planificación cerrada, ejecución no iniciada** |
+| Rama de trabajo | por crear: `refactor/1.0.8-slim` desde `feat/v1.0.8` |
+| Producción (Java main + Rust) | **32 308** líneas (baseline 2026-12-05) |
+| Objetivo contractual | **≤ 16 154** (−50,0 %) |
+| Avance de reducción | 0 % (−0 líneas) |
+| Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
+| Bucket K (verde obligatorio) | no creado |
+| Bucket T (objetivo, rojo) | no creado — `PASS 0/0` |
+| Tests viejos restantes | 47 de 47 |
+| Tests editados (auditoría) | 0 |
+| Última verificación CI | — |
+| Device smoke | no hecho |
+
+---
+
+## 2. Fases (checklist maestro)
+
+### Fase 0 — Inventario y presupuesto
+
+- [x] `plan.md` escrito y cerrado (2026-12-05)
+- [x] `progress.md` creado con baseline medido y 86 filas de presupuesto
+- [x] Baseline de la flota de tests inventariado (47 archivos / 11 176 líneas)
+- [ ] Crear rama `refactor/1.0.8-slim`
+- [ ] Ejecutar el script de medición de `plan.md` §1.3 y confirmar cifras
+- [ ] Refinar objetivos por archivo (fórmula §6 Fase 0) y congelarlos
+- [ ] Commit `docs: record 1.0.8 code-reduction baseline`
+
+### Fase T — Flota de tests nueva y congelada
+
+- [ ] T0: `docs/test-contract.md` con las aserciones de los 47 archivos viejos
+- [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
+- [ ] T2-K: bucket K escrito y **100 % verde con el código sin tocar**
+- [ ] T2-T: bucket T escrito en `tests/target/` + runner `tests/target/run.sh`
+- [ ] T2-T: `y` congelado y registrado (`PASS 0/y`)
+- [ ] T3: mapeo `viejo → nuevo` completo para los 47 archivos
+- [ ] T3: borrado progresivo de la flota vieja por clúster
+- [ ] T4: primer `git mv` de promoción (solo cuando el archivo esté 100 % verde)
+
+### Fase 1 — Comentarios y blancos
+
+- [ ] C1 overlay · [ ] C2 accessibility · [ ] C3 IME · [ ] C4 ajustes/credenciales
+- [ ] C5 post-proceso · [ ] C6 activities · [ ] C7 subtítulos/audio · [ ] C8 cola Java
+- [ ] C9 Rust
+- [ ] Auditoría: ningún comentario de la lista negra de `plan.md` §3 sobrevive
+- [ ] Ratio total ≤ 24 981 (−30 %, hito A por la vía barata)
+
+### Fase 2 — Helpers transversales (S1, S3, S4, S6, S9–S13)
+
+- [ ] `NativeLibraries.ensureLoaded()` (16 `System.loadLibrary` unificados)
+- [ ] `Notifications` + `UiNotify` (42 toasts, 3 builders de FGS)
+- [ ] `ThemePrefs.themedInflater()`
+- [ ] `bindOverlayViews()` (mata el bloque de 25 líneas duplicado)
+- [ ] `safely()` + narrowing de `catch (Throwable)` (104 sitios; 45 en overlay)
+- [ ] `MainActivity.postToUi()` (6 copias) + indentación del `try`
+- [ ] `MarkerStore` (tabla de markers) + test de lista literal
+- [ ] Gate: **hito A** (≤ 22 600) y bucket K 100 %
+
+### Fase 3 — Métodos-dios Java (S2, S5, S6, S16)
+
+- [ ] `reapplyTheme` 242 → ~60 (re-derivar, no guardar estado)
+- [ ] `onCreateInputView` 293 → ~80 (4 métodos)
+- [ ] `startDebugModelDownload` 206 → ~80
+- [ ] `PostProcessSettingsActivity` 146 · `SettingsManager` 124 · `TranscribeFileActivity` 195 · `MainActivity` 175
+- [ ] Gate: **hito B** (≤ 19 400) y `lintDebug` sin supresiones nuevas
+
+### Fase 4 — Rust (S14, S15)
+
+- [ ] `crates/aura-core` + `crates/aura-llm` primero
+- [ ] `src/engine.rs`, `src/subtitle.rs`, `src/voice_session.rs`, `src/recog_service.rs`
+- [ ] `// SAFETY:` donde falte en cada `unsafe` tocado
+- [ ] Gate: `cargo fmt --check` local + CI `cargo test`/`clippy` + JNI parity = 37
+
+### Fase 5 — God classes y layouts (S7, S8, S17)
+
+- [ ] `OverlayWindowGeometry` · `OverlaySnoozeController` · `OverlayDelivery`
+- [ ] `OverlayTheming` · `OverlayGestures` · `OverlayNotifications` · `OverlaySessionController`
+- [ ] Evaluar S8 (estado derivado); si no hay tabla de verdad idéntica, se documenta y se deja
+- [ ] Layouts: estilos repetidos a `styles.xml` (2 662 → ~2 450), sin tocar `strings.xml`
+- [ ] Gate: **hito C** o informe de suelo con razones por archivo
+
+### Fase 6 — Cierre
+
+- [ ] Auditoría de smells de `plan.md` §4: cada S cerrado o justificado
+- [ ] Auditoría de comentarios de `plan.md` §3
+- [ ] Flota nueva = única flota; bucket T 100 %; cero ediciones de tests
+- [ ] 8 gates Python + self-tests verdes
+- [ ] CI verde (debug + release validation)
+- [ ] Device smoke arm64 completo
+- [ ] `AGENTS.md` §7 actualizado · `CHANGELOG.md` con una entrada
+
+---
+
+## 3. Presupuesto por archivo
+
+Objetivos **provisionales**, distribuidos proporcionalmente al baseline dentro de
+cada clúster de `plan.md` §2.2. La fase 0 los refina con la fórmula de §6 y los
+congela; a partir de ahí solo cambian las columnas `Actual` y `Estado`.
+
+Leyenda de estado: `—` sin empezar · `C` comentarios limpios · `R` refactor en
+curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocable.
+
+| Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
+|---|---|---:|---:|---:|---:|---|
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | | — |
+| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | | — |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | | — |
+| C4 | `SettingsManager.java` | 1324 | 623 | −701 | | — |
+| C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
+| C4 | `CredentialMigration.java` | 414 | 195 | −219 | | — |
+| C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
+| C5 | `PostProcessor.java` | 1382 | 654 | −728 | | — |
+| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | | — |
+| C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | | — |
+| C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
+| C5 | `PromptProfiles.java` | 203 | 96 | −107 | | — |
+| C5 | `AppProfileRules.java` | 202 | 95 | −107 | | — |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | | — |
+| C6 | `ModelsActivity.java` | 761 | 353 | −408 | | — |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | | — |
+| C6 | `RecognizeActivity.java` | 369 | 171 | −198 | | — |
+| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | | — |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | | — |
+| C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
+| C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | | — |
+| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | | — |
+| C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
+| C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | | — |
+| C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | | — |
+| C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | | — |
+| C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
+| C8 | `NeuroSymbolicHarness.java` | 857 | -102 | −959 | | — |
+| C8 | `CorrectionLearner.java` | 503 | 243 | −260 | | — |
+| C8 | `ModelImportHelper.java` | 187 | 90 | −97 | | — |
+| C8 | `App.java` | 178 | 86 | −92 | | — |
+| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | | — |
+| C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | | — |
+| C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
+| C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | | — |
+| C8 | `DictationContext.java` | 125 | 60 | −65 | | — |
+| C8 | `CredentialOperations.java` | 123 | 60 | −63 | | — |
+| C8 | `WaveformView.java` | 121 | 60 | −61 | | — |
+| C8 | `OverlayPillPolicy.java` | 112 | 60 | −52 | | — |
+| C8 | `AudioFocusPauser.java` | 110 | 60 | −50 | | — |
+| C8 | `FileAudioChunks.java` | 103 | 60 | −43 | | — |
+| C8 | `LocalePrefs.java` | 103 | 60 | −43 | | — |
+| C8 | `MicLevelView.java` | 103 | 60 | −43 | | — |
+| C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 | | — |
+| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 | | — |
+| C8 | `ApiKeyRead.java` | 88 | 60 | −28 | | — |
+| C8 | `InputFieldHeuristic.java` | 85 | 60 | −25 | | — |
+| C8 | `ModelAvailability.java` | 85 | 60 | −25 | | — |
+| C8 | `SubtitleTranslationTargets.java` | 80 | 60 | −20 | | — |
+| C8 | `AndroidCredentialKeyProvider.java` | 74 | 60 | −14 | | — |
+| C8 | `OverlayScopePolicy.java` | 74 | 60 | −14 | | — |
+| C8 | `SubtitlePrefs.java` | 72 | 60 | −12 | | — |
+| C8 | `ThemePrefs.java` | 71 | 60 | −11 | | — |
+| C8 | `FileSha256.java` | 55 | 60 | −-5 | | — |
+| C8 | `AsrEngineBridge.java` | 52 | 60 | −-8 | | — |
+| C8 | `DeviceStorage.java` | 50 | 60 | −-10 | | — |
+| C8 | `SubtitleTranslator.java` | 50 | 60 | −-10 | | — |
+| C8 | `SubtitleAudioLoop.java` | 44 | 60 | −-16 | | — |
+| C8 | `DictationSessionLimit.java` | 38 | 60 | −-22 | | — |
+| C8 | `NativeSessionPolicy.java` | 32 | 60 | −-28 | | — |
+| **C9** | **Rust (26 archivos)** | **8526** | **4950** | **−3576** | | — |
+| C9 | `src/subtitle.rs` | 1467 | 738 | −729 | | — |
+| C9 | `src/engine.rs` | 1217 | 707 | −510 | | — |
+| C9 | `src/voice_session.rs` | 845 | 491 | −354 | | — |
+| C9 | `src/recog_service.rs` | 773 | 449 | −324 | | — |
+| C9 | `crates/aura-core/src/corrector.rs` | 567 | 329 | −238 | | — |
+| C9 | `crates/aura-llm/src/engine.rs` | 427 | 248 | −179 | | — |
+| C9 | `src/assets.rs` | 426 | 247 | −179 | | — |
+| C9 | `src/corrector.rs` | 322 | 187 | −135 | | — |
+| C9 | `crates/aura-core/src/context.rs` | 270 | 157 | −113 | | — |
+| C9 | `crates/aura-core/tests/adversarial_suite.rs` | 265 | 154 | −111 | | — |
+| C9 | `crates/aura-core/src/phonetic.rs` | 257 | 149 | −108 | | — |
+| C9 | `src/jni_util.rs` | 237 | 138 | −99 | | — |
+| C9 | `src/transcribe_file.rs` | 233 | 135 | −98 | | — |
+| C9 | `src/audio.rs` | 227 | 132 | −95 | | — |
+| C9 | `crates/aura-llm/src/lib.rs` | 213 | 124 | −89 | | — |
+| C9 | `crates/aura-llm/src/sanitize.rs` | 210 | 122 | −88 | | — |
+| C9 | `crates/aura-core/tests/negative_suite.rs` | 97 | 56 | −41 | | — |
+| C9 | `src/floating.rs` | 86 | 50 | −36 | | — |
+| C9 | `src/ime.rs` | 83 | 48 | −35 | | — |
+| C9 | `crates/aura-core/src/bigram.rs` | 78 | 45 | −33 | | — |
+| C9 | `src/recognize.rs` | 76 | 44 | −32 | | — |
+| C9 | `crates/aura-core/src/lib.rs` | 50 | 40 | −10 | | — |
+| C9 | `crates/aura-llm/build.rs` | 33 | 40 | −-7 | | — |
+| C9 | `src/main_activity.rs` | 27 | 40 | −-13 | | — |
+| C9 | `src/models.rs` | 26 | 40 | −-14 | | — |
+| C9 | `src/lib.rs` | 14 | 40 | −-26 | | — |
+| | **TOTAL** | **32308** | **16150** | **−16158** | | |
+
+**Suma de objetivos:** 16 150 líneas (umbral 16 154).
+
+---
+
+## 4. Flota de tests
+
+La flota de este programa **es la flota final**: los tests describen el estado
+refactorizado y correcto, no el actual. Los 47 archivos heredados son material de
+partida y se sustituyen clúster a clúster (T3) hasta `0/47`.
+
+### 4.1 Buckets
+
+| Bucket | Ubicación | Qué es | Gate |
+|---|---|---|---|
+| K — contrato vivo | `app/src/test/java/dev/notune/transcribe/` | La flota final ya verde (políticas puras, prompts, corrector, credenciales, chunking…) | 100 % verde, siempre |
+| T — objetivo | `tests/target/java/dev/notune/transcribe/` | La flota final todavía en rojo (seams que la fase 2/5 aún no ha creado) | `PASS x/y`, `y` fijo |
+| G — proceso | `scripts/` | Gates legales/CI, no son tests de la app | 8 gates + self-tests |
+
+### 4.2 Mapa `viejo → nuevo` (T3)
+
+Rellenar en T0 con la aserción clave de cada archivo y su destino. Un archivo
+viejo **no se borra** hasta que su fila tenga destino y ese destino esté escrito.
+
+| # | Archivo viejo | Líneas | Destino | Estado |
+|---|---|---:|---|---|
+| # | Archivo viejo | Líneas | Destino | Estado |
+|---|---|---:|---|---|
+| 1 | `PostProcessorTest.java` | 1841 | por asignar (T0) | pendiente |
+| 2 | `CredentialOperationsTest.java` | 898 | por asignar (T0) | pendiente |
+| 3 | `CredentialMigrationTest.java` | 888 | por asignar (T0) | pendiente |
+| 4 | `SecureCredentialStoreTest.java` | 697 | por asignar (T0) | pendiente |
+| 5 | `SessionIdVisibilityTest.java` | 394 | por asignar (T0) | pendiente |
+| 6 | `AudioRoutingPolicyTest.java` | 322 | por asignar (T0) | pendiente |
+| 7 | `PostProcessConfigurationGuardTest.java` | 283 | por asignar (T0) | pendiente |
+| 8 | `BoundedSourceCopyTest.java` | 279 | por asignar (T0) | pendiente |
+| 9 | `FileAudioChunksTest.java` | 278 | por asignar (T0) | pendiente |
+| 10 | `SourceLanguageResolverTest.java` | 256 | por asignar (T0) | pendiente |
+| 11 | `AudioRecordBridgeTest.java` | 243 | por asignar (T0) | pendiente |
+| 12 | `SubtitleDisplayStabilizerTest.java` | 242 | por asignar (T0) | pendiente |
+| 13 | `NeuroSymbolicHarnessTest.java` | 234 | por asignar (T0) | pendiente |
+| 14 | `FloatingOverlayTest.java` | 224 | por asignar (T0) | pendiente |
+| 15 | `CorrectionLearnerTest.java` | 219 | por asignar (T0) | pendiente |
+| 16 | `PromptProfilesTest.java` | 214 | por asignar (T0) | pendiente |
+| 17 | `SubtitleAudioLoopTest.java` | 192 | por asignar (T0) | pendiente |
+| 18 | `ModelImportHelperTest.java` | 190 | por asignar (T0) | pendiente |
+| 19 | `CallRegistryTest.java` | 177 | por asignar (T0) | pendiente |
+| 20 | `AppProfileRulesTest.java` | 171 | por asignar (T0) | pendiente |
+| 21 | `LocalLlmModelStoreTest.java` | 170 | por asignar (T0) | pendiente |
+| 22 | `CredentialReadTest.java` | 149 | por asignar (T0) | pendiente |
+| 23 | `AccessibilityInsertionTest.java` | 147 | por asignar (T0) | pendiente |
+| 24 | `ModelAvailabilityTest.java` | 146 | por asignar (T0) | pendiente |
+| 25 | `SubtitleTranslationPipelineTest.java` | 145 | por asignar (T0) | pendiente |
+| 26 | `NativeSessionPolicyTest.java` | 139 | por asignar (T0) | pendiente |
+| 27 | `StartupMigrationOrderingTest.java` | 138 | por asignar (T0) | pendiente |
+| 28 | `MarkerFileHelperPersistenceTest.java` | 134 | por asignar (T0) | pendiente |
+| 29 | `AudioDeviceManagerTest.java` | 130 | por asignar (T0) | pendiente |
+| 30 | `DictationContextTest.java` | 129 | por asignar (T0) | pendiente |
+| 31 | `InputFieldHeuristicTest.java` | 122 | por asignar (T0) | pendiente |
+| 32 | `OverlayScopePolicyTest.java` | 118 | por asignar (T0) | pendiente |
+| 33 | `DeviceMemoryPolicyTest.java` | 117 | por asignar (T0) | pendiente |
+| 34 | `OverlayPillPolicyTest.java` | 116 | por asignar (T0) | pendiente |
+| 35 | `MarkerFileHelperTest.java` | 106 | por asignar (T0) | pendiente |
+| 36 | `MarkerAtomicityTest.java` | 104 | por asignar (T0) | pendiente |
+| 37 | `LocalLlmBridgeTest.java` | 102 | por asignar (T0) | pendiente |
+| 38 | `OverlayAnchorPolicyTest.java` | 99 | por asignar (T0) | pendiente |
+| 39 | `RecogServiceCallbackSafetyTest.java` | 93 | por asignar (T0) | pendiente |
+| 40 | `TranscribeFileCancellationTest.java` | 89 | por asignar (T0) | pendiente |
+| 41 | `AuraTranscribeBrandingTest.java` | 79 | por asignar (T0) | pendiente |
+| 42 | `SubtitlePrefsTest.java` | 75 | por asignar (T0) | pendiente |
+| 43 | `DictationSessionLimitTest.java` | 67 | por asignar (T0) | pendiente |
+| 44 | `SubtitleTranslationTargetsTest.java` | 64 | por asignar (T0) | pendiente |
+| 45 | `FileSha256Test.java` | 61 | por asignar (T0) | pendiente |
+| 46 | `ThemePrefsTest.java` | 50 | por asignar (T0) | pendiente |
+| 47 | `AsrEngineBridgeTest.java` | 45 | por asignar (T0) | pendiente |
+| | **47 archivos** | **11176** | | |
+
+### 4.3 Medición (copiar en cada checkpoint)
+
+```
+Producción:      ____  (objetivo ≤ 16 154)
+K:               ____ % verde
+T:               PASS __/__   (y constante)
+Tests editados:  ____  (debe ser 0)
+Viejos restantes:__/47
+```
+
+---
+
+## 5. Registro de decisiones
+
+| # | Decisión | Razón |
+|---|---|---|
+| D1 | El bucket T vive fuera de Gradle (`tests/target/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
+| D2 | Rust baja −42 % y Java −53 % | El código `unsafe`/JNI tiene invariantes de memoria; forzar −53 % ahí sería irresponsable |
+| D3 | `plan.md`/`progress.md` en minúsculas conviven con `PLAN.md`/`PROGRESS.md` | El usuario pidió esos nombres; los de mayúsculas son el registro histórico de la 1.0.7 y no se renombran (rompería referencias del equipo) |
+| D4 | No se borra ninguna feature | `NeuroSymbolicHarness` (857 líneas) y `CorrectionLearner` (503) están cableadas y testeadas; borrar código para llegar a la métrica sería falsear el resultado |
+| D5 | Se conservan los `catch (Throwable)` de arranque (FGS, `addView`) y los 4 `expect()` de Rust | Evitan crash-loop y están en `build.rs`/tests; son contrato, no smell |
+| D6 | Se retienen ~900 líneas de comentario | Licencias, `// SAFETY:`, justificación de supresiones y workarounds de plataforma (`plan.md` §3) |
+| D7 | Rama propia `refactor/1.0.8-slim` | Aísla el programa del trabajo de features en `feat/v1.0.8` y permite revertir por fase |
+| D8 | Un solo PR al final, sin release ni tag | El programa no publica; el dispositivo se prueba con el APK de CI |
+| D9 | `scripts/**` y `.github/**` no se tocan | Son gates legales/CI; modificarlos invalidaría la verificación |
+| D10 | `res/values*/strings.xml` no se toca | 8 locales completos son feature verificada por gate |
+| D11 | La flota vieja no se borra en bloque al principio: se borra por clúster, en cuanto su comportamiento vive en K o T (T3, cerrado como gate de Fase 2) | Borrar las 11 176 líneas el día 1 dejaría el refactor sin red de seguridad y sin forma de distinguir "roto por mí" de "rojo esperado". El estado final es el pedido: una sola flota nueva y cero archivos viejos |
+| D12 | El bucket K debe estar verde con el código **sin tocar** antes de empezar la Fase 1 | Si K falla hoy, la aserción se extrajo mal; corregirla entonces sí es legítimo (aún no está congelada, no se ha promocionado nada) |
+
+---
+
+## 6. Registro de verificación
+
+| Fecha | Commit | Comprobación | Resultado |
+|---|---|---|---|
+| 2026-12-05 | — | Medición de baseline (`plan.md` §1.3) | Java 23 782 + Rust 8 526 = 32 308 |
+| 2026-12-05 | — | Inventario de smells (`plan.md` §4) | 17 smells con evidencia; 0 miembros muertos |
+| 2026-12-05 | — | Flota de tests actual inventariada | 47 archivos / 11 176 líneas |
+
+Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
+`check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
+`check_release_workflow`, `test_check_*` (8), `javac` off-device,
+`tests/target/run.sh`, `gh run view <id>`.
+
+---
+
+## 7. Bloqueos y "no verificado"
+
+- **Host:** Termux arm64 sin KVM. Prohibido `./gradlew`, `cargo build/check/test`
+  (`AGENTS.md` §3). Solo gates ligeros + `javac` off-device + `cargo fmt --check`.
+- **Gradle, lint, tests JVM y build nativo:** únicamente en GitHub Actions.
+- **Device:** nada visual ni de audio está verificado; hace falta un arm64 real
+  para overlay (pill, spinner, paste, snooze, caret), IME, popup, subtítulos y
+  transcripción de fichero.
+- **Bucket T:** su rojo es esperado y no debe interpretarse como regresión.
+
+---
+
+## 8. Siguiente acción exacta
+
+1. `git switch -c refactor/1.0.8-slim` (desde `feat/v1.0.8`, árbol limpio).
+2. Ejecutar el script de `plan.md` §1.3 y anotar la salida en §6.
+3. Refinar y congelar los objetivos de §3 (fórmula de Fase 0) y commitear
+   `docs: record 1.0.8 code-reduction baseline`.
+4. Arrancar **T0**: volcar `docs/test-contract.md` desde los 47 archivos viejos.
