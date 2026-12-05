@@ -27,11 +27,11 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (helpers `NativeLibraries`, `MarkerStore` y `UiNotify` extraídos) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 624** líneas (Java 18 124 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 600** líneas (Java 18 100 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,7 %** (−6 684 líneas; Java −5 658, Rust −1 026) |
+| Avance de reducción | **20,8 %** (−6 708 líneas; Java −5 682, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -84,7 +84,7 @@
 - [ ] `ThemePrefs.themedInflater()`
 - [x] `bindOverlayViews()` (mata el bloque de 23 líneas duplicado)
 - [ ] `safely()` + narrowing de `catch (Throwable)` (104 sitios; 45 en overlay)
-- [ ] `MainActivity.postToUi()` (6 copias) + indentación del `try`
+- [x] `MainActivity.postToUi()` (6 copias del patrón `sActiveInstance` + guards unificadas, −23 líneas)
 - [x] `MarkerStore` (tabla de markers) + test de lista literal (13 nombres; `pp_api_key` sigue en `SecureCredentialStore`)
 - [ ] Gate: **hito A** (≤ 22 600) y bucket K 100 %
 
@@ -147,7 +147,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | | — |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | | — |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 | 1012 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | 988 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
@@ -338,6 +338,7 @@ Viejos restantes:__/47
 | D18 | `TextFieldSelection.extract` fija dos reglas que el test congelado exige: `fullText == null` ⇒ `DictationContext.EMPTY`, y los límites fuera de rango se recortan a `[0, len]` en vez de caer al texto completo | El test es el contrato; la producción nunca pasa `null` (convierte antes a `""`) y las selecciones reales de `AccessibilityNodeInfo` están en rango o son `-1`, así que el recorte solo mejora un caso degenerado sin cambiar el camino normal |
 | D19 | `NativeLibraries` no recibe test JVM: su contrato es el orden `c++_shared → android_transcribe_app → markNativeLoaded()` y el `try/catch (Throwable)` | `plan.md` §13 prohíbe mockear JNI y el comportamiento solo se observa cargando las `.so` reales; lo cubre el build nativo de `debug_telegram` (que enlaza y ejecuta el APK) más la compilación de CI. Un test con loader inyectable sería metaprogramación para ocultar la ausencia de prueba real |
 | D20 | `MarkerStore` posee los **13** markers de `SettingsManager`; `pp_api_key` sigue en `SecureCredentialStore` | Los nombres son contrato con Rust y se copiaron literalmente, congelados por test. `pp_api_key` pertenece al store de credenciales: incluirlo crearía una dependencia inversa `SecureCredentialStore → MarkerStore` sin ganancia |
+| D21 | El helper de canales `Notifications` se midió en **+8 líneas** y se descartó; `themedInflater` se aplaza (el IME añade `DynamicColors`, el overlay no, y sale ~+2) | El programa reduce líneas: un helper de 3 usos que engorda el total no entra. `postToUi` sí fue rentable (−23) porque colapsa 6 bloques de 8 líneas. Los siguientes recortes reales están en compactar clases puras o en la fase 5, no en envoltorios de 1:1 |
 
 ---
 
@@ -369,6 +370,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `be4f3aa`+`f118d07` | **CI real** `debug_telegram` run `47546281601` (PR #26) | **success**: `testDebugUnitTest`, lint, build nativo arm64, APK debug; valida ambos seams en hardware de CI |
 | 2026-12-05 | `f118d07` | **CI real** `android_release` validation run `47546325102` (`validation_only=true`) | **success**: mismas comprobaciones de release sin publicar |
 | 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; **CI run `47547803925` success** |
+| 2026-12-05 | en curso | Fase 2 S6: `MainActivity.postToUi()` sobre las 6 copias del patrón `sActiveInstance` | 6 bloques de 8 líneas → 6 llamadas (1-3 líneas); guards `isFinishing`/`isDestroyed` y `null` preservadas; −23 líneas; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2 S12/S13 (parcial): `UiNotify` sobre los 42 `Toast.makeText` | 42 llamadas unificadas (`shortToast`/`longToast`, `int`/`CharSequence`); 9 imports de `Toast` retirados; −46 líneas netas con helper de 25; `javac` de `UiNotify` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | `1fc5f20` | Fase 2 S9: `MarkerStore` (tabla de 13 markers) + test congelado | Rojo verificado (`javac` sin el tipo) → verde: **2/2** con JUnit 4.13.2 real; test promocionado con `git mv`; `javac` de `MarkerStore` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; `SettingsManager` (842 líneas) referencia la tabla; **CI run `47547803925` success** |
 
@@ -414,7 +416,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Fase 2 pendiente inmediata: `Notifications` (3 builders de FGS) → `ThemePrefs.themedInflater()` → `MainActivity.postToUi()`; después, compactar las clases
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21; el siguiente recorte verificable es compactar las clases
    puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
    `AppProfileRules`, `DeviceMemoryPolicy`); las tres `Overlay*Policy` ya están por
    debajo de su objetivo y se marcarán `SUELO`.
