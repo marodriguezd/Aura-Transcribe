@@ -19,86 +19,50 @@ public final class DeviceMemoryPolicy {
     public static final int MIN_ADAPTIVE_TOKENS = 48;
     public static final int MAX_ADAPTIVE_TOKENS = 512;
 
-    public enum RamTier {
-        BASELINE_4GB,
-        MID_6GB,
-        HIGH_8GB_PLUS
-    }
+    public enum RamTier { BASELINE_4GB, MID_6GB, HIGH_8GB_PLUS }
+    public enum ModelFit { FITS, TIGHT_WARNING, TOO_LARGE }
 
-    public enum ModelFit {
-        FITS,
-        TIGHT_WARNING,
-        TOO_LARGE
-    }
-
-    private DeviceMemoryPolicy() {
-    }
+    private DeviceMemoryPolicy() { }
 
     public static RamTier classifyTier(long totalRamBytes, boolean isLowRamDevice) {
         if (isLowRamDevice || totalRamBytes <= 0L || totalRamBytes <= BASELINE_RAM_MAX_BYTES) {
             return RamTier.BASELINE_4GB;
         }
-        if (totalRamBytes <= MID_RAM_MAX_BYTES) {
-            return RamTier.MID_6GB;
-        }
-        return RamTier.HIGH_8GB_PLUS;
+        return totalRamBytes <= MID_RAM_MAX_BYTES ? RamTier.MID_6GB : RamTier.HIGH_8GB_PLUS;
     }
 
     public static ModelFit evaluateModelFit(RamTier tier, long modelSizeBytes) {
-        if (modelSizeBytes <= 0L) {
-            return ModelFit.FITS;
-        }
-        RamTier effectiveTier = tier != null ? tier : RamTier.BASELINE_4GB;
-        final long fitsMax;
-        final long tightMax;
-        switch (effectiveTier) {
+        if (modelSizeBytes <= 0L) return ModelFit.FITS;
+        switch (tier != null ? tier : RamTier.BASELINE_4GB) {
             case HIGH_8GB_PLUS:
-                fitsMax = HIGH_FITS_MAX_BYTES;
-                tightMax = HIGH_TIGHT_MAX_BYTES;
-                break;
+                return modelSizeBytes <= HIGH_FITS_MAX_BYTES ? ModelFit.FITS
+                        : modelSizeBytes <= HIGH_TIGHT_MAX_BYTES ? ModelFit.TIGHT_WARNING
+                        : ModelFit.TOO_LARGE;
             case MID_6GB:
-                fitsMax = MID_FITS_MAX_BYTES;
-                tightMax = MID_TIGHT_MAX_BYTES;
-                break;
-            case BASELINE_4GB:
+                return modelSizeBytes <= MID_FITS_MAX_BYTES ? ModelFit.FITS
+                        : modelSizeBytes <= MID_TIGHT_MAX_BYTES ? ModelFit.TIGHT_WARNING
+                        : ModelFit.TOO_LARGE;
             default:
-                fitsMax = BASELINE_FITS_MAX_BYTES;
-                tightMax = BASELINE_TIGHT_MAX_BYTES;
-                break;
+                return modelSizeBytes <= BASELINE_FITS_MAX_BYTES ? ModelFit.FITS
+                        : modelSizeBytes <= BASELINE_TIGHT_MAX_BYTES ? ModelFit.TIGHT_WARNING
+                        : ModelFit.TOO_LARGE;
         }
-        if (modelSizeBytes <= fitsMax) {
-            return ModelFit.FITS;
-        }
-        if (modelSizeBytes <= tightMax) {
-            return ModelFit.TIGHT_WARNING;
-        }
-        return ModelFit.TOO_LARGE;
     }
 
     public static long idleUnloadDelayMs(RamTier tier) {
-        RamTier effectiveTier = tier != null ? tier : RamTier.BASELINE_4GB;
-        switch (effectiveTier) {
-            case HIGH_8GB_PLUS:
-                return HIGH_IDLE_UNLOAD_MS;
-            case MID_6GB:
-                return MID_IDLE_UNLOAD_MS;
-            case BASELINE_4GB:
-            default:
-                return BASELINE_IDLE_UNLOAD_MS;
+        switch (tier != null ? tier : RamTier.BASELINE_4GB) {
+            case HIGH_8GB_PLUS: return HIGH_IDLE_UNLOAD_MS;
+            case MID_6GB: return MID_IDLE_UNLOAD_MS;
+            default: return BASELINE_IDLE_UNLOAD_MS;
         }
     }
 
-    public static int computeAdaptiveMaxTokens(int preparedChars,
-                                               boolean isVoiceEditMode,
+    public static int computeAdaptiveMaxTokens(int preparedChars, boolean isVoiceEditMode,
                                                int hardMaxTokens) {
-        int safeHardMax = hardMaxTokens > 0 ? hardMaxTokens : MAX_ADAPTIVE_TOKENS;
-        int upper = Math.min(safeHardMax, MAX_ADAPTIVE_TOKENS);
-        if (isVoiceEditMode) {
-            return upper;
-        }
-        int safeChars = Math.max(0, preparedChars);
-        int estimated = (int) Math.ceil(safeChars / 2.2) + 32;
-        int lower = Math.min(MIN_ADAPTIVE_TOKENS, upper);
-        return Math.max(lower, Math.min(upper, estimated));
+        int upper = Math.min(hardMaxTokens > 0 ? hardMaxTokens : MAX_ADAPTIVE_TOKENS,
+                MAX_ADAPTIVE_TOKENS);
+        if (isVoiceEditMode) return upper;
+        int estimated = (int) Math.ceil(Math.max(0, preparedChars) / 2.2) + 32;
+        return Math.max(Math.min(MIN_ADAPTIVE_TOKENS, upper), Math.min(upper, estimated));
     }
 }
