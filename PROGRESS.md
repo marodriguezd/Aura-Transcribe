@@ -15,8 +15,9 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 | 4 | Snooze is ten minutes, then the pill returns by itself | [x] |
 | 5 | One-tap Paste on the pill after a clipboard fallback | [x] |
 | 6 | Tapping the card body no longer stops a session | [x] |
-| 7 | 5-minute cap + warning, keyboard follow, Cancel, Insert fallback | [x] already in 1.0.7 |
-| 8 | Shake-to-return after snooze | [-] battery cost, the notification covers it |
+| 7 | The pill comes out with the keyboard | [x] |
+| 8 | 5-minute cap + warning, keyboard follow, Cancel, Insert fallback | [x] already in 1.0.7 |
+| 9 | Shake-to-return after snooze | [-] battery cost, the notification covers it |
 
 ## Steps
 
@@ -28,12 +29,14 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 - [x] 4 new strings in the 8 locales
 - [x] Service: busy/paste/warning glyph, tap guard, body taps removed
 - [x] Service: snooze deadline in the `floating_snoozed` marker
+- [x] Service: the keyboard opening re-probes the field and shows the pill
 - [x] Accessibility service: availability listener
 - [x] `AGENTS.md`, `CHANGELOG.md`, `docs/ui/overlay-1.0.7.md`
 - [x] `javac` off-device check for the changed Java files
 - [x] Python gates (translations, JNI parity, hygiene, release notes, licenses,
       release workflow) all pass
-- [x] CI green on `feat/v1.0.7` (run `47453375351`: both jobs success)
+- [ ] CI green on the final commit of `feat/v1.0.7` (run `47453375351` was
+      green on `d70ad2a`, before the keyboard trigger)
 - [ ] Device smoke test (busy glyph, warning glyph, one-tap Paste, snooze return)
 
 ## Verification log
@@ -53,6 +56,7 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
   Tests" (including `./gradlew testDebugUnitTest`, so the new
   `OverlayPillPolicyTest` and the extended `InputFieldHeuristicTest` ran) and
   "🚀 Build & Deploy APK".
+- `javac` re-run after the keyboard trigger: exit 0.
 
 ## Not verified here
 
