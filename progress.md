@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: planificación cerrada. Ejecución NO iniciada.**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 602 líneas (−20,7 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T — flota final en construcción** (fase 0 cerrada) |
+| Fase actual | **T — flota final en construcción** (3.ª tanda verificada) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 578** líneas (Java 18 107 + Rust 7 471) |
+| Producción (Java main + Rust) | **25 602** líneas (Java 18 102 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,8 %** (−6 730 líneas; Java −5 675, Rust −1 055) |
+| Avance de reducción | **20,7 %** (−6 706 líneas; Java −5 680, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **198 casos verdes** en 28 archivos |
+| Bucket K (verde obligatorio) | **223 casos verdes** en 30 archivos |
 | Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
-| Tests viejos restantes | **14 de 47** |
+| Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + shim JUnit: **198/198** verdes + 6 gates (2026-12-05) |
+| Última verificación | `javac` + shim JUnit: **223/223** verdes (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -59,7 +59,7 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (198/559 casos, 28/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (223/559 casos, 30/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
 - [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
@@ -254,7 +254,7 @@ y ese destino esté escrito y verde.
 | 2 | `CredentialOperationsTest.java` | 898 | por asignar (T0) | pendiente |
 | 3 | `CredentialMigrationTest.java` | 888 | por asignar (T0) | pendiente |
 | 4 | `SecureCredentialStoreTest.java` | 697 | por asignar (T0) | pendiente |
-| 5 | `SessionIdVisibilityTest.java` | 394 | por asignar (T0) | pendiente |
+| 5 | `SessionIdVisibilityTest.java` | 394 | — | eliminado 2026-12-05: guard estructural por reflexión (D17) |
 | 6 | `AudioRoutingPolicyTest.java` | 201 | **K** | sustituido 2026-12-05 (201 líneas) |
 | 7 | `PostProcessConfigurationGuardTest.java` | 283 | por asignar (T0) | pendiente |
 | 8 | `BoundedSourceCopyTest.java` | 173 | **K** | sustituido 2026-12-05 (173 líneas) |
@@ -271,10 +271,10 @@ y ese destino esté escrito y verde.
 | 19 | `CallRegistryTest.java` | 122 | **K** | sustituido 2026-12-05 (122 líneas, fake `Call`) |
 | 20 | `AppProfileRulesTest.java` | 161 | **K** | sustituido 2026-12-05 (161 líneas) |
 | 21 | `LocalLlmModelStoreTest.java` | 156 | **K** | sustituido 2026-12-05 (156 líneas, sin `@Rule`) |
-| 22 | `CredentialReadTest.java` | 149 | por asignar (T0) | pendiente |
+| 22 | `CredentialReadTest.java` | 149 | **K** | sustituido 2026-12-05 (149 líneas, 10 casos verdes) |
 | 23 | `AccessibilityInsertionTest.java` | 147 | por asignar (T0) | pendiente |
 | 24 | `ModelAvailabilityTest.java` | 89 | **K** | sustituido 2026-12-05 (89 líneas) |
-| 25 | `SubtitleTranslationPipelineTest.java` | 145 | por asignar (T0) | pendiente |
+| 25 | `SubtitleTranslationPipelineTest.java` | 144 | **K** | sustituido 2026-12-05 (144 líneas, 15 casos verdes) |
 | 26 | `NativeSessionPolicyTest.java` | 46 | **K** | sustituido 2026-12-05 (46 líneas) |
 | 27 | `StartupMigrationOrderingTest.java` | 138 | — | eliminado 2026-12-05: guard estructural de código fuente (D14/D17) |
 | 28 | `MarkerFileHelperPersistenceTest.java` | 134 | #35 | fusionado en `MarkerFileHelperTest` 2026-12-05 |
@@ -289,7 +289,7 @@ y ese destino esté escrito y verde.
 | 37 | `LocalLlmBridgeTest.java` | 90 | **K** | sustituido 2026-12-05 (90 líneas) |
 | 38 | `OverlayAnchorPolicyTest.java` | 71 | **K** | sustituido 2026-12-05 (71 líneas) |
 | 39 | `RecogServiceCallbackSafetyTest.java` | 93 | — | eliminado 2026-12-05: guard estructural de Rust (D14/D17) |
-| 40 | `TranscribeFileCancellationTest.java` | 89 | por asignar (T0) | pendiente |
+| 40 | `TranscribeFileCancellationTest.java` | 89 | — | eliminado 2026-12-05: guard de texto fuente (D14); el predicado vive en `PostProcessorTest` |
 | 41 | `AuraTranscribeBrandingTest.java` | 79 | por asignar (T0) | pendiente |
 | 42 | `SubtitlePrefsTest.java` | 55 | **K** | sustituido 2026-12-05 (55 líneas) |
 | 43 | `DictationSessionLimitTest.java` | 42 | **K** | sustituido 2026-12-05 (42 líneas) |
@@ -356,6 +356,8 @@ Viejos restantes:__/47
 | 2026-12-05 | en curso | Flota final C8/C7 (sha256, targets, copy, audio loop) | `javac` + shim: **7/7** y **9/9** verdes; 596 → 334 líneas |
 | 2026-12-05 | en curso | Flota final C8 (harness + registry) | `javac` + shim: **10/10** y **4/4** verdes; 411 → 306 líneas |
 | 2026-12-05 | en curso | Bucket T abierto (`TextFieldSelectionTest`) | `run.sh`: `TARGET SKIPPED 0/1`; el test falla al compilar contra el tipo inexistente, que es el rojo buscado |
+| 2026-12-05 | `8c6dc4e` | Flota final C8/C7 (lectura de credenciales, pipeline de traducción) | `javac` + shim: **10/10** y **15/15** verdes; 2 guards estructurales retirados (D14/D17) |
+| 2026-12-05 | `8c6dc4e` | Limpieza de miembros privados muertos (`isCjk`, 3 `TAG` sin uso) | Producción Java −6 líneas; sin cambio de comportamiento |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -369,6 +371,10 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 - **Host:** Termux arm64 sin KVM. Prohibido `./gradlew`, `cargo build/check/test`
   (`AGENTS.md` §3). Solo gates ligeros + `javac` off-device + `cargo fmt --check`.
 - **Gradle, lint, tests JVM y build nativo:** únicamente en GitHub Actions.
+- **`javac` contra `android.jar`:** el host tiene `android-sdk/platforms/android-37.0/android.jar`,
+  pero **no** están las dependencias de Gradle (androidx, Material, OkHttp, org.json) en
+  `~/.gradle` ni en `app/build`; por eso las clases Android no se pueden typecheckear aquí,
+  solo las puras (políticas, stores de fichero, utilidades).
 - **Device:** nada visual ni de audio está verificado; hace falta un arm64 real
   para overlay (pill, spinner, paste, snooze, caret), IME, popup, subtítulos y
   transcripción de fichero.
@@ -378,10 +384,15 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Continuar **T2-K** por C8 con las clases puras restantes: `CorrectionLearner`,
-   `FileSha256`, `SubtitleTranslationTargets`, `BoundedSourceCopy`,
-   `SubtitleAudioLoop`, `ModelImportHelper`, `LocalLlmModelStore`.
-2. Después `PostProcessorTest` (45 casos, el archivo más grande de la flota).
-3. C4 (markers + credenciales) cuando toque: necesitan stubs de Android
-   (`Context`, `Keystore`) que este host puede simular con stubs en `/tmp`.
-4. No empezar la fase 1 (comentarios) hasta que K esté completo y verde.
+1. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+   (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
+   `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
+   `AuraTranscribeBrandingTest`) solo se pueden sustituir y verificar con Gradle en CI;
+   `PostProcessConfigurationGuardTest` necesita además el stub de `org.json`.
+2. Producción: el siguiente recorte verificable es compactar las clases puras con
+   cobertura K completa (`CorrectionLearner`, `PromptProfiles`, `AppProfileRules`,
+   `DeviceMemoryPolicy`, las tres `Overlay*Policy`).
+3. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
+   pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
+   No se tocan a ciegas.
+4. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
