@@ -2137,35 +2137,20 @@ public class FloatingOverlayService extends Service {
     }
 
     static int calculateNearestEdgeX(int currentX, int bubbleWidth, int screenWidth) {
-        int centerX = currentX + bubbleWidth / 2;
-        if (centerX < screenWidth / 2) {
-            return 0;
-        } else {
-            return Math.max(0, screenWidth - bubbleWidth);
-        }
+        return OverlayWindowGeometry.calculateNearestEdgeX(currentX, bubbleWidth, screenWidth);
     }
 
     static int clampY(int y, int bubbleHeight, int screenHeight, int statusBarHeight) {
-        int maxY = Math.max(0, screenHeight - bubbleHeight);
-        int effectiveStatusBar = Math.min(statusBarHeight, maxY);
-        return Math.max(effectiveStatusBar, Math.min(y, maxY));
+        return OverlayWindowGeometry.clampY(y, bubbleHeight, screenHeight, statusBarHeight);
     }
 
     static int calculateRestingX(boolean isLeft, int screenWidth, int restingWidth) {
-        return isLeft ? 0 : Math.max(0, screenWidth - restingWidth);
+        return OverlayWindowGeometry.calculateRestingX(isLeft, screenWidth, restingWidth);
     }
 
     static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight, int statusBarHeight, int imeHeight, int margin) {
-        if (imeHeight <= 0) {
-            return currentY;
-        }
-        int imeTop = screenHeight - imeHeight;
-        int bubbleBottom = currentY + bubbleHeight;
-        if (bubbleBottom > imeTop) {
-            int targetY = imeTop - bubbleHeight - margin;
-            return Math.max(statusBarHeight, targetY);
-        }
-        return currentY;
+        return OverlayWindowGeometry.calculateImeAvoidanceY(
+                currentY, bubbleHeight, screenHeight, statusBarHeight, imeHeight, margin);
     }
 
     private void applyRestingAppearance(boolean isLeft) {
