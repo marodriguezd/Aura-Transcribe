@@ -9,10 +9,10 @@ import java.security.NoSuchAlgorithmException;
 
 /**
  * Incremental SHA-256 helper used to verify a downloaded model file before it
- * is activated (P0.3). Mirrors the release build's {@code checkModels} gate:
- * debug's runtime download must expose the same observable guarantee — a
- * truncated or corrupted GGUF never becomes the active model.
- *
+ * is activated (P0.3). The model is downloaded, never packaged, so this
+ * runtime check is the only guarantee — a truncated or corrupted GGUF never
+ * becomes the active model.
+
  * <p>Pure-JVM friendly (no Android framework classes) so the hash logic is
  * covered by the Guantelete unit-test gate.</p>
  */

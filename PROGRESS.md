@@ -116,3 +116,43 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 - The real Gradle `lintDebug` / `testDebugUnitTest` run in GitHub Actions.
 - No preset was tried against a real LLM: the shipped text is a prompt, and its
   style only shows when a provider actually generates the transcript.
+
+---
+
+# Progress — the speech model is delivered as a package, not bundled (unreleased)
+
+Legend: `[ ]` pending · `[x]` done
+
+## Items
+
+| # | Change | State |
+|---|--------|-------|
+| 1 | The APK and the AAB stop packaging the GGUF (`:model_assets` pack removed) | [x] |
+| 2 | `downloadModels` / `checkModels` / `copyModelLicense` / `verifyRelease*Model` removed | [x] |
+| 3 | APK-vs-AAB packaging decision and the model-less escape hatch removed | [x] |
+| 4 | `verifyNativeBuildDecision` keeps the native task-selection table | [x] |
+| 5 | `MODEL_LICENSE.md` / `MODEL_NOTICE.md` move to `app/src/main/assets/` | [x] |
+| 6 | Notice gate requires the model documents in both artifacts | [x] |
+| 7 | First-run download and the model catalog stay as the delivery path | [x] |
+
+## Steps
+
+- [x] `app/build.gradle.kts`: 2092 → 1041 lines, no model scaffolding left
+- [x] `settings.gradle.kts`, `model_assets/`, `scripts/verify_release_artifact.py`
+- [x] Both workflows: model steps, escape-hatch grep and `checkModels` removed
+- [x] `check_license_docs.py` fails if `model_assets`/`builtin-model` reappears
+- [x] `AGENTS.md`, `README.md`, `MODEL_LICENSE.md`, `MODEL_NOTICE.md`,
+      `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`
+- [x] Python gates and their self-tests pass
+- [ ] CI green on `feat/v1.0.7` (`assembleRelease` and `bundleRelease` model-free)
+- [ ] Device smoke test: release install → first-run download → transcription
+
+## Not verified here
+
+- No Gradle and no SDK on this host: `app/build.gradle.kts` is only validated by
+  the workflows, never locally.
+- No release artifact was inspected: `verify_artifact_notices.py` needs a built
+  APK or AAB to open.
+- `src/assets.rs` still contains the bundled-asset extraction path. It is inert
+  now (no asset is ever packaged) and was left untouched because changing it
+  needs a native rebuild.

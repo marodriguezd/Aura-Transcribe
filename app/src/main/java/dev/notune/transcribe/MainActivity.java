@@ -124,11 +124,10 @@ public class MainActivity extends AppCompatActivity {
             });
 
     /**
-     * Debug-model identity (P0.3). Must match {@code modelPackFiles} in
-     * {@code app/build.gradle.kts}: the runtime download only activates the
-     * model after verifying this exact SHA-256, so a truncated or corrupted
-     * file can never become the active model (same guarantee the release
-     * build's {@code checkModels} gate enforces for the bundled asset).
+     * First-run model identity (P0.3): the HF LFS object id of the verified
+     * Nemotron 3.5 GGUF at the pinned revision. The download only activates
+     * the model after verifying this exact SHA-256, so a truncated or
+     * corrupted file can never become the active model.
      */
     private static final String DEBUG_MODEL_NAME =
             "nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf";
@@ -989,8 +988,7 @@ public class MainActivity extends AppCompatActivity {
 
                 // Verify the download BEFORE it can become the active model
                 // (P0.3): a truncated or altered file is deleted and reported,
-                // never activated — matching the release build's checkModels
-                // guarantee.
+                // never activated.
                 String actualHash = FileSha256.sha256Hex(tmp);
                 if (cancelDebugModelDownload.get()) {
                     tmp.delete();
