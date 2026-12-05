@@ -180,10 +180,6 @@ public final class SubtitleDisplayStabilizer {
         return total > 0 && cjk * 2 >= total;
     }
 
-    private static boolean isCjk(String s) {
-        return isCjkDominant(s);
-    }
-
     public static int withPartialAlpha(int baseTextColor) {
         int origAlpha = (baseTextColor >>> 24) & 0xFF;
         int partialAlpha = (origAlpha * 191) / 255;
