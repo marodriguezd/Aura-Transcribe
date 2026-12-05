@@ -23,7 +23,7 @@ public class VoiceRecognitionService extends RecognitionService {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Callback mCallback;
-    private volatile int currentSessionId = 0;
+    private final RecognitionSessionPolicy session = new RecognitionSessionPolicy();
 
     @Override
     public void onCreate() {
@@ -37,7 +37,7 @@ public class VoiceRecognitionService extends RecognitionService {
 
     @Override
     protected void onStartListening(Intent recognizerIntent, Callback callback) {
-        currentSessionId++;
+        int sessionId = session.begin();
         mCallback = callback;
 
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -55,7 +55,7 @@ public class VoiceRecognitionService extends RecognitionService {
                 safeError(SpeechRecognizer.ERROR_CLIENT);
                 return;
             }
-            startListening(this, currentSessionId);
+            startListening(this, sessionId);
         } catch (Throwable t) {
             Log.e(TAG, "startListening failed", t);
             AudioDeviceManager.releaseMicrophone(this);
@@ -77,7 +77,7 @@ public class VoiceRecognitionService extends RecognitionService {
     protected void onCancel(Callback callback) {
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
-        currentSessionId++;
+        session.cancel();
         try {
             cancelNative();
         } catch (Throwable t) {
@@ -89,7 +89,7 @@ public class VoiceRecognitionService extends RecognitionService {
     public void onDestroy() {
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
-        currentSessionId++;
+        session.cancel();
         try {
             destroyNative();
         } catch (Throwable t) {
@@ -99,9 +99,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onReadyForSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
             try { cb.readyForSpeech(new Bundle()); } catch (RemoteException ignored) {}
@@ -109,9 +109,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onBeginningOfSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
             try { cb.beginningOfSpeech(); } catch (RemoteException ignored) {}
@@ -119,9 +119,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onRmsChanged(float rmsdB, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
             try { cb.rmsChanged(rmsdB); } catch (RemoteException ignored) {}
@@ -129,9 +129,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onEndOfSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
             try { cb.endOfSpeech(); } catch (RemoteException ignored) {}
@@ -139,11 +139,11 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onPartialText(String text, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
-            if (cb == null || text == null || text.trim().isEmpty()) return;
+            if (cb == null || !RecognitionSessionPolicy.isUsablePartial(text)) return;
             ArrayList<String> hypotheses = new ArrayList<>();
             hypotheses.add(text);
             Bundle bundle = new Bundle();
@@ -153,9 +153,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onResults(String text, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             AudioDeviceManager.releaseMicrophone(VoiceRecognitionService.this);
             Callback cb = mCallback;
             if (cb == null) return;
@@ -170,20 +170,18 @@ public class VoiceRecognitionService extends RecognitionService {
 
         if (settings.isPostProcessSwitchedOn()) {
             new PostProcessor(settings, mainHandler,
-                    () -> sessionId == currentSessionId,
+                    () -> session.accepts(sessionId),
                     this)
                     .process(text, new PostProcessor.PostProcessCallback() {
                 @Override
                 public void onSuccess(String refinedText) {
-                    if (sessionId != currentSessionId) return;
-                    String out = (refinedText != null && !refinedText.trim().isEmpty())
-                            ? refinedText : text;
-                    postResults(cb, out);
+                    if (!session.accepts(sessionId)) return;
+                    postResults(cb, RecognitionSessionPolicy.preferredText(refinedText, text));
                 }
 
                 @Override
                 public void onError(String error) {
-                    if (sessionId != currentSessionId) return;
+                    if (!session.accepts(sessionId)) return;
 
                     if (BuildConfig.DEBUG) {
                         Log.w(TAG, "Post-process failed, delivering raw text: " + error);
@@ -205,9 +203,9 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     public void onError(int errorCode, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             AudioDeviceManager.releaseMicrophone(VoiceRecognitionService.this);
             Callback cb = mCallback;
             if (cb == null) return;

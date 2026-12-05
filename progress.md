@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 697 líneas (−23,6 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 710 líneas (−23,5 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,12 +29,12 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 697** líneas (Java 17 197 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 710** líneas (Java 17 210 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,6 %** (−7 611 líneas; Java −6 585, Rust −1 026) |
+| Avance de reducción | **23,5 %** (−7 598 líneas; Java −6 572, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
+| Bucket T (objetivo, rojo) | **1 archivo / 5 casos** (`RecognitionSessionPolicyTest`, verde en local) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `debug_telegram` run `47565047017` **verde** (JVM tests, lint, native, APK) sobre `e6e9394`; `javac` + JUnit 4.13.2: **8/8** `DeviceMemoryPolicy` y **10/10** `SourceLanguageResolver` (2026-12-05) |
@@ -155,7 +155,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1067 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
-| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 235 | R |
+| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
 | C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
 | C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | 119 | OK |
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 164 | SUELO |
@@ -341,6 +341,7 @@ Viejos restantes:__/47
 | D21 | El helper de canales `Notifications` se midió en **+8 líneas** y se descartó; `themedInflater` se aplaza (el IME añade `DynamicColors`, el overlay no, y sale ~+2) | El programa reduce líneas: un helper de 3 usos que engorda el total no entra. `postToUi` sí fue rentable (−23) porque colapsa 6 bloques de 8 líneas. Los siguientes recortes reales están en compactar clases puras o en la fase 5, no en envoltorios de 1:1 |
 | D22 | `CorrectionLearner` baja 420 → 324 (−96) y se marca `SUELO`; el déficit de 81 líneas frente al objetivo 243 se redistribuye | El resto es algoritmo puro y contrato de la flota K (9 casos): `extractSingleWordCorrection`, validación, folding/Levenshtein y `ObservationWindow` con sus tiempos. Comprimirlo más exigiría fusionar ramas o borrar el `toString` probado, y la §6 fase 6 manda revertir lo ilegible |
 | D23 | `AppProfileRules` baja 146 → 106 (−40) y se marca `SUELO`; el déficit de 11 líneas frente al objetivo 95 se redistribuye | Quedan guardas de validación, IO atómica y el contrato de la flota K (6 casos). Comprimir más obligaría a borrar `isValidProfileId` (API pública aunque sin usos externos) o a eliminar la separación entre métodos, y la §6 fase 6 manda revertir lo ilegible |
+| D24 | Se amplía la flota con tests nuevos en `tests/pending/` y promoción por `git mv` (directriz del usuario); primer caso: `RecognitionSessionPolicy`, extraída de `VoiceRecognitionService` | La flota heredada sigue congelada: no se edita ningún test existente. `VoiceRecognitionService` es Android + JNI y no se puede instanciar en JVM, así que se extrae su política pura (sesión, partials, texto preferido) y se prueba (`RecognitionSessionPolicyTest`, 5 casos) antes de promoverla. Cuesta +13 líneas de producción netas (política 15, servicio −2), asumido a cambio de cobertura |
 
 ---
 
@@ -436,3 +437,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S22: `SecureCredentialStore` y `CredentialMigration` | 220 → 174 y 251 → 195 líneas (ambos ≤ objetivo); mensajes que los tests fijan conservados ("authentication", "version", nombre de la excepción del proveedor, sin secreto); `javac` + JUnit 4.13.2 real: **62/62** (`SecureCredentialStoreTest` + `CredentialMigrationTest`, con `MarkerFileHelper`/`ApiKeyRead`/`CredentialRead` + `android.jar`); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 5 S23: `AudioRecordBridge` | 195 → 164 líneas (−31; objetivo 100 no alcanzado sin rediseño de concurrencia): bucle de captura extraído a método, escalado RMS unificado, ramas de fallo compactadas conservando orden log→callback→stop→release; tipos verificados con `javac` + `android.jar` + stub de `AudioDeviceManager`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 3 S24: `NeuroSymbolicHarness` | 784 → 705 líneas (objetivo 755); enum y accesores en una línea, cadena booleana de tokens técnicos, `indexOf` para conjuntos de puntuación, bucles compactados; `javac` + JUnit 4.13.2 real: **10/10** de `NeuroSymbolicHarnessTest` (con stub de `PostProcessor.renderPromptTemplate`, ruta no ejercitada por el test); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Cobertura S25: `RecognitionSessionPolicy` + `VoiceRecognitionService` | política pura de 15 líneas (begin/cancel/accepts con guarda `>0`, `isUsablePartial`, `preferredText`); servicio 235 → 233 usando la política; test nuevo de 5 casos en `tests/pending/` verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
