@@ -27,14 +27,14 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T — flota final en construcción** (5.ª tanda + helper `NativeLibraries`) |
+| Fase actual | **T + fase 2** (helpers `NativeLibraries` y `MarkerStore` extraídos) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 601** líneas (Java 18 101 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 645** líneas (Java 18 145 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,8 %** (−6 707 líneas; Java −5 681, Rust −1 026) |
+| Avance de reducción | **20,6 %** (−6 663 líneas; Java −5 637, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **241 casos verdes** en 32 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection` y `OverlayWindowGeometry` ya promocionados) |
+| Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `debug_telegram` run `47546281601` **verde** (JVM tests, lint, native, APK); `javac` + JUnit 4.13.2: **87/87** (lote puro) (2026-12-05) |
@@ -85,7 +85,7 @@
 - [x] `bindOverlayViews()` (mata el bloque de 23 líneas duplicado)
 - [ ] `safely()` + narrowing de `catch (Throwable)` (104 sitios; 45 en overlay)
 - [ ] `MainActivity.postToUi()` (6 copias) + indentación del `try`
-- [ ] `MarkerStore` (tabla de markers) + test de lista literal
+- [x] `MarkerStore` (tabla de markers) + test de lista literal (13 nombres; `pp_api_key` sigue en `SecureCredentialStore`)
 - [ ] Gate: **hito A** (≤ 22 600) y bucket K 100 %
 
 ### Fase 3 — Métodos-dios Java (S2, S5, S6, S16)
@@ -137,7 +137,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2741 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 816 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1021 | R |
-| C4 | `SettingsManager.java` | 1324 | 623 | −701 | | — |
+| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | | — |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | | — |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36) y `NativeLibraries` (24) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Sus cuerpos antiguos ya desaparecieron de los servicios (los dos primeros) o de las 8 superficies ASR (el tercero), que delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24) y `MarkerStore` (44) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero) y de la tabla de constantes de `SettingsManager` (el cuarto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -337,6 +337,7 @@ Viejos restantes:__/47
 | D17 | D14 se extiende a la reflexión estructural: caen los guards que leen `LiveSubtitleService.java` y el que comprueba `volatile` por reflexión | `plan.md` §13 prohíbe reflexión y nombres de miembros privados; la volatilidad es del compilador, no un comportamiento observable en JVM |
 | D18 | `TextFieldSelection.extract` fija dos reglas que el test congelado exige: `fullText == null` ⇒ `DictationContext.EMPTY`, y los límites fuera de rango se recortan a `[0, len]` en vez de caer al texto completo | El test es el contrato; la producción nunca pasa `null` (convierte antes a `""`) y las selecciones reales de `AccessibilityNodeInfo` están en rango o son `-1`, así que el recorte solo mejora un caso degenerado sin cambiar el camino normal |
 | D19 | `NativeLibraries` no recibe test JVM: su contrato es el orden `c++_shared → android_transcribe_app → markNativeLoaded()` y el `try/catch (Throwable)` | `plan.md` §13 prohíbe mockear JNI y el comportamiento solo se observa cargando las `.so` reales; lo cubre el build nativo de `debug_telegram` (que enlaza y ejecuta el APK) más la compilación de CI. Un test con loader inyectable sería metaprogramación para ocultar la ausencia de prueba real |
+| D20 | `MarkerStore` posee los **13** markers de `SettingsManager`; `pp_api_key` sigue en `SecureCredentialStore` | Los nombres son contrato con Rust y se copiaron literalmente, congelados por test. `pp_api_key` pertenece al store de credenciales: incluirlo crearía una dependencia inversa `SecureCredentialStore → MarkerStore` sin ganancia |
 
 ---
 
@@ -367,6 +368,7 @@ Viejos restantes:__/47
 | 2026-12-05 | en curso | Seam `OverlayWindowGeometry` + promoción de `OverlayWindowGeometryTest` (T4) | `javac` + JUnit 4.13.2 real: **12/12** del seam y **87/87** del lote puro; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37 |
 | 2026-12-05 | `be4f3aa`+`f118d07` | **CI real** `debug_telegram` run `47546281601` (PR #26) | **success**: `testDebugUnitTest`, lint, build nativo arm64, APK debug; valida ambos seams en hardware de CI |
 | 2026-12-05 | en curso | Fase 2 S10: `NativeLibraries.ensureAsrLoaded()` en las 8 superficies ASR | 16 `System.loadLibrary` → 2 en un helper; −64 líneas netas (8 archivos, 8→1 líneas por bloque); `javac` del helper PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | `1fc5f20` | Fase 2 S9: `MarkerStore` (tabla de 13 markers) + test congelado | Rojo verificado (`javac` sin el tipo) → verde: **2/2** con JUnit 4.13.2 real; test promocionado con `git mv`; `javac` de `MarkerStore` PASS; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; `SettingsManager` (842 líneas) referencia la tabla |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -404,11 +406,11 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `MarkerStore`…) se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
 2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
    congelado en `tests/pending/` antes de tocar producción. Ya existen
-   `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry` y
-   `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI); los que
-   `plan.md` §13 aún nombra son `OverlaySnoozeController`, `OverlayDelivery`,
-   `OverlayTheming`, `OverlayGestures`, `OverlayNotifications` y `MarkerStore`. El
-   siguiente candidato verificado es `MarkerStore` (tabla de markers) seguido de
+   `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
+   `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI) y
+   `MarkerStore` (tabla + test); los que `plan.md` §13 aún nombra son
+   `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
+   y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
 3. Producción: el siguiente recorte verificable sigue siendo compactar las clases
    puras con cobertura K completa (`CorrectionLearner`, `PromptProfiles`,
