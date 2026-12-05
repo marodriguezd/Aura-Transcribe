@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 776 líneas (−23,3 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 697 líneas (−23,6 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 776** líneas (Java 17 276 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 697** líneas (Java 17 197 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,3 %** (−7 532 líneas; Java −6 506, Rust −1 026) |
+| Avance de reducción | **23,6 %** (−7 611 líneas; Java −6 585, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -161,7 +161,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 164 | SUELO |
 | C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | 79 | OK |
 | C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
-| C8 | `NeuroSymbolicHarness.java` | 857 | -102 | −959 | | — |
+| C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 | 705 | OK |
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 | 324 | SUELO (déficit 81) |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 89 | OK |
 | C8 | `App.java` | 178 | 86 | −92 | | — |
@@ -435,3 +435,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S21: `LocalLlmModelStore` + `ModelImportHelper.copyToTemp` | 346 → 188 y 90 → 89 líneas; el import GGUF reutiliza `copyToTemp` vía `SequenceInputStream` (cabecera 4 B + resto) y conserva validación de magic, mínimo 24 B, temp+promote atómico; `javac` + JUnit 4.13.2 real: **10/10** (`ModelImportHelperTest` 6 + `LocalLlmModelStoreTest` 4); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S22: `SecureCredentialStore` y `CredentialMigration` | 220 → 174 y 251 → 195 líneas (ambos ≤ objetivo); mensajes que los tests fijan conservados ("authentication", "version", nombre de la excepción del proveedor, sin secreto); `javac` + JUnit 4.13.2 real: **62/62** (`SecureCredentialStoreTest` + `CredentialMigrationTest`, con `MarkerFileHelper`/`ApiKeyRead`/`CredentialRead` + `android.jar`); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 5 S23: `AudioRecordBridge` | 195 → 164 líneas (−31; objetivo 100 no alcanzado sin rediseño de concurrencia): bucle de captura extraído a método, escalado RMS unificado, ramas de fallo compactadas conservando orden log→callback→stop→release; tipos verificados con `javac` + `android.jar` + stub de `AudioDeviceManager`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 3 S24: `NeuroSymbolicHarness` | 784 → 705 líneas (objetivo 755); enum y accesores en una línea, cadena booleana de tokens técnicos, `indexOf` para conjuntos de puntuación, bucles compactados; `javac` + JUnit 4.13.2 real: **10/10** de `NeuroSymbolicHarnessTest` (con stub de `PostProcessor.renderPromptTemplate`, ruta no ejercitada por el test); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
