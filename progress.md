@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **0 — planificación cerrada, ejecución no iniciada** |
-| Rama de trabajo | por crear: `refactor/1.0.8-slim` desde `feat/v1.0.8` |
+| Fase actual | **T — flota final en construcción** (fase 0 cerrada) |
+| Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
 | Producción (Java main + Rust) | **32 308** líneas (baseline 2026-12-05) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | 0 % (−0 líneas) |
+| Avance de reducción | 0 % (−0 líneas; aún no se toca producción) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | no creado |
-| Bucket T (objetivo, rojo) | no creado — `PASS 0/0` |
-| Tests viejos restantes | 47 de 47 |
-| Tests editados (auditoría) | 0 |
-| Última verificación CI | — |
+| Bucket K (verde obligatorio) | **38 casos verdes** en 5 archivos |
+| Bucket T (objetivo, rojo) | 0 casos escritos — `PASS 0/0` |
+| Tests viejos restantes | **42 de 47** |
+| Tests editados tras congelar | 0 |
+| Última verificación | `javac` + shim JUnit: 38/38 verdes (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -49,16 +49,17 @@
 - [x] `plan.md` escrito y cerrado (2026-12-05)
 - [x] `progress.md` creado con baseline medido y 86 filas de presupuesto
 - [x] Baseline de la flota de tests inventariado (47 archivos / 11 176 líneas)
-- [ ] Crear rama `refactor/1.0.8-slim`
-- [ ] Ejecutar el script de medición de `plan.md` §1.3 y confirmar cifras
+- [x] Crear rama `refactor/1.0.8-slim`
+- [x] Commit `docs: record 1.0.8 code-reduction baseline` (`06c9f35`)
+- [x] Ejecutar el script de medición de `plan.md` §1.3 y confirmar cifras
 - [ ] Refinar objetivos por archivo (fórmula §6 Fase 0) y congelarlos
-- [ ] Commit `docs: record 1.0.8 code-reduction baseline`
 
 ### Fase T — Flota de tests nueva y congelada
 
-- [ ] T0: `docs/test-contract.md` con las aserciones de los 47 archivos viejos
+- [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
+- [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K escrito y **100 % verde con el código sin tocar**
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (38/559 casos)
 - [ ] T2-T: bucket T escrito en `tests/target/` + runner `tests/target/run.sh`
 - [ ] T2-T: `y` congelado y registrado (`PASS 0/y`)
 - [ ] T3: mapeo `viejo → nuevo` completo para los 47 archivos
@@ -239,8 +240,9 @@ partida y se sustituyen clúster a clúster (T3) hasta `0/47`.
 
 ### 4.2 Mapa `viejo → nuevo` (T3)
 
-Rellenar en T0 con la aserción clave de cada archivo y su destino. Un archivo
-viejo **no se borra** hasta que su fila tenga destino y ese destino esté escrito.
+`Líneas` es el tamaño **actual** del archivo (heredado, o ya sustituido por la
+flota final). Un archivo heredado **no se borra** hasta que su fila tenga destino
+y ese destino esté escrito y verde.
 
 | # | Archivo viejo | Líneas | Destino | Estado |
 |---|---|---:|---|---|
@@ -276,19 +278,19 @@ viejo **no se borra** hasta que su fila tenga destino y ese destino esté escrit
 | 28 | `MarkerFileHelperPersistenceTest.java` | 134 | por asignar (T0) | pendiente |
 | 29 | `AudioDeviceManagerTest.java` | 130 | por asignar (T0) | pendiente |
 | 30 | `DictationContextTest.java` | 129 | por asignar (T0) | pendiente |
-| 31 | `InputFieldHeuristicTest.java` | 122 | por asignar (T0) | pendiente |
-| 32 | `OverlayScopePolicyTest.java` | 118 | por asignar (T0) | pendiente |
+| 31 | `InputFieldHeuristicTest.java` | 81 | **K** | sustituido 2026-12-05 (81 líneas) |
+| 32 | `OverlayScopePolicyTest.java` | 56 | **K** | sustituido 2026-12-05 (56 líneas) |
 | 33 | `DeviceMemoryPolicyTest.java` | 117 | por asignar (T0) | pendiente |
-| 34 | `OverlayPillPolicyTest.java` | 116 | por asignar (T0) | pendiente |
+| 34 | `OverlayPillPolicyTest.java` | 78 | **K** | sustituido 2026-12-05 (78 líneas) |
 | 35 | `MarkerFileHelperTest.java` | 106 | por asignar (T0) | pendiente |
 | 36 | `MarkerAtomicityTest.java` | 104 | por asignar (T0) | pendiente |
 | 37 | `LocalLlmBridgeTest.java` | 102 | por asignar (T0) | pendiente |
-| 38 | `OverlayAnchorPolicyTest.java` | 99 | por asignar (T0) | pendiente |
+| 38 | `OverlayAnchorPolicyTest.java` | 71 | **K** | sustituido 2026-12-05 (71 líneas) |
 | 39 | `RecogServiceCallbackSafetyTest.java` | 93 | por asignar (T0) | pendiente |
 | 40 | `TranscribeFileCancellationTest.java` | 89 | por asignar (T0) | pendiente |
 | 41 | `AuraTranscribeBrandingTest.java` | 79 | por asignar (T0) | pendiente |
 | 42 | `SubtitlePrefsTest.java` | 75 | por asignar (T0) | pendiente |
-| 43 | `DictationSessionLimitTest.java` | 67 | por asignar (T0) | pendiente |
+| 43 | `DictationSessionLimitTest.java` | 42 | **K** | sustituido 2026-12-05 (42 líneas) |
 | 44 | `SubtitleTranslationTargetsTest.java` | 64 | por asignar (T0) | pendiente |
 | 45 | `FileSha256Test.java` | 61 | por asignar (T0) | pendiente |
 | 46 | `ThemePrefsTest.java` | 50 | por asignar (T0) | pendiente |
@@ -333,6 +335,8 @@ Viejos restantes:__/47
 | 2026-12-05 | — | Medición de baseline (`plan.md` §1.3) | Java 23 782 + Rust 8 526 = 32 308 |
 | 2026-12-05 | — | Inventario de smells (`plan.md` §4) | 17 smells con evidencia; 0 miembros muertos |
 | 2026-12-05 | — | Flota de tests actual inventariada | 47 archivos / 11 176 líneas |
+| 2026-12-05 | `06c9f35` | gates ligeros sobre los documentos nuevos | `check_repo_hygiene`, `check_translations`, `check_jni_parity` (37), `check_license_docs`, `check_release_notes`, `check_release_workflow`: los 6 PASS |
+| 2026-12-05 | en curso | Flota final, primera tanda (C1 políticas + límite de sesión) | `javac` + shim JUnit: **38/38 verdes**; 527 → 328 líneas de test (−38 %) |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
@@ -355,8 +359,12 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. `git switch -c refactor/1.0.8-slim` (desde `feat/v1.0.8`, árbol limpio).
-2. Ejecutar el script de `plan.md` §1.3 y anotar la salida en §6.
-3. Refinar y congelar los objetivos de §3 (fórmula de Fase 0) y commitear
-   `docs: record 1.0.8 code-reduction baseline`.
-4. Arrancar **T0**: volcar `docs/test-contract.md` desde los 47 archivos viejos.
+1. Continuar **T2-K** por el clúster C4 (markers y credenciales): reescribir
+   `MarkerFileHelperTest`, `MarkerFileHelperPersistenceTest`, `MarkerAtomicityTest`
+   y los cuatro de credenciales con el mismo patrón (tabla de verdad, sin
+   comentarios, verificado con `javac` + shim).
+2. Después C5 (post-proceso/prompts) y C7 (subtítulos/audio), que son los que más
+   comportamiento cubren.
+3. Crear `tests/target/run.sh` y el primer archivo del bucket T cuando aparezca
+   la primera costura nueva (`MarkerStore`, fase 2).
+4. No empezar la fase 1 (comentarios) hasta que K esté completo y verde.
