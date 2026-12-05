@@ -443,16 +443,23 @@ jobs:
         # checkNativeAlignment proves the .so files on disk are aligned and
         # complete, but a packaging regression could still drop one from the
         # archive, and the JNI load would then only fail on a user's device.
+        # Written to a file instead of piped into grep. With `set -o pipefail`
+        # a `printf | grep -q` pipeline reports FAILURE when it succeeds:
+        # grep -q exits at the first match, printf then gets EPIPE, and the
+        # pipeline inherits that status. Verified on a real release APK: the
+        # step reported a missing library while printing "printf: write error:
+        # Broken pipe", which is only possible after grep found the match.
         mapfile -t APK_ENTRIES < <(unzip -Z1 "$APK")
+        printf '%s\n' "${APK_ENTRIES[@]}" > apk-entries.txt
         for LIB in lib/arm64-v8a/libandroid_transcribe_app.so \
                    lib/arm64-v8a/libaura_llm.so \
                    lib/arm64-v8a/libc++_shared.so; do
-          if ! printf '%s\n' "${APK_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+          if ! grep -Fqx "$LIB" apk-entries.txt; then
             echo "::error::$APK is missing $LIB"
             exit 1
           fi
         done
-        printf '%s\n' "${APK_ENTRIES[@]}" | grep '^lib/arm64-v8a/.*\.so$' \
+        grep '^lib/arm64-v8a/.*\.so$' apk-entries.txt \
           | sed 's/^/  native: /' || true
 
         # Full notice-set verification: MIT LICENSE, THIRD_PARTY_NOTICES.md,
@@ -527,16 +534,19 @@ jobs:
 
         # Same native-library presence gate as the APK, at the bundle's path: an
         # AAB stores each module's native libraries under `<module>/lib/`.
+        # Same file-based check as the APK: `printf | grep -q` under
+        # `pipefail` fails on a match (see the comment in the APK step).
         mapfile -t AAB_ENTRIES < <(unzip -Z1 "$AAB")
+        printf '%s\n' "${AAB_ENTRIES[@]}" > aab-entries.txt
         for LIB in base/lib/arm64-v8a/libandroid_transcribe_app.so \
                    base/lib/arm64-v8a/libaura_llm.so \
                    base/lib/arm64-v8a/libc++_shared.so; do
-          if ! printf '%s\n' "${AAB_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+          if ! grep -Fqx "$LIB" aab-entries.txt; then
             echo "::error::$AAB is missing $LIB"
             exit 1
           fi
         done
-        printf '%s\n' "${AAB_ENTRIES[@]}" | grep '^base/lib/arm64-v8a/.*\.so$' \
+        grep '^base/lib/arm64-v8a/.*\.so$' aab-entries.txt \
           | sed 's/^/  native: /' || true
 
         # Full notice-set verification, same contract as the APK: every required
