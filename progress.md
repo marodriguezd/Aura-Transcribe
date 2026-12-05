@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 189 líneas (−22,0 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 25 171 líneas (−22,1 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 189** líneas (Java 17 689 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 171** líneas (Java 17 671 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,0 %** (−7 119 líneas; Java −6 093, Rust −1 026) |
+| Avance de reducción | **22,1 %** (−7 137 líneas; Java −6 111, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -418,7 +418,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158, ≤ 163) y `SubtitleContextWindow` (79, objetivo 79). Siguen `AudioRoutingPolicy` (90), puro y con test K, y luego `OnDeviceSubtitleTranslator` y `LiveSubtitleService` (fase 5, CI-only). Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158, ≤ 163), `SubtitleContextWindow` (79, objetivo 79) y `AudioRoutingPolicy` (72, ≤ 77). Las clases puras del clúster C7 quedan cerradas; sigue la fase 5 (`OnDeviceSubtitleTranslator`, `LiveSubtitleService`, `AudioDeviceManager`, `AudioRecordBridge`), CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -430,3 +430,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `SourceLanguageResolver` | 209 → 119 líneas (−90, bajo el objetivo 126); `javac` + JUnit 4.13.2 real: **10/10** de `SourceLanguageResolverTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S17: compactación de `SubtitleDisplayStabilizer` | 246 → 158 líneas (−88, ≤ 163); API pública completa conservada; `javac` + JUnit 4.13.2 real: **16/16** de `SubtitleDisplayStabilizerTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S18: compactación de `SubtitleContextWindow` | 116 → 79 líneas (objetivo 79); `javac` + JUnit 4.13.2 real: **15/15** de `SubtitleTranslationPipelineTest` (cubre contexto, expiración, extracción y LRU); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 2/3 S19: compactación de `AudioRoutingPolicy` | 90 → 72 líneas (−18, ≤ 77); unificado `select(...)` con `requireSource` (input vs communication), misma preferencia BT→USB/cable; `javac` + JUnit 4.13.2 real: **15/15** de `AudioRoutingPolicyTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
