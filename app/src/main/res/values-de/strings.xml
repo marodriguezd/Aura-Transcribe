@@ -141,6 +141,9 @@
     <string name="pp_prompt">System-Prompt</string>
     <string name="pp_prompt_profile">Prompt-Profil</string>
     <string name="pp_prompt_default_name">Standard</string>
+    <string name="pp_prompt_formal_name">Formell</string>
+    <string name="pp_prompt_casual_name">Locker</string>
+    <string name="pp_prompt_very_casual_name">Sehr locker</string>
     <string name="pp_prompt_new">Neu</string>
     <string name="pp_prompt_delete">Löschen</string>
     <string name="pp_prompt_reset">Zurücksetzen</string>
@@ -153,9 +156,9 @@
     <string name="pp_prompt_delete_message">„%1$s“ wird dauerhaft entfernt.</string>
     <string name="pp_prompt_deleted">Prompt gelöscht</string>
     <string name="pp_prompt_delete_failed">Prompt konnte nicht gelöscht werden</string>
-    <string name="pp_prompt_reset_title">Standard-Prompt wiederherstellen?</string>
-    <string name="pp_prompt_reset_message">Deine Änderungen am Standard-Prompt werden verworfen.</string>
-    <string name="pp_prompt_reset_done">Standard-Prompt wiederhergestellt</string>
+    <string name="pp_prompt_reset_title">Diesen Prompt wiederherstellen?</string>
+    <string name="pp_prompt_reset_message">Deine Änderungen an „%1$s“ werden verworfen.</string>
+    <string name="pp_prompt_reset_done">Prompt wiederhergestellt</string>
     <string name="pp_prompt_save_failed">Prompt konnte nicht gespeichert werden</string>
     <string name="pp_save">Speichern</string>
     <string name="pp_saved">Einstellungen gespeichert</string>

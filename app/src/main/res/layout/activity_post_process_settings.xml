@@ -74,10 +74,10 @@
                     android:inputType="none"/>
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Prompt selector: the built-in default prompt plus the prompts the
-                 user created. It replaces the old style-preset dropdown: the active
+            <!-- Prompt selector: the built-in default, the Formal / Casual /
+                 Very casual presets and the prompts the user created. The active
                  prompt IS what the model receives, so there is one list, one editor
-                 and explicit New / Delete actions. -->
+                 and explicit New / Delete (Restore for a shipped prompt) actions. -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layout_prompt_profile"
                 android:layout_width="match_parent"

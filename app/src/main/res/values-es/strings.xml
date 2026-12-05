@@ -141,6 +141,9 @@
     <string name="pp_prompt">Prompt de sistema</string>
     <string name="pp_prompt_profile">Perfil de prompt</string>
     <string name="pp_prompt_default_name">Predeterminado</string>
+    <string name="pp_prompt_formal_name">Formal</string>
+    <string name="pp_prompt_casual_name">Informal</string>
+    <string name="pp_prompt_very_casual_name">Muy informal</string>
     <string name="pp_prompt_new">Nuevo</string>
     <string name="pp_prompt_delete">Eliminar</string>
     <string name="pp_prompt_reset">Restaurar</string>
@@ -153,9 +156,9 @@
     <string name="pp_prompt_delete_message">«%1$s» se eliminará de forma permanente.</string>
     <string name="pp_prompt_deleted">Prompt eliminado</string>
     <string name="pp_prompt_delete_failed">No se pudo eliminar el prompt</string>
-    <string name="pp_prompt_reset_title">¿Restaurar el prompt predeterminado?</string>
-    <string name="pp_prompt_reset_message">Se descartarán los cambios que hiciste en el prompt predeterminado.</string>
-    <string name="pp_prompt_reset_done">Prompt predeterminado restaurado</string>
+    <string name="pp_prompt_reset_title">¿Restaurar este prompt?</string>
+    <string name="pp_prompt_reset_message">Se descartarán los cambios que hiciste en «%1$s».</string>
+    <string name="pp_prompt_reset_done">Prompt restaurado</string>
     <string name="pp_prompt_save_failed">No se pudo guardar el prompt</string>
     <string name="pp_save">Guardar</string>
     <string name="pp_saved">Ajustes guardados</string>

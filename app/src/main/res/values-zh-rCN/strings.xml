@@ -144,9 +144,12 @@
     <string name="pp_prompt">系统提示词</string>
     <string name="pp_prompt_profile">提示词</string>
     <string name="pp_prompt_default_name">默认</string>
+    <string name="pp_prompt_formal_name">正式</string>
+    <string name="pp_prompt_casual_name">随意</string>
+    <string name="pp_prompt_very_casual_name">非常随意</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
-    <string name="pp_prompt_reset">恢复默认</string>
+    <string name="pp_prompt_reset">恢复</string>
     <string name="pp_prompt_new_title">新建提示词</string>
     <string name="pp_prompt_name_hint">名称</string>
     <string name="pp_prompt_name_required">请输入提示词名称</string>
@@ -156,9 +159,9 @@
     <string name="pp_prompt_delete_message">“%1$s”将被永久删除。</string>
     <string name="pp_prompt_deleted">提示词已删除</string>
     <string name="pp_prompt_delete_failed">无法删除提示词</string>
-    <string name="pp_prompt_reset_title">恢复默认提示词？</string>
-    <string name="pp_prompt_reset_message">对默认提示词的修改将被丢弃。</string>
-    <string name="pp_prompt_reset_done">已恢复默认提示词</string>
+    <string name="pp_prompt_reset_title">恢复此提示词？</string>
+    <string name="pp_prompt_reset_message">对「%1$s」的修改将被丢弃。</string>
+    <string name="pp_prompt_reset_done">提示词已恢复</string>
     <string name="pp_prompt_save_failed">无法保存提示词</string>
     <string name="pp_save">保存</string>
     <string name="pp_saved">设置已保存</string>

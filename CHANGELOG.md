@@ -4,6 +4,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Added
+- **Formal, Casual and Very casual post-processing presets.** The prompt list now carries three style presets next to the built-in default, and a preset is the shipped default prompt plus **one style clause**, so a preset changes capitalization, spacing and punctuation only and never rewrites the wording — editing the default prompt therefore never changes a preset underneath it (`SettingsManager.builtInPromptBody`, reads `pp_default_prompt` from the resources rather than the stored default). Formal capitalizes every sentence and line and closes each one with its final mark; Casual capitalizes but keeps punctuation light and drops the final period of a one-or-two-sentence message; Very casual writes the way a chat message would, without capitals or a final period. Their ids (`formal`, `casual`, `very casual`) are reserved the way the default's is, so a file written under one is that prompt's saved override (`PromptProfiles.isBuiltInId`): `customIds` skips it and `uniqueId` never hands it to a user profile. Editing a preset saves the override and turns the action into Restore instead of Delete, which drops it and reinstates the shipped text (`savePromptBody`, `deletePromptProfile`); per-app rules can target a preset like any other prompt. The three preset names are translated in all 8 locales, the style clauses stay non-translatable, and the restore dialog now names the prompt being restored.
+
 ## [1.0.7] - 2026-12-04 (versionCode 58)
 
 ### Added
