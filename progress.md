@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 710 líneas (−23,5 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 702 líneas (−23,5 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,12 +29,12 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 710** líneas (Java 17 210 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 702** líneas (Java 17 202 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,5 %** (−7 598 líneas; Java −6 572, Rust −1 026) |
+| Avance de reducción | **23,5 %** (−7 606 líneas; Java −6 580, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **248 casos verdes** en 34 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** |
+| Bucket T (objetivo, rojo) | **1 archivo / 8 casos** (`SubtitleTextMetricsTest`, verde en local) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `debug_telegram` run `47565047017` **verde** (JVM tests, lint, native, APK) sobre `e6e9394`; `javac` + JUnit 4.13.2: **8/8** `DeviceMemoryPolicy` y **10/10** `SourceLanguageResolver` (2026-12-05) |
@@ -152,7 +152,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1067 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1025 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -439,3 +439,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 3 S24: `NeuroSymbolicHarness` | 784 → 705 líneas (objetivo 755); enum y accesores en una línea, cadena booleana de tokens técnicos, `indexOf` para conjuntos de puntuación, bucles compactados; `javac` + JUnit 4.13.2 real: **10/10** de `NeuroSymbolicHarnessTest` (con stub de `PostProcessor.renderPromptTemplate`, ruta no ejercitada por el test); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Cobertura S25: `RecognitionSessionPolicy` + `VoiceRecognitionService` | política pura de 15 líneas (begin/cancel/accepts con guarda `>0`, `isUsablePartial`, `preferredText`); servicio 235 → 233 usando la política; test nuevo de 5 casos en `tests/pending/` verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Promoción S25: `RecognitionSessionPolicyTest` | `git mv` de `tests/pending/` a `app/src/test/`; **5/5** verde en local en su ubicación final; bucket K 243 → 248 casos (34 archivos), bucket T 0 |
+| 2026-12-05 | en curso | Cobertura S26: `SubtitleTextMetrics` + `LiveSubtitleService` | test escrito primero (`SubtitleTextMetricsTest`, 8 casos) y en rojo por `cannot find symbol`; seam puro de 34 líneas (`hasMeaningfulGrowth`, `countCjk`, `endsWithPunctuation`, `isPunctuationOnly`) y servicio 1067 → 1025; **8/8** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
