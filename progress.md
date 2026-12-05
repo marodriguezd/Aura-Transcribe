@@ -33,9 +33,9 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | 0 % (−0 líneas; aún no se toca producción) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **181 casos verdes** en 23 archivos |
+| Bucket K (verde obligatorio) | **190 casos verdes** en 26 archivos |
 | Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
-| Tests viejos restantes | **24 de 47** |
+| Tests viejos restantes | **16 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `javac` + shim JUnit: 38/38, 54/54 y 19/19 verdes (2026-12-05) |
 | Device smoke | no hecho |
@@ -59,7 +59,7 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (181/559 casos, 23/47 archivos)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (190/559 casos, 26/47 archivos)
 - [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
 - [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
 - [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
@@ -275,27 +275,27 @@ y ese destino esté escrito y verde.
 | 24 | `ModelAvailabilityTest.java` | 146 | por asignar (T0) | pendiente |
 | 25 | `SubtitleTranslationPipelineTest.java` | 145 | por asignar (T0) | pendiente |
 | 26 | `NativeSessionPolicyTest.java` | 46 | **K** | sustituido 2026-12-05 (46 líneas) |
-| 27 | `StartupMigrationOrderingTest.java` | 138 | por asignar (T0) | pendiente |
-| 28 | `MarkerFileHelperPersistenceTest.java` | 134 | por asignar (T0) | pendiente |
+| 27 | `StartupMigrationOrderingTest.java` | 138 | — | eliminado 2026-12-05: guard estructural de código fuente (D14/D17) |
+| 28 | `MarkerFileHelperPersistenceTest.java` | 134 | #35 | fusionado en `MarkerFileHelperTest` 2026-12-05 |
 | 29 | `AudioDeviceManagerTest.java` | 130 | por asignar (T0) | pendiente |
 | 30 | `DictationContextTest.java` | 94 | **K** | sustituido 2026-12-05 (94 líneas) |
 | 31 | `InputFieldHeuristicTest.java` | 81 | **K** | sustituido 2026-12-05 (81 líneas) |
 | 32 | `OverlayScopePolicyTest.java` | 56 | **K** | sustituido 2026-12-05 (56 líneas) |
 | 33 | `DeviceMemoryPolicyTest.java` | 118 | **K** | sustituido 2026-12-05 (118 líneas) |
 | 34 | `OverlayPillPolicyTest.java` | 78 | **K** | sustituido 2026-12-05 (78 líneas) |
-| 35 | `MarkerFileHelperTest.java` | 106 | por asignar (T0) | pendiente |
-| 36 | `MarkerAtomicityTest.java` | 104 | por asignar (T0) | pendiente |
+| 35 | `MarkerFileHelperTest.java` | 172 | **K** | sustituido 2026-12-05; absorbe #28 y #36 (172 líneas) |
+| 36 | `MarkerAtomicityTest.java` | 104 | #35 | fusionado en `MarkerFileHelperTest` 2026-12-05 |
 | 37 | `LocalLlmBridgeTest.java` | 102 | por asignar (T0) | pendiente |
 | 38 | `OverlayAnchorPolicyTest.java` | 71 | **K** | sustituido 2026-12-05 (71 líneas) |
-| 39 | `RecogServiceCallbackSafetyTest.java` | 93 | por asignar (T0) | pendiente |
+| 39 | `RecogServiceCallbackSafetyTest.java` | 93 | — | eliminado 2026-12-05: guard estructural de Rust (D14/D17) |
 | 40 | `TranscribeFileCancellationTest.java` | 89 | por asignar (T0) | pendiente |
 | 41 | `AuraTranscribeBrandingTest.java` | 79 | por asignar (T0) | pendiente |
-| 42 | `SubtitlePrefsTest.java` | 75 | por asignar (T0) | pendiente |
+| 42 | `SubtitlePrefsTest.java` | 55 | **K** | sustituido 2026-12-05 (55 líneas) |
 | 43 | `DictationSessionLimitTest.java` | 42 | **K** | sustituido 2026-12-05 (42 líneas) |
 | 44 | `SubtitleTranslationTargetsTest.java` | 58 | **K** | sustituido 2026-12-05 (58 líneas) |
 | 45 | `FileSha256Test.java` | 41 | **K** | sustituido 2026-12-05 (41 líneas) |
-| 46 | `ThemePrefsTest.java` | 50 | por asignar (T0) | pendiente |
-| 47 | `AsrEngineBridgeTest.java` | 45 | por asignar (T0) | pendiente |
+| 46 | `ThemePrefsTest.java` | 50 | #35 | eliminado 2026-12-05: sólo repetía el round-trip de markers |
+| 47 | `AsrEngineBridgeTest.java` | 21 | **K** | sustituido 2026-12-05 (21 líneas) |
 | | **47 archivos** | **11176** | | |
 
 ### 4.3 Medición (copiar en cada checkpoint)
@@ -346,6 +346,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `d733a56` | Flota final, tanda C7 (resolución de idioma, estabilizador, chunks, routing) | `javac` + shim JUnit: **54/54 verdes**; 1103 → 500 líneas |
 | 2026-12-05 | `5dd6381` | Flota final, tanda C5/C8 (memoria, sesión nativa, contexto de dictado) | `javac` + shim JUnit: **19/19 verdes** |
 | 2026-12-05 | en curso | Flota final, tanda C5 (prompt profiles + reglas por app) | `javac` + shim JUnit: **21/21 verdes**; 387 → 345 líneas |
+| 2026-12-05 | en curso | Flota final C4/C8 (markers, prefs, bridge) | `javac` + shim: **9/9** verdes; 5 archivos viejos retirados (2 fusionados, 3 guards) |
 | 2026-12-05 | en curso | Flota final C8/C5 (learner, import, LLM store) | `javac` + shim: **19/19** verdes; 649 → 497 líneas |
 | 2026-12-05 | en curso | Flota final C8/C7 (sha256, targets, copy, audio loop) | `javac` + shim: **7/7** y **9/9** verdes; 596 → 334 líneas |
 | 2026-12-05 | en curso | Flota final C8 (harness + registry) | `javac` + shim: **10/10** y **4/4** verdes; 411 → 306 líneas |
