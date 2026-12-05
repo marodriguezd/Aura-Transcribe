@@ -1,7 +1,3 @@
-//! Pure-Rust helpers for prompt formatting, output sanitization, and parameter
-//! clamping. Kept independent of `llama-cpp-2` and JNI so every edge case is
-//! fast and deterministic to unit test.
-
 pub const DEFAULT_THREADS: u32 = 4;
 pub const MIN_THREADS: u32 = 1;
 pub const MAX_THREADS: u32 = 8;
@@ -14,7 +10,6 @@ pub const DEFAULT_MAX_TOKENS: usize = 512;
 pub const MIN_MAX_TOKENS: usize = 16;
 pub const MAX_MAX_TOKENS: usize = 1024;
 
-/// Clamps requested CPU thread count to `1..=8`, defaulting to `4` when `<= 0`.
 pub fn clamp_threads(threads: i32) -> u32 {
     if threads <= 0 {
         return DEFAULT_THREADS;
@@ -22,7 +17,6 @@ pub fn clamp_threads(threads: i32) -> u32 {
     (threads as u32).clamp(MIN_THREADS, MAX_THREADS)
 }
 
-/// Clamps requested KV context window to `512..=4096`, defaulting to `1024` when `<= 0`.
 pub fn clamp_context_size(context_size: i32) -> u32 {
     if context_size <= 0 {
         return DEFAULT_CONTEXT_SIZE;
@@ -30,7 +24,6 @@ pub fn clamp_context_size(context_size: i32) -> u32 {
     (context_size as u32).clamp(MIN_CONTEXT_SIZE, MAX_CONTEXT_SIZE)
 }
 
-/// Clamps requested maximum generated tokens to `16..=1024`, defaulting to `512` when `<= 0`.
 pub fn clamp_max_tokens(max_tokens: i32) -> usize {
     if max_tokens <= 0 {
         return DEFAULT_MAX_TOKENS;
@@ -38,8 +31,6 @@ pub fn clamp_max_tokens(max_tokens: i32) -> usize {
     (max_tokens as usize).clamp(MIN_MAX_TOKENS, MAX_MAX_TOKENS)
 }
 
-/// Formats system and user prompts using a standard ChatML template as a
-/// fallback when a GGUF model does not embed a chat template in its metadata.
 pub fn format_chatml_prompt(system_prompt: &str, user_prompt: &str) -> String {
     let mut out = String::with_capacity(system_prompt.len() + user_prompt.len() + 96);
     if !system_prompt.trim().is_empty() {
@@ -53,11 +44,6 @@ pub fn format_chatml_prompt(system_prompt: &str, user_prompt: &str) -> String {
     out
 }
 
-/// Sanitizes raw model output for dictation post-processing:
-/// - Strips `<think>...</think>` reasoning blocks (case-insensitive, multiline).
-/// - Strips unclosed `<think>...` trailing blocks and orphan leading `... </think>` prefixes.
-/// - Trims surrounding whitespace.
-/// - Strips empty markdown code fences (e.g. ```` ```\n``` ````) to `""`.
 pub fn sanitize_output(raw: &str) -> String {
     let stripped = strip_think_blocks(raw);
     let trimmed = stripped.trim();
@@ -72,7 +58,6 @@ fn strip_think_blocks(input: &str) -> String {
     let open_tag = "<think>";
     let close_tag = "</think>";
 
-    // Fast path: neither tag is present.
     if !lower.contains(open_tag) && !lower.contains(close_tag) {
         return input.to_string();
     }
@@ -80,8 +65,6 @@ fn strip_think_blocks(input: &str) -> String {
     let mut result = String::with_capacity(input.len());
     let mut cursor = 0;
 
-    // If an orphan `</think>` appears before any `<think>` (e.g., when a model
-    // template pre-opens `<think>` in the prompt), drop everything up to it.
     if let Some(first_close) = lower.find(close_tag) {
         let first_open = lower.find(open_tag);
         if first_open.map_or(true, |o| first_close < o) {
@@ -97,7 +80,6 @@ fn strip_think_blocks(input: &str) -> String {
             if let Some(rel_close) = lower[after_open..].find(close_tag) {
                 cursor = after_open + rel_close + close_tag.len();
             } else {
-                // Unclosed `<think>`: drop the remainder to avoid leaking reasoning.
                 break;
             }
         } else {
@@ -114,7 +96,7 @@ fn is_empty_code_fence(trimmed: &str) -> bool {
         return false;
     }
     let inner = &trimmed[3..trimmed.len() - 3];
-    // Allow an optional language tag on the opening fence line (e.g. ```text\n```).
+
     if let Some(newline_idx) = inner.find('\n') {
         let lang_line = inner[..newline_idx].trim();
         let body = inner[newline_idx + 1..].trim();

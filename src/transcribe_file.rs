@@ -70,7 +70,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         }
     }
 
-    // Load engine in background: decode setup must not wait for model I/O
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
@@ -132,8 +131,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         return;
     }
 
-    // Allocate and copy the PCM array outside `STATE` so `cancelNative`/`cleanupNative`
-    // cannot stall behind a large JNI transfer.
     let mut buffer = vec![0.0f32; len];
     if env
         .get_float_array_region(&samples_array, 0, &mut buffer)
@@ -171,7 +168,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         };
         let obj = target_ref.as_obj();
 
-        // Ensure engine is loaded (waits if another thread is loading)
         if engine::get_engine().is_none() {
             if cancelled.load(Ordering::SeqCst) {
                 return;

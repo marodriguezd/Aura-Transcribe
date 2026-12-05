@@ -1,9 +1,3 @@
-//! Isolated JNI bridge for `dev.notune.transcribe.LocalLlmBridge`.
-//!
-//! All non-JNI symbols in `libaura_llm.so` are hidden via `exports.map` so
-//! `llama.cpp`'s embedded `ggml` never collides with `transcribe-cpp`'s `ggml`
-//! in `libandroid_transcribe_app.so`.
-
 pub mod engine;
 pub mod sanitize;
 
