@@ -279,6 +279,10 @@
 
     <!-- Floating overlay & accessibility auto-paste (feature/floating-bubble-dictation) -->
     <string name="floating_bubble_description">Floating voice dictation bubble</string>
+    <string name="floating_bubble_processing">Transcribing — tap the bubble to see it</string>
+    <string name="floating_bubble_paste">Paste the transcript from the clipboard</string>
+    <string name="floating_bubble_no_accessibility">Accessibility access is off — results are copied to the clipboard</string>
+    <string name="floating_hint_no_accessibility">Accessibility off — results go to the clipboard</string>
     <string name="floating_status_idle">Tap bubble to speak</string>
     <string name="floating_status_transcribing">Transcribing…</string>
     <string name="floating_status_ready">Ready</string>

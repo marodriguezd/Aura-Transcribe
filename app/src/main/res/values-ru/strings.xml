@@ -256,6 +256,10 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Плавающий пузырь голосового диктовщика</string>
+    <string name="floating_bubble_processing">Распознавание: коснитесь пузырька, чтобы увидеть текст</string>
+    <string name="floating_bubble_paste">Вставить расшифровку из буфера обмена</string>
+    <string name="floating_bubble_no_accessibility">Доступ к спец. возможностям выключен: результаты копируются в буфер обмена</string>
+    <string name="floating_hint_no_accessibility">Спец. возможности выключены: результаты попадут в буфер обмена</string>
     <string name="floating_status_idle">Нажмите на пузырь, чтобы говорить</string>
     <string name="floating_status_transcribing">Транскрибирование…</string>
     <string name="floating_status_ready">Готово</string>

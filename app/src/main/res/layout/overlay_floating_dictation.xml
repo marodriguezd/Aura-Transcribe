@@ -38,6 +38,20 @@
                 android:src="@drawable/ic_mic"
                 app:tint="?attr/colorOnPrimary" />
 
+            <!-- Busy glyph (1.0.7): while the transcript is refined after the
+                 microphone closed, the collapsed pill shows an indeterminate
+                 spinner instead of the idle microphone, exactly as Wispr Flow's
+                 bubble does. It replaces the icon, so the pill never shows two
+                 states at once; the waveform steps aside for it as well. -->
+            <ProgressBar
+                android:id="@+id/floating_bubble_progress"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:importantForAccessibility="no"
+                android:indeterminateTint="?attr/colorOnPrimary"
+                android:visibility="gone" />
+
             <dev.notune.transcribe.WaveformView
                 android:id="@+id/floating_bubble_waveform"
                 android:layout_width="40dp"

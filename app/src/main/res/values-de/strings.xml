@@ -256,6 +256,10 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Schwebende Sprachdiktat-Blase</string>
+    <string name="floating_bubble_processing">Transkribiere — tippe auf die Blase, um es zu sehen</string>
+    <string name="floating_bubble_paste">Transkript aus der Zwischenablage einfügen</string>
+    <string name="floating_bubble_no_accessibility">Bedienungshilfen sind aus — Ergebnisse werden in die Zwischenablage kopiert</string>
+    <string name="floating_hint_no_accessibility">Bedienungshilfen aus — Ergebnisse gehen in die Zwischenablage</string>
     <string name="floating_status_idle">Tippen Sie auf die Blase, um zu sprechen</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>

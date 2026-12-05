@@ -256,6 +256,10 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Bolha flutuante de ditado por voz</string>
+    <string name="floating_bubble_processing">A transcrever: toca na bolha para ver</string>
+    <string name="floating_bubble_paste">Colar a transcrição da área de transferência</string>
+    <string name="floating_bubble_no_accessibility">O acesso de acessibilidade está desativado: os resultados são copiados para a área de transferência</string>
+    <string name="floating_hint_no_accessibility">Acessibilidade desativada: os resultados vão para a área de transferência</string>
     <string name="floating_status_idle">Toque na bolha para falar</string>
     <string name="floating_status_transcribing">Transcrevendo…</string>
     <string name="floating_status_ready">Pronto</string>

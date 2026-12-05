@@ -89,11 +89,13 @@ public class FloatingOverlayService extends Service {
     // bubble comes back where the user left it across service restarts.
     private static final String BUBBLE_POS_MARKER = "floating_bubble_pos";
 
-    // Marker file in filesDir() holding "1" while the pill is snoozed, so a
-    // service the system restarted (START_STICKY after a low-memory kill)
-    // does not bring the control back over the screen the user just cleared
-    // it from. An explicit start, the notification's Show action and a
-    // stopped service all drop it (see hideForNow/leaveSnooze).
+    // Marker file in filesDir() holding the epoch-millisecond deadline of a
+    // snooze, so a service the system restarted (START_STICKY after a
+    // low-memory kill) does not bring the control back over the screen the
+    // user just cleared it from, and the pause still ends on its own after
+    // OverlayPillPolicy.SNOOZE_MS. An explicit start, the notification's
+    // Show action and a stopped service all drop it (see
+    // hideForNow/leaveSnooze).
     private static final String SNOOZE_MARKER = "floating_snoozed";
 
     static {
@@ -155,6 +157,20 @@ public class FloatingOverlayService extends Service {
      */
     private Runnable mPillConfirmResetRunnable;
     private int mPillConfirmGeneration;
+
+    /**
+     * True while the pill shows the delivery check glyph: the glyph derived
+     * from the session state must not overwrite it halfway through the
+     * confirmation.
+     */
+    private boolean mPillConfirmShowing = false;
+
+    /**
+     * Spinner in the collapsed pill while a transcript is refined, and its
+     * substitute for the mic glyph (see {@link OverlayPillPolicy}): the card is
+     * closed, so the pill is the only place where that state can show.
+     */
+    private ProgressBar mBubbleProgress;
 
     // Bubble position (window offset) kept while the panel is expanded, so the
     // bubble returns exactly where the user left it after collapsing.
@@ -292,6 +308,8 @@ public class FloatingOverlayService extends Service {
     }
 
     private final Runnable mInactivityRunnable = this::enterRestingState;
+    /** Ends a snooze on its own once the fixed window has passed. */
+    private final Runnable mSnoozeReturnRunnable = this::leaveSnooze;
     /** Collapses the card once the "Inserted" confirmation has been shown. */
     private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
@@ -313,8 +331,9 @@ public class FloatingOverlayService extends Service {
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         // "Not now" outlives the process: a service the system restarts has
         // to come back the way the user left it instead of dropping the pill
-        // on top of the app they were reading.
-        mSnoozed = MarkerFileHelper.exists(this, SNOOZE_MARKER);
+        // on top of the app they were reading, and it ends by itself once the
+        // fixed window has passed (see OverlayPillPolicy.snoozeRemaining).
+        mSnoozed = restoreSnooze();
 
         // The manifest declares foregroundServiceType="microphone", so
         // startForeground() REQUIRES RECORD_AUDIO on API 31+. Without the
@@ -543,6 +562,7 @@ public class FloatingOverlayService extends Service {
         mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
         mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
+        mBubbleProgress = mOverlayView.findViewById(R.id.floating_bubble_progress);
 
         int layoutFlag = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
 
@@ -585,6 +605,16 @@ public class FloatingOverlayService extends Service {
             });
         });
         FloatingDictationAccessibilityService.setCaretMoveListener(this::onCaretMoved);
+        // Accessibility access can be revoked (or granted) while this window
+        // stays on screen, and that is not a focus event: without this the
+        // pill would keep promising to insert text it can only copy.
+        FloatingDictationAccessibilityService.setAvailabilityListener(available -> {
+            if (mMainHandler == null) return;
+            mMainHandler.post(() -> {
+                if (mIsDestroyed) return;
+                onAccessibilityAvailabilityChanged();
+            });
+        });
         seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
     }
@@ -1076,11 +1106,15 @@ public class FloatingOverlayService extends Service {
                         } else if (wasHoldRecording) {
                             snapToNearestEdge(null);
                         } else if (isClick) {
+                            // The tap is answered from the state, never
+                            // swallowed: a transcript in flight opens the
+                            // card that shows it, and a transcript on the
+                            // clipboard is pasted from the pill (see
+                            // OverlayPillPolicy and retryPillPaste).
                             if (mWasRestingOnDown && !sessionRanDuringGesture) {
-                                expandPanel();
-                                startRecordingSession();
+                                onRestingPillTap();
                             } else if (!mWasRestingOnDown) {
-                                togglePanel();
+                                onPillTap();
                             } else {
                                 snapToNearestEdge(null);
                             }
@@ -1166,17 +1200,10 @@ public class FloatingOverlayService extends Service {
             }
         });
 
-        // While words are on screen the record row is gone, so the transcript
-        // itself is the stop target. The listener goes on the body ScrollView as
-        // well as on the card: a scrolling transcript consumes the touch itself,
-        // so without this a long transcript would have no reliable way to stop.
-        View.OnClickListener stopWhenRecording = v -> {
-            if (mIsRecording) stopRecordingSession();
-        };
-        mPanelRoot.setOnClickListener(stopWhenRecording);
-        if (mPartialScroll != null) {
-            mPartialScroll.setOnClickListener(stopWhenRecording);
-        }
+        // The card body does NOT stop the session on tap: Wispr Flow's bubble
+        // body never stops either, and the header's 48 dp stop control is the
+        // one stop surface while the transcript streams. The body therefore
+        // stays readable and selectable without ending the session.
 
         // Long-press copies the finished transcript: the fallback when neither
         // accessibility insertion nor the Insert button can deliver it.
@@ -1317,6 +1344,46 @@ public class FloatingOverlayService extends Service {
         mIsHoveringDismiss = false;
     }
 
+    /**
+     * A tap on the resting pill, which is the one-tap way into a new session.
+     *
+     * <p>The tap is answered from the session state, never swallowed: a
+     * transcript that is still in flight opens the card that shows it (spinner
+     * and Cancel) instead of starting a session over it, and a transcript on
+     * the clipboard is pasted instead (see {@link #retryPillPaste()}).
+     */
+    private void onRestingPillTap() {
+        if (mIsDestroyed) return;
+        if (mResultPending) {
+            expandPanel();
+            return;
+        }
+        if (mTranscribedResult != null) {
+            retryPillPaste();
+            return;
+        }
+        expandPanel();
+        startRecordingSession();
+    }
+
+    /**
+     * A tap on the full pill while the card is closed: the ordinary
+     * expand/collapse, answered from the same state as
+     * {@link #onRestingPillTap()}.
+     */
+    private void onPillTap() {
+        if (mIsDestroyed) return;
+        if (mResultPending) {
+            expandPanel();
+            return;
+        }
+        if (mTranscribedResult != null) {
+            retryPillPaste();
+            return;
+        }
+        togglePanel();
+    }
+
     private void togglePanel() {
         if (mPanelRoot.getVisibility() == View.VISIBLE) {
             collapsePanel();
@@ -1348,6 +1415,9 @@ public class FloatingOverlayService extends Service {
         // Full-width panel, IME style: stretch the window to near-screen width
         // and anchor it below the status bar, centered horizontally.
         resizeWindow(true);
+        // The card is open now, so the pill no longer carries the paste or the
+        // warning: the state decides instead of a stale glyph.
+        updatePillGlyph();
     }
 
     private void collapsePanel() {
@@ -1380,6 +1450,9 @@ public class FloatingOverlayService extends Service {
         // Closing the card ends the only reason the bubble had to stay
         // visible without a focused field.
         applyScopeVisibility();
+        // The transcript that was waiting for Insert is gone with the card, so
+        // the pill goes back to the glyph its state asks for.
+        updatePillGlyph();
     }
 
     /**
@@ -1726,8 +1799,9 @@ public class FloatingOverlayService extends Service {
      * Starts the push-to-talk recording once the hold has lasted long enough.
      * The card stays closed on purpose: the pill already shows the waveform,
      * and opening a panel mid-sentence would cover the field being dictated
-     * into. If accessibility cannot insert the result, {@link #deliverFinalText}
-     * opens the card so the transcript is never left without a surface.
+     * into. If accessibility cannot insert the result, the pill shows the
+     * paste glyph instead of opening the card (see {@link #deliverFinalText}
+     * and {@link #retryPillPaste()}).
      */
     private void beginHoldRecording() {
         if (!mHoldArmed || mIsDestroyed || mIsRecording || mResultPending) {
@@ -1817,6 +1891,18 @@ public class FloatingOverlayService extends Service {
     }
 
     private void startRecordingSession() {
+        if (mResultPending) {
+            // A transcript is still in flight (transcribing or refining), and
+            // starting a session here would drop it without ever showing it
+            // (see OverlayPillPolicy). The card shows it with its spinner
+            // and Cancel, so the tap is answered instead of swallowed. The
+            // check comes before anything else: a refused start must not
+            // cancel the confirmation that is on screen.
+            if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
+                expandPanel();
+            }
+            return;
+        }
         cancelInactivityTimer();
         cancelDeliveryConfirmation();
         SettingsManager sm = new SettingsManager(this);
@@ -1877,7 +1963,7 @@ public class FloatingOverlayService extends Service {
         // the spinner takes the slot until the transcript is ready.
         updateStopButtonVisibility();
         if (mProgress != null) mProgress.setVisibility(View.VISIBLE);
-        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
+        if (mHintText != null) mHintText.setText(idleHintRes());
         applyOverlayIconTints();
         stopPulseAnimation();
         AudioDeviceManager.releaseMicrophone(this);
@@ -1899,7 +1985,7 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         applyOverlayIconTints();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
-        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
+        if (mHintText != null) mHintText.setText(idleHintRes());
         mStatusText.setText(getString(R.string.floating_status_ready));
         mCancelButton.setVisibility(View.GONE);
         mInsertButton.setVisibility(View.GONE);
@@ -1957,8 +2043,11 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed) return;
         mSnoozed = true;
         // Persisted before the window goes: a snooze is a decision about the
-        // screen, not about this process instance.
-        MarkerFileHelper.writeString(this, SNOOZE_MARKER, "1");
+        // screen, not about this process instance, and the deadline it holds
+        // is what makes the pause end by itself after the fixed window.
+        MarkerFileHelper.writeString(this, SNOOZE_MARKER,
+                OverlayPillPolicy.snoozeMarker(System.currentTimeMillis()));
+        scheduleSnoozeReturn(OverlayPillPolicy.SNOOZE_MS);
         // The gesture just ended on the hide target, so the hold that protects
         // a finger reaching for the pill does not apply here: without this the
         // hide would wait for that hold to expire and the pill would linger
@@ -1987,8 +2076,44 @@ public class FloatingOverlayService extends Service {
     private void leaveSnooze() {
         if (!mSnoozed) return;
         mSnoozed = false;
+        if (mMainHandler != null) {
+            mMainHandler.removeCallbacks(mSnoozeReturnRunnable);
+        }
         MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
         refreshNotification();
+        // The window was hidden when the snooze started, and the window that
+        // comes back by itself has no focus event to lean on: without this
+        // the pause would end with a pill nobody can see. The callers that
+        // end a snooze explicitly re-apply the scope themselves, which is a
+        // no-op once the window already matches.
+        applyScopeVisibility();
+    }
+
+    /**
+     * Reads the persisted snooze on start-up and restores only the time that
+     * is left of the fixed window: a service the system restarted comes back
+     * the way the user left it, and the pause still ends on its own instead
+     * of waiting for the next focus change.
+     */
+    private boolean restoreSnooze() {
+        String marker = MarkerFileHelper.readString(this, SNOOZE_MARKER, null);
+        long remaining = OverlayPillPolicy.snoozeRemaining(
+                marker, System.currentTimeMillis());
+        if (remaining < 0L) return false;
+        if (remaining == 0L) {
+            // The window ran out while the process was gone: the marker is
+            // stale and the pill is already due back.
+            MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
+            return false;
+        }
+        scheduleSnoozeReturn(remaining);
+        return true;
+    }
+
+    private void scheduleSnoozeReturn(long delayMs) {
+        if (mMainHandler == null) return;
+        mMainHandler.removeCallbacks(mSnoozeReturnRunnable);
+        mMainHandler.postDelayed(mSnoozeReturnRunnable, delayMs);
     }
 
     private void clearPartialText() {
@@ -2138,7 +2263,7 @@ public class FloatingOverlayService extends Service {
         mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
-        if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
+        if (mHintText != null) mHintText.setText(idleHintRes());
         if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
         // Attempt direct insertion via AccessibilityService first
@@ -2167,11 +2292,20 @@ public class FloatingOverlayService extends Service {
         // Insertion is unavailable: keep the finished transcript where the
         // partials were and leave the Insert action (plus long-press to copy)
         // as the way out. Holding the body height keeps the card from jumping.
-        // A push-to-talk session kept the card closed, so it has to be opened
-        // here: otherwise the transcript and its Insert button would live in a
-        // panel the user never sees.
-        if (mPanelRoot != null && mPanelRoot.getVisibility() != View.VISIBLE) {
-            expandPanel();
+        // A push-to-talk session kept the card closed, and the card does not
+        // have to open now: the pill shows the paste glyph and one tap on it
+        // puts the text in (see retryPillPaste), so the control the user is
+        // already looking at carries the state instead of a panel over the
+        // field they were just dictating into.
+        if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
+            updatePillGlyph();
+            scheduleInactivityTimer();
+            applyScopeVisibility();
+            if (mBubbleRoot != null) {
+                mBubbleRoot.announceForAccessibility(
+                        getString(R.string.floating_bubble_paste));
+            }
+            return;
         }
         // COPIED: the field refused the insertion and the text is on the
         // clipboard instead, so the header says that. A background toast (the
@@ -2191,6 +2325,9 @@ public class FloatingOverlayService extends Service {
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
         applyScopeVisibility();
+        // The transcript now waits for Insert in an open card: the pill is
+        // hidden, but its glyph has to stop claiming the paste action.
+        updatePillGlyph();
     }
 
     /**
@@ -2228,6 +2365,10 @@ public class FloatingOverlayService extends Service {
     private void showPillDeliveryConfirmation() {
         if (mIsDestroyed || mBubbleIcon == null) return;
         final int generation = ++mPillConfirmGeneration;
+        mPillConfirmShowing = true;
+        // The check replaces whatever the pill was drawing, spinner included.
+        if (mBubbleProgress != null) mBubbleProgress.setVisibility(View.GONE);
+        mBubbleIcon.setVisibility(View.VISIBLE);
         mBubbleIcon.setImageResource(R.drawable.ic_check_circle);
         ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
                 MaterialColors.getColor(mBubbleIcon,
@@ -2251,8 +2392,10 @@ public class FloatingOverlayService extends Service {
         mPillConfirmResetRunnable = () -> {
             if (mIsDestroyed || generation != mPillConfirmGeneration) return;
             mPillConfirmResetRunnable = null;
-            // Restores the mic/headset glyph and its on-primary tint together,
-            // so a theme reapply and this reset cannot disagree.
+            mPillConfirmShowing = false;
+            // Restores the glyph the session state asks for (mic, paste or the
+            // warning) with its tint, so a theme reapply and this reset cannot
+            // disagree.
             applyOverlayIconTints();
         };
         mMainHandler.postDelayed(mPillConfirmResetRunnable, PILL_CONFIRM_HOLD_MS);
@@ -2282,6 +2425,13 @@ public class FloatingOverlayService extends Service {
     private void cancelDeliveryConfirmation() {
         if (mMainHandler != null) {
             mMainHandler.removeCallbacks(mDeliveryConfirmRunnable);
+        }
+        // The confirmation was cut short (a new session started, or the card
+        // reopened): the check glyph is no longer the pill's state, so the
+        // glyph derived from the state takes over again.
+        if (mPillConfirmShowing) {
+            mPillConfirmShowing = false;
+            updatePillGlyph();
         }
     }
 
@@ -2314,6 +2464,35 @@ public class FloatingOverlayService extends Service {
             return;
         }
         collapsePanel();
+    }
+
+    /**
+     * One tap on the pill pastes a transcript that landed on the clipboard,
+     * like Wispr Flow's Paste action: the text is already on the clipboard,
+     * so the pill retries the insertion into the focused field instead of
+     * opening the card over it. When the field refuses again, the card opens
+     * with the transcript and its Insert action, so the tap is never a dead
+     * end.
+     */
+    private void retryPillPaste() {
+        String text = mTranscribedResult;
+        if (text == null || text.trim().isEmpty()) return;
+        FloatingDictationAccessibilityService.Delivery delivery =
+                FloatingDictationAccessibilityService.deliverText(this, text);
+        if (delivery == FloatingDictationAccessibilityService.Delivery.INSERTED) {
+            mTranscribedResult = null;
+            showPillDeliveryConfirmation();
+            scheduleInactivityTimer();
+            applyScopeVisibility();
+            return;
+        }
+        expandPanel();
+        mStatusText.setText(delivery == FloatingDictationAccessibilityService.Delivery.COPIED
+                ? R.string.floating_status_copied
+                : R.string.floating_status_ready);
+        showBodyText(text, false);
+        if (mInsertButton != null) mInsertButton.setVisibility(View.VISIBLE);
+        updatePillGlyph();
     }
 
     /**
@@ -2399,12 +2578,6 @@ public class FloatingOverlayService extends Service {
     private void applyOverlayIconTints() {
         boolean isBt = AudioDeviceManager.shouldShowHeadsetIcon(this);
         int iconRes = isBt ? R.drawable.ic_headset : R.drawable.ic_mic;
-        if (mBubbleIcon != null) {
-            mBubbleIcon.setImageResource(iconRes);
-            ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
-                    MaterialColors.getColor(mBubbleIcon,
-                            com.google.android.material.R.attr.colorOnPrimary)));
-        }
         // The pill is a primary surface, so its bars take colorOnPrimary; the
         // card's bars and dot take the accent while listening and the muted
         // variant otherwise, always next to text that says the same thing.
@@ -2442,6 +2615,124 @@ public class FloatingOverlayService extends Service {
             ImageViewCompat.setImageTintList(mMicIcon, ColorStateList.valueOf(
                     MaterialColors.getColor(mMicIcon, iconAttr)));
         }
+        // The collapsed pill's own glyph is derived from the state, so a
+        // session start, stop, delivery or theme reapply all land here.
+        updatePillGlyph();
+    }
+
+    /**
+     * Draws the one glyph the collapsed pill owes the user for the current
+     * state (see {@link OverlayPillPolicy}): the microphone or headset, a
+     * spinner while a transcript is refined, the paste glyph when a finished
+     * transcript sits on the clipboard, or the warning when Accessibility
+     * access is off.
+     *
+     * <p>Deliberately derived from the state instead of toggled per path: no
+     * transition (start, stop, delivery, cancel, error, music route, theme
+     * reapply) can leave the pill showing a glyph that contradicts the
+     * session behind it. The busy spinner replaces the microphone and the
+     * waveform together, so the 48 dp pill never shows two states at once.
+     */
+    private void updatePillGlyph() {
+        if (mIsDestroyed || mBubbleIcon == null) return;
+        // The delivery check owns the glyph for its own short window; the
+        // reset that ends it calls back into this method.
+        if (mPillConfirmShowing) return;
+        boolean cardOpen = mPanelRoot != null
+                && mPanelRoot.getVisibility() == View.VISIBLE;
+        OverlayPillPolicy.Glyph glyph = OverlayPillPolicy.glyph(
+                mIsRecording,
+                mResultPending,
+                !cardOpen && mTranscribedResult != null,
+                !FloatingDictationAccessibilityService.isEnabled());
+        boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
+        if (mBubbleProgress != null) {
+            mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
+        }
+        mBubbleIcon.setVisibility(busy ? View.GONE : View.VISIBLE);
+        if (mBubbleWaveform != null) {
+            mBubbleWaveform.setVisibility(busy || mIsResting
+                    ? View.GONE : View.VISIBLE);
+        }
+        if (!busy) {
+            int iconRes;
+            int tintAttr;
+            switch (glyph) {
+                case PASTE:
+                    iconRes = R.drawable.ic_content_paste;
+                    tintAttr = com.google.android.material.R.attr.colorOnPrimary;
+                    break;
+                case WARNING:
+                    iconRes = R.drawable.ic_error;
+                    tintAttr = androidx.appcompat.R.attr.colorError;
+                    break;
+                case MIC:
+                default:
+                    iconRes = AudioDeviceManager.shouldShowHeadsetIcon(this)
+                            ? R.drawable.ic_headset : R.drawable.ic_mic;
+                    tintAttr = com.google.android.material.R.attr.colorOnPrimary;
+                    break;
+            }
+            mBubbleIcon.setImageResource(iconRes);
+            ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
+                    MaterialColors.getColor(mBubbleIcon, tintAttr)));
+        }
+        updatePillDescription(glyph);
+    }
+
+    /**
+     * Keeps the pill's spoken description in step with what its glyph shows:
+     * the glyph alone would tell a screen-reader user nothing about a spinner,
+     * a paste action or a missing Accessibility access.
+     */
+    private void updatePillDescription(OverlayPillPolicy.Glyph glyph) {
+        if (mBubbleRoot == null) return;
+        @StringRes int res;
+        switch (glyph) {
+            case BUSY:
+                res = R.string.floating_bubble_processing;
+                break;
+            case PASTE:
+                res = R.string.floating_bubble_paste;
+                break;
+            case WARNING:
+                res = R.string.floating_bubble_no_accessibility;
+                break;
+            case MIC:
+            default:
+                res = R.string.floating_bubble_description;
+                break;
+        }
+        mBubbleRoot.setContentDescription(getString(res));
+    }
+
+    /**
+     * Re-reads everything that depends on Accessibility access after it was
+     * granted or revoked: the pill's warning glyph, the card's hint and the
+     * text-field scope. None of the three is a focus event, so without this
+     * an overlay that is already on screen would keep the old state until the
+     * user happens to move to another field.
+     */
+    private void onAccessibilityAvailabilityChanged() {
+        if (mIsDestroyed) return;
+        updatePillGlyph();
+        if (mHintText != null && !mIsRecording && !mResultPending
+                && mTranscribedResult == null) {
+            mHintText.setText(idleHintRes());
+        }
+        applyScopeVisibility();
+    }
+
+    /**
+     * The card's idle hint. Without Accessibility access it says where the
+     * text is going instead of promising to type it into the field, so the
+     * warning on the pill and the card never disagree.
+     */
+    @StringRes
+    private int idleHintRes() {
+        return FloatingDictationAccessibilityService.isEnabled()
+                ? R.string.floating_hint_tap_or_hold
+                : R.string.floating_hint_no_accessibility;
     }
 
     private void reapplyTheme() {
@@ -2507,6 +2798,7 @@ public class FloatingOverlayService extends Service {
         mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
         mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
+        mBubbleProgress = mOverlayView.findViewById(R.id.floating_bubble_progress);
 
         if (mPanelRoot != null) {
             mPanelRoot.setVisibility(isPanelVisible ? View.VISIBLE : View.GONE);
@@ -2595,6 +2887,7 @@ public class FloatingOverlayService extends Service {
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
         FloatingDictationAccessibilityService.setCaretMoveListener(null);
+        FloatingDictationAccessibilityService.setAvailabilityListener(null);
         cancelInactivityTimer();
         cancelAnimators();
         if (mBubbleRoot != null) {
@@ -2757,6 +3050,10 @@ public class FloatingOverlayService extends Service {
                 mWindowManager.updateViewLayout(mOverlayView, mParams);
             } catch (Throwable ignored) {}
         }
+        // The compact pill hides the waveform, but the glyph derived from the
+        // state still decides: a resting pill can show the paste action or the
+        // warning just like the full one.
+        updatePillGlyph();
     }
 
     private void applyPillAppearance() {
@@ -2799,6 +3096,9 @@ public class FloatingOverlayService extends Service {
                 mWindowManager.updateViewLayout(mOverlayView, mParams);
             } catch (Throwable ignored) {}
         }
+        // Leaving the resting state brought the waveform back; the state still
+        // decides whether it belongs (a busy pill hides it again).
+        updatePillGlyph();
     }
 
     private void handleImeVisibility(int imeHeight) {
@@ -3268,7 +3568,7 @@ public class FloatingOverlayService extends Service {
                 applyOverlayIconTints();
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
-                if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
+                if (mHintText != null) mHintText.setText(idleHintRes());
                 if (mStatusText != null) mStatusText.setText(mLastStatus);
                 // The error lives in the header: give the body back to the
                 // record row so a new session is one tap away instead of being
@@ -3338,7 +3638,7 @@ public class FloatingOverlayService extends Service {
                 mSessionDictationContext = DictationContext.EMPTY;
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
                 if (mProgress != null) mProgress.setVisibility(View.GONE);
-                if (mHintText != null) mHintText.setText(R.string.floating_hint_tap_or_hold);
+                if (mHintText != null) mHintText.setText(idleHintRes());
                 if (mStatusText != null) mStatusText.setText(getString(R.string.floating_status_ready));
                 // Nothing to hand off: go back to the record row without a
                 // modal or a toast.

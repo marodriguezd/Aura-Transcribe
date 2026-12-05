@@ -256,6 +256,10 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Bolla fluttuante per dettatura vocale</string>
+    <string name="floating_bubble_processing">Trascrizione… tocca la bolla per vederla</string>
+    <string name="floating_bubble_paste">Incolla la trascrizione dagli appunti</string>
+    <string name="floating_bubble_no_accessibility">L\'accesso Accessibilità è disattivato: i risultati vengono copiati negli appunti</string>
+    <string name="floating_hint_no_accessibility">Accessibilità disattivata: i risultati vanno negli appunti</string>
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
