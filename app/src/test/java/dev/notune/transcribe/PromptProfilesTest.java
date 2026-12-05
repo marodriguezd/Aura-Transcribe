@@ -22,7 +22,7 @@ import static org.junit.Assert.assertTrue;
  * per profile, and every mutation either happens durably or reports failure.
  *
  * <p>The cases that matter in practice: a name must never escape
- * {@code pp_prompts/} or collide with the default, a multi-paragraph prompt
+ * {@code pp_prompts/} or collide with a shipped prompt, a multi-paragraph prompt
  * must survive a round trip unchanged, a half-written atomic temporary must not
  * appear as a prompt, and deleting a profile must be a single {@code delete()}
  * that reports whether the file is really gone.
@@ -142,6 +142,38 @@ public class PromptProfilesTest {
         String name = PromptProfiles.sanitizeName(longName.toString());
         assertNotNull(name);
         assertEquals(PromptProfiles.MAX_NAME_LENGTH, name.length());
+    }
+
+    @Test
+    public void theShippedPresetsAreReservedIds() {
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.DEFAULT_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.FORMAL_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.CASUAL_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.VERY_CASUAL_ID));
+        assertFalse(PromptProfiles.isBuiltInId("Work"));
+        assertFalse(PromptProfiles.isBuiltInId(null));
+    }
+
+    @Test
+    public void aFileNamedAfterAPresetIsItsOverrideNotAUserPrompt() {
+        // Editing a preset saves an override under its own id; the preset is
+        // still one entry in the list, so the file must not be listed again.
+        assertTrue(PromptProfiles.write(filesDir, PromptProfiles.FORMAL_ID, "edited"));
+        assertTrue(PromptProfiles.write(filesDir, PromptProfiles.VERY_CASUAL_ID, "edited"));
+        assertEquals("edited", PromptProfiles.read(filesDir, PromptProfiles.FORMAL_ID));
+        assertTrue(PromptProfiles.customIds(filesDir).isEmpty());
+    }
+
+    @Test
+    public void uniqueIdNeverHandsOutAPresetId() {
+        String[] reserved = new String[] {PromptProfiles.FORMAL_ID,
+                PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID};
+        for (String preset : reserved) {
+            String unique = PromptProfiles.uniqueId(filesDir, preset);
+            assertNotNull(unique);
+            assertFalse(unique.equals(preset));
+            assertFalse(PromptProfiles.isBuiltInId(unique));
+        }
     }
 
     @Test

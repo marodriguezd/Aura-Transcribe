@@ -65,3 +65,54 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
   GitHub Actions (this host is an arm64 Termux with no KVM).
 - Nothing visual was inspected: the busy spinner, the warning glyph and the
   paste glyph still need a physical arm64 device.
+
+# Progress — post-processing prompt presets (1.0.7)
+
+> Same branch `feat/v1.0.7`. No release, no PR until the user tests the APKs.
+
+## Items
+
+| # | Change | State |
+|---|--------|-------|
+| 1 | Formal preset: shipped default + full capitalization and punctuation | [x] |
+| 2 | Casual preset: capitalization, lighter punctuation, no final period in a short message | [x] |
+| 3 | Very casual preset: no capitalization, minimal punctuation | [x] |
+| 4 | Preset ids reserved (`formal`, `casual`, `very casual`) | [x] |
+| 5 | Editing a preset saves an override; Restore drops it | [x] |
+| 6 | Per-app rules can target a preset | [x] |
+
+## Steps
+
+- [x] `PromptProfiles`: preset ids, `isBuiltInId`, `customIds`/`uniqueId` guards
+- [x] `SettingsManager`: preset ids in the list, `builtInPromptBody`,
+      `getPromptProfileLabel`, reset in `savePromptBody`, refusal in
+      `deletePromptProfile`
+- [x] `PostProcessSettingsActivity`: localized labels, Restore for any shipped
+      prompt, draft baseline unchanged
+- [x] Strings: 3 preset names in the 8 locales, `pp_style_*` clauses
+      (non-translatable), the restore dialog now names the prompt
+- [x] `PromptProfilesTest` (3 new cases) and `AuraTranscribeBrandingTest`
+- [x] `AGENTS.md`, `CHANGELOG.md`, layout comment
+- [x] `javac` off-device check for the changed Java files
+- [x] Python gates (translations, JNI parity, hygiene, release notes,
+      licenses, release workflow)
+- [ ] Device smoke test (pick a preset, edit it, Restore)
+
+## Verification log
+
+- `javac` (API 37 SDK + AARs) on `PromptProfiles`, `SettingsManager` and
+  `PostProcessSettingsActivity`: exit 0.
+- `PromptProfilesTest` run off-device against a minimal JUnit shim honouring
+  `@Before`/`@After`: **15 passed, 0 failed**.
+- `scripts/check_translations.py`: PASS, all 7 locales complete.
+- `scripts/check_jni_parity.py`: OK, 37 declarations verified.
+- `scripts/check_repo_hygiene.py`: OK.
+- `scripts/check_release_notes.py`: PASS.
+- `scripts/check_license_docs.py`: consistent.
+- `scripts/check_release_workflow.py`: publishing guards intact.
+
+## Not verified here
+
+- The real Gradle `lintDebug` / `testDebugUnitTest` run in GitHub Actions.
+- No preset was tried against a real LLM: the shipped text is a prompt, and its
+  style only shows when a provider actually generates the transcript.

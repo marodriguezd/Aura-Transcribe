@@ -141,6 +141,9 @@
     <string name="pp_prompt">Системный промпт</string>
     <string name="pp_prompt_profile">Профиль промпта</string>
     <string name="pp_prompt_default_name">По умолчанию</string>
+    <string name="pp_prompt_formal_name">Формальный</string>
+    <string name="pp_prompt_casual_name">Неформальный</string>
+    <string name="pp_prompt_very_casual_name">Очень неформальный</string>
     <string name="pp_prompt_new">Создать</string>
     <string name="pp_prompt_delete">Удалить</string>
     <string name="pp_prompt_reset">Восстановить</string>
@@ -153,9 +156,9 @@
     <string name="pp_prompt_delete_message">«%1$s» будет удалён безвозвратно.</string>
     <string name="pp_prompt_deleted">Промпт удалён</string>
     <string name="pp_prompt_delete_failed">Не удалось удалить промпт</string>
-    <string name="pp_prompt_reset_title">Восстановить промпт по умолчанию?</string>
-    <string name="pp_prompt_reset_message">Изменения промпта по умолчанию будут потеряны.</string>
-    <string name="pp_prompt_reset_done">Промпт по умолчанию восстановлен</string>
+    <string name="pp_prompt_reset_title">Восстановить этот промпт?</string>
+    <string name="pp_prompt_reset_message">Изменения промпта «%1$s» будут потеряны.</string>
+    <string name="pp_prompt_reset_done">Промпт восстановлен</string>
     <string name="pp_prompt_save_failed">Не удалось сохранить промпт</string>
     <string name="pp_save">Сохранить</string>
     <string name="pp_saved">Настройки сохранены</string>

@@ -52,8 +52,10 @@ import java.util.concurrent.Executors;
  * presets carry their endpoint template.
  *
  * <p>The prompt is chosen from a list of <b>prompt profiles</b>: the built-in
- * default that ships with the app, plus any prompt the user creates here and
- * can delete again. Editing the text edits the selected profile; switching
+ * default that ships with the app, the Formal, Casual and Very casual presets
+ * (the same cleaning rules with lighter or heavier capitalization and
+ * punctuation), plus any prompt the user creates here and can delete again.
+ * Editing the text edits the selected profile; switching
  * profiles keeps the unsaved text of the one you leave, so no typing is lost
  * before the Save button persists everything.
  *
@@ -423,11 +425,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     // Prompt profiles: select, create, delete (or reset the built-in default)
 
-    /** Label shown for a profile: localized for the built-in, the name otherwise. */
+    /** Label shown for a profile: localized for a shipped prompt, the name otherwise. */
     private String promptLabel(String id) {
-        return SettingsManager.PROMPT_DEFAULT_ID.equals(id)
-                ? getString(R.string.pp_prompt_default_name)
-                : id;
+        return settings.getPromptProfileLabel(id);
     }
 
     /**
@@ -473,7 +473,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         updatePromptActions();
     }
 
-    /** The body to show for {@code id}: the unsaved draft first, then the cached store value. */
+    /**
+     * The body to show for {@code id}: the unsaved draft first, then the body
+     * read when the screen loaded (a preset's shipped text included).
+     */
     private String promptBodyFor(String id) {
         String draft = draftPromptBodies.get(id);
         if (draft != null) return draft;
@@ -486,8 +489,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
      *
      * <p>A user-created prompt is never stashed empty: an empty body would store
      * nothing and the profile would silently lose its text, so the stored body
-     * wins instead. The built-in default is the exception — clearing it is a
-     * request to go back to the shipped text.
+     * wins instead. A shipped prompt is the exception — clearing it is a request
+     * to go back to the text that ships with the app.
      */
     private void stashPromptDraft() {
         if (selectedPromptId == null) return;
@@ -497,7 +500,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         if (body.equals(baseline)) {
             draftPromptBodies.remove(selectedPromptId);
         } else if (body.trim().isEmpty()
-                && !SettingsManager.PROMPT_DEFAULT_ID.equals(selectedPromptId)) {
+                && !PromptProfiles.isBuiltInId(selectedPromptId)) {
             draftPromptBodies.remove(selectedPromptId);
         } else {
             draftPromptBodies.put(selectedPromptId, body);
@@ -505,12 +508,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * "Delete" for a user prompt, "Restore default" for the built-in one: the
-     * default cannot be removed, but an edit applied to it can be discarded.
+     * "Delete" for a user prompt, "Restore default" for a shipped one: the
+     * default and the presets cannot be removed, but an edit applied to them
+     * can be discarded.
      */
     private void updatePromptActions() {
-        boolean isDefault = SettingsManager.PROMPT_DEFAULT_ID.equals(selectedPromptId);
-        btnPromptDelete.setText(isDefault
+        boolean isBuiltIn = PromptProfiles.isBuiltInId(selectedPromptId);
+        btnPromptDelete.setText(isBuiltIn
                 ? R.string.pp_prompt_reset : R.string.pp_prompt_delete);
     }
 
@@ -577,13 +581,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Deletes the selected user prompt, or resets the built-in default. */
+    /** Deletes the selected user prompt, or restores a shipped prompt. */
     private void deleteOrResetSelectedPrompt() {
         final String id = selectedPromptId;
-        if (SettingsManager.PROMPT_DEFAULT_ID.equals(id)) {
+        if (PromptProfiles.isBuiltInId(id)) {
             new MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.pp_prompt_reset_title)
-                    .setMessage(R.string.pp_prompt_reset_message)
+                    .setMessage(getString(R.string.pp_prompt_reset_message, promptLabel(id)))
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.pp_prompt_reset, (dialog, which) -> {
                         if (isFinishing() || isDestroyed()) return;

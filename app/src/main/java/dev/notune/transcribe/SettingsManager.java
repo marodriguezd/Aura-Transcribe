@@ -600,12 +600,13 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         writeMarker(PP_MODEL_FILE, model);
     }
 
-    // Prompt profiles: one shipped default plus the user's own prompts
+    // Prompt profiles: three shipped presets plus the user's own prompts
 
     /**
      * What the LLM receives as its system instruction: the body of the prompt
-     * the user selected. There are no style presets any more — the built-in
-     * default prompt plus any prompt the user creates are the whole catalogue.
+     * the user selected. The catalogue is the shipped default plus the Formal,
+     * Casual and Very casual presets and any prompt the user creates; a preset
+     * and the default can be edited (that saves an override) but never deleted.
      */
     public String getActivePromptBody() {
         return getPromptBody(getActivePromptProfileId());
@@ -614,12 +615,44 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     /** Id of the shipped default prompt (always present, never deletable). */
     public static final String PROMPT_DEFAULT_ID = PromptProfiles.DEFAULT_ID;
 
-    /** Every selectable prompt id: the built-in default first, then the user's own. */
+    /** Id of the shipped Formal preset (never deletable). */
+    public static final String PROMPT_FORMAL_ID = PromptProfiles.FORMAL_ID;
+
+    /** Id of the shipped Casual preset (never deletable). */
+    public static final String PROMPT_CASUAL_ID = PromptProfiles.CASUAL_ID;
+
+    /** Id of the shipped Very casual preset (never deletable). */
+    public static final String PROMPT_VERY_CASUAL_ID = PromptProfiles.VERY_CASUAL_ID;
+
+    /**
+     * Every selectable prompt id: the built-in default first, then the Formal,
+     * Casual and Very casual presets, then the user's own prompts.
+     */
     public List<String> getPromptProfileIds() {
         List<String> ids = new ArrayList<>();
         ids.add(PROMPT_DEFAULT_ID);
+        ids.add(PROMPT_FORMAL_ID);
+        ids.add(PROMPT_CASUAL_ID);
+        ids.add(PROMPT_VERY_CASUAL_ID);
         ids.addAll(PromptProfiles.customIds(appContext.getFilesDir()));
         return ids;
+    }
+
+    /** The label of prompt {@code id}: a built-in's localized name, or the profile's own. */
+    public String getPromptProfileLabel(String id) {
+        if (PROMPT_DEFAULT_ID.equals(id)) {
+            return appContext.getString(R.string.pp_prompt_default_name);
+        }
+        if (PROMPT_FORMAL_ID.equals(id)) {
+            return appContext.getString(R.string.pp_prompt_formal_name);
+        }
+        if (PROMPT_CASUAL_ID.equals(id)) {
+            return appContext.getString(R.string.pp_prompt_casual_name);
+        }
+        if (PROMPT_VERY_CASUAL_ID.equals(id)) {
+            return appContext.getString(R.string.pp_prompt_very_casual_name);
+        }
+        return id;
     }
 
     /** The prompt selected by the user; the built-in default when unset or unknown. */
@@ -635,7 +668,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     /**
      * The body of prompt {@code id}: the user's edited copy when one was saved,
-     * otherwise the shipped default.
+     * otherwise the shipped text of that prompt (the default or a preset).
      *
      * <p>The pre-profile customization marker ({@code pp_prompt}, written by
      * older builds and by the SharedPreferences migration) is honoured as the
@@ -649,9 +682,39 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             String legacy = readMarker(PP_PROMPT_FILE);
             if (legacy != null && !legacy.trim().isEmpty()) return legacy;
         }
+        String builtIn = builtInPromptBody(id);
+        if (builtIn != null) return builtIn;
         // A deleted/unknown profile must never leave the request without a
         // system instruction: fall back to the shipped prompt.
         return getDefaultPrompt();
+    }
+
+    /**
+     * The shipped text of the built-in prompt {@code id}, or {@code null} when
+     * {@code id} names a user profile.
+     *
+     * <p>The three presets are the shipped default prompt plus <b>one style
+     * clause</b>: the cleaning rules are shared, so a preset differs from the
+     * default only in capitalization, spacing and punctuation — it never
+     * rewrites the wording. The base is the string resource, not the stored
+     * default, so editing the default's text never changes a preset underneath
+     * it.
+     */
+    public String builtInPromptBody(String id) {
+        if (id == null) return null;
+        if (PROMPT_DEFAULT_ID.equals(id)) return getDefaultPrompt();
+        int styleRes;
+        if (PROMPT_FORMAL_ID.equals(id)) {
+            styleRes = R.string.pp_style_formal;
+        } else if (PROMPT_CASUAL_ID.equals(id)) {
+            styleRes = R.string.pp_style_casual;
+        } else if (PROMPT_VERY_CASUAL_ID.equals(id)) {
+            styleRes = R.string.pp_style_very_casual;
+        } else {
+            return null;
+        }
+        return appContext.getString(R.string.pp_default_prompt)
+                + "\n\n" + appContext.getString(styleRes);
     }
 
     public String getDefaultPrompt() {
@@ -727,23 +790,27 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     /**
      * Stores the body of prompt {@code id}.
      *
-     * <p>For the built-in default a body identical to the shipped prompt (or an
-     * empty one) removes the override instead of storing a frozen copy, so
-     * future updates to the default keep applying. A user-created profile is
-     * never emptied this way: that would silently delete it.
+     * <p>For a built-in (the default and the three presets) a body identical
+     * to the shipped text (or an empty one) removes the override instead of
+     * storing a frozen copy, so future updates to the shipped prompt keep
+     * applying. A user-created profile is never emptied this way: that would
+     * silently delete it.
      *
      * @return true when the store is in the requested state
      */
     public boolean savePromptBody(String id, String body) {
         if (id == null || id.trim().isEmpty()) return false;
         File filesDir = appContext.getFilesDir();
-        if (PROMPT_DEFAULT_ID.equals(id)) {
+        String builtIn = builtInPromptBody(id);
+        if (builtIn != null) {
             String trimmed = body == null ? "" : body.trim();
-            if (trimmed.isEmpty() || trimmed.equals(getDefaultPrompt().trim())) {
+            if (trimmed.isEmpty() || trimmed.equals(builtIn.trim())) {
                 boolean removed = PromptProfiles.delete(filesDir, id);
-                // Clearing the legacy marker is part of the same reset: leaving
-                // it behind would resurrect the old custom prompt on next read.
-                writeMarker(PP_PROMPT_FILE, "");
+                if (PROMPT_DEFAULT_ID.equals(id)) {
+                    // Clearing the legacy marker is part of the same reset:
+                    // leaving it behind would resurrect the old custom prompt.
+                    writeMarker(PP_PROMPT_FILE, "");
+                }
                 return removed;
             }
         }
@@ -765,11 +832,12 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     /**
      * Deletes a user-created prompt and selects the default again when the
-     * deleted one was active. The built-in default cannot be deleted (that is
-     * a reset, done through {@link #savePromptBody} with the shipped text).
+     * deleted one was active. A built-in (the default or a preset) cannot be
+     * deleted: that is a reset, done through {@link #savePromptBody} with the
+     * shipped text.
      */
     public boolean deletePromptProfile(String id) {
-        if (id == null || PROMPT_DEFAULT_ID.equals(id)) return false;
+        if (id == null || PromptProfiles.isBuiltInId(id)) return false;
         boolean deleted = PromptProfiles.delete(appContext.getFilesDir(), id);
         if (deleted) {
             if (id.equals(getActivePromptProfileId())) {

@@ -17,10 +17,14 @@ import java.util.Locale;
  * Writes go through {@link MarkerFileHelper#writeStringToFile} so they keep the
  * project-wide unique-temp + fsync + atomic-rename contract.
  *
- * <p>The shipped default prompt is <b>not</b> a file here: it lives in
- * {@code R.string.pp_default_prompt}, so it keeps following app updates.
- * {@link #DEFAULT_ID} is reserved and can never name a user profile; a
- * user-created profile called "default" therefore becomes "default (2)".
+ * <p>The shipped prompts are <b>not</b> files here: the default lives in
+ * {@code R.string.pp_default_prompt} and the Formal, Casual and Very casual
+ * presets are that prompt plus one style clause
+ * ({@code R.string.pp_style_*}), so they keep following app updates. A file
+ * named after one of them holds that prompt's saved override (see
+ * {@link #isBuiltInId}), not a user profile. The reserved ids can never name a
+ * user profile; a user-created profile called "formal" therefore becomes
+ * "formal (2)".
  *
  * <p>Deliberately free of {@code Context} (the directory is passed in) so every
  * rule here is exercisable from a plain-JVM test with a temporary directory.
@@ -32,6 +36,15 @@ public final class PromptProfiles {
 
     /** Reserved id of the built-in prompt (never a file, never deletable). */
     public static final String DEFAULT_ID = "default";
+
+    /** Reserved id of the built-in Formal preset. */
+    public static final String FORMAL_ID = "formal";
+
+    /** Reserved id of the built-in Casual preset. */
+    public static final String CASUAL_ID = "casual";
+
+    /** Reserved id of the built-in Very casual preset. */
+    public static final String VERY_CASUAL_ID = "very casual";
 
     /** Longest accepted profile name; file systems truncate at ~255 bytes. */
     static final int MAX_NAME_LENGTH = 60;
@@ -46,11 +59,27 @@ public final class PromptProfiles {
     }
 
     /**
+     * Whether {@code id} names a shipped prompt: the default plus the Formal,
+     * Casual and Very casual presets.
+     *
+     * <p>A built-in is never deletable (its shipped text is restored by
+     * removing the saved override instead) and can never be claimed by a
+     * user-created profile, so a file written under its id is that prompt's
+     * override rather than a profile of its own.
+     */
+    public static boolean isBuiltInId(String id) {
+        return DEFAULT_ID.equals(id) || FORMAL_ID.equals(id)
+                || CASUAL_ID.equals(id) || VERY_CASUAL_ID.equals(id);
+    }
+
+    /**
      * Names of the user-created profiles, sorted case-insensitively.
      *
      * <p>Leftover atomic-write temporaries ({@code <name>.tmp<thread>-<nano>},
      * see {@link MarkerFileHelper}) are skipped: a crash mid-write must not
-     * surface a half-written temp as a prompt.
+     * surface a half-written temp as a prompt. A file named after a shipped
+     * prompt is that prompt's override, never a user profile (see
+     * {@link #isBuiltInId}).
      */
     public static List<String> customIds(File filesDir) {
         File dir = dir(filesDir);
@@ -59,7 +88,7 @@ public final class PromptProfiles {
         if (names == null) return ids;
         for (String name : names) {
             if (name == null) continue;
-            if (name.equals(DEFAULT_ID)) continue;
+            if (isBuiltInId(name)) continue;
             if (name.contains(MarkerFileHelper.TEMP_MARKER)) continue;
             File file = new File(dir, name);
             if (!file.isFile()) continue;
@@ -135,8 +164,8 @@ public final class PromptProfiles {
 
     /**
      * A free profile id derived from {@code name}: the sanitized name, or that
-     * name with a " (2)", " (3)" … suffix when it is already taken (or is the
-     * reserved {@link #DEFAULT_ID}).
+     * name with a " (2)", " (3)" … suffix when it is already taken (or is a
+     * reserved built-in id, see {@link #isBuiltInId}).
      *
      * @return the id, or {@code null} when the name is unusable
      */
@@ -145,7 +174,7 @@ public final class PromptProfiles {
         if (base == null) return null;
         String candidate = base;
         int suffix = 2;
-        while (candidate.equals(DEFAULT_ID) || new File(dir(filesDir), candidate).exists()) {
+        while (isBuiltInId(candidate) || new File(dir(filesDir), candidate).exists()) {
             String tag = " (" + suffix + ")";
             int keep = Math.min(base.length(), MAX_NAME_LENGTH - tag.length());
             candidate = base.substring(0, keep).trim() + tag;
