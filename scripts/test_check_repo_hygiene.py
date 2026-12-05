@@ -50,7 +50,7 @@ class ForbiddenPathTest(unittest.TestCase):
             "release.keystore",
             "my.jks",
             "creds.p12",
-            "model_assets/src/main/assets/builtin-model/model.gguf",
+            "app/src/main/assets/builtin-model/model.gguf",
         ):
             self.assertIsNotNone(hyg.is_forbidden_path(path), path)
 

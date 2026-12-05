@@ -1,12 +1,6 @@
 import com.github.jk1.license.render.*
-import java.io.FileInputStream
 import java.io.File
-import java.io.IOException
-import java.security.MessageDigest
 import java.util.Properties
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -128,7 +122,7 @@ android {
                 // (reusing the same predicate as model download wiring). Debug
                 // and verification-only tasks stay exempt so local debug builds
                 // and tests work without exported release signing credentials.
-                val taskTargetsRelease = shouldWireModelDownload(gradle.startParameter.taskNames)
+                val taskTargetsRelease = producesReleaseArtifact(gradle.startParameter.taskNames)
                 if (taskTargetsRelease
                     && (envStorePass == null || envKeyAlias == null || envKeyPass == null)
                 ) {
@@ -214,10 +208,6 @@ android {
         generateLocaleConfig = false
     }
 
-    // Play Asset Delivery: large model files go into a separate asset pack
-    // so the base module stays under the 200 MB Play Store limit.
-    assetPacks += listOf(":model_assets")
-
     testOptions {
         unitTests {
             // Lets plain-JUnit tests access the merged R/assets without a device,
@@ -265,63 +255,9 @@ android {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Bundled-model delivery: which packaging path is this invocation producing?
-// ---------------------------------------------------------------------------
-// Two delivery mechanisms exist and they are mutually exclusive per artifact:
-//
-//   * An APK has to carry the GGUF inside the base module, because AGP ignores
-//     asset packs when it packages an APK. That is the mechanism behind the
-//     ~560 MB APK attached to GitHub Releases, so it must keep working.
-//   * An AAB must carry the GGUF ONLY in the :model_assets asset pack (a
-//     separate install-time delivery), so the base module stays compact.
-//     Adding the same directory to the base module as well would deliver
-//     ~560 MB to the user twice.
-//
-// Both artifacts are packaged from the same `release` variant, so the choice can
-// only be made per *invocation*. The previous implementation sniffed the whole
-// command line for "bundle" and silently preferred that branch, which made
-// `./gradlew assembleRelease bundleRelease` (and anything else that merely
-// mentioned a bundle task) produce a 32 MB APK with NO bundled model — and still
-// report success. Verified before the fix: 32 MB and no assets/builtin-model.
-//
-// The rules below replace that silent guess. They are intentionally reluctant:
-// the only way to get a model-less release APK out of this build is to say so
-// with -Pauratranscribe.allowModelLessReleaseApk=true.
-//
-// "bundle" appears in several task names (bundleRelease, bundle, installReleaseBundle,
-// publishReleaseBundle...), so bundle-ness is tested first and anything that also
-// looks like an APK producer makes the invocation ambiguous.
-//
-// The classification is the `packagingDecision()` helper at the bottom of this file,
-// not an inline filter chain, so the `verifyPackagingDecision` gate can drive the
-// exact same implementation with a table of task lists. A regression test that
-// re-implemented the rule would be worse than no test: it would pass forever while
-// the build drifted. (A function, not a top-level `val`: script properties are
-// initialised in declaration order, so one declared below this line would still be
-// null here.)
+// The tasks this invocation runs, read once at configuration time: the
+// release-signing guard below consults it.
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
-val (apkTaskNames, bundleTaskNames, packagingMode) = packagingDecision(requestedTaskNames)
-if (packagingMode == "ambiguous") {
-    throw GradleException(
-        "This invocation asks for an APK and an app bundle at the same time, and they cannot both " +
-            "carry the bundled model correctly: the APK needs the GGUF in the base module, while the " +
-            "AAB must keep it only in the :model_assets asset pack:\n" +
-            "  APK tasks:    ${apkTaskNames.joinToString(", ")}\n" +
-            "  bundle tasks: ${bundleTaskNames.joinToString(", ")}\n" +
-            "Packaging the same ~560 MB model twice would either bloat or break the artifact, so the " +
-            "build stops here. Build the two artifacts in separate invocations (this is what the CI " +
-            "workflows do):\n" +
-            "  ./gradlew assembleRelease\n" +
-            "  ./gradlew bundleRelease"
-    )
-}
-val isBundle = packagingMode == "bundle"
-if (!isBundle) {
-    android.sourceSets.getByName("release") {
-        assets.srcDirs(rootProject.file("model_assets/src/main/assets"))
-    }
-}
 
 dependencies {
     // AndroidX baseline (explicit so the adaptive-window and edge-to-edge APIs
@@ -578,290 +514,18 @@ if (needsNativeBuild(requestedTaskNames)) {
 }
 
 // ---------------------------------------------------------------------------
-// Model asset download task
+// Regression gate for native task selection
 // ---------------------------------------------------------------------------
-// The bundled model is only downloaded for release builds. Debug builds ship
-// without it to keep the APK under Telegram's 50 MB file-size limit; the app
-// downloads the model from Hugging Face on first run.
-
-data class ModelFile(val name: String, val sha256: String)
-
-// The bundled GGUF goes into the model_assets asset pack so the base module
-// stays under the Play Store 200 MB compressed-download limit.
-//
-// Default model: Nemotron 3.5 ASR Streaming 0.6B in Q5_K_M (the quantization
-// with the optimal accuracy/resource trade-off: 25.5% smaller than Q8_0,
-// saving ~210 MiB RAM while maintaining streaming precision).
-// Cache-aware streaming + native language detection (40 language-locales);
-// the engine falls back to the device-locale hint for Canary-family models
-// without native detection. SHA-256 is the HF LFS oid of the file.
-val modelPackFiles = listOf(
-    ModelFile("nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf",
-        "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65"),
-)
-
-// Pinned to a verified immutable commit, not `resolve/main`: a later
-// upstream push must not be able to change what this build downloads.
-// The SHA-256 below (the HF LFS oid at that commit) proves the bytes.
-val huggingFaceRepo =
-    "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd"
-
-fun downloadToDir(assetsDir: File, files: List<ModelFile>) {
-    assetsDir.mkdirs()
-    // Remove stale GGUF files not in the current list: an app upgrade can
-    // swap the bundled model, and a leftover old file would otherwise be
-    // picked up by the engine's single-GGUF lookup.
-    assetsDir.listFiles()?.forEach { f ->
-        if (f.isFile && f.extension.equals("gguf", ignoreCase = true)
-            && files.none { it.name == f.name }) {
-            println("  - removing stale model asset ${f.name}")
-            f.delete()
-        }
-    }
-    files.forEach { model ->
-        val destFile = File(assetsDir, model.name)
-        if (destFile.exists() && model.sha256.isNotEmpty()) {
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(destFile).use { fis ->
-                val buf = ByteArray(8192)
-                var read: Int
-                while (fis.read(buf).also { read = it } != -1) {
-                    digest.update(buf, 0, read)
-                }
-            }
-            val hash = digest.digest().joinToString("") { "%02x".format(it) }
-            if (hash == model.sha256) {
-                println("  ✓ ${model.name} already downloaded and verified")
-                return@forEach
-            } else {
-                println("  ✗ ${model.name} checksum mismatch, re-downloading...")
-                destFile.delete()
-            }
-        }
-
-        if (!destFile.exists()) {
-            println("  ↓ Downloading ${model.name}...")
-            val downloadUrl = "$huggingFaceRepo/${model.name}?download=true"
-            val proc = ProcessBuilder("curl", "-L", "-f", "-o", destFile.absolutePath, downloadUrl)
-                .inheritIO()
-                .start()
-            val exitCode = proc.waitFor()
-            if (exitCode != 0) {
-                throw GradleException("Failed to download ${model.name} (curl exit code $exitCode)")
-            }
-
-            if (model.sha256.isNotEmpty()) {
-                val digest = MessageDigest.getInstance("SHA-256")
-                FileInputStream(destFile).use { fis ->
-                    val buf = ByteArray(8192)
-                    var read: Int
-                    while (fis.read(buf).also { read = it } != -1) {
-                        digest.update(buf, 0, read)
-                    }
-                }
-                val hash = digest.digest().joinToString("") { "%02x".format(it) }
-                if (hash != model.sha256) {
-                    throw GradleException(
-                        "Checksum verification failed for ${model.name}:\n" +
-                        "  Expected: ${model.sha256}\n" +
-                        "  Got:      $hash"
-                    )
-                }
-                println("  ✓ ${model.name} verified")
-            }
-        }
-    }
-}
-
-val downloadModels = tasks.register("downloadModels") {
-    description = "Download the built-in speech model (GGUF)"
-    group = "build"
-
-    // The GGUF -> asset pack (separate install-time delivery)
-    val packAssetsDir = rootProject.file("model_assets/src/main/assets/builtin-model")
-    outputs.dir(packAssetsDir)
-
-    doLast {
-        downloadToDir(packAssetsDir, modelPackFiles)
-    }
-}
-
-// QA gate that mirrors Handy-Android's `checkModelCatalog` (AGENTS.md §3
-// "Validación y estilo"). It verifies the SHA-256 of every *present* bundled
-// model asset against the hash declared in `modelPackFiles` and fails the build
-// on any mismatch. When no asset is present (e.g. a plain debug assemble, where
-// `downloadModels` is intentionally skipped to keep the APK small) it is a safe
-// no-op and the runtime download path is responsible for fetching/verifying.
-val checkModels = tasks.register("checkModels") {
-    description = "QA gate: verify bundled model asset SHA-256 matches declared hash"
-    group = "verification"
-
-    val packAssetsDir = rootProject.file("model_assets/src/main/assets/builtin-model")
-
-    doLast {
-        var checked = 0
-        for (model in modelPackFiles) {
-            val asset = File(packAssetsDir, model.name)
-            if (!asset.exists()) continue
-            checked++
-
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(asset).use { fis ->
-                val buf = ByteArray(8192)
-                var n: Int
-                while (fis.read(buf).also { n = it } != -1) {
-                    digest.update(buf, 0, n)
-                }
-            }
-            val hash = digest.digest().joinToString("") { "%02x".format(it) }
-            if (hash != model.sha256) {
-                throw GradleException(
-                    "checkModels: checksum mismatch for ${model.name}\n" +
-                        "  Expected: ${model.sha256}\n" +
-                        "  Got:      $hash"
-                )
-            }
-            println("  checkModels: \u2713 ${model.name} SHA-256 verified")
-        }
-        if (checked == 0) {
-            println("checkModels: no bundled model asset present (verification skipped; runtime downloads verify on first run)")
-        }
-    }
-}
-
-// Run the model-hash gate as part of `check` so CI invokes it alongside tests.
-tasks.named("check") {
-    dependsOn(checkModels)
-}
-
-// ---------------------------------------------------------------------------
-// Artifact-level model gates
-// ---------------------------------------------------------------------------
-// `checkModels` above validates the *source* asset. That is necessary but not
-// sufficient: a correct source file proves nothing about what ended up inside
-// the thing we are about to publish, and the packaging path is exactly where the
-// APK/AAB divergence lives. These two gates therefore open the produced archive
-// and assert the model is inside it — and, for the AAB, that it is inside it
-// exactly once (a second copy in the base module would be delivered twice).
-//
-// Each gate is wired as a dependency of the lifecycle task that produces its
-// artifact, so a release artifact cannot be produced without its gate having
-// run and passed. A failure therefore names the delivery problem instead of
-// silently shipping a smaller APK.
-// Read once, at configuration time (a CLI property cannot change mid-build).
-val allowModelLessReleaseApk =
-    (providers.gradleProperty("auratranscribe.allowModelLessReleaseApk").orNull ?: "false")
-        .toBoolean()
-
-val verifyReleaseApkModel = tasks.register("verifyReleaseApkModel") {
-    description = "Gate: the release APK must contain the bundled GGUF exactly once"
-    group = "verification"
-    dependsOn("packageRelease")
-
-    val outputsDir = layout.buildDirectory.dir("outputs/apk/release")
-    val modelSourceDir = rootProject.file("model_assets/src/main/assets/builtin-model")
-    val modelDocuments = linkedMapOf(
-        "MODEL_LICENSE.md" to rootProject.file("MODEL_LICENSE.md"),
-        "MODEL_NOTICE.md" to rootProject.file("MODEL_NOTICE.md"),
-    )
-
-    doLast {
-        val artifacts = newestArchives(outputsDir.get().asFile, ".apk")
-        if (artifacts.isEmpty()) {
-            throw GradleException(
-                "verifyReleaseApkModel: packageRelease produced no APK in " +
-                    "${outputsDir.get().asFile}. The gate cannot verify anything."
-            )
-        }
-        val expected = modelPackFiles.associate { it.name to File(modelSourceDir, it.name).length() }
-        artifacts.forEach { apk ->
-            verifyModelInArchive(
-                apk, expected, "APK",
-                allowModelLess = allowModelLessReleaseApk,
-                optOutProperty = "auratranscribe.allowModelLessReleaseApk",
-            )
-            verifyModelDocumentsInArchive(apk, "APK", modelDocuments)
-        }
-    }
-}
-
-val verifyReleaseBundleModel = tasks.register("verifyReleaseBundleModel") {
-    description = "Gate: the release AAB must carry the bundled GGUF in the asset pack, exactly once"
-    group = "verification"
-    // `packageReleaseBundle` only writes an *intermediate* bundle
-    // (intermediates/intermediary_bundle/release/packageReleaseBundle/…). The
-    // file under outputs/bundle/release is written by `signReleaseBundle`, which
-    // also runs when there is no signing config (it then just aligns/copies).
-    // Depending on the packaging task alone opened the output path while it was
-    // still being written and failed with "zip END header not found"; verified
-    // empirically by inspecting the bundle intermediates directory.
-    dependsOn("signReleaseBundle")
-
-    val outputsDir = layout.buildDirectory.dir("outputs/bundle/release")
-    val modelSourceDir = rootProject.file("model_assets/src/main/assets/builtin-model")
-    val modelDocuments = linkedMapOf(
-        "MODEL_LICENSE.md" to rootProject.file("MODEL_LICENSE.md"),
-        "MODEL_NOTICE.md" to rootProject.file("MODEL_NOTICE.md"),
-    )
-
-    doLast {
-        val artifacts = newestArchives(outputsDir.get().asFile, ".aab")
-        if (artifacts.isEmpty()) {
-            throw GradleException(
-                "verifyReleaseBundleModel: packageReleaseBundle produced no AAB in " +
-                    "${outputsDir.get().asFile}. The gate cannot verify anything."
-            )
-        }
-        val expected = modelPackFiles.associate { it.name to File(modelSourceDir, it.name).length() }
-        // No opt-out here: an AAB without the model is not a valid delivery for
-        // this app, and its whole point is the install-time asset pack.
-        artifacts.forEach { aab ->
-            verifyModelInArchive(aab, expected, "AAB", allowModelLess = false, optOutProperty = null)
-            verifyModelDocumentsInArchive(aab, "AAB", modelDocuments)
-        }
-    }
-}
-
-// Wire the gates into the lifecycle tasks that produce their artifact. These are
-// dependencies rather than finalizers on purpose: a failure has to fail the task
-// the user actually asked for.
-tasks.matching { it.name == "assembleRelease" }.configureEach {
-    dependsOn(verifyReleaseApkModel)
-}
-tasks.matching { it.name == "bundleRelease" }.configureEach {
-    dependsOn(verifyReleaseBundleModel)
-}
-
-// ---------------------------------------------------------------------------
-// Regression gate for the packaging decision and the model verifier
-// ---------------------------------------------------------------------------
-// The APK/AAB hazard is only really fixed if a future edit cannot reintroduce it,
-// so this gate drives the *same* `packagingDecision()` the build itself uses and
-// the *same* `verifyModelInArchive()` that guards the release artifacts, against a
-// table of cases and a set of synthetic archives.
-//
-// Both halves matter and neither is a copy of the implementation:
-//   * the decision table pins the invocation classification (APK-only, AAB-only,
-//     combined, debug-only, verification-only, aggregators, no tasks at all);
-//   * the archive table pins accept/reject behaviour for a correctly placed
-//     model, an asset-pack AAB, a model delivered twice (base + pack), a model in
-//     the wrong directory, a nested path that only *ends* in the expected suffix,
-//     the wrong module for the artifact kind, a valid copy accompanied by a stray
-//     duplicate, a truncated entry, and a missing model — including the documented
-//     model-less escape hatch, which must only be honoured when it is explicitly
-//     enabled and only for archives with no model at all.
-//
-// It is a Gradle task rather than a JVM unit test on purpose: the logic lives in
-// this script, and a JVM test could only ever exercise a re-implementation. It
-// needs no model download, no SDK and no native build — it writes a handful of
-// tiny zips into the build directory.
-val verifyPackagingDecision = tasks.register("verifyPackagingDecision") {
-    description =
-        "QA gate: exercise the APK/AAB packaging decision and the bundled-model verifier"
+// `needsNativeBuild` decides whether an invocation compiles Rust. Being wrong in
+// either direction is silent: a debug build that skips compilation ships an APK
+// with no engine, and a lint-only run burns a full Rust build for nothing.
+// This gate drives that REAL predicate over a table of task-name sets.
+val verifyNativeBuildDecision = tasks.register("verifyNativeBuildDecision") {
+    description = "QA gate: exercise which invocations trigger the native Rust build"
     group = "verification"
 
     doLast {
-        runPackagingDecisionGate(layout.buildDirectory.dir("tmp/packaging-decision-gate").get().asFile)
+        runNativeBuildDecisionGate()
     }
 }
 
@@ -961,10 +625,9 @@ val checkNativeAlignment = tasks.register("checkNativeAlignment") {
     }
 }
 
-// Regression gate for the native-alignment logic above. Like
-// verifyPackagingDecision it drives the REAL production functions
-// (missingRequiredProjectLibs + nativeAlignmentVerdict) against synthetic
-// inputs, so it needs no native build, no SDK and no model download - it is a
+// Regression gate for the native-alignment logic above. It drives the REAL
+// production functions (missingRequiredProjectLibs + nativeAlignmentVerdict)
+// against synthetic inputs, so it needs no native build and no SDK - it is a
 // hard gate in the cheap validate jobs of both workflows.
 val verifyNativeAlignmentGate = tasks.register("verifyNativeAlignmentGate") {
     description =
@@ -976,103 +639,10 @@ val verifyNativeAlignmentGate = tasks.register("verifyNativeAlignmentGate") {
     }
 }
 
-// Regression gate for the model-download predicate. It drives the REAL
-// `shouldWireModelDownload` used by the `preBuild` wiring above over a table of
-// task names, so a future edit cannot quietly make `bundleDebug` (or a
-// lint-only run) fetch 560 MB again, or make a release build skip it.
-val verifyModelDownloadDecision = tasks.register("verifyModelDownloadDecision") {
-    description =
-        "QA gate: exercise which invocations wire the bundled-model download into preBuild"
-    group = "verification"
-
-    doLast {
-        val cases = listOf(
-            Triple("bundleDebug", listOf("bundleDebug"), false),
-            Triple("assembleDebug", listOf("assembleDebug"), false),
-            Triple("packageDebug", listOf("packageDebug"), false),
-            Triple("debug bundle + debug test", listOf("bundleDebug", "testDebugUnitTest"), false),
-            Triple("bundleRelease", listOf("bundleRelease"), true),
-            Triple("assembleRelease", listOf("assembleRelease"), true),
-            Triple("installRelease", listOf("installRelease"), true),
-            Triple("publishReleaseBundle", listOf("publishReleaseBundle"), true),
-            Triple("project-qualified :app:bundleRelease", listOf(":app:bundleRelease"), true),
-            Triple("mixed debug + release", listOf("assembleDebug", "assembleRelease"), true),
-            Triple("umbrella build", listOf("build"), true),
-            Triple("umbrella assemble", listOf("assemble"), true),
-            Triple("umbrella bundle", listOf("bundle"), true),
-            Triple("testReleaseUnitTest", listOf("testReleaseUnitTest"), false),
-            Triple("lintRelease", listOf("lintRelease"), false),
-            Triple("checkModels", listOf("checkModels"), false),
-            Triple("tasks", listOf("tasks"), false),
-            Triple("empty invocation", emptyList(), false),
-        )
-
-        var failures = 0
-        for ((label, tasks, expected) in cases) {
-            val actual = shouldWireModelDownload(tasks)
-            if (actual != expected) {
-                failures++
-                println(
-                    "  verifyModelDownloadDecision: FAIL '$label' $tasks -> $actual, expected $expected"
-                )
-            } else {
-                println("  verifyModelDownloadDecision: ok   '$label' -> $actual")
-            }
-        }
-        if (failures > 0) {
-            throw GradleException(
-                "verifyModelDownloadDecision: $failures of ${cases.size} cases wrong. " +
-                    "A debug/verification invocation must not download the 560 MB model, " +
-                    "and a release invocation must download it."
-            )
-        }
-        println("  verifyModelDownloadDecision: ${cases.size} task-selection cases verified")
-    }
-}
-
 tasks.named("check") {
     dependsOn(checkNativeAlignment)
-    dependsOn(verifyPackagingDecision)
     dependsOn(verifyNativeAlignmentGate)
-    dependsOn(verifyModelDownloadDecision)
-}
-
-// Only download the bundled model when the invocation actually produces a
-// *release* artifact. The debug variant ships without a model on purpose (it
-// downloads one at first run), so `bundleDebug`/`assembleDebug` must never
-// fetch 560 MB.
-//
-// Two earlier predicates were wrong in opposite directions:
-//   * `taskNames.any { it.contains("Debug") }` skipped the download for
-//     `assembleDebug assembleRelease`, so the release APK in that invocation had
-//     no model — silently, exactly like the bundle/APK confusion above;
-//   * `contains("Release") || contains("bundle")` matched any task name with
-//     "bundle" in it, so a plain `./gradlew bundleDebug` downloaded the model.
-// `shouldWireModelDownload` (bottom of this file) now derives the answer from the
-// release variant only, and `verifyModelDownloadDecision` exercises it.
-val copyModelLicense = tasks.register<Copy>("copyModelLicense") {
-    description = "Copies MODEL_LICENSE.md and MODEL_NOTICE.md into model_assets for release packaging"
-    group = "build"
-    val licenseSrc = rootProject.file("MODEL_LICENSE.md")
-    val noticeSrc = rootProject.file("MODEL_NOTICE.md")
-    doFirst {
-        if (!licenseSrc.isFile || !noticeSrc.isFile) {
-            throw GradleException(
-                "copyModelLicense: MODEL_LICENSE.md and MODEL_NOTICE.md must both exist at the " +
-                    "repository root; the model cannot be distributed without them."
-            )
-        }
-    }
-    from(licenseSrc)
-    from(noticeSrc)
-    into(rootProject.file("model_assets/src/main/assets"))
-}
-
-if (shouldWireModelDownload(requestedTaskNames)) {
-    tasks.named("preBuild") {
-        dependsOn(downloadModels)
-        dependsOn(copyModelLicense)
-    }
+    dependsOn(verifyNativeBuildDecision)
 }
 
 // ---------------------------------------------------------------------------
@@ -1363,640 +933,21 @@ fun runNativeAlignmentGate(workDir: File) {
 }
 
 /**
- * Returns the newest archive with [extension] inside [dir], as a single-element
- * list (or an empty list when there is none).
+ * Body of the `verifyNativeBuildDecision` gate: drives the real
+ * [needsNativeBuild] over a fixed table of task lists.
  *
- * Only the newest file is returned on purpose. The packaging output directory is
- * not cleaned between builds, so an older APK/AAB — possibly one produced by an
- * earlier, broken invocation — can still be sitting there. Verifying every file
- * found would fail the gate for a reason that has nothing to do with the
- * artifact this build just produced; verifying the newest one tests exactly what
- * was packaged now. Extra files are reported so a stale artifact is still
- * visible rather than silently ignored.
+ * The table pins both failure modes, which cancel each other out in the happy
+ * path: a debug build that skipped native compilation (a broken APK) and a
+ * lint-only run that compiled Rust for nothing (a wasted CI job). Everything
+ * here is synthetic — no native build, no SDK, no model download.
  */
-fun newestArchives(dir: File, extension: String): List<File> {
-    val candidates = dir.listFiles { f -> f.isFile && f.name.endsWith(extension) }
-        ?.sortedByDescending { it.lastModified() }
-        ?: return emptyList()
-    if (candidates.isEmpty()) return emptyList()
-    val newest = candidates.first()
-    if (candidates.size > 1) {
-        println(
-            "  newestArchives: ${candidates.size} *$extension files in ${dir.name}; " +
-                "verifying the newest (${newest.name}); others: " +
-                candidates.drop(1).joinToString(", ") { it.name }
-        )
-    }
-    return listOf(newest)
-}
-
-/**
- * Opens [archive] and asserts that every model in [expected] (asset name to
- * uncompressed byte length) is packaged **exactly** at the artifact's packaging
- * path — with no suffix tolerance:
- *
- * * APK → `assets/builtin-model/<name>` (the release source set folds
- *   `model_assets/src/main/assets/` into the base module's `assets/` directory,
- *   see the `if (!isBundle)` block above);
- * * AAB → `model_assets/assets/builtin-model/<name>` (the install-time asset
- *   pack; a bundle stores each module's assets under `<module>/assets/`).
- *
- * A suffix match is deliberately not enough: a nested or wrong-module path that
- * *ends* in the expected suffix satisfies `endsWith`, yet the runtime would
- * never read the model from there. Duplicate delivery is detected by file name
- * anywhere in the archive, so a valid copy accompanied by a stray copy
- * elsewhere is rejected too. This mirrors `scripts/verify_release_artifact.py`,
- * which applies the same rule and additionally compares the content hash.
- *
- * Deliberately not a `tasks.register { }`-local function: see the note above
- * `checkNativeAlignment` about declarations truncating the Kotlin DSL script.
- */
-fun verifyModelInArchive(
-    archive: File,
-    expected: Map<String, Long>,
-    kind: String,
-    allowModelLess: Boolean,
-    optOutProperty: String?,
-) {
-    val allowedPrefix = if (kind.equals("AAB", ignoreCase = true)) {
-        "model_assets/assets/builtin-model/"
-    } else {
-        "assets/builtin-model/"
-    }
-    // Fail closed: a malformed or unreadable archive must fail the gate with a
-    // diagnostic instead of escaping as a raw IO stack trace.
-    val zip = try {
-        ZipFile(archive)
-    } catch (e: IOException) {
-        throw GradleException("$kind ${archive.name} is not a readable zip: ${e.message}", e)
-    }
-    zip.use {
-        val entries = zip.entries().asSequence().filter { !it.isDirectory }.toList()
-        for ((modelName, expectedBytes) in expected) {
-            val expectedPath = allowedPrefix + modelName
-            // Any entry whose file name equals the model's is a copy of it,
-            // wherever it sits: this is what catches nested and stray duplicates.
-            val copies = entries.filter { it.name.substringAfterLast('/') == modelName }
-
-            if (copies.none { it.name == expectedPath }) {
-                if (copies.isNotEmpty()) {
-                    // Present but misplaced: not "missing", so the model-less
-                    // opt-in must not paper over it either.
-                    val hatch = if (allowModelLess) {
-                        " The model-less opt-in (-P$optOutProperty=true) only covers archives " +
-                            "with no model at all."
-                    } else {
-                        ""
-                    }
-                    throw GradleException(
-                        "$kind ${archive.name} packages $modelName at " +
-                            copies.joinToString(", ") { it.name } + ", but the only valid " +
-                            "delivery path for this artifact is $expectedPath — a path that " +
-                            "merely ends in the expected suffix is not accepted." + hatch
-                    )
-                }
-                if (allowModelLess) {
-                    println(
-                        "  $kind ${archive.name}: WARNING no $modelName inside — allowed by " +
-                            "-P$optOutProperty=true. This artifact is NOT distributable."
-                    )
-                    continue
-                }
-                val cannotBeMissing = if (optOutProperty == null) {
-                    "There is no opt-out for this delivery path ($kind): the install-time asset " +
-                        "pack is the only correct way to ship it."
-                } else {
-                    "To build an artifact WITHOUT the model for local testing only, pass " +
-                        "-P$optOutProperty=true — never distribute that one."
-                }
-                throw GradleException(
-                    "$kind ${archive.name} does not contain $expectedPath. A release $kind must " +
-                        "ship the bundled model. If the GGUF was never fetched, run " +
-                        "`./gradlew downloadModels` (a release build wires it into preBuild " +
-                        "automatically). If the model was removed from " +
-                        "model_assets/src/main/assets/builtin-model by hand, restore it. " +
-                        cannotBeMissing
-                )
-            }
-            if (copies.size > 1) {
-                throw GradleException(
-                    "$kind ${archive.name} contains $modelName ${copies.size} times " +
-                        "(${copies.joinToString(", ") { it.name }}). The model must be delivered " +
-                        "exactly once: an APK carries it at $expectedPath, an AAB only in the " +
-                        ":model_assets asset pack. Packaging both copies ships ~560 MB twice."
-                )
-            }
-
-            val entry = copies.first { it.name == expectedPath }
-            if (expectedBytes > 0 && entry.size != expectedBytes) {
-                throw GradleException(
-                    "$kind ${archive.name} packages $expectedPath at ${entry.size} bytes, but the " +
-                        "source asset is $expectedBytes bytes. The packaged model is truncated " +
-                        "or stale; re-run `./gradlew downloadModels` (it verifies the SHA-256 on " +
-                        "download)."
-                )
-            }
-            println(
-                "  $kind ${archive.name}: OK ${entry.name} (${entry.size} bytes, " +
-                    "delivered once)"
-            )
-        }
-
-        // Directory-level guard: `assets/builtin-model/` may appear only at the
-        // artifact's allowed location. Catches undeclared leftovers (e.g. a
-        // stale GGUF merged into an unexpected module) that name matching alone
-        // would miss.
-        val stray = entries.filter {
-            "assets/builtin-model/" in it.name && !it.name.startsWith(allowedPrefix)
-        }
-        if (stray.isNotEmpty()) {
-            throw GradleException(
-                "$kind ${archive.name} contains the bundled-model directory outside " +
-                    "$allowedPrefix (${stray.joinToString(", ") { it.name }}). The model must " +
-                    "be delivered only at $allowedPrefix<model>."
-            )
-        }
-    }
-}
-
-/**
- * Asserts that each model document in [documents] is packaged at the exact
- * artifact path, exactly once, and is byte-identical to its repository source.
- *
- * The license and NOTICE are small, so content equality (not just length) is
- * cheap and catches a stale copy generated by an earlier build. They live next
- * to the GGUF in the APK's `assets/` or the AAB's `model_assets/assets/`.
- */
-fun verifyModelDocumentsInArchive(archive: File, kind: String, documents: Map<String, File>) {
-    val prefix = if (kind.equals("AAB", ignoreCase = true)) {
-        "model_assets/assets/"
-    } else {
-        "assets/"
-    }
-    val zip = try {
-        ZipFile(archive)
-    } catch (e: IOException) {
-        throw GradleException("$kind ${archive.name} is not a readable zip: ${e.message}", e)
-    }
-    zip.use {
-        val entries = zip.entries().asSequence().filter { !it.isDirectory }.toList()
-        for ((name, source) in documents) {
-            if (!source.isFile) {
-                throw GradleException(
-                    "$kind ${archive.name}: source document $name is missing at " +
-                        "${source.absolutePath}; refusing to verify an archive without it."
-                )
-            }
-            val expectedPath = prefix + name
-            val copies = entries.filter { it.name.substringAfterLast('/') == name }
-            if (copies.none { it.name == expectedPath }) {
-                throw GradleException(
-                    "$kind ${archive.name} does not contain $expectedPath. The model license " +
-                        "and NOTICE must ship next to the model at exactly that path."
-                )
-            }
-            if (copies.size > 1) {
-                throw GradleException(
-                    "$kind ${archive.name} contains $name ${copies.size} times " +
-                        "(${copies.joinToString(", ") { it.name }}); it must be delivered once."
-                )
-            }
-            val packaged = zip.getInputStream(copies.single()).readBytes()
-            if (!packaged.contentEquals(source.readBytes())) {
-                throw GradleException(
-                    "$kind ${archive.name} packages $expectedPath with stale or corrupted " +
-                        "content; it must be byte-identical to ${source.absolutePath}."
-                )
-            }
-            println("  $kind ${archive.name}: OK $expectedPath (${packaged.size} bytes, exact copy)")
-        }
-    }
-}
-
-/**
- * Splits an invocation's task names into `(apkProducers, bundleProducers)`.
- *
- * Accepts raw Gradle names (`:app:assembleRelease`) as well as already stripped
- * ones (`assembleRelease`): the configuration block passes stripped names, but
- * the regression table below deliberately exercises both, so the function must
- * not depend on its caller having normalised them.
- *
- * A name is a bundle producer if it mentions `bundle` (bundleRelease, bundle,
- * installReleaseBundle, publishReleaseBundle, …). It is an APK producer if it
- * looks like packaging/lifecycle work but does not mention `bundle` — `assemble`
- * and `install` cover assembleRelease and the installRelease* tasks, `package`
- * covers the packaging tasks, and the bare `build` aggregator builds every
- * variant including release. Anything else (`clean`, `test*`, `lint*`,
- * `checkModels`, …) belongs to neither set.
- *
- * Deliberately conservative: `assembleDebug bundleRelease` is reported as
- * ambiguous even though the debug APK needs no model, because guessing which
- * artifact the caller meant is what produced the original 32 MB model-less APK.
- */
-fun packagingTaskSets(taskNames: List<String>): Pair<List<String>, List<String>> {
-    val bare = taskNames.map { it.substringAfterLast(':') }
-    val bundles = bare.filter { it.contains("bundle", ignoreCase = true) }
-    val apks = bare.filter { name ->
-        !name.contains("bundle", ignoreCase = true) && (
-            name.startsWith("assemble") ||
-                name.startsWith("install") ||
-                name.startsWith("package") ||
-                name == "build"
-            )
-    }
-    return apks to bundles
-}
-
-/**
- * The complete APK-vs-app-bundle decision for one Gradle invocation:
- * `Triple(apkProducers, bundleProducers, mode)` where `mode` is `"apk"`,
- * `"bundle"`, `"ambiguous"` or `"neither"`.
- *
- * `"ambiguous"` is the state the configuration block refuses to build: a single
- * invocation that asks for both artifacts cannot give the APK its base-module
- * model and keep the AAB's model only in the asset pack at the same time.
- *
- * Declared as a function rather than a top-level `val` on purpose: script-level
- * properties are initialised in declaration order, so one declared at the bottom
- * of this file would still be null where the decision is consumed near the top.
- */
-fun packagingDecision(taskNames: List<String>): Triple<List<String>, List<String>, String> {
-    val (apks, bundles) = packagingTaskSets(taskNames)
-    val mode = when {
-        apks.isNotEmpty() && bundles.isNotEmpty() -> "ambiguous"
-        bundles.isNotEmpty() -> "bundle"
-        apks.isNotEmpty() -> "apk"
-        else -> "neither"
-    }
-    return Triple(apks, bundles, mode)
-}
-
-/** Writes a tiny ZIP containing exactly [entries] (entry path to raw content). */
-fun writeProbeArchive(target: File, entries: List<Pair<String, ByteArray>>) {
-    target.parentFile?.mkdirs()
-    ZipOutputStream(target.outputStream().buffered()).use { zip ->
-        for ((path, bytes) in entries) {
-            zip.putNextEntry(ZipEntry(path))
-            zip.write(bytes)
-            zip.closeEntry()
-        }
-    }
-}
-
-/**
- * Runs [verifyModelInArchive] over a probe archive and asserts the outcome.
- *
- * [shouldPass] is the contract under test in BOTH directions: a gate that
- * suddenly accepts a model-less artifact is as broken as one that rejects a
- * correct one, and only asserting the happy path would hide the first.
- *
- * [kind] is the artifact shape under test ("APK" or "AAB") — it selects the
- * exact packaging path the probe must be held to, so a probe can pin the
- * wrong-module cases in both directions.
- */
-fun expectModelGateOutcome(
-    archive: File,
-    expected: Map<String, Long>,
-    kind: String,
-    allowModelLess: Boolean,
-    label: String,
-    shouldPass: Boolean,
-) {
-    val outcome = runCatching {
-        verifyModelInArchive(
-            archive,
-            expected,
-            kind,
-            allowModelLess,
-            if (allowModelLess) "auratranscribe.allowModelLessReleaseApk" else null,
-        )
-    }
-    if (shouldPass && outcome.isFailure) {
-        throw GradleException(
-            "verifyPackagingDecision: '$label' must pass the bundled-model gate, but it was " +
-                "rejected: ${outcome.exceptionOrNull()?.message ?: "no message"}"
-        )
-    }
-    if (!shouldPass && outcome.isSuccess) {
-        throw GradleException(
-            "verifyPackagingDecision: '$label' must be REJECTED by the bundled-model gate, but it " +
-                "passed. The gate no longer protects against this packaging mistake."
-        )
-    }
-}
-
-fun expectModelDocumentsGateOutcome(
-    archive: File,
-    kind: String,
-    documents: Map<String, File>,
-    label: String,
-    shouldPass: Boolean,
-) {
-    val outcome = runCatching { verifyModelDocumentsInArchive(archive, kind, documents) }
-    if (shouldPass && outcome.isFailure) {
-        throw GradleException(
-            "verifyPackagingDecision: '$label' must pass the model-document gate, but it was " +
-                "rejected: ${outcome.exceptionOrNull()?.message ?: "no message"}"
-        )
-    }
-    if (!shouldPass && outcome.isSuccess) {
-        throw GradleException(
-            "verifyPackagingDecision: '$label' must be REJECTED by the model-document gate, but " +
-                "it passed. The license/NOTICE delivery is no longer protected."
-        )
-    }
-}
-
-/**
- * Body of the `verifyPackagingDecision` gate: drives the real
- * [packagingDecision] and the real [verifyModelInArchive] over a fixed table.
- *
- * Everything here is synthetic and microscopic (a few 4 KB zips in the build
- * directory), so the gate runs in every CI job without downloading the 560 MB
- * model or building a single native library.
- */
-fun runPackagingDecisionGate(workDir: File) {
-    workDir.mkdirs()
-
-    // ---- 1. Which artifact is this invocation producing? -------------------
-    val invocationCases = listOf(
-        Triple(listOf("assembleRelease"), "apk", "APK-only release build"),
-        Triple(listOf(":app:assembleRelease"), "apk", "APK-only release build with a project prefix"),
-        Triple(listOf("bundleRelease"), "bundle", "app-bundle-only release build"),
-        Triple(listOf(":app:bundleRelease"), "bundle", "app-bundle-only build with a project prefix"),
-        Triple(listOf("installReleaseBundle"), "bundle", "bundle install task"),
-        Triple(listOf("publishReleaseBundle"), "bundle", "bundle publish task"),
-        Triple(listOf("assembleRelease", "bundleRelease"), "ambiguous", "APK and bundle at once"),
-        Triple(listOf("assembleDebug", "bundleRelease"), "ambiguous", "debug APK and release bundle at once"),
-        Triple(listOf("assembleDebug"), "apk", "debug-only build"),
-        Triple(listOf("installDebug"), "apk", "debug install"),
-        Triple(listOf("assembleDebugAndroidTest"), "apk", "debug androidTest APK build"),
-        Triple(listOf("assemble"), "apk", "bare assemble aggregator"),
-        Triple(listOf("build"), "apk", "bare build aggregator"),
-        Triple(listOf("clean", "assembleRelease"), "apk", "clean plus a release build"),
-        Triple(listOf("testDebugUnitTest", "lintDebug"), "neither", "verification-only run"),
-        Triple(listOf("checkModels"), "neither", "bundled-model hash check alone"),
-        Triple(emptyList(), "neither", "no task names (IDE sync / tooling)"),
-    )
-    for ((taskNames, expectedMode, label) in invocationCases) {
-        val (apks, bundles, mode) = packagingDecision(taskNames)
-        if (mode != expectedMode) {
-            throw GradleException(
-                "verifyPackagingDecision: '$label' ${taskNames} was classified as '$mode' " +
-                    "but must be '$expectedMode' (apk=$apks, bundle=$bundles). This is the rule " +
-                    "that stops a model-less release APK from being packaged silently."
-            )
-        }
-    }
-    println("  verifyPackagingDecision: ${invocationCases.size} invocation cases classified correctly")
-
-    // ---- 2. Does the model verifier accept and reject the right archives? ---
-    val sourceDir = File(workDir, "source").apply { mkdirs() }
-    val modelName = "synthetic-model.gguf"
-    val secondModelName = "synthetic-second-model.gguf"
-    val modelBytes = ByteArray(4096) { index -> (index % 251).toByte() }
-    val secondModelBytes = ByteArray(512) { index -> (index % 97).toByte() }
-    File(sourceDir, modelName).writeBytes(modelBytes)
-    File(sourceDir, secondModelName).writeBytes(secondModelBytes)
-
-    val oneModel = mapOf(modelName to modelBytes.size.toLong())
-    val bothModels = mapOf(
-        modelName to modelBytes.size.toLong(),
-        secondModelName to secondModelBytes.size.toLong(),
-    )
-    val baseModulePath = "assets/builtin-model/$modelName"
-    val assetPackPath = "model_assets/assets/builtin-model/$modelName"
-
-    // APK-shaped archive: the model at the APK's exact packaging path.
-    val apkArchive = File(workDir, "apk-ok.zip")
-    writeProbeArchive(apkArchive, listOf(baseModulePath to modelBytes))
-    expectModelGateOutcome(
-        apkArchive, oneModel, "APK", false,
-        "APK with the model at assets/builtin-model", true,
-    )
-
-    // AAB-shaped archive: the model only in the :model_assets pack.
-    val aabArchive = File(workDir, "aab-ok.zip")
-    writeProbeArchive(aabArchive, listOf(assetPackPath to modelBytes))
-    expectModelGateOutcome(
-        aabArchive, oneModel, "AAB", false,
-        "AAB with the model only in the :model_assets pack", true,
-    )
-
-    // Delivered twice (base module plus asset pack): the user downloads ~560 MB twice.
-    val duplicated = File(workDir, "aab-duplicated.zip")
-    writeProbeArchive(
-        duplicated,
-        listOf(assetPackPath to modelBytes, "base/assets/builtin-model/$modelName" to modelBytes),
-    )
-    expectModelGateOutcome(
-        duplicated, oneModel, "AAB", false,
-        "AAB with the model in both the base module and the asset pack", false,
-    )
-
-    // Present, but somewhere the runtime never looks it up.
-    val misplaced = File(workDir, "wrong-directory.zip")
-    writeProbeArchive(misplaced, listOf("assets/model/$modelName" to modelBytes))
-    expectModelGateOutcome(
-        misplaced, oneModel, "APK", false,
-        "archive with the model outside assets/builtin-model", false,
-    )
-
-    // Right place, wrong bytes (a truncated or stale copy).
-    val truncated = File(workDir, "truncated.zip")
-    writeProbeArchive(truncated, listOf(baseModulePath to modelBytes.copyOf(64)))
-    expectModelGateOutcome(
-        truncated, oneModel, "APK", false,
-        "archive whose packaged model is truncated", false,
-    )
-
-    // No model at all — and the documented escape hatch must honour it only when set.
-    val missing = File(workDir, "no-model.zip")
-    writeProbeArchive(missing, listOf("assets/unrelated.txt" to ByteArray(8)))
-    expectModelGateOutcome(
-        missing, oneModel, "APK", false,
-        "archive with no model at all", false,
-    )
-    expectModelGateOutcome(
-        missing, oneModel, "APK", true,
-        "model-less archive with -Pauratranscribe.allowModelLessReleaseApk=true", true,
-    )
-
-    // Every declared model must be present, not just the first one in the map.
-    val multiOk = File(workDir, "multi-ok.zip")
-    writeProbeArchive(
-        multiOk,
-        listOf(
-            baseModulePath to modelBytes,
-            "assets/builtin-model/$secondModelName" to secondModelBytes,
-        ),
-    )
-    expectModelGateOutcome(
-        multiOk, bothModels, "APK", false,
-        "archive with every declared model present", true,
-    )
-
-    val multiIncomplete = File(workDir, "multi-incomplete.zip")
-    writeProbeArchive(multiIncomplete, listOf(baseModulePath to modelBytes))
-    expectModelGateOutcome(
-        multiIncomplete, bothModels, "APK", false,
-        "archive missing one of the declared models", false,
-    )
-
-    // ---- 3. Exact-path strictness (suffix matches are NOT enough) ----------
-    // Each of these ends with the expected suffix, or would be accepted by a
-    // looser check — they pin the audit fix: only the artifact's exact packaging
-    // path is valid, and any other copy of the model is a failure.
-
-    // Nested path that happens to end with the expected suffix.
-    val nested = File(workDir, "nested-suffix.zip")
-    writeProbeArchive(nested, listOf("prefix/deeper/assets/builtin-model/$modelName" to modelBytes))
-    expectModelGateOutcome(
-        nested, oneModel, "APK", false,
-        "APK with the model at a nested path ending in the expected suffix", false,
-    )
-
-    // The asset-pack path is AAB-only delivery; an APK reading it never happens.
-    val wrongModuleApk = File(workDir, "apk-wrong-module.zip")
-    writeProbeArchive(wrongModuleApk, listOf(assetPackPath to modelBytes))
-    expectModelGateOutcome(
-        wrongModuleApk, oneModel, "APK", false,
-        "APK with the model only at the asset-pack path", false,
-    )
-
-    // Conversely, an AAB whose model lives only in the base module: wrong
-    // delivery channel (it would ship from the base module, not the pack).
-    val baseOnlyAab = File(workDir, "aab-base-only.zip")
-    writeProbeArchive(baseOnlyAab, listOf("base/assets/builtin-model/$modelName" to modelBytes))
-    expectModelGateOutcome(
-        baseOnlyAab, oneModel, "AAB", false,
-        "AAB with the model only in the base module", false,
-    )
-
-    // Nested inside an extra directory *within* the pack: starts with the right
-    // module and ends with the right suffix — still not the exact pack path.
-    val nestedPack = File(workDir, "aab-nested-pack.zip")
-    writeProbeArchive(
-        nestedPack,
-        listOf("model_assets/extra/assets/builtin-model/$modelName" to modelBytes),
-    )
-    expectModelGateOutcome(
-        nestedPack, oneModel, "AAB", false,
-        "AAB with the pack path nested inside an extra directory", false,
-    )
-
-    // A perfect delivery plus a stray second copy that does not even match the
-    // suffix: still duplicate delivery.
-    val strayDuplicate = File(workDir, "apk-dup-stray.zip")
-    writeProbeArchive(
-        strayDuplicate,
-        listOf(baseModulePath to modelBytes, "stray/$modelName" to modelBytes),
-    )
-    expectModelGateOutcome(
-        strayDuplicate, oneModel, "APK", false,
-        "APK with the valid copy plus an unexpected extra copy elsewhere", false,
-    )
-
-    // The model-less escape hatch covers archives with NO model; a model parked
-    // at a wrong path is a packaging bug and must fail even with the opt-in.
-    val misplacedOptIn = File(workDir, "misplaced-opt-in.zip")
-    writeProbeArchive(
-        misplacedOptIn,
-        listOf("prefix/assets/builtin-model/$modelName" to modelBytes),
-    )
-    expectModelGateOutcome(
-        misplacedOptIn, oneModel, "APK", true,
-        "misplaced model with -Pauratranscribe.allowModelLessReleaseApk=true", false,
-    )
-
-    println("  verifyPackagingDecision: 15 archive cases verified (accept and reject)")
-
-    // ---- 3b. Model license + NOTICE delivery -------------------------------
-    val docSourceDir = File(workDir, "doc-source").apply { mkdirs() }
-    val licenseBytes = "synthetic model license\n".toByteArray()
-    val noticeBytes = "synthetic model notice\n".toByteArray()
-    val licenseSource = File(docSourceDir, "MODEL_LICENSE.md").apply { writeBytes(licenseBytes) }
-    val noticeSource = File(docSourceDir, "MODEL_NOTICE.md").apply { writeBytes(noticeBytes) }
-    val modelDocuments = linkedMapOf(
-        "MODEL_LICENSE.md" to licenseSource,
-        "MODEL_NOTICE.md" to noticeSource,
-    )
-
-    val apkDocs = File(workDir, "apk-docs-ok.zip")
-    writeProbeArchive(
-        apkDocs,
-        listOf(
-            "assets/MODEL_LICENSE.md" to licenseBytes,
-            "assets/MODEL_NOTICE.md" to noticeBytes,
-        ),
-    )
-    expectModelDocumentsGateOutcome(
-        apkDocs, "APK", modelDocuments,
-        "APK with the model license and NOTICE at assets/", true,
-    )
-
-    val aabDocs = File(workDir, "aab-docs-ok.zip")
-    writeProbeArchive(
-        aabDocs,
-        listOf(
-            "model_assets/assets/MODEL_LICENSE.md" to licenseBytes,
-            "model_assets/assets/MODEL_NOTICE.md" to noticeBytes,
-        ),
-    )
-    expectModelDocumentsGateOutcome(
-        aabDocs, "AAB", modelDocuments,
-        "AAB with the model license and NOTICE in the asset pack", true,
-    )
-
-    val apkDocsWrongPath = File(workDir, "apk-docs-wrong-path.zip")
-    writeProbeArchive(
-        apkDocsWrongPath,
-        listOf(
-            "model_assets/assets/MODEL_LICENSE.md" to licenseBytes,
-            "model_assets/assets/MODEL_NOTICE.md" to noticeBytes,
-        ),
-    )
-    expectModelDocumentsGateOutcome(
-        apkDocsWrongPath, "APK", modelDocuments,
-        "APK with the model documents only at the AAB path", false,
-    )
-
-    val apkDocsStale = File(workDir, "apk-docs-stale.zip")
-    writeProbeArchive(
-        apkDocsStale,
-        listOf(
-            "assets/MODEL_LICENSE.md" to licenseBytes,
-            "assets/MODEL_NOTICE.md" to "stale notice\n".toByteArray(),
-        ),
-    )
-    expectModelDocumentsGateOutcome(
-        apkDocsStale, "APK", modelDocuments,
-        "APK with a stale model NOTICE", false,
-    )
-
-    val apkDocsDuplicate = File(workDir, "apk-docs-duplicate.zip")
-    writeProbeArchive(
-        apkDocsDuplicate,
-        listOf(
-            "assets/MODEL_LICENSE.md" to licenseBytes,
-            "assets/MODEL_NOTICE.md" to noticeBytes,
-            "stray/MODEL_NOTICE.md" to noticeBytes,
-        ),
-    )
-    expectModelDocumentsGateOutcome(
-        apkDocsDuplicate, "APK", modelDocuments,
-        "APK with a duplicate model NOTICE", false,
-    )
-
-    println("  verifyPackagingDecision: 5 model-document cases verified (accept and reject)")
-
-    // ---- 4. Task selection for native compilation (needsNativeBuild) --------
+fun runNativeBuildDecisionGate() {
     val nativeBuildCases = listOf(
         Pair(listOf("testDebugUnitTest"), false),
         Pair(listOf("lintDebug"), false),
         Pair(listOf("testDebugUnitTest", "lintDebug"), false),
         Pair(listOf(":app:testDebugUnitTest"), false),
-        Pair(listOf("checkModels"), false),
+        Pair(listOf("verifyNativeAlignmentGate"), false),
         Pair(listOf("assembleDebug"), true),
         Pair(listOf(":app:assembleRelease"), true),
         Pair(listOf("bundleRelease"), true),
@@ -2006,7 +957,6 @@ fun runPackagingDecisionGate(workDir: File) {
         Pair(listOf("installDebug"), true),
         Pair(listOf("build"), true),
         Pair(listOf("assemble"), true),
-        Pair(listOf("verifyPackagingDecision"), false),
         Pair(listOf("packageRelease"), true),
         Pair(listOf(":app:assembleDebugAndroidTest"), true),
         Pair(listOf("customTask"), true),
@@ -2016,40 +966,38 @@ fun runPackagingDecisionGate(workDir: File) {
         val actual = needsNativeBuild(taskNames)
         if (actual != expectedNeedsNative) {
             throw GradleException(
-                "verifyPackagingDecision: needsNativeBuild($taskNames) was $actual but expected $expectedNeedsNative. " +
-                    "Mixed invocations must trigger native compilation if any task produces/runs native artifacts, " +
-                    "while pure test/lint runs must skip it."
+                "verifyNativeBuildDecision: needsNativeBuild($taskNames) was $actual but " +
+                    "expected $expectedNeedsNative. Mixed invocations must trigger native " +
+                    "compilation if any task produces/runs native artifacts, while pure " +
+                    "test/lint runs must skip it."
             )
         }
     }
-    println("  verifyPackagingDecision: ${nativeBuildCases.size} native task selection cases verified")
+    println(
+        "  verifyNativeBuildDecision: ${nativeBuildCases.size} native task selection " +
+            "cases verified"
+    )
 }
 
 /**
  * True when the only thing an invocation does is verify/lint/test the code.
- * Such a run must never download the 560 MB model.
+ * Such a run must never require release signing credentials.
  */
 fun isVerificationOnlyRun(taskNames: List<String>): Boolean =
     taskNames.isNotEmpty() && taskNames.map { it.substringAfterLast(':') }.all { name ->
         name.contains("lint", ignoreCase = true) ||
             name.contains("test", ignoreCase = true) ||
-            name.contains("checkModels", ignoreCase = true)
+            name.contains("verify", ignoreCase = true)
     }
 
 /**
- * True when the invocation genuinely needs the bundled GGUF on disk.
+ * True when the invocation builds the release variant.
  *
- * The model is only used by the *release* variant: `assembleRelease`,
- * `bundleRelease`, `installRelease`, `publishReleaseBundle` and so on. The debug
- * variant deliberately ships without it (the app downloads one at first run), so
- * `bundleDebug` must not fetch it - that was the bug this predicate replaced
- * (`contains("bundle")` matched `bundleDebug`).
- *
- * Variant-agnostic umbrella tasks (`build`, `assemble`, `bundle`) do include the
- * release variant, so they still get the download; excluding them would let them
- * fail later at `verifyReleaseApkModel` instead of fetching what they need.
+ * Only the release variant can be signed, so only it needs the release
+ * signing credentials. Variant-agnostic umbrella tasks (`build`, `assemble`,
+ * `bundle`, `package`, `publish`) include the release variant too.
  */
-fun needsBundledModel(taskNames: List<String>): Boolean {
+fun needsReleaseVariant(taskNames: List<String>): Boolean {
     val umbrella = setOf("build", "assemble", "bundle", "package", "publish")
     return taskNames.any { raw ->
         val name = raw.substringAfterLast(':')
@@ -2057,9 +1005,9 @@ fun needsBundledModel(taskNames: List<String>): Boolean {
     }
 }
 
-/** The single decision the `preBuild` wiring uses. */
-fun shouldWireModelDownload(taskNames: List<String>): Boolean =
-    needsBundledModel(taskNames) && !isVerificationOnlyRun(taskNames)
+/** True when the invocation produces (and therefore signs) a release artifact. */
+fun producesReleaseArtifact(taskNames: List<String>): Boolean =
+    needsReleaseVariant(taskNames) && !isVerificationOnlyRun(taskNames)
 
 /**
  * Determines whether the Gradle invocation requires building the native Rust library.

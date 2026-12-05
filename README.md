@@ -4,7 +4,7 @@
 [![Architecture](https://img.shields.io/badge/ABI-arm64--v8a-orange.svg)](#requirements--compatibility)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-The application source code is licensed under MIT. Third-party components keep their own terms, and the bundled Nemotron speech model is **not** MIT: it is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
+The application source code is licensed under MIT. Third-party components keep their own terms, and the Nemotron speech model the app downloads is **not** MIT: it is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
 
 Aura Transcribe is an on-device speech-to-text application and voice input service for Android. Powered by Rust, ARM NEON SIMD optimizations, and GGML inference kernels, it performs speech recognition locally on the device CPU without requiring an active network connection.
 
@@ -107,12 +107,10 @@ git clone https://github.com/marodriguezd/Aura-Transcribe.git
 cd Aura-Transcribe
 ```
 
-### 2. Download and Verify Built-in Models
-The bundled Nemotron GGUF model is verified by SHA-256 before packaging:
-```bash
-./gradlew downloadModels
-./gradlew checkModels
-```
+### 2. No Model to Download
+Neither the APK nor the AAB carries the speech model, so a build needs no model
+download and both artifacts stay small. The app imports a `.gguf` from its model
+list (or downloads one) on first run; see [Model Delivery Notes](#model-delivery-notes).
 
 ### 3. Build Native Rust Libraries
 Compile the native `cdylib` and JNI bindings for `arm64-v8a`:
@@ -131,11 +129,9 @@ The output APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 ```bash
 ./gradlew :app:testDebugUnitTest           # JVM unit tests (does not build the native library)
 ./gradlew :app:lintDebug                   # Android Lint checks
-./gradlew :app:checkModels                 # SHA-256 of the bundled model source asset
 ./gradlew :app:checkNativeAlignment        # 16 KB page alignment of every shipped .so
-./gradlew :app:verifyPackagingDecision     # APK/AAB decision + model gates, on synthetic archives
 ./gradlew :app:verifyNativeAlignmentGate   # Native-alignment gate on synthetic inputs
-./gradlew :app:verifyModelDownloadDecision # Model download wiring predicate checks
+./gradlew :app:verifyNativeBuildDecision   # Native task selection on synthetic task lists
 
 python3 scripts/check_license_docs.py          # License metadata and packaged notice parity
 python3 scripts/check_release_workflow.py      # Release workflow publishing guards
@@ -143,19 +139,19 @@ python3 scripts/check_release_notes.py         # Release notes word count and ve
 python3 scripts/check_jni_parity.py            # Java native declarations <-> Rust JNI exports
 python3 scripts/check_repo_hygiene.py          # Repository hygiene and secret scan
 python3 scripts/check_translations.py          # Translation parity across the 8 locales
-python3 scripts/test_verify_release_artifact.py # Self-test of the release-artifact verifier
 cargo fmt --all -- --check                     # Rust formatting
 ```
 
-`verifyPackagingDecision`, `verifyModelDownloadDecision`, and `test_verify_release_artifact.py` protect bundled-model delivery without downloading the ~560 MB model, exercising the decision logic and archive verifier against synthetic archives instead.
+`verifyNativeBuildDecision` and `verifyNativeAlignmentGate` exercise the native
+task-selection and alignment rules against synthetic inputs, so they need no
+native build and no Android SDK.
 
 ### 6. Build Release Artifacts
-Build release artifacts in **separate invocations** to ensure proper asset packaging:
 ```bash
-# Build standalone release APK (model bundled in base archive)
+# Signed release APK
 ./gradlew assembleRelease
 
-# Build release App Bundle (model delivered via install-time asset pack)
+# Signed release App Bundle
 ./gradlew bundleRelease
 ```
 
@@ -175,15 +171,17 @@ Build release artifacts in **separate invocations** to ensure proper asset packa
 | [`debug_telegram.yml`](.github/workflows/debug_telegram.yml) | Push to `main`/`feat/**`, any pull request, manual | Debug APK signed with the repository's debug key | A workflow artifact on every run; the APK is sent to the Telegram bot on pushes and manual runs only — pull requests get the gates and the artifact, never a notification |
 | [`android_release.yml`](.github/workflows/android_release.yml) | Tag `v*`, manual dispatch (`validation_only: true` default) | Signed release **APK and AAB** | A GitHub Release with both files on `v*` tags (unless `validation_only` is true), and only after every gate passes |
 
-### Why the APK and the AAB are built separately
+### Model delivery
 
-An APK and an AAB need different asset layouts for the same release variant. AGP
-ignores asset packs when packaging an APK, so the APK must carry the GGUF in the
-base module; the AAB must carry it only in the `:model_assets` install-time asset
-pack, or the bundle would ship roughly 560 MB twice. `app/build.gradle.kts`
-accordingly adds `model_assets/src/main/assets/` to the release source set only
-for the APK path. A Gradle invocation that asks for both artifacts at once is
-rejected at configuration time with a message naming the offending tasks.
+Neither artifact carries the speech model. The GGUF is an OpenMDW-1.1 data asset,
+so packaging it would tie the app's download size and its licence surface to one
+model; v1.0.6 and earlier shipped it in the APK base module and in a
+`:model_assets` install-time asset pack. The app now imports a `.gguf` from its
+model list, or downloads the verified Nemotron 3.5 GGUF on first run, and the
+catalog offers the alternative ASR models (Qwen3-ASR, Cohere Transcribe) by link.
+
+The `MODEL_LICENSE.md` and `MODEL_NOTICE.md` documents still ship inside both
+artifacts, so the terms of the model the user picks travel with the app.
 
 ### Checks CI enforces automatically
 
@@ -191,10 +189,10 @@ On every push to `main`/`feat/**` and on every pull request the debug workflow
 runs `cargo fmt --all -- --check`, `cargo test --workspace`, the pure-Python
 gates and self-tests (`check_license_docs.py`, `check_release_workflow.py`,
 `report_cargo_licenses.py`, `check_translations.py`, `send_telegram.py`,
-`verify_release_artifact.py`, `verify_artifact_notices.py`, `check_jni_parity.py`,
+`verify_artifact_notices.py`, `check_jni_parity.py`,
 `check_release_notes.py`, `verify_signing_identity.py`, `check_repo_hygiene.py`),
 `:app:testDebugUnitTest`, `:app:verifyNativeAlignmentGate`,
-`:app:verifyPackagingDecision`, `:app:verifyModelDownloadDecision`,
+`:app:verifyNativeBuildDecision`,
 `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:lintDebug`, and
 `:app:checkNativeAlignment`. Every step that pipes through `tee` sets
 `set -e -o pipefail`, so a filter cannot turn a red gate green.
@@ -203,10 +201,9 @@ The release workflow runs the same validation gates first, then in `build-releas
 
 - extracts `versionName` from `app/build.gradle.kts` and checks any `v*` tag ref against `v${VERSION_NAME}` before installing heavy toolchains;
 - refuses to run when any of the four signing secrets (`KEYSTORE_BASE64`, `STORE_PASS`, `KEY_ALIAS`, `KEY_PASS`) is absent, and verifies the decoded keystore against the pinned certificate fingerprint (`keystore/release-cert.sha256`) before the build;
-- refuses to build if the model-less release escape hatch appears in a workflow file or in an `ORG_GRADLE_PROJECT_*` environment variable;
-- runs `:app:lintDebug`, builds `assembleRelease` and `bundleRelease` in separate invocations, and runs `:app:checkNativeAlignment` and `:app:checkModels`;
-- verifies the packaged APK with `zipalign -c -P 16 -v 4` (the 16 KB requirement of Android 17), `apksigner verify --print-certs`, debug-key rejection, `verify_signing_identity.py`, `verify_release_artifact.py --kind apk`, and `verify_artifact_notices.py --kind apk --require-model-docs`;
-- verifies the packaged AAB with `jarsigner -verify -certs` (inspecting stdout because `jarsigner -verify` exits `0` on unsigned bundles), `keytool -printcert -jarfile`, debug-key rejection, `verify_signing_identity.py`, `verify_release_artifact.py --kind aab`, and `verify_artifact_notices.py --kind aab --require-model-docs`.
+- runs `:app:lintDebug`, builds `assembleRelease` and `bundleRelease` in separate invocations, and runs `:app:checkNativeAlignment`;
+- verifies the packaged APK with `zipalign -c -P 16 -v 4` (the 16 KB requirement of Android 17), `apksigner verify --print-certs`, debug-key rejection, `verify_signing_identity.py`, and `verify_artifact_notices.py --kind apk`;
+- verifies the packaged AAB with `jarsigner -verify -certs` (inspecting stdout because `jarsigner -verify` exits `0` on unsigned bundles), `keytool -printcert -jarfile`, debug-key rejection, `verify_signing_identity.py`, and `verify_artifact_notices.py --kind aab`.
 
 Artifact upload and `Create Release` run only when `startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.validation_only == false)` holds and every gate above has passed.
 
@@ -226,28 +223,21 @@ key is rejected.
 
 ---
 
-## Model Packaging Notes
+## Model Delivery Notes
 
-The release APK and the Android App Bundle (AAB) use distinct model delivery strategies:
-- The **Release APK** bundles the model file inside the base module (`assets/builtin-model/`).
-- The **Release AAB** delivers the model via the `:model_assets` install-time asset pack.
+The speech model is a separately licensed data asset, so it is never packaged:
 
-To prevent packaging errors, the build configuration deliberately rejects running both tasks in a single command (e.g., `./gradlew assembleRelease bundleRelease`). Always build each artifact in its own command.
+- neither the **Release APK** nor the **Release AAB** carries a GGUF, and there is
+  no Play Asset Delivery asset pack either;
+- the app offers the verified Nemotron 3.5 GGUF as a download on first run, and
+  the model list imports any other `.gguf` the user brings;
+- the model list links the alternative ASR models (Qwen3-ASR 0.6B, Cohere
+  Transcribe) straight to their Hugging Face repositories, so a different
+  accuracy/size trade-off needs no new build of the app.
 
-Both artifacts are additionally verified by opening them after packaging:
-`verifyReleaseApkModel` (after `packageRelease`) and `verifyReleaseBundleModel`
-(after `signReleaseBundle`) require the GGUF to be present **exactly once** — the
-bundle-to-APK duplicate layout is detected because the AAB is matched by the
-`assets/builtin-model/…` suffix, so a copy under `base/` as well as one in the
-asset pack counts as a duplicate. `scripts/verify_release_artifact.py` performs
-the same check independently on an already-built artifact, comparing content
-hashes against the source asset.
-
-> [!CAUTION]
-> The only way to produce a release APK without the model is to pass
-> `-Pauratranscribe.allowModelLessReleaseApk=true`, which prints that the result is
-> not distributable. It exists for local experiments; the release workflow greps
-> for it and refuses to build. An AAB has no such opt-out.
+`MODEL_LICENSE.md`, `MODEL_NOTICE.md` and `licenses/OpenMDW-1.1.txt` still ship
+in both artifacts (`assets/…` in the APK, `base/assets/…` in the AAB), and
+`scripts/check_license_docs.py` fails if a bundled model is reintroduced.
 
 ---
 
