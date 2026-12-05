@@ -606,7 +606,7 @@ public class LiveSubtitleService extends Service {
             renderTranslatedCaption("");
             return;
         }
-        if (isPunctuationOnly(text) || mTranslationQueue.size() >= MAX_TRANSLATION_QUEUE) {
+        if (SubtitleTextMetrics.isPunctuationOnly(text) || mTranslationQueue.size() >= MAX_TRANSLATION_QUEUE) {
             mLastPartialSource = "";
             mLastTranslatedPartial = "";
             mPendingPartialSource = null;
@@ -654,7 +654,7 @@ public class LiveSubtitleService extends Service {
             mLastTranslatedPartial = text;
             return;
         }
-        if (!hasMeaningfulGrowth(text, mLastPartialSource)) {
+        if (!SubtitleTextMetrics.hasMeaningfulGrowth(text, mLastPartialSource)) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -776,39 +776,6 @@ public class LiveSubtitleService extends Service {
         segment.finalText = finalText;
         mCaptionSegments.addLast(segment);
         trimCaptionSegments();
-    }
-
-    private static boolean hasMeaningfulGrowth(String current, String previous) {
-        if (previous == null || previous.trim().isEmpty()) return true;
-        if (current == null || current.trim().isEmpty()) return false;
-        if (endsWithPunctuation(current) && !endsWithPunctuation(previous)) return true;
-        int cjkGrowth = countCjk(current) - countCjk(previous);
-        if (cjkGrowth >= 2) return true;
-        int prevWords = previous.trim().split("\\s+").length;
-        int curWords = current.trim().split("\\s+").length;
-        if (curWords > prevWords) return true;
-        return false;
-    }
-
-    private static int countCjk(String s) {
-        int n = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c >= 0x4E00 && c <= 0x9FFF) n++;
-            else if (c >= 0x3040 && c <= 0x30FF) n++;
-            else if (c >= 0xAC00 && c <= 0xD7AF) n++;
-        }
-        return n;
-    }
-
-    private static boolean endsWithPunctuation(String s) {
-        if (s == null) return false;
-        String trimmed = s.trim();
-        if (trimmed.isEmpty()) return false;
-        char c = trimmed.charAt(trimmed.length() - 1);
-        return c == ',' || c == '.' || c == '!' || c == '?' || c == ';'
-                || c == '，' || c == '。' || c == '！' || c == '？'
-                || c == '、' || c == '；' || c == '：';
     }
 
     private void enqueueTranslation(String text) {
@@ -972,15 +939,6 @@ public class LiveSubtitleService extends Service {
                 mTranslatedWindowStart = Math.max(0, mTranslatedWindowStart - dropped);
             }
         }
-    }
-
-    private static boolean isPunctuationOnly(String text) {
-        String t = text.trim();
-        if (t.isEmpty()) return true;
-        for (int i = 0; i < t.length(); i++) {
-            if (Character.isLetterOrDigit(t.charAt(i))) return false;
-        }
-        return true;
     }
 
     private void updateDisplay(String partial) {
