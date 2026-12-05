@@ -144,7 +144,10 @@ Legend: `[ ]` pending · `[x]` done
 - [x] `AGENTS.md`, `README.md`, `MODEL_LICENSE.md`, `MODEL_NOTICE.md`,
       `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`
 - [x] Python gates and their self-tests pass
-- [ ] CI green on `feat/v1.0.7` (`assembleRelease` and `bundleRelease` model-free)
+- [x] CI green on `feat/v1.0.7`: debug run `47512074793` (both jobs) and
+      release validation run `47510454863` (both jobs) succeeded;
+      `assembleRelease` produced a 35 MB APK and `bundleRelease` a 16 MB
+      AAB, both accepted by `verify_artifact_notices.py` (was ~560 MB each)
 - [ ] Device smoke test: release install → first-run download → transcription
 
 ## Not verified here
