@@ -9,53 +9,28 @@ final class CredentialMigration {
 
     interface LegacySources {
         boolean hasMarker();
-
         boolean deleteMarker();
-
         boolean hasLegacyEncrypted();
-
         LegacyRead readLegacyEncrypted();
-
         boolean deleteLegacyEncrypted();
-
         boolean hasLegacyPlain();
-
         String legacyPlain();
-
         boolean deleteLegacyPlain();
     }
 
     static final class LegacyRead {
         final boolean completed;
         final String key;
-
-        LegacyRead(boolean completed, String key) {
-            this.completed = completed;
-            this.key = key;
-        }
-
-        static LegacyRead unavailable() {
-            return new LegacyRead(false, null);
-        }
+        LegacyRead(boolean completed, String key) { this.completed = completed; this.key = key; }
+        static LegacyRead unavailable() { return new LegacyRead(false, null); }
     }
 
     interface Diagnostics {
         void warn(String message);
-
         void error(String message);
     }
 
-    enum Outcome {
-        UP_TO_DATE,
-
-        MIGRATED,
-
-        NOTHING_TO_IMPORT,
-
-        LEGACY_COPY_RETAINED,
-
-        DEFERRED
-    }
+    enum Outcome { UP_TO_DATE, MIGRATED, NOTHING_TO_IMPORT, LEGACY_COPY_RETAINED, DEFERRED }
 
     private final SecureCredentialStore store;
     private final LegacySources legacy;
@@ -81,25 +56,17 @@ final class CredentialMigration {
                     + " finishing the deletion instead of re-importing it");
             return forget() ? Outcome.UP_TO_DATE : Outcome.DEFERRED;
         }
-
         if (store.exists()) {
-            if (!anyLegacyCopyPresent()) {
-                return Outcome.UP_TO_DATE;
-            }
+            if (!anyLegacyCopyPresent()) return Outcome.UP_TO_DATE;
             if (storedCredentialIsReadable()) {
-                return deleteLegacyCopies()
-                        ? Outcome.UP_TO_DATE
-                        : Outcome.LEGACY_COPY_RETAINED;
+                return deleteLegacyCopies() ? Outcome.UP_TO_DATE : Outcome.LEGACY_COPY_RETAINED;
             }
             diagnostics.warn("Encrypted API key could not be read;"
                     + " the newest legacy copy will be used if one exists");
         }
-
         SecureCredentialStore.MigrationOutcome marker = store.migrateLegacyMarkerIfNeeded();
         if (marker == SecureCredentialStore.MigrationOutcome.MIGRATED) {
-            return deleteLegacyCopies()
-                    ? Outcome.MIGRATED
-                    : Outcome.LEGACY_COPY_RETAINED;
+            return deleteLegacyCopies() ? Outcome.MIGRATED : Outcome.LEGACY_COPY_RETAINED;
         }
         if (marker == SecureCredentialStore.MigrationOutcome.LEGACY_UNREADABLE) {
             diagnostics.error("Legacy API key marker is unreadable; leaving it in place");
@@ -109,12 +76,10 @@ final class CredentialMigration {
             diagnostics.warn("API key encryption unavailable; legacy credential preserved for retry");
             return Outcome.DEFERRED;
         }
-
         if (!legacy.hasLegacyEncrypted() && !legacy.hasLegacyPlain()) {
             touchSentinel();
             return Outcome.NOTHING_TO_IMPORT;
         }
-
         LegacyRead encryptedRead = legacy.readLegacyEncrypted();
         if (!encryptedRead.completed) {
             diagnostics.warn("Legacy encrypted API key store unavailable; will retry");
@@ -126,28 +91,20 @@ final class CredentialMigration {
             touchSentinel();
             return Outcome.NOTHING_TO_IMPORT;
         }
-
         try {
             store.store(key);
         } catch (SecureCredentialStore.CredentialStoreException e) {
             diagnostics.warn("API key encryption unavailable; legacy credential preserved for retry");
             return Outcome.DEFERRED;
         }
-
-        return deleteLegacyCopies()
-                ? Outcome.MIGRATED
-                : Outcome.LEGACY_COPY_RETAINED;
+        return deleteLegacyCopies() ? Outcome.MIGRATED : Outcome.LEGACY_COPY_RETAINED;
     }
 
     boolean forget() {
         boolean tombstoneWritten = writeTombstone();
-        boolean complete = store.delete();
+        boolean complete = store.delete() && tombstoneWritten;
         if (!deleteLegacyCopies()) complete = false;
-
-        if (!tombstoneWritten) complete = false;
-        if (complete && tombstoneWritten) {
-            clearTombstone();
-        }
+        if (complete) clearTombstone();
         return complete;
     }
 
@@ -155,12 +112,11 @@ final class CredentialMigration {
         try {
             store.store(key);
         } catch (SecureCredentialStore.CredentialStoreException e) {
-            diagnostics.error("API key could not be encrypted (" + e.getMessage()
-                    + "); nothing was persisted");
+            diagnostics.error("API key could not be encrypted (" + e.getMessage() + "); nothing was persisted");
             return false;
         }
         boolean wasTombstone = isDeletionTombstone();
-        if (!clearTombstoneIfSet() && wasTombstone) {
+        if (!clearTombstone() && wasTombstone) {
             diagnostics.error("API key could not lift deletion tombstone");
             return false;
         }
@@ -199,30 +155,20 @@ final class CredentialMigration {
     }
 
     static boolean deletionPending(File filesDir) {
-        return TOMBSTONE.equals(
-                MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null));
+        return TOMBSTONE.equals(MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null));
     }
 
-    private boolean isDeletionTombstone() {
-        return deletionPending(filesDir);
-    }
+    private boolean isDeletionTombstone() { return deletionPending(filesDir); }
 
     private boolean writeTombstone() {
         boolean written = MarkerFileHelper.writeStringToFile(filesDir, SENTINEL_NAME, TOMBSTONE);
-        if (written) {
-            String read = MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null);
-            if (!TOMBSTONE.equals(read)) {
-                written = false;
-            }
+        if (written && !TOMBSTONE.equals(MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null))) {
+            written = false;
         }
         if (!written) {
             diagnostics.warn("API key deletion tombstone could not be written; deletion not reported as complete");
         }
         return written;
-    }
-
-    private boolean clearTombstoneIfSet() {
-        return clearTombstone();
     }
 
     private boolean clearTombstone() {
@@ -237,7 +183,6 @@ final class CredentialMigration {
     private void touchSentinel() {
         if (sentinel.exists()) return;
         try {
-            //noinspection ResultOfMethodCallIgnored
             sentinel.createNewFile();
         } catch (IOException ignored) {
         }
@@ -245,7 +190,6 @@ final class CredentialMigration {
 
     private static String firstNonEmpty(String first, String second) {
         if (first != null && !first.isEmpty()) return first;
-        if (second != null && !second.isEmpty()) return second;
-        return null;
+        return second != null && !second.isEmpty() ? second : null;
     }
 }
