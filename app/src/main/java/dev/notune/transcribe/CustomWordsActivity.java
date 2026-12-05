@@ -20,23 +20,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Editor for the custom-words dictionary — a marker file in filesDir named
- * {@code custom_words}, one term per line (lines starting with {@code #} are
- * comments, blank lines ignored). The native corrector reads it on every
- * transcription (with an mtime cache) and replaces words in the transcript
- * that sound like a dictionary term but were misrecognized, preserving the
- * speaker's capitalization context.
- *
- * The file's presence and non-emptiness is the opt-in: no separate toggle.
- * Deleting all content disables correction (the corrector no-ops on an empty
- * dictionary). This follows the project's marker-file convention
- * (AGENTS.md §4.5); the native corrector reads it from the filesystem.
- */
 public class CustomWordsActivity extends AppCompatActivity {
-
     private static final String TAG = "OfflineVoiceInput";
-
     private SettingsManager settings;
     private Set<String> initialWords = new HashSet<>();
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -111,8 +96,7 @@ public class CustomWordsActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     Toast.makeText(this, saved ? R.string.cw_saved : R.string.cw_save_error,
                             Toast.LENGTH_SHORT).show();
-                    // Stay on the screen when the write did not take, so the user can
-                    // retry instead of losing their edits to a silent failure.
+
                     if (saved) {
                         finish();
                     } else {
@@ -133,18 +117,6 @@ public class CustomWordsActivity extends AppCompatActivity {
         return MarkerFileHelper.readString(this, "custom_words", "");
     }
 
-    /**
-     * Writes the dictionary marker and verifies that it landed.
-     *
-     * <p>{@link MarkerFileHelper} has a void API and can only report a
-     * best-effort write, so the value is read back and compared — the same
-     * verification {@code SettingsManager} performs for its one-time API-key
-     * migration. Without it this screen showed "Saved" even when the write had
-     * failed, and the phonetic corrector kept using the previous word list with
-     * no indication that anything was wrong.
-     *
-     * @return true only when the marker on disk matches what the user typed.
-     */
     private boolean saveWords(String content) {
         String trimmed = content.trim();
         if (trimmed.isEmpty()) {

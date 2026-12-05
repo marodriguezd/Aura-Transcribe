@@ -28,19 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Live-subtitle start screen (fork addition). The user picks the translation
- * target here — "Auto (original language)" keeps the spoken language, a fixed
- * tag arms the on-device translator at the next session — and then starts the
- * captioning flow (overlay permission → screen-capture consent → service).
- * Keeping the selector on this screen leaves MainActivity free of
- * subtitle-specific settings.
- */
 public class LiveSubtitleActivity extends AppCompatActivity {
     private static final String TAG = "LiveSubtitleActivity";
     private MediaProjectionManager mProjectionManager;
-    /** Kept as a field so the native ML Kit clients opened for pre-warming can
-     *  be closed in {@link #onDestroy()} instead of leaking per Activity. */
     private OnDeviceSubtitleTranslator mPrewarmTranslator;
     private boolean mWaitingForOverlayPermission = false;
     private boolean mProjectionStarted = false;
@@ -95,7 +85,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         prewarmTranslator();
     }
 
-    /** Entry of the permission flow: overlay permission first, then projection. */
     private void beginSubtitleFlow() {
         if (Settings.canDrawOverlays(this)) {
             startProjection();
@@ -109,14 +98,13 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         Toast.makeText(this, getString(R.string.subs_grant_overlay_permission), Toast.LENGTH_LONG).show();
 
         try {
-            // Use the specific app overlay settings page
             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Exception e) {
             Log.e(TAG, "Failed to open overlay settings", e);
-            // Fallback: open app settings
+
             try {
                 Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName()));
@@ -135,11 +123,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
-        // Returning from the overlay-permission settings page. If it was
-        // granted, continue straight into the screen-capture consent; if not,
-        // stay on the start screen so the user can retry or adjust the
-        // translation target (unlike the old transient flow, this screen is
-        // the configuration point for a session).
         if (mWaitingForOverlayPermission) {
             mWaitingForOverlayPermission = false;
             if (Settings.canDrawOverlays(this)) {
@@ -150,16 +133,11 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Pre-warms the ML Kit language packs for the currently selected
-     * (source, target) pair so the first subtitle translation is fast.
-     * When the source is "auto", both common source packs (en, zh) are
-     * warmed for the chosen target.
-     */
     private void prewarmTranslator() {
         String target = SubtitlePrefs.getTranslationTarget(this);
         String targetCode = SubtitleTranslationTargets.mlKitCode(target);
-        if (targetCode == null) return; // auto: no translation, nothing to warm
+        if (targetCode == null) return;
+
         String source = SubtitlePrefs.getSourceLanguage(this);
         String sourceCode = SubtitleTranslationTargets.primaryTag(source);
         OnDeviceSubtitleTranslator translator = prewarmTranslatorInstance();
@@ -171,7 +149,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         }
     }
 
-    /** Lazily creates the pre-warm translator for the current Activity. */
     private OnDeviceSubtitleTranslator prewarmTranslatorInstance() {
         if (mPrewarmTranslator == null) {
             mPrewarmTranslator = new OnDeviceSubtitleTranslator();
@@ -181,8 +158,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        // Release the native ML Kit Translator clients opened by pre-warming;
-        // ML Kit does not free them on its own (M6.4).
         if (mPrewarmTranslator != null) {
             mPrewarmTranslator.cancelAll();
             mPrewarmTranslator = null;
@@ -198,10 +173,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         projectionLauncher.launch(mProjectionManager.createScreenCaptureIntent());
     }
 
-    /**
-     * Live-subtitle source (audio) language. "Auto" defers to text detection;
-     * a fixed tag pins the origin language for the whole session.
-     */
     private void setupSubtitleSourceLanguageSpinner(Spinner spinner) {
         List<String> tags = new ArrayList<>(SubtitleTranslationTargets.SOURCE_TAGS);
         List<String> labels = new ArrayList<>(tags.size());
@@ -224,7 +195,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 SubtitlePrefs.setSourceLanguage(LiveSubtitleActivity.this, tag);
                 Snackbar.make(findViewById(android.R.id.content),
                         getString(R.string.subtitle_source_language_saved), Snackbar.LENGTH_LONG).show();
-                // A new source language means new ML Kit packs to warm.
+
                 prewarmTranslator();
             }
 
@@ -234,14 +205,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         });
     }
 
-    /**
-     * Live-subtitle translation target (fork addition). "Auto (original
-     * language)" keeps the spoken language (the product decision for this
-     * feature); a fixed target translates finalized subtitles on-device.
-     * Display names come from {@link Locale#getDisplayName()}, so they follow
-     * the device language without needing translations — same pattern as the
-     * Models screen's language dropdown.
-     */
     private void setupSubtitleTranslationSpinner(Spinner spinner) {
         List<String> tags = new ArrayList<>(SubtitleTranslationTargets.TAGS);
         List<String> labels = new ArrayList<>(tags.size());

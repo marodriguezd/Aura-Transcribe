@@ -2,23 +2,12 @@ package dev.notune.transcribe;
 
 import java.util.Objects;
 
-/**
- * Immutable, bounded snapshot of the dictation target context captured before
- * text insertion.
- *
- * <p>Kept pure Java (zero {@code android.*} imports) so it can be unit-tested
- * directly on the JVM. {@link #toString()} intentionally omits user text and
- * reports only lengths so sensitive screen/cursor contents never leak into
- * logs.</p>
- */
 public final class DictationContext {
-
     public static final int MAX_APP_PACKAGE_LENGTH = 128;
     public static final int MAX_TEXT_BEFORE_CURSOR_LENGTH = 400;
     public static final int MAX_SELECTED_TEXT_LENGTH = 500;
 
     public static final DictationContext EMPTY = new DictationContext("", "", "");
-
     private final String appPackage;
     private final String textBeforeCursor;
     private final String selectedText;
@@ -29,10 +18,6 @@ public final class DictationContext {
         this.selectedText = normalizeSelectedText(selectedText);
     }
 
-    /**
-     * Returns an immutable, normalized {@link DictationContext}, reusing
-     * {@link #EMPTY} when all fields are empty after normalization.
-     */
     public static DictationContext of(String appPackage, String textBeforeCursor, String selectedText) {
         String pkg = normalizeAppPackage(appPackage);
         String before = normalizeTextBeforeCursor(textBeforeCursor);
@@ -84,11 +69,6 @@ public final class DictationContext {
         return appPackage.isEmpty() && textBeforeCursor.isEmpty() && selectedText.isEmpty();
     }
 
-    /**
-     * Combines {@code textBeforeCursor} and {@code selectedText} into a single
-     * string for native ephemeral vocabulary extraction. Returns {@code ""}
-     * when both text fields are empty.
-     */
     public String toEphemeralContextText() {
         if (textBeforeCursor.isEmpty()) {
             return selectedText;

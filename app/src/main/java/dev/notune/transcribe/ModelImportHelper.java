@@ -9,42 +9,17 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/**
- * Android-independent helper for safely copying and promoting imported GGUF models.
- *
- * <p>Enforces a hard limit on total bytes copied, rejects null and empty streams,
- * writes to an isolated temporary file, and atomically promotes the file only upon
- * complete, successful read.</p>
- */
 public final class ModelImportHelper {
-
-    /**
-     * Maximum allowed model size: 4 GiB.
-     * Accommodates supported speech recognition models (e.g. Nemotron 0.6B Q5_K_M at ~560 MB,
-     * large Whisper and Parakeet GGUF models up to ~3.5 GiB) while preventing unbounded disk
-     * consumption from rogue or infinite input streams.
-     */
-    public static final long MAX_MODEL_SIZE_BYTES = 4L * 1024 * 1024 * 1024L; // 4 GiB
-
-    /** Buffer size used for streaming model import: 1 MiB. */
+    public static final long MAX_MODEL_SIZE_BYTES = 4L * 1024 * 1024 * 1024L;
     public static final int BUFFER_SIZE = 1024 * 1024;
 
     public interface ProgressListener {
-        /**
-         * Called periodically as bytes are written.
-         *
-         * @param bytesCopied actual number of bytes copied so far
-         * @param declaredSize size reported by content provider, or <= 0 if unknown/missing
-         */
         void onProgress(long bytesCopied, long declaredSize);
     }
 
     private ModelImportHelper() {
     }
 
-    /**
-     * Result of an import copy operation.
-     */
     public static final class ImportResult {
         public final boolean success;
         public final long bytesCopied;
@@ -69,16 +44,6 @@ public final class ModelImportHelper {
         }
     }
 
-    /**
-     * Copies data from {@code in} to a temporary file {@code tempFile} and promotes it to {@code destFile}.
-     *
-     * @param in input stream to read from; must not be null
-     * @param destFile target destination file
-     * @param tempFile temporary file to write to before promotion
-     * @param declaredSize size reported by provider, or <= 0 if unknown
-     * @param progressListener optional listener for progress reporting
-     * @return ImportResult indicating success or failure with error details
-     */
     public static ImportResult copyAndPromote(
             InputStream in,
             File destFile,
@@ -88,9 +53,6 @@ public final class ModelImportHelper {
         return copyAndPromote(in, destFile, tempFile, declaredSize, MAX_MODEL_SIZE_BYTES, progressListener);
     }
 
-    /**
-     * Overload allowing configurable maxSizeBytes (used for unit testing).
-     */
     public static ImportResult copyAndPromote(
             InputStream in,
             File destFile,
@@ -151,7 +113,6 @@ public final class ModelImportHelper {
             }
         }
 
-        // Safe promotion: promote tempFile to destFile
         boolean promoted = promote(tempFile, destFile);
         if (!promoted) {
             if (tempFile.exists()) {
