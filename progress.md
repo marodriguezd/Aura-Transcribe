@@ -33,11 +33,11 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | 0 % (−0 líneas; aún no se toca producción) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **38 casos verdes** en 5 archivos |
-| Bucket T (objetivo, rojo) | 0 casos escritos — `PASS 0/0` |
-| Tests viejos restantes | **42 de 47** |
+| Bucket K (verde obligatorio) | **111 casos verdes** en 12 archivos |
+| Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
+| Tests viejos restantes | **35 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + shim JUnit: 38/38 verdes (2026-12-05) |
+| Última verificación | `javac` + shim JUnit: 38/38, 54/54 y 19/19 verdes (2026-12-05) |
 | Device smoke | no hecho |
 
 ---
@@ -59,9 +59,10 @@
 - [x] T0: `docs/test-contract.md` con los 559 casos heredados agrupados por clúster
 - [ ] T0: semántica por clúster (valores esperados) a medida que cada uno se reescribe
 - [ ] T1: contrato de API objetivo congelado (`plan.md` §13) — sin cambios posteriores
-- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (38/559 casos)
-- [ ] T2-T: bucket T escrito en `tests/target/` + runner `tests/target/run.sh`
-- [ ] T2-T: `y` congelado y registrado (`PASS 0/y`)
+- [ ] T2-K: bucket K completo y **100 % verde con el código sin tocar** (111/559 casos, 12/47 archivos)
+- [x] T2-T: runner `tests/pending/run.sh` (compila por archivo, `TARGET PASS x/y`)
+- [x] T2-T: primer seam objetivo (`TextFieldSelectionTest`), rojo por tipo inexistente
+- [ ] T2-T: `y` congelado y registrado (`TARGET PASS 0/y`) en un host con jars
 - [ ] T3: mapeo `viejo → nuevo` completo para los 47 archivos
 - [ ] T3: borrado progresivo de la flota vieja por clúster
 - [ ] T4: primer `git mv` de promoción (solo cuando el archivo esté 100 % verde)
@@ -235,7 +236,7 @@ partida y se sustituyen clúster a clúster (T3) hasta `0/47`.
 | Bucket | Ubicación | Qué es | Gate |
 |---|---|---|---|
 | K — contrato vivo | `app/src/test/java/dev/notune/transcribe/` | La flota final ya verde (políticas puras, prompts, corrector, credenciales, chunking…) | 100 % verde, siempre |
-| T — objetivo | `tests/target/java/dev/notune/transcribe/` | La flota final todavía en rojo (seams que la fase 2/5 aún no ha creado) | `PASS x/y`, `y` fijo |
+| T — objetivo | `tests/pending/java/dev/notune/transcribe/` | La flota final todavía en rojo (seams que la fase 2/5 aún no ha creado) | `PASS x/y`, `y` fijo |
 | G — proceso | `scripts/` | Gates legales/CI, no son tests de la app | 8 gates + self-tests |
 
 ### 4.2 Mapa `viejo → nuevo` (T3)
@@ -253,13 +254,13 @@ y ese destino esté escrito y verde.
 | 3 | `CredentialMigrationTest.java` | 888 | por asignar (T0) | pendiente |
 | 4 | `SecureCredentialStoreTest.java` | 697 | por asignar (T0) | pendiente |
 | 5 | `SessionIdVisibilityTest.java` | 394 | por asignar (T0) | pendiente |
-| 6 | `AudioRoutingPolicyTest.java` | 322 | por asignar (T0) | pendiente |
+| 6 | `AudioRoutingPolicyTest.java` | 201 | **K** | sustituido 2026-12-05 (201 líneas) |
 | 7 | `PostProcessConfigurationGuardTest.java` | 283 | por asignar (T0) | pendiente |
 | 8 | `BoundedSourceCopyTest.java` | 279 | por asignar (T0) | pendiente |
-| 9 | `FileAudioChunksTest.java` | 278 | por asignar (T0) | pendiente |
-| 10 | `SourceLanguageResolverTest.java` | 256 | por asignar (T0) | pendiente |
+| 9 | `FileAudioChunksTest.java` | 152 | **K** | sustituido 2026-12-05 (152 líneas) |
+| 10 | `SourceLanguageResolverTest.java` | 117 | **K** | sustituido 2026-12-05 (117 líneas) |
 | 11 | `AudioRecordBridgeTest.java` | 243 | por asignar (T0) | pendiente |
-| 12 | `SubtitleDisplayStabilizerTest.java` | 242 | por asignar (T0) | pendiente |
+| 12 | `SubtitleDisplayStabilizerTest.java` | 156 | **K** | sustituido 2026-12-05 (156 líneas) |
 | 13 | `NeuroSymbolicHarnessTest.java` | 234 | por asignar (T0) | pendiente |
 | 14 | `FloatingOverlayTest.java` | 224 | por asignar (T0) | pendiente |
 | 15 | `CorrectionLearnerTest.java` | 219 | por asignar (T0) | pendiente |
@@ -273,14 +274,14 @@ y ese destino esté escrito y verde.
 | 23 | `AccessibilityInsertionTest.java` | 147 | por asignar (T0) | pendiente |
 | 24 | `ModelAvailabilityTest.java` | 146 | por asignar (T0) | pendiente |
 | 25 | `SubtitleTranslationPipelineTest.java` | 145 | por asignar (T0) | pendiente |
-| 26 | `NativeSessionPolicyTest.java` | 139 | por asignar (T0) | pendiente |
+| 26 | `NativeSessionPolicyTest.java` | 46 | **K** | sustituido 2026-12-05 (46 líneas) |
 | 27 | `StartupMigrationOrderingTest.java` | 138 | por asignar (T0) | pendiente |
 | 28 | `MarkerFileHelperPersistenceTest.java` | 134 | por asignar (T0) | pendiente |
 | 29 | `AudioDeviceManagerTest.java` | 130 | por asignar (T0) | pendiente |
-| 30 | `DictationContextTest.java` | 129 | por asignar (T0) | pendiente |
+| 30 | `DictationContextTest.java` | 94 | **K** | sustituido 2026-12-05 (94 líneas) |
 | 31 | `InputFieldHeuristicTest.java` | 81 | **K** | sustituido 2026-12-05 (81 líneas) |
 | 32 | `OverlayScopePolicyTest.java` | 56 | **K** | sustituido 2026-12-05 (56 líneas) |
-| 33 | `DeviceMemoryPolicyTest.java` | 117 | por asignar (T0) | pendiente |
+| 33 | `DeviceMemoryPolicyTest.java` | 118 | **K** | sustituido 2026-12-05 (118 líneas) |
 | 34 | `OverlayPillPolicyTest.java` | 78 | **K** | sustituido 2026-12-05 (78 líneas) |
 | 35 | `MarkerFileHelperTest.java` | 106 | por asignar (T0) | pendiente |
 | 36 | `MarkerAtomicityTest.java` | 104 | por asignar (T0) | pendiente |
@@ -313,7 +314,7 @@ Viejos restantes:__/47
 
 | # | Decisión | Razón |
 |---|---|---|
-| D1 | El bucket T vive fuera de Gradle (`tests/target/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
+| D1 | El bucket T vive fuera de Gradle (`tests/pending/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
 | D2 | Rust baja −42 % y Java −53 % | El código `unsafe`/JNI tiene invariantes de memoria; forzar −53 % ahí sería irresponsable |
 | D3 | `plan.md`/`progress.md` en minúsculas conviven con `PLAN.md`/`PROGRESS.md` | El usuario pidió esos nombres; los de mayúsculas son el registro histórico de la 1.0.7 y no se renombran (rompería referencias del equipo) |
 | D4 | No se borra ninguna feature | `NeuroSymbolicHarness` (857 líneas) y `CorrectionLearner` (503) están cableadas y testeadas; borrar código para llegar a la métrica sería falsear el resultado |
@@ -325,6 +326,10 @@ Viejos restantes:__/47
 | D10 | `res/values*/strings.xml` no se toca | 8 locales completos son feature verificada por gate |
 | D11 | La flota vieja no se borra en bloque al principio: se borra por clúster, en cuanto su comportamiento vive en K o T (T3, cerrado como gate de Fase 2) | Borrar las 11 176 líneas el día 1 dejaría el refactor sin red de seguridad y sin forma de distinguir "roto por mí" de "rojo esperado". El estado final es el pedido: una sola flota nueva y cero archivos viejos |
 | D12 | El bucket K debe estar verde con el código **sin tocar** antes de empezar la Fase 1 | Si K falla hoy, la aserción se extrajo mal; corregirla entonces sí es legítimo (aún no está congelada, no se ha promocionado nada) |
+| D13 | El bucket T vive en `tests/pending/`, no en `tests/target/` | `**/target/` está en `.gitignore` (salida de Cargo); `pending` describe además su estado real |
+| D14 | Se elimina el test de "wiring" que lee el código fuente con expresiones regulares | No prueba comportamiento y ata la flota a nombres de variables (`mIsRecording`), que la fase 5 va a cambiar; la tabla de decisión que lo motivaba sí está cubierta |
+| D15 | La selección de texto del servicio de accesibilidad pasa al bucket T como `TextFieldSelection` | Hoy vive en un `static` de un servicio Android; la flota no puede instanciar Android y el refactor debe extraerlo a una costura pura, así que el test se escribe contra la costura final |
+| D16 | Los tests nuevos agrupan casos de una misma tabla de verdad en un solo método | Un método por fila multiplica el ruido sin añadir diagnóstico (el `assertEquals` ya muestra esperado/real). El contrato exige cubrir el caso, no un método por caso |
 
 ---
 
@@ -336,12 +341,15 @@ Viejos restantes:__/47
 | 2026-12-05 | — | Inventario de smells (`plan.md` §4) | 17 smells con evidencia; 0 miembros muertos |
 | 2026-12-05 | — | Flota de tests actual inventariada | 47 archivos / 11 176 líneas |
 | 2026-12-05 | `06c9f35` | gates ligeros sobre los documentos nuevos | `check_repo_hygiene`, `check_translations`, `check_jni_parity` (37), `check_license_docs`, `check_release_notes`, `check_release_workflow`: los 6 PASS |
-| 2026-12-05 | en curso | Flota final, primera tanda (C1 políticas + límite de sesión) | `javac` + shim JUnit: **38/38 verdes**; 527 → 328 líneas de test (−38 %) |
+| 2026-12-05 | `8809148` | Flota final, primera tanda (C1 políticas + límite de sesión) | `javac` + shim JUnit: **38/38 verdes**; 527 → 328 líneas de test (−38 %) |
+| 2026-12-05 | `d733a56` | Flota final, tanda C7 (resolución de idioma, estabilizador, chunks, routing) | `javac` + shim JUnit: **54/54 verdes**; 1103 → 500 líneas |
+| 2026-12-05 | `5dd6381` | Flota final, tanda C5/C8 (memoria, sesión nativa, contexto de dictado) | `javac` + shim JUnit: **19/19 verdes** |
+| 2026-12-05 | en curso | Bucket T abierto (`TextFieldSelectionTest`) | `run.sh`: `TARGET SKIPPED 0/1`; el test falla al compilar contra el tipo inexistente, que es el rojo buscado |
 
 Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 `check_repo_hygiene`, `check_release_notes`, `check_license_docs`,
 `check_release_workflow`, `test_check_*` (8), `javac` off-device,
-`tests/target/run.sh`, `gh run view <id>`.
+`tests/pending/run.sh`, `gh run view <id>`.
 
 ---
 
@@ -359,12 +367,9 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Continuar **T2-K** por el clúster C4 (markers y credenciales): reescribir
-   `MarkerFileHelperTest`, `MarkerFileHelperPersistenceTest`, `MarkerAtomicityTest`
-   y los cuatro de credenciales con el mismo patrón (tabla de verdad, sin
-   comentarios, verificado con `javac` + shim).
-2. Después C5 (post-proceso/prompts) y C7 (subtítulos/audio), que son los que más
-   comportamiento cubren.
-3. Crear `tests/target/run.sh` y el primer archivo del bucket T cuando aparezca
-   la primera costura nueva (`MarkerStore`, fase 2).
+1. Continuar **T2-K** por C5: `PromptProfilesTest`, `AppProfileRulesTest`,
+   `NeuroSymbolicHarnessTest`, `CallRegistryTest` (puros o casi).
+2. Después `PostProcessorTest` (45 casos, el archivo más grande de la flota).
+3. C4 (markers + credenciales) cuando toque: necesitan stubs de Android
+   (`Context`, `Keystore`) que este host puede simular con stubs en `/tmp`.
 4. No empezar la fase 1 (comentarios) hasta que K esté completo y verde.

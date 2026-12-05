@@ -292,7 +292,7 @@ implementación quiere otro nombre, se renombra la implementación.
 | Bucket | Qué contiene | Ubicación | Estado hoy |
 |---|---|---|---|
 | **K (contrato vivo)** | Invariantes + goldens de comportamiento que ya existen: corrector ES/EN, prompts/presets, fallback del post-proceso, markers, credenciales, chunking, guardas de sesión, routing de audio, políticas del overlay, memoria por dispositivo | `app/src/test/java/dev/notune/transcribe/` | **Verde desde el minuto uno** |
-| **T (objetivo)** | Comportamiento que exige la arquitectura final: helpers transversales, colaboradores del overlay, tabla de markers, estados derivados | `tests/target/java/dev/notune/transcribe/` | **Rojo**: la clase aún no existe o no cumple |
+| **T (objetivo)** | Comportamiento que exige la arquitectura final: helpers transversales, colaboradores del overlay, tabla de markers, estados derivados | `tests/pending/java/dev/notune/transcribe/` | **Rojo**: la clase aún no existe o no cumple |
 | **G (proceso)** | Los 8 gates Python y sus self-tests | `scripts/` | **No se tocan** (son legales/CI) |
 
 Reglas de escritura (idénticas para K y T):
@@ -314,11 +314,11 @@ solo existe la flota nueva. Ese es el estado que describen `plan.md` y
 
 **T4 — Promoción (durante las fases 2-5).** Cuando un clúster alcanza su estado
 objetivo, sus tests pasan de rojo a verde y se promocionan con
-`git mv tests/target/java/dev/notune/transcribe/XTest.java app/src/test/java/dev/notune/transcribe/XTest.java`.
+`git mv tests/pending/java/dev/notune/transcribe/XTest.java app/src/test/java/dev/notune/transcribe/XTest.java`.
 El paquete ya es el final, así que la promoción es un movimiento puro: **cero
 ediciones**. Si un test no compila al promocionarse, se arregla el código.
 
-**Runner (bucket T, sin Gradle).** `tests/target/run.sh`: compila **cada archivo
+**Runner (bucket T, sin Gradle).** `tests/pending/run.sh`: compila **cada archivo
 por separado** con `javac` (SDK 37 + JUnit del repo o jar en `/tmp`) y ejecuta;
 un archivo cuyo tipo aún no existe cuenta como `FAIL` de ese archivo, no rompe el
 resto. Salida única y parseable: `TARGET PASS x/y`. Se guarda en
@@ -474,7 +474,7 @@ usado en la 1.0.7) y ejecución de tests JVM puros con un shim de JUnit en
 | `testDebugUnitTest` | no | sí |
 | `assembleDebug` + build nativo | no | sí |
 | `cargo fmt --check` | sí | sí |
-| `tests/target/run.sh` (bucket T, `PASS x/y`) | sí | no (rojo esperado) |
+| `tests/pending/run.sh` (bucket T, `PASS x/y`) | sí | no (rojo esperado) |
 | bucket K (`:app:testDebugUnitTest`) | no | sí, **obligatorio 100 %** |
 
 **Gate humano final (device arm64):** instalar el APK de CI y recorrer, con
@@ -496,7 +496,7 @@ esto el programa no se declara cerrado, solo "compilado"; se anota en
 | Conflicto de merge con trabajo de features en `feat/v1.0.8` | Media | Medio | Rama propia `refactor/1.0.8-slim` desde `feat/v1.0.8`; PR único al final |
 | Rust roto sin poder compilar local | Alta | Alto | Cambios Rust solo en fase 4 y en commits pequeños; validación exclusiva por CI; nunca dos clusters Rust en un commit |
 | Métrica que empuja a código ilegible | Media | Alto | Regla de reversión §6 fase 6; el suelo documentado es un resultado válido |
-| Bucket T en rojo rompe el pipeline y no se puede construir el APK | Alta | Alto | El bucket T vive **fuera** de los source sets de Gradle; CI solo ejecuta K. El rojo se mide con `tests/target/run.sh`, nunca con Gradle |
+| Bucket T en rojo rompe el pipeline y no se puede construir el APK | Alta | Alto | El bucket T vive **fuera** de los source sets de Gradle; CI solo ejecuta K. El rojo se mide con `tests/pending/run.sh`, nunca con Gradle |
 | La flota nueva pierde un caso límite que sí cubría la vieja | Media | Alto | T3 exige mapeo `viejo → nuevo` archivo por archivo antes de borrar; revisión cruzada de `docs/test-contract.md` |
 | Test nuevo exige edición al promocionarse | Media | Medio | Solo se permite `git mv`; si no compila, se corrige el código o se reescribe el contrato §13 **antes** de promocionar |
 
@@ -537,7 +537,7 @@ La fase T (§6) define el contenido. Esta sección fija las reglas que hacen que
 flota sirva como termómetro y no como decoración.
 
 **La flota ES la flota final.** `app/src/test` contiene los tests escritos para el
-estado final del código (bucket K) y `tests/target` los que aún no puede pasar
+estado final del código (bucket K) y `tests/pending` los que aún no puede pasar
 (bucket T). Los 47 archivos heredados **no son la flota**: son material de
 partida que se sustituye y desaparece por completo (T3). Ningún documento de
 este programa describe el estado actual de los tests como si fuera el objetivo.
@@ -549,12 +549,12 @@ saltarlo. La auditoría es un comando:
 
 ```bash
 # Debe estar vacío salvo los git mv de promoción durante el programa
-git log --oneline --diff-filter=M -- app/src/test tests/target
+git log --oneline --diff-filter=M -- app/src/test tests/pending
 ```
 
 **Orden de promoción:** de C1 a C9, igual que el código. Un archivo del bucket T
 solo se promociona cuando está 100 % verde; mientras tenga un caso rojo, se queda
-en `tests/target/` con el resto de su archivo (nunca se parte un archivo).
+en `tests/pending/` con el resto de su archivo (nunca se parte un archivo).
 
 **Medida por checkpoint (obligatoria en `progress.md`):**
 
@@ -562,8 +562,8 @@ en `tests/target/` con el resto de su archivo (nunca se parte un archivo).
 |---|---|---|
 | Producción | script §1.3 | desciende hacia ≤16 154 |
 | K verde | `./gradlew testDebugUnitTest` (CI) | 100 %, siempre |
-| T verde | `bash tests/target/run.sh` | `PASS x/y`, `y` constante, `x` monótono |
-| Tests editados | `git log --diff-filter=M -- app/src/test tests/target` | vacío |
+| T verde | `bash tests/pending/run.sh` | `PASS x/y`, `y` constante, `x` monótono |
+| Tests editados | `git log --diff-filter=M -- app/src/test tests/pending` | vacío |
 | Viejos restantes | contar los `*.java` en `app/src/test/java/dev/notune/transcribe` | baja hasta 0 viejos |
 
 **Qué NO se puede hacer para "poner verde":** tocar el test, relajar el valor
@@ -596,8 +596,9 @@ cambiar de forma.
 
 **Se crean en la fase 2/5 y son contrato desde ahora:**
 `MarkerStore` (tabla de markers + lecturas tipadas), `NativeLibraries`,
-`UiNotify`, `Notifications`, `OverlaySnoozeController`, `OverlayDelivery`,
-`OverlayTheming`, `OverlayWindowGeometry`, `OverlayGestures`,
+`UiNotify`, `Notifications`, `TextFieldSelection` (selección/caret pura, extraída
+de `FloatingDictationAccessibilityService`), `OverlaySnoozeController`,
+`OverlayDelivery`, `OverlayTheming`, `OverlayWindowGeometry`, `OverlayGestures`,
 `OverlayNotifications`, `OverlaySessionController`.
 
 **Paquete de los tests:** siempre `dev.notune.transcribe`, también en el bucket T,
@@ -617,7 +618,7 @@ privados, mocks de `View`/`WindowManager`/JNI, tiempo real, `Thread.sleep`.
 4. **Flota nueva = única flota.** Los 47 archivos viejos borrados con su mapeo
    de reemplazo, bucket K 100 % verde, bucket T 100 % verde y **cero ediciones**
    a los tests durante todo el programa (verificable con
-   `git log --oneline --diff-filter=M -- app/src/test tests/target`).
+   `git log --oneline --diff-filter=M -- app/src/test tests/pending`).
 5. Los 8 gates Python + sus self-tests verdes; `check_jni_parity` = 37.
 6. CI verde (debug y release validation) en el commit final.
 7. Device smoke completo en arm64, registrado en `progress.md`.

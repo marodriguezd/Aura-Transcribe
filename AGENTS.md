@@ -184,21 +184,21 @@ budget (86 rows) and the test-fleet map (47 rows) are only in `progress.md`.
 **Non-negotiable rules of that programme:**
 
 - **The test fleet in the repository IS the final fleet.** `app/src/test` holds
-  the tests of the refactored final state (bucket K, green now); `tests/target`
+  the tests of the refactored final state (bucket K, green now); `tests/pending`
   holds the rest of that same fleet (bucket T, deliberately red until the
   refactor creates the seam). The 47 inherited files are starting material being
   replaced cluster by cluster and must reach `0/47`; they are never the goal in
   themselves. Tests are written once (`plan.md` §12); the only permitted change
-  to a test is `git mv` when promoting it from `tests/target/` to
+  to a test is `git mv` when promoting it from `tests/pending/` to
   `app/src/test/`. Never relax an assertion, never `@Ignore`, never adapt a test
   to the code: fix the code. `git log --diff-filter=M -- app/src/test
-  tests/target` must stay empty.
+  tests/pending` must stay empty.
 - **Test commands:** bucket K runs with `./gradlew testDebugUnitTest` (CI only on
-  this host); bucket T runs with `bash tests/target/run.sh` and prints
+  this host); bucket T runs with `bash tests/pending/run.sh` and prints
   `TARGET PASS x/y`. Report both numbers in `progress.md` after every cluster.
-- **A red target bucket is expected.** `tests/target/` is a deliberate red-first
+- **A red target bucket is expected.** `tests/pending/` is a deliberate red-first
   suite and must stay **outside** the Gradle source sets so it cannot break the
-  debug/release pipelines. Measure it with `tests/target/run.sh` (`PASS x/y`).
+  debug/release pipelines. Measure it with `tests/pending/run.sh` (`PASS x/y`).
 - **Lines are never faked.** No deleted tests, weakened assertions, emptied
   method bodies, reflection or metaprogramming to hide lines, and no feature
   removal. A file that reaches its real floor is documented in `progress.md` and
