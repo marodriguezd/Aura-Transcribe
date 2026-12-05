@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 25 068 líneas (−22,4 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 909 líneas (−22,9 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 068** líneas (Java 17 568 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 909** líneas (Java 17 409 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,4 %** (−7 240 líneas; Java −6 214, Rust −1 026) |
+| Avance de reducción | **22,9 %** (−7 399 líneas; Java −6 373, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -143,7 +143,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 | | — |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 1101 | R |
-| C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | | — |
+| C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
@@ -163,7 +163,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
 | C8 | `NeuroSymbolicHarness.java` | 857 | -102 | −959 | | — |
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 | 324 | SUELO (déficit 81) |
-| C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 90 | OK |
+| C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 89 | OK |
 | C8 | `App.java` | 178 | 86 | −92 | | — |
 | C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 126 | R |
 | C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | 68 | OK |
@@ -418,7 +418,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60) y `ModelImportHelper` (90). Las clases puras accesibles quedan cerradas; sigue la fase 5 (`OnDeviceSubtitleTranslator`, `LiveSubtitleService`, `AudioDeviceManager`, `AudioRecordBridge`) y el Rust de fase 4, todo CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89) y `LocalLlmModelStore` (188). Siguen `SecureCredentialStore` (220), `CredentialMigration` (251) —compilables en local con `MarkerFileHelper` + `android.jar`— y después la fase 5/4, CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -432,3 +432,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S18: compactación de `SubtitleContextWindow` | 116 → 79 líneas (objetivo 79); `javac` + JUnit 4.13.2 real: **15/15** de `SubtitleTranslationPipelineTest` (cubre contexto, expiración, extracción y LRU); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S19: compactación de `AudioRoutingPolicy` | 90 → 72 líneas (−18, ≤ 77); unificado `select(...)` con `requireSource` (input vs communication), misma preferencia BT→USB/cable; `javac` + JUnit 4.13.2 real: **15/15** de `AudioRoutingPolicyTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S20: `DictationContext` y `ModelImportHelper` | 105 → 60 y 148 → 90 líneas (ambos en objetivo); `javac` + JUnit 4.13.2 real: **7/7** `DictationContextTest` y **6/6** `ModelImportHelperTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 2/3 S21: `LocalLlmModelStore` + `ModelImportHelper.copyToTemp` | 346 → 188 y 90 → 89 líneas; el import GGUF reutiliza `copyToTemp` vía `SequenceInputStream` (cabecera 4 B + resto) y conserva validación de magic, mínimo 24 B, temp+promote atómico; `javac` + JUnit 4.13.2 real: **10/10** (`ModelImportHelperTest` 6 + `LocalLlmModelStoreTest` 4); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
