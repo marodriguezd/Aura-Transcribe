@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T — flota final en construcción** (fase 0 cerrada) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 599** líneas (Java 18 128 + Rust 7 471) |
+| Producción (Java main + Rust) | **25 578** líneas (Java 18 107 + Rust 7 471) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **20,8 %** (−6 709 líneas; Java −5 654, Rust −1 055) |
+| Avance de reducción | **20,8 %** (−6 730 líneas; Java −5 675, Rust −1 055) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **198 casos verdes** en 28 archivos |
 | Bucket T (objetivo, rojo) | 1 archivo (`TextFieldSelectionTest`) — `TARGET SKIPPED 0/1` (sin jars en este host) |
@@ -81,7 +81,7 @@
 - [ ] `NativeLibraries.ensureLoaded()` (16 `System.loadLibrary` unificados)
 - [ ] `Notifications` + `UiNotify` (42 toasts, 3 builders de FGS)
 - [ ] `ThemePrefs.themedInflater()`
-- [ ] `bindOverlayViews()` (mata el bloque de 25 líneas duplicado)
+- [x] `bindOverlayViews()` (mata el bloque de 23 líneas duplicado)
 - [ ] `safely()` + narrowing de `catch (Throwable)` (104 sitios; 45 en overlay)
 - [ ] `MainActivity.postToUi()` (6 copias) + indentación del `try`
 - [ ] `MarkerStore` (tabla de markers) + test de lista literal
@@ -347,6 +347,7 @@ Viejos restantes:__/47
 | 2026-12-05 | `d733a56` | Flota final, tanda C7 (resolución de idioma, estabilizador, chunks, routing) | `javac` + shim JUnit: **54/54 verdes**; 1103 → 500 líneas |
 | 2026-12-05 | `5dd6381` | Flota final, tanda C5/C8 (memoria, sesión nativa, contexto de dictado) | `javac` + shim JUnit: **19/19 verdes** |
 | 2026-12-05 | en curso | Flota final, tanda C5 (prompt profiles + reglas por app) | `javac` + shim JUnit: **21/21 verdes**; 387 → 345 líneas |
+| 2026-12-05 | `HEAD` | Fase 2: extracción de `bindOverlayViews()` | 47 → 24 `findViewById` en `FloatingOverlayService` (−21 líneas); sin compilar en este host |
 | 2026-12-05 | `HEAD` | Fase 1 Rust: comentarios y blancos fuera de 24 archivos | Rust 8 526 → 7 471; `cargo fmt --all -- --check` PASS (parse OK) |
 | 2026-12-05 | `HEAD` | Fase 1 Java: comentarios y blancos fuera de los 60 archivos | Java 23 782 → 18 128 (−5 654); `javac` K **198/198**; 6 gates PASS; JNI 37 |
 | 2026-12-05 | en curso | Flota final C5/C6 (LLM bridge, model probe) | `javac` + shim: **8/8** verdes; 248 → 179 líneas |
