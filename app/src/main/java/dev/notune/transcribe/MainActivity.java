@@ -46,6 +46,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -776,26 +777,14 @@ public class MainActivity extends AppCompatActivity {
             try {
             File modelsDir = new File(appContext.getFilesDir(), "models");
             if (!modelsDir.exists() && !modelsDir.mkdirs()) {
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(
-                                ui.getString(R.string.debug_model_cannot_create_dir));
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(
+                        ui.getString(R.string.debug_model_cannot_create_dir)));
                 return;
             }
 
             long requiredBytes = 700L * 1024 * 1024;
             if (DeviceStorage.availableBytes(appContext, appContext.getFilesDir()) < requiredBytes) {
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space));
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space)));
                 return;
             }
 
@@ -877,33 +866,17 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
 
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.statusText.setText(R.string.debug_model_downloaded);
-                        ui.initNative(ui);
-                    });
-                }
+                postToUi(ui -> {
+                    ui.statusText.setText(R.string.debug_model_downloaded);
+                    ui.initNative(ui);
+                });
             } catch (java.util.concurrent.CancellationException e) {
                 tmp.delete();
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.statusText.setText(R.string.debug_model_cancelled);
-                    });
-                }
+                postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
             } catch (Exception e) {
                 if (cancelDebugModelDownload.get()) {
                     tmp.delete();
-                    final MainActivity ui = sActiveInstance.get();
-                    if (ui != null) {
-                        ui.runOnUiThread(() -> {
-                            if (ui.isFinishing() || ui.isDestroyed()) return;
-                            ui.statusText.setText(R.string.debug_model_cancelled);
-                        });
-                    }
+                    postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
                     return;
                 }
                 Log.e(TAG, "Debug model download failed", e);
@@ -911,13 +884,7 @@ public class MainActivity extends AppCompatActivity {
 
                 final String reason = e.getMessage() != null ? e.getMessage()
                         : appContext.getString(R.string.debug_model_unknown_reason);
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(reason);
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(reason));
             }
             } finally {
                 debugModelCall = null;
@@ -969,6 +936,15 @@ public class MainActivity extends AppCompatActivity {
                 .setProgress(100, Math.max(0, percent), percent < 0)
                 .addAction(0, context.getString(R.string.debug_model_cancel), cancelPendingIntent);
         manager.notify(DEBUG_DOWNLOAD_NOTIFICATION_ID, builder.build());
+    }
+
+    private static void postToUi(Consumer<MainActivity> action) {
+        MainActivity ui = sActiveInstance.get();
+        if (ui == null) return;
+        ui.runOnUiThread(() -> {
+            if (ui.isFinishing() || ui.isDestroyed()) return;
+            action.accept(ui);
+        });
     }
 
     private static String formatBytes(long bytes) {
