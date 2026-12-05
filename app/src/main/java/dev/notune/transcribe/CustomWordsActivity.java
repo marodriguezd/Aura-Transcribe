@@ -21,7 +21,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class CustomWordsActivity extends AppCompatActivity {
-    private static final String TAG = "OfflineVoiceInput";
     private SettingsManager settings;
     private Set<String> initialWords = new HashSet<>();
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor(r -> {
