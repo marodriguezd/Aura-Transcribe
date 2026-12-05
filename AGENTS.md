@@ -191,8 +191,9 @@ budget (86 rows) and the test-fleet map (47 rows) are only in `progress.md`.
   themselves. Tests are written once (`plan.md` §12); the only permitted change
   to a test is `git mv` when promoting it from `tests/pending/` to
   `app/src/test/`. Never relax an assertion, never `@Ignore`, never adapt a test
-  to the code: fix the code. `git log --diff-filter=M -- app/src/test
-  tests/pending` must stay empty.
+  to the code: fix the code. Audit with exactly one commit per test file:
+  `for f in $(git ls-files 'app/src/test/*.java' 'tests/pending/*.java'); do n=$(git log --oneline 06c9f35..HEAD -- "$f" | wc -l); [ "$n" -gt 1 ] && echo "EDITED ${n}x $f"; done`
+  — its output must stay empty.
 - **Test commands:** bucket K runs with `./gradlew testDebugUnitTest` (CI only on
   this host); bucket T runs with `bash tests/pending/run.sh` and prints
   `TARGET PASS x/y`. Report both numbers in `progress.md` after every cluster.

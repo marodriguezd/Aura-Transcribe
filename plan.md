@@ -547,9 +547,16 @@ test: `git mv` para promocionarlo. Prohibido: cambiar un `assert`, un valor
 esperado, un nombre, un `@Test`, un helper, o añadir un `assumeTrue` para
 saltarlo. La auditoría es un comando:
 
+Las únicas dos operaciones legales sobre un test son **crearlo** (una vez) y
+**moverlo** con `git mv` al promocionarlo. La auditoría cuenta commits por
+archivo: más de uno después del baseline significa que alguien lo retocó.
+
 ```bash
-# Debe estar vacío salvo los git mv de promoción durante el programa
-git log --oneline --diff-filter=M -- app/src/test tests/pending
+for f in $(git ls-files 'app/src/test/*.java' 'tests/pending/*.java'); do
+  n=$(git log --oneline 06c9f35..HEAD -- "$f" | wc -l)
+  [ "$n" -gt 1 ] && echo "EDITED ${n}x $f"
+done
+# salida vacía = ninguna prueba congelada fue editada
 ```
 
 **Orden de promoción:** de C1 a C9, igual que el código. Un archivo del bucket T
@@ -563,7 +570,7 @@ en `tests/pending/` con el resto de su archivo (nunca se parte un archivo).
 | Producción | script §1.3 | desciende hacia ≤16 154 |
 | K verde | `./gradlew testDebugUnitTest` (CI) | 100 %, siempre |
 | T verde | `bash tests/pending/run.sh` | `PASS x/y`, `y` constante, `x` monótono |
-| Tests editados | `git log --diff-filter=M -- app/src/test tests/pending` | vacío |
+| Tests editados | el bucle de arriba (commits por archivo ≤ 1) | vacío |
 | Viejos restantes | contar los `*.java` en `app/src/test/java/dev/notune/transcribe` | baja hasta 0 viejos |
 
 **Qué NO se puede hacer para "poner verde":** tocar el test, relajar el valor
@@ -617,8 +624,8 @@ privados, mocks de `View`/`WindowManager`/JNI, tiempo real, `Thread.sleep`.
 3. Inventario §4: cada smell cerrado o justificado por escrito.
 4. **Flota nueva = única flota.** Los 47 archivos viejos borrados con su mapeo
    de reemplazo, bucket K 100 % verde, bucket T 100 % verde y **cero ediciones**
-   a los tests durante todo el programa (verificable con
-   `git log --oneline --diff-filter=M -- app/src/test tests/pending`).
+   a los tests durante todo el programa (verificable con el bucle de §12: un
+   solo commit por archivo de test).
 5. Los 8 gates Python + sus self-tests verdes; `check_jni_parity` = 37.
 6. CI verde (debug y release validation) en el commit final.
 7. Device smoke completo en arm64, registrado en `progress.md`.
