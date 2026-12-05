@@ -338,13 +338,7 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private void setupOverlayView() {
-        Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
-        mViewIsNight = ThemePrefs.isNight(night);
-        Context themed = new android.view.ContextThemeWrapper(night, R.style.AppTheme);
-
-        mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
-
+    private void bindOverlayViews() {
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
         mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
         mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
@@ -370,6 +364,16 @@ public class FloatingOverlayService extends Service {
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
         mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
         mBubbleProgress = mOverlayView.findViewById(R.id.floating_bubble_progress);
+    }
+
+    private void setupOverlayView() {
+        Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
+        mViewIsNight = ThemePrefs.isNight(night);
+        Context themed = new android.view.ContextThemeWrapper(night, R.style.AppTheme);
+
+        mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
+
+        bindOverlayViews();
         int layoutFlag = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
 
         mParams = new WindowManager.LayoutParams(
@@ -1986,31 +1990,7 @@ public class FloatingOverlayService extends Service {
 
         mOverlayView = LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
 
-        mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
-        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
-        mBubbleWaveform = mOverlayView.findViewById(R.id.floating_bubble_waveform);
-        mPanelWaveform = mOverlayView.findViewById(R.id.floating_panel_waveform);
-        mStatusDot = mOverlayView.findViewById(R.id.floating_status_dot);
-        mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
-        mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
-        mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
-
-        mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
-        mProgress = mOverlayView.findViewById(R.id.floating_progress);
-        mPpToggle = mOverlayView.findViewById(R.id.floating_pp_toggle);
-        mCancelButton = mOverlayView.findViewById(R.id.floating_cancel_button);
-        mCloseButton = mOverlayView.findViewById(R.id.floating_close_button);
-        mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
-        mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
-
-        mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
-        mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
-        mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
-        mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
-        mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
-        mHintText = mOverlayView.findViewById(R.id.floating_hint);
-        mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
-        mBubbleProgress = mOverlayView.findViewById(R.id.floating_bubble_progress);
+        bindOverlayViews();
 
         if (mPanelRoot != null) {
             mPanelRoot.setVisibility(isPanelVisible ? View.VISIBLE : View.GONE);
