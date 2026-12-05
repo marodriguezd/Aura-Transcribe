@@ -28,8 +28,9 @@ persistence.
 | 4 | "Not now" lasts 10 minutes, then the bubble returns | Snooze lasted until a field took focus, a switch flip or the notification |
 | 5 | Paste is one tap away when the text lands on the clipboard | The card had to open and offer Insert |
 | 6 | Tapping the bubble body never stops | The card body and the transcript stopped the session on tap |
-| 7 | 5-minute cap, keyboard follow, Cancel, Insert fallback | Already implemented in 1.0.6/1.0.7 |
-| 8 | Shake to return after a snooze | Not implemented on purpose (see §4) |
+| 7 | The bubble comes out with the keyboard | The pill waited for the field's own focus event |
+| 8 | 5-minute cap, keyboard follow, Cancel, Insert fallback | Already implemented in 1.0.6/1.0.7 |
+| 9 | Shake to return after a snooze | Not implemented on purpose (see §4) |
 
 ## 3. Implementation
 
@@ -82,7 +83,20 @@ a legacy `1` keeps one full window); `leaveSnooze` clears the marker, re-applies
 the text-field scope (the returning window has no focus event) and refreshes the
 notification. `OverlayPillPolicyTest` covers the clock.
 
-### 3.5 The body never stops
+### 3.5 The pill comes out with the keyboard
+
+`handleImeVisibility` spots the keyboard opening (`mLastImeHeight` 0 → height)
+and calls `confirmFieldFocusOnKeyboardOpen`: it re-reads the input focus with
+`probeInputFieldFocused` (the same start-up probe, so the whole field heuristic
+applies: password, numeric/phone/date and 1×1 stubs are still refused), ends a
+snooze because a field really holds focus, shows the pill through the scope and
+places it next to the caret. A keyboard coming up is the clearest "I want to
+write here" signal, and it covers the fields that report their focus only after
+the keyboard or never at all. Hiding stays on focus loss with its 400 ms grace:
+the field usually keeps focus when the keyboard closes, so a keyboard-driven
+hide would remove a control the user is still typing into.
+
+### 3.6 The body never stops
 
 The click listeners on `mPanelRoot` and `mPartialScroll` are gone: the header's
 48 dp `floating_stop_button` is the single stop surface while the transcript

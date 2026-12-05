@@ -3104,7 +3104,16 @@ public class FloatingOverlayService extends Service {
     private void handleImeVisibility(int imeHeight) {
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
         if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) return;
+        boolean keyboardOpened = mLastImeHeight == 0 && imeHeight > 0;
         mLastImeHeight = imeHeight;
+        if (keyboardOpened) {
+            // A keyboard coming up is the user saying "I want to write here",
+            // so the pill comes out with it. See
+            // {@link #confirmFieldFocusOnKeyboardOpen()}: it reads the focus
+            // again instead of trusting the last focus event, and it still
+            // steps aside in a password or digital field.
+            confirmFieldFocusOnKeyboardOpen();
+        }
 
         boolean isPanelOpen = (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
         if (isPanelOpen) {
@@ -3143,6 +3152,39 @@ public class FloatingOverlayService extends Service {
                 animateToY(restoreY);
             }
         }
+    }
+
+    /**
+     * Re-reads the input focus when a keyboard appears, so the pill comes out
+     * together with the keyboard in an app that reports its field's focus only
+     * after the keyboard (or never reports it at all).
+     *
+     * <p>The keyboard is the clearest signal that the user wants to write
+     * here, and waiting for a focus event that some fields never send left the
+     * control missing exactly in the place it was needed. The probe is the same
+     * one the start-up uses, so it inherits the whole field heuristic: a
+     * password box, a numeric/phone/date field or the 1x1 input-method stub
+     * is still refused, and then the last focus event keeps deciding.
+     *
+     * <p>The pill is then placed by the caret like every other appearance,
+     * and a snooze ends because a field really holds focus (the same rule as
+     * {@link #onTextFieldFocusChanged(boolean)}).
+     */
+    private void confirmFieldFocusOnKeyboardOpen() {
+        if (mIsDestroyed) return;
+        Boolean focused = FloatingDictationAccessibilityService.probeInputFieldFocused();
+        if (focused == null || !focused) return;
+        mTextFieldFocused = true;
+        mScopeStateKnown = true;
+        leaveSnooze();
+        cancelScopeHide();
+        applyScopeVisibility();
+        if (mIsResting) {
+            // The compact pill comes back to full size before the anchor
+            // moves it, exactly as a field that takes focus does.
+            leaveRestingState(false);
+        }
+        anchorToCaret();
     }
 
     /**
