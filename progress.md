@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 807 líneas (−23,2 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 776 líneas (−23,3 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 807** líneas (Java 17 307 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 776** líneas (Java 17 276 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,2 %** (−7 501 líneas; Java −6 475, Rust −1 026) |
+| Avance de reducción | **23,3 %** (−7 532 líneas; Java −6 506, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **243 casos verdes** en 33 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** — `TARGET PASS 0/0` (`TextFieldSelection`, `OverlayWindowGeometry` y `MarkerStore` ya promocionados) |
@@ -158,7 +158,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 235 | R |
 | C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
 | C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | 119 | OK |
-| C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | | — |
+| C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 164 | SUELO |
 | C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | 79 | OK |
 | C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
 | C8 | `NeuroSymbolicHarness.java` | 857 | -102 | −959 | | — |
@@ -418,7 +418,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
    y `OverlayNotifications`. El siguiente candidato verificado es
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas; lo que resta es fase 5 (clases Android grandes) y fase 4 (Rust), ambas CI-only. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (1067), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -434,3 +434,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Fase 2/3 S20: `DictationContext` y `ModelImportHelper` | 105 → 60 y 148 → 90 líneas (ambos en objetivo); `javac` + JUnit 4.13.2 real: **7/7** `DictationContextTest` y **6/6** `ModelImportHelperTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S21: `LocalLlmModelStore` + `ModelImportHelper.copyToTemp` | 346 → 188 y 90 → 89 líneas; el import GGUF reutiliza `copyToTemp` vía `SequenceInputStream` (cabecera 4 B + resto) y conserva validación de magic, mínimo 24 B, temp+promote atómico; `javac` + JUnit 4.13.2 real: **10/10** (`ModelImportHelperTest` 6 + `LocalLlmModelStoreTest` 4); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S22: `SecureCredentialStore` y `CredentialMigration` | 220 → 174 y 251 → 195 líneas (ambos ≤ objetivo); mensajes que los tests fijan conservados ("authentication", "version", nombre de la excepción del proveedor, sin secreto); `javac` + JUnit 4.13.2 real: **62/62** (`SecureCredentialStoreTest` + `CredentialMigrationTest`, con `MarkerFileHelper`/`ApiKeyRead`/`CredentialRead` + `android.jar`); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-05 | en curso | Fase 5 S23: `AudioRecordBridge` | 195 → 164 líneas (−31; objetivo 100 no alcanzado sin rediseño de concurrencia): bucle de captura extraído a método, escalado RMS unificado, ramas de fallo compactadas conservando orden log→callback→stop→release; tipos verificados con `javac` + `android.jar` + stub de `AudioDeviceManager`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
