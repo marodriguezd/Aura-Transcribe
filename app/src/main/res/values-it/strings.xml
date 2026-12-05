@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 lingue incl. cinese, giapponese, coreano, arabo, hindi; con punteggiatura</string>
     <string name="model_desc_parakeet_v3_q8">25 lingue europee, alta precisione</string>
     <string name="model_desc_whisper_turbo">99 lingue, il più accurato di questa lista; non traduce</string>
+    <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
+    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~1,6 GB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_ultralight_title">⚡ Pacchetto Ultraleggero Offline (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per trascrizione 100% offline, ultra-veloce e a basso consumo.</string>
@@ -336,9 +338,9 @@
     <string name="pp_local_models_import">Importa GGUF</string>
     <string name="pp_local_models_recommended">Consigliati</string>
     <string name="pp_local_models_recommended_title">Modelli LLM locali consigliati</string>
-    <string name="pp_local_model_desc_qwen05b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida insieme a Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura e pulizia più accurate</string>
-    <string name="pp_local_model_desc_qwen3b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,0 GB) — ideale per modifiche vocali e multilingua</string>
+    <string name="pp_local_model_desc_qwen3_06b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida e i preset Formale/Informale sui telefoni piccoli</string>
+    <string name="pp_local_model_desc_qwen3_17b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura, elenchi e autocorrezioni migliori</string>
+    <string name="pp_local_model_desc_qwen3_4b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,5 GB) — ideale per le modifiche vocali e la dettatura in altre lingue</string>
     <string name="pp_local_model_fit_tight">RAM limitata — potrebbe essere più lento o scaricarsi prima</string>
     <string name="pp_local_model_fit_too_large">Troppo grande per la RAM di questo dispositivo — ignorato per evitare crash</string>
     <string name="pp_local_model_too_large_error">Il modello GGUF selezionato è troppo grande per la RAM di questo dispositivo</string>

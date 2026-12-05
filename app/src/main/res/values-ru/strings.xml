@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 языков, вкл. китайский, японский, корейский, арабский, хинди; с пунктуацией</string>
     <string name="model_desc_parakeet_v3_q8">25 европейских языков, высокая точность</string>
     <string name="model_desc_whisper_turbo">99 языков, самая точная в этом списке; не переводит</string>
+    <string name="model_desc_qwen3_asr">Самый точный вариант: 30 языков с автоопределением (лучше всего для английского и испанского). Без промежуточных результатов: текст появляется, когда вы остановитесь.</string>
+    <string name="model_desc_cohere_transcribe">Наивысшая локальная точность в 14 языках (включая испанский). Язык нужно выбрать в настройках, ~1,6 ГБ, без промежуточных результатов.</string>
     <string name="model_desc_browse">Все модели transcribe.cpp</string>
     <string name="pack_ultralight_title">⚡ Сверхлегкий оффлайн пакет (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M для сверхбыстрой, экономной 100% оффлайн транскрипции.</string>
@@ -336,9 +338,9 @@
     <string name="pp_local_models_import">Импорт GGUF</string>
     <string name="pp_local_models_recommended">Рекомендуемые</string>
     <string name="pp_local_models_recommended_title">Рекомендуемые локальные модели LLM</string>
-    <string name="pp_local_model_desc_qwen05b">По умолчанию для 4 ГБ+ ОЗУ · Q4_K_M (~400 МБ) — быстрая очистка вместе с Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Опционально для 6 ГБ+ ОЗУ · Q4_K_M (~1,0 ГБ) — улучшенная пунктуация и очистка</string>
-    <string name="pp_local_model_desc_qwen3b">Опционально для 8 ГБ+ ОЗУ · Q4_K_M (~2,0 ГБ) — лучше для голосового редактирования и нескольких языков</string>
+    <string name="pp_local_model_desc_qwen3_06b">По умолчанию для 4 ГБ+ ОЗУ · Q4_K_M (~400 МБ) — быстрая очистка и пресеты «Формальный/Неформальный» на небольших телефонах</string>
+    <string name="pp_local_model_desc_qwen3_17b">Опционально для 6 ГБ+ ОЗУ · Q4_K_M (~1,0 ГБ) — лучше пунктуация, списки и самокоррекции</string>
+    <string name="pp_local_model_desc_qwen3_4b">Опционально для 8 ГБ+ ОЗУ · Q4_K_M (~2,5 ГБ) — лучше для голосового редактирования и диктовки на других языках</string>
     <string name="pp_local_model_fit_tight">ОЗУ на пределе — возможны замедления или ранняя выгрузка</string>
     <string name="pp_local_model_fit_too_large">Слишком велика для ОЗУ этого устройства — пропущена во избежание сбоев</string>
     <string name="pp_local_model_too_large_error">Выбранная модель GGUF слишком велика для ОЗУ этого устройства</string>
