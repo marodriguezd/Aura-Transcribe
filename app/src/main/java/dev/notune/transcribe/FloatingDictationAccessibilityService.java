@@ -558,16 +558,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     static DictationContext extractContextFromText(
             String appPackage, String fullText, int selStart, int selEnd) {
-        String text = fullText != null ? fullText : "";
-        int len = text.length();
-        if (selStart >= 0 && selEnd >= 0 && selStart <= len && selEnd <= len) {
-            int start = Math.min(selStart, selEnd);
-            int end = Math.max(selStart, selEnd);
-            String before = text.substring(0, start);
-            String selected = end > start ? text.substring(start, end) : "";
-            return DictationContext.of(appPackage, before, selected);
-        }
-        return DictationContext.of(appPackage, text, "");
+        return TextFieldSelection.extract(appPackage, fullText, selStart, selEnd);
     }
 
     public enum Delivery {
@@ -773,29 +764,11 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     static String insertAtSelection(String existing, int selStart, int selEnd, String insert) {
-        String base = existing == null ? "" : existing;
-        String addition = insert == null ? "" : insert;
-        int start;
-        int end;
-        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
-            start = Math.min(selStart, selEnd);
-            end = Math.max(selStart, selEnd);
-        } else {
-            start = base.length();
-            end = base.length();
-        }
-        return base.substring(0, start) + addition + base.substring(end);
+        return TextFieldSelection.insertAtSelection(existing, selStart, selEnd, insert);
     }
 
     static int caretAfterInsert(String existing, int selStart, int selEnd, int insertLength) {
-        String base = existing == null ? "" : existing;
-        int start;
-        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
-            start = Math.min(selStart, selEnd);
-        } else {
-            start = base.length();
-        }
-        return start + Math.max(insertLength, 0);
+        return TextFieldSelection.caretAfterInsert(existing, selStart, selEnd, insertLength);
     }
 
     private static boolean setClipboardSafely(Context context, CharSequence text) {
