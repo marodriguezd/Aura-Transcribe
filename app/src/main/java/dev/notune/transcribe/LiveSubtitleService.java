@@ -43,15 +43,7 @@ public class LiveSubtitleService extends Service {
     private static final int NOTIFICATION_ID = 12345;
 
     static {
-        try {
-            System.loadLibrary("c++_shared");
-            System.loadLibrary("android_transcribe_app");
-            AsrEngineBridge.markNativeLoaded();
-        } catch (Throwable t) {
-            try {
-                Log.e(TAG, "Failed to load native libraries", t);
-            } catch (Throwable ignored) {}
-        }
+        NativeLibraries.ensureAsrLoaded(TAG, false);
     }
 
     private MediaProjectionManager mProjectionManager;
