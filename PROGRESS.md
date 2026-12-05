@@ -35,8 +35,7 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
 - [x] `javac` off-device check for the changed Java files
 - [x] Python gates (translations, JNI parity, hygiene, release notes, licenses,
       release workflow) all pass
-- [ ] CI green on the final commit of `feat/v1.0.7` (run `47453375351` was
-      green on `d70ad2a`, before the keyboard trigger)
+- [x] CI green on `feat/v1.0.7` (run `47456070557`: both jobs success)
 - [ ] Device smoke test (busy glyph, warning glyph, one-tap Paste, snooze return)
 
 ## Verification log
@@ -57,6 +56,8 @@ Legend: `[ ]` pending · `[x]` done · `[-]` decided against (reason in plan)
   `OverlayPillPolicyTest` and the extended `InputFieldHeuristicTest` ran) and
   "🚀 Build & Deploy APK".
 - `javac` re-run after the keyboard trigger: exit 0.
+- CI run `47456070557` on `2553511`: **success** — "🛡️ Verification &
+  Gauntlet Tests" and "🚀 Build & Deploy APK".
 
 ## Not verified here
 
