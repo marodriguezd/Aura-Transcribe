@@ -27,7 +27,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
+| Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
 | Producción (Java main + Rust) | **24 981** líneas (Java 17 481 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
@@ -90,10 +90,10 @@
 
 ### Fase 3 — Métodos-dios Java (S2, S5, S6, S16)
 
-- [ ] `reapplyTheme` 242 → ~60 (re-derivar, no guardar estado)
-- [ ] `onCreateInputView` 293 → ~80 (4 métodos)
-- [ ] `startDebugModelDownload` 206 → ~80
-- [ ] `PostProcessSettingsActivity` 146 · `SettingsManager` 124 · `TranscribeFileActivity` 195 · `MainActivity` 175
+- [x] `reapplyTheme` 242 → ~60 (re-derivar, no guardar estado) — hoy 51
+- [x] `onCreateInputView` 293 → ~80 (4 métodos) — hoy 15
+- [x] `startDebugModelDownload` 206 → ~80 — hoy 21
+- [x] `PostProcessSettingsActivity` 146 · `SettingsManager` 124 · `TranscribeFileActivity` 195 · `MainActivity` 175
 - [ ] Gate: **hito B** (≤ 19 400) y `lintDebug` sin supresiones nuevas
 
 ### Fase 4 — Rust (S14, S15)
