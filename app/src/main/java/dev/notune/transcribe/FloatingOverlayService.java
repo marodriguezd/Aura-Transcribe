@@ -290,15 +290,13 @@ public class FloatingOverlayService extends Service {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(getString(R.string.floating_service_name))
 
-                .setContentText(getString(mSnooze.isSnoozed()
-                        ? R.string.floating_notification_hidden_body
-                        : R.string.floating_service_description))
+                .setContentText(getString(OverlayNotifications.bodyRes(mSnooze.isSnoozed())))
                 .setSmallIcon(R.drawable.ic_mic)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .setContentIntent(showPi);
 
-        if (mSnooze.isSnoozed()) {
+        if (OverlayNotifications.showsShowAction(mSnooze.isSnoozed())) {
             builder.addAction(R.drawable.ic_mic,
                     getString(R.string.floating_notification_show), showPi);
         }
@@ -695,7 +693,7 @@ public class FloatingOverlayService extends Service {
                         noteScopeTouch();
                         int dx = (int) (event.getRawX() - initialTouchX);
                         int dy = (int) (event.getRawY() - initialTouchY);
-                        if (!mHasStartedDrag && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+                        if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) {
                             mHasStartedDrag = true;
                             isClick = false;
 
@@ -705,7 +703,7 @@ public class FloatingOverlayService extends Service {
                             if (mWasRestingOnDown && !mWasRestingInPlaceOnDown) {
                                 float density = getResources().getDisplayMetrics().density;
                                 int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
-                                initialX = mIsRestingLeft ? 0 : Math.max(0, getRealScreenWidth() - fullWidth);
+                                initialX = OverlayGestures.dragOriginX(mIsRestingLeft, getRealScreenWidth(), fullWidth);
                             }
                             showDismissTarget();
                             if (v != null) {
@@ -741,21 +739,13 @@ public class FloatingOverlayService extends Service {
                                 mCurrentSessionId != mSessionIdOnDown;
                         boolean dismissRequested = mIsHoveringDismiss;
                         hideDismissTarget();
-                        if (dismissRequested) {
-                            hideForNow();
-                        } else if (wasHoldRecording) {
-                            snapToNearestEdge(null);
-                        } else if (isClick) {
-                            if (mWasRestingOnDown && !sessionRanDuringGesture) {
-                                onRestingPillTap();
-                            } else if (!mWasRestingOnDown) {
-                                onPillTap();
-                            } else {
-                                snapToNearestEdge(null);
-                            }
-                        } else {
-                            snapToNearestEdge(null);
-                        }
+                        OverlayGestures.Release release = OverlayGestures.onRelease(
+                                dismissRequested, wasHoldRecording, isClick,
+                                mWasRestingOnDown, sessionRanDuringGesture);
+                        if (release == OverlayGestures.Release.HIDE_FOR_NOW) hideForNow();
+                        else if (release == OverlayGestures.Release.RESTING_TAP) onRestingPillTap();
+                        else if (release == OverlayGestures.Release.PILL_TAP) onPillTap();
+                        else snapToNearestEdge(null);
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                         cancelHoldToTalk();
