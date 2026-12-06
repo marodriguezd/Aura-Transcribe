@@ -198,9 +198,7 @@ public class LiveSubtitleService extends Service {
         if (SubtitleAudioLoop.mayReleaseRecord(thread)) {
             AudioRecord toRelease = null;
             synchronized (mAudioLock) {
-                if (mAudioThread == thread) {
-                    mAudioThread = null;
-                }
+                if (mAudioThread == thread) mAudioThread = null;
                 if (mAudioRecord == record) {
                     mAudioRecord = null;
                     toRelease = record;
@@ -239,9 +237,7 @@ public class LiveSubtitleService extends Service {
     private static void stopQuietly(AudioRecord record) {
         if (record == null) return;
         try {
-            if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-                record.stop();
-            }
+            if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
         } catch (Exception ignored) {
         }
     }
@@ -467,9 +463,7 @@ public class LiveSubtitleService extends Service {
                 }
                 if (read > 0) {
                     totalRead += read;
-                    if (BuildConfig.DEBUG && totalRead % (16000 * 5) < read) {
-                        Log.d(TAG, "Reading audio... Total samples: " + totalRead);
-                    }
+                    if (BuildConfig.DEBUG && totalRead % (16000 * 5) < read) Log.d(TAG, "Reading audio... Total samples: " + totalRead);
 
                     SubtitleAudioLoop.toNormalizedFloats(buffer, read, floatBuffer);
                     pushAudio(floatBuffer, read);
@@ -483,9 +477,7 @@ public class LiveSubtitleService extends Service {
         } finally {
             releaseRecord(record);
             synchronized (mAudioLock) {
-                if (mAudioRecord == record) {
-                    mAudioRecord = null;
-                }
+                if (mAudioRecord == record) mAudioRecord = null;
                 if (mAudioThread == Thread.currentThread()) {
                     mAudioThread = null;
                     isRecording = false;
@@ -521,9 +513,7 @@ public class LiveSubtitleService extends Service {
     public void onStatusUpdate(String status) {
         mMainHandler.post(() -> {
             if (mSubtitleText == null || status == null || status.isEmpty()) return;
-            if (status.startsWith("Error")) {
-                mSubtitleText.setText(status);
-            }
+            if (status.startsWith("Error")) mSubtitleText.setText(status);
         });
     }
 
@@ -614,9 +604,7 @@ public class LiveSubtitleService extends Service {
             mLastTranslatedPartial = text;
             return;
         }
-        if (!SubtitleTextMetrics.hasMeaningfulGrowth(text, mLastPartialSource)) {
-            return;
-        }
+        if (!SubtitleTextMetrics.hasMeaningfulGrowth(text, mLastPartialSource)) return;
         long now = System.currentTimeMillis();
         resolveSource(text);
         String sourceCode = mSessionResolvedSourceCode;
@@ -722,9 +710,7 @@ public class LiveSubtitleService extends Service {
         if (job == null) return;
         final String sourceCode = SourceLanguageResolver.resolve(
                 job.text, mSubtitleSourceLanguage, mModelLanguage, mSessionResolvedSourceCode);
-        if (sourceCode != null) {
-            mSessionResolvedSourceCode = sourceCode;
-        }
+        if (sourceCode != null) mSessionResolvedSourceCode = sourceCode;
         final String targetCode = SubtitleTranslationTargets.mlKitCode(mTranslationTarget);
         final long now = System.currentTimeMillis();
         final String contextPrefix = (mSubtitleContextWindow != null)
@@ -773,9 +759,7 @@ public class LiveSubtitleService extends Service {
         String extracted = (mSubtitleContextWindow != null)
                 ? mSubtitleContextWindow.extractTranslated(translated)
                 : (translated == null ? "" : translated.trim());
-        if (mSubtitleContextWindow != null) {
-            mSubtitleContextWindow.putCached(sourceCode, targetCode, contextPrefix, text, extracted);
-        }
+        if (mSubtitleContextWindow != null) mSubtitleContextWindow.putCached(sourceCode, targetCode, contextPrefix, text, extracted);
         return extracted;
     }
 
