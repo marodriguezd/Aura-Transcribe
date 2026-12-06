@@ -122,8 +122,6 @@ public class FloatingOverlayService extends Service {
     private static final long HOLD_TO_TALK_DELAY_MS = 200L;
     private static final long SESSION_WARNING_DISPLAY_MS = 4000L;
     private static final int BLUR_BEHIND_RADIUS_DP = 24;
-    private static final int CARD_ALPHA_WITH_BLUR = 184;
-    private static final int CARD_ALPHA_SCRIM = 224;
     private ValueAnimator mSnapAnimator;
     private ValueAnimator mDockAnimator;
     private ValueAnimator mMoveAnimator;
@@ -1095,7 +1093,7 @@ public class FloatingOverlayService extends Service {
                 mParams.flags &= ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
             }
         }
-        applyCardSurfaceAlpha(expanded ? (blur ? CARD_ALPHA_WITH_BLUR : CARD_ALPHA_SCRIM) : 255);
+        applyCardSurfaceAlpha(OverlayTheming.cardSurfaceAlpha(expanded, blur));
     }
 
     private boolean isCrossWindowBlurAvailable() {
@@ -1802,15 +1800,13 @@ public class FloatingOverlayService extends Service {
 
     private void applyOverlayIconTints() {
         boolean isBt = AudioDeviceManager.shouldShowHeadsetIcon(this);
-        int iconRes = isBt ? R.drawable.ic_headset : R.drawable.ic_mic;
+        int iconRes = OverlayTheming.bubbleIconRes(isBt);
 
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
                     com.google.android.material.R.attr.colorOnPrimary));
         }
-        int waveAttr = mIsRecording
-                ? androidx.appcompat.R.attr.colorPrimary
-                : com.google.android.material.R.attr.colorOnSurfaceVariant;
+        int waveAttr = OverlayTheming.waveColorAttr(mIsRecording);
         if (mPanelWaveform != null) {
             mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
         }
@@ -1824,17 +1820,13 @@ public class FloatingOverlayService extends Service {
                             com.google.android.material.R.attr.colorOnSurfaceVariant)));
         }
         if (mRecordCircle != null) {
-            int circleAttr = mIsRecording
-                    ? androidx.appcompat.R.attr.colorError
-                    : com.google.android.material.R.attr.colorPrimaryContainer;
+            int circleAttr = OverlayTheming.recordCircleAttr(mIsRecording);
             mRecordCircle.setBackgroundTintList(ColorStateList.valueOf(
                     MaterialColors.getColor(mRecordCircle, circleAttr)));
         }
         if (mMicIcon != null) {
             mMicIcon.setImageResource(iconRes);
-            int iconAttr = mIsRecording
-                    ? com.google.android.material.R.attr.colorOnError
-                    : com.google.android.material.R.attr.colorOnPrimaryContainer;
+            int iconAttr = OverlayTheming.micIconAttr(mIsRecording);
             ImageViewCompat.setImageTintList(mMicIcon, ColorStateList.valueOf(
                     MaterialColors.getColor(mMicIcon, iconAttr)));
         }
