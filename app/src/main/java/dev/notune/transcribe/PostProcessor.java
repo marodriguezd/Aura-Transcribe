@@ -285,18 +285,14 @@ public class PostProcessor {
 
     public static void cancelAll() {
         CallRegistry.cancelAll();
-        for (LocalRequestHandle handle : LOCAL_REQUESTS.keySet()) {
-            handle.cancel();
-        }
+        for (LocalRequestHandle handle : LOCAL_REQUESTS.keySet()) handle.cancel();
     }
 
     public static void cancelAllFor(Object owner) {
         CallRegistry.cancelAllForOwner(owner);
         if (owner == null) return;
         for (Map.Entry<LocalRequestHandle, Object> entry : LOCAL_REQUESTS.entrySet()) {
-            if (entry.getValue() == owner) {
-                entry.getKey().cancel();
-            }
+            if (entry.getValue() == owner) entry.getKey().cancel();
         }
     }
 
@@ -401,9 +397,7 @@ public class PostProcessor {
                     .url(completionUrl)
                     .addHeader("Accept", "application/json")
                     .post(body);
-            if (apiKey != null && !apiKey.isEmpty()) {
-                requestBuilder.addHeader("Authorization", "Bearer " + apiKey);
-            }
+            if (apiKey != null && !apiKey.isEmpty()) requestBuilder.addHeader("Authorization", "Bearer " + apiKey);
             Call call = getSharedClient().newCall(requestBuilder.build());
             CallRegistry.register(call, owner);
             call.enqueue(new Callback() {
@@ -541,9 +535,7 @@ public class PostProcessor {
                             "Local post-processing cancelled");
                     return;
                 }
-                if (validator != null && !validator.getAsBoolean()) {
-                    return;
-                }
+                if (validator != null && !validator.getAsBoolean()) return;
                 if (!forceRequest && !settings.isPostProcessSwitchedOn()) {
                     final String delivered = fallbackText;
                     dispatchToUi(() -> callback.onSuccess(delivered));
@@ -661,9 +653,7 @@ public class PostProcessor {
                 deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
                         "On-device LLM failed");
             } finally {
-                if (timeoutFuture != null) {
-                    timeoutFuture.cancel(false);
-                }
+                if (timeoutFuture != null) timeoutFuture.cancel(false);
                 LOCAL_REQUESTS.remove(handle);
                 if (scheduleUnload) {
                     long unloadDelay = idleUnloadDelayOverrideMs >= 0L
@@ -685,9 +675,7 @@ public class PostProcessor {
     }
 
     private static String readBoundedResponseBody(okhttp3.ResponseBody body) throws IOException {
-        if (body == null) {
-            throw new IOException("Empty response body");
-        }
+        if (body == null) throw new IOException("Empty response body");
         java.io.InputStream in = body.byteStream();
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
@@ -695,9 +683,7 @@ public class PostProcessor {
         int read;
         while ((read = in.read(buffer)) != -1) {
             total += read;
-            if (total > MAX_RESPONSE_BODY_BYTES) {
-                throw new IOException("Response body exceeds " + MAX_RESPONSE_BODY_BYTES + " bytes");
-            }
+            if (total > MAX_RESPONSE_BODY_BYTES) throw new IOException("Response body exceeds " + MAX_RESPONSE_BODY_BYTES + " bytes");
             out.write(buffer, 0, read);
         }
         java.nio.charset.Charset charset = java.nio.charset.StandardCharsets.UTF_8;
@@ -801,9 +787,7 @@ public class PostProcessor {
         final Request request;
         try {
             Request.Builder requestBuilder = new Request.Builder().url(modelsUrl).get();
-            if (apiKey != null && !apiKey.isEmpty()) {
-                requestBuilder.addHeader("Authorization", "Bearer " + apiKey);
-            }
+            if (apiKey != null && !apiKey.isEmpty()) requestBuilder.addHeader("Authorization", "Bearer " + apiKey);
             request = requestBuilder.build();
         } catch (Exception e) {
             debugLog("Failed to create model-list request: " + e.getClass().getSimpleName());
@@ -840,9 +824,7 @@ public class PostProcessor {
                         JSONObject json = new JSONObject(data);
                         JSONArray array = json.getJSONArray("data");
                         java.util.List<String> models = new java.util.ArrayList<>();
-                        for (int i = 0; i < array.length(); i++) {
-                            models.add(array.getJSONObject(i).getString("id"));
-                        }
+                        for (int i = 0; i < array.length(); i++) models.add(array.getJSONObject(i).getString("id"));
                         Collections.sort(models);
                         dispatchToUi(() -> callback.onSuccess(models));
                     } catch (Exception e) {
@@ -880,16 +862,12 @@ public class PostProcessor {
         }
 
         static void cancelAll() {
-            for (Call call : OWNERS.keySet()) {
-                if (!call.isCanceled()) call.cancel();
-            }
+            for (Call call : OWNERS.keySet()) if (!call.isCanceled()) call.cancel();
         }
 
         static void cancelAllForOwner(Object owner) {
             if (owner == null) return;
-            for (Map.Entry<Call, Object> entry : OWNERS.entrySet()) {
-                if (entry.getValue() == owner) cancelQuietly(entry.getKey());
-            }
+            for (Map.Entry<Call, Object> entry : OWNERS.entrySet()) if (entry.getValue() == owner) cancelQuietly(entry.getKey());
         }
 
         private static void cancelQuietly(Call call) {
