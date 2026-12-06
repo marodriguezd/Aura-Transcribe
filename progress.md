@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24489** líneas (Java 16989 + Rust 7 500) |
+| Producción (Java main + Rust) | **24467** líneas (Java 16967 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,2 %** (−7819 líneas; Java −6793, Rust −1 026) |
+| Avance de reducción | **24,3 %** (−7841 líneas; Java −6815, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -142,7 +142,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
-| C5 | `PostProcessor.java` | 1382 | 654 | −728 | 899 | R |
+| C5 | `PostProcessor.java` | 1382 | 654 | −728 |  877 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1097 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
@@ -536,3 +536,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `RustInputMethodService` | 30 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 999; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `TranscribeFileActivity` | 24 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 588; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `MainActivity` | 22 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 976; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `PostProcessor` | 22 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 877; typecheck del host 0 errores |
