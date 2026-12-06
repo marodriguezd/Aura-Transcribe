@@ -370,8 +370,7 @@ public class LiveSubtitleService extends Service {
         Log.d(TAG, "Starting audio capture. MediaProjection: " + mMediaProjection);
         if (mMediaProjection == null) {
             Log.e(TAG, "MediaProjection is null, cannot capture audio");
-            stopSubtitleSession();
-            stopSelf();
+            abandonCapture();
             return;
         }
 
@@ -406,16 +405,15 @@ public class LiveSubtitleService extends Service {
 
             if (record.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "AudioRecord failed to initialize");
-                stopSubtitleSession();
-                stopSelf();
+                abandonCapture();
                 return;
             }
 
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-                Log.e(TAG, "AudioRecord failed to start recording. State: " + record.getRecordingState());
-                stopSubtitleSession();
-                stopSelf();
+                Log.e(TAG, "AudioRecord failed to start recording. State: "
+                        + record.getRecordingState());
+                abandonCapture();
                 return;
             }
 
@@ -429,9 +427,13 @@ public class LiveSubtitleService extends Service {
             audioThread.start();
         } catch (Exception e) {
             Log.e(TAG, "Error starting AudioRecord", e);
-            stopSubtitleSession();
-            stopSelf();
+            abandonCapture();
         }
+    }
+
+    private void abandonCapture() {
+        stopSubtitleSession();
+        stopSelf();
     }
 
     private void audioLoop() {
@@ -665,23 +667,13 @@ public class LiveSubtitleService extends Service {
                     if (gen != mTranslationQueue.generation()) return;
                     mPartialBusy = false;
                     if (uttGen != mUtteranceGeneration) {
-                        String pending = mPendingPartialSource;
-                        mPendingPartialSource = null;
-                        if (pending != null) onPartialTranslated(pending);
+                        drainPendingPartial();
                         return;
                     }
-                    String extracted = (mSubtitleContextWindow != null)
-                            ? mSubtitleContextWindow.extractTranslated(translated)
-                            : (translated == null ? "" : translated.trim());
-                    if (mSubtitleContextWindow != null) {
-                        mSubtitleContextWindow.putCached(sourceCode, targetCode,
-                                contextPrefix, text, extracted);
-                    }
-                    mLastTranslatedPartial = stabilized(extracted);
+                    mLastTranslatedPartial = stabilized(extractedTranslation(
+                            translated, sourceCode, targetCode, contextPrefix, text));
                     renderTranslatedCaption("");
-                    String pending = mPendingPartialSource;
-                    mPendingPartialSource = null;
-                    if (pending != null) onPartialTranslated(pending);
+                    drainPendingPartial();
                 });
             }
 
@@ -692,12 +684,9 @@ public class LiveSubtitleService extends Service {
                     mPartialBusy = false;
                     if (uttGen == mUtteranceGeneration) {
                         mLastTranslatedPartial = text;
-
                         renderTranslatedCaption("");
                     }
-                    String pending = mPendingPartialSource;
-                    mPendingPartialSource = null;
-                    if (pending != null) onPartialTranslated(pending);
+                    drainPendingPartial();
                 });
             }
 
@@ -705,10 +694,7 @@ public class LiveSubtitleService extends Service {
             public void onUnavailable() {
                 mMainHandler.post(() -> {
                     if (gen != mTranslationQueue.generation()) return;
-                    if (mTranslationUnavailableNotified) return;
-                    mTranslationUnavailableNotified = true;
-                    mTranslationFallbackToOriginal = true;
-                    UiNotify.longToast(LiveSubtitleService.this, R.string.subs_translation_unavailable);
+                    markTranslationUnavailable();
                 });
             }
         });
@@ -757,14 +743,8 @@ public class LiveSubtitleService extends Service {
                         applyTranslation(job, "");
                         return;
                     }
-                    String extracted = (mSubtitleContextWindow != null)
-                            ? mSubtitleContextWindow.extractTranslated(translated)
-                            : (translated == null ? "" : translated.trim());
-                    if (mSubtitleContextWindow != null) {
-                        mSubtitleContextWindow.putCached(sourceCode, targetCode,
-                                contextPrefix, job.text, extracted);
-                    }
-                    applyTranslation(job, extracted);
+                    applyTranslation(job, extractedTranslation(
+                            translated, sourceCode, targetCode, contextPrefix, job.text));
                 });
             }
 
@@ -777,13 +757,34 @@ public class LiveSubtitleService extends Service {
             public void onUnavailable() {
                 mMainHandler.post(() -> {
                     if (!mTranslationQueue.isCurrent(job)) return;
-                    mTranslationFallbackToOriginal = true;
-                    if (mTranslationUnavailableNotified) return;
-                    mTranslationUnavailableNotified = true;
-                    UiNotify.longToast(LiveSubtitleService.this, R.string.subs_translation_unavailable);
+                    markTranslationUnavailable();
                 });
             }
         });
+    }
+
+    private String extractedTranslation(String translated, String sourceCode, String targetCode,
+                                        String contextPrefix, String text) {
+        String extracted = (mSubtitleContextWindow != null)
+                ? mSubtitleContextWindow.extractTranslated(translated)
+                : (translated == null ? "" : translated.trim());
+        if (mSubtitleContextWindow != null) {
+            mSubtitleContextWindow.putCached(sourceCode, targetCode, contextPrefix, text, extracted);
+        }
+        return extracted;
+    }
+
+    private void drainPendingPartial() {
+        String pending = mPendingPartialSource;
+        mPendingPartialSource = null;
+        if (pending != null) onPartialTranslated(pending);
+    }
+
+    private void markTranslationUnavailable() {
+        mTranslationFallbackToOriginal = true;
+        if (mTranslationUnavailableNotified) return;
+        mTranslationUnavailableNotified = true;
+        UiNotify.longToast(this, R.string.subs_translation_unavailable);
     }
 
     private void applyTranslation(SubtitleTranslationQueue.Job job, String translated) {
