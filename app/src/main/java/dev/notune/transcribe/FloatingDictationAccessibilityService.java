@@ -573,63 +573,61 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (text == null || text.length() == 0) {
             return OverlayDelivery.Kind.FAILED;
         }
+        AccessibilityNodeInfo targetNode = findInsertTarget();
+        try {
+            if (tryInsertText(targetNode, text)) {
+                return OverlayDelivery.Kind.INSERTED;
+            }
+        } finally {
+            if (targetNode != null) release(targetNode);
+        }
+        return copyToClipboardFallback(this, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
+    }
 
+    private AccessibilityNodeInfo findInsertTarget() {
         AccessibilityNodeInfo rootNode = null;
-        AccessibilityNodeInfo targetNode = null;
-        boolean targetIsOwned = false;
-
         try {
             rootNode = getRootInActiveWindow();
             if (rootNode != null) {
-                targetNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (targetNode == null) {
-                    targetNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+                AccessibilityNodeInfo target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (target == null) {
+                    target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
                 }
-                targetIsOwned = targetNode != null;
+                if (target != null) return target;
             }
         } catch (RuntimeException e) {
             Log.e(TAG, "Error finding focus node in active window", e);
         } finally {
             release(rootNode);
         }
-
-        if (targetNode == null) {
-            synchronized (this) {
-                if (mLastFocusedNode != null) {
-                    targetNode = copyOf(mLastFocusedNode);
-                    targetIsOwned = targetNode != null;
-                }
-            }
+        synchronized (this) {
+            return mLastFocusedNode != null ? copyOf(mLastFocusedNode) : null;
         }
+    }
 
+    private boolean tryInsertText(AccessibilityNodeInfo targetNode, CharSequence text) {
         try {
             if (targetNode != null && targetNode.isEditable() && targetNode.isEnabled()) {
                 boolean isPassword = targetNode.isPassword();
                 String targetPkg = packageOf(targetNode);
                 String ownPkg = ownPackageName();
                 cancelEditObservation();
-
                 if (setClipboardSafely(this, text)
                         && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
                     observeInsertion(isPassword, targetPkg, ownPkg, text);
-                    return OverlayDelivery.Kind.INSERTED;
+                    return true;
                 }
                 if (insertWithSetText(targetNode, text)) {
                     Log.i(TAG, "Inserted text via ACTION_SET_TEXT at cursor");
                     observeInsertion(isPassword, targetPkg, ownPkg, text);
-                    return OverlayDelivery.Kind.INSERTED;
+                    return true;
                 }
             }
         } catch (RuntimeException e) {
             Log.e(TAG, "Error performing accessibility action", e);
-        } finally {
-            if (targetIsOwned) {
-                release(targetNode);
-            }
         }
-
-        return copyToClipboardFallback(this, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
+        return false;
     }
 
     private static String packageOf(AccessibilityNodeInfo node) {
