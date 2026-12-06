@@ -2,7 +2,6 @@ package dev.notune.transcribe;
 
 import android.annotation.SuppressLint;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -907,12 +906,7 @@ public class LiveSubtitleService extends Service {
     }
 
     private void createNotificationChannel() {
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                getString(R.string.section_subs), NotificationManager.IMPORTANCE_LOW);
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) {
-            manager.createNotificationChannel(channel);
-        }
+        Notifications.ensureChannel(this, CHANNEL_ID, R.string.section_subs, 0);
     }
 
     private Notification createNotification() {

@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`, `OverlayNotifications`, `OverlayTheming`) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`, `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController`, `Notifications`); **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 991** líneas (Java 17 491 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 044** líneas (Java 17 544 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,6 %** (−7 317 líneas; Java −6 291, Rust −1 026) |
+| Avance de reducción | **22,5 %** (−7 264 líneas; Java −6 238, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **354 casos verdes** en 49 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** |
+| Bucket T (objetivo, rojo) | **1 archivo** (`OverlaySessionControllerTest`, verde) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | `OverlaySessionControllerTest` **9/9** en `tests/pending/` (`TARGET PASS 1/1`); `OverlayGesturesTest` + `OverlayNotificationsTest` + `OverlayThemingTest` + `OverlayWindowGeometryTest` **28/28**; typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -105,8 +105,9 @@
 
 ### Fase 5 — God classes y layouts (S7, S8, S17)
 
-- [ ] `OverlayWindowGeometry` · `OverlaySnoozeController` · `OverlayDelivery`
-- [ ] `OverlayTheming` · `OverlayGestures` · `OverlayNotifications` · `OverlaySessionController`
+- [x] `OverlayWindowGeometry` · `OverlaySnoozeController` · `OverlayDelivery`
+- [x] `OverlayTheming` · `OverlayGestures` · `OverlayNotifications` · `OverlaySessionController`
+- [x] `Notifications` (canales y builders de los dos FGS)
 - [ ] Evaluar S8 (estado derivado); si no hay tabla de verdad idéntica, se documenta y se deja
 - [ ] Layouts: estilos repetidos a `styles.xml` (2 662 → ~2 450), sin tocar `strings.xml`
 - [ ] Gate: **hito C** o informe de suelo con razones por archivo
@@ -134,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2716 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2666 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 807 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
@@ -152,7 +153,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 955 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 949 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -225,7 +226,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46), `SubtitlePartialPolicy` (24), `HttpErrorText` (35), `CredentialRedaction` (18), `ProviderEndpoint` (29), `PromptTemplate` (58), `CommittedTranscript` (30), `CaptionWindow` (28), `OverlayGestures` (29), `OverlayNotifications` (14) y `OverlayTheming` (35) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46), `SubtitlePartialPolicy` (24), `HttpErrorText` (35), `CredentialRedaction` (18), `ProviderEndpoint` (29), `PromptTemplate` (58), `CommittedTranscript` (30), `CaptionWindow` (28), `OverlayGestures` (29), `OverlayNotifications` (14), `OverlayTheming` (35), `OverlaySessionController` (54) y `Notifications` (55) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -322,6 +323,8 @@ Viejos restantes:__/47
 | D33 | `CommittedTranscript` y `CaptionWindow` salen de `LiveSubtitleService` con coste **+43 líneas netas** (clases 30 + 28, servicio 970 → 955) | El servicio mezclaba el buffer de transcripción final con su recorte a 600 caracteres y el desplazamiento absoluto (`mCommittedText`/`mCommittedBase`/`MAX_COMMITTED_CHARS`), y repetía en los dos caminos de render el mismo cálculo de ventana (clamp, salto de espacios, índice del parcial, avance tras el recorte de líneas). `CommittedTranscript` posee `append`/`clear`/`text`/`length`/`base` con el mismo recorte y el mismo desplazamiento de `base`; `CaptionWindow` posee `clamp`/`skipSpaces`/`visibleStart`/`tailIndex`/`advance` con la misma semántica (el `tailIndex` sigue devolviendo −1 cuando el parcial queda fuera). Tests primero (**6/6** y **5/5**, rojo por símbolo inexistente). El host pasó a typechequear **todas** las clases Android en local (ver §7), así que el servicio ya no se toca a ciegas |
 | D34 | `OverlayGestures` y `OverlayNotifications` salen de `FloatingOverlayService` con coste **+33 líneas netas** (clases 29 + 14, servicio 2734 → 2724) | El `ACTION_UP` del pill encadenaba cinco condiciones anidadas que deciden entre ocultar (snooze), hacer snap, abrir desde reposo o tratar el toque como tap de tarjeta, incluida la regla 1.0.7 de que una sesión que terminó durante el gesto no debe abrir otra; y el slop de arrastre era un `10` literal repetido. `OverlayGestures` posee `startsDrag` (`DRAG_SLOP`), `onRelease` (enum `Release`, mismo orden de prioridad) y `dragOriginX` (origen al arrastrar desde reposo). `OverlayNotifications` posee el texto del cuerpo (oculto vs activo) y la acción «Mostrar» solo en snooze, que es lo que exige la notificación honesta. Tests primero (**7/7** y **3/3**, rojo por símbolo inexistente); `FloatingOverlayServiceTest`/`FloatingOverlayTest` sin editar |
 | D35 | `OverlayTheming` sale de `FloatingOverlayService` con coste **+27 líneas netas** (clase 35, servicio 2724 → 2716) | Cinco ternarios repartidos por `applyWindowBlur` y `applyOverlayIconTints` elegían el token de tema según el estado (con blur, grabando, Bluetooth) y las dos constantes de alfa vivían junto a las de layout. `OverlayTheming` posee `cardSurfaceAlpha` (con las constantes 184/224), `bubbleIconRes`, `waveColorAttr`, `recordCircleAttr` y `micIconAttr`; el servicio solo aplica el token. Test primero (**6/6**, rojo por símbolo inexistente); las aserciones usan los `R.attr` de appcompat/Material, así que el test necesita el `R.jar` de librerías en el classpath (Gradle lo pone; el harness local también) |
+| D36 | `OverlaySessionController` sale de `FloatingOverlayService` con coste **+43 líneas netas** (clase 54, servicio 2716 → 2705) | Los cuatro campos `mIsRecording`/`mResultPending`/`mHoldRecording`/`mCurrentSessionId` formaban tres estados de verdad exclusivos (grabando, resultado en vuelo, reposo) más el contador de generación, y las transiciones estaban repartidas por 40 usos. La clase posee las tres transiciones (`start`/`stop`/`reset`), la guarda de "no empezar sobre un resultado pendiente", el id por sesión (`start` lo incrementa, `invalidate` lo avanza sin cambiar estado) y el hold que solo se consume una vez (`finishHold`). Test primero (**9/9**, rojo por símbolo inexistente), con el caso explícito de que un hold ya cerrado no puede parar una sesión ajena |
+| D37 | `Notifications` se crea pese a medir **+11 líneas netas** (clase 55, overlay 2705 → 2666, subtítulos 955 → 949), revirtiendo D21 | D21 lo descartó con +8 porque solo unificaba los canales; la directriz actual del usuario es cerrar **todas** las costuras nombradas en `plan.md` §13 antes de seguir con la fase 3, porque el typecheck local ya permite tocar Android sin CI. La clase posee el canal común (overlay con descripción, subtítulos sin ella), el `PendingIntent` de servicio, el builder *ongoing* y el aviso de error; los dos servicios solo aportan textos, iconos y acciones. Sin test JVM (necesita `Context`, mismo criterio que D19): lo cubren el typecheck completo y la compilación de CI |
 | D1 | El bucket T vive fuera de Gradle (`tests/pending/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
 | D2 | Rust baja −42 % y Java −53 % | El código `unsafe`/JNI tiene invariantes de memoria; forzar −53 % ahí sería irresponsable |
 | D3 | `plan.md`/`progress.md` en minúsculas conviven con `PLAN.md`/`PROGRESS.md` | El usuario pidió esos nombres; los de mayúsculas son el registro histórico de la 1.0.7 y no se renombran (rompería referencias del equipo) |
@@ -433,15 +436,13 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`,
    `CaptionSegmentBuffer`,    `OverlaySnoozeController`, `OverlayDelivery`,
    `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint` y
-   `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures` y
-   `OverlayNotifications` y `OverlayTheming`. Los que `plan.md` §13 aún nombra son
-   `OverlaySessionController` y `Notifications`. Los tres
-   seams puros que quedaban en `PostProcessor` ya están fuera; lo que resta allí es el
-   pipeline OkHttp/`org.json` y el runner local, que exigen CI. Siguiente candidato
-   recomendado: el render de `FloatingOverlayService` (2734, objetivo 1750) —ya no hay
-   excusa de typecheck: el host compila las 77 fuentes Android en local— y después el
-   resto de `LiveSubtitleService` (955, objetivo 604).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+   `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`,
+   `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController` y
+   `Notifications`. **Todas las costuras que nombra `plan.md` §13 están creadas**: la
+   siguiente acción es promocionar `OverlaySessionControllerTest` con `git mv` y, después,
+   abrir la fase 3 por el render de `FloatingOverlayService` (2666, objetivo 1750) —el host
+   ya compila las 77 fuentes Android— y el resto de `LiveSubtitleService` (949, objetivo 604).
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `Notifications` por D37). `themedInflater` sigue aplazado por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes ya se pueden typechequear en este host: `/tmp/tc.sh` compila
    las 77 fuentes Android (android.jar API 37, `R.jar` de librerías del caché de Gradle,
    `R.java` generada desde `res/`). Sigue sin haber ejecución en device ni tests JVM de
@@ -488,4 +489,6 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S38: `OverlayGestures` + `FloatingOverlayService` | test primero (7 casos) en rojo (`cannot find symbol`); clase pura de 29 líneas (`startsDrag` con `DRAG_SLOP` 10, `onRelease` con el enum `Release` en el mismo orden de prioridad, `dragOriginX`) y servicio 2734 → 2724 que sustituye el `10` literal y la cadena de cinco ramas del `ACTION_UP`; **7/7** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores; pendiente gates y CI |
 | 2026-12-06 | en curso | Cobertura S39: `OverlayNotifications` + `FloatingOverlayService` | test primero (3 casos) en rojo (`cannot find symbol`); clase pura de 14 líneas con el cuerpo de la notificación (oculto vs activo) y la acción «Mostrar» solo en snooze; `buildNotification` delega sin cambiar el texto ni el orden de acciones; **3/3** verde con `javac` + JUnit 4.13.2; pendiente gates y CI |
 | 2026-12-06 | en curso | Promoción S36/S37: `CommittedTranscriptTest` y `CaptionWindowTest` | `git mv` a `app/src/test/` en el mismo commit; **6/6** y **5/5** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 327 → 338 casos (46 archivos), bucket T 0 |
+| 2026-12-06 | en curso | Cobertura S41: `OverlaySessionController` + `FloatingOverlayService` | test primero (9 casos) en rojo (`cannot find symbol`); máquina de estados pura de 54 líneas (`start`/`stop`/`reset`/`invalidate`/`beginHold`/`endHold`/`finishHold`, id por sesión) y servicio 2716 → 2705 que pierde los cuatro campos y sus transiciones repartidas; **9/9** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores |
+| 2026-12-06 | en curso | Cobertura S42: `Notifications` + overlay/subtítulos | canal común, `serviceIntent`, builder *ongoing* y `post` de error; overlay 2705 → 2666 y subtítulos 955 → 949 (−44 en total) a cambio de la clase de 55 líneas (neto +11, D37); sin test JVM por `Context` (D19); typecheck completo del host 0 errores |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |

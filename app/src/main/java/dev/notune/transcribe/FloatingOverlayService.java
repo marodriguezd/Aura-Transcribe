@@ -3,7 +3,6 @@ package dev.notune.transcribe;
 import android.Manifest;
 import android.animation.ValueAnimator;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
@@ -134,7 +133,6 @@ public class FloatingOverlayService extends Service {
     private int mPreImeY = -1;
     private int mLastImeHeight = 0;
     private boolean mHoldArmed = false;
-    private boolean mHoldRecording = false;
     private final Runnable mHoldStartRunnable = this::beginHoldRecording;
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
     private final Runnable mSessionStopRunnable = this::stopAtSessionLimit;
@@ -162,9 +160,7 @@ public class FloatingOverlayService extends Service {
     private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
     private Handler mMainHandler;
-    private boolean mIsRecording = false;
-    private boolean mResultPending = false;
-    private volatile int mCurrentSessionId = 0;
+    private final OverlaySessionController mSession = new OverlaySessionController();
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
     private DictationContext mSessionDictationContext = DictationContext.EMPTY;
@@ -257,43 +253,18 @@ public class FloatingOverlayService extends Service {
     }
 
     private void createNotificationChannel() {
-        NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.floating_service_name),
-                NotificationManager.IMPORTANCE_LOW
-        );
-        channel.setDescription(getString(R.string.floating_service_description));
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm != null) {
-            nm.createNotificationChannel(channel);
-        }
+        Notifications.ensureChannel(this, CHANNEL_ID,
+                R.string.floating_service_name, R.string.floating_service_description);
     }
 
     private Notification buildNotification() {
-        Intent stopIntent = new Intent(this, FloatingOverlayService.class);
-        stopIntent.setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(
-                this,
-                2,
-                stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        Intent showIntent = new Intent(this, FloatingOverlayService.class);
-        showIntent.setAction(ACTION_SHOW);
-        PendingIntent showPi = PendingIntent.getService(
-                this,
-                3,
-                showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(getString(R.string.floating_service_name))
-
-                .setContentText(getString(OverlayNotifications.bodyRes(mSnooze.isSnoozed())))
-                .setSmallIcon(R.drawable.ic_mic)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setOngoing(true)
-                .setContentIntent(showPi);
-
+        PendingIntent stopPi = Notifications.serviceIntent(
+                this, FloatingOverlayService.class, ACTION_STOP, 2);
+        PendingIntent showPi = Notifications.serviceIntent(
+                this, FloatingOverlayService.class, ACTION_SHOW, 3);
+        NotificationCompat.Builder builder = Notifications.ongoing(this, CHANNEL_ID,
+                R.string.floating_service_name, OverlayNotifications.bodyRes(mSnooze.isSnoozed()),
+                R.drawable.ic_mic, showPi);
         if (OverlayNotifications.showsShowAction(mSnooze.isSnoozed())) {
             builder.addAction(R.drawable.ic_mic,
                     getString(R.string.floating_notification_show), showPi);
@@ -317,25 +288,13 @@ public class FloatingOverlayService extends Service {
     private void notifySetupError(String title, String body) {
         try {
             createNotificationChannel();
-            Intent contentIntent = new Intent(this, MainActivity.class);
             PendingIntent pi = PendingIntent.getActivity(
                     this,
                     0,
-                    contentIntent,
+                    new Intent(this, MainActivity.class),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
-                    .setContentTitle(title)
-                    .setContentText(body)
-                    .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-                    .setSmallIcon(R.drawable.ic_mic)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                    .setContentIntent(pi)
-                    .setAutoCancel(true)
-                    .build();
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) {
-                nm.notify(SETUP_ERROR_NOTIFICATION_ID, n);
-            }
+            Notifications.post(this, SETUP_ERROR_NOTIFICATION_ID, CHANNEL_ID, title, body,
+                    R.drawable.ic_mic, pi);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to show setup error notification", t);
         }
@@ -494,8 +453,8 @@ public class FloatingOverlayService extends Service {
     }
 
     private boolean isSessionActive() {
-        return mIsRecording
-                || mResultPending
+        return mSession.isRecording()
+                || mSession.isResultPending()
                 || mTranscribedResult != null
                 || (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE);
     }
@@ -635,7 +594,7 @@ public class FloatingOverlayService extends Service {
     private void onCaretMoved() {
         if (mIsDestroyed || mMainHandler == null) return;
         if (!isAnchoredToField()) return;
-        if (mIsRecording || mResultPending) return;
+        if (mSession.isRecording() || mSession.isResultPending()) return;
         if (mIsResting) return;
         mMainHandler.removeCallbacks(mCaretAnchorRunnable);
         mMainHandler.postDelayed(mCaretAnchorRunnable, CARET_ANCHOR_DELAY_MS);
@@ -680,7 +639,7 @@ public class FloatingOverlayService extends Service {
                         initialTouchY = event.getRawY();
                         isClick = true;
                         mHasStartedDrag = false;
-                        mSessionIdOnDown = mCurrentSessionId;
+                        mSessionIdOnDown = mSession.sessionId();
 
                         armHoldToTalk();
                         if (mBubbleRoot != null) {
@@ -730,11 +689,11 @@ public class FloatingOverlayService extends Service {
                         v.performClick();
 
                         cancelHoldToTalk();
-                        boolean wasHoldRecording = mHoldRecording;
+                        boolean wasHoldRecording = mSession.holdsRecording();
                         if (wasHoldRecording) finishHoldRecording();
 
                         boolean sessionRanDuringGesture =
-                                mCurrentSessionId != mSessionIdOnDown;
+                                mSession.sessionId() != mSessionIdOnDown;
                         boolean dismissRequested = mIsHoveringDismiss;
                         hideDismissTarget();
                         OverlayGestures.Release release = OverlayGestures.onRelease(
@@ -747,7 +706,7 @@ public class FloatingOverlayService extends Service {
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                         cancelHoldToTalk();
-                        if (mHoldRecording) finishHoldRecording();
+                        if (mSession.holdsRecording()) finishHoldRecording();
                         hideDismissTarget();
                         snapToNearestEdge(null);
                         return true;
@@ -773,9 +732,9 @@ public class FloatingOverlayService extends Service {
                 final SettingsManager sm = new SettingsManager(FloatingOverlayService.this);
                 if (!isChecked) {
                     sm.setPostProcessEnabledAsync(false);
-                    if (!mIsRecording && mStatusText != null
+                    if (!mSession.isRecording() && mStatusText != null
                             && getString(R.string.ime_refining).equals(mStatusText.getText().toString())) {
-                        mCurrentSessionId++;
+                        mSession.invalidate();
                         PostProcessor.cancelAllFor(FloatingOverlayService.this);
                         if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) {
                             deliverFinalText(mLastRawTranscript);
@@ -811,7 +770,7 @@ public class FloatingOverlayService extends Service {
         mCancelButton.setOnClickListener(v -> cancelCurrentTranscription());
 
         mRecordRow.setOnClickListener(v -> {
-            if (mIsRecording) {
+            if (mSession.isRecording()) {
                 stopRecordingSession();
             } else {
                 startRecordingSession();
@@ -828,7 +787,7 @@ public class FloatingOverlayService extends Service {
 
         if (mStopButton != null) {
             mStopButton.setOnClickListener(v -> {
-                if (mIsRecording) stopRecordingSession();
+                if (mSession.isRecording()) stopRecordingSession();
             });
         }
 
@@ -950,7 +909,7 @@ public class FloatingOverlayService extends Service {
 
     private void onRestingPillTap() {
         if (mIsDestroyed) return;
-        if (mResultPending) {
+        if (mSession.isResultPending()) {
             expandPanel();
             return;
         }
@@ -964,7 +923,7 @@ public class FloatingOverlayService extends Service {
 
     private void onPillTap() {
         if (mIsDestroyed) return;
-        if (mResultPending) {
+        if (mSession.isResultPending()) {
             expandPanel();
             return;
         }
@@ -988,7 +947,7 @@ public class FloatingOverlayService extends Service {
         cancelDeliveryConfirmation();
         leaveRestingState(false);
 
-        if (!mIsRecording && !mResultPending && mTranscribedResult == null
+        if (!mSession.isRecording() && !mSession.isResultPending() && mTranscribedResult == null
                 && mStatusText != null) {
             mStatusText.setText(R.string.floating_status_ready);
         }
@@ -1240,7 +1199,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void armHoldToTalk() {
-        if (mIsDestroyed || mIsRecording || mResultPending || mMainHandler == null) return;
+        if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mMainHandler == null) return;
 
         if (isTouchExplorationEnabled()) return;
         mHoldArmed = true;
@@ -1256,20 +1215,19 @@ public class FloatingOverlayService extends Service {
     }
 
     private void beginHoldRecording() {
-        if (!mHoldArmed || mIsDestroyed || mIsRecording || mResultPending) {
+        if (!mHoldArmed || mIsDestroyed || mSession.isRecording() || mSession.isResultPending()) {
             mHoldArmed = false;
             return;
         }
         mHoldArmed = false;
-        mHoldRecording = true;
+        mSession.beginHold();
 
         startRecordingSession();
     }
 
     private void finishHoldRecording() {
-        if (!mHoldRecording) return;
-        mHoldRecording = false;
-        if (mIsRecording) {
+        if (!mSession.finishHold()) return;
+        if (mSession.isRecording()) {
             stopRecordingSession();
         }
     }
@@ -1291,7 +1249,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void showSessionLimitWarning() {
-        if (mIsDestroyed || !mIsRecording) return;
+        if (mIsDestroyed || !mSession.isRecording()) return;
         if (mStatusText != null) {
             mStatusText.setText(R.string.floating_session_limit_warning);
         }
@@ -1303,13 +1261,12 @@ public class FloatingOverlayService extends Service {
     }
 
     private void clearSessionLimitWarning() {
-        if (mIsDestroyed || !mIsRecording || mStatusText == null) return;
+        if (mIsDestroyed || !mSession.isRecording() || mStatusText == null) return;
         mStatusText.setText(R.string.ime_listening);
     }
 
     private void stopAtSessionLimit() {
-        if (mIsDestroyed || !mIsRecording) return;
-        mHoldRecording = false;
+        if (mIsDestroyed || !mSession.isRecording()) return;
         stopRecordingSession();
     }
 
@@ -1321,7 +1278,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void startRecordingSession() {
-        if (mResultPending) {
+        if (mSession.isResultPending()) {
             if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
                 expandPanel();
             }
@@ -1331,16 +1288,15 @@ public class FloatingOverlayService extends Service {
         cancelDeliveryConfirmation();
         SettingsManager sm = new SettingsManager(this);
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
-            mHoldRecording = false;
+            mSession.endHold();
             leaveRestingState(false);
             if (mStatusText != null) mStatusText.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
         }
         leaveRestingState(false);
-        mIsRecording = true;
+        mSession.start();
 
         tickBubble();
-        mResultPending = false;
         mLastRawTranscript = null;
         mTranscribedResult = null;
 
@@ -1357,7 +1313,7 @@ public class FloatingOverlayService extends Service {
         mStatusText.setText(getString(R.string.ime_listening));
         mCancelButton.setVisibility(View.VISIBLE);
         startPulseAnimation();
-        startRecording(new File(getFilesDir(), "auto_stop").exists(), ++mCurrentSessionId);
+        startRecording(new File(getFilesDir(), "auto_stop").exists(), mSession.sessionId());
         scheduleSessionLimit();
         applyOverlayIconTints();
     }
@@ -1365,12 +1321,10 @@ public class FloatingOverlayService extends Service {
     private void stopRecordingSession() {
         cancelInactivityTimer();
         cancelSessionLimit();
-        mHoldRecording = false;
+        mSession.stop();
 
         tickBubble();
         leaveRestingState(false);
-        mIsRecording = false;
-        mResultPending = true;
         mStatusText.setText(getString(R.string.floating_status_transcribing));
 
         updateStopButtonVisibility();
@@ -1383,11 +1337,9 @@ public class FloatingOverlayService extends Service {
     }
 
     private void cancelCurrentTranscription() {
-        mCurrentSessionId++;
+        mSession.invalidate();
         cancelSessionLimit();
-        mHoldRecording = false;
-        mIsRecording = false;
-        mResultPending = false;
+        mSession.reset();
         mLastRawTranscript = null;
         mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = null;
@@ -1440,7 +1392,7 @@ public class FloatingOverlayService extends Service {
         mSnooze.snooze(System.currentTimeMillis());
         mScopeHoldUntil = 0L;
 
-        if (mIsRecording || mResultPending) {
+        if (mSession.isRecording() || mSession.isResultPending()) {
             cancelCurrentTranscription();
         }
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
@@ -1491,7 +1443,7 @@ public class FloatingOverlayService extends Service {
         if (mStopButton == null) return;
         boolean bodyShowsTranscript = mPartialScroll != null
                 && mPartialScroll.getVisibility() == View.VISIBLE;
-        mStopButton.setVisibility(mIsRecording && bodyShowsTranscript
+        mStopButton.setVisibility(mSession.isRecording() && bodyShowsTranscript
                 ? View.VISIBLE : View.GONE);
     }
 
@@ -1561,7 +1513,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void deliverFinalText(String text) {
-        mResultPending = false;
+        mSession.reset();
         mLastRawTranscript = null;
         mSessionDictationContext = DictationContext.EMPTY;
         mTranscribedResult = text;
@@ -1666,7 +1618,7 @@ public class FloatingOverlayService extends Service {
     private void fadeOutDeliveryConfirmation() {
         if (mIsDestroyed || mOverlayView == null) return;
 
-        if (mIsRecording) return;
+        if (mSession.isRecording()) return;
 
         if (isTouchExplorationEnabled()) {
             collapsePanel();
@@ -1806,7 +1758,7 @@ public class FloatingOverlayService extends Service {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
                     com.google.android.material.R.attr.colorOnPrimary));
         }
-        int waveAttr = OverlayTheming.waveColorAttr(mIsRecording);
+        int waveAttr = OverlayTheming.waveColorAttr(mSession.isRecording());
         if (mPanelWaveform != null) {
             mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
         }
@@ -1820,13 +1772,13 @@ public class FloatingOverlayService extends Service {
                             com.google.android.material.R.attr.colorOnSurfaceVariant)));
         }
         if (mRecordCircle != null) {
-            int circleAttr = OverlayTheming.recordCircleAttr(mIsRecording);
+            int circleAttr = OverlayTheming.recordCircleAttr(mSession.isRecording());
             mRecordCircle.setBackgroundTintList(ColorStateList.valueOf(
                     MaterialColors.getColor(mRecordCircle, circleAttr)));
         }
         if (mMicIcon != null) {
             mMicIcon.setImageResource(iconRes);
-            int iconAttr = OverlayTheming.micIconAttr(mIsRecording);
+            int iconAttr = OverlayTheming.micIconAttr(mSession.isRecording());
             ImageViewCompat.setImageTintList(mMicIcon, ColorStateList.valueOf(
                     MaterialColors.getColor(mMicIcon, iconAttr)));
         }
@@ -1841,8 +1793,8 @@ public class FloatingOverlayService extends Service {
         boolean cardOpen = mPanelRoot != null
                 && mPanelRoot.getVisibility() == View.VISIBLE;
         OverlayPillPolicy.Glyph glyph = OverlayPillPolicy.glyph(
-                mIsRecording,
-                mResultPending,
+                mSession.isRecording(),
+                mSession.isResultPending(),
                 !cardOpen && mTranscribedResult != null,
                 !FloatingDictationAccessibilityService.isEnabled());
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
@@ -1904,7 +1856,7 @@ public class FloatingOverlayService extends Service {
     private void onAccessibilityAvailabilityChanged() {
         if (mIsDestroyed) return;
         updatePillGlyph();
-        if (mHintText != null && !mIsRecording && !mResultPending
+        if (mHintText != null && !mSession.isRecording() && !mSession.isResultPending()
                 && mTranscribedResult == null) {
             mHintText.setText(idleHintRes());
         }
@@ -2034,7 +1986,7 @@ public class FloatingOverlayService extends Service {
         mIsDestroyed = true;
 
         MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
-        mCurrentSessionId++;
+        mSession.invalidate();
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
         FloatingDictationAccessibilityService.setCaretMoveListener(null);
@@ -2051,9 +2003,8 @@ public class FloatingOverlayService extends Service {
         if (mOverlayView != null && !isAnchoredToField()) {
             saveBubblePosition();
         }
-        if (mIsRecording || mResultPending) {
-            mIsRecording = false;
-            mResultPending = false;
+        if (mSession.isActive()) {
+            mSession.reset();
             try { cancelRecording(); } catch (Throwable ignored) { }
             AudioDeviceManager.releaseMicrophone(this);
         }
@@ -2337,7 +2288,7 @@ public class FloatingOverlayService extends Service {
 
     private void scheduleInactivityTimer() {
         cancelInactivityTimer();
-        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
 
         if (mScopeHidden) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
@@ -2451,7 +2402,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void enterRestingState() {
-        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
         if (mWindowManager == null || mOverlayView == null || mParams == null) return;
         cancelInactivityTimer();
@@ -2469,7 +2420,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void shrinkToRestingState() {
-        if (mIsDestroyed || mIsRecording || mResultPending || mIsResting) return;
+        if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
         if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) return;
         if (mWindowManager == null || mOverlayView == null || mParams == null) return;
         cancelAnimators();
@@ -2578,35 +2529,34 @@ public class FloatingOverlayService extends Service {
     private native void cancelRecording();
 
     public void onAutoStop(int sessionId) {
-        if (sessionId != mCurrentSessionId) return;
+        if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
-            if (sessionId != mCurrentSessionId || mIsDestroyed) return;
-            if (mIsRecording) {
+            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+            if (mSession.isRecording()) {
                 stopRecordingSession();
             }
         });
     }
 
     public void onStatusUpdate(String status) {
-        onStatusUpdate(status, mCurrentSessionId);
+        onStatusUpdate(status, mSession.sessionId());
     }
 
     public void onStatusUpdate(String status, int sessionId) {
-        if (sessionId != mCurrentSessionId) return;
+        if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
-            if (sessionId != mCurrentSessionId || mIsDestroyed) return;
+            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
             mLastStatus = status != null ? status : "";
             if (mLastStatus.startsWith("Error")) {
                 if (NativeSessionPolicy.shouldCancelOnTerminalError(
-                        mLastStatus, mIsRecording, mResultPending)) {
-                    mCurrentSessionId++;
+                        mLastStatus, mSession.isRecording(), mSession.isResultPending())) {
+                    mSession.invalidate();
                     try { cancelRecording(); } catch (Throwable ignored) { }
                 }
-                mResultPending = false;
+                boolean wasRecording = mSession.isRecording();
+                mSession.reset();
                 cancelSessionLimit();
-                mHoldRecording = false;
-                if (mIsRecording) {
-                    mIsRecording = false;
+                if (wasRecording) {
                     AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
                 }
                 stopPulseAnimation();
@@ -2624,9 +2574,9 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onAudioLevel(float level, int sessionId) {
-        if (sessionId != mCurrentSessionId) return;
+        if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
-            if (sessionId == mCurrentSessionId && !mIsDestroyed) {
+            if (sessionId == mSession.sessionId() && !mIsDestroyed) {
                 if (mBubbleWaveform != null) mBubbleWaveform.setLevel(level);
                 if (mPanelWaveform != null) mPanelWaveform.setLevel(level);
             }
@@ -2634,10 +2584,10 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onPartialText(String text, int sessionId) {
-        if (sessionId != mCurrentSessionId) return;
+        if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
-            if (sessionId != mCurrentSessionId || mIsDestroyed) return;
-            if (mIsRecording && text != null && !text.trim().isEmpty()) {
+            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+            if (mSession.isRecording() && text != null && !text.trim().isEmpty()) {
                 showBodyText(text, true);
             }
         });
@@ -2662,11 +2612,11 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onTextTranscribed(String text, int sessionId) {
-        if (sessionId != mCurrentSessionId) return;
+        if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
-            if (sessionId != mCurrentSessionId || mIsDestroyed) return;
+            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
             if (text == null || text.trim().isEmpty()) {
-                mResultPending = false;
+                mSession.reset();
                 mLastRawTranscript = null;
                 mSessionDictationContext = DictationContext.EMPTY;
                 if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
@@ -2691,12 +2641,12 @@ public class FloatingOverlayService extends Service {
                 if (mCancelButton != null) mCancelButton.setVisibility(View.VISIBLE);
                 final int processingSessionId = sessionId;
                 new PostProcessor(settings, mMainHandler,
-                        () -> processingSessionId == mCurrentSessionId && !mIsDestroyed,
+                        () -> processingSessionId == mSession.sessionId() && !mIsDestroyed,
                         this)
                         .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
                             @Override
                             public void onSuccess(String refinedText) {
-                                if (processingSessionId != mCurrentSessionId) return;
+                                if (processingSessionId != mSession.sessionId()) return;
                                 String result = refinedText != null && !refinedText.trim().isEmpty()
                                         ? refinedText : text;
                                 deliverFinalText(result);
@@ -2704,7 +2654,7 @@ public class FloatingOverlayService extends Service {
 
                             @Override
                             public void onError(String error) {
-                                if (processingSessionId != mCurrentSessionId) return;
+                                if (processingSessionId != mSession.sessionId()) return;
                                 deliverFinalText(text);
                             }
                         });
