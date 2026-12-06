@@ -423,7 +423,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: S2, S5, el `onCreate` de `MainActivity` y los métodos-dios del overlay ya están partidos; siguen `LiveSubtitleService` (949, objetivo 604) por sus métodos > 60 líneas, `RustInputMethodService.onCreateInputView` (S5) y `MainActivity.startDebugModelDownload` (S6), luego el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: S2 y S5 hechos, más el `onCreate` de `MainActivity` y los métodos-dios del overlay; siguen `MainActivity.startDebugModelDownload` (S6, 128 líneas), los métodos > 60 que quedan en `LiveSubtitleService` (942, objetivo 604), `PostProcessSettingsActivity`, `FloatingDictationAccessibilityService` y `TranscribeFileActivity`, y después el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -439,9 +439,9 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`,
    `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController` y
    `Notifications`. **Todas las costuras que nombra `plan.md` §13 están creadas y
-   promocionadas**: la siguiente acción es abrir la fase 3 por el render de
-   `FloatingOverlayService` (2666, objetivo 1750) —el host
-   ya compila las 77 fuentes Android— y el resto de `LiveSubtitleService` (949, objetivo 604).
+   promocionadas**: la fase 3 sigue por `MainActivity.startDebugModelDownload`
+   (S6) y los métodos > 60 de `LiveSubtitleService` (942, objetivo 604), con el
+   host typechequeando las 77 fuentes Android (`/tmp/tc.sh`).
 3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `Notifications` por D37). `themedInflater` sigue aplazado por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes ya se pueden typechequear en este host: `/tmp/tc.sh` compila
    las 77 fuentes Android (android.jar API 37, `R.jar` de librerías del caché de Gradle,
