@@ -19,8 +19,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToLongFunction;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -37,8 +35,6 @@ public class PostProcessor {
             "This is a diagnostic post-processing test.";
     private static final String DIAGNOSTIC_MARKER = "POSTPROCESS_DIAGNOSTIC_OK";
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile(
-            "\\$\\{(output|app_package|text_before|selected_text)\\}");
     public static final String CANCEL_ACTION = "dev.notune.transcribe.CANCEL_PP";
 
     public static final String MISSING_API_KEY_ERROR =
@@ -447,7 +443,8 @@ public class PostProcessor {
             return;
         }
 
-        final String completionUrl = buildCompletionUrl(settings.getEffectiveApiUrl());
+        final String completionUrl = ProviderEndpoint.chatCompletions(
+                settings.getEffectiveApiUrl());
         if (apiKey == null || apiKey.trim().isEmpty()) {
             dispatchToUi(() -> callback.onError(credentialUnreadable
                     ? UNREADABLE_API_KEY_ERROR : MISSING_API_KEY_ERROR));
@@ -571,7 +568,7 @@ public class PostProcessor {
         String resolvedPrompt = (context != null && !context.getAppPackage().isEmpty())
                 ? settings.getPromptBodyForApp(context.getAppPackage())
                 : settings.getActivePromptBody();
-        String systemInstruction = resolveEffectivePrompt(
+        String systemInstruction = PromptTemplate.select(
                 resolvedPrompt,
                 context,
                 !forceRequest && settings.isVoiceEditEnabled(),
@@ -585,7 +582,7 @@ public class PostProcessor {
             activeSystemInstruction = (activeSystemInstruction != null
                     ? activeSystemInstruction : "") + diagnosticInstruction;
         }
-        String renderedSystem = renderPromptTemplate(activeSystemInstruction, rawText, context);
+        String renderedSystem = PromptTemplate.render(activeSystemInstruction, rawText, context);
         String cleanSystem = renderedSystem != null ? renderedSystem.trim() : "";
         String userPrompt = injected
                 ? "Apply the instructions to the transcript above."
@@ -670,7 +667,7 @@ public class PostProcessor {
                     userPrompt = diag.userPrompt;
                     maxTokens = 64;
                 } else {
-                    String effectivePrompt = resolveEffectivePrompt(
+                    String effectivePrompt = PromptTemplate.select(
                             resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt);
                     boolean isDefaultBuiltIn = !isVoiceEditMode
                             && settings.isUsingDefaultBuiltInPromptForApp(appPackage);
@@ -772,51 +769,6 @@ public class PostProcessor {
         }
     }
 
-    static String resolveEffectivePrompt(String resolvedPrompt,
-                                         DictationContext context,
-                                         boolean voiceEditEnabled,
-                                         String voiceEditPrompt) {
-        if (context != null && !context.getSelectedText().isEmpty()) {
-            if (resolvedPrompt != null && resolvedPrompt.contains("${selected_text}")) {
-                return resolvedPrompt;
-            }
-            if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) {
-                return voiceEditPrompt;
-            }
-        }
-        return resolvedPrompt;
-    }
-
-    static String renderPromptTemplate(String template, String rawText,
-                                       DictationContext context) {
-        if (template == null) return null;
-        Matcher matcher = PLACEHOLDER_PATTERN.matcher(template);
-        if (!matcher.find()) {
-            return template;
-        }
-        DictationContext safeContext = context != null ? context : DictationContext.EMPTY;
-        String safeRawText = rawText != null ? rawText : "";
-        StringBuffer out = new StringBuffer(template.length() + safeRawText.length());
-        do {
-            String key = matcher.group(1);
-            String replacement;
-            if ("output".equals(key)) {
-                replacement = safeRawText;
-            } else if ("app_package".equals(key)) {
-                replacement = safeContext.getAppPackage();
-            } else if ("text_before".equals(key)) {
-                replacement = safeContext.getTextBeforeCursor();
-            } else if ("selected_text".equals(key)) {
-                replacement = safeContext.getSelectedText();
-            } else {
-                replacement = matcher.group(0);
-            }
-            matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
-        } while (matcher.find());
-        matcher.appendTail(out);
-        return out.toString();
-    }
-
     private static String readBoundedResponseBody(okhttp3.ResponseBody body) throws IOException {
         if (body == null) {
             throw new IOException("Empty response body");
@@ -887,17 +839,6 @@ public class PostProcessor {
         }
     }
 
-    private static String buildCompletionUrl(String configuredUrl) {
-        String apiUrl = configuredUrl != null ? configuredUrl.trim() : "";
-        while (apiUrl.endsWith("/")) {
-            apiUrl = apiUrl.substring(0, apiUrl.length() - 1);
-        }
-        if (!apiUrl.endsWith("/chat/completions")) {
-            apiUrl += "/chat/completions";
-        }
-        return apiUrl;
-    }
-
     private java.util.concurrent.Executor continuationExecutor() {
         return uiHandler != null ? PP_PREP_EXECUTOR : Runnable::run;
     }
@@ -929,16 +870,8 @@ public class PostProcessor {
             dispatchToUi(() -> callback.onError(MISSING_LOCAL_MODEL_ERROR));
             return;
         }
-        String baseUrl = settings.getEffectiveApiUrl() != null
-                ? settings.getEffectiveApiUrl().trim() : "";
-        while (baseUrl.endsWith("/")) {
-            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
-        }
-        String modelsUrl = baseUrl;
-        if (!modelsUrl.endsWith("/models")) {
-            modelsUrl += "/models";
-        }
-        final String resolvedModelsUrl = modelsUrl;
+        final String resolvedModelsUrl = ProviderEndpoint.models(
+                settings.getEffectiveApiUrl());
 
         settings.readApiKey(continuationExecutor(), credential -> {
             if (validator != null && !validator.getAsBoolean()) return;
