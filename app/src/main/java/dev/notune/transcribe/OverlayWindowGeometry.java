@@ -6,9 +6,7 @@ final class OverlayWindowGeometry {
 
     static int calculateNearestEdgeX(int currentX, int bubbleWidth, int screenWidth) {
         int centerX = currentX + bubbleWidth / 2;
-        if (centerX < screenWidth / 2) {
-            return 0;
-        }
+        if (centerX < screenWidth / 2) return 0;
         return Math.max(0, screenWidth - bubbleWidth);
     }
 
@@ -24,13 +22,9 @@ final class OverlayWindowGeometry {
 
     static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight,
                                       int statusBarHeight, int imeHeight, int margin) {
-        if (imeHeight <= 0) {
-            return currentY;
-        }
+        if (imeHeight <= 0) return currentY;
         int imeTop = screenHeight - imeHeight;
-        if (currentY + bubbleHeight > imeTop) {
-            return Math.max(statusBarHeight, imeTop - bubbleHeight - margin);
-        }
+        if (currentY + bubbleHeight > imeTop) return Math.max(statusBarHeight, imeTop - bubbleHeight - margin);
         return currentY;
     }
 }
