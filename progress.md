@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 679** líneas (Java 17 179 + Rust 7 500) |
+| Producción (Java main + Rust) | **24639** líneas (Java 17139 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,6 %** (−7 629 líneas; Java −6 603, Rust −1 026) |
+| Avance de reducción | **23,7 %** (−7669 líneas; Java −6643, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -530,3 +530,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `NeuroSymbolicHarness` | 47 bloques de una sola sentencia pasan a una línea (mismo orden y condiciones); clase 705 → 611 (−94), por debajo de su objetivo 755; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `FloatingDictationAccessibilityService` | 23 bloques de una sola sentencia pasan a una línea; clase 818 → 772 (−46); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `SettingsManager` | 23 bloques de una sola sentencia pasan a una línea (misma tabla de markers y misma resolución de prompts); clase 807 → 761 (−46); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `LocalLlmBridge` | 40 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 204; typecheck del host 0 errores |
