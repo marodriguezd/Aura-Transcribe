@@ -212,9 +212,7 @@ public class RustInputMethodService extends InputMethodService {
                             && getString(R.string.ime_refining).equals(statusView.getText().toString())) {
                         currentSessionId++;
                         PostProcessor.cancelAllFor(RustInputMethodService.this);
-                        if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) {
-                            commitFinalText(lastRawTranscript);
-                        }
+                        if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) commitFinalText(lastRawTranscript);
                     }
                     return;
                 }
@@ -314,9 +312,7 @@ public class RustInputMethodService extends InputMethodService {
                 pauseAudioActive = false;
             }
             AudioDeviceManager.releaseMicrophone(this);
-            if (statusView != null) {
-                statusView.setText(getString(R.string.mic_bluetooth_unavailable));
-            }
+            if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
         }
         cancelEditObservation();
@@ -404,9 +400,7 @@ public class RustInputMethodService extends InputMethodService {
             updateRecordButtonUI(true);
             return;
         }
-        if (wasVisible) {
-            return;
-        }
+        if (wasVisible) return;
         final SettingsManager smFinal = sm;
         new Thread(() -> {
             final boolean autoRecord = new File(getFilesDir(), "auto_record").exists();
@@ -480,9 +474,7 @@ public class RustInputMethodService extends InputMethodService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         inputActive = true;
-        if (ppToggle != null) {
-            syncPostProcessToggle();
-        }
+        if (ppToggle != null) syncPostProcessToggle();
 
         if (inputView != null
                 && ThemePrefs.isNight(ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this))) != viewIsNight) {
@@ -528,9 +520,7 @@ public class RustInputMethodService extends InputMethodService {
     private void updateRecordButtonUI(boolean recording) {
         isRecording = recording;
 
-        if (inputView != null) {
-            inputView.setKeepScreenOn(recording);
-        }
+        if (inputView != null) inputView.setKeepScreenOn(recording);
         tintRecordButton(recording);
         if (recording) {
             resultPending = false;
@@ -574,9 +564,7 @@ public class RustInputMethodService extends InputMethodService {
     }
 
     private void switchToPreviousInputMethodSafe() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            switchToPreviousInputMethod();
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) switchToPreviousInputMethod();
     }
 
     @Override
@@ -693,9 +681,7 @@ public class RustInputMethodService extends InputMethodService {
             }
         }
 
-        if (progressBar != null) {
-            progressBar.setVisibility(View.GONE);
-        }
+        if (progressBar != null) progressBar.setVisibility(View.GONE);
 
         if (recordContainer != null) {
             boolean disable = !isRecording && (isTranscribing || isWaiting || isError);
@@ -707,9 +693,7 @@ public class RustInputMethodService extends InputMethodService {
             cancelButton.setEnabled(!isDestroyed);
         }
 
-        if (hintView != null && !isRecording) {
-            hintView.setText(getString(R.string.ime_tap_to_record));
-        }
+        if (hintView != null && !isRecording) hintView.setText(getString(R.string.ime_tap_to_record));
     }
 
     public void onPartialText(String text, int sessionId) {
@@ -814,9 +798,7 @@ public class RustInputMethodService extends InputMethodService {
             @Override
             public void onError(String error) {
                 if (processingSessionId != currentSessionId) return;
-                if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Post-processing failed, delivering raw transcript: " + error);
-                }
+                if (BuildConfig.DEBUG) Log.w(TAG, "Post-processing failed, delivering raw transcript: " + error);
                 commitFinalText(text);
             }
         });
@@ -879,9 +861,7 @@ public class RustInputMethodService extends InputMethodService {
                     if (et != null) {
                         int end = et.selectionStart;
                         int start = end - committed.length();
-                        if (start >= 0) {
-                            ic.setSelection(start, end);
-                        }
+                        if (start >= 0) ic.setSelection(start, end);
                     }
                 }
             } finally {
@@ -905,9 +885,7 @@ public class RustInputMethodService extends InputMethodService {
     public void onAudioLevel(float level, int sessionId) {
         if (sessionId != currentSessionId) return;
         mainHandler.post(() -> {
-            if (sessionId == currentSessionId && !isDestroyed && micLevelView != null) {
-                micLevelView.setLevel(level);
-            }
+            if (sessionId == currentSessionId && !isDestroyed && micLevelView != null) micLevelView.setLevel(level);
         });
     }
 
@@ -920,9 +898,7 @@ public class RustInputMethodService extends InputMethodService {
             EditorInfo editorInfo = getCurrentInputEditorInfo();
             String appPackage = editorInfo != null ? editorInfo.packageName : "";
             InputConnection ic = getCurrentInputConnection();
-            if (ic == null) {
-                return DictationContext.of(appPackage, "", "");
-            }
+            if (ic == null) return DictationContext.of(appPackage, "", "");
             CharSequence before = null;
             CharSequence selected = null;
             try {
@@ -951,9 +927,7 @@ public class RustInputMethodService extends InputMethodService {
                     || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                     || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
         }
-        if (inputClass == InputType.TYPE_CLASS_NUMBER) {
-            return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
-        }
+        if (inputClass == InputType.TYPE_CLASS_NUMBER) return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
         return false;
     }
 
@@ -968,9 +942,7 @@ public class RustInputMethodService extends InputMethodService {
     }
 
     private void flushEditObservation() {
-        if (mainHandler != null) {
-            mainHandler.removeCallbacks(editDebounceRunnable);
-        }
+        if (mainHandler != null) mainHandler.removeCallbacks(editDebounceRunnable);
         final CorrectionLearner.ObservationWindow window = editObservation;
         editObservation = null;
         if (window == null) return;
@@ -990,9 +962,7 @@ public class RustInputMethodService extends InputMethodService {
     }
 
     private void cancelEditObservation() {
-        if (mainHandler != null) {
-            mainHandler.removeCallbacks(editDebounceRunnable);
-        }
+        if (mainHandler != null) mainHandler.removeCallbacks(editDebounceRunnable);
         if (editObservation != null) {
             editObservation.cancel();
             editObservation = null;
