@@ -291,9 +291,7 @@ public class FloatingOverlayService extends Service {
     private void refreshNotification() {
         try {
             NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) {
-                nm.notify(NOTIFICATION_ID, buildNotification());
-            }
+            if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
         } catch (Throwable t) {
             Log.w(TAG, "Could not update the floating notification", t);
         }
@@ -411,15 +409,11 @@ public class FloatingOverlayService extends Service {
             mMainHandler.postDelayed(this::seedScopeFromCurrentFocus, 700L);
             return;
         }
-        if (fieldFocused != null) {
-            mTextFieldFocused = fieldFocused;
-        }
+        if (fieldFocused != null) mTextFieldFocused = fieldFocused;
         mScopeStateKnown = true;
 
         applyScopeVisibility(false);
-        if (mTextFieldFocused) {
-            anchorToCaret();
-        }
+        if (mTextFieldFocused) anchorToCaret();
     }
 
     private void onTextFieldFocusChanged(boolean focused) {
@@ -429,14 +423,10 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             cancelScopeHide();
             applyScopeVisibility();
-            if (mIsResting && isAnchoredToField()) {
-                leaveRestingState(false);
-            }
+            if (mIsResting && isAnchoredToField()) leaveRestingState(false);
             anchorToCaret();
             int imeHeight = currentImeHeight();
-            if (imeHeight <= 0) {
-                imeHeight = (int) (getRealScreenHeight() * 0.35f);
-            }
+            if (imeHeight <= 0) imeHeight = (int) (getRealScreenHeight() * 0.35f);
             handleImeVisibility(imeHeight);
             return;
         }
@@ -463,9 +453,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void cancelScopeHide() {
-        if (mMainHandler != null) {
-            mMainHandler.removeCallbacks(mScopeHideRunnable);
-        }
+        if (mMainHandler != null) mMainHandler.removeCallbacks(mScopeHideRunnable);
     }
 
     private boolean isSessionActive() {
@@ -671,9 +659,7 @@ public class FloatingOverlayService extends Service {
             mHasStartedDrag = false;
             mSessionIdOnDown = mSession.sessionId();
             armHoldToTalk();
-            if (mBubbleRoot != null) {
-                mBubbleRoot.setAlpha(1.0f);
-            }
+            if (mBubbleRoot != null) mBubbleRoot.setAlpha(1.0f);
             return true;
         }
 
@@ -681,9 +667,7 @@ public class FloatingOverlayService extends Service {
             noteScopeTouch();
             int dx = (int) (event.getRawX() - initialTouchX);
             int dy = (int) (event.getRawY() - initialTouchY);
-            if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) {
-                beginDrag();
-            }
+            if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) beginDrag();
             if (mHasStartedDrag) updateDrag(event, dx, dy);
             return true;
         }
@@ -792,9 +776,7 @@ public class FloatingOverlayService extends Service {
                             && getString(R.string.ime_refining).equals(mStatusText.getText().toString())) {
                         mSession.invalidate();
                         PostProcessor.cancelAllFor(FloatingOverlayService.this);
-                        if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) {
-                            deliverFinalText(mLastRawTranscript);
-                        }
+                        if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) deliverFinalText(mLastRawTranscript);
                     }
                     return;
                 }
@@ -849,9 +831,7 @@ public class FloatingOverlayService extends Service {
 
     private void showDismissTarget() {
         if (mWindowManager == null || mIsDestroyed) return;
-        if (mDismissTargetView == null) {
-            setupDismissTargetView();
-        }
+        if (mDismissTargetView == null) setupDismissTargetView();
         if (mDismissTargetView != null && !mIsDismissTargetAttached) {
             try {
                 mDismissTargetView.setAlpha(0f);
@@ -982,9 +962,7 @@ public class FloatingOverlayService extends Service {
         if (mMoreButton != null) mMoreButton.setRotation(0f);
         mBubbleRoot.setVisibility(View.GONE);
         mPanelRoot.setVisibility(View.VISIBLE);
-        if (mPpToggle != null) {
-            syncPostProcessToggle();
-        }
+        if (mPpToggle != null) syncPostProcessToggle();
 
         resizeWindow(true);
 
@@ -1024,9 +1002,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void resizeWindow(boolean expanded) {
-        if (mWindowManager == null || mOverlayView == null || mParams == null) {
-            return;
-        }
+        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
         try {
             if (expanded) {
                 float density = getResources().getDisplayMetrics().density;
@@ -1108,9 +1084,7 @@ public class FloatingOverlayService extends Service {
 
     private int getRealScreenHeight() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                return mWindowManager.getCurrentWindowMetrics().getBounds().height();
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return mWindowManager.getCurrentWindowMetrics().getBounds().height();
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.y;
@@ -1164,9 +1138,7 @@ public class FloatingOverlayService extends Service {
                 (int) (RESTING_PILL_WIDTH_DP * density),
                 measureBubbleWidth(),
                 (int) (48 * density));
-        if (spot == null) {
-            Log.w(TAG, "Invalid saved bubble position");
-        }
+        if (spot == null) Log.w(TAG, "Invalid saved bubble position");
         return spot;
     }
 
@@ -1203,9 +1175,7 @@ public class FloatingOverlayService extends Service {
 
     private int getRealScreenWidth() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                return mWindowManager.getCurrentWindowMetrics().getBounds().width();
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return mWindowManager.getCurrentWindowMetrics().getBounds().width();
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.x;
@@ -1225,9 +1195,7 @@ public class FloatingOverlayService extends Service {
 
     private void cancelHoldToTalk() {
         mHoldArmed = false;
-        if (mMainHandler != null) {
-            mMainHandler.removeCallbacks(mHoldStartRunnable);
-        }
+        if (mMainHandler != null) mMainHandler.removeCallbacks(mHoldStartRunnable);
     }
 
     private void beginHoldRecording() {
@@ -1243,9 +1211,7 @@ public class FloatingOverlayService extends Service {
 
     private void finishHoldRecording() {
         if (!mSession.finishHold()) return;
-        if (mSession.isRecording()) {
-            stopRecordingSession();
-        }
+        if (mSession.isRecording()) stopRecordingSession();
     }
 
     private void scheduleSessionLimit() {
@@ -1266,9 +1232,7 @@ public class FloatingOverlayService extends Service {
 
     private void showSessionLimitWarning() {
         if (mIsDestroyed || !mSession.isRecording()) return;
-        if (mStatusText != null) {
-            mStatusText.setText(R.string.floating_session_limit_warning);
-        }
+        if (mStatusText != null) mStatusText.setText(R.string.floating_session_limit_warning);
         if (mMainHandler != null) {
             mMainHandler.removeCallbacks(mSessionWarningClearRunnable);
             mMainHandler.postDelayed(mSessionWarningClearRunnable,
@@ -1299,9 +1263,7 @@ public class FloatingOverlayService extends Service {
 
     private void startRecordingSession() {
         if (mSession.isResultPending()) {
-            if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
-                expandPanel();
-            }
+            if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) expandPanel();
             return;
         }
         cancelInactivityTimer();
@@ -1417,12 +1379,8 @@ public class FloatingOverlayService extends Service {
         mSnooze.snooze(System.currentTimeMillis());
         mScopeHoldUntil = 0L;
 
-        if (mSession.isRecording() || mSession.isResultPending()) {
-            cancelCurrentTranscription();
-        }
-        if (isPanelVisible()) {
-            collapsePanel();
-        }
+        if (mSession.isRecording() || mSession.isResultPending()) cancelCurrentTranscription();
+        if (isPanelVisible()) collapsePanel();
         applyScopeVisibility();
 
         refreshNotification();
@@ -1483,12 +1441,8 @@ public class FloatingOverlayService extends Service {
 
         updateStopButtonVisibility();
         resizeBodyToText();
-        if (needsLayout) {
-            mPartialScroll.post(this::resizeBodyToText);
-        }
-        if (pinToNewest) {
-            mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
-        }
+        if (needsLayout) mPartialScroll.post(this::resizeBodyToText);
+        if (pinToNewest) mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
     }
 
     private void resizeBodyToText() {
@@ -1583,9 +1537,7 @@ public class FloatingOverlayService extends Service {
         mStatusText.setText(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
         showBodyText(text, false);
 
-        if (mPartialText != null) {
-            mPartialText.announceForAccessibility(text);
-        }
+        if (mPartialText != null) mPartialText.announceForAccessibility(text);
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
         applyScopeVisibility();
@@ -1605,9 +1557,7 @@ public class FloatingOverlayService extends Service {
         if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) return;
         hideBodyContent();
         mStatusText.setText(statusRes);
-        if (mMainHandler != null) {
-            mMainHandler.postDelayed(mDeliveryConfirmRunnable, DELIVERY_CONFIRM_HOLD_MS);
-        }
+        if (mMainHandler != null) mMainHandler.postDelayed(mDeliveryConfirmRunnable, DELIVERY_CONFIRM_HOLD_MS);
     }
 
     private void showPillDeliveryConfirmation() {
@@ -1629,9 +1579,7 @@ public class FloatingOverlayService extends Service {
                     getString(R.string.floating_status_inserted));
         }
         if (mMainHandler == null) return;
-        if (mPillConfirmResetRunnable != null) {
-            mMainHandler.removeCallbacks(mPillConfirmResetRunnable);
-        }
+        if (mPillConfirmResetRunnable != null) mMainHandler.removeCallbacks(mPillConfirmResetRunnable);
         mPillConfirmResetRunnable = () -> {
             if (mIsDestroyed || generation != mPillConfirmGeneration) return;
             mPillConfirmResetRunnable = null;
@@ -1663,9 +1611,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void cancelDeliveryConfirmation() {
-        if (mMainHandler != null) {
-            mMainHandler.removeCallbacks(mDeliveryConfirmRunnable);
-        }
+        if (mMainHandler != null) mMainHandler.removeCallbacks(mDeliveryConfirmRunnable);
 
         if (mPillConfirmShowing) {
             mPillConfirmShowing = false;
@@ -1762,9 +1708,7 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed || mOverlayView == null) return;
         Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
         boolean currentNight = ThemePrefs.isNight(night);
-        if (currentNight != mViewIsNight) {
-            reapplyTheme();
-        }
+        if (currentNight != mViewIsNight) reapplyTheme();
     }
 
     private void attachWindowInsetsListener() {
@@ -1786,9 +1730,7 @@ public class FloatingOverlayService extends Service {
                     com.google.android.material.R.attr.colorOnPrimary));
         }
         int waveAttr = OverlayTheming.waveColorAttr(mSession.isRecording());
-        if (mPanelWaveform != null) {
-            mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
-        }
+        if (mPanelWaveform != null) mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
         if (mStatusDot != null) {
             mStatusDot.setBackgroundTintList(ColorStateList.valueOf(
                     MaterialColors.getColor(mStatusDot, waveAttr)));
@@ -1825,9 +1767,7 @@ public class FloatingOverlayService extends Service {
                 !cardOpen && mTranscribedResult != null,
                 !FloatingDictationAccessibilityService.isEnabled());
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
-        if (mBubbleProgress != null) {
-            mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        }
+        if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
         mBubbleIcon.setVisibility(busy ? View.GONE : View.VISIBLE);
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setVisibility(busy || mIsResting
@@ -1911,9 +1851,7 @@ public class FloatingOverlayService extends Service {
         cancelAnimators();
 
         try {
-            if (oldRoot.isAttachedToWindow()) {
-                mWindowManager.removeView(oldRoot);
-            }
+            if (oldRoot.isAttachedToWindow()) mWindowManager.removeView(oldRoot);
         } catch (Throwable t) {
             Log.w(TAG, "Failed to remove view during reapplyTheme", t);
         }
@@ -1925,14 +1863,10 @@ public class FloatingOverlayService extends Service {
         mParams.x = currentX;
         mParams.y = currentY;
         mIsResting = wasResting;
-        if (wasResting) {
-            applyRestingAppearance(mIsRestingLeft);
-        }
+        if (wasResting) applyRestingAppearance(mIsRestingLeft);
 
         mScopeHidden = wasScopeHidden;
-        if (mScopeHidden) {
-            mOverlayView.setVisibility(View.GONE);
-        }
+        if (mScopeHidden) mOverlayView.setVisibility(View.GONE);
 
         setupGestureAndListeners();
         applyOverlayIconTints();
@@ -1964,15 +1898,9 @@ public class FloatingOverlayService extends Service {
             View to = newRoot.findViewById(id);
             if (from == null || to == null) continue;
             to.setVisibility(from.getVisibility());
-            if (from instanceof TextView && to instanceof TextView) {
-                ((TextView) to).setText(((TextView) from).getText());
-            }
-            if (from instanceof CompoundButton && to instanceof CompoundButton) {
-                ((CompoundButton) to).setChecked(((CompoundButton) from).isChecked());
-            }
-            if (id == R.id.floating_more_button) {
-                to.setRotation(from.getRotation());
-            }
+            if (from instanceof TextView && to instanceof TextView) ((TextView) to).setText(((TextView) from).getText());
+            if (from instanceof CompoundButton && to instanceof CompoundButton) ((CompoundButton) to).setChecked(((CompoundButton) from).isChecked());
+            if (id == R.id.floating_more_button) to.setRotation(from.getRotation());
         }
     }
 
@@ -2000,9 +1928,7 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         mMainHandler.removeCallbacksAndMessages(null);
 
-        if (mOverlayView != null && !isAnchoredToField()) {
-            saveBubblePosition();
-        }
+        if (mOverlayView != null && !isAnchoredToField()) saveBubblePosition();
         if (mSession.isActive()) {
             mSession.reset();
             try { cancelRecording(); } catch (Throwable ignored) { }
@@ -2012,9 +1938,7 @@ public class FloatingOverlayService extends Service {
         PostProcessor.cancelAllFor(this);
         if (mIsDismissTargetAttached && mWindowManager != null && mDismissTargetView != null) {
             try {
-                if (mDismissTargetView.isAttachedToWindow()) {
-                    mWindowManager.removeView(mDismissTargetView);
-                }
+                if (mDismissTargetView.isAttachedToWindow()) mWindowManager.removeView(mDismissTargetView);
             } catch (Throwable t) {
                 Log.w(TAG, "Failed to remove dismiss target view on destroy", t);
             }
@@ -2022,9 +1946,7 @@ public class FloatingOverlayService extends Service {
         }
         if (mOverlayView != null && mWindowManager != null) {
             try {
-                if (mOverlayView.isAttachedToWindow()) {
-                    mWindowManager.removeView(mOverlayView);
-                }
+                if (mOverlayView.isAttachedToWindow()) mWindowManager.removeView(mOverlayView);
             } catch (Throwable t) {
                 Log.w(TAG, "Failed to remove overlay view on destroy", t);
             }
@@ -2046,9 +1968,7 @@ public class FloatingOverlayService extends Service {
                 resizeWindow(true);
             } else {
                 leaveRestingState(false);
-                if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) {
-                    mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
-                }
+                if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
                 snapToNearestEdge(null);
             }
         });
@@ -2079,13 +1999,9 @@ public class FloatingOverlayService extends Service {
         int restingHeight = (int) (48 * density);
         int iconSize = (int) (18 * density);
 
-        if (mBubbleWaveform != null) {
-            mBubbleWaveform.setVisibility(View.GONE);
-        }
+        if (mBubbleWaveform != null) mBubbleWaveform.setVisibility(View.GONE);
 
-        if (mBubbleContent != null) {
-            mBubbleContent.setPadding(0, 0, 0, 0);
-        }
+        if (mBubbleContent != null) mBubbleContent.setPadding(0, 0, 0, 0);
         if (mBubbleIcon != null) {
             ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
             if (iconLp != null) {
@@ -2119,12 +2035,8 @@ public class FloatingOverlayService extends Service {
         int normalRootHeight = (int) (48 * density);
         int normalIconSize = (int) (18 * density);
 
-        if (mBubbleWaveform != null) {
-            mBubbleWaveform.setVisibility(View.VISIBLE);
-        }
-        if (mBubbleContent != null) {
-            mBubbleContent.setPadding(pillPadding, 0, pillPadding, 0);
-        }
+        if (mBubbleWaveform != null) mBubbleWaveform.setVisibility(View.VISIBLE);
+        if (mBubbleContent != null) mBubbleContent.setPadding(pillPadding, 0, pillPadding, 0);
         if (mBubbleIcon != null) {
             mBubbleIcon.setTranslationX(0f);
             mBubbleIcon.setScaleX(1f);
@@ -2159,9 +2071,7 @@ public class FloatingOverlayService extends Service {
         if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) return;
         boolean keyboardOpened = mLastImeHeight == 0 && imeHeight > 0;
         mLastImeHeight = imeHeight;
-        if (keyboardOpened) {
-            confirmFieldFocusOnKeyboardOpen();
-        }
+        if (keyboardOpened) confirmFieldFocusOnKeyboardOpen();
 
         boolean isPanelOpen = isPanelVisible();
         if (isPanelOpen) {
@@ -2180,9 +2090,7 @@ public class FloatingOverlayService extends Service {
             int baseY = currentMoveTargetY();
             int targetY = calculateImeAvoidanceY(baseY, bubbleHeight, screenHeight, statusBar, imeHeight, margin);
             if (targetY != mParams.y) {
-                if (mPreImeY < 0) {
-                    mPreImeY = baseY;
-                }
+                if (mPreImeY < 0) mPreImeY = baseY;
                 animateToY(targetY);
             }
         } else {
@@ -2203,9 +2111,7 @@ public class FloatingOverlayService extends Service {
         leaveSnooze();
         cancelScopeHide();
         applyScopeVisibility();
-        if (mIsResting) {
-            leaveRestingState(false);
-        }
+        if (mIsResting) leaveRestingState(false);
         anchorToCaret();
     }
 
@@ -2284,15 +2190,11 @@ public class FloatingOverlayService extends Service {
 
         if (mScopeHidden) return;
         if (isPanelVisible()) return;
-        if (mMainHandler != null) {
-            mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
-        }
+        if (mMainHandler != null) mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
     }
 
     private void cancelInactivityTimer() {
-        if (mMainHandler != null && mInactivityRunnable != null) {
-            mMainHandler.removeCallbacks(mInactivityRunnable);
-        }
+        if (mMainHandler != null && mInactivityRunnable != null) mMainHandler.removeCallbacks(mInactivityRunnable);
     }
 
     private void cancelAnimators() {
@@ -2391,9 +2293,7 @@ public class FloatingOverlayService extends Service {
 
     private void enterRestingState() {
         if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
-        if (isPanelVisible() || mWindowManager == null || mOverlayView == null || mParams == null) {
-            return;
-        }
+        if (isPanelVisible() || mWindowManager == null || mOverlayView == null || mParams == null) return;
         cancelInactivityTimer();
 
         if (!isAnchoredToField()) {
@@ -2430,9 +2330,7 @@ public class FloatingOverlayService extends Service {
         mParams.x = targetX;
         mBubbleX = targetX;
         applyRestingAppearance(isLeft);
-        if (!anchored) {
-            saveBubblePosition();
-        }
+        if (!anchored) saveBubblePosition();
     }
 
     private void leaveRestingState(boolean animateX) {
@@ -2485,9 +2383,7 @@ public class FloatingOverlayService extends Service {
 
     public void onAutoStop(int sessionId) {
         postForSession(sessionId, () -> {
-            if (mSession.isRecording()) {
-                stopRecordingSession();
-            }
+            if (mSession.isRecording()) stopRecordingSession();
         });
     }
 
@@ -2507,9 +2403,7 @@ public class FloatingOverlayService extends Service {
                 boolean wasRecording = mSession.isRecording();
                 mSession.reset();
                 cancelSessionLimit();
-                if (wasRecording) {
-                    AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
-                }
+                if (wasRecording) AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
                 stopPulseAnimation();
                 applyOverlayIconTints();
                 resetIdleChrome(mLastStatus);
@@ -2529,9 +2423,7 @@ public class FloatingOverlayService extends Service {
 
     public void onPartialText(String text, int sessionId) {
         postForSession(sessionId, () -> {
-            if (mSession.isRecording() && text != null && !text.trim().isEmpty()) {
-                showBodyText(text, true);
-            }
+            if (mSession.isRecording() && text != null && !text.trim().isEmpty()) showBodyText(text, true);
         });
     }
 
