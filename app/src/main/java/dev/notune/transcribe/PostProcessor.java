@@ -844,44 +844,19 @@ public class PostProcessor {
 
     private static String describeHttpError(Response response) throws IOException {
         int code = response.code();
-        String message;
-        switch (code) {
-            case 400:
-                message = "bad request (check the model and provider)";
-                break;
-            case 401:
-                message = "unauthorized (check the API key)";
-                break;
-            case 403:
-                message = "forbidden (check the API key or account)";
-                break;
-            case 404:
-                message = "endpoint or model not found";
-                break;
-            case 408:
-                message = "provider timed out";
-                break;
-            case 429:
-                message = "provider rate limit or quota exceeded";
-                break;
-            default:
-                message = "provider rejected the request";
-                break;
-        }
+        String message = HttpErrorText.statusMessage(code);
 
         if (BuildConfig.DEBUG && response.body() != null) {
             try {
                 String body = readBoundedResponseBody(response.body());
                 String providerMessage = extractProviderErrorMessage(body);
-                if (!providerMessage.isEmpty()) {
-                    message += ": " + providerMessage;
-                }
+                message = HttpErrorText.withDetail(message, providerMessage);
             } catch (IOException e) {
                 debugLog("Could not read provider error body: "
                         + e.getClass().getSimpleName());
             }
         }
-        return "API Error " + code + ": " + message;
+        return HttpErrorText.format(code, message);
     }
 
     private static String extractProviderErrorMessage(String body) {
@@ -890,12 +865,7 @@ public class PostProcessor {
             JSONObject root = new JSONObject(body);
             JSONObject error = root.optJSONObject("error");
             String message = error != null ? error.optString("message", "") : "";
-            if (message == null || message.trim().isEmpty()) return "";
-            message = message.replaceAll("\\s+", " ").trim();
-            message = message.replaceAll("(?i)bearer\\s+\\S+", "Bearer [redacted]");
-            message = message.replaceAll("(?i)sk-[A-Za-z0-9_-]+", "[redacted]");
-            if (message.length() > 180) message = message.substring(0, 180) + "…";
-            return message;
+            return CredentialRedaction.redact(message);
         } catch (Exception ignored) {
             return "";
         }
