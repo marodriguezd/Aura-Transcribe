@@ -32,7 +32,6 @@ import android.widget.LinearLayout;
 
 import androidx.core.content.IntentCompat;
 
-import java.util.ArrayDeque;
 
 public class LiveSubtitleService extends Service {
     private static final String TAG = "LiveSubtitleService";
@@ -214,7 +213,7 @@ public class LiveSubtitleService extends Service {
 
         mTranslationQueue.reset();
         mUtteranceGeneration++;
-        mCaptionSegments.clear();
+        mCaptionBuffer.clear();
         mLastPartial = "";
         mLastTranslatedPartial = "";
         mLastPartialSource = "";
@@ -226,7 +225,6 @@ public class LiveSubtitleService extends Service {
             mDisplayStabilizer.resetUtterance();
             mDisplayStabilizer.resetWindow();
         }
-        mTranslatedWindowStart = 0;
         mTranslationUnavailableNotified = false;
         mSubtitleSourceLanguage = SubtitleTranslationTargets.AUTO;
         mSessionResolvedSourceCode = null;
@@ -276,7 +274,6 @@ public class LiveSubtitleService extends Service {
         mSessionResolvedSourceCode = null;
         mSubtitleContextWindow = new SubtitleContextWindow();
         mDisplayStabilizer = new SubtitleDisplayStabilizer();
-        mTranslatedWindowStart = 0;
         mLastTranslatedPartial = "";
         mLastPartialSource = "";
         mLastPartialTranslateTimeMs = 0L;
@@ -287,7 +284,7 @@ public class LiveSubtitleService extends Service {
         mTranslator = mTranslationMode ? new OnDeviceSubtitleTranslator() : null;
         mTranslationQueue.reset();
         mUtteranceGeneration++;
-        mCaptionSegments.clear();
+        mCaptionBuffer.clear();
         mLastPartial = "";
         mTranslationUnavailableNotified = false;
 
@@ -512,7 +509,6 @@ public class LiveSubtitleService extends Service {
     private SubtitleTranslator mTranslator;
     private SubtitleContextWindow mSubtitleContextWindow;
     private SubtitleDisplayStabilizer mDisplayStabilizer;
-    private int mTranslatedWindowStart = 0;
     private String mLastTranslatedPartial = "";
     private String mLastPartialSource = "";
     private long mLastPartialTranslateTimeMs = 0L;
@@ -520,21 +516,11 @@ public class LiveSubtitleService extends Service {
     private boolean mPartialBusy = false;
     private boolean mTranslationFallbackToOriginal = false;
     private static final long PARTIAL_TRANSLATE_DEBOUNCE_MS = 380L;
-    private final ArrayDeque<CaptionSegment> mCaptionSegments = new ArrayDeque<>();
+    private final CaptionSegmentBuffer mCaptionBuffer = new CaptionSegmentBuffer();
     private final SubtitleTranslationQueue mTranslationQueue = new SubtitleTranslationQueue();
     private int mUtteranceGeneration = 0;
     private String mLastPartial = "";
     private boolean mTranslationUnavailableNotified = false;
-    private static final int MAX_CAPTION_SEGMENTS = 24;
-
-    private static final class CaptionSegment {
-        String shown;
-        boolean finalText;
-        CaptionSegment(String shown) {
-            this.shown = shown;
-        }
-    }
-
     public void onStatusUpdate(String status) {
         mMainHandler.post(() -> {
             if (mSubtitleText == null || status == null || status.isEmpty()) return;
@@ -582,7 +568,7 @@ public class LiveSubtitleService extends Service {
             mLastPartialSource = "";
             mLastTranslatedPartial = "";
             mPendingPartialSource = null;
-            addFinalSegment(text, true);
+            mCaptionBuffer.add(text, true);
             if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
             resolveSource(text);
             mSubtitleContextWindow.recordFinal(text, text,
@@ -594,7 +580,7 @@ public class LiveSubtitleService extends Service {
             mLastPartialSource = "";
             mLastTranslatedPartial = "";
             mPendingPartialSource = null;
-            addFinalSegment(text, true);
+            mCaptionBuffer.add(text, true);
             if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
             resolveSource(text);
             mSubtitleContextWindow.recordFinal(text, text,
@@ -619,7 +605,7 @@ public class LiveSubtitleService extends Service {
             mLastTranslatedPartial = "";
             mPendingPartialSource = null;
             mSubtitleContextWindow.recordFinal(text, translated, sourceCode, now);
-            addFinalSegment(translated, true);
+            mCaptionBuffer.add(translated, true);
             if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
             renderTranslatedCaption("");
             return;
@@ -755,13 +741,6 @@ public class LiveSubtitleService extends Service {
         if (sc != null) mSessionResolvedSourceCode = sc;
     }
 
-    private void addFinalSegment(String shown, boolean finalText) {
-        CaptionSegment segment = new CaptionSegment(shown);
-        segment.finalText = finalText;
-        mCaptionSegments.addLast(segment);
-        trimCaptionSegments();
-    }
-
     private void enqueueTranslation(String text) {
         mTranslationQueue.enqueue(text);
         pumpTranslationQueue();
@@ -841,7 +820,7 @@ public class LiveSubtitleService extends Service {
         mLastPartialSource = "";
         mLastTranslatedPartial = "";
         mPendingPartialSource = null;
-        addFinalSegment(translated, true);
+        mCaptionBuffer.add(translated, true);
         if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
         renderTranslatedCaption("");
         pumpTranslationQueue();
@@ -849,11 +828,7 @@ public class LiveSubtitleService extends Service {
 
     private void renderTranslatedCaption(String partial) {
         if (mSubtitleText == null) return;
-        StringBuilder full = new StringBuilder();
-        for (CaptionSegment s : mCaptionSegments) {
-            full.append(s.shown);
-            full.append(' ');
-        }
+        StringBuilder full = new StringBuilder(mCaptionBuffer.text());
         String tail = partial.isEmpty() ? mLastTranslatedPartial : partial;
         boolean hasTail = !tail.isEmpty();
         int tailStart = full.length();
@@ -864,13 +839,12 @@ public class LiveSubtitleService extends Service {
             return;
         }
 
-        if (mTranslatedWindowStart > text.length()) mTranslatedWindowStart = text.length();
-
-        while (mTranslatedWindowStart < text.length() && text.charAt(mTranslatedWindowStart) == ' ') {
-            mTranslatedWindowStart++;
-        }
-        String visible = text.substring(Math.min(mTranslatedWindowStart, text.length()));
-        int tailVisibleStart = tailStart - mTranslatedWindowStart;
+        int start = mCaptionBuffer.windowStart();
+        if (start > text.length()) start = text.length();
+        while (start < text.length() && text.charAt(start) == ' ') start++;
+        mCaptionBuffer.setWindowStart(start);
+        String visible = text.substring(start);
+        int tailVisibleStart = tailStart - start;
         if (tailVisibleStart < 0) tailVisibleStart = -1;
 
         if (mMaxLines > 0) {
@@ -884,10 +858,10 @@ public class LiveSubtitleService extends Service {
                 if (lineCount > mMaxLines) {
                     int cut = layout.getLineStart(lineCount - mMaxLines);
                     if (cut > 0) {
-                        mTranslatedWindowStart += cut;
-                        if (mTranslatedWindowStart > text.length()) mTranslatedWindowStart = text.length();
-                        visible = text.substring(mTranslatedWindowStart);
-                        tailVisibleStart = tailStart - mTranslatedWindowStart;
+                        start = Math.min(text.length(), start + cut);
+                        mCaptionBuffer.setWindowStart(start);
+                        visible = text.substring(start);
+                        tailVisibleStart = tailStart - start;
                         if (tailVisibleStart < 0) tailVisibleStart = -1;
                     }
                 }
@@ -909,18 +883,6 @@ public class LiveSubtitleService extends Service {
                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         mSubtitleText.setText(ssb);
-    }
-
-    private void trimCaptionSegments() {
-        while (mCaptionSegments.size() > MAX_CAPTION_SEGMENTS) {
-            CaptionSegment first = mCaptionSegments.peekFirst();
-            if (first != null && !first.finalText) break;
-            CaptionSegment removed = mCaptionSegments.removeFirst();
-            if (removed != null && removed.shown != null) {
-                int dropped = removed.shown.length() + 1;
-                mTranslatedWindowStart = Math.max(0, mTranslatedWindowStart - dropped);
-            }
-        }
     }
 
     private void updateDisplay(String partial) {
