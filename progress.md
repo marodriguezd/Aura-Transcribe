@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24433** líneas (Java 16933 + Rust 7 500) |
+| Producción (Java main + Rust) | **24421** líneas (Java 16921 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,4 %** (−7875 líneas; Java −6849, Rust −1 026) |
+| Avance de reducción | **24,4 %** (−7887 líneas; Java −6861, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -539,3 +539,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `PostProcessor` | 22 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 877; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `ModelsActivity` | 18 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 598; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `LiveSubtitleService` | 16 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 927; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `MarkerFileHelper` | 12 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 193; typecheck del host 0 errores |

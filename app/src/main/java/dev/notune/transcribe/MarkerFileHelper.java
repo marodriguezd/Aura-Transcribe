@@ -39,9 +39,7 @@ public final class MarkerFileHelper {
                 }
             }
         } else {
-            if (file.exists()) {
-                file.delete();
-            }
+            if (file.exists()) file.delete();
         }
     }
 
@@ -80,9 +78,7 @@ public final class MarkerFileHelper {
     public static void delete(Context context, String fileName) {
         if (context == null || fileName == null) return;
         File file = new File(context.getApplicationContext().getFilesDir(), fileName);
-        if (file.exists()) {
-            file.delete();
-        }
+        if (file.exists()) file.delete();
     }
 
     public static String readStringFromFile(File dir, String fileName, String defaultValue) {
@@ -100,9 +96,7 @@ public final class MarkerFileHelper {
          if (dir == null || fileName == null) return false;
          File file = new File(dir, fileName);
          if (value == null || value.isEmpty()) {
-             if (file.exists()) {
-                 return file.delete();
-             }
+             if (file.exists()) return file.delete();
              return true;
          }
          File temp = new File(dir, uniqueTempName(fileName));
@@ -119,16 +113,12 @@ public final class MarkerFileHelper {
              Log.e(TAG, "Failed to write temporary marker file: " + fileName, e);
              return false;
          } finally {
-             if (temp.exists()) {
-                 temp.delete();
-             }
+             if (temp.exists()) temp.delete();
          }
      }
 
      private static boolean promoteAtomic(File temp, File destination) {
-         if (temp == null || destination == null || !temp.exists()) {
-             return false;
-         }
+         if (temp == null || destination == null || !temp.exists()) return false;
          try {
              Files.move(temp.toPath(), destination.toPath(),
                      StandardCopyOption.ATOMIC_MOVE,
@@ -190,9 +180,7 @@ public final class MarkerFileHelper {
                 Log.e(TAG, "Failed to write temporary marker file: " + fileName, e);
                 return false;
             } finally {
-                if (temp.exists()) {
-                    temp.delete();
-                }
+                if (temp.exists()) temp.delete();
             }
         }
     }
