@@ -138,7 +138,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2631 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 807 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1023 | R |
-| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
+| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 805 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
