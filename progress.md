@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24395** líneas (Java 16895 + Rust 7 500) |
+| Producción (Java main + Rust) | **24389** líneas (Java 16889 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,5 %** (−7913 líneas; Java −6887, Rust −1 026) |
+| Avance de reducción | **24,5 %** (−7919 líneas; Java −6893, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -179,7 +179,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `LocalePrefs.java` | 103 | 60 | −43 | | — |
 | C8 | `MicLevelView.java` | 103 | 60 | −43 | | — |
 | C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 | | — |
-| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 | 64 | R |
+| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 |  58 | R |
 | C8 | `ApiKeyRead.java` | 88 | 60 | −28 | | — |
 | C8 | `InputFieldHeuristic.java` | 85 | 60 | −25 | | — |
 | C8 | `ModelAvailability.java` | 85 | 60 | −25 | | — |
@@ -543,3 +543,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `CredentialMigration` | 10 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 185; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `RecognizeActivity` | 8 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 313; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `SecureCredentialStore` | 8 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 166; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `AccessibilityDisclosureActivity` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 58; typecheck del host 0 errores |

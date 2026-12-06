@@ -30,19 +30,13 @@ public class AccessibilityDisclosureActivity extends AppCompatActivity {
                 });
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> finish());
-        }
+        if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
 
         MaterialButton continueButton = findViewById(R.id.btn_disclosure_continue);
-        if (continueButton != null) {
-            continueButton.setOnClickListener(v -> openAccessibilitySettings());
-        }
+        if (continueButton != null) continueButton.setOnClickListener(v -> openAccessibilitySettings());
 
         MaterialButton declineButton = findViewById(R.id.btn_disclosure_decline);
-        if (declineButton != null) {
-            declineButton.setOnClickListener(v -> finish());
-        }
+        if (declineButton != null) declineButton.setOnClickListener(v -> finish());
     }
 
     private void openAccessibilitySettings() {
