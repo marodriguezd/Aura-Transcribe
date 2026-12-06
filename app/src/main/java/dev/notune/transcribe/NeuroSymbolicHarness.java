@@ -208,7 +208,7 @@ public final class NeuroSymbolicHarness {
         }
 
         boolean injected = resolvedPrompt != null && resolvedPrompt.contains("${output}");
-        String renderedSystem = PostProcessor.renderPromptTemplate(
+        String renderedSystem = PromptTemplate.render(
                 resolvedPrompt, safePrepared, localCtx);
         String cleanSystem = renderedSystem != null ? renderedSystem.trim() : "";
         String userPrompt = injected
