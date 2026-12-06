@@ -592,52 +592,8 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             if (lock == null) {
                 return true;
             }
-
             if (sentinel.exists()) return true;
-
-            SharedPreferences legacy = legacyPrefs(app);
-
-            if (legacy.contains(LEGACY_KEY_POST_PROCESS_ENABLED)) {
-                boolean enabled = legacy.getBoolean(LEGACY_KEY_POST_PROCESS_ENABLED, false);
-                if (enabled) {
-                    try {
-                        new File(filesDir, PP_ENABLED_FILE).createNewFile();
-                    } catch (IOException e) {
-                        Log.e(TAG, "Failed to create pp_enabled marker during migration", e);
-                    }
-                }
-            }
-
-            migrateLegacyString(legacy, filesDir, LEGACY_KEY_PROVIDER, PP_PROVIDER_FILE, "custom");
-            migrateLegacyString(legacy, filesDir, LEGACY_KEY_API_URL, PP_API_URL_FILE, DEFAULT_API_URL);
-            migrateLegacyString(legacy, filesDir, LEGACY_KEY_MODEL_NAME, PP_MODEL_FILE, DEFAULT_MODEL);
-            if (legacy.contains(LEGACY_KEY_SYSTEM_PROMPT)) {
-                String prompt = legacy.getString(LEGACY_KEY_SYSTEM_PROMPT, "");
-                if (prompt != null && !prompt.isEmpty()) writeMarkerIfAbsent(filesDir, PP_PROMPT_FILE, prompt);
-            }
-
-            credentialMigration(app, legacy).migrate();
-
-            try {
-                SharedPreferences.Editor editor = legacy.edit();
-                for (String key : new String[] {
-                        LEGACY_KEY_POST_PROCESS_ENABLED, LEGACY_KEY_PROVIDER, LEGACY_KEY_API_URL,
-                        LEGACY_KEY_MODEL_NAME, LEGACY_KEY_SYSTEM_PROMPT}) {
-                    editor.remove(key);
-                }
-                if (!editor.commit()) {
-                    Log.e(TAG, "Legacy settings could not be cleared from SharedPreferences");
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to clear legacy SharedPreferences", e);
-            }
-
-            try {
-                sentinel.createNewFile();
-                migratedThisCall = true;
-            } catch (IOException e) {
-                Log.e(TAG, "Failed to create migration sentinel", e);
-            }
+            migratedThisCall = migrateLegacySettings(app, filesDir, sentinel);
         } catch (OverlappingFileLockException e) {
             Log.d(TAG, "Migration lock held by sibling thread");
         } catch (IOException e) {
@@ -646,12 +602,58 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             if (lock != null && lock.isValid()) {
                 try { lock.release(); } catch (IOException ignored) {}
             }
-
             if (migratedThisCall) {
                 lockFile.delete();
             }
         }
         return true;
+    }
+
+    private static boolean migrateLegacySettings(Context app, File filesDir, File sentinel) {
+        SharedPreferences legacy = legacyPrefs(app);
+        migrateEnabledMarker(legacy, filesDir);
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_PROVIDER, PP_PROVIDER_FILE, "custom");
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_API_URL, PP_API_URL_FILE, DEFAULT_API_URL);
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_MODEL_NAME, PP_MODEL_FILE, DEFAULT_MODEL);
+        if (legacy.contains(LEGACY_KEY_SYSTEM_PROMPT)) {
+            String prompt = legacy.getString(LEGACY_KEY_SYSTEM_PROMPT, "");
+            if (prompt != null && !prompt.isEmpty()) writeMarkerIfAbsent(filesDir, PP_PROMPT_FILE, prompt);
+        }
+        credentialMigration(app, legacy).migrate();
+        clearLegacyPrefs(legacy);
+        try {
+            sentinel.createNewFile();
+            return true;
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to create migration sentinel", e);
+            return false;
+        }
+    }
+
+    private static void migrateEnabledMarker(SharedPreferences legacy, File filesDir) {
+        if (!legacy.contains(LEGACY_KEY_POST_PROCESS_ENABLED)) return;
+        if (!legacy.getBoolean(LEGACY_KEY_POST_PROCESS_ENABLED, false)) return;
+        try {
+            new File(filesDir, PP_ENABLED_FILE).createNewFile();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to create pp_enabled marker during migration", e);
+        }
+    }
+
+    private static void clearLegacyPrefs(SharedPreferences legacy) {
+        try {
+            SharedPreferences.Editor editor = legacy.edit();
+            for (String key : new String[] {
+                    LEGACY_KEY_POST_PROCESS_ENABLED, LEGACY_KEY_PROVIDER, LEGACY_KEY_API_URL,
+                    LEGACY_KEY_MODEL_NAME, LEGACY_KEY_SYSTEM_PROMPT}) {
+                editor.remove(key);
+            }
+            if (!editor.commit()) {
+                Log.e(TAG, "Legacy settings could not be cleared from SharedPreferences");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to clear legacy SharedPreferences", e);
+        }
     }
 
     private static boolean runLegacyApiKeyMigrationRetry(Context app, File filesDir) {
