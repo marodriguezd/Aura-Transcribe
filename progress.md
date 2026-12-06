@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24535** líneas (Java 17035 + Rust 7 500) |
+| Producción (Java main + Rust) | **24511** líneas (Java 17011 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,1 %** (−7773 líneas; Java −6747, Rust −1 026) |
+| Avance de reducción | **24,1 %** (−7797 líneas; Java −6771, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -150,7 +150,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
 | C6 | `MainActivity.java` | 1187 | 550 | −637 | 998 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 616 | R |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 612 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  588 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 943 | R |
@@ -534,3 +534,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `PostProcessSettingsActivity` | 38 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 1097; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `AudioDeviceManager` | 36 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 541; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `RustInputMethodService` | 30 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 999; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `TranscribeFileActivity` | 24 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 588; typecheck del host 0 errores |
