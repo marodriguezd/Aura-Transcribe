@@ -63,9 +63,7 @@ public class RecognizeActivity extends AppCompatActivity {
 
         ImageView micIcon = findViewById(R.id.mic_icon);
         boolean isBt = AudioDeviceManager.shouldShowHeadsetIcon(this);
-        if (micIcon != null) {
-            micIcon.setImageResource(isBt ? R.drawable.ic_headset : R.drawable.ic_mic);
-        }
+        if (micIcon != null) micIcon.setImageResource(isBt ? R.drawable.ic_headset : R.drawable.ic_mic);
 
         findViewById(R.id.btn_close).setOnClickListener(v -> cancelAndClose());
 
@@ -219,9 +217,7 @@ public class RecognizeActivity extends AppCompatActivity {
         if (sessionId != currentSessionId) return;
         runOnUiThread(() -> {
             if (sessionId != currentSessionId || isFinishing() || isDestroyed()) return;
-            if (micLevel != null) {
-                micLevel.setLevel(level);
-            }
+            if (micLevel != null) micLevel.setLevel(level);
         });
     }
 
@@ -233,9 +229,7 @@ public class RecognizeActivity extends AppCompatActivity {
         if (sessionId != currentSessionId) return;
         runOnUiThread(() -> {
             if (sessionId != currentSessionId || isFinishing() || isDestroyed()) return;
-            if (isRecording && text != null && !text.trim().isEmpty()) {
-                status.setText(text);
-            }
+            if (isRecording && text != null && !text.trim().isEmpty()) status.setText(text);
         });
     }
 
@@ -276,9 +270,7 @@ public class RecognizeActivity extends AppCompatActivity {
                     @Override
                     public void onError(String error) {
                         if (sessionId != currentSessionId) return;
-                        if (BuildConfig.DEBUG) {
-                            Log.w(TAG, "Post-processing failed, delivering raw text: " + error);
-                        }
+                        if (BuildConfig.DEBUG) Log.w(TAG, "Post-processing failed, delivering raw text: " + error);
                         deliverResult(text);
                     }
                 });
