@@ -33,11 +33,11 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | **23,0 %** (−7 420 líneas; Java −6 394, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **303 casos verdes** en 42 archivos |
-| Bucket T (objetivo, rojo) | **2 archivos** (`ProviderEndpointTest` 10, `PromptTemplateTest` 14; ambos verdes, pendientes de promoción) |
+| Bucket K (verde obligatorio) | **327 casos verdes** en 44 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit 4.13.2: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` (bucket T, aún sin promover); 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | `javac` + JUnit 4.13.2: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -468,4 +468,5 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S33: `CredentialRedaction` + `PostProcessor` | test primero (6 casos) en rojo (`cannot find symbol`); clase pura de 18 líneas con el orden exacto de redacción y truncado, mientras el parseo JSON se queda en `PostProcessor`; **6/6** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-06 | en curso | Promoción S32/S33: `HttpErrorTextTest` y `CredentialRedactionTest` | `git mv` a `app/src/test/` en el mismo commit; **9/9** y **6/6** verdes en su ubicación final; bucket K 288 → 303 casos (42 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S34: `ProviderEndpoint` + `PostProcessor` | test primero (10 casos) en rojo (`cannot find symbol`); clase pura de 29 líneas (`resolve`, `chatCompletions`, `models`) y `PostProcessor` delega el endpoint de chat y el de `/models`, perdiendo `buildCompletionUrl` y el bloque duplicado de trim/sufijo; **10/10** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-06 | en curso | Promoción S34/S35: `ProviderEndpointTest` y `PromptTemplateTest` | `git mv` a `app/src/test/` en el mismo commit; **10/10** y **14/14** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 303 → 327 casos (44 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
