@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 888 líneas (−23,0 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 931 líneas (−22,8 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 888** líneas (Java 17 388 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 931** líneas (Java 17 431 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,0 %** (−7 420 líneas; Java −6 394, Rust −1 026) |
+| Avance de reducción | **22,8 %** (−7 377 líneas; Java −6 351, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **327 casos verdes** en 44 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** |
+| Bucket T (objetivo, rojo) | **2 archivos** (S36/S37 en curso) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit 4.13.2: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5) en `tests/pending/`; antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -152,7 +152,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 970 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 955 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46), `SubtitlePartialPolicy` (24), `HttpErrorText` (35), `CredentialRedaction` (18), `ProviderEndpoint` (29) y `PromptTemplate` (58) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46), `SubtitlePartialPolicy` (24), `HttpErrorText` (35), `CredentialRedaction` (18), `ProviderEndpoint` (29), `PromptTemplate` (58), `CommittedTranscript` (30) y `CaptionWindow` (28) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -319,6 +319,7 @@ Viejos restantes:__/47
 | # | Decisión | Razón |
 |---|---|---|
 | D32 | `ProviderEndpoint` y `PromptTemplate` salen de `PostProcessor` con coste **+20 líneas netas** (clases 29 + 58, `PostProcessor` 1057 → 990) | `buildCompletionUrl` y el bloque de `/models` repetían la misma normalización (trim, colapsar `/` finales, añadir sufijo); `resolveEffectivePrompt` y `renderPromptTemplate` eran texto puro sobre `DictationContext`. `ProviderEndpoint` posee `resolve`/`chatCompletions`/`models` y `PromptTemplate` posee `select`/`render` con el mismo orden de ramas, el mismo `Matcher.quoteReplacement` y la misma regla de dejar intacto un placeholder desconocido. `NeuroSymbolicHarness.buildLocalPrompt` pasó a llamar `PromptTemplate.render` directamente porque `PostProcessor.renderPromptTemplate` desapareció. Tests primero (**10/10** y **14/14**, rojo por símbolo inexistente); `PostProcessorTest` y `NeuroSymbolicHarnessTest` siguen sin editarse |
+| D33 | `CommittedTranscript` y `CaptionWindow` salen de `LiveSubtitleService` con coste **+43 líneas netas** (clases 30 + 28, servicio 970 → 955) | El servicio mezclaba el buffer de transcripción final con su recorte a 600 caracteres y el desplazamiento absoluto (`mCommittedText`/`mCommittedBase`/`MAX_COMMITTED_CHARS`), y repetía en los dos caminos de render el mismo cálculo de ventana (clamp, salto de espacios, índice del parcial, avance tras el recorte de líneas). `CommittedTranscript` posee `append`/`clear`/`text`/`length`/`base` con el mismo recorte y el mismo desplazamiento de `base`; `CaptionWindow` posee `clamp`/`skipSpaces`/`visibleStart`/`tailIndex`/`advance` con la misma semántica (el `tailIndex` sigue devolviendo −1 cuando el parcial queda fuera). Tests primero (**6/6** y **5/5**, rojo por símbolo inexistente). El host pasó a typechequear **todas** las clases Android en local (ver §7), así que el servicio ya no se toca a ciegas |
 | D1 | El bucket T vive fuera de Gradle (`tests/pending/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
 | D2 | Rust baja −42 % y Java −53 % | El código `unsafe`/JNI tiene invariantes de memoria; forzar −53 % ahí sería irresponsable |
 | D3 | `plan.md`/`progress.md` en minúsculas conviven con `PLAN.md`/`PROGRESS.md` | El usuario pidió esos nombres; los de mayúsculas son el registro histórico de la 1.0.7 y no se renombran (rompería referencias del equipo) |
@@ -418,24 +419,26 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
    Android; `PostProcessConfigurationGuardTest` necesita el stub de `org.json`.
    Los seams puros se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
-2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
-   congelado en `tests/pending/` antes de tocar producción. Ya existen
+2. Bucket T tiene **2 archivos** (`CommittedTranscriptTest`, `CaptionWindowTest`): su
+   seam nace con test congelado en `tests/pending/` antes de tocar producción. Ya existen
    `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
    `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI),
    `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`,
    `CaptionSegmentBuffer`,    `OverlaySnoozeController`, `OverlayDelivery`,
    `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint` y
-   `PromptTemplate`. Los que `plan.md` §13 aún nombra son `OverlayTheming`,
-   `OverlayGestures` y `OverlayNotifications`. Los tres seams puros que quedaban en
-   `PostProcessor` ya están fuera; lo que resta allí es el pipeline OkHttp/`org.json` y
-   el runner local, que exigen CI. Siguiente candidato recomendado: un seam puro de
-   `LiveSubtitleService` (970, objetivo 604) o de `FloatingOverlayService` (2734,
-   objetivo 1750); los tres `Overlay*` restantes son mayormente Android y se abordan
-   en fase 5 con CI.
+   `PromptTemplate`, `CommittedTranscript` y `CaptionWindow`. Los que `plan.md` §13 aún
+   nombra son `OverlayTheming`, `OverlayGestures` y `OverlayNotifications`. Los tres
+   seams puros que quedaban en `PostProcessor` ya están fuera; lo que resta allí es el
+   pipeline OkHttp/`org.json` y el runner local, que exigen CI. Siguiente candidato
+   recomendado: el render de `FloatingOverlayService` (2734, objetivo 1750) —ya no hay
+   excusa de typecheck: el host compila las 77 fuentes Android en local— y después el
+   resto de `LiveSubtitleService` (955, objetivo 604).
 3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
-4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
-   pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
-   No se tocan a ciegas.
+4. Los refactors grandes ya se pueden typechequear en este host: `/tmp/tc.sh` compila
+   las 77 fuentes Android (android.jar API 37, `R.jar` de librerías del caché de Gradle,
+   `R.java` generada desde `res/`). Sigue sin haber ejecución en device ni tests JVM de
+   Android, así que la verificación de comportamiento runtime sigue siendo de CI. Rust
+   continúa fuera de este host (prohibido `cargo build/check/test`).
 5. Reintroducir los comentarios "por qué" obligatorios antes del cierre.
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `CorrectionLearner` | 420 → 324 líneas (−96); `javac` + JUnit 4.13.2 real: **9/9** de `CorrectionLearnerTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Fase 2/3 S16: compactación de `PromptProfiles` | 119 → 95 líneas (−24); `javac` + JUnit 4.13.2 real: **15/15** de `PromptProfilesTest`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
@@ -469,4 +472,6 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Promoción S32/S33: `HttpErrorTextTest` y `CredentialRedactionTest` | `git mv` a `app/src/test/` en el mismo commit; **9/9** y **6/6** verdes en su ubicación final; bucket K 288 → 303 casos (42 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S34: `ProviderEndpoint` + `PostProcessor` | test primero (10 casos) en rojo (`cannot find symbol`); clase pura de 29 líneas (`resolve`, `chatCompletions`, `models`) y `PostProcessor` delega el endpoint de chat y el de `/models`, perdiendo `buildCompletionUrl` y el bloque duplicado de trim/sufijo; **10/10** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-06 | en curso | Promoción S34/S35: `ProviderEndpointTest` y `PromptTemplateTest` | `git mv` a `app/src/test/` en el mismo commit; **10/10** y **14/14** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 303 → 327 casos (44 archivos), bucket T 0 |
+| 2026-12-06 | en curso | Cobertura S36: `CommittedTranscript` + `LiveSubtitleService` | test primero (6 casos) en rojo (`cannot find symbol`); clase pura de 30 líneas (`append`/`clear`/`text`/`length`/`base`, cap 600 y desplazamiento de `base`) y servicio que pierde `mCommittedText`, `mCommittedBase` y `MAX_COMMITTED_CHARS`, delegando el recorte; **6/6** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores; pendiente gates y CI |
+| 2026-12-06 | en curso | Cobertura S37: `CaptionWindow` + `LiveSubtitleService` | test primero (5 casos) en rojo (`cannot find symbol`); clase pura de 28 líneas (`clamp`, `skipSpaces`, `visibleStart`, `tailIndex`, `advance`) que absorbe el cálculo repetido de ventana en `renderTranslatedCaption` y `updateDisplay`, conservando el −1 del parcial fuera de vista; **5/5** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores; pendiente gates y CI |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
