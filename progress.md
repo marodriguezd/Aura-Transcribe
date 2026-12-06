@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 732 líneas (−23,4 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 736 líneas (−23,4 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 732** líneas (Java 17 232 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 736** líneas (Java 17 236 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,4 %** (−7 576 líneas; Java −6 550, Rust −1 026) |
+| Avance de reducción | **23,4 %** (−7 572 líneas; Java −6 546, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **261 casos verdes** en 36 archivos |
+| Bucket K (verde obligatorio) | **268 casos verdes** en 37 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `debug_telegram` run `47565047017` **verde** (JVM tests, lint, native, APK) sobre `e6e9394`; `javac` + JUnit 4.13.2: **8/8** `DeviceMemoryPolicy` y **10/10** `SourceLanguageResolver` (2026-12-05) |
+| Última verificación | `javac` + JUnit 4.13.2: **7/7** `CaptionSegmentBufferTest` en su ubicación final; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S28 (2026-12-06). Último CI verde: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -152,7 +152,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1007 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 969 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44) y `UiNotify` (25) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48) y `CaptionSegmentBuffer` (42) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -343,6 +343,7 @@ Viejos restantes:__/47
 | D23 | `AppProfileRules` baja 146 → 106 (−40) y se marca `SUELO`; el déficit de 11 líneas frente al objetivo 95 se redistribuye | Quedan guardas de validación, IO atómica y el contrato de la flota K (6 casos). Comprimir más obligaría a borrar `isValidProfileId` (API pública aunque sin usos externos) o a eliminar la separación entre métodos, y la §6 fase 6 manda revertir lo ilegible |
 | D24 | Se amplía la flota con tests nuevos en `tests/pending/` y promoción por `git mv` (directriz del usuario); primer caso: `RecognitionSessionPolicy`, extraída de `VoiceRecognitionService` | La flota heredada sigue congelada: no se edita ningún test existente. `VoiceRecognitionService` es Android + JNI y no se puede instanciar en JVM, así que se extrae su política pura (sesión, partials, texto preferido) y se prueba (`RecognitionSessionPolicyTest`, 5 casos) antes de promoverla. Cuesta +13 líneas de producción netas (política 15, servicio −2), asumido a cambio de cobertura |
 | D25 | `SubtitleTranslationQueue` se extrae de `LiveSubtitleService`, aunque cuesta **+30 líneas netas** (seam 48, servicio 1025 → 1007) | Es lógica central no cubierta (cap 8, single-flight, generación de invalidación, FIFO) y el usuario pidió aumentar la cobertura de lo que se debe tocar. Se escribió el test primero (`SubtitleTranslationQueueTest`, 5 casos, rojo por `cannot find symbol`) y se conserva la equivalencia exacta: `reset` = generación++, vaciar, `busy=false`; `finish` = `busy=false`, eliminar, devolver `isCurrent`. El coste se asume y se resta del avance |
+| D26 | `CaptionSegmentBuffer` se extrae de `LiveSubtitleService` y el coste es **+4 líneas netas** (seam 42, servicio 1007 → 969) | Es el buffer acotado de segmentos con la ventana de visualización: cap 24, recorte que desplaza `windowStart` y `clear`. Vivía mezclado con el render (un `ArrayDeque` + `mTranslatedWindowStart` + un `trim` privado) sin cobertura JVM. Se escribió el test primero (**7/7**, rojo por `cannot find symbol`) y el servicio delega sin cambiar la composición exacta del texto (cada segmento seguido de un espacio) ni el orden de limpieza |
 
 ---
 
@@ -410,17 +411,17 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
    Android; `PostProcessConfigurationGuardTest` necesita el stub de `org.json`.
-   Los seams puros (`TextFieldSelection`, `OverlayWindowGeometry`, `OverlaySnoozeController`,
-   `MarkerStore`…) se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
+   Los seams puros se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
 2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
    congelado en `tests/pending/` antes de tocar producción. Ya existen
    `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
-   `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI) y
-   `MarkerStore` (tabla + test); los que `plan.md` §13 aún nombra son
+   `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI),
+   `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`
+   y `CaptionSegmentBuffer`. Los que `plan.md` §13 aún nombra son
    `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
-   y `OverlayNotifications`. El siguiente candidato verificado es
+   y `OverlayNotifications`. Siguiente candidato recomendado:
    `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
-3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (1067), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
+3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
    No se tocan a ciegas.
@@ -444,3 +445,5 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Promoción S26: `SubtitleTextMetricsTest` | `git mv` a `app/src/test/`; **8/8** verde en su ubicación final; bucket K 248 → 256 casos (35 archivos), bucket T 0 |
 | 2026-12-05 | en curso | Cobertura S27: `SubtitleTranslationQueue` + `LiveSubtitleService` | test primero y en rojo (`cannot find symbol`); seam puro de 48 líneas (cola, cap 8, single-flight, generación) y servicio 1025 → 1007 (−18) que delega en él, eliminando `TranslationJob`, `mTranslationBusy`, `mTranslationGeneration` y `MAX_TRANSLATION_QUEUE`; **5/5** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Promoción S27: `SubtitleTranslationQueueTest` | `git mv` a `app/src/test/`; **5/5** verde en su ubicación final; bucket K 256 → 261 casos (36 archivos), bucket T 0 |
+| 2026-12-06 | en curso | Cobertura S28: `CaptionSegmentBuffer` + `LiveSubtitleService` | test primero (`CaptionSegmentBufferTest`, 7 casos) en rojo (`cannot find symbol`); seam puro de 42 líneas (cap 24, desplazamiento de `windowStart` al recortar, `clear`) y servicio 1007 → 969 (−38) que delega en él, eliminando `CaptionSegment`, `mCaptionSegments`, `mTranslatedWindowStart`, `MAX_CAPTION_SEGMENTS` y `trimCaptionSegments`; **7/7** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-06 | en curso | Promoción S28: `CaptionSegmentBufferTest` | `git mv` a `app/src/test/` en el mismo commit (una sola intervención sobre el archivo); **7/7** verde en su ubicación final; bucket K 261 → 268 casos (37 archivos), bucket T 0 |
