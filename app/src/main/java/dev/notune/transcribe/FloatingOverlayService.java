@@ -106,11 +106,21 @@ public class FloatingOverlayService extends Service {
     private ProgressBar mBubbleProgress;
     private int mBubbleX = 20;
     private int mBubbleY = 200;
-    private View mDismissTargetView;
-    private View mDismissCircle;
-    private WindowManager.LayoutParams mDismissParams;
-    private boolean mIsDismissTargetAttached = false;
-    private boolean mIsHoveringDismiss = false;
+    private OverlayDismissTarget mDismiss;
+    private final OverlayDismissTarget.Host mDismissHost = new OverlayDismissTarget.Host() {
+        @Override public WindowManager windowManager() { return mWindowManager; }
+        @Override public int bubbleX() { return mParams.x; }
+        @Override public int bubbleY() { return mParams.y; }
+        @Override public int screenWidth() { return getRealScreenWidth(); }
+        @Override public int screenHeight() { return getRealScreenHeight(); }
+        @Override public int navBarInset() { return systemBarInsets()[1]; }
+        @Override public boolean isTouchExplorationEnabled() {
+            return FloatingOverlayService.this.isTouchExplorationEnabled();
+        }
+        @Override public void tickBubble(int feedbackConstant) {
+            FloatingOverlayService.this.tickBubble(feedbackConstant);
+        }
+    };
     private static final long INACTIVITY_REST_DELAY_MS = 2500L;
     private static final long ANCHOR_MOVE_MS = 200L;
     private static final long CARET_ANCHOR_DELAY_MS = 120L;
@@ -173,6 +183,7 @@ public class FloatingOverlayService extends Service {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        mDismiss = new OverlayDismissTarget(this, mDismissHost);
         initSnooze();
         if (!hasStartPermissions() || !startNativeForeground()) return;
         attachOverlayView();
@@ -684,7 +695,7 @@ public class FloatingOverlayService extends Service {
                 initialX = OverlayGestures.dragOriginX(mIsRestingLeft,
                         getRealScreenWidth(), fullWidth);
             }
-            showDismissTarget();
+            mDismiss.show();
             tickBubble();
         }
 
@@ -694,7 +705,7 @@ public class FloatingOverlayService extends Service {
             mBubbleX = mParams.x;
             mBubbleY = mParams.y;
             updateWindowLayout();
-            updateDismissTargetHover(event.getRawX(), event.getRawY());
+            mDismiss.updateHover(event.getRawX(), event.getRawY());
         }
 
         private boolean onUp(View v) {
@@ -703,8 +714,8 @@ public class FloatingOverlayService extends Service {
             boolean wasHoldRecording = mSession.holdsRecording();
             if (wasHoldRecording) finishHoldRecording();
             boolean sessionRanDuringGesture = mSession.sessionId() != mSessionIdOnDown;
-            boolean dismissRequested = mIsHoveringDismiss;
-            hideDismissTarget();
+            boolean dismissRequested = mDismiss.isHovering();
+            mDismiss.hide();
             OverlayGestures.Release release = OverlayGestures.onRelease(
                     dismissRequested, wasHoldRecording, isClick,
                     mWasRestingOnDown, sessionRanDuringGesture);
@@ -718,7 +729,7 @@ public class FloatingOverlayService extends Service {
         private boolean onCancelGesture() {
             cancelHoldToTalk();
             if (mSession.holdsRecording()) finishHoldRecording();
-            hideDismissTarget();
+            mDismiss.hide();
             snapToNearestEdge(null);
             return true;
         }
@@ -804,113 +815,6 @@ public class FloatingOverlayService extends Service {
             });
             syncPostProcessToggle();
         }
-    }
-
-    private void setupDismissTargetView() {
-        Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
-        Context themed = new android.view.ContextThemeWrapper(night, R.style.AppTheme);
-
-        mDismissTargetView = LayoutInflater.from(themed).inflate(R.layout.overlay_dismiss_target, null);
-        mDismissCircle = mDismissTargetView.findViewById(R.id.dismiss_target_circle);
-
-        float density = getResources().getDisplayMetrics().density;
-        int layoutFlag = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-
-        mDismissParams = new WindowManager.LayoutParams(
-                (int) (72 * density),
-                (int) (72 * density),
-                layoutFlag,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-        );
-        mDismissParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        mDismissParams.y = systemBarInsets()[1] + (int) (36 * density);
-    }
-
-    private void showDismissTarget() {
-        if (mWindowManager == null || mIsDestroyed) return;
-        if (mDismissTargetView == null) setupDismissTargetView();
-        if (mDismissTargetView != null && !mIsDismissTargetAttached) {
-            try {
-                mDismissTargetView.setAlpha(0f);
-                mDismissTargetView.setScaleX(0.6f);
-                mDismissTargetView.setScaleY(0.6f);
-                mWindowManager.addView(mDismissTargetView, mDismissParams);
-                mIsDismissTargetAttached = true;
-                mDismissTargetView.animate()
-                        .alpha(1f)
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(180)
-                        .start();
-            } catch (Throwable t) {
-                Log.w(TAG, "Failed to show dismiss target overlay", t);
-            }
-        }
-        setDismissHoverState(false);
-    }
-
-    private void updateDismissTargetHover(float rawX, float rawY) {
-        if (!mIsDismissTargetAttached || mDismissTargetView == null || mDismissParams == null) return;
-        float density = getResources().getDisplayMetrics().density;
-
-        int screenWidth = getRealScreenWidth();
-        int screenHeight = getRealScreenHeight();
-        float targetCenterX = screenWidth / 2f;
-        float targetCenterY = screenHeight - mDismissParams.y - (36 * density);
-
-        float bubbleCenterX = mParams.x + (32 * density);
-        float bubbleCenterY = mParams.y + (32 * density);
-
-        double bubbleDist = Math.hypot(bubbleCenterX - targetCenterX, bubbleCenterY - targetCenterY);
-        double touchDist = Math.hypot(rawX - targetCenterX, rawY - targetCenterY);
-        float threshold = 100 * density;
-        boolean hovering = bubbleDist < threshold || touchDist < threshold;
-
-        if (hovering != mIsHoveringDismiss) {
-            setDismissHoverState(hovering);
-            if (hovering) tickBubble(HapticFeedbackConstants.LONG_PRESS);
-        }
-    }
-
-    private void setDismissHoverState(boolean hovering) {
-        mIsHoveringDismiss = hovering;
-        if (mDismissCircle != null) {
-            mDismissCircle.setBackgroundResource(
-                    hovering ? R.drawable.bg_dismiss_circle_hover : R.drawable.bg_dismiss_circle);
-            if (isTouchExplorationEnabled()) {
-                mDismissCircle.setScaleX(1f);
-                mDismissCircle.setScaleY(1f);
-            } else if (hovering) {
-                mDismissCircle.animate().scaleX(1.25f).scaleY(1.25f).setDuration(120).start();
-            } else {
-                mDismissCircle.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start();
-            }
-        }
-    }
-
-    private void hideDismissTarget() {
-        if (mWindowManager != null && mDismissTargetView != null && mIsDismissTargetAttached) {
-            mDismissTargetView.animate()
-                    .alpha(0f)
-                    .scaleX(0.6f)
-                    .scaleY(0.6f)
-                    .setDuration(150)
-                    .withEndAction(() -> {
-                        if (mIsDismissTargetAttached && mWindowManager != null && mDismissTargetView != null) {
-                            try {
-                                mWindowManager.removeView(mDismissTargetView);
-                            } catch (Throwable t) {
-                                Log.w(TAG, "Failed to remove dismiss target view", t);
-                            }
-                            mIsDismissTargetAttached = false;
-                        }
-                    })
-                    .start();
-        }
-        mIsHoveringDismiss = false;
     }
 
     private void onRestingPillTap() {
@@ -1155,7 +1059,7 @@ public class FloatingOverlayService extends Service {
             }
         }
         try {
-            View anchor = mOverlayView != null ? mOverlayView : mDismissTargetView;
+            View anchor = mOverlayView != null ? mOverlayView : mDismiss.view();
             if (anchor != null) {
                 WindowInsets insets = anchor.getRootWindowInsets();
                 if (insets != null) {
@@ -1933,14 +1837,7 @@ public class FloatingOverlayService extends Service {
         }
         try { cleanupNative(); } catch (Throwable ignored) { }
         PostProcessor.cancelAllFor(this);
-        if (mIsDismissTargetAttached && mWindowManager != null && mDismissTargetView != null) {
-            try {
-                if (mDismissTargetView.isAttachedToWindow()) mWindowManager.removeView(mDismissTargetView);
-            } catch (Throwable t) {
-                Log.w(TAG, "Failed to remove dismiss target view on destroy", t);
-            }
-            mIsDismissTargetAttached = false;
-        }
+        if (mDismiss != null) mDismiss.destroy();
         if (mOverlayView != null && mWindowManager != null) {
             try {
                 if (mOverlayView.isAttachedToWindow()) mWindowManager.removeView(mOverlayView);

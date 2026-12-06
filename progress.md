@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 275** líneas (Java 16 775 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 329** líneas (Java 16 829 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,9 %** (−8 033 líneas; Java −7 007, Rust −1 026) |
+| Avance de reducción | **24,7 %** (−7 979 líneas; Java −6 953, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2488 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2385 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 772 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 |  999 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 761 | R |
@@ -424,7 +424,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 más (todos los métodos > 60 partidos); después, compactación de `FloatingOverlayService` (2488, objetivo 1750), `RustInputMethodService` (1029, objetivo 600), `LiveSubtitleService` (943, objetivo 604) y `MainActivity` (998, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 más (todos los métodos > 60 partidos); después, compactación de `FloatingOverlayService` (2385, objetivo 1750), `RustInputMethodService` (1029, objetivo 600), `LiveSubtitleService` (943, objetivo 604) y `MainActivity` (998, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -548,3 +548,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `CredentialOperations` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 57; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `OverlayWindowGeometry` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 30; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: barrido mecánico residual | segunda/tercera pasada de colapsado en 31 archivos (96 líneas netas): bloques anidados que solo fueron colapsables tras la primera pasada; mismo orden y condiciones; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S7: `OverlayDismissTarget` sale de `FloatingOverlayService` | El objetivo de descarte poseía cinco campos y cinco métodos (view, círculo, params, adjunto, hover) mezclados con el resto del servicio. La clase nueva (157) posee el ciclo completo con un `Host` que le da acceso al `WindowManager`, la posición de la burbuja, la pantalla, el inset de navegación, la exploración táctil y la háptica: `show` (inflado perezoso con tema nocturno, adjuntar y animar), `updateHover` (misma geometría: centros a 32 dp, umbral 100 dp), `hide` (fundido y retirada) y `destroy` (retirada en onDestroy con su propio mensaje). Servicio 2488 → 2385 (−103); typecheck del host 0 errores (90 fuentes) |
