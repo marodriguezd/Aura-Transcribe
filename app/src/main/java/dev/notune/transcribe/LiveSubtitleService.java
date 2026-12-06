@@ -212,11 +212,9 @@ public class LiveSubtitleService extends Service {
             mMediaProjection = null;
         }
 
-        mTranslationGeneration++;
+        mTranslationQueue.reset();
         mUtteranceGeneration++;
-        mTranslationQueue.clear();
         mCaptionSegments.clear();
-        mTranslationBusy = false;
         mLastPartial = "";
         mLastTranslatedPartial = "";
         mLastPartialSource = "";
@@ -287,11 +285,9 @@ public class LiveSubtitleService extends Service {
         mTranslationFallbackToOriginal = false;
         mTranslationMode = !SubtitleTranslationTargets.AUTO.equals(mTranslationTarget);
         mTranslator = mTranslationMode ? new OnDeviceSubtitleTranslator() : null;
-        mTranslationGeneration++;
+        mTranslationQueue.reset();
         mUtteranceGeneration++;
-        mTranslationQueue.clear();
         mCaptionSegments.clear();
-        mTranslationBusy = false;
         mLastPartial = "";
         mTranslationUnavailableNotified = false;
 
@@ -525,29 +521,17 @@ public class LiveSubtitleService extends Service {
     private boolean mTranslationFallbackToOriginal = false;
     private static final long PARTIAL_TRANSLATE_DEBOUNCE_MS = 380L;
     private final ArrayDeque<CaptionSegment> mCaptionSegments = new ArrayDeque<>();
-    private final ArrayDeque<TranslationJob> mTranslationQueue = new ArrayDeque<>();
-    private boolean mTranslationBusy = false;
-    private int mTranslationGeneration = 0;
+    private final SubtitleTranslationQueue mTranslationQueue = new SubtitleTranslationQueue();
     private int mUtteranceGeneration = 0;
     private String mLastPartial = "";
     private boolean mTranslationUnavailableNotified = false;
     private static final int MAX_CAPTION_SEGMENTS = 24;
-    private static final int MAX_TRANSLATION_QUEUE = 8;
 
     private static final class CaptionSegment {
         String shown;
         boolean finalText;
         CaptionSegment(String shown) {
             this.shown = shown;
-        }
-    }
-
-    private static final class TranslationJob {
-        final String text;
-        final int generation;
-        TranslationJob(String text, int generation) {
-            this.text = text;
-            this.generation = generation;
         }
     }
 
@@ -606,7 +590,7 @@ public class LiveSubtitleService extends Service {
             renderTranslatedCaption("");
             return;
         }
-        if (SubtitleTextMetrics.isPunctuationOnly(text) || mTranslationQueue.size() >= MAX_TRANSLATION_QUEUE) {
+        if (SubtitleTextMetrics.isPunctuationOnly(text) || !mTranslationQueue.canEnqueue()) {
             mLastPartialSource = "";
             mLastTranslatedPartial = "";
             mPendingPartialSource = null;
@@ -627,7 +611,7 @@ public class LiveSubtitleService extends Service {
         String cached = mSubtitleContextWindow.getCached(sourceCode, targetCode,
                 contextPrefix, text);
 
-        if (mTranslationQueue.isEmpty() && !mTranslationBusy
+        if (mTranslationQueue.isEmpty() && !mTranslationQueue.isBusy()
                 && (cached != null || (mLastPartialSource.equals(text)
                         && !mLastTranslatedPartial.isEmpty()))) {
             String translated = (cached != null) ? cached : mLastTranslatedPartial;
@@ -678,9 +662,9 @@ public class LiveSubtitleService extends Service {
         if (now - mLastPartialTranslateTimeMs < PARTIAL_TRANSLATE_DEBOUNCE_MS) {
             mPendingPartialSource = text;
             final String pending = text;
-            final int gen = mTranslationGeneration;
+            final int gen = mTranslationQueue.generation();
             mMainHandler.postDelayed(() -> {
-                if (gen != mTranslationGeneration || mSubtitleText == null) return;
+                if (gen != mTranslationQueue.generation() || mSubtitleText == null) return;
                 if (mPendingPartialSource == pending) {
                     mPendingPartialSource = null;
                     onPartialTranslated(pending);
@@ -699,7 +683,7 @@ public class LiveSubtitleService extends Service {
         mLastPartialSource = text;
         mLastPartialTranslateTimeMs = now;
         mPendingPartialSource = null;
-        final int gen = mTranslationGeneration;
+        final int gen = mTranslationQueue.generation();
         final int uttGen = mUtteranceGeneration;
 
         final String payload = (mSubtitleContextWindow != null)
@@ -709,7 +693,7 @@ public class LiveSubtitleService extends Service {
             @Override
             public void onSuccess(String translated) {
                 mMainHandler.post(() -> {
-                    if (gen != mTranslationGeneration) return;
+                    if (gen != mTranslationQueue.generation()) return;
                     mPartialBusy = false;
                     if (uttGen != mUtteranceGeneration) {
                         String pending = mPendingPartialSource;
@@ -739,7 +723,7 @@ public class LiveSubtitleService extends Service {
             @Override
             public void onFailure(Throwable error) {
                 mMainHandler.post(() -> {
-                    if (gen != mTranslationGeneration) return;
+                    if (gen != mTranslationQueue.generation()) return;
                     mPartialBusy = false;
                     if (uttGen == mUtteranceGeneration) {
                         mLastTranslatedPartial = text;
@@ -755,7 +739,7 @@ public class LiveSubtitleService extends Service {
             @Override
             public void onUnavailable() {
                 mMainHandler.post(() -> {
-                    if (gen != mTranslationGeneration) return;
+                    if (gen != mTranslationQueue.generation()) return;
                     if (mTranslationUnavailableNotified) return;
                     mTranslationUnavailableNotified = true;
                     mTranslationFallbackToOriginal = true;
@@ -779,14 +763,14 @@ public class LiveSubtitleService extends Service {
     }
 
     private void enqueueTranslation(String text) {
-        mTranslationQueue.addLast(new TranslationJob(text, mTranslationGeneration));
+        mTranslationQueue.enqueue(text);
         pumpTranslationQueue();
     }
 
     private void pumpTranslationQueue() {
-        if (mTranslationBusy || mTranslationQueue.isEmpty() || mTranslator == null) return;
-        mTranslationBusy = true;
-        final TranslationJob job = mTranslationQueue.peek();
+        if (mTranslator == null) return;
+        final SubtitleTranslationQueue.Job job = mTranslationQueue.begin();
+        if (job == null) return;
         final String sourceCode = SourceLanguageResolver.resolve(
                 job.text, mSubtitleSourceLanguage, mModelLanguage, mSessionResolvedSourceCode);
         if (sourceCode != null) {
@@ -811,7 +795,7 @@ public class LiveSubtitleService extends Service {
             @Override
             public void onSuccess(String translated) {
                 mMainHandler.post(() -> {
-                    if (job.generation != mTranslationGeneration) {
+                    if (!mTranslationQueue.isCurrent(job)) {
                         applyTranslation(job, "");
                         return;
                     }
@@ -834,7 +818,7 @@ public class LiveSubtitleService extends Service {
             @Override
             public void onUnavailable() {
                 mMainHandler.post(() -> {
-                    if (job.generation != mTranslationGeneration) return;
+                    if (!mTranslationQueue.isCurrent(job)) return;
                     mTranslationFallbackToOriginal = true;
                     if (mTranslationUnavailableNotified) return;
                     mTranslationUnavailableNotified = true;
@@ -844,10 +828,8 @@ public class LiveSubtitleService extends Service {
         });
     }
 
-    private void applyTranslation(TranslationJob job, String translated) {
-        mTranslationBusy = false;
-        mTranslationQueue.remove(job);
-        if (job.generation != mTranslationGeneration) {
+    private void applyTranslation(SubtitleTranslationQueue.Job job, String translated) {
+        if (!mTranslationQueue.finish(job)) {
             pumpTranslationQueue();
             return;
         }

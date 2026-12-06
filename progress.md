@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 702 líneas (−23,5 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 732 líneas (−23,4 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -29,12 +29,12 @@
 |---|---|
 | Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 702** líneas (Java 17 202 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 732** líneas (Java 17 232 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,5 %** (−7 606 líneas; Java −6 580, Rust −1 026) |
+| Avance de reducción | **23,4 %** (−7 576 líneas; Java −6 550, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **256 casos verdes** en 35 archivos |
-| Bucket T (objetivo, rojo) | **0 archivos** |
+| Bucket T (objetivo, rojo) | **1 archivo / 5 casos** (`SubtitleTranslationQueueTest`, verde en local) |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
 | Última verificación | `debug_telegram` run `47565047017` **verde** (JVM tests, lint, native, APK) sobre `e6e9394`; `javac` + JUnit 4.13.2: **8/8** `DeviceMemoryPolicy` y **10/10** `SourceLanguageResolver` (2026-12-05) |
@@ -152,7 +152,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1025 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 1007 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -342,6 +342,7 @@ Viejos restantes:__/47
 | D22 | `CorrectionLearner` baja 420 → 324 (−96) y se marca `SUELO`; el déficit de 81 líneas frente al objetivo 243 se redistribuye | El resto es algoritmo puro y contrato de la flota K (9 casos): `extractSingleWordCorrection`, validación, folding/Levenshtein y `ObservationWindow` con sus tiempos. Comprimirlo más exigiría fusionar ramas o borrar el `toString` probado, y la §6 fase 6 manda revertir lo ilegible |
 | D23 | `AppProfileRules` baja 146 → 106 (−40) y se marca `SUELO`; el déficit de 11 líneas frente al objetivo 95 se redistribuye | Quedan guardas de validación, IO atómica y el contrato de la flota K (6 casos). Comprimir más obligaría a borrar `isValidProfileId` (API pública aunque sin usos externos) o a eliminar la separación entre métodos, y la §6 fase 6 manda revertir lo ilegible |
 | D24 | Se amplía la flota con tests nuevos en `tests/pending/` y promoción por `git mv` (directriz del usuario); primer caso: `RecognitionSessionPolicy`, extraída de `VoiceRecognitionService` | La flota heredada sigue congelada: no se edita ningún test existente. `VoiceRecognitionService` es Android + JNI y no se puede instanciar en JVM, así que se extrae su política pura (sesión, partials, texto preferido) y se prueba (`RecognitionSessionPolicyTest`, 5 casos) antes de promoverla. Cuesta +13 líneas de producción netas (política 15, servicio −2), asumido a cambio de cobertura |
+| D25 | `SubtitleTranslationQueue` se extrae de `LiveSubtitleService`, aunque cuesta **+30 líneas netas** (seam 48, servicio 1025 → 1007) | Es lógica central no cubierta (cap 8, single-flight, generación de invalidación, FIFO) y el usuario pidió aumentar la cobertura de lo que se debe tocar. Se escribió el test primero (`SubtitleTranslationQueueTest`, 5 casos, rojo por `cannot find symbol`) y se conserva la equivalencia exacta: `reset` = generación++, vaciar, `busy=false`; `finish` = `busy=false`, eliminar, devolver `isCurrent`. El coste se asume y se resta del avance |
 
 ---
 
@@ -441,3 +442,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Promoción S25: `RecognitionSessionPolicyTest` | `git mv` de `tests/pending/` a `app/src/test/`; **5/5** verde en local en su ubicación final; bucket K 243 → 248 casos (34 archivos), bucket T 0 |
 | 2026-12-05 | en curso | Cobertura S26: `SubtitleTextMetrics` + `LiveSubtitleService` | test escrito primero (`SubtitleTextMetricsTest`, 8 casos) y en rojo por `cannot find symbol`; seam puro de 34 líneas (`hasMeaningfulGrowth`, `countCjk`, `endsWithPunctuation`, `isPunctuationOnly`) y servicio 1067 → 1025; **8/8** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-05 | en curso | Promoción S26: `SubtitleTextMetricsTest` | `git mv` a `app/src/test/`; **8/8** verde en su ubicación final; bucket K 248 → 256 casos (35 archivos), bucket T 0 |
+| 2026-12-05 | en curso | Cobertura S27: `SubtitleTranslationQueue` + `LiveSubtitleService` | test primero y en rojo (`cannot find symbol`); seam puro de 48 líneas (cola, cap 8, single-flight, generación) y servicio 1025 → 1007 (−18) que delega en él, eliminando `TranslationJob`, `mTranslationBusy`, `mTranslationGeneration` y `MAX_TRANSLATION_QUEUE`; **5/5** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
