@@ -86,9 +86,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String[]> pickLocalModelLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null) {
-                    importLocalModelUri(uri);
-                }
+                if (uri != null) importLocalModelUri(uri);
             });
 
     private final ExecutorService localModelExecutor =
@@ -170,9 +168,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private void bindViews() {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> finish());
-        }
+        if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
         switchEnabled = findViewById(R.id.switch_pp_enabled);
         switchVoiceEdit = findViewById(R.id.switch_pp_voice_edit);
         dropdownProvider = findViewById(R.id.dropdown_provider);
@@ -199,9 +195,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private void setupProviderDropdown() {
         String[] labels = new String[SettingsManager.PROVIDERS.length];
-        for (int i = 0; i < SettingsManager.PROVIDERS.length; i++) {
-            labels[i] = SettingsManager.PROVIDERS[i].label;
-        }
+        for (int i = 0; i < SettingsManager.PROVIDERS.length; i++) labels[i] = SettingsManager.PROVIDERS[i].label;
         dropdownProvider.setAdapter(new ArrayAdapter<>(
                 this, android.R.layout.simple_list_item_1, labels));
         dropdownProvider.setOnItemClickListener((parent, view, position, id) -> {
@@ -228,16 +222,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             if (suppressEnableChecks) return;
             if (SettingsManager.PROVIDER_LOCAL_LLM.equals(selectedProviderId)) {
                 layoutApiKey.setError(null);
-                if (isChecked && !hasValidLocalModel) {
-                    UiNotify.shortToast(this, R.string.pp_local_model_required);
-                }
+                if (isChecked && !hasValidLocalModel) UiNotify.shortToast(this, R.string.pp_local_model_required);
                 return;
             }
             if (isChecked) {
                 String currentKey = editApiKey.getText().toString().trim();
-                if (currentKey.isEmpty()) {
-                    layoutApiKey.setError(getString(R.string.pp_api_key_required));
-                }
+                if (currentKey.isEmpty()) layoutApiKey.setError(getString(R.string.pp_api_key_required));
             } else if (!apiKeyUnreadable || !editApiKey.getText().toString().trim().isEmpty()) {
                 layoutApiKey.setError(null);
             }
@@ -292,9 +282,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private Map<String, String> readPromptBodies(List<String> profileIds) {
         Map<String, String> bodies = new HashMap<>();
-        for (String id : profileIds) {
-            bodies.put(id, settings.getPromptBody(id));
-        }
+        for (String id : profileIds) bodies.put(id, settings.getPromptBody(id));
         return bodies;
     }
 
@@ -347,21 +335,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                                     Map<String, String> bodies,
                                     String selectId) {
         storedPromptBodies.clear();
-        if (bodies != null) {
-            storedPromptBodies.putAll(bodies);
-        }
+        if (bodies != null) storedPromptBodies.putAll(bodies);
         promptProfileIds.clear();
-        if (profileIds != null) {
-            promptProfileIds.addAll(profileIds);
-        }
-        if (promptProfileIds.isEmpty()) {
-            promptProfileIds.add(SettingsManager.PROMPT_DEFAULT_ID);
-        }
+        if (profileIds != null) promptProfileIds.addAll(profileIds);
+        if (promptProfileIds.isEmpty()) promptProfileIds.add(SettingsManager.PROMPT_DEFAULT_ID);
 
         String[] labels = new String[promptProfileIds.size()];
-        for (int i = 0; i < labels.length; i++) {
-            labels[i] = promptLabel(promptProfileIds.get(i));
-        }
+        for (int i = 0; i < labels.length; i++) labels[i] = promptLabel(promptProfileIds.get(i));
         dropdownPromptProfile.setAdapter(new ArrayAdapter<>(
                 this, android.R.layout.simple_list_item_1, labels));
 
@@ -563,9 +543,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     }
                     builder.setItems(items, (dialog, which) -> {
                         if (isFinishing() || isDestroyed()) return;
-                        if (which >= 0 && which < packages.length) {
-                            confirmDeleteAppRule(packages[which]);
-                        }
+                        if (which >= 0 && which < packages.length) confirmDeleteAppRule(packages[which]);
                     });
                 }
                 builder.show();
@@ -594,9 +572,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private void showAddAppRuleDialog() {
         final List<String> availableIds = new ArrayList<>(promptProfileIds);
-        if (availableIds.isEmpty()) {
-            availableIds.add(SettingsManager.PROMPT_DEFAULT_ID);
-        }
+        if (availableIds.isEmpty()) availableIds.add(SettingsManager.PROMPT_DEFAULT_ID);
 
         int padding = (int) (24 * getResources().getDisplayMetrics().density);
         int gap = (int) (12 * getResources().getDisplayMetrics().density);
@@ -635,9 +611,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
 
     private Spinner newProfileSpinner(List<String> availableIds, int minTarget) {
         String[] labels = new String[availableIds.size()];
-        for (int i = 0; i < availableIds.size(); i++) {
-            labels[i] = promptLabel(availableIds.get(i));
-        }
+        for (int i = 0; i < availableIds.size(); i++) labels[i] = promptLabel(availableIds.get(i));
         Spinner profileSpinner = new Spinner(this);
         profileSpinner.setMinimumHeight(minTarget);
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
@@ -737,12 +711,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     }
 
     private String formatModelFitNote(DeviceMemoryPolicy.ModelFit fit) {
-        if (fit == DeviceMemoryPolicy.ModelFit.TIGHT_WARNING) {
-            return getString(R.string.pp_local_model_fit_tight);
-        }
-        if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
-            return getString(R.string.pp_local_model_fit_too_large);
-        }
+        if (fit == DeviceMemoryPolicy.ModelFit.TIGHT_WARNING) return getString(R.string.pp_local_model_fit_tight);
+        if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) return getString(R.string.pp_local_model_fit_too_large);
         return "";
     }
 
@@ -781,9 +751,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     }
                     builder.setItems(items, (d, which) -> {
                         if (isFinishing() || isDestroyed()) return;
-                        if (which >= 0 && which < models.size()) {
-                            showLocalModelActionsDialog(models.get(which).name);
-                        }
+                        if (which >= 0 && which < models.size()) showLocalModelActionsDialog(models.get(which).name);
                     });
                 }
                 builder.show();
@@ -818,9 +786,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         localModelExecutor.execute(() -> {
                             LocalLlmModelStore store = settings.getLocalLlmModelStore();
                             boolean wasActive = fileName.equals(store.getActiveModelName());
-                            if (wasActive) {
-                                LocalLlmBridge.unloadIfLoaded();
-                            }
+                            if (wasActive) LocalLlmBridge.unloadIfLoaded();
                             store.deleteModel(fileName);
                             mainHandler.post(() -> {
                                 if (isFinishing() || isDestroyed()) return;
@@ -877,9 +843,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 LocalLlmModelStore store = settings.getLocalLlmModelStore();
                 result = store.importFromStream(in, displayName, declaredSize, null);
-                if (result.success) {
-                    store.setActiveModel(displayName);
-                }
+                if (result.success) store.setActiveModel(displayName);
             } catch (Exception e) {
                 result = ModelImportHelper.ImportResult.error(
                         e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
@@ -923,9 +887,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 int idx = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (idx >= 0 && !cursor.isNull(idx)) {
-                    return cursor.getLong(idx);
-                }
+                if (idx >= 0 && !cursor.isNull(idx)) return cursor.getLong(idx);
             }
         } catch (Exception ignored) {
         }
