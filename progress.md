@@ -33,11 +33,11 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | **22,8 %** (−7 377 líneas; Java −6 351, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **327 casos verdes** en 44 archivos |
-| Bucket T (objetivo, rojo) | **2 archivos** (S36/S37 en curso) |
+| Bucket K (verde obligatorio) | **338 casos verdes** en 46 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5) en `tests/pending/`; antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5) en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -419,8 +419,8 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
    Android; `PostProcessConfigurationGuardTest` necesita el stub de `org.json`.
    Los seams puros se escriben primero en `tests/pending/` y se promocionan al quedar verdes.
-2. Bucket T tiene **2 archivos** (`CommittedTranscriptTest`, `CaptionWindowTest`): su
-   seam nace con test congelado en `tests/pending/` antes de tocar producción. Ya existen
+2. Bucket T está **vacío** (`0/0`): el siguiente seam nuevo debe nacer con su test
+   congelado en `tests/pending/` antes de tocar producción. Ya existen
    `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
    `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI),
    `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`,
@@ -474,4 +474,5 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Promoción S34/S35: `ProviderEndpointTest` y `PromptTemplateTest` | `git mv` a `app/src/test/` en el mismo commit; **10/10** y **14/14** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 303 → 327 casos (44 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S36: `CommittedTranscript` + `LiveSubtitleService` | test primero (6 casos) en rojo (`cannot find symbol`); clase pura de 30 líneas (`append`/`clear`/`text`/`length`/`base`, cap 600 y desplazamiento de `base`) y servicio que pierde `mCommittedText`, `mCommittedBase` y `MAX_COMMITTED_CHARS`, delegando el recorte; **6/6** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores; pendiente gates y CI |
 | 2026-12-06 | en curso | Cobertura S37: `CaptionWindow` + `LiveSubtitleService` | test primero (5 casos) en rojo (`cannot find symbol`); clase pura de 28 líneas (`clamp`, `skipSpaces`, `visibleStart`, `tailIndex`, `advance`) que absorbe el cálculo repetido de ventana en `renderTranslatedCaption` y `updateDisplay`, conservando el −1 del parcial fuera de vista; **5/5** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores; pendiente gates y CI |
+| 2026-12-06 | en curso | Promoción S36/S37: `CommittedTranscriptTest` y `CaptionWindowTest` | `git mv` a `app/src/test/` en el mismo commit; **6/6** y **5/5** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 327 → 338 casos (46 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
