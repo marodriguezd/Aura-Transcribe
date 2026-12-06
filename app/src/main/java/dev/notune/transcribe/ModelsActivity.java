@@ -160,9 +160,7 @@ public class ModelsActivity extends AppCompatActivity {
         languageSpinner = findViewById(R.id.spinner_language);
 
         com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> finish());
-        }
+        if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
 
         importButton.setOnClickListener(v -> {
             pickModelLauncher.launch(new String[]{"*/*"});
@@ -170,9 +168,7 @@ public class ModelsActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_model_links).setOnClickListener(v -> showLinksDialog());
         View btnPacks = findViewById(R.id.btn_recommended_packs);
-        if (btnPacks != null) {
-            btnPacks.setOnClickListener(v -> showRecommendedPacksDialog());
-        }
+        if (btnPacks != null) btnPacks.setOnClickListener(v -> showRecommendedPacksDialog());
 
         setupLanguageSpinner();
         setupThreadsSpinner();
@@ -206,9 +202,7 @@ public class ModelsActivity extends AppCompatActivity {
 
         List<String> tags = new ArrayList<>(Arrays.asList(LANGUAGE_TAGS));
 
-        if (!stored.isEmpty() && !tags.contains(stored)) {
-            tags.add(stored);
-        }
+        if (!stored.isEmpty() && !tags.contains(stored)) tags.add(stored);
 
         List<String> labels = new ArrayList<>(tags.size());
         for (String tag : tags) {
@@ -271,9 +265,7 @@ public class ModelsActivity extends AppCompatActivity {
         };
 
         List<String> labels = new ArrayList<>(values.size());
-        for (int i = 0; i < values.size(); i++) {
-            labels.add(getString(labelRes[i]));
-        }
+        for (int i = 0; i < values.size(); i++) labels.add(getString(labelRes[i]));
 
         spinner.setAdapter(spinnerAdapter(labels));
         spinner.setSelection(Math.max(0, values.indexOf(stored)), false);
@@ -296,14 +288,10 @@ public class ModelsActivity extends AppCompatActivity {
 
         List<String> values = new ArrayList<>(
                 Arrays.asList("", "1", "2", "3", "4", "5", "6", "8"));
-        if (!stored.isEmpty() && !values.contains(stored)) {
-            values.add(stored);
-        }
+        if (!stored.isEmpty() && !values.contains(stored)) values.add(stored);
 
         List<String> labels = new ArrayList<>(values.size());
-        for (String v : values) {
-            labels.add(v.isEmpty() ? getString(R.string.models_threads_auto) : v);
-        }
+        for (String v : values) labels.add(v.isEmpty() ? getString(R.string.models_threads_auto) : v);
 
         spinner.setAdapter(spinnerAdapter(labels));
         spinner.setSelection(Math.max(0, values.indexOf(stored)), false);
@@ -322,9 +310,7 @@ public class ModelsActivity extends AppCompatActivity {
         Spinner spinner = findViewById(R.id.spinner_backend);
         if (spinner == null) return;
 
-        if (!"cpu".equals(readConfig("hardware_backend"))) {
-            writeConfig("hardware_backend", "cpu");
-        }
+        if (!"cpu".equals(readConfig("hardware_backend"))) writeConfig("hardware_backend", "cpu");
 
         List<String> labels = new ArrayList<>(1);
         labels.add(getString(R.string.models_backend_cpu));
@@ -356,9 +342,7 @@ public class ModelsActivity extends AppCompatActivity {
         List<String> names = new ArrayList<>();
         File[] files = modelsDir().listFiles(
                 (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
-        if (files != null) {
-            for (File f : files) names.add(f.getName());
-        }
+        if (files != null) for (File f : files) names.add(f.getName());
         names.sort(String.CASE_INSENSITIVE_ORDER);
 
         if (!active.isEmpty() && !names.contains(active)) {
@@ -563,9 +547,7 @@ public class ModelsActivity extends AppCompatActivity {
         final ModelsActivity activity = weak.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         activity.runOnUiThread(() -> {
-            if (weak.get() == activity && !activity.isFinishing() && !activity.isDestroyed()) {
-                action.accept(activity);
-            }
+            if (weak.get() == activity && !activity.isFinishing() && !activity.isDestroyed()) action.accept(activity);
         });
     }
 
