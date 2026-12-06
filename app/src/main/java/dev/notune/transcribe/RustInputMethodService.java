@@ -758,59 +758,65 @@ public class RustInputMethodService extends InputMethodService {
         mainHandler.post(() -> {
             if (sessionId != currentSessionId || isDestroyed) return;
             if (text == null || text.trim().isEmpty()) {
-                resultPending = false;
-                lastRawTranscript = null;
-                sessionDictationContext = DictationContext.EMPTY;
-                updateRecordButtonUI(false);
-                if (statusView != null) statusView.setText(getString(R.string.ime_tap_to_record));
-                if (pauseAudioActive) {
-                    audioPauser.abandon(this);
-                    pauseAudioActive = false;
-                }
-                if (pendingSwitchBack) {
-                    pendingSwitchBack = false;
-                    switchToPreviousInputMethodSafe();
-                }
+                handleEmptyTranscript();
                 return;
             }
-
             lastRawTranscript = text;
             final DictationContext dictationContext = sessionDictationContext;
             SettingsManager settings = new SettingsManager(this);
-
             if (settings.isPostProcessSwitchedOn()) {
-                lastStatus = "Processing...";
-                if (statusView != null) statusView.setText(getString(R.string.ime_refining));
-                if (hintView != null) hintView.setText("");
-                if (cancelButton != null) {
-                    cancelButton.setVisibility(View.VISIBLE);
-                    cancelButton.setEnabled(!isDestroyed);
-                }
-
-                final int processingSessionId = sessionId;
-                new PostProcessor(settings, mainHandler,
-                        () -> processingSessionId == currentSessionId && !isDestroyed,
-                        this)
-                        .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
-                    @Override
-                    public void onSuccess(String refinedText) {
-                        if (processingSessionId != currentSessionId) return;
-                        String result = refinedText != null && !refinedText.trim().isEmpty()
-                                ? refinedText : text;
-                        commitFinalText(result);
-                    }
-
-                    @Override
-                    public void onError(String error) {
-                        if (processingSessionId != currentSessionId) return;
-
-                        if (BuildConfig.DEBUG) {
-                            Log.w(TAG, "Post-processing failed, delivering raw transcript: " + error);
-                        }
-                        commitFinalText(text);
-                    }
-                });
+                refineTranscript(text, dictationContext, settings, sessionId);
             } else {
+                commitFinalText(text);
+            }
+        });
+    }
+
+    private void handleEmptyTranscript() {
+        resultPending = false;
+        lastRawTranscript = null;
+        sessionDictationContext = DictationContext.EMPTY;
+        updateRecordButtonUI(false);
+        if (statusView != null) statusView.setText(getString(R.string.ime_tap_to_record));
+        if (pauseAudioActive) {
+            audioPauser.abandon(this);
+            pauseAudioActive = false;
+        }
+        if (pendingSwitchBack) {
+            pendingSwitchBack = false;
+            switchToPreviousInputMethodSafe();
+        }
+    }
+
+    private void refineTranscript(String text, DictationContext dictationContext,
+                                  SettingsManager settings, int sessionId) {
+        lastStatus = "Processing...";
+        if (statusView != null) statusView.setText(getString(R.string.ime_refining));
+        if (hintView != null) hintView.setText("");
+        if (cancelButton != null) {
+            cancelButton.setVisibility(View.VISIBLE);
+            cancelButton.setEnabled(!isDestroyed);
+        }
+
+        final int processingSessionId = sessionId;
+        new PostProcessor(settings, mainHandler,
+                () -> processingSessionId == currentSessionId && !isDestroyed,
+                this)
+                .process(text, dictationContext, new PostProcessor.PostProcessCallback() {
+            @Override
+            public void onSuccess(String refinedText) {
+                if (processingSessionId != currentSessionId) return;
+                String result = refinedText != null && !refinedText.trim().isEmpty()
+                        ? refinedText : text;
+                commitFinalText(result);
+            }
+
+            @Override
+            public void onError(String error) {
+                if (processingSessionId != currentSessionId) return;
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "Post-processing failed, delivering raw transcript: " + error);
+                }
                 commitFinalText(text);
             }
         });
