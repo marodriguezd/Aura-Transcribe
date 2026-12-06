@@ -914,30 +914,27 @@ public class FloatingOverlayService extends Service {
     }
 
     private void onRestingPillTap() {
-        if (mIsDestroyed) return;
-        if (mSession.isResultPending()) {
-            expandPanel();
-            return;
-        }
-        if (mTranscribedResult != null) {
-            retryPillPaste();
-            return;
-        }
+        if (handlePendingResult()) return;
         expandPanel();
         startRecordingSession();
     }
 
     private void onPillTap() {
-        if (mIsDestroyed) return;
+        if (handlePendingResult()) return;
+        togglePanel();
+    }
+
+    private boolean handlePendingResult() {
+        if (mIsDestroyed) return true;
         if (mSession.isResultPending()) {
             expandPanel();
-            return;
+            return true;
         }
         if (mTranscribedResult != null) {
             retryPillPaste();
-            return;
+            return true;
         }
-        togglePanel();
+        return false;
     }
 
     private void togglePanel() {
