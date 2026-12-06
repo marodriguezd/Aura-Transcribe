@@ -153,7 +153,7 @@ public class FloatingOverlayService extends Service {
     private boolean mTextFieldFocused = false;
     private boolean mScopeStateKnown = false;
     private boolean mScopeSeedRetried = false;
-    private boolean mSnoozed = false;
+    private OverlaySnoozeController mSnooze;
 
     public static boolean isRunning() {
         return sIsRunning;
@@ -179,7 +179,23 @@ public class FloatingOverlayService extends Service {
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        mSnoozed = restoreSnooze();
+        mSnooze = new OverlaySnoozeController(
+                new OverlaySnoozeController.Storage() {
+                    @Override
+                    public String read() {
+                        return MarkerFileHelper.readString(FloatingOverlayService.this, SNOOZE_MARKER, null);
+                    }
+
+                    @Override
+                    public void write(String value) {
+                        MarkerFileHelper.writeString(FloatingOverlayService.this, SNOOZE_MARKER, value);
+                    }
+                },
+                this::scheduleSnoozeReturn,
+                () -> {
+                    if (mMainHandler != null) mMainHandler.removeCallbacks(mSnoozeReturnRunnable);
+                });
+        mSnooze.restore(System.currentTimeMillis());
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -274,7 +290,7 @@ public class FloatingOverlayService extends Service {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(getString(R.string.floating_service_name))
 
-                .setContentText(getString(mSnoozed
+                .setContentText(getString(mSnooze.isSnoozed()
                         ? R.string.floating_notification_hidden_body
                         : R.string.floating_service_description))
                 .setSmallIcon(R.drawable.ic_mic)
@@ -282,7 +298,7 @@ public class FloatingOverlayService extends Service {
                 .setOngoing(true)
                 .setContentIntent(showPi);
 
-        if (mSnoozed) {
+        if (mSnooze.isSnoozed()) {
             builder.addAction(R.drawable.ic_mic,
                     getString(R.string.floating_notification_show), showPi);
         }
@@ -502,7 +518,7 @@ public class FloatingOverlayService extends Service {
 
     private void applyScopeVisibility(boolean animate) {
         if (mIsDestroyed || mOverlayView == null) return;
-        boolean show = !OverlayScopePolicy.shouldHideForSnooze(mSnoozed, isSessionActive())
+        boolean show = !OverlayScopePolicy.shouldHideForSnooze(mSnooze.isSnoozed(), isSessionActive())
                 && OverlayScopePolicy.shouldShow(
                 isFieldScopeEnabled(),
                 FloatingDictationAccessibilityService.isEnabled(),
@@ -633,7 +649,7 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed || mParams == null || mOverlayView == null
                 || mWindowManager == null) return;
         if (mTextFieldFocused || isFieldScopeEnabled()) return;
-        if (mSnoozed || mScopeHidden || isSessionActive()) return;
+        if (mSnooze.isSnoozed() || mScopeHidden || isSessionActive()) return;
         int[] spot = savedSpot();
         if (spot == null) return;
         if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
@@ -1011,7 +1027,7 @@ public class FloatingOverlayService extends Service {
         if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
 
-        if (!mSnoozed && !mScopeHidden && anchorToCaret()) {
+        if (!mSnooze.isSnoozed() && !mScopeHidden && anchorToCaret()) {
             scheduleInactivityTimer();
         } else {
             snapToNearestEdge(null);
@@ -1433,11 +1449,7 @@ public class FloatingOverlayService extends Service {
 
     private void hideForNow() {
         if (mIsDestroyed) return;
-        mSnoozed = true;
-
-        MarkerFileHelper.writeString(this, SNOOZE_MARKER,
-                OverlayPillPolicy.snoozeMarker(System.currentTimeMillis()));
-        scheduleSnoozeReturn(OverlayPillPolicy.SNOOZE_MS);
+        mSnooze.snooze(System.currentTimeMillis());
         mScopeHoldUntil = 0L;
 
         if (mIsRecording || mResultPending) {
@@ -1452,28 +1464,10 @@ public class FloatingOverlayService extends Service {
     }
 
     private void leaveSnooze() {
-        if (!mSnoozed) return;
-        mSnoozed = false;
-        if (mMainHandler != null) {
-            mMainHandler.removeCallbacks(mSnoozeReturnRunnable);
-        }
-        MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
+        if (!mSnooze.leave()) return;
         refreshNotification();
 
         applyScopeVisibility();
-    }
-
-    private boolean restoreSnooze() {
-        String marker = MarkerFileHelper.readString(this, SNOOZE_MARKER, null);
-        long remaining = OverlayPillPolicy.snoozeRemaining(
-                marker, System.currentTimeMillis());
-        if (remaining < 0L) return false;
-        if (remaining == 0L) {
-            MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
-            return false;
-        }
-        scheduleSnoozeReturn(remaining);
-        return true;
     }
 
     private void scheduleSnoozeReturn(long delayMs) {
