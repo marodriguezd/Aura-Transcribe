@@ -22,6 +22,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.inputmethod.EditorInfo;
 import android.content.res.ColorStateList;
@@ -140,242 +141,8 @@ public class RustInputMethodService extends InputMethodService {
     public View onCreateInputView() {
         Log.d(TAG, "onCreateInputView");
         try {
-            Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
-            viewIsNight = ThemePrefs.isNight(night);
-            Context themed = DynamicColors.wrapContextIfAvailable(
-                    new ContextThemeWrapper(night, R.style.AppTheme));
-
-            View view = LayoutInflater.from(themed).inflate(R.layout.ime_layout, null);
-            inputView = view;
-
-            final int basePaddingBottom = view.getPaddingBottom();
-            ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
-                androidx.core.graphics.Insets bars = insets.getInsets(
-                        WindowInsetsCompat.Type.systemBars()
-                                | WindowInsetsCompat.Type.displayCutout());
-                v.setPaddingRelative(
-                        v.getPaddingStart(),
-                        v.getPaddingTop(),
-                        v.getPaddingEnd(),
-                        basePaddingBottom + bars.bottom);
-                return insets;
-            });
-
-            statusView = view.findViewById(R.id.ime_status_text);
-            progressBar = view.findViewById(R.id.ime_progress);
-            cancelButton = view.findViewById(R.id.ime_cancel);
-            recordContainer = view.findViewById(R.id.ime_record_container);
-            micIcon = view.findViewById(R.id.ime_mic_icon);
-            micLevelView = view.findViewById(R.id.ime_mic_level);
-            recordCircle = view.findViewById(R.id.ime_record_circle);
-            hintView = view.findViewById(R.id.ime_hint);
-            partialScroll = view.findViewById(R.id.ime_partial_scroll);
-            partialTextView = view.findViewById(R.id.ime_partial_text);
-            backspaceButton = view.findViewById(R.id.ime_backspace);
-            spaceButton = view.findViewById(R.id.ime_space);
-            enterButton = view.findViewById(R.id.ime_enter);
-            switchKeyboardButton = view.findViewById(R.id.ime_switch_keyboard);
-            ppToggle = view.findViewById(R.id.ime_pp_toggle);
-
-            if (ppToggle != null) {
-                ppToggle.setEnabled(false);
-                ppToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                    if (suppressPpToggle) return;
-                    final SettingsManager settingsManager =
-                            new SettingsManager(RustInputMethodService.this);
-                    if (!isChecked) {
-                        settingsManager.setPostProcessEnabledAsync(false);
-                        if (!isRecording && statusView != null
-                                && getString(R.string.ime_refining).equals(statusView.getText().toString())) {
-                            currentSessionId++;
-                            PostProcessor.cancelAllFor(RustInputMethodService.this);
-                            if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) {
-                                commitFinalText(lastRawTranscript);
-                            }
-                        }
-                        return;
-                    }
-
-                    settingsManager.readPostProcessConfigured(mainHandler::post, usable -> {
-                        if (isDestroyed) return;
-                        if (!buttonView.isChecked()) return;
-                        if (!usable) {
-                            suppressPpToggle = true;
-                            try {
-                                buttonView.setChecked(false);
-                            } finally {
-                                suppressPpToggle = false;
-                            }
-                            settingsManager.setPostProcessEnabledAsync(false);
-                            int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
-                                    settingsManager.getProviderId())
-                                    ? R.string.pp_local_model_required
-                                    : R.string.pp_not_configured_prompt;
-                            UiNotify.longToast(RustInputMethodService.this, guidanceRes);
-                            return;
-                        }
-                        settingsManager.setPostProcessEnabledAsync(true);
-                    });
-                });
-                syncPostProcessToggle();
-            }
-
-            switchKeyboardButton.setOnClickListener(v -> {
-                if (isRecording) {
-                    pendingSwitchBack = true;
-                    resultPending = true;
-                    AudioDeviceManager.releaseMicrophone(this);
-                    stopRecording();
-                    if (pauseAudioActive) {
-                        audioPauser.abandon(this);
-                        pauseAudioActive = false;
-                    }
-                    updateRecordButtonUI(false);
-                } else {
-                    switchToPreviousInputMethodSafe();
-                }
-            });
-
-            backspaceRepeatRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    InputConnection ic = getCurrentInputConnection();
-                    if (ic != null) {
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL));
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DEL));
-                    }
-                    mainHandler.postDelayed(this, REPEAT_INTERVAL);
-                }
-            };
-
-            spaceRepeatRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    InputConnection ic = getCurrentInputConnection();
-                    if (ic != null) {
-                        ic.commitText(" ", 1);
-                    }
-                    mainHandler.postDelayed(this, REPEAT_INTERVAL);
-                }
-            };
-
-            backspaceButton.setOnTouchListener((v, event) -> {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        InputConnection ic = getCurrentInputConnection();
-                        if (ic != null) {
-                            ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL));
-                            ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DEL));
-                        }
-                        mainHandler.postDelayed(backspaceRepeatRunnable, REPEAT_INITIAL_DELAY);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-
-                        v.performClick();
-                        mainHandler.removeCallbacks(backspaceRepeatRunnable);
-                        return true;
-                    case MotionEvent.ACTION_CANCEL:
-                        mainHandler.removeCallbacks(backspaceRepeatRunnable);
-                        return true;
-                }
-                return false;
-            });
-
-            spaceButton.setOnTouchListener((v, event) -> {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        InputConnection ic = getCurrentInputConnection();
-                        if (ic != null) {
-                            ic.commitText(" ", 1);
-                        }
-                        mainHandler.postDelayed(spaceRepeatRunnable, REPEAT_INITIAL_DELAY);
-                        return true;
-
-                    case MotionEvent.ACTION_UP:
-
-                        v.performClick();
-                        mainHandler.removeCallbacks(spaceRepeatRunnable);
-                        return true;
-                    case MotionEvent.ACTION_CANCEL:
-                        mainHandler.removeCallbacks(spaceRepeatRunnable);
-                        return true;
-                }
-                return false;
-            });
-
-            enterButton.setOnClickListener(v -> {
-                InputConnection ic = getCurrentInputConnection();
-                if (ic != null) {
-                    android.view.inputmethod.EditorInfo editorInfo = getCurrentInputEditorInfo();
-                    if (editorInfo == null) {
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER));
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ENTER));
-                        return;
-                    }
-                    int imeOptions = editorInfo.imeOptions;
-                    int action = imeOptions & android.view.inputmethod.EditorInfo.IME_MASK_ACTION;
-                    boolean noEnterAction = (imeOptions & android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
-
-                    if (!noEnterAction && (
-                            action == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
-                            action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
-                            action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND ||
-                            action == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT)) {
-                        ic.performEditorAction(action);
-                    } else {
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ENTER));
-                        ic.sendKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ENTER));
-                    }
-                }
-            });
-
-            cancelButton.setOnClickListener(v -> cancelCurrentTranscription());
-
-            recordContainer.setOnClickListener(v -> {
-                if (!recordContainer.isEnabled()) return;
-
-                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    if (statusView != null) statusView.setText(getString(R.string.ime_no_mic_permission));
-                    if (hintView != null) hintView.setText(getString(R.string.ime_open_app_for_permission));
-                    return;
-                }
-
-                if (isRecording) {
-                    AudioDeviceManager.releaseMicrophone(this);
-                    stopRecording();
-                    if (pauseAudioActive) {
-                        audioPauser.abandon(this);
-                        pauseAudioActive = false;
-                    }
-
-                    resultPending = true;
-                    updateRecordButtonUI(false);
-                } else {
-                    if (isPauseAudioEnabled()) {
-                        audioPauser.request(this);
-                        pauseAudioActive = true;
-                    }
-                    SettingsManager sm = new SettingsManager(this);
-                    if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
-                        if (pauseAudioActive) {
-                            audioPauser.abandon(this);
-                            pauseAudioActive = false;
-                        }
-                        AudioDeviceManager.releaseMicrophone(this);
-                        if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
-                        return;
-                    }
-                    cancelEditObservation();
-                    sessionDictationContext = captureDictationContext();
-                    try {
-                        setEphemeralContext(sessionDictationContext.toEphemeralContextText());
-                    } catch (Throwable ignored) { }
-                    startRecording(isAutoStopEnabled(), ++currentSessionId);
-                    updateRecordButtonUI(true);
-                }
-            });
-
+            View view = buildInputView();
+            wireInputListeners();
             tintRecordButton(false);
             updateUiState();
             return view;
@@ -384,6 +151,243 @@ public class RustInputMethodService extends InputMethodService {
             TextView errorView = new TextView(this);
             errorView.setText(getString(R.string.ime_error_loading_keyboard, e.getMessage()));
             return errorView;
+        }
+    }
+
+    private View buildInputView() {
+        Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
+        viewIsNight = ThemePrefs.isNight(night);
+        Context themed = DynamicColors.wrapContextIfAvailable(
+                new ContextThemeWrapper(night, R.style.AppTheme));
+
+        View view = LayoutInflater.from(themed).inflate(R.layout.ime_layout, null);
+        inputView = view;
+
+        final int basePaddingBottom = view.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                            | WindowInsetsCompat.Type.displayCutout());
+            v.setPaddingRelative(
+                    v.getPaddingStart(),
+                    v.getPaddingTop(),
+                    v.getPaddingEnd(),
+                    basePaddingBottom + bars.bottom);
+            return insets;
+        });
+
+        statusView = view.findViewById(R.id.ime_status_text);
+        progressBar = view.findViewById(R.id.ime_progress);
+        cancelButton = view.findViewById(R.id.ime_cancel);
+        recordContainer = view.findViewById(R.id.ime_record_container);
+        micIcon = view.findViewById(R.id.ime_mic_icon);
+        micLevelView = view.findViewById(R.id.ime_mic_level);
+        recordCircle = view.findViewById(R.id.ime_record_circle);
+        hintView = view.findViewById(R.id.ime_hint);
+        partialScroll = view.findViewById(R.id.ime_partial_scroll);
+        partialTextView = view.findViewById(R.id.ime_partial_text);
+        backspaceButton = view.findViewById(R.id.ime_backspace);
+        spaceButton = view.findViewById(R.id.ime_space);
+        enterButton = view.findViewById(R.id.ime_enter);
+        switchKeyboardButton = view.findViewById(R.id.ime_switch_keyboard);
+        ppToggle = view.findViewById(R.id.ime_pp_toggle);
+        return view;
+    }
+
+    private void wireInputListeners() {
+        wirePostProcessToggle();
+        wireKeyboardListeners();
+    }
+
+    private void wirePostProcessToggle() {
+        if (ppToggle != null) {
+            ppToggle.setEnabled(false);
+            ppToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (suppressPpToggle) return;
+                final SettingsManager settingsManager =
+                        new SettingsManager(RustInputMethodService.this);
+                if (!isChecked) {
+                    settingsManager.setPostProcessEnabledAsync(false);
+                    if (!isRecording && statusView != null
+                            && getString(R.string.ime_refining).equals(statusView.getText().toString())) {
+                        currentSessionId++;
+                        PostProcessor.cancelAllFor(RustInputMethodService.this);
+                        if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) {
+                            commitFinalText(lastRawTranscript);
+                        }
+                    }
+                    return;
+                }
+
+                settingsManager.readPostProcessConfigured(mainHandler::post, usable -> {
+                    if (isDestroyed) return;
+                    if (!buttonView.isChecked()) return;
+                    if (!usable) {
+                        suppressPpToggle = true;
+                        try {
+                            buttonView.setChecked(false);
+                        } finally {
+                            suppressPpToggle = false;
+                        }
+                        settingsManager.setPostProcessEnabledAsync(false);
+                        int guidanceRes = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                                settingsManager.getProviderId())
+                                ? R.string.pp_local_model_required
+                                : R.string.pp_not_configured_prompt;
+                        UiNotify.longToast(RustInputMethodService.this, guidanceRes);
+                        return;
+                    }
+                    settingsManager.setPostProcessEnabledAsync(true);
+                });
+            });
+            syncPostProcessToggle();
+        }
+    }
+
+
+    private void wireKeyboardListeners() {
+        switchKeyboardButton.setOnClickListener(v -> onSwitchKeyboardTapped());
+
+        backspaceRepeatRunnable = newRepeatRunnable(
+                () -> sendKey(getCurrentInputConnection(), KeyEvent.KEYCODE_DEL));
+        spaceRepeatRunnable = newRepeatRunnable(
+                () -> commitSpace(getCurrentInputConnection()));
+        installRepeatKey(backspaceButton, backspaceRepeatRunnable,
+                () -> sendKey(getCurrentInputConnection(), KeyEvent.KEYCODE_DEL));
+        installRepeatKey(spaceButton, spaceRepeatRunnable,
+                () -> commitSpace(getCurrentInputConnection()));
+
+        enterButton.setOnClickListener(v -> sendEnterOrEditorAction());
+
+        cancelButton.setOnClickListener(v -> cancelCurrentTranscription());
+
+        recordContainer.setOnClickListener(v -> onRecordTapped());
+    }
+
+    private void onSwitchKeyboardTapped() {
+        if (isRecording) {
+            pendingSwitchBack = true;
+            resultPending = true;
+            AudioDeviceManager.releaseMicrophone(this);
+            stopRecording();
+            if (pauseAudioActive) {
+                audioPauser.abandon(this);
+                pauseAudioActive = false;
+            }
+            updateRecordButtonUI(false);
+        } else {
+            switchToPreviousInputMethodSafe();
+        }
+    }
+
+    private void onRecordTapped() {
+        if (!recordContainer.isEnabled()) return;
+
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            if (statusView != null) statusView.setText(getString(R.string.ime_no_mic_permission));
+            if (hintView != null) hintView.setText(getString(R.string.ime_open_app_for_permission));
+            return;
+        }
+
+        if (isRecording) {
+            AudioDeviceManager.releaseMicrophone(this);
+            stopRecording();
+            if (pauseAudioActive) {
+                audioPauser.abandon(this);
+                pauseAudioActive = false;
+            }
+
+            resultPending = true;
+            updateRecordButtonUI(false);
+            return;
+        }
+
+        if (isPauseAudioEnabled()) {
+            audioPauser.request(this);
+            pauseAudioActive = true;
+        }
+        SettingsManager sm = new SettingsManager(this);
+        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
+            if (pauseAudioActive) {
+                audioPauser.abandon(this);
+                pauseAudioActive = false;
+            }
+            AudioDeviceManager.releaseMicrophone(this);
+            if (statusView != null) {
+                statusView.setText(getString(R.string.mic_bluetooth_unavailable));
+            }
+            return;
+        }
+        cancelEditObservation();
+        sessionDictationContext = captureDictationContext();
+        try {
+            setEphemeralContext(sessionDictationContext.toEphemeralContextText());
+        } catch (Throwable ignored) { }
+        startRecording(isAutoStopEnabled(), ++currentSessionId);
+        updateRecordButtonUI(true);
+    }
+
+    private Runnable newRepeatRunnable(Runnable keyAction) {
+        return new Runnable() {
+            @Override
+            public void run() {
+                keyAction.run();
+                mainHandler.postDelayed(this, REPEAT_INTERVAL);
+            }
+        };
+    }
+
+    private void installRepeatKey(View button, Runnable repeat, Runnable keyAction) {
+        button.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    keyAction.run();
+                    mainHandler.postDelayed(repeat, REPEAT_INITIAL_DELAY);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.performClick();
+                    mainHandler.removeCallbacks(repeat);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    mainHandler.removeCallbacks(repeat);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+    }
+
+    private static void sendKey(InputConnection ic, int keyCode) {
+        if (ic == null) return;
+        ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+        ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+    }
+
+    private static void commitSpace(InputConnection ic) {
+        if (ic != null) ic.commitText(" ", 1);
+    }
+
+    private void sendEnterOrEditorAction() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        EditorInfo editorInfo = getCurrentInputEditorInfo();
+        if (editorInfo == null) {
+            sendKey(ic, KeyEvent.KEYCODE_ENTER);
+            return;
+        }
+        int imeOptions = editorInfo.imeOptions;
+        int action = imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean noEnterAction = (imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+
+        if (!noEnterAction && (
+                action == EditorInfo.IME_ACTION_GO ||
+                action == EditorInfo.IME_ACTION_SEARCH ||
+                action == EditorInfo.IME_ACTION_SEND ||
+                action == EditorInfo.IME_ACTION_NEXT)) {
+            ic.performEditorAction(action);
+        } else {
+            sendKey(ic, KeyEvent.KEYCODE_ENTER);
         }
     }
 
