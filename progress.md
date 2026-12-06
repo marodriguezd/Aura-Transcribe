@@ -33,11 +33,11 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
 | Avance de reducción | **22,5 %** (−7 264 líneas; Java −6 238, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **354 casos verdes** en 49 archivos |
-| Bucket T (objetivo, rojo) | **1 archivo** (`OverlaySessionControllerTest`, verde) |
+| Bucket K (verde obligatorio) | **363 casos verdes** en 50 archivos |
+| Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `OverlaySessionControllerTest` **9/9** en `tests/pending/` (`TARGET PASS 1/1`); `OverlayGesturesTest` + `OverlayNotificationsTest` + `OverlayThemingTest` + `OverlayWindowGeometryTest` **28/28**; typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | `OverlaySessionControllerTest` **9/9** en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; `OverlayGesturesTest` + `OverlayNotificationsTest` + `OverlayThemingTest` + `OverlayWindowGeometryTest` **28/28**; typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -438,9 +438,9 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint` y
    `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`,
    `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController` y
-   `Notifications`. **Todas las costuras que nombra `plan.md` §13 están creadas**: la
-   siguiente acción es promocionar `OverlaySessionControllerTest` con `git mv` y, después,
-   abrir la fase 3 por el render de `FloatingOverlayService` (2666, objetivo 1750) —el host
+   `Notifications`. **Todas las costuras que nombra `plan.md` §13 están creadas y
+   promocionadas**: la siguiente acción es abrir la fase 3 por el render de
+   `FloatingOverlayService` (2666, objetivo 1750) —el host
    ya compila las 77 fuentes Android— y el resto de `LiveSubtitleService` (949, objetivo 604).
 3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `Notifications` por D37). `themedInflater` sigue aplazado por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes ya se pueden typechequear en este host: `/tmp/tc.sh` compila
@@ -490,5 +490,6 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S39: `OverlayNotifications` + `FloatingOverlayService` | test primero (3 casos) en rojo (`cannot find symbol`); clase pura de 14 líneas con el cuerpo de la notificación (oculto vs activo) y la acción «Mostrar» solo en snooze; `buildNotification` delega sin cambiar el texto ni el orden de acciones; **3/3** verde con `javac` + JUnit 4.13.2; pendiente gates y CI |
 | 2026-12-06 | en curso | Promoción S36/S37: `CommittedTranscriptTest` y `CaptionWindowTest` | `git mv` a `app/src/test/` en el mismo commit; **6/6** y **5/5** verdes en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 327 → 338 casos (46 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S41: `OverlaySessionController` + `FloatingOverlayService` | test primero (9 casos) en rojo (`cannot find symbol`); máquina de estados pura de 54 líneas (`start`/`stop`/`reset`/`invalidate`/`beginHold`/`endHold`/`finishHold`, id por sesión) y servicio 2716 → 2705 que pierde los cuatro campos y sus transiciones repartidas; **9/9** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores |
+| 2026-12-06 | en curso | Promoción S41: `OverlaySessionControllerTest` | `git mv` a `app/src/test/`; **9/9** verde en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 354 → 363 casos (50 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S42: `Notifications` + overlay/subtítulos | canal común, `serviceIntent`, builder *ongoing* y `post` de error; overlay 2705 → 2666 y subtítulos 955 → 949 (−44 en total) a cambio de la clase de 55 líneas (neto +11, D37); sin test JVM por `Context` (D19); typecheck completo del host 0 errores |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
