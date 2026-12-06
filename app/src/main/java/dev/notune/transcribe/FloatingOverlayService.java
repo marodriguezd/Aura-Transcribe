@@ -148,19 +148,29 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
     private final Runnable mSessionStopRunnable = this::stopAtSessionLimit;
     private final Runnable mSessionWarningClearRunnable = this::clearSessionLimitWarning;
-    private static final long SCOPE_TOUCH_HOLD_MS = 2500L;
-    private long mScopeHoldUntil = 0L;
-    private final Runnable mScopeHoldRecheckRunnable = this::applyScopeVisibility;
     private static volatile boolean sIsRunning = false;
-    private static final long SCOPE_HIDE_DELAY_MS = OverlayScopePolicy.HIDE_DELAY_MS;
-    private static final long SCOPE_FADE_MS = 160L;
-    private final Runnable mScopeHideRunnable = this::applyScopeVisibility;
     private final Runnable mCaretAnchorRunnable = this::anchorToCaret;
-    private boolean mScopeHidden = false;
-    private boolean mTextFieldFocused = false;
-    private boolean mScopeStateKnown = false;
-    private boolean mScopeSeedRetried = false;
     private OverlaySnoozeController mSnooze;
+    private OverlayScopeController mScope;
+    private final OverlayScopeController.Host mScopeHost = new OverlayScopeController.Host() {
+        @Override public View overlayView() { return mOverlayView; }
+        @Override public Handler handler() { return mMainHandler; }
+        @Override public boolean destroyed() { return mIsDestroyed; }
+        @Override public boolean sessionActive() { return isSessionActive(); }
+        @Override public boolean snoozed() { return mSnooze.isSnoozed(); }
+        @Override public boolean fieldScopeEnabled() { return isFieldScopeEnabled(); }
+        @Override public boolean accessibilityEnabled() {
+            return FloatingDictationAccessibilityService.isEnabled();
+        }
+        @Override public int imeHeight() { return mLastImeHeight; }
+        @Override public void scheduleInactivityTimer() {
+            FloatingOverlayService.this.scheduleInactivityTimer();
+        }
+        @Override public void cancelInactivityTimer() {
+            FloatingOverlayService.this.cancelInactivityTimer();
+        }
+        @Override public void cancelAnimators() { FloatingOverlayService.this.cancelAnimators(); }
+    };
 
     public static boolean isRunning() {
         return sIsRunning;
@@ -184,6 +194,7 @@ public class FloatingOverlayService extends Service {
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         mDismiss = new OverlayDismissTarget(this, mDismissHost);
+        mScope = new OverlayScopeController(mScopeHost);
         initSnooze();
         if (!hasStartPermissions() || !startNativeForeground()) return;
         attachOverlayView();
@@ -415,25 +426,25 @@ public class FloatingOverlayService extends Service {
 
     private void seedScopeFromCurrentFocus() {
         Boolean fieldFocused = FloatingDictationAccessibilityService.probeInputFieldFocused();
-        if (fieldFocused == null && !mScopeSeedRetried && mMainHandler != null) {
-            mScopeSeedRetried = true;
+        if (fieldFocused == null && !mScope.isSeedRetried() && mMainHandler != null) {
+            mScope.markSeedRetried();
             mMainHandler.postDelayed(this::seedScopeFromCurrentFocus, 700L);
             return;
         }
-        if (fieldFocused != null) mTextFieldFocused = fieldFocused;
-        mScopeStateKnown = true;
+        if (fieldFocused != null) mScope.setFieldFocused(fieldFocused);
+        mScope.markStateKnown();
 
-        applyScopeVisibility(false);
-        if (mTextFieldFocused) anchorToCaret();
+        mScope.apply(false);
+        if (mScope.isFieldFocused()) anchorToCaret();
     }
 
     private void onTextFieldFocusChanged(boolean focused) {
-        mTextFieldFocused = focused;
-        mScopeStateKnown = true;
+        mScope.setFieldFocused(focused);
+        mScope.markStateKnown();
         if (focused) {
             leaveSnooze();
-            cancelScopeHide();
-            applyScopeVisibility();
+            mScope.cancelHide();
+            mScope.apply();
             if (mIsResting && isAnchoredToField()) leaveRestingState(false);
             anchorToCaret();
             int imeHeight = currentImeHeight();
@@ -442,7 +453,7 @@ public class FloatingOverlayService extends Service {
             return;
         }
         handleImeVisibility(0);
-        scheduleScopeHide();
+        mScope.scheduleHide();
 
         returnToSavedSpot();
     }
@@ -455,16 +466,6 @@ public class FloatingOverlayService extends Service {
         } catch (Throwable t) {
             return 0;
         }
-    }
-
-    private void scheduleScopeHide() {
-        if (mMainHandler == null) return;
-        mMainHandler.removeCallbacks(mScopeHideRunnable);
-        mMainHandler.postDelayed(mScopeHideRunnable, SCOPE_HIDE_DELAY_MS);
-    }
-
-    private void cancelScopeHide() {
-        if (mMainHandler != null) mMainHandler.removeCallbacks(mScopeHideRunnable);
     }
 
     private boolean isSessionActive() {
@@ -482,96 +483,8 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private void applyScopeVisibility() {
-        applyScopeVisibility(true);
-    }
-
-    private void applyScopeVisibility(boolean animate) {
-        if (mIsDestroyed || mOverlayView == null) return;
-        boolean show = !OverlayScopePolicy.shouldHideForSnooze(mSnooze.isSnoozed(), isSessionActive())
-                && OverlayScopePolicy.shouldShow(
-                isFieldScopeEnabled(),
-                FloatingDictationAccessibilityService.isEnabled(),
-                mScopeStateKnown,
-                isSessionActive(),
-
-                mTextFieldFocused || mLastImeHeight > 0);
-        if (!show && isScopeHoldActive()) {
-            scheduleScopeHoldRecheck();
-            return;
-        }
-        setScopeVisible(show, animate);
-    }
-
-    private void noteScopeTouch() {
-        mScopeHoldUntil = SystemClock.elapsedRealtime() + SCOPE_TOUCH_HOLD_MS;
-        cancelScopeHide();
-    }
-
-    private boolean isScopeHoldActive() {
-        return SystemClock.elapsedRealtime() < mScopeHoldUntil;
-    }
-
-    private void scheduleScopeHoldRecheck() {
-        if (mMainHandler == null) return;
-        long delay = Math.max(0L, mScopeHoldUntil - SystemClock.elapsedRealtime());
-        mMainHandler.removeCallbacks(mScopeHoldRecheckRunnable);
-        mMainHandler.postDelayed(mScopeHoldRecheckRunnable, delay + 50L);
-    }
-
-    private void setScopeVisible(boolean visible, boolean animate) {
-        if (mIsDestroyed || mOverlayView == null) return;
-        if (visible == !mScopeHidden) return;
-        mOverlayView.animate().cancel();
-        if (visible) showScope(animate);
-        else hideScope(animate);
-    }
-
-    private void showScope(boolean animate) {
-        mScopeHidden = false;
-        mOverlayView.setVisibility(View.VISIBLE);
-        mOverlayView.setAlpha(animate ? 0f : 1f);
-        if (animate) {
-            mOverlayView.animate()
-                    .alpha(1f)
-                    .setDuration(SCOPE_FADE_MS)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .start();
-        }
-        scheduleInactivityTimer();
-    }
-
-    private void hideScope(boolean animate) {
-        cancelScopeHide();
-        cancelInactivityTimer();
-        cancelAnimators();
-        mScopeHidden = true;
-        if (!animate) {
-            mOverlayView.setVisibility(View.GONE);
-            mOverlayView.setAlpha(1f);
-            return;
-        }
-        mOverlayView.animate()
-                .alpha(0f)
-                .setDuration(SCOPE_FADE_MS)
-                .setInterpolator(new AccelerateInterpolator())
-                .withEndAction(this::finishScopeHide)
-                .start();
-    }
-
-    private void finishScopeHide() {
-        if (mIsDestroyed || mOverlayView == null) return;
-
-        if (!mScopeHidden) {
-            mOverlayView.setAlpha(1f);
-            return;
-        }
-        mOverlayView.setVisibility(View.GONE);
-        mOverlayView.setAlpha(1f);
-    }
-
     private boolean isAnchoredToField() {
-        return mTextFieldFocused;
+        return mScope.isFieldFocused();
     }
 
     private boolean anchorToCaret() {
@@ -613,8 +526,8 @@ public class FloatingOverlayService extends Service {
     private void returnToSavedSpot() {
         if (mIsDestroyed || mParams == null || mOverlayView == null
                 || mWindowManager == null) return;
-        if (mTextFieldFocused || isFieldScopeEnabled()) return;
-        if (mSnooze.isSnoozed() || mScopeHidden || isSessionActive()) return;
+        if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
+        if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
         int[] spot = savedSpot();
         if (spot == null) return;
         if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
@@ -657,7 +570,7 @@ public class FloatingOverlayService extends Service {
         }
 
         private boolean onDown(MotionEvent event) {
-            noteScopeTouch();
+            mScope.noteTouch();
             cancelInactivityTimer();
             cancelAnimators();
             mWasRestingOnDown = mIsResting;
@@ -675,7 +588,7 @@ public class FloatingOverlayService extends Service {
         }
 
         private boolean onDrag(MotionEvent event) {
-            noteScopeTouch();
+            mScope.noteTouch();
             int dx = (int) (event.getRawX() - initialTouchX);
             int dy = (int) (event.getRawY() - initialTouchY);
             if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) beginDrag();
@@ -879,13 +792,13 @@ public class FloatingOverlayService extends Service {
         if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
 
-        if (!mSnooze.isSnoozed() && !mScopeHidden && anchorToCaret()) {
+        if (!mSnooze.isSnoozed() && !mScope.isHidden() && anchorToCaret()) {
             scheduleInactivityTimer();
         } else {
             snapToNearestEdge(null);
         }
 
-        applyScopeVisibility();
+        mScope.apply();
 
         updatePillGlyph();
     }
@@ -1222,9 +1135,7 @@ public class FloatingOverlayService extends Service {
     private void cancelCurrentTranscription() {
         mSession.invalidate();
         cancelSessionLimit();
-        mSession.reset();
-        mLastRawTranscript = null;
-        mSessionDictationContext = DictationContext.EMPTY;
+        resetTranscriptionState();
         mTranscribedResult = null;
         try { cancelRecording(); } catch (Throwable ignored) { }
         AudioDeviceManager.releaseMicrophone(this);
@@ -1236,6 +1147,12 @@ public class FloatingOverlayService extends Service {
     }
 
     /** Returns the card chrome to its idle state after a session ends or fails. */
+    private void resetTranscriptionState() {
+        mSession.reset();
+        mLastRawTranscript = null;
+        mSessionDictationContext = DictationContext.EMPTY;
+    }
+
     private void resetIdleChrome(CharSequence status) {
         if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
         if (mProgress != null) mProgress.setVisibility(View.GONE);
@@ -1243,7 +1160,7 @@ public class FloatingOverlayService extends Service {
         if (mStatusText != null) mStatusText.setText(status);
         clearPartialText();
         scheduleInactivityTimer();
-        applyScopeVisibility();
+        mScope.apply();
     }
 
     private void startPulseAnimation() {
@@ -1278,11 +1195,11 @@ public class FloatingOverlayService extends Service {
     private void hideForNow() {
         if (mIsDestroyed) return;
         mSnooze.snooze(System.currentTimeMillis());
-        mScopeHoldUntil = 0L;
+        mScope.clearHold();
 
         if (mSession.isRecording() || mSession.isResultPending()) cancelCurrentTranscription();
         if (isPanelVisible()) collapsePanel();
-        applyScopeVisibility();
+        mScope.apply();
 
         refreshNotification();
     }
@@ -1291,7 +1208,7 @@ public class FloatingOverlayService extends Service {
         if (!mSnooze.leave()) return;
         refreshNotification();
 
-        applyScopeVisibility();
+        mScope.apply();
     }
 
     private void scheduleSnoozeReturn(long delayMs) {
@@ -1398,9 +1315,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void deliverFinalText(String text) {
-        mSession.reset();
-        mLastRawTranscript = null;
-        mSessionDictationContext = DictationContext.EMPTY;
+        resetTranscriptionState();
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(idleHintRes());
@@ -1420,14 +1335,14 @@ public class FloatingOverlayService extends Service {
             }
 
             scheduleInactivityTimer();
-            applyScopeVisibility();
+            mScope.apply();
             return;
         }
 
         if (action == OverlayDelivery.Action.PILL_PASTE) {
             updatePillGlyph();
             scheduleInactivityTimer();
-            applyScopeVisibility();
+            mScope.apply();
             if (mBubbleRoot != null) {
                 mBubbleRoot.announceForAccessibility(
                         getString(R.string.floating_bubble_paste));
@@ -1441,7 +1356,7 @@ public class FloatingOverlayService extends Service {
         if (mPartialText != null) mPartialText.announceForAccessibility(text);
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
-        applyScopeVisibility();
+        mScope.apply();
 
         updatePillGlyph();
     }
@@ -1549,7 +1464,7 @@ public class FloatingOverlayService extends Service {
             mTranscribedResult = null;
             showPillDeliveryConfirmation();
             scheduleInactivityTimer();
-            applyScopeVisibility();
+            mScope.apply();
             return;
         }
         expandPanel();
@@ -1582,21 +1497,21 @@ public class FloatingOverlayService extends Service {
         }
         if (intent != null && ACTION_REFRESH_SCOPE.equals(intent.getAction())) {
             leaveSnooze();
-            applyScopeVisibility();
+            mScope.apply();
             anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_SHOW.equals(intent.getAction())) {
             leaveSnooze();
-            setScopeVisible(true, true);
+            mScope.show(true);
             anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_START.equals(intent.getAction())) {
             leaveSnooze();
-            applyScopeVisibility();
+            mScope.apply();
             anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
@@ -1728,7 +1643,7 @@ public class FloatingOverlayService extends Service {
                 && mTranscribedResult == null) {
             mHintText.setText(idleHintRes());
         }
-        applyScopeVisibility();
+        mScope.apply();
     }
 
     @StringRes
@@ -1746,7 +1661,7 @@ public class FloatingOverlayService extends Service {
         int currentX = mParams.x;
         int currentY = mParams.y;
         boolean wasResting = mIsResting;
-        boolean wasScopeHidden = mScopeHidden;
+        boolean wasScopeHidden = mScope.isHidden();
 
         cancelInactivityTimer();
         cancelAnimators();
@@ -1766,8 +1681,8 @@ public class FloatingOverlayService extends Service {
         mIsResting = wasResting;
         if (wasResting) applyRestingAppearance(mIsRestingLeft);
 
-        mScopeHidden = wasScopeHidden;
-        if (mScopeHidden) mOverlayView.setVisibility(View.GONE);
+        mScope.setHidden(wasScopeHidden);
+        if (wasScopeHidden) mOverlayView.setVisibility(View.GONE);
 
         setupGestureAndListeners();
         applyOverlayIconTints();
@@ -2000,11 +1915,11 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed) return;
         Boolean focused = FloatingDictationAccessibilityService.probeInputFieldFocused();
         if (focused == null || !focused) return;
-        mTextFieldFocused = true;
-        mScopeStateKnown = true;
+        mScope.setFieldFocused(true);
+        mScope.markStateKnown();
         leaveSnooze();
-        cancelScopeHide();
-        applyScopeVisibility();
+        mScope.cancelHide();
+        mScope.apply();
         if (mIsResting) leaveRestingState(false);
         anchorToCaret();
     }
@@ -2082,7 +1997,7 @@ public class FloatingOverlayService extends Service {
         cancelInactivityTimer();
         if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
 
-        if (mScopeHidden) return;
+        if (mScope.isHidden()) return;
         if (isPanelVisible()) return;
         if (mMainHandler != null) mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
     }
@@ -2342,9 +2257,7 @@ public class FloatingOverlayService extends Service {
     public void onTextTranscribed(String text, int sessionId) {
         postForSession(sessionId, () -> {
             if (text == null || text.trim().isEmpty()) {
-                mSession.reset();
-                mLastRawTranscript = null;
-                mSessionDictationContext = DictationContext.EMPTY;
+                resetTranscriptionState();
                 resetIdleChrome(getString(R.string.floating_status_ready));
                 return;
             }
