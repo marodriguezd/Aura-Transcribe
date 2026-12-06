@@ -352,18 +352,39 @@ public class MainActivity extends AppCompatActivity {
 
         if (switchFloating == null) return;
 
-        if (btnOverlayPerm != null) {
-            btnOverlayPerm.setOnClickListener(v -> {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                } catch (Throwable t) {
-                    Log.e(TAG, "Error opening overlay permission settings", t);
-                }
-            });
-        }
+        bindPermissionButtons(btnOverlayPerm, btnAccessibilityPerm);
+        setupFieldScopeSwitch();
 
+        switchFloating.setOnCheckedChangeListener(null);
+        boolean canOverlay = Settings.canDrawOverlays(this);
+        switchFloating.setChecked(canOverlay && isServiceRunning(FloatingOverlayService.class));
+        switchFloating.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (!isChecked) {
+                stopService(new Intent(this, FloatingOverlayService.class));
+                return;
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
+                openOverlayPermissionSettings();
+                switchFloating.setChecked(false);
+                return;
+            }
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingFloatingStart = true;
+                switchFloating.setChecked(false);
+                floatingMicPermissionLauncher.launch(
+                        new String[]{android.Manifest.permission.RECORD_AUDIO});
+                return;
+            }
+            startFloatingService();
+        });
+    }
+
+    private void bindPermissionButtons(Button btnOverlayPerm, Button btnAccessibilityPerm) {
+        if (btnOverlayPerm != null) {
+            btnOverlayPerm.setOnClickListener(v -> openOverlayPermissionSettings());
+        }
         if (btnAccessibilityPerm != null) {
             btnAccessibilityPerm.setOnClickListener(v -> {
                 try {
@@ -373,55 +394,30 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
+    }
 
-        MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
-        if (switchFieldScope != null) {
-            switchFieldScope.setOnCheckedChangeListener(null);
-            SettingsManager scopeSettings = new SettingsManager(this);
-            switchFieldScope.setChecked(scopeSettings.isFloatingFieldScopeEnabled());
-            switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
-
-                if (isServiceRunning(FloatingOverlayService.class)) {
-                    try {
-                        startService(new Intent(this, FloatingOverlayService.class)
-                                .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
-                    } catch (Throwable t) {
-                        Log.e(TAG, "Error refreshing the floating scope", t);
-                    }
-                }
-            });
+    private void openOverlayPermissionSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Throwable t) {
+            Log.e(TAG, "Error opening overlay permission settings", t);
         }
+    }
 
-        switchFloating.setOnCheckedChangeListener(null);
-        boolean canOverlay = Settings.canDrawOverlays(this);
-        boolean isFloatingEnabled = canOverlay && isServiceRunning(FloatingOverlayService.class);
-        switchFloating.setChecked(isFloatingEnabled);
-
-        switchFloating.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                if (!Settings.canDrawOverlays(this)) {
-                    UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
-                    try {
-                        Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:" + getPackageName()));
-                        startActivity(intent);
-                    } catch (Throwable ignored) { }
-                    switchFloating.setChecked(false);
-                    return;
-                }
-                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    pendingFloatingStart = true;
-                    switchFloating.setChecked(false);
-                    floatingMicPermissionLauncher.launch(
-                            new String[]{android.Manifest.permission.RECORD_AUDIO});
-                    return;
-                }
-                startFloatingService();
-            } else {
-                Intent serviceIntent = new Intent(this, FloatingOverlayService.class);
-                stopService(serviceIntent);
+    private void setupFieldScopeSwitch() {
+        MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
+        if (switchFieldScope == null) return;
+        switchFieldScope.setOnCheckedChangeListener(null);
+        switchFieldScope.setChecked(new SettingsManager(this).isFloatingFieldScopeEnabled());
+        switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
+            if (!isServiceRunning(FloatingOverlayService.class)) return;
+            try {
+                startService(new Intent(this, FloatingOverlayService.class)
+                        .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
+            } catch (Throwable t) {
+                Log.e(TAG, "Error refreshing the floating scope", t);
             }
         });
     }
@@ -772,11 +768,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startDebugModelDownload() {
-        if (!isDownloadingDebugModel.compareAndSet(false, true)) {
-            statusText.setText(R.string.debug_model_downloading);
-            return;
-        }
+        boolean started = isDownloadingDebugModel.compareAndSet(false, true);
         statusText.setText(R.string.debug_model_downloading);
+        if (!started) return;
         cancelDebugModelDownload.set(false);
         showDebugDownloadNotification(0, -1, -1);
         final Context appContext = getApplicationContext();
