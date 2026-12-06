@@ -87,31 +87,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.transcribe_file_activity);
 
-        View rootView = findViewById(R.id.root);
-        if (rootView != null) {
-            final int baseLeft = rootView.getPaddingLeft();
-            final int baseTop = rootView.getPaddingTop();
-            final int baseRight = rootView.getPaddingRight();
-            final int baseBottom = rootView.getPaddingBottom();
-            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                );
-                v.setPadding(
-                        baseLeft + insets.left,
-                        baseTop + insets.top,
-                        baseRight + insets.right,
-                        baseBottom + insets.bottom);
-                return windowInsets;
-            });
-        }
-
-        statusText = findViewById(R.id.txt_status);
-        progressBar = findViewById(R.id.progress_bar);
-        progressArea = findViewById(R.id.progress_area);
-        resultArea = findViewById(R.id.result_area);
-        resultText = findViewById(R.id.txt_result);
-        copyButton = findViewById(R.id.btn_copy);
+        applyInsets(findViewById(R.id.root));
+        bindViews();
 
         if (resultArea != null) {
             resultArea.setClipToOutline(true);
@@ -119,31 +96,63 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_close).setOnClickListener(v -> cancelAndClose());
         findViewById(R.id.btn_cancel).setOnClickListener(v -> cancelCurrentOperation());
-
-        copyButton.setOnClickListener(v -> {
-            String text = resultText.getText().toString();
-            if (!text.isEmpty()) {
-                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                ClipData clip = ClipData.newPlainText("Transcription", text);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    android.os.PersistableBundle extras = new android.os.PersistableBundle();
-                    extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
-                    clip.getDescription().setExtras(extras);
-                }
-                clipboard.setPrimaryClip(clip);
-                UiNotify.shortToast(this, getString(R.string.file_copied));
-            }
-        });
+        copyButton.setOnClickListener(v -> copyResult());
 
         Uri audioUri = getAudioUri();
         if (audioUri == null) {
-            statusText.setText(getString(R.string.file_error_no_audio_received));
-            progressBar.setVisibility(View.GONE);
+            showMissingAudio();
             return;
         }
 
         statusText.setText(getString(R.string.file_loading_model));
         initNative(this);
+    }
+
+    private void applyInsets(View rootView) {
+        if (rootView == null) return;
+        final int baseLeft = rootView.getPaddingLeft();
+        final int baseTop = rootView.getPaddingTop();
+        final int baseRight = rootView.getPaddingRight();
+        final int baseBottom = rootView.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            v.setPadding(
+                    baseLeft + insets.left,
+                    baseTop + insets.top,
+                    baseRight + insets.right,
+                    baseBottom + insets.bottom);
+            return windowInsets;
+        });
+    }
+
+    private void bindViews() {
+        statusText = findViewById(R.id.txt_status);
+        progressBar = findViewById(R.id.progress_bar);
+        progressArea = findViewById(R.id.progress_area);
+        resultArea = findViewById(R.id.result_area);
+        resultText = findViewById(R.id.txt_result);
+        copyButton = findViewById(R.id.btn_copy);
+    }
+
+    private void copyResult() {
+        String text = resultText.getText().toString();
+        if (text.isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        ClipData clip = ClipData.newPlainText("Transcription", text);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            android.os.PersistableBundle extras = new android.os.PersistableBundle();
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+            clip.getDescription().setExtras(extras);
+        }
+        clipboard.setPrimaryClip(clip);
+        UiNotify.shortToast(this, getString(R.string.file_copied));
+    }
+
+    private void showMissingAudio() {
+        statusText.setText(getString(R.string.file_error_no_audio_received));
+        progressBar.setVisibility(View.GONE);
     }
 
     private void cancelCurrentOperation() {
