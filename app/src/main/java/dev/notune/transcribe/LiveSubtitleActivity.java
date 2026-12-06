@@ -17,9 +17,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -57,24 +54,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_live_subtitle);
 
-        View rootView = findViewById(R.id.live_subtitle_root);
-        if (rootView != null) {
-            final int baseLeft = rootView.getPaddingLeft();
-            final int baseTop = rootView.getPaddingTop();
-            final int baseRight = rootView.getPaddingRight();
-            final int baseBottom = rootView.getPaddingBottom();
-            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                );
-                v.setPadding(
-                        baseLeft + insets.left,
-                        baseTop + insets.top,
-                        baseRight + insets.right,
-                        baseBottom + insets.bottom);
-                return windowInsets;
-            });
-        }
+        SystemBars.padKeepingBasePadding(findViewById(R.id.live_subtitle_root));
 
         mProjectionManager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
 

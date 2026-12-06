@@ -27,9 +27,6 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import java.io.File;
 import java.io.IOException;
@@ -107,22 +104,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     }
 
     private void applyInsets(View rootView) {
-        if (rootView == null) return;
-        final int baseLeft = rootView.getPaddingLeft();
-        final int baseTop = rootView.getPaddingTop();
-        final int baseRight = rootView.getPaddingRight();
-        final int baseBottom = rootView.getPaddingBottom();
-        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-            );
-            v.setPadding(
-                    baseLeft + insets.left,
-                    baseTop + insets.top,
-                    baseRight + insets.right,
-                    baseBottom + insets.bottom);
-            return windowInsets;
-        });
+        SystemBars.padKeepingBasePadding(rootView);
     }
 
     private void bindViews() {
