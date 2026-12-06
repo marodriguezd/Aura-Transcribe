@@ -152,17 +152,35 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        View rootView = findViewById(R.id.main_root);
-        if (rootView != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                );
-                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                return windowInsets;
-            });
-        }
+        applyEdgeToEdgeInsets();
+        bindHeaderActions();
+        bindMarkerSwitches();
+        setupSubtitleLines();
+        setupLanguageSpinner();
+        setupThemeGroup();
 
+        handleDownloadIntent(getIntent());
+
+        updateVoiceInputStatus();
+        setupFloatingModeControls();
+        setupMicModeControls();
+        setupMicDiagnostics();
+
+        maybeDownloadDebugModel();
+    }
+
+    private void applyEdgeToEdgeInsets() {
+        View rootView = findViewById(R.id.main_root);
+        if (rootView == null) return;
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return windowInsets;
+        });
+    }
+
+    private void bindHeaderActions() {
         statusText = findViewById(R.id.text_status);
         voiceStatusText = findViewById(R.id.text_voice_status);
         voiceStatusIcon = findViewById(R.id.img_voice_status);
@@ -175,36 +193,30 @@ public class MainActivity extends AppCompatActivity {
         voiceGrantButton.setOnClickListener(v -> checkAndRequestPermissions());
         voiceTryButton.setOnClickListener(v -> launchVoiceTest());
         voiceHelpButton.setOnClickListener(v -> showHelpDialog());
-
-        imeSettingsButton.setOnClickListener(v -> {
-             Intent intent = new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS);
-             startActivity(intent);
-        });
-
-        startSubsButton.setOnClickListener(v -> {
-            Intent intent = new Intent(this, LiveSubtitleActivity.class);
-            startActivity(intent);
-        });
+        imeSettingsButton.setOnClickListener(v ->
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        startSubsButton.setOnClickListener(v ->
+                startActivity(new Intent(this, LiveSubtitleActivity.class)));
 
         findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
+        openOnClick(R.id.btn_models, ModelsActivity.class);
+        openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
+        openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
+    }
 
-        findViewById(R.id.btn_models).setOnClickListener(v ->
-                startActivity(new Intent(this, ModelsActivity.class)));
+    private void openOnClick(int viewId, Class<?> target) {
+        findViewById(viewId).setOnClickListener(v -> startActivity(new Intent(this, target)));
+    }
 
-        findViewById(R.id.btn_post_process).setOnClickListener(v ->
-                startActivity(new Intent(this, PostProcessSettingsActivity.class)));
-
-        findViewById(R.id.btn_custom_words).setOnClickListener(v ->
-                startActivity(new Intent(this, CustomWordsActivity.class)));
-
+    private void bindMarkerSwitches() {
         bindMarkerSwitch(R.id.switch_auto_record, "auto_record", false);
         bindMarkerSwitch(R.id.switch_select_transcription, "select_transcription", false);
-
         bindMarkerSwitch(R.id.switch_pause_audio, "pause_audio", false);
-
         bindMarkerSwitch(R.id.switch_record_background, "stop_on_hide", true);
         bindMarkerSwitch(R.id.switch_auto_stop, "auto_stop", false);
+    }
 
+    private void setupSubtitleLines() {
         RadioGroup subsLinesGroup = findViewById(R.id.rg_subtitle_lines);
         int subsLines = SubtitlePrefs.getMaxLines(this);
         if (subsLines == 4) {
@@ -219,7 +231,9 @@ public class MainActivity extends AppCompatActivity {
                     : checkedId == R.id.rb_subs_all ? 0 : 2;
             SubtitlePrefs.setMaxLines(this, lines);
         });
+    }
 
+    private void setupLanguageSpinner() {
         android.widget.Spinner languageSpinner = findViewById(R.id.spinner_language);
         if (languageSpinner != null) {
             java.util.List<String> languageTags = new java.util.ArrayList<>();
@@ -268,7 +282,9 @@ public class MainActivity extends AppCompatActivity {
                                 android.widget.AdapterView<?> parent) {}
                     });
         }
+    }
 
+    private void setupThemeGroup() {
         RadioGroup themeGroup = findViewById(R.id.rg_theme);
         switch (ThemePrefs.getMode(this)) {
             case AppCompatDelegate.MODE_NIGHT_NO:
@@ -299,15 +315,6 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
-
-        handleDownloadIntent(getIntent());
-
-        updateVoiceInputStatus();
-        setupFloatingModeControls();
-        setupMicModeControls();
-        setupMicDiagnostics();
-
-        maybeDownloadDebugModel();
     }
 
     @Override
