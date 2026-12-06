@@ -378,20 +378,18 @@ public class FloatingOverlayService extends Service {
     }
 
     private void installAccessibilityListeners() {
-        FloatingDictationAccessibilityService.setFocusListener(isEditableFocused -> {
-            if (mMainHandler == null) return;
-            mMainHandler.post(() -> {
-                if (mIsDestroyed) return;
-                onTextFieldFocusChanged(isEditableFocused);
-            });
-        });
+        FloatingDictationAccessibilityService.setFocusListener(
+                isEditableFocused -> postToMain(() -> onTextFieldFocusChanged(isEditableFocused)));
         FloatingDictationAccessibilityService.setCaretMoveListener(this::onCaretMoved);
-        FloatingDictationAccessibilityService.setAvailabilityListener(available -> {
-            if (mMainHandler == null) return;
-            mMainHandler.post(() -> {
-                if (mIsDestroyed) return;
-                onAccessibilityAvailabilityChanged();
-            });
+        FloatingDictationAccessibilityService.setAvailabilityListener(
+                available -> postToMain(this::onAccessibilityAvailabilityChanged));
+    }
+
+    private void postToMain(Runnable action) {
+        if (mMainHandler == null) return;
+        mMainHandler.post(() -> {
+            if (mIsDestroyed) return;
+            action.run();
         });
     }
 
@@ -2314,25 +2312,59 @@ public class FloatingOverlayService extends Service {
         mMoveTargetValid = false;
     }
 
+    private boolean canMoveWindow() {
+        return !mIsDestroyed && mWindowManager != null && mOverlayView != null && mParams != null;
+    }
+
+    private int currentBubbleWidth() {
+        return (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
+                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+    }
+
+    private ValueAnimator animateBubbleX(int startX, int targetX, long durationMs,
+                                         android.view.animation.Interpolator interpolator,
+                                         Runnable onFinished) {
+        ValueAnimator animator = ValueAnimator.ofInt(startX, targetX);
+        animator.setDuration(durationMs);
+        animator.setInterpolator(interpolator);
+        animator.addUpdateListener(animation -> {
+            if (!canMoveWindow()) return;
+            int value = (int) animation.getAnimatedValue();
+            mParams.x = value;
+            mBubbleX = value;
+            updateWindowLayout();
+        });
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean canceled = false;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                canceled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (mIsDestroyed || canceled) return;
+                mParams.x = targetX;
+                mBubbleX = targetX;
+                if (onFinished != null) onFinished.run();
+            }
+        });
+        animator.start();
+        return animator;
+    }
+
     private void snapToNearestEdge(Runnable onEnd) {
-        if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) {
-            return;
-        }
+        if (!canMoveWindow()) return;
         cancelAnimators();
 
         float density = getResources().getDisplayMetrics().density;
-        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
                 ? mBubbleRoot.getHeight() : (int) (48 * density);
-
         int screenWidth = getRealScreenWidth();
-        int screenHeight = getRealScreenHeight();
-        int statusBar = systemBarInsets()[0];
         int startX = mParams.x;
-        int targetX = calculateNearestEdgeX(startX, bubbleWidth, screenWidth);
-        int startY = mParams.y;
-        int targetY = clampY(startY, bubbleHeight, screenHeight, statusBar);
+        int targetX = calculateNearestEdgeX(startX, currentBubbleWidth(), screenWidth);
+        int targetY = clampY(mParams.y, bubbleHeight, getRealScreenHeight(), systemBarInsets()[0]);
         mParams.y = targetY;
         mBubbleY = targetY;
 
@@ -2345,55 +2377,28 @@ public class FloatingOverlayService extends Service {
             scheduleInactivityTimer();
             return;
         }
-
-        mSnapAnimator = ValueAnimator.ofInt(startX, targetX);
-        mSnapAnimator.setDuration(300);
-        mSnapAnimator.setInterpolator(new android.view.animation.OvershootInterpolator(0.8f));
-        mSnapAnimator.addUpdateListener(animation -> {
-            if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) {
-                return;
-            }
-            int val = (int) animation.getAnimatedValue();
-            mParams.x = val;
-            mBubbleX = val;
-            updateWindowLayout();
-        });
-        mSnapAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean mCanceled = false;
-
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                mCanceled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (mIsDestroyed || mCanceled) return;
-                mParams.x = targetX;
-                mBubbleX = targetX;
-                if (mBubbleRoot != null) {
-                    try {
-                        mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    } catch (Throwable ignored) {}
-                }
-                saveBubblePosition();
-                if (onEnd != null) onEnd.run();
-                scheduleInactivityTimer();
-            }
-        });
-        mSnapAnimator.start();
+        mSnapAnimator = animateBubbleX(startX, targetX, 300,
+                new android.view.animation.OvershootInterpolator(0.8f), () -> {
+                    if (mBubbleRoot != null) {
+                        try {
+                            mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        } catch (Throwable ignored) {}
+                    }
+                    saveBubblePosition();
+                    if (onEnd != null) onEnd.run();
+                    scheduleInactivityTimer();
+                });
     }
 
     private void enterRestingState() {
         if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
-        if (isPanelVisible()) return;
-        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        if (isPanelVisible() || mWindowManager == null || mOverlayView == null || mParams == null) {
+            return;
+        }
         cancelInactivityTimer();
 
         if (!isAnchoredToField()) {
-            int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                    ? mBubbleRoot.getWidth() : measureBubbleWidth();
-            int edgeX = calculateNearestEdgeX(mParams.x, bubbleWidth, getRealScreenWidth());
+            int edgeX = calculateNearestEdgeX(mParams.x, currentBubbleWidth(), getRealScreenWidth());
             if (mParams.x != edgeX) {
                 snapToNearestEdge(this::shrinkToRestingState);
                 return;
@@ -2405,12 +2410,11 @@ public class FloatingOverlayService extends Service {
     private void shrinkToRestingState() {
         if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
         if (isPanelVisible()) return;
-        if (mWindowManager == null || mOverlayView == null || mParams == null) return;
+        if (!canMoveWindow()) return;
         cancelAnimators();
 
         float density = getResources().getDisplayMetrics().density;
-        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : measureBubbleWidth();
+        int bubbleWidth = currentBubbleWidth();
         int screenWidth = getRealScreenWidth();
         int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
         boolean anchored = isAnchoredToField();
@@ -2439,48 +2443,13 @@ public class FloatingOverlayService extends Service {
         mIsRestingInPlace = false;
         applyPillAppearance();
         if (!wasResting) return;
-
         cancelAnimators();
+        if (wasRestingInPlace || !canMoveWindow()) return;
 
-        if (wasRestingInPlace) return;
-
-        if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
-
-        float density = getResources().getDisplayMetrics().density;
-        int bubbleWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : measureBubbleWidth();
-        int screenWidth = getRealScreenWidth();
-
-        int targetX = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth);
+        int targetX = calculateNearestEdgeX(mParams.x, currentBubbleWidth(), getRealScreenWidth());
         if (animateX && mParams.x != targetX) {
-            int startX = mParams.x;
-            mDockAnimator = ValueAnimator.ofInt(startX, targetX);
-            mDockAnimator.setDuration(200);
-            mDockAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-            mDockAnimator.addUpdateListener(anim -> {
-                if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
-                int xVal = (int) anim.getAnimatedValue();
-                mParams.x = xVal;
-                mBubbleX = xVal;
-                updateWindowLayout();
-            });
-            mDockAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
-                private boolean mCanceled = false;
-
-                @Override
-                public void onAnimationCancel(android.animation.Animator animation) {
-                    mCanceled = true;
-                }
-
-                @Override
-                public void onAnimationEnd(android.animation.Animator animation) {
-                    if (mIsDestroyed || mCanceled) return;
-                    mParams.x = targetX;
-                    mBubbleX = targetX;
-                    saveBubblePosition();
-                }
-            });
-            mDockAnimator.start();
+            mDockAnimator = animateBubbleX(mParams.x, targetX, 200,
+                    new android.view.animation.DecelerateInterpolator(), this::saveBubblePosition);
         } else {
             mParams.x = targetX;
             mBubbleX = targetX;
