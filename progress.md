@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24371** líneas (Java 16871 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 371** líneas (Java 16 871 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,6 %** (−7937 líneas; Java −6911, Rust −1 026) |
+| Avance de reducción | **24,6 %** (−7 937 líneas; Java −6 911, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -141,11 +141,11 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 761 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 |  166 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 |  185 | OK |
-| C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
+| C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | 193 | R |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 |  877 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1097 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
-| C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
+| C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 204 | R |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
 | C6 | `MainActivity.java` | 1187 | 550 | −637 |  976 | R |
@@ -169,9 +169,9 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 134 | R |
 | C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | 68 | OK |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
-| C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | | — |
+| C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | 56 | R |
 | C8 | `DictationContext.java` | 125 | 60 | −65 | 60 | OK |
-| C8 | `CredentialOperations.java` | 123 | 60 | −63 | | — |
+| C8 | `CredentialOperations.java` | 123 | 60 | −63 | 57 | R |
 | C8 | `WaveformView.java` | 121 | 60 | −61 | | — |
 | C8 | `OverlayPillPolicy.java` | 112 | 60 | −52 | | — |
 | C8 | `AudioFocusPauser.java` | 110 | 60 | −50 | | — |
