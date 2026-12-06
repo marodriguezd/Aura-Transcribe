@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 771** líneas (Java 17 271 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 725** líneas (Java 17 225 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,3 %** (−7 537 líneas; Java −6 511, Rust −1 026) |
+| Avance de reducción | **23,5 %** (−7 583 líneas; Java −6 557, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -136,7 +136,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2488 | R |
-| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 818 | R |
+| C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 772 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1029 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 807 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
@@ -528,3 +528,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S7: compactación de bloques de una sola sentencia en `FloatingOverlayService` | 54 bloques `if/else if/for/while { una sentencia }` pasan a una línea (mismo orden y misma condición, sin declaraciones entre ellos), como ya hace el resto del archivo; servicio 2599 → 2491 (−108); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S7: tap de la píldora en `FloatingOverlayService` | `handlePendingResult` unifica la guarda de destrucción y las dos salidas (resultado en vuelo → abrir tarjeta; transcripción pendiente → reintentar pegado) de `onPillTap` y `onRestingPillTap`; servicio 2491 → 2488 (−3); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `NeuroSymbolicHarness` | 47 bloques de una sola sentencia pasan a una línea (mismo orden y condiciones); clase 705 → 611 (−94), por debajo de su objetivo 755; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `FloatingDictationAccessibilityService` | 23 bloques de una sola sentencia pasan a una línea; clase 818 → 772 (−46); typecheck del host 0 errores |
