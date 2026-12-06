@@ -46,14 +46,10 @@ final class SecureCredentialStore {
     static String decryptFromString(SecretKey key, String stored)
             throws CredentialStoreException, GeneralSecurityException {
         if (stored == null || stored.isEmpty()) throw new CredentialStoreException("credential store is empty");
-        if (!stored.startsWith(FORMAT_PREFIX)) {
-            throw new CredentialStoreException("unsupported or corrupt credential format version");
-        }
+        if (!stored.startsWith(FORMAT_PREFIX)) throw new CredentialStoreException("unsupported or corrupt credential format version");
         String body = stored.substring(FORMAT_PREFIX.length());
         int separator = body.indexOf(':');
-        if (separator <= 0 || separator == body.length() - 1) {
-            throw new CredentialStoreException("truncated credential payload");
-        }
+        if (separator <= 0 || separator == body.length() - 1) throw new CredentialStoreException("truncated credential payload");
         byte[] iv, ciphertext;
         try {
             Base64.Decoder b64 = Base64.getDecoder();
@@ -62,9 +58,7 @@ final class SecureCredentialStore {
         } catch (IllegalArgumentException e) {
             throw new CredentialStoreException("credential payload is not valid base64", e);
         }
-        if (iv.length == 0 || ciphertext.length == 0) {
-            throw new CredentialStoreException("credential payload has empty fields");
-        }
+        if (iv.length == 0 || ciphertext.length == 0) throw new CredentialStoreException("credential payload has empty fields");
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
         try {
@@ -111,9 +105,7 @@ final class SecureCredentialStore {
                         "encrypted credential could not be verified after writing (" + reason(e) + ")", e);
             }
         }
-        if (!secret.equals(verified)) {
-            throw new CredentialStoreException("encrypted credential could not be verified after writing");
-        }
+        if (!secret.equals(verified)) throw new CredentialStoreException("encrypted credential could not be verified after writing");
     }
 
     String read() throws CredentialStoreException {
