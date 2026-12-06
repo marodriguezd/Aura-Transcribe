@@ -90,9 +90,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         applyInsets(findViewById(R.id.root));
         bindViews();
 
-        if (resultArea != null) {
-            resultArea.setClipToOutline(true);
-        }
+        if (resultArea != null) resultArea.setClipToOutline(true);
 
         findViewById(R.id.btn_close).setOnClickListener(v -> cancelAndClose());
         findViewById(R.id.btn_cancel).setOnClickListener(v -> cancelCurrentOperation());
@@ -235,9 +233,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 }
             } else {
                 statusText.setText(status);
-                if (status != null && status.startsWith("Error")) {
-                    progressBar.setVisibility(View.GONE);
-                }
+                if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
             }
         });
     }
@@ -246,9 +242,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (opId != currentOpId) return;
         runOnUiThread(() -> {
             if (opId != currentOpId) return;
-            if (text != null && !text.trim().isEmpty() && !isFinishing() && !isDestroyed()) {
-                chunkTexts.add(text.trim());
-            }
+            if (text != null && !text.trim().isEmpty() && !isFinishing() && !isDestroyed()) chunkTexts.add(text.trim());
 
             CountDownLatch latch = pendingChunk;
             if (latch != null) latch.countDown();
@@ -333,9 +327,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
             int sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
             int channelCount = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             if (channelCount < 1) channelCount = 1;
-            if (sampleRate <= 0) {
-                throw new IOException("Input declares an invalid sample rate: " + sampleRate);
-            }
+            if (sampleRate <= 0) throw new IOException("Input declares an invalid sample rate: " + sampleRate);
             Log.i(TAG, "Audio: mime=" + mime + " rate=" + sampleRate + " channels=" + channelCount);
 
             codec = MediaCodec.createDecoderByType(mime);
@@ -415,9 +407,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         while (!outputDone) {
             if (cancelRequested.get()) throw new CancellationException();
 
-            if (!inputDone && feedInput(codec, extractor, timeoutUs)) {
-                inputDone = true;
-            }
+            if (!inputDone && feedInput(codec, extractor, timeoutUs)) inputDone = true;
 
             int outputBufferIndex = codec.dequeueOutputBuffer(bufferInfo, timeoutUs);
 
@@ -440,9 +430,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
             if (outputBufferIndex < 0) continue;
 
-            if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                outputDone = true;
-            }
+            if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
 
             ByteBuffer outputBuffer = codec.getOutputBuffer(outputBufferIndex);
             if (outputBuffer != null && bufferInfo.size > 0) {
@@ -461,9 +449,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                         chunk[filled++] = shortBuf.get() / 32768.0f;
                     } else {
                         float sum = 0f;
-                        for (int c = 0; c < channelCount; c++) {
-                            sum += shortBuf.get() / 32768.0f;
-                        }
+                        for (int c = 0; c < channelCount; c++) sum += shortBuf.get() / 32768.0f;
                         chunk[filled++] = sum / channelCount;
                     }
                     if (filled == chunk.length) {
@@ -476,9 +462,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
             codec.releaseOutputBuffer(outputBufferIndex, false);
         }
 
-        if (filled > 0) {
-            transcribeChunk(chunk, filled, sampleRate, opId);
-        }
+        if (filled > 0) transcribeChunk(chunk, filled, sampleRate, opId);
     }
 
     private static boolean feedInput(MediaCodec codec, MediaExtractor extractor, long timeoutUs) {
@@ -523,18 +507,14 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 try {
                     if (latch.await(200, TimeUnit.MILLISECONDS)) {
                         String err = chunkError.get();
-                        if (err != null) {
-                            throw new UserVisibleDecodeException(err);
-                        }
+                        if (err != null) throw new UserVisibleDecodeException(err);
                         return;
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new CancellationException();
                 }
-                if (System.currentTimeMillis() > deadline) {
-                    throw new UserVisibleDecodeException(getString(R.string.file_error_timeout));
-                }
+                if (System.currentTimeMillis() > deadline) throw new UserVisibleDecodeException(getString(R.string.file_error_timeout));
             }
         } finally {
             pendingChunk = null;
@@ -578,9 +558,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                     if (opId != currentOpId || cancelRequested.get()
                             || isFinishing() || isDestroyed()) return;
 
-                    if (BuildConfig.DEBUG) {
-                        Log.w(TAG, "Post-process failed, showing raw text: " + error);
-                    }
+                    if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, showing raw text: " + error);
                     showResult(text);
                 }
             });
@@ -599,9 +577,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             if (opId != currentOpId || isFinishing() || isDestroyed()) return;
             statusText.setText(status);
-            if (status != null && status.startsWith("Error")) {
-                progressBar.setVisibility(View.GONE);
-            }
+            if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
         });
     }
 
