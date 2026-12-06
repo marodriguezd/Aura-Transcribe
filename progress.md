@@ -29,15 +29,15 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 904** líneas (Java 17 404 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 915** líneas (Java 17 415 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,9 %** (−7 404 líneas; Java −6 378, Rust −1 026) |
+| Avance de reducción | **22,9 %** (−7 393 líneas; Java −6 367, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | Typecheck completo del host `/tmp/tc.sh` **0 errores** tras cada uno de los ocho commits del 2026-12-06 (post-processing, settings, models, file decode, subtítulos, accesibilidad); `cargo fmt --check` PASS; JNI **37**; gates Python en curso al escribir esta fila. Antes: `OverlaySessionControllerTest` **9/9** en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; `OverlayGesturesTest` + `OverlayNotificationsTest` + `OverlayThemingTest` + `OverlayWindowGeometryTest` **28/28**; typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | Typecheck completo del host (`$TMPDIR/opencode/tc/tc.sh`, 89 fuentes) **0 errores** tras el split de `FloatingOverlayService.onCreate` (2026-12-06) y tras cada uno de los ocho commits anteriores del 2026-12-06 (post-processing, settings, models, file decode, subtítulos, accesibilidad); `cargo fmt --check` PASS; JNI **37**; gates Python en curso al escribir esta fila. Antes: `OverlaySessionControllerTest` **9/9** en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; `OverlayGesturesTest` + `OverlayNotificationsTest` + `OverlayThemingTest` + `OverlayWindowGeometryTest` **28/28**; typecheck completo del host: **77 fuentes Android compiladas con `javac` y 0 errores** (android.jar API 37 + `R.jar` de librerías + `R.java` generada desde `res/`); `javac` + JUnit 4.13.2: **6/6** `OverlayThemingTest` en su ubicación final, `tests/pending/run.sh` → `TARGET PASS 0/0`; antes **10/10** (`OverlayGesturesTest` 7 + `OverlayNotificationsTest` 3) y **11/11** (`CommittedTranscriptTest` 6 + `CaptionWindowTest` 5); antes: **10/10** `ProviderEndpointTest` y **14/14** `PromptTemplateTest` en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S34/S35 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2591 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2602 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 819 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1023 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 805 | R |
@@ -424,7 +424,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 del overlay (`onCreate` 63, `installPillTouchListener` 112, `snapToNearestEdge` 69, `leaveRestingState` 56), de `FloatingDictationAccessibilityService` (`onAccessibilityEvent` 67) y de `PostProcessSettingsActivity` (`deleteOrResetSelectedPrompt` 64, `showAddAppRuleDialog` 66); después, compactación de `FloatingOverlayService` (2631, objetivo 1750), `RustInputMethodService` (1023, objetivo 600) y `MainActivity` (1004, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 del overlay (`installPillTouchListener` 110), de `FloatingDictationAccessibilityService` (`onAccessibilityEvent` 67) y de `PostProcessSettingsActivity` (`deleteOrResetSelectedPrompt` 64, `showAddAppRuleDialog` 66); después, compactación de `FloatingOverlayService` (2631, objetivo 1750), `RustInputMethodService` (1023, objetivo 600) y `MainActivity` (1004, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -512,3 +512,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 3/5 S16: `FloatingOverlayService` animación y haptics | `snapToNearestEdge` y `leaveRestingState` comparten `animateBubbleX` con callback de cierre (el cancelado y el final de posición viven una vez), `canMoveWindow`/`currentBubbleWidth` sustituyen las guardas y el fallback repetidos, y `tickBubble(int)` unifica las cuatro haptics de la píldora; servicio 2631 → 2591 (−40); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3/5 S16: `MainActivity.setupFloatingModeControls` | método de 80 líneas partido en `bindPermissionButtons`, `openOverlayPermissionSettings` (intención compartida por los dos caminos) y `setupFieldScopeSwitch`; el arranque de la descarga fija el estado una sola vez; actividad 1004 → 998 (−6); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Checkpoint de medición (2) | producción **24 904** (Java 17 404 + Rust 7 500), 22,9 % de reducción; `check_jni_parity` 37 y `check_repo_hygiene` PASS tras los últimos commits; `cargo fmt` no cambia (sin ediciones Rust) |
+| 2026-12-06 | en curso | Fase 3 S16: `FloatingOverlayService.onCreate` | método de 63 líneas partido en `initSnooze`, `hasStartPermissions` (las dos guardas devuelven `false` tras `failStart`), `startNativeForeground` (nativo + FGS, conservando los `catch (Throwable)` de contrato) y `attachOverlayView`; servicio 2591 → 2602 (+11 por la descomposición); typecheck del host 0 errores; JNI parity 37 |

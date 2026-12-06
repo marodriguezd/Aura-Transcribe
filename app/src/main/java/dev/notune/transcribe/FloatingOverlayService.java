@@ -173,7 +173,12 @@ public class FloatingOverlayService extends Service {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        initSnooze();
+        if (!hasStartPermissions() || !startNativeForeground()) return;
+        attachOverlayView();
+    }
 
+    private void initSnooze() {
         mSnooze = new OverlaySnoozeController(
                 new OverlaySnoozeController.Storage() {
                     @Override
@@ -191,37 +196,43 @@ public class FloatingOverlayService extends Service {
                     if (mMainHandler != null) mMainHandler.removeCallbacks(mSnoozeReturnRunnable);
                 });
         mSnooze.restore(System.currentTimeMillis());
+    }
 
+    private boolean hasStartPermissions() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             failStart("RECORD_AUDIO not granted; refusing to start floating service",
                     R.string.floating_service_name, R.string.floating_need_mic_body, null);
-            return;
+            return false;
         }
-
         if (!Settings.canDrawOverlays(this)) {
             failStart("Overlay permission missing; refusing to start floating service",
                     R.string.floating_overlay_permission_title,
                     R.string.floating_overlay_permission_msg, null);
-            return;
+            return false;
         }
+        return true;
+    }
 
+    private boolean startNativeForeground() {
         try {
             initNative(this);
         } catch (Throwable t) {
             failStart("Error in initNative", R.string.floating_service_name,
                     R.string.floating_start_failed_body, t);
-            return;
+            return false;
         }
-
         try {
             startMicrophoneForeground();
         } catch (Throwable t) {
             failStart("Failed to start foreground service", R.string.floating_service_name,
                     R.string.floating_start_failed_body, t);
-            return;
+            return false;
         }
+        return true;
+    }
 
+    private void attachOverlayView() {
         try {
             setupOverlayView();
             SettingsManager sm = new SettingsManager(this);
