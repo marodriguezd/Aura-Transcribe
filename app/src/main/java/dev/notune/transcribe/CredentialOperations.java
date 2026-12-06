@@ -17,17 +17,13 @@ final class CredentialOperations {
     private final Consumer<String> failureReporter;
 
     CredentialOperations(Executor lane, Consumer<String> failureReporter) {
-        if (lane == null || failureReporter == null) {
-            throw new IllegalArgumentException("lane and failureReporter are required");
-        }
+        if (lane == null || failureReporter == null) throw new IllegalArgumentException("lane and failureReporter are required");
         this.lane = lane;
         this.failureReporter = failureReporter;
     }
 
     void submit(Operation operation, Executor callbackExecutor, Completion completion) {
-        if (operation == null) {
-            throw new IllegalArgumentException("operation is required");
-        }
+        if (operation == null) throw new IllegalArgumentException("operation is required");
         lane.execute(() -> {
             boolean success;
             try {
@@ -44,9 +40,7 @@ final class CredentialOperations {
     }
 
     <T> void submitValue(Callable<T> operation, Executor callbackExecutor, Consumer<T> completion) {
-        if (operation == null) {
-            throw new IllegalArgumentException("operation is required");
-        }
+        if (operation == null) throw new IllegalArgumentException("operation is required");
         lane.execute(() -> {
             T value = null;
             try {
