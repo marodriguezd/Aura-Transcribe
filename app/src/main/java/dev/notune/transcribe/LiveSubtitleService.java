@@ -168,20 +168,26 @@ public class LiveSubtitleService extends Service {
 
     private void stopSubtitleSession() {
         isRecording = false;
+        stopAudioCapture();
+        resetTranslationState();
+        mSubtitleSourceLanguage = SubtitleTranslationTargets.AUTO;
+        mSessionResolvedSourceCode = null;
+        if (mTranslator != null) {
+            mTranslator.cancelAll();
+            mTranslator = null;
+        }
+        removeOverlay();
+        cleanupNative();
+    }
+
+    private void stopAudioCapture() {
         AudioRecord record;
         Thread thread;
         synchronized (mAudioLock) {
             record = mAudioRecord;
             thread = mAudioThread;
         }
-        if (record != null) {
-            try {
-                if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-                    record.stop();
-                }
-            } catch (Exception ignored) {
-            }
-        }
+        stopQuietly(record);
         if (thread != null && thread != Thread.currentThread()) {
             try {
                 thread.join(500);
@@ -209,7 +215,10 @@ public class LiveSubtitleService extends Service {
             }
             mMediaProjection = null;
         }
+    }
 
+    /** Clears every in-flight translation and the text built from it. */
+    private void resetTranslationState() {
         mTranslationQueue.reset();
         mUtteranceGeneration++;
         mCaptionBuffer.clear();
@@ -219,32 +228,27 @@ public class LiveSubtitleService extends Service {
         mPendingPartialSource = null;
         mPartialBusy = false;
         mTranslationFallbackToOriginal = false;
+        mTranslationUnavailableNotified = false;
         if (mSubtitleContextWindow != null) mSubtitleContextWindow.clearCache();
         if (mDisplayStabilizer != null) {
             mDisplayStabilizer.resetUtterance();
             mDisplayStabilizer.resetWindow();
         }
-        mTranslationUnavailableNotified = false;
-        mSubtitleSourceLanguage = SubtitleTranslationTargets.AUTO;
-        mSessionResolvedSourceCode = null;
-        if (mTranslator != null) {
-            mTranslator.cancelAll();
-            mTranslator = null;
-        }
-        removeOverlay();
-        cleanupNative();
     }
 
-    private static void releaseRecord(AudioRecord record) {
-        if (record == null) {
-            return;
-        }
+    private static void stopQuietly(AudioRecord record) {
+        if (record == null) return;
         try {
             if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
                 record.stop();
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private static void releaseRecord(AudioRecord record) {
+        if (record == null) return;
+        stopQuietly(record);
         try {
             record.release();
         } catch (Exception ignored) {
@@ -272,19 +276,10 @@ public class LiveSubtitleService extends Service {
         mSessionResolvedSourceCode = null;
         mSubtitleContextWindow = new SubtitleContextWindow();
         mDisplayStabilizer = new SubtitleDisplayStabilizer();
-        mLastTranslatedPartial = "";
-        mLastPartialSource = "";
         mLastPartialTranslateTimeMs = 0L;
-        mPendingPartialSource = null;
-        mPartialBusy = false;
-        mTranslationFallbackToOriginal = false;
+        resetTranslationState();
         mTranslationMode = !SubtitleTranslationTargets.AUTO.equals(mTranslationTarget);
         mTranslator = mTranslationMode ? new OnDeviceSubtitleTranslator() : null;
-        mTranslationQueue.reset();
-        mUtteranceGeneration++;
-        mCaptionBuffer.clear();
-        mLastPartial = "";
-        mTranslationUnavailableNotified = false;
 
         View closeBtn = mOverlayView.findViewById(R.id.btn_close_subs);
         closeBtn.setOnClickListener(v -> {
