@@ -27,11 +27,11 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`, `CommittedTranscript`, `CaptionWindow`, `OverlayGestures`, `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController`, `Notifications`); **costuras de `plan.md` §13 cerradas** |
+| Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 044** líneas (Java 17 544 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 019** líneas (Java 17 519 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,5 %** (−7 264 líneas; Java −6 238, Rust −1 026) |
+| Avance de reducción | **22,6 %** (−7 289 líneas; Java −6 263, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **363 casos verdes** en 50 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2666 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2641 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 807 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
@@ -423,7 +423,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: S2 y los métodos-dios del overlay ya están partidos; siguen `LiveSubtitleService` (949, objetivo 604) por sus métodos > 60 líneas, `RustInputMethodService.onCreateInputView` (S5) y `MainActivity.startDebugModelDownload` (S6), luego el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -492,4 +492,5 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S41: `OverlaySessionController` + `FloatingOverlayService` | test primero (9 casos) en rojo (`cannot find symbol`); máquina de estados pura de 54 líneas (`start`/`stop`/`reset`/`invalidate`/`beginHold`/`endHold`/`finishHold`, id por sesión) y servicio 2716 → 2705 que pierde los cuatro campos y sus transiciones repartidas; **9/9** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores |
 | 2026-12-06 | en curso | Promoción S41: `OverlaySessionControllerTest` | `git mv` a `app/src/test/`; **9/9** verde en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 354 → 363 casos (50 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S42: `Notifications` + overlay/subtítulos | canal común, `serviceIntent`, builder *ongoing* y `post` de error; overlay 2705 → 2666 y subtítulos 955 → 949 (−44 en total) a cambio de la clase de 55 líneas (neto +11, D37); sin test JVM por `Context` (D19); typecheck completo del host 0 errores |
+| 2026-12-06 | en curso | Fase 3 S2/S16: `reapplyTheme`, `onCreate`, `setupOverlayView`, `setupGestureAndListeners` | `reapplyTheme` 109 → 55 líneas: `copyChrome` recorre una tabla de ids y traslada visibilidad/texto/checked/rotación a la vista reinflada, y `isPanelVisible()` sustituye diez guardas repetidas; `onCreate` delega los cinco abandonos en `failStart(...)` (+`startMicrophoneForeground`); `setupOverlayView` se parte en `inflateThemedOverlay`/`createWindowParams`/`installAccessibilityListeners`; `setupGestureAndListeners` (182) se parte en `installPillTouchListener` (con `onDown`/`onDrag`/`onUp`/`onCancelGesture`) e `installOverlayActions` + `installPostProcessToggle`; `updateWindowLayout()` absorbe diez `updateViewLayout` con su try/catch y `resetIdleChrome` los tres reseteos de tarjeta duplicados; servicio 2666 → 2641 (−25) con typecheck del host 0 errores |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
