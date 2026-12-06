@@ -101,9 +101,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
         try {
             Boolean fieldFocused = probeInputFieldFocus();
-            if (fieldFocused != null) {
-                notifyFocusListener(fieldFocused);
-            }
+            if (fieldFocused != null) notifyFocusListener(fieldFocused);
         } catch (RuntimeException e) {
             Log.w(TAG, "Could not report the focus state on connect", e);
         }
@@ -265,9 +263,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             field.getBoundsInScreen(bounds);
             if (bounds.isEmpty()) return null;
             RectF caret = caretRect(field);
-            if (caret != null) {
-                return new CaretAnchor(caret.left, caret.top, caret.bottom, true);
-            }
+            if (caret != null) return new CaretAnchor(caret.left, caret.top, caret.bottom, true);
 
             return new CaretAnchor(bounds.left, bounds.top, bounds.bottom, false);
         } catch (RuntimeException e) {
@@ -307,9 +303,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     @SuppressWarnings("deprecation")
     private static Parcelable[] characterLocations(Bundle extras) {
         String key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return extras.getParcelableArray(key, Parcelable.class);
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return extras.getParcelableArray(key, Parcelable.class);
         return extras.getParcelableArray(key);
     }
 
@@ -342,9 +336,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     @Override
     public boolean onUnbind(Intent intent) {
-        if (sInstance == this) {
-            sInstance = null;
-        }
+        if (sInstance == this) sInstance = null;
         cancelEditObservation();
         clearLastFocusedNode();
         notifyAvailabilityListener();
@@ -354,9 +346,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     @Override
     public void onDestroy() {
-        if (sInstance == this) {
-            sInstance = null;
-        }
+        if (sInstance == this) sInstance = null;
         cancelEditObservation();
         mLearningExecutor.shutdown();
         clearLastFocusedNode();
@@ -368,9 +358,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
-            if (event == null) {
-                return;
-            }
+            if (event == null) return;
             CharSequence eventPkg = event.getPackageName();
             int eventType = event.getEventType();
             if (handleOwnPackageEvent(eventPkg, eventType, event.getClassName())) return;
@@ -389,9 +377,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 handleSelectionChangedEvent(event, eventPkg);
                 return;
             }
-            if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-                handleViewFocusedEvent(event);
-            }
+            if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) handleViewFocusedEvent(event);
         } catch (RuntimeException t) {
             Log.w(TAG, "Error handling accessibility event", t);
         }
@@ -442,14 +428,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     private void setLastFocusedNode(AccessibilityNodeInfo node) {
         synchronized (this) {
-            if (mLastFocusedNode != null) {
-                release(mLastFocusedNode);
-            }
+            if (mLastFocusedNode != null) release(mLastFocusedNode);
             mLastFocusedNode = node;
         }
-        if (node != null) {
-            notifyFocusListener(true);
-        }
+        if (node != null) notifyFocusListener(true);
     }
 
     private void clearLastFocusedNode() {
@@ -461,9 +443,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 cleared = true;
             }
         }
-        if (cleared) {
-            notifyFocusListener(false);
-        }
+        if (cleared) notifyFocusListener(false);
     }
 
     private static void release(AccessibilityNodeInfo node) {
@@ -506,14 +486,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             rootNode = getRootInActiveWindow();
             if (rootNode != null) {
                 focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (focusedNode == null) {
-                    focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-                }
+                if (focusedNode == null) focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
                 if (focusedNode != null) {
                     DictationContext fromActive = extractContextFromNode(focusedNode, ownPackage);
-                    if (!fromActive.isEmpty()) {
-                        return fromActive;
-                    }
+                    if (!fromActive.isEmpty()) return fromActive;
                 }
             }
         } catch (RuntimeException ignored) {
@@ -523,9 +499,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
 
         synchronized (this) {
-            if (mLastFocusedNode == null) {
-                return DictationContext.EMPTY;
-            }
+            if (mLastFocusedNode == null) return DictationContext.EMPTY;
             try {
                 mLastFocusedNode.refresh();
                 return extractContextFromNode(mLastFocusedNode, ownPackage);
@@ -540,15 +514,9 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (node == null) return DictationContext.EMPTY;
         CharSequence pkgSeq = node.getPackageName();
         String pkg = pkgSeq != null ? pkgSeq.toString() : "";
-        if (ownPackage != null && ownPackage.equals(pkg)) {
-            return DictationContext.EMPTY;
-        }
-        if (!node.isEditable() || !node.isEnabled()) {
-            return DictationContext.EMPTY;
-        }
-        if (node.isPassword()) {
-            return DictationContext.of(pkg, "", "");
-        }
+        if (ownPackage != null && ownPackage.equals(pkg)) return DictationContext.EMPTY;
+        if (!node.isEditable() || !node.isEnabled()) return DictationContext.EMPTY;
+        if (node.isPassword()) return DictationContext.of(pkg, "", "");
         CharSequence textSeq = node.getText();
         String fullText = textSeq != null ? textSeq.toString() : "";
         int selStart = node.getTextSelectionStart();
@@ -570,14 +538,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     public OverlayDelivery.Kind performInsert(CharSequence text) {
-        if (text == null || text.length() == 0) {
-            return OverlayDelivery.Kind.FAILED;
-        }
+        if (text == null || text.length() == 0) return OverlayDelivery.Kind.FAILED;
         AccessibilityNodeInfo targetNode = findInsertTarget();
         try {
-            if (tryInsertText(targetNode, text)) {
-                return OverlayDelivery.Kind.INSERTED;
-            }
+            if (tryInsertText(targetNode, text)) return OverlayDelivery.Kind.INSERTED;
         } finally {
             if (targetNode != null) release(targetNode);
         }
@@ -590,9 +554,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             rootNode = getRootInActiveWindow();
             if (rootNode != null) {
                 AccessibilityNodeInfo target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (target == null) {
-                    target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-                }
+                if (target == null) target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
                 if (target != null) return target;
             }
         } catch (RuntimeException e) {
@@ -671,9 +633,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (insertedText == null || insertedText.trim().isEmpty()) return;
         synchronized (mEditLock) {
             mMainHandler.removeCallbacks(mEditDebounceRunnable);
-            if (mEditObservation != null) {
-                mEditObservation.cancel();
-            }
+            if (mEditObservation != null) mEditObservation.cancel();
             mEditObservation = new CorrectionLearner.ObservationWindow(
                     insertedText, targetPackage, SystemClock.elapsedRealtime());
         }
@@ -703,9 +663,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     return;
                 }
                 CharSequence t = source.getText();
-                if (t != null) {
-                    updatedText = t.toString();
-                }
+                if (t != null) updatedText = t.toString();
             }
         } catch (RuntimeException ignored) {
         } finally {
@@ -716,9 +674,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             List<CharSequence> texts = event.getText();
             if (texts != null && !texts.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
-                for (CharSequence cs : texts) {
-                    if (cs != null) sb.append(cs);
-                }
+                for (CharSequence cs : texts) if (cs != null) sb.append(cs);
                 updatedText = sb.toString();
             }
         }
@@ -793,9 +749,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     }
 
     public static boolean copyToClipboardFallback(Context context, CharSequence text) {
-        if (context == null || text == null || text.length() == 0) {
-            return false;
-        }
+        if (context == null || text == null || text.length() == 0) return false;
         Context appContext = context.getApplicationContext();
         if (!setClipboardSafely(appContext, text)) {
             Log.e(TAG, "Neither accessibility insertion nor the clipboard write succeeded");
