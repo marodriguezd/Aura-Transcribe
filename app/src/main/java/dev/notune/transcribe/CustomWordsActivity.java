@@ -1,14 +1,10 @@
 package dev.notune.transcribe;
 
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -36,7 +32,7 @@ public class CustomWordsActivity extends AppCompatActivity {
 
         settings = new SettingsManager(this);
 
-        applyInsets(findViewById(R.id.custom_words_root));
+        SystemBars.pad(findViewById(R.id.custom_words_root));
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
@@ -50,17 +46,6 @@ public class CustomWordsActivity extends AppCompatActivity {
 
         loadWordsAsync(switchAutoLearn, edit, save);
         save.setOnClickListener(v -> saveWordsAsync(edit, save));
-    }
-
-    private void applyInsets(View rootView) {
-        if (rootView == null) return;
-        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-            );
-            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-            return windowInsets;
-        });
     }
 
     private void loadWordsAsync(MaterialSwitch switchAutoLearn, TextInputEditText edit,

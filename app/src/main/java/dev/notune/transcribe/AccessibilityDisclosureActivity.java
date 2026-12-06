@@ -6,9 +6,6 @@ import android.provider.Settings;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
@@ -20,14 +17,7 @@ public class AccessibilityDisclosureActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_accessibility_disclosure);
 
-        ViewCompat.setOnApplyWindowInsetsListener(
-                findViewById(R.id.a11y_disclosure_root), (v, windowInsets) -> {
-                    Insets insets = windowInsets.getInsets(
-                            WindowInsetsCompat.Type.systemBars()
-                                    | WindowInsetsCompat.Type.displayCutout());
-                    v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                    return windowInsets;
-                });
+        SystemBars.pad(findViewById(R.id.a11y_disclosure_root));
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());

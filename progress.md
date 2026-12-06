@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 429** líneas (Java 16 929 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 359** líneas (Java 16 859 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,4 %** (−7 879 líneas; Java −6 853, Rust −1 026) |
+| Avance de reducción | **24,6 %** (−7 949 líneas; Java −6 923, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -143,16 +143,16 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 |  185 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | 193 | R |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 |  875 | R |
-| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1097 | R |
+| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1087 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 204 | R |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 |  104 | SUELO (déficit 11) |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 |  974 | R |
-| C6 | `ModelsActivity.java` | 761 | 353 | −408 |  598 | R |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  588 | R |
-| C6 | `RecognizeActivity.java` | 369 | 171 | −198 |  313 | R |
-| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 |  233 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 |  964 | R |
+| C6 | `ModelsActivity.java` | 761 | 353 | −408 |  586 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  570 | R |
+| C6 | `RecognizeActivity.java` | 369 | 171 | −198 |  300 | R |
+| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 |  213 | R |
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 |  927 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 |  537 | R |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 |  156 | OK |
@@ -166,7 +166,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 |  322 | SUELO (déficit 81) |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 89 | OK |
 | C8 | `App.java` | 178 | 86 | −92 |  95 | — |
-| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 |  130 | R |
+| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 |  115 | R |
 | C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 |  66 | OK |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
 | C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | 56 | R |
@@ -179,7 +179,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `LocalePrefs.java` | 103 | 60 | −43 |  77 | — |
 | C8 | `MicLevelView.java` | 103 | 60 | −43 |  87 | — |
 | C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 |  41 | — |
-| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 |  58 | R |
+| C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 |  48 | R |
 | C8 | `ApiKeyRead.java` | 88 | 60 | −28 | | — |
 | C8 | `InputFieldHeuristic.java` | 85 | 60 | −25 | | — |
 | C8 | `ModelAvailability.java` | 85 | 60 | −25 | | — |
@@ -551,3 +551,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S7: `OverlayDismissTarget` sale de `FloatingOverlayService` | El objetivo de descarte poseía cinco campos y cinco métodos (view, círculo, params, adjunto, hover) mezclados con el resto del servicio. La clase nueva (157) posee el ciclo completo con un `Host` que le da acceso al `WindowManager`, la posición de la burbuja, la pantalla, el inset de navegación, la exploración táctil y la háptica: `show` (inflado perezoso con tema nocturno, adjuntar y animar), `updateHover` (misma geometría: centros a 32 dp, umbral 100 dp), `hide` (fundido y retirada) y `destroy` (retirada en onDestroy con su propio mensaje). Servicio 2488 → 2385 (−103); typecheck del host 0 errores (90 fuentes) |
 | 2026-12-06 | cierre | Checkpoint final de la sesión | producción **24 329** (Java 16 829 + Rust 7 500), 24,7 % de reducción; todos los métodos > 60 partidos; 6 gates ejecutables + 10 self-tests + `cargo fmt` PASS; typecheck del host 0 errores; CI pendiente |
 | 2026-12-06 | en curso | Fase 5 S7: `OverlayScopeController` sale de `FloatingOverlayService` | La visibilidad de la píldora según el campo enfocado mezclaba nueve campos y runnables con el resto del servicio. El controlador posee el estado (`hidden`, `fieldFocused`, `stateKnown`, `seedRetried`, `holdUntil`) y sus transiciones (`apply` con la política `OverlayScopePolicy` intacta, `scheduleHide`/`cancelHide`, retención táctil de 2,5 s con rechequeo, `show` forzado para `ACTION_SHOW`, fundido de 160 ms y `finishHide`). Un `Host` le da la vista, el handler, el estado de sesión/snooze/ajustes/accesibilidad, la altura del IME y los tres efectos (temporizador de inactividad, cancelación de animadores). Servicio 2385 → 2298 (−87); typecheck del host 0 errores (91 fuentes) |
+| 2026-12-06 | en curso | Fase 2 S12: `SystemBars` unifica el padding de barras del sistema | Ocho actividades repetían el mismo listener de insets (`systemBars | displayCutout`) y los mismos imports. La clase nueva (33) expone `pad` (reemplaza padding) y `padKeepingBasePadding` (captura el padding base una vez, como las dos variantes aditivas), y cada actividad queda en una llamada; además se retiran los imports que quedaron sin uso. 8 archivos 116 → 8 líneas (−108), clase +33, neto −75; typecheck del host 0 errores (92 fuentes) |
