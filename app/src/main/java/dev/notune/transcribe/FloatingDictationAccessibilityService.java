@@ -560,25 +560,17 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return TextFieldSelection.extract(appPackage, fullText, selStart, selEnd);
     }
 
-    public enum Delivery {
-        INSERTED,
-
-        COPIED,
-
-        FAILED
-    }
-
-    public static Delivery deliverText(Context context, CharSequence text) {
-        if (text == null || text.length() == 0) return Delivery.FAILED;
+    public static OverlayDelivery.Kind deliverText(Context context, CharSequence text) {
+        if (text == null || text.length() == 0) return OverlayDelivery.Kind.FAILED;
         FloatingDictationAccessibilityService service = sInstance;
         if (service != null) return service.performInsert(text);
 
-        return copyToClipboardFallback(context, text) ? Delivery.COPIED : Delivery.FAILED;
+        return copyToClipboardFallback(context, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
     }
 
-    public Delivery performInsert(CharSequence text) {
+    public OverlayDelivery.Kind performInsert(CharSequence text) {
         if (text == null || text.length() == 0) {
-            return Delivery.FAILED;
+            return OverlayDelivery.Kind.FAILED;
         }
 
         AccessibilityNodeInfo rootNode = null;
@@ -626,7 +618,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
                         startEditObservation(text.toString(), targetPkg);
                     }
-                    return Delivery.INSERTED;
+                    return OverlayDelivery.Kind.INSERTED;
                 }
 
                 targetNode.refresh();
@@ -650,7 +642,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
                         startEditObservation(text.toString(), targetPkg);
                     }
-                    return Delivery.INSERTED;
+                    return OverlayDelivery.Kind.INSERTED;
                 }
             }
         } catch (RuntimeException e) {
@@ -661,7 +653,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             }
         }
 
-        return copyToClipboardFallback(this, text) ? Delivery.COPIED : Delivery.FAILED;
+        return copyToClipboardFallback(this, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
     }
 
     private void startEditObservation(String insertedText, String targetPackage) {

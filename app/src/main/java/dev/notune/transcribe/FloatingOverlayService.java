@@ -1581,12 +1581,14 @@ public class FloatingOverlayService extends Service {
         if (mHintText != null) mHintText.setText(idleHintRes());
         if (mCancelButton != null) mCancelButton.setVisibility(View.GONE);
 
-        FloatingDictationAccessibilityService.Delivery delivery =
+        OverlayDelivery.Kind delivery =
                 FloatingDictationAccessibilityService.deliverText(this, text);
-        if (delivery == FloatingDictationAccessibilityService.Delivery.INSERTED) {
+        boolean cardVisible = mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE;
+        OverlayDelivery.Action action = OverlayDelivery.afterAttempt(delivery, cardVisible);
+        if (action == OverlayDelivery.Action.CONFIRM) {
             mTranscribedResult = null;
             mInsertButton.setVisibility(View.GONE);
-            if (mPanelRoot != null && mPanelRoot.getVisibility() == View.VISIBLE) {
+            if (cardVisible) {
                 showDeliveryConfirmation(R.string.floating_status_inserted);
             } else {
                 showPillDeliveryConfirmation();
@@ -1597,7 +1599,7 @@ public class FloatingOverlayService extends Service {
             return;
         }
 
-        if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) {
+        if (action == OverlayDelivery.Action.PILL_PASTE) {
             updatePillGlyph();
             scheduleInactivityTimer();
             applyScopeVisibility();
@@ -1608,9 +1610,7 @@ public class FloatingOverlayService extends Service {
             return;
         }
 
-        mStatusText.setText(delivery == FloatingDictationAccessibilityService.Delivery.COPIED
-                ? R.string.floating_status_copied
-                : R.string.floating_status_ready);
+        mStatusText.setText(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
         showBodyText(text, false);
 
         if (mPartialText != null) {
@@ -1621,6 +1621,12 @@ public class FloatingOverlayService extends Service {
         applyScopeVisibility();
 
         updatePillGlyph();
+    }
+
+    private int deliveryStatusRes(OverlayDelivery.Status status) {
+        if (status == OverlayDelivery.Status.INSERTED) return R.string.floating_status_inserted;
+        if (status == OverlayDelivery.Status.COPIED) return R.string.floating_status_copied;
+        return R.string.floating_status_ready;
     }
 
     private void showDeliveryConfirmation(@StringRes int statusRes) {
@@ -1703,16 +1709,13 @@ public class FloatingOverlayService extends Service {
     private void insertPendingResult() {
         String text = mTranscribedResult;
         if (text == null || text.trim().isEmpty()) return;
-        FloatingDictationAccessibilityService.Delivery delivery =
+        OverlayDelivery.Kind delivery =
                 FloatingDictationAccessibilityService.deliverText(this, text);
-        if (delivery != FloatingDictationAccessibilityService.Delivery.FAILED) {
+        if (delivery != OverlayDelivery.Kind.FAILED) {
             mTranscribedResult = null;
             if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
 
-            showDeliveryConfirmation(delivery
-                    == FloatingDictationAccessibilityService.Delivery.INSERTED
-                    ? R.string.floating_status_inserted
-                    : R.string.floating_status_copied);
+            showDeliveryConfirmation(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
             return;
         }
         if (!copyTranscriptToClipboard(text)) {
@@ -1726,9 +1729,9 @@ public class FloatingOverlayService extends Service {
     private void retryPillPaste() {
         String text = mTranscribedResult;
         if (text == null || text.trim().isEmpty()) return;
-        FloatingDictationAccessibilityService.Delivery delivery =
+        OverlayDelivery.Kind delivery =
                 FloatingDictationAccessibilityService.deliverText(this, text);
-        if (delivery == FloatingDictationAccessibilityService.Delivery.INSERTED) {
+        if (delivery == OverlayDelivery.Kind.INSERTED) {
             mTranscribedResult = null;
             showPillDeliveryConfirmation();
             scheduleInactivityTimer();
@@ -1736,9 +1739,7 @@ public class FloatingOverlayService extends Service {
             return;
         }
         expandPanel();
-        mStatusText.setText(delivery == FloatingDictationAccessibilityService.Delivery.COPIED
-                ? R.string.floating_status_copied
-                : R.string.floating_status_ready);
+        mStatusText.setText(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
         showBodyText(text, false);
         if (mInsertButton != null) mInsertButton.setVisibility(View.VISIBLE);
         updatePillGlyph();
