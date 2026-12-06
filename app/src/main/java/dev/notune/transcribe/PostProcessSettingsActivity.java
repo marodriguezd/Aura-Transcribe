@@ -145,26 +145,34 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_post_process_settings);
-
-        View rootView = findViewById(R.id.post_process_root);
-        if (rootView != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
-                Insets insets = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
-                );
-                v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-                return windowInsets;
-            });
-        }
+        applyInsets();
 
         settings = new SettingsManager(this);
         mainHandler = new Handler(Looper.getMainLooper());
 
+        bindViews();
+        setupProviderDropdown();
+        setupPromptDropdown();
+        setupEnableSwitch();
+        setupActions();
+    }
+
+    private void applyInsets() {
+        View rootView = findViewById(R.id.post_process_root);
+        if (rootView == null) return;
+        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return windowInsets;
+        });
+    }
+
+    private void bindViews() {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) {
             toolbar.setNavigationOnClickListener(v -> finish());
         }
-
         switchEnabled = findViewById(R.id.switch_pp_enabled);
         switchVoiceEdit = findViewById(R.id.switch_pp_voice_edit);
         dropdownProvider = findViewById(R.id.dropdown_provider);
@@ -184,20 +192,26 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         editModel = findViewById(R.id.edit_model);
         editPrompt = findViewById(R.id.edit_prompt);
         btnRefreshModels = findViewById(R.id.btn_refresh_models);
+        btnSave = findViewById(R.id.btn_save);
+        btnTestConnection = findViewById(R.id.btn_test_connection);
         btnManageLocalModels.setOnClickListener(v -> showLocalModelsDialog());
+    }
+
+    private void setupProviderDropdown() {
         String[] labels = new String[SettingsManager.PROVIDERS.length];
         for (int i = 0; i < SettingsManager.PROVIDERS.length; i++) {
             labels[i] = SettingsManager.PROVIDERS[i].label;
         }
         dropdownProvider.setAdapter(new ArrayAdapter<>(
                 this, android.R.layout.simple_list_item_1, labels));
-
         dropdownProvider.setOnItemClickListener((parent, view, position, id) -> {
             SettingsManager.Provider p = SettingsManager.PROVIDERS[position];
             selectedProviderId = p.id;
             updateProviderUi(p, true);
         });
+    }
 
+    private void setupPromptDropdown() {
         dropdownPromptProfile.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= promptProfileIds.size()) return;
             selectPrompt(promptProfileIds.get(position));
@@ -205,7 +219,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnPromptNew.setOnClickListener(v -> createPromptProfile());
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());
+    }
 
+    private void setupEnableSwitch() {
         switchEnabled.setEnabled(false);
         switchEnabled.setChecked(false);
         switchEnabled.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -226,15 +242,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 layoutApiKey.setError(null);
             }
         });
+    }
 
+    private void setupActions() {
         btnRefreshModels.setOnClickListener(v -> fetchModels());
-
-        btnSave = findViewById(R.id.btn_save);
         btnSave.setOnClickListener(v -> saveAndClose());
-
-        btnTestConnection = findViewById(R.id.btn_test_connection);
         btnTestConnection.setOnClickListener(v -> testConnection(btnTestConnection));
-
         switchVoiceEdit.setEnabled(false);
         dropdownProvider.setEnabled(false);
         dropdownPromptProfile.setEnabled(false);
@@ -978,18 +991,15 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         final String providerToSave = selectedProviderId != null
                 ? selectedProviderId : SettingsManager.PROVIDERS[0].id;
         final boolean isLocalLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(providerToSave);
-
         boolean nowEnabled = SettingsManager.resolveEnabledOnSave(
                 providerToSave, switchEnabled.isChecked());
         final String apiKey = editApiKey.getText().toString().trim();
-
         if (!isLocalLlm && nowEnabled && apiKey.isEmpty()) {
             nowEnabled = false;
             switchEnabled.setChecked(false);
             layoutApiKey.setError(getString(R.string.pp_api_key_required));
             UiNotify.shortToast(this, R.string.pp_api_key_required);
         }
-
         final boolean requestedEnabled = nowEnabled;
         final String apiUrlToSave = editApiUrl.getText().toString().trim();
         final String modelToSave = editModel.getText().toString().trim();
@@ -1005,94 +1015,96 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             settings.setApiUrl(apiUrlToSave);
             settings.setModelName(modelToSave);
             settings.setVoiceEditEnabled(voiceEditToSave);
-            boolean promptsSaved = true;
-            final List<String> savedDraftKeys = new ArrayList<>();
-            final Map<String, String> updatedBodies = new HashMap<>();
-            for (Map.Entry<String, String> entry : draftsSnapshot.entrySet()) {
-                if (settings.savePromptBody(entry.getKey(), entry.getValue())) {
-                    savedDraftKeys.add(entry.getKey());
-                    updatedBodies.put(entry.getKey(), settings.getPromptBody(entry.getKey()));
-                } else {
-                    promptsSaved = false;
-                }
-            }
+            PromptSave saved = saveDrafts(draftsSnapshot);
             settings.setActivePromptProfileId(promptIdToSave);
-            final boolean allPromptsSaved = promptsSaved;
-
             if (isLocalLlm) {
-                final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
-                final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
-                final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
-                settings.setPostProcessEnabled(effectiveEnabled);
-                mainHandler.post(() -> {
-                    setSaving(false);
-                    if (isFinishing() || isDestroyed()) return;
-                    for (String key : savedDraftKeys) {
-                        draftPromptBodies.remove(key);
-                    }
-                    storedPromptBodies.putAll(updatedBodies);
-                    if (!allPromptsSaved) {
-                        UiNotify.longToast(this, R.string.pp_prompt_save_failed);
-                    }
-                    hasValidLocalModel = validModel;
-                    if (requestedEnabled && !effectiveEnabled) {
-                        suppressEnableChecks = true;
-                        try {
-                            switchEnabled.setChecked(false);
-                        } finally {
-                            suppressEnableChecks = false;
-                        }
-                        UiNotify.longToast(this, !validModel ? R.string.pp_local_model_required : R.string.pp_local_engine_unavailable);
-                    }
-                    if (wasEnabled && !effectiveEnabled) {
-                        PostProcessor.cancelAll();
-                        Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
-                        cancelIntent.setPackage(getPackageName());
-                        sendBroadcast(cancelIntent);
-                    }
-                    if (afterPersist != null) afterPersist.onPersisted(true);
-                });
-                return;
+                finishLocalLlmSave(wasEnabled, requestedEnabled, saved, afterPersist);
+            } else {
+                finishCloudSave(wasEnabled, requestedEnabled, apiKey, saved, afterPersist);
             }
+        });
+    }
 
-            mainHandler.post(() -> {
+    private static final class PromptSave {
+        final List<String> keys = new ArrayList<>();
+        final Map<String, String> bodies = new HashMap<>();
+        boolean allSaved = true;
+    }
+
+    private PromptSave saveDrafts(Map<String, String> drafts) {
+        PromptSave result = new PromptSave();
+        for (Map.Entry<String, String> entry : drafts.entrySet()) {
+            if (settings.savePromptBody(entry.getKey(), entry.getValue())) {
+                result.keys.add(entry.getKey());
+                result.bodies.put(entry.getKey(), settings.getPromptBody(entry.getKey()));
+            } else {
+                result.allSaved = false;
+            }
+        }
+        return result;
+    }
+
+    private void finishLocalLlmSave(boolean wasEnabled, boolean requestedEnabled,
+                                    PromptSave saved, PersistCallback afterPersist) {
+        final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
+        final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
+        final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
+        settings.setPostProcessEnabled(effectiveEnabled);
+        mainHandler.post(() -> {
+            setSaving(false);
+            if (isFinishing() || isDestroyed()) return;
+            applySavedDrafts(saved);
+            hasValidLocalModel = validModel;
+            if (requestedEnabled && !effectiveEnabled) {
+                suppressEnableChecks = true;
+                try {
+                    switchEnabled.setChecked(false);
+                } finally {
+                    suppressEnableChecks = false;
+                }
+                UiNotify.longToast(this, !validModel
+                        ? R.string.pp_local_model_required : R.string.pp_local_engine_unavailable);
+            }
+            if (wasEnabled && !effectiveEnabled) cancelRunningPostProcess();
+            if (afterPersist != null) afterPersist.onPersisted(true);
+        });
+    }
+
+    private void finishCloudSave(boolean wasEnabled, boolean requestedEnabled, String apiKey,
+                                 PromptSave saved, PersistCallback afterPersist) {
+        mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            applySavedDrafts(saved);
+            settings.setApiKey(apiKey, mainHandler::post, apiKeySaved -> {
+                setSaving(false);
                 if (isFinishing() || isDestroyed()) return;
-                for (String key : savedDraftKeys) {
-                    draftPromptBodies.remove(key);
+                boolean effectiveEnabled = requestedEnabled && apiKeySaved;
+                settings.setPostProcessEnabledAsync(effectiveEnabled);
+                if (apiKeySaved) apiKeyUnreadable = false;
+                layoutApiKey.setError(apiKey.isEmpty() && effectiveEnabled
+                        ? getString(R.string.pp_api_key_required) : null);
+                if (!apiKeySaved) {
+                    switchEnabled.setChecked(false);
+                    layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
+                    UiNotify.longToast(this, R.string.pp_api_key_save_failed);
                 }
-                storedPromptBodies.putAll(updatedBodies);
-                if (!allPromptsSaved) {
-                    UiNotify.longToast(this, R.string.pp_prompt_save_failed);
-                }
-
-                settings.setApiKey(apiKey, mainHandler::post, saved -> {
-                    setSaving(false);
-                    if (isFinishing() || isDestroyed()) return;
-                    boolean effectiveEnabled = requestedEnabled && saved;
-                    settings.setPostProcessEnabledAsync(effectiveEnabled);
-                    if (saved) {
-                        apiKeyUnreadable = false;
-                    }
-
-                    layoutApiKey.setError(apiKey.isEmpty() && effectiveEnabled
-                            ? getString(R.string.pp_api_key_required) : null);
-                    if (!saved) {
-                        switchEnabled.setChecked(false);
-                        layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
-                        UiNotify.longToast(this, R.string.pp_api_key_save_failed);
-                    }
-
-                    if (wasEnabled && !effectiveEnabled) {
-                        PostProcessor.cancelAll();
-                        Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
-                        cancelIntent.setPackage(getPackageName());
-                        sendBroadcast(cancelIntent);
-                    }
-
-                    if (afterPersist != null) afterPersist.onPersisted(saved);
-                });
+                if (wasEnabled && !effectiveEnabled) cancelRunningPostProcess();
+                if (afterPersist != null) afterPersist.onPersisted(apiKeySaved);
             });
         });
+    }
+
+    private void applySavedDrafts(PromptSave saved) {
+        for (String key : saved.keys) draftPromptBodies.remove(key);
+        storedPromptBodies.putAll(saved.bodies);
+        if (!saved.allSaved) UiNotify.longToast(this, R.string.pp_prompt_save_failed);
+    }
+
+    private void cancelRunningPostProcess() {
+        PostProcessor.cancelAll();
+        Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
+        cancelIntent.setPackage(getPackageName());
+        sendBroadcast(cancelIntent);
     }
 
     private void setSaving(boolean saving) {
