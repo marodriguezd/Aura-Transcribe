@@ -217,33 +217,39 @@ public class ModelsActivity extends AppCompatActivity {
                     : Locale.forLanguageTag(tag).getDisplayName() + " (" + tag + ")");
         }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        languageSpinner.setAdapter(adapter);
+        languageSpinner.setAdapter(spinnerAdapter(labels));
         languageSpinner.setSelection(Math.max(0, tags.indexOf(stored)), false);
-        languageSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        languageSpinner.setOnItemSelectedListener(new OnChoiceSelected() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String tag = tags.get(position);
                 String current = readConfig("model_language");
                 if (current.equalsIgnoreCase("auto")) current = "";
                 if (tag.equals(current)) return;
-
-                String value = tag.isEmpty() ? "auto" : tag;
-                writeConfig("model_language", value);
-                if (tag.isEmpty()) {
-                    writeConfig("device_language", deviceLanguageTag());
-                }
+                writeConfig("model_language", tag.isEmpty() ? "auto" : tag);
+                if (tag.isEmpty()) writeConfig("device_language", deviceLanguageTag());
                 snackbar(getString(R.string.models_language_saved));
-                statusText.setText(getString(R.string.models_loading));
-                reloadModelNative(ModelsActivity.this);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
+                reloadAfterConfigChange();
             }
         });
+    }
+
+    private abstract static class OnChoiceSelected implements AdapterView.OnItemSelectedListener {
+        @Override
+        public void onNothingSelected(AdapterView<?> parent) {
+        }
+    }
+
+    private ArrayAdapter<String> spinnerAdapter(List<String> labels) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
+    }
+
+    private void reloadAfterConfigChange() {
+        statusText.setText(getString(R.string.models_loading));
+        reloadModelNative(this);
     }
 
     private static String deviceLanguageTag() {
@@ -269,12 +275,9 @@ public class ModelsActivity extends AppCompatActivity {
             labels.add(getString(labelRes[i]));
         }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
+        spinner.setAdapter(spinnerAdapter(labels));
         spinner.setSelection(Math.max(0, values.indexOf(stored)), false);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        spinner.setOnItemSelectedListener(new OnChoiceSelected() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
@@ -282,12 +285,7 @@ public class ModelsActivity extends AppCompatActivity {
                 if (current.isEmpty()) current = "13";
                 if (value.equals(current)) return;
                 writeConfig("stream_context_right", value);
-                statusText.setText(getString(R.string.models_loading));
-                reloadModelNative(ModelsActivity.this);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
+                reloadAfterConfigChange();
             }
         });
     }
@@ -307,23 +305,15 @@ public class ModelsActivity extends AppCompatActivity {
             labels.add(v.isEmpty() ? getString(R.string.models_threads_auto) : v);
         }
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
+        spinner.setAdapter(spinnerAdapter(labels));
         spinner.setSelection(Math.max(0, values.indexOf(stored)), false);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        spinner.setOnItemSelectedListener(new OnChoiceSelected() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
                 if (value.equals(readConfig("model_threads"))) return;
                 writeConfig("model_threads", value);
-                statusText.setText(getString(R.string.models_loading));
-                reloadModelNative(ModelsActivity.this);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
+                reloadAfterConfigChange();
             }
         });
     }
@@ -338,11 +328,7 @@ public class ModelsActivity extends AppCompatActivity {
 
         List<String> labels = new ArrayList<>(1);
         labels.add(getString(R.string.models_backend_cpu));
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
+        spinner.setAdapter(spinnerAdapter(labels));
         spinner.setSelection(0, false);
 
         spinner.setEnabled(false);
@@ -439,48 +425,51 @@ public class ModelsActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showLinksDialog() {
-        ArrayAdapter<ModelLink> adapter = new ArrayAdapter<ModelLink>(
-                this, R.layout.item_model_link, MODEL_LINKS) {
+    private interface LinkRowBinder {
+        void bind(View row, int position);
+    }
+
+    private <T> ArrayAdapter<T> linkAdapter(T[] items, LinkRowBinder binder) {
+        return new ArrayAdapter<T>(this, R.layout.item_model_link, items) {
             @Override
             public View getView(int position, View convertView, android.view.ViewGroup parent) {
                 View row = convertView != null ? convertView
                         : getLayoutInflater().inflate(R.layout.item_model_link, parent, false);
-                ModelLink link = MODEL_LINKS[position];
-                ((TextView) row.findViewById(R.id.txt_link_name)).setText(link.name);
-                ((TextView) row.findViewById(R.id.txt_link_size)).setText(link.size);
-                ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
+                binder.bind(row, position);
                 return row;
             }
         };
+    }
+
+    private void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException e) {
+            snackbar(getString(R.string.models_no_browser));
+        }
+    }
+
+    private void showLinksDialog() {
+        ArrayAdapter<ModelLink> adapter = linkAdapter(MODEL_LINKS, (row, position) -> {
+            ModelLink link = MODEL_LINKS[position];
+            ((TextView) row.findViewById(R.id.txt_link_name)).setText(link.name);
+            ((TextView) row.findViewById(R.id.txt_link_size)).setText(link.size);
+            ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
+        });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_links_title)
-                .setAdapter(adapter, (d, which) -> {
-                    Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(MODEL_LINKS[which].url));
-                    try {
-                        startActivity(view);
-                    } catch (android.content.ActivityNotFoundException e) {
-                        snackbar(getString(R.string.models_no_browser));
-                    }
-                })
+                .setAdapter(adapter, (d, which) -> openUrl(MODEL_LINKS[which].url))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }
 
     private void showRecommendedPacksDialog() {
-        ArrayAdapter<RecommendedPack> adapter = new ArrayAdapter<RecommendedPack>(
-                this, R.layout.item_model_link, RECOMMENDED_PACKS) {
-            @Override
-            public View getView(int position, View convertView, android.view.ViewGroup parent) {
-                View row = convertView != null ? convertView
-                        : getLayoutInflater().inflate(R.layout.item_model_link, parent, false);
-                RecommendedPack pack = RECOMMENDED_PACKS[position];
-                ((TextView) row.findViewById(R.id.txt_link_name)).setText(pack.titleRes);
-                ((TextView) row.findViewById(R.id.txt_link_size)).setText("");
-                ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
-                return row;
-            }
-        };
+        ArrayAdapter<RecommendedPack> adapter = linkAdapter(RECOMMENDED_PACKS, (row, position) -> {
+            RecommendedPack pack = RECOMMENDED_PACKS[position];
+            ((TextView) row.findViewById(R.id.txt_link_name)).setText(pack.titleRes);
+            ((TextView) row.findViewById(R.id.txt_link_size)).setText("");
+            ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
+        });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_recommended_packs_title)
                 .setAdapter(adapter, (d, which) -> {
@@ -488,12 +477,7 @@ public class ModelsActivity extends AppCompatActivity {
                     if (pack.isPostProcessSettings) {
                         startActivity(new Intent(this, PostProcessSettingsActivity.class));
                     } else if (pack.actionUrl != null) {
-                        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(pack.actionUrl));
-                        try {
-                            startActivity(view);
-                        } catch (android.content.ActivityNotFoundException e) {
-                            snackbar(getString(R.string.models_no_browser));
-                        }
+                        openUrl(pack.actionUrl);
                     }
                 })
                 .setPositiveButton(android.R.string.ok, null)
@@ -505,37 +489,27 @@ public class ModelsActivity extends AppCompatActivity {
         long size = querySize(uri);
 
         if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".gguf")) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.models_import_bad_title)
-                    .setMessage(R.string.models_import_bad_body)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
+            showImportBadDialog();
             return;
         }
-
         name = sanitizeModelFileName(name);
-        if (name == null) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.models_import_bad_title)
-                    .setMessage(R.string.models_import_bad_body)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
-            return;
-        }
-        if (size > ModelImportHelper.MAX_MODEL_SIZE_BYTES) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.models_import_bad_title)
-                    .setMessage(R.string.models_import_bad_body)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
+        if (name == null || size > ModelImportHelper.MAX_MODEL_SIZE_BYTES) {
+            showImportBadDialog();
             return;
         }
         if (size > 0 && DeviceStorage.availableBytes(this, getFilesDir()) < size + FREE_SPACE_MARGIN) {
             snackbar(getString(R.string.models_import_no_space));
             return;
         }
-
         importModel(uri, name, size);
+    }
+
+    private void showImportBadDialog() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.models_import_bad_title)
+                .setMessage(R.string.models_import_bad_body)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void importModel(Uri uri, String name, long size) {
