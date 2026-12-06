@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 019** líneas (Java 17 519 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 023** líneas (Java 17 523 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,6 %** (−7 289 líneas; Java −6 263, Rust −1 026) |
+| Avance de reducción | **22,5 %** (−7 285 líneas; Java −6 259, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **363 casos verdes** en 50 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -137,7 +137,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 |---|---|---:|---:|---:|---:|---|
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2641 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 807 | R |
-| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1023 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
@@ -148,12 +148,12 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 | 988 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | 995 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 949 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 942 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -423,7 +423,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: S2 y los métodos-dios del overlay ya están partidos; siguen `LiveSubtitleService` (949, objetivo 604) por sus métodos > 60 líneas, `RustInputMethodService.onCreateInputView` (S5) y `MainActivity.startDebugModelDownload` (S6), luego el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: S2, S5, el `onCreate` de `MainActivity` y los métodos-dios del overlay ya están partidos; siguen `LiveSubtitleService` (949, objetivo 604) por sus métodos > 60 líneas, `RustInputMethodService.onCreateInputView` (S5) y `MainActivity.startDebugModelDownload` (S6), luego el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -492,5 +492,8 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S41: `OverlaySessionController` + `FloatingOverlayService` | test primero (9 casos) en rojo (`cannot find symbol`); máquina de estados pura de 54 líneas (`start`/`stop`/`reset`/`invalidate`/`beginHold`/`endHold`/`finishHold`, id por sesión) y servicio 2716 → 2705 que pierde los cuatro campos y sus transiciones repartidas; **9/9** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores |
 | 2026-12-06 | en curso | Promoción S41: `OverlaySessionControllerTest` | `git mv` a `app/src/test/`; **9/9** verde en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 354 → 363 casos (50 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S42: `Notifications` + overlay/subtítulos | canal común, `serviceIntent`, builder *ongoing* y `post` de error; overlay 2705 → 2666 y subtítulos 955 → 949 (−44 en total) a cambio de la clase de 55 líneas (neto +11, D37); sin test JVM por `Context` (D19); typecheck completo del host 0 errores |
+| 2026-12-06 | en curso | Fase 3 S5: `RustInputMethodService.onCreateInputView` | método de 249 líneas partido en `buildInputView` (tema, insets y bindings) + `wireInputListeners`/`wirePostProcessToggle`/`wireKeyboardListeners`; los dos listeners de repetición (26 líneas cada uno) se pliegan en `installRepeatKey` y los `KEYCODE_*` down/up en `sendKey`, con `onSwitchKeyboardTapped`, `onRecordTapped` y `sendEnterOrEditorAction` como métodos con nombre; servicio 1019 → 1023 (+4, coste de la descomposición); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 3 S16: `MainActivity.onCreate` | método de 163 líneas partido en `applyEdgeToEdgeInsets`, `bindHeaderActions` (con `openOnClick`), `bindMarkerSwitches`, `setupSubtitleLines`, `setupLanguageSpinner` y `setupThemeGroup`; `onCreate` queda en ~20 líneas que solo orquestan; actividad 988 → 995 (+7); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 3 S16: `LiveSubtitleService.onFinalTranslated` | las dos ramas idénticas de “compromete sin traducir” se unen en `commitUntranslated` (y la condición pasa a un solo cortocircuito con el mismo orden) y los tres ternarios de `stabilize` se pliegan en `stabilized`; servicio 949 → 942 (−7); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S2/S16: `reapplyTheme`, `onCreate`, `setupOverlayView`, `setupGestureAndListeners` | `reapplyTheme` 109 → 55 líneas: `copyChrome` recorre una tabla de ids y traslada visibilidad/texto/checked/rotación a la vista reinflada, y `isPanelVisible()` sustituye diez guardas repetidas; `onCreate` delega los cinco abandonos en `failStart(...)` (+`startMicrophoneForeground`); `setupOverlayView` se parte en `inflateThemedOverlay`/`createWindowParams`/`installAccessibilityListeners`; `setupGestureAndListeners` (182) se parte en `installPillTouchListener` (con `onDown`/`onDrag`/`onUp`/`onCancelGesture`) e `installOverlayActions` + `installPostProcessToggle`; `updateWindowLayout()` absorbe diez `updateViewLayout` con su try/catch y `resetIdleChrome` los tres reseteos de tarjeta duplicados; servicio 2666 → 2641 (−25) con typecheck del host 0 errores |
 | 2026-12-06 | en curso | Cobertura S35: `PromptTemplate` + `PostProcessor`/`NeuroSymbolicHarness` | test primero (14 casos) en rojo (`cannot find symbol`); clase pura de 58 líneas (`select`, `render`) que absorbe `resolveEffectivePrompt`, `renderPromptTemplate` y `PLACEHOLDER_PATTERN`; `PostProcessor` 1057 → 990 y `NeuroSymbolicHarness.buildLocalPrompt` llama la clase nueva; **14/14** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
