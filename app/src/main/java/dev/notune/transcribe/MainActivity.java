@@ -113,9 +113,7 @@ public class MainActivity extends AppCompatActivity {
                     Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                             ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
                             : null;
-                    if (Boolean.FALSE.equals(granted)) {
-                        snackbar(getString(R.string.debug_model_notification_denied));
-                    }
+                    if (Boolean.FALSE.equals(granted)) snackbar(getString(R.string.debug_model_notification_denied));
                     startDebugModelDownload();
                 }
             });
@@ -273,9 +271,7 @@ public class MainActivity extends AppCompatActivity {
                                 return;
                             }
                             String tag = languageTags.get(position);
-                            if (!tag.equals(LocalePrefs.getTag(MainActivity.this))) {
-                                LocalePrefs.setTag(MainActivity.this, tag);
-                            }
+                            if (!tag.equals(LocalePrefs.getTag(MainActivity.this))) LocalePrefs.setTag(MainActivity.this, tag);
                         }
 
                         @Override
@@ -382,9 +378,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindPermissionButtons(Button btnOverlayPerm, Button btnAccessibilityPerm) {
-        if (btnOverlayPerm != null) {
-            btnOverlayPerm.setOnClickListener(v -> openOverlayPermissionSettings());
-        }
+        if (btnOverlayPerm != null) btnOverlayPerm.setOnClickListener(v -> openOverlayPermissionSettings());
         if (btnAccessibilityPerm != null) {
             btnAccessibilityPerm.setOnClickListener(v -> {
                 try {
@@ -514,9 +508,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onAudioLevel(float level) {
                 runOnUiThread(() -> {
-                    if (levelView != null && isMicTesting) {
-                        levelView.setLevel(level);
-                    }
+                    if (levelView != null && isMicTesting) levelView.setLevel(level);
                 });
             }
 
@@ -564,9 +556,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean isServiceRunning(Class<?> serviceClass) {
-        if (FloatingOverlayService.class.equals(serviceClass)) {
-            return FloatingOverlayService.isRunning();
-        }
+        if (FloatingOverlayService.class.equals(serviceClass)) return FloatingOverlayService.isRunning();
         return false;
     }
 
@@ -575,9 +565,7 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         stopMicTest();
 
-        if (sActiveInstance.get() == this) {
-            sActiveInstance = new java.lang.ref.WeakReference<>(null);
-        }
+        if (sActiveInstance.get() == this) sActiveInstance = new java.lang.ref.WeakReference<>(null);
     }
 
     @Override
@@ -686,17 +674,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void checkAndRequestPermissions() {
         List<String> needed = new ArrayList<>();
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(android.Manifest.permission.RECORD_AUDIO);
-        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(android.Manifest.permission.BLUETOOTH_CONNECT);
-            }
+            if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.BLUETOOTH_CONNECT);
         }
-        if (!needed.isEmpty()) {
-            permissionsLauncher.launch(needed.toArray(new String[0]));
-        }
+        if (!needed.isEmpty()) permissionsLauncher.launch(needed.toArray(new String[0]));
     }
 
     public void onStatusUpdate(String status) {
@@ -704,9 +686,7 @@ public class MainActivity extends AppCompatActivity {
             if (isFinishing() || isDestroyed()) return;
             statusText.setText(status);
 
-            if (status.startsWith("Ready")) {
-                startSubsButton.setEnabled(true);
-            }
+            if (status.startsWith("Ready")) startSubsButton.setEnabled(true);
         });
     }
 
@@ -883,9 +863,7 @@ public class MainActivity extends AppCompatActivity {
 
         synchronized (debugModelFinalizationLock) {
             if (cancelDebugModelDownload.get()) throw new CancellationException();
-            if (!tmp.renameTo(dest)) {
-                throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
-            }
+            if (!tmp.renameTo(dest)) throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
 
             MarkerFileHelper.writeString(appContext, "active_model", DEBUG_MODEL_NAME);
             if (cancelDebugModelDownload.get()) {
