@@ -21,20 +21,14 @@ final class BoundedSourceCopy {
 
     static long copy(InputStream in, OutputStream out, long maxBytes, long reportedSize)
             throws IOException {
-        if (maxBytes <= 0) {
-            throw new IllegalArgumentException("maxBytes must be positive: " + maxBytes);
-        }
+        if (maxBytes <= 0) throw new IllegalArgumentException("maxBytes must be positive: " + maxBytes);
 
-        if (reportedSize > maxBytes) {
-            throw new SourceTooLargeException(maxBytes);
-        }
+        if (reportedSize > maxBytes) throw new SourceTooLargeException(maxBytes);
         byte[] buf = new byte[BUFFER_BYTES];
         long copied = 0;
         int read;
         while ((read = in.read(buf)) != -1) {
-            if (read > maxBytes - copied) {
-                throw new SourceTooLargeException(maxBytes);
-            }
+            if (read > maxBytes - copied) throw new SourceTooLargeException(maxBytes);
             out.write(buf, 0, read);
             copied += read;
         }
