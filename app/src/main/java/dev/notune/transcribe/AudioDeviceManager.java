@@ -45,9 +45,7 @@ public final class AudioDeviceManager {
         if (am == null) return;
 
         try {
-            if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) {
-                return;
-            }
+            if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return;
 
             if (isBluetoothConnected(context)) {
                 rememberAudioMode(am);
@@ -79,9 +77,7 @@ public final class AudioDeviceManager {
     }
 
     public static synchronized void cancelPrewarm(Context context) {
-        if (isPrewarmed && !isRoutingActive) {
-            releaseMicrophone(context);
-        }
+        if (isPrewarmed && !isRoutingActive) releaseMicrophone(context);
     }
 
     public static synchronized boolean acquireMicrophone(Context context, String micPreference) {
@@ -127,9 +123,7 @@ public final class AudioDeviceManager {
 
     private static void releaseRoutingState(AudioManager am) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                clearCommunicationDeviceApi31(am);
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clearCommunicationDeviceApi31(am);
             try {
                 am.stopBluetoothSco();
             } catch (Exception ignored) {}
@@ -168,9 +162,7 @@ public final class AudioDeviceManager {
     }
 
     public static AudioDeviceInfo findTargetDevice(Context context, String micPreference) {
-        if (context == null || MIC_MODE_BUILTIN_ONLY.equals(micPreference)) {
-            return null;
-        }
+        if (context == null || MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return null;
         try {
             AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             if (am == null) return null;
@@ -228,18 +220,14 @@ public final class AudioDeviceManager {
     private static AudioDeviceInfo findCommunicationDeviceById(AudioManager am, int id) {
         List<AudioDeviceInfo> devices = am.getAvailableCommunicationDevices();
         if (devices == null) return null;
-        for (AudioDeviceInfo d : devices) {
-            if (d != null && d.getId() == id) return d;
-        }
+        for (AudioDeviceInfo d : devices) if (d != null && d.getId() == id) return d;
         return null;
     }
 
     private static AudioDeviceInfo findInputDeviceById(AudioManager am, int id) {
         AudioDeviceInfo[] devices = am.getDevices(AudioManager.GET_DEVICES_INPUTS);
         if (devices == null) return null;
-        for (AudioDeviceInfo d : devices) {
-            if (d != null && d.getId() == id) return d;
-        }
+        for (AudioDeviceInfo d : devices) if (d != null && d.getId() == id) return d;
         return null;
     }
 
@@ -279,9 +267,7 @@ public final class AudioDeviceManager {
         AudioRecord record = null;
         try {
             record = buildRecord(primarySource, bufferSize);
-            if (target != null && record != null) {
-                record.setPreferredDevice(target);
-            }
+            if (target != null && record != null) record.setPreferredDevice(target);
             Log.i("BluetoothSCO", "AudioRecord initialized with source=" + sourceName(primarySource)
                     + " target=" + (target != null ? target.getId() : "default"));
         } catch (Exception t) {
@@ -294,9 +280,7 @@ public final class AudioDeviceManager {
             }
             try {
                 record = buildRecord(fallbackSource, bufferSize);
-                if (target != null && record != null) {
-                    record.setPreferredDevice(target);
-                }
+                if (target != null && record != null) record.setPreferredDevice(target);
                 Log.i("BluetoothSCO", "AudioRecord fallback initialized with source="
                         + sourceName(fallbackSource));
             } catch (Exception t) {
@@ -319,9 +303,7 @@ public final class AudioDeviceManager {
 
     private static int captureBufferSize() {
         int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
-        if (minBuf <= 0) {
-            minBuf = 4096;
-        }
+        if (minBuf <= 0) minBuf = 4096;
         return Math.max(minBuf * 4, 8192);
     }
 
@@ -354,9 +336,7 @@ public final class AudioDeviceManager {
             List<String> connected = getConnectedInputDevices(context);
             if (!connected.isEmpty()) {
                 for (String dev : connected) {
-                    if (dev.contains("Bluetooth")) {
-                        return dev;
-                    }
+                    if (dev.contains("Bluetooth")) return dev;
                 }
                 return connected.get(0);
             }
@@ -375,9 +355,7 @@ public final class AudioDeviceManager {
 
     private static boolean routeAuto(Context context, AudioManager am) {
         if (isBluetoothConnected(context)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                return routeAutoApi31(am);
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return routeAutoApi31(am);
 
             rememberAudioMode(am);
             am.setMode(AudioManager.MODE_IN_COMMUNICATION);
@@ -400,9 +378,7 @@ public final class AudioDeviceManager {
                 am.setMode(AudioManager.MODE_IN_COMMUNICATION);
                 AudioDeviceInfo target = findCommunicationDeviceById(am, selected.id);
                 boolean set = target != null && setCommunicationDeviceVerified(am, target);
-                if (set) {
-                    return true;
-                }
+                if (set) return true;
 
                 Log.w(TAG, "AUTO routing to communication device rejected; falling back to built-in mic");
                 routeToBuiltinMic(am);
@@ -435,9 +411,7 @@ public final class AudioDeviceManager {
         } else {
             routed = startLegacyBluetoothSco(am);
         }
-        if (!AudioRoutingPolicy.bluetoothRoutingSucceeded(true, routed)) {
-            return false;
-        }
+        if (!AudioRoutingPolicy.bluetoothRoutingSucceeded(true, routed)) return false;
         return true;
     }
 
@@ -461,9 +435,7 @@ public final class AudioDeviceManager {
     private static void routeToBuiltinMic(AudioManager am) {
         if (am == null) return;
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                clearCommunicationDeviceApi31(am);
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clearCommunicationDeviceApi31(am);
             try {
                 am.stopBluetoothSco();
             } catch (Exception ignored) {}
@@ -492,18 +464,14 @@ public final class AudioDeviceManager {
             try {
                 android.bluetooth.BluetoothAdapter adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
                 if (adapter != null && adapter.isEnabled()) {
-                    if (adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) {
-                        return true;
-                    }
+                    if (adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) return true;
                 }
             } catch (Exception ignored) {}
 
             AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             if (am == null) return false;
 
-            if (am.isBluetoothScoOn()) {
-                return true;
-            }
+            if (am.isBluetoothScoOn()) return true;
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (AudioRoutingPolicy.hasBluetoothCommunicationDevice(
@@ -523,9 +491,7 @@ public final class AudioDeviceManager {
     public static boolean shouldShowHeadsetIcon(Context context) {
         if (context == null) return false;
         String micPreference = new SettingsManager(context).getMicMode();
-        if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) {
-            return false;
-        }
+        if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return false;
         return isBluetoothConnected(context);
     }
 
@@ -545,9 +511,7 @@ public final class AudioDeviceManager {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     try {
                         CharSequence name = d.getProductName();
-                        if (name != null && name.length() > 0) {
-                            label = name.toString();
-                        }
+                        if (name != null && name.length() > 0) label = name.toString();
                     } catch (Exception ignored) {}
                 }
                 int type = d.getType();

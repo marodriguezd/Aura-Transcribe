@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24601** líneas (Java 17101 + Rust 7 500) |
+| Producción (Java main + Rust) | **24565** líneas (Java 17065 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,9 %** (−7707 líneas; Java −6681, Rust −1 026) |
+| Avance de reducción | **24,0 %** (−7743 líneas; Java −6717, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -154,7 +154,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 943 | R |
-| C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | 577 | R |
+| C7 | `AudioDeviceManager.java` | 699 | 329 | −370 |  541 | R |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
 | C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
@@ -532,3 +532,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `SettingsManager` | 23 bloques de una sola sentencia pasan a una línea (misma tabla de markers y misma resolución de prompts); clase 807 → 761 (−46); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `LocalLlmBridge` | 40 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 204; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `PostProcessSettingsActivity` | 38 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 1097; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: compactación de `AudioDeviceManager` | 36 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 541; typecheck del host 0 errores |
