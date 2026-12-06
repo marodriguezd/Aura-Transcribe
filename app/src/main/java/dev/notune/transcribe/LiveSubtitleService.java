@@ -373,7 +373,22 @@ public class LiveSubtitleService extends Service {
             abandonCapture();
             return;
         }
+        try {
+            final AudioRecord record = buildCaptureRecord();
+            synchronized (mAudioLock) {
+                mAudioRecord = record;
+            }
+            if (!ensureRecordingStarted(record)) return;
+        } catch (Exception e) {
+            Log.e(TAG, "Error starting AudioRecord", e);
+            abandonCapture();
+            return;
+        }
+        Log.d(TAG, "AudioRecord started successfully");
+        startAudioThread();
+    }
 
+    private AudioRecord buildCaptureRecord() {
         AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(mMediaProjection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
                 .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -382,53 +397,43 @@ public class LiveSubtitleService extends Service {
         int sampleRate = 16000;
         int channelConfig = AudioFormat.CHANNEL_IN_MONO;
         int audioFormat = AudioFormat.ENCODING_PCM_16BIT;
-
         int minBufferSize = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat);
         int bufferSize = Math.max(minBufferSize, 16000);
-
         AudioFormat format = new AudioFormat.Builder()
                 .setEncoding(audioFormat)
                 .setSampleRate(sampleRate)
                 .setChannelMask(channelConfig)
                 .build();
+        return new AudioRecord.Builder()
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSize)
+                .setAudioPlaybackCaptureConfig(config)
+                .build();
+    }
 
-        try {
-            final AudioRecord record = new AudioRecord.Builder()
-                    .setAudioFormat(format)
-                    .setBufferSizeInBytes(bufferSize)
-                    .setAudioPlaybackCaptureConfig(config)
-                    .build();
-
-            synchronized (mAudioLock) {
-                mAudioRecord = record;
-            }
-
-            if (record.getState() != AudioRecord.STATE_INITIALIZED) {
-                Log.e(TAG, "AudioRecord failed to initialize");
-                abandonCapture();
-                return;
-            }
-
-            record.startRecording();
-            if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-                Log.e(TAG, "AudioRecord failed to start recording. State: "
-                        + record.getRecordingState());
-                abandonCapture();
-                return;
-            }
-
-            Log.d(TAG, "AudioRecord started successfully");
-
-            final Thread audioThread = new Thread(this::audioLoop);
-            synchronized (mAudioLock) {
-                mAudioThread = audioThread;
-                isRecording = true;
-            }
-            audioThread.start();
-        } catch (Exception e) {
-            Log.e(TAG, "Error starting AudioRecord", e);
+    private boolean ensureRecordingStarted(AudioRecord record) {
+        if (record.getState() != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioRecord failed to initialize");
             abandonCapture();
+            return false;
         }
+        record.startRecording();
+        if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+            Log.e(TAG, "AudioRecord failed to start recording. State: "
+                    + record.getRecordingState());
+            abandonCapture();
+            return false;
+        }
+        return true;
+    }
+
+    private void startAudioThread() {
+        final Thread audioThread = new Thread(this::audioLoop);
+        synchronized (mAudioLock) {
+            mAudioThread = audioThread;
+            isRecording = true;
+        }
+        audioThread.start();
     }
 
     private void abandonCapture() {
