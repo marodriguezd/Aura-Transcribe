@@ -8,8 +8,6 @@ import android.util.Log;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import dev.notune.transcribe.BuildConfig;
-import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.content.pm.PackageManager;
 import android.os.Handler;

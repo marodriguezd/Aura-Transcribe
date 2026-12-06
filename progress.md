@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 359** líneas (Java 16 859 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 335** líneas (Java 16 835 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,6 %** (−7 949 líneas; Java −6 923, Rust −1 026) |
+| Avance de reducción | **24,7 %** (−7 973 líneas; Java −6 947, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -135,25 +135,25 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2298 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 |  2294 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 772 | R |
-| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 |  999 | R |
-| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 761 | R |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 |  997 | R |
+| C4 | `SettingsManager.java` | 1324 | 623 | −701 |  758 | R |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 |  166 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 |  185 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | 193 | R |
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 |  875 | R |
-| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1087 | R |
+| C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1086 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 204 | R |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 |  104 | SUELO (déficit 11) |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 |  964 | R |
-| C6 | `ModelsActivity.java` | 761 | 353 | −408 |  586 | R |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  570 | R |
-| C6 | `RecognizeActivity.java` | 369 | 171 | −198 |  300 | R |
-| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 |  213 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 |  927 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 |  962 | R |
+| C6 | `ModelsActivity.java` | 761 | 353 | −408 |  583 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  569 | R |
+| C6 | `RecognizeActivity.java` | 369 | 171 | −198 |  298 | R |
+| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 |  212 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 |  924 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 |  537 | R |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 |  156 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 |  231 | R |
@@ -165,7 +165,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 |  599 | OK |
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 |  322 | SUELO (déficit 81) |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 89 | OK |
-| C8 | `App.java` | 178 | 86 | −92 |  95 | — |
+| C8 | `App.java` | 178 | 86 | −92 |  94 | R |
 | C8 | `CustomWordsActivity.java` | 157 | 76 | −81 |  115 | R |
 | C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 |  66 | OK |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
@@ -174,7 +174,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C8 | `CredentialOperations.java` | 123 | 60 | −63 | 57 | R |
 | C8 | `WaveformView.java` | 121 | 60 | −61 |  92 | — |
 | C8 | `OverlayPillPolicy.java` | 112 | 60 | −52 |  49 | — |
-| C8 | `AudioFocusPauser.java` | 110 | 60 | −50 |  71 | — |
+| C8 | `AudioFocusPauser.java` | 110 | 60 | −50 |  70 | R |
 | C8 | `FileAudioChunks.java` | 103 | 60 | −43 |  50 | — |
 | C8 | `LocalePrefs.java` | 103 | 60 | −43 |  77 | — |
 | C8 | `MicLevelView.java` | 103 | 60 | −43 |  87 | — |
@@ -552,3 +552,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | cierre | Checkpoint final de la sesión | producción **24 329** (Java 16 829 + Rust 7 500), 24,7 % de reducción; todos los métodos > 60 partidos; 6 gates ejecutables + 10 self-tests + `cargo fmt` PASS; typecheck del host 0 errores; CI pendiente |
 | 2026-12-06 | en curso | Fase 5 S7: `OverlayScopeController` sale de `FloatingOverlayService` | La visibilidad de la píldora según el campo enfocado mezclaba nueve campos y runnables con el resto del servicio. El controlador posee el estado (`hidden`, `fieldFocused`, `stateKnown`, `seedRetried`, `holdUntil`) y sus transiciones (`apply` con la política `OverlayScopePolicy` intacta, `scheduleHide`/`cancelHide`, retención táctil de 2,5 s con rechequeo, `show` forzado para `ACTION_SHOW`, fundido de 160 ms y `finishHide`). Un `Host` le da la vista, el handler, el estado de sesión/snooze/ajustes/accesibilidad, la altura del IME y los tres efectos (temporizador de inactividad, cancelación de animadores). Servicio 2385 → 2298 (−87); typecheck del host 0 errores (91 fuentes) |
 | 2026-12-06 | en curso | Fase 2 S12: `SystemBars` unifica el padding de barras del sistema | Ocho actividades repetían el mismo listener de insets (`systemBars | displayCutout`) y los mismos imports. La clase nueva (33) expone `pad` (reemplaza padding) y `padKeepingBasePadding` (captura el padding base una vez, como las dos variantes aditivas), y cada actividad queda en una llamada; además se retiran los imports que quedaron sin uso. 8 archivos 116 → 8 líneas (−108), clase +33, neto −70; typecheck del host 0 errores (92 fuentes) |
+| 2026-12-06 | en curso | Limpieza: imports sin uso | 24 imports muertos en 12 archivos (algunos quedaron tras las extracciones de esta sesión, p. ej. `SystemClock`/`AccelerateInterpolator` en el overlay); eliminados sin tocar código, −24 líneas; typecheck del host 0 errores |

@@ -2,7 +2,6 @@ package dev.notune.transcribe;
 
 import android.app.Application;
 import android.content.ComponentCallbacks2;
-import android.os.Build;
 import android.os.StrictMode;
 import android.util.Log;
 
