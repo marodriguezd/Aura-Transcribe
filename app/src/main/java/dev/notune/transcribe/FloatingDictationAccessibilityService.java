@@ -604,44 +604,19 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         try {
             if (targetNode != null && targetNode.isEditable() && targetNode.isEnabled()) {
                 boolean isPassword = targetNode.isPassword();
-                CharSequence targetPkgSeq = targetNode.getPackageName();
-                String targetPkg = targetPkgSeq != null ? targetPkgSeq.toString() : "";
-                String ownPkg = "";
-                try {
-                    ownPkg = getPackageName();
-                } catch (RuntimeException ignored) {
-                }
+                String targetPkg = packageOf(targetNode);
+                String ownPkg = ownPackageName();
                 cancelEditObservation();
 
-                if (setClipboardSafely(this, text) && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                if (setClipboardSafely(this, text)
+                        && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
-                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
-                        startEditObservation(text.toString(), targetPkg);
-                    }
+                    observeInsertion(isPassword, targetPkg, ownPkg, text);
                     return OverlayDelivery.Kind.INSERTED;
                 }
-
-                targetNode.refresh();
-                int selStart = targetNode.getTextSelectionStart();
-                int selEnd = targetNode.getTextSelectionEnd();
-                CharSequence existing = targetNode.getText();
-                String base = existing == null ? "" : existing.toString();
-
-                CharSequence combined = insertAtSelection(base, selStart, selEnd, text.toString());
-                int caret = caretAfterInsert(base, selStart, selEnd, text.length());
-
-                Bundle args = new Bundle();
-                args.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined);
-                if (targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                    Bundle selArgs = new Bundle();
-                    selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret);
-                    selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret);
-                    targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
+                if (insertWithSetText(targetNode, text)) {
                     Log.i(TAG, "Inserted text via ACTION_SET_TEXT at cursor");
-                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
-                        startEditObservation(text.toString(), targetPkg);
-                    }
+                    observeInsertion(isPassword, targetPkg, ownPkg, text);
                     return OverlayDelivery.Kind.INSERTED;
                 }
             }
@@ -654,6 +629,43 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
 
         return copyToClipboardFallback(this, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
+    }
+
+    private static String packageOf(AccessibilityNodeInfo node) {
+        CharSequence pkg = node.getPackageName();
+        return pkg != null ? pkg.toString() : "";
+    }
+
+    private String ownPackageName() {
+        try {
+            return getPackageName();
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private void observeInsertion(boolean isPassword, String targetPkg, String ownPkg,
+                                  CharSequence text) {
+        if (isPassword || targetPkg.isEmpty() || targetPkg.equals(ownPkg)) return;
+        startEditObservation(text.toString(), targetPkg);
+    }
+
+    private static boolean insertWithSetText(AccessibilityNodeInfo node, CharSequence text) {
+        node.refresh();
+        int selStart = node.getTextSelectionStart();
+        int selEnd = node.getTextSelectionEnd();
+        CharSequence existing = node.getText();
+        String base = existing == null ? "" : existing.toString();
+        CharSequence combined = insertAtSelection(base, selStart, selEnd, text.toString());
+        int caret = caretAfterInsert(base, selStart, selEnd, text.length());
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined);
+        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false;
+        Bundle selArgs = new Bundle();
+        selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret);
+        selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret);
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
+        return true;
     }
 
     private void startEditObservation(String insertedText, String targetPackage) {
