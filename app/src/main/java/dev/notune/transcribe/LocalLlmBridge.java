@@ -27,19 +27,11 @@ public final class LocalLlmBridge {
     }
 
     private static boolean ensureLoaded() {
-        if (sNativeLoaded) {
-            return true;
-        }
-        if (sLoadAttempted) {
-            return false;
-        }
+        if (sNativeLoaded) return true;
+        if (sLoadAttempted) return false;
         synchronized (LocalLlmBridge.class) {
-            if (sNativeLoaded) {
-                return true;
-            }
-            if (sLoadAttempted) {
-                return false;
-            }
+            if (sNativeLoaded) return true;
+            if (sLoadAttempted) return false;
             sLoadAttempted = true;
             LibraryLoader loader = sLoader;
             try {
@@ -62,12 +54,8 @@ public final class LocalLlmBridge {
     }
 
     public static boolean loadModel(String modelPath, int threads, int contextSize) {
-        if (modelPath == null || modelPath.trim().isEmpty()) {
-            return false;
-        }
-        if (!ensureLoaded()) {
-            return false;
-        }
+        if (modelPath == null || modelPath.trim().isEmpty()) return false;
+        if (!ensureLoaded()) return false;
         try {
             return nativeLoadModel(
                     modelPath.trim(),
@@ -80,12 +68,8 @@ public final class LocalLlmBridge {
     }
 
     public static String generate(String systemPrompt, String userPrompt, int maxTokens) {
-        if (userPrompt == null || userPrompt.isEmpty()) {
-            return null;
-        }
-        if (!sNativeLoaded && !ensureLoaded()) {
-            return null;
-        }
+        if (userPrompt == null || userPrompt.isEmpty()) return null;
+        if (!sNativeLoaded && !ensureLoaded()) return null;
         String safeSystem = systemPrompt != null ? systemPrompt : "";
         try {
             return nativeGenerate(safeSystem, userPrompt, clampMaxTokens(maxTokens));
@@ -96,9 +80,7 @@ public final class LocalLlmBridge {
     }
 
     public static void cancel() {
-        if (!sNativeLoaded) {
-            return;
-        }
+        if (!sNativeLoaded) return;
         try {
             nativeCancel();
         } catch (UnsatisfiedLinkError ignored) {
@@ -106,9 +88,7 @@ public final class LocalLlmBridge {
     }
 
     public static void unload() {
-        if (!sNativeLoaded) {
-            return;
-        }
+        if (!sNativeLoaded) return;
         try {
             nativeUnload();
         } catch (UnsatisfiedLinkError ignored) {
@@ -116,16 +96,12 @@ public final class LocalLlmBridge {
     }
 
     public static void unloadIfLoaded() {
-        if (!sNativeLoaded) {
-            return;
-        }
+        if (!sNativeLoaded) return;
         unload();
     }
 
     public static boolean isModelLoaded() {
-        if (!sNativeLoaded) {
-            return false;
-        }
+        if (!sNativeLoaded) return false;
         try {
             return nativeIsModelLoaded();
         } catch (UnsatisfiedLinkError ignored) {
@@ -148,34 +124,24 @@ public final class LocalLlmBridge {
     }
 
     public static int clampThreads(int threads) {
-        if (threads <= 0) {
-            return DEFAULT_THREADS;
-        }
+        if (threads <= 0) return DEFAULT_THREADS;
         return Math.max(MIN_THREADS, Math.min(MAX_THREADS, threads));
     }
 
     public static int clampContextSize(int contextSize) {
-        if (contextSize <= 0) {
-            return DEFAULT_CONTEXT_SIZE;
-        }
+        if (contextSize <= 0) return DEFAULT_CONTEXT_SIZE;
         return Math.max(MIN_CONTEXT_SIZE, Math.min(MAX_CONTEXT_SIZE, contextSize));
     }
 
     public static int clampMaxTokens(int maxTokens) {
-        if (maxTokens <= 0) {
-            return DEFAULT_MAX_TOKENS;
-        }
+        if (maxTokens <= 0) return DEFAULT_MAX_TOKENS;
         return Math.max(MIN_MAX_TOKENS, Math.min(MAX_MAX_TOKENS, maxTokens));
     }
 
     public static String sanitizeOutput(String raw) {
-        if (raw == null || raw.isEmpty()) {
-            return "";
-        }
+        if (raw == null || raw.isEmpty()) return "";
         String stripped = stripThinkBlocks(raw).trim();
-        if (isEmptyCodeFence(stripped)) {
-            return "";
-        }
+        if (isEmptyCodeFence(stripped)) return "";
         return stripped;
     }
 
@@ -184,9 +150,7 @@ public final class LocalLlmBridge {
         final String openTag = "<think>";
         final String closeTag = "</think>";
 
-        if (!lower.contains(openTag) && !lower.contains(closeTag)) {
-            return input;
-        }
+        if (!lower.contains(openTag) && !lower.contains(closeTag)) return input;
 
         StringBuilder out = new StringBuilder(input.length());
         int cursor = 0;
@@ -194,9 +158,7 @@ public final class LocalLlmBridge {
         int firstClose = lower.indexOf(closeTag);
         if (firstClose >= 0) {
             int firstOpen = lower.indexOf(openTag);
-            if (firstOpen < 0 || firstClose < firstOpen) {
-                cursor = firstClose + closeTag.length();
-            }
+            if (firstOpen < 0 || firstClose < firstOpen) cursor = firstClose + closeTag.length();
         }
 
         while (cursor < input.length()) {
@@ -219,9 +181,7 @@ public final class LocalLlmBridge {
     }
 
     private static boolean isEmptyCodeFence(String trimmed) {
-        if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length() < 6) {
-            return false;
-        }
+        if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length() < 6) return false;
         String inner = trimmed.substring(3, trimmed.length() - 3);
         int newlineIdx = inner.indexOf('\n');
         if (newlineIdx >= 0) {
