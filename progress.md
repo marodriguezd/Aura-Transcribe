@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2600 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2591 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 819 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1023 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 805 | R |
