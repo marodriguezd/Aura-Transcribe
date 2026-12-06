@@ -2480,10 +2480,16 @@ public class FloatingOverlayService extends Service {
     private native void stopRecording();
     private native void cancelRecording();
 
-    public void onAutoStop(int sessionId) {
+    private void postForSession(int sessionId, Runnable body) {
         if (sessionId != mSession.sessionId()) return;
         mMainHandler.post(() -> {
             if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+            body.run();
+        });
+    }
+
+    public void onAutoStop(int sessionId) {
+        postForSession(sessionId, () -> {
             if (mSession.isRecording()) {
                 stopRecordingSession();
             }
@@ -2495,9 +2501,7 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onStatusUpdate(String status, int sessionId) {
-        if (sessionId != mSession.sessionId()) return;
-        mMainHandler.post(() -> {
-            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+        postForSession(sessionId, () -> {
             mLastStatus = status != null ? status : "";
             if (mLastStatus.startsWith("Error")) {
                 if (NativeSessionPolicy.shouldCancelOnTerminalError(
@@ -2529,9 +2533,7 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onPartialText(String text, int sessionId) {
-        if (sessionId != mSession.sessionId()) return;
-        mMainHandler.post(() -> {
-            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+        postForSession(sessionId, () -> {
             if (mSession.isRecording() && text != null && !text.trim().isEmpty()) {
                 showBodyText(text, true);
             }
@@ -2557,9 +2559,7 @@ public class FloatingOverlayService extends Service {
     }
 
     public void onTextTranscribed(String text, int sessionId) {
-        if (sessionId != mSession.sessionId()) return;
-        mMainHandler.post(() -> {
-            if (sessionId != mSession.sessionId() || mIsDestroyed) return;
+        postForSession(sessionId, () -> {
             if (text == null || text.trim().isEmpty()) {
                 mSession.reset();
                 mLastRawTranscript = null;
