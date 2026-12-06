@@ -523,46 +523,41 @@ public class FloatingOverlayService extends Service {
     private void setScopeVisible(boolean visible, boolean animate) {
         if (mIsDestroyed || mOverlayView == null) return;
         if (visible == !mScopeHidden) return;
-
         mOverlayView.animate().cancel();
-        if (!animate) {
-            if (visible) {
-                mScopeHidden = false;
-                mOverlayView.setVisibility(View.VISIBLE);
-                mOverlayView.setAlpha(1f);
-                scheduleInactivityTimer();
-            } else {
-                cancelScopeHide();
-                cancelInactivityTimer();
-                cancelAnimators();
-                mScopeHidden = true;
-                mOverlayView.setVisibility(View.GONE);
-                mOverlayView.setAlpha(1f);
-            }
-            return;
-        }
-        if (visible) {
-            mScopeHidden = false;
-            mOverlayView.setVisibility(View.VISIBLE);
-            mOverlayView.setAlpha(0f);
+        if (visible) showScope(animate);
+        else hideScope(animate);
+    }
+
+    private void showScope(boolean animate) {
+        mScopeHidden = false;
+        mOverlayView.setVisibility(View.VISIBLE);
+        mOverlayView.setAlpha(animate ? 0f : 1f);
+        if (animate) {
             mOverlayView.animate()
                     .alpha(1f)
                     .setDuration(SCOPE_FADE_MS)
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
-            scheduleInactivityTimer();
-        } else {
-            cancelScopeHide();
-            cancelInactivityTimer();
-            cancelAnimators();
-            mScopeHidden = true;
-            mOverlayView.animate()
-                    .alpha(0f)
-                    .setDuration(SCOPE_FADE_MS)
-                    .setInterpolator(new AccelerateInterpolator())
-                    .withEndAction(this::finishScopeHide)
-                    .start();
         }
+        scheduleInactivityTimer();
+    }
+
+    private void hideScope(boolean animate) {
+        cancelScopeHide();
+        cancelInactivityTimer();
+        cancelAnimators();
+        mScopeHidden = true;
+        if (!animate) {
+            mOverlayView.setVisibility(View.GONE);
+            mOverlayView.setAlpha(1f);
+            return;
+        }
+        mOverlayView.animate()
+                .alpha(0f)
+                .setDuration(SCOPE_FADE_MS)
+                .setInterpolator(new AccelerateInterpolator())
+                .withEndAction(this::finishScopeHide)
+                .start();
     }
 
     private void finishScopeHide() {

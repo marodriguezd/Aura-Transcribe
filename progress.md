@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 981** líneas (Java 17 481 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 976** líneas (Java 17 476 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,7 %** (−7 327 líneas; Java −6 301, Rust −1 026) |
+| Avance de reducción | **22,7 %** (−7 332 líneas; Java −6 306, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2604 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2599 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 818 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1029 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 807 | R |
@@ -524,3 +524,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 3 S16: `AudioDeviceManager.createAudioRecord` | método de 62 líneas partido en `canRecordAudio` (misma guarda de permiso y warning), `captureBufferSize`, `buildRecord` (solo construye) y `sourceName`; la asignación del record, `setPreferredDevice` y el log siguen dentro del mismo `try`, y el fallback conserva el record liberado previo si la construcción falla; clase 564 → 577 (+13); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S16: `RustInputMethodService.onTextTranscribed` | método de 62 líneas partido en `handleEmptyTranscript` (reset de estado, UI, pausa de audio y vuelta de teclado) y `refineText` (indicador de refinado + `PostProcessor` con las mismas guardas de sesión en `onSuccess`/`onError` y fallback al texto crudo); servicio 1023 → 1029 (+6); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S16: guarda de sesión en los callbacks del overlay | `postForSession(sessionId, body)` unifica las cuatro copias del patrón «descartar si la sesión cambió → publicar en el hilo principal → volver a comprobar sesión y destrucción» (`onAutoStop`, `onStatusUpdate`, `onPartialText`, `onTextTranscribed`); sin cambio de líneas neto (10+/10−), una sola fuente de verdad para la guarda; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S7: `FloatingOverlayService.setScopeVisible` | el método (44) se parte en `showScope`/`hideScope` con la misma secuencia exacta (fade solo si se anima, `finishScopeHide` como fin de la animación de ocultado, temporizador de inactividad al mostrar y cancelación de animadores al ocultar); servicio 2604 → 2599 (−5); typecheck del host 0 errores |
