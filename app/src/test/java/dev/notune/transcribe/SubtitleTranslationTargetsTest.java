@@ -2,6 +2,9 @@ package dev.notune.transcribe;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.List;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -10,55 +13,46 @@ import static org.junit.Assert.assertTrue;
 public class SubtitleTranslationTargetsTest {
 
     @Test
-    public void autoIsValidAndMeansNoTranslation() {
+    public void autoIsTheOnlyNoTranslationValue() {
         assertTrue(SubtitleTranslationTargets.isValid(SubtitleTranslationTargets.AUTO));
         assertNull(SubtitleTranslationTargets.mlKitCode(SubtitleTranslationTargets.AUTO));
+        assertTrue(SubtitleTranslationTargets.isValidSource(SubtitleTranslationTargets.AUTO));
     }
 
     @Test
-    public void offeredTagsAreAllValid() {
+    public void offeredTagsAreAllValidAndUnknownOnesAreNot() {
         for (String tag : SubtitleTranslationTargets.TAGS) {
             assertTrue(tag, SubtitleTranslationTargets.isValid(tag));
         }
+        for (String tag : SubtitleTranslationTargets.SOURCE_TAGS) {
+            assertTrue(tag, SubtitleTranslationTargets.isValidSource(tag));
+        }
+        for (String invalid : new String[]{null, "", "xx-XX", "zh-CN"}) {
+            assertFalse(String.valueOf(invalid), SubtitleTranslationTargets.isValid(invalid));
+        }
+        assertTrue(SubtitleTranslationTargets.isValidSource("ja-JP"));
+        assertFalse(SubtitleTranslationTargets.isValidSource("xx-XX"));
     }
 
     @Test
-    public void invalidTagsRejected() {
-        assertFalse(SubtitleTranslationTargets.isValid(null));
-        assertFalse(SubtitleTranslationTargets.isValid(""));
-        assertFalse(SubtitleTranslationTargets.isValid("xx-XX"));
-        assertFalse(SubtitleTranslationTargets.isValid("zh-CN")); // not offered as a target
-    }
-
-    @Test
-    public void mlKitCodeMapsOfferedTargets() {
-        assertEquals("en", SubtitleTranslationTargets.mlKitCode("en-US"));
-        assertEquals("es", SubtitleTranslationTargets.mlKitCode("es-ES"));
-        assertEquals("fr", SubtitleTranslationTargets.mlKitCode("fr-FR"));
-        assertEquals("de", SubtitleTranslationTargets.mlKitCode("de-DE"));
-        assertEquals("it", SubtitleTranslationTargets.mlKitCode("it-IT"));
-        assertEquals("pt", SubtitleTranslationTargets.mlKitCode("pt-PT"));
-        assertEquals("ru", SubtitleTranslationTargets.mlKitCode("ru-RU"));
-    }
-
-    @Test
-    public void mlKitCodeNullForUnsupported() {
+    public void mlKitCodesCoverTheShippedUiLocales() {
+        List<String> shipped = Arrays.asList("en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU");
+        for (String tag : shipped) {
+            assertEquals(tag, SubtitleTranslationTargets.primaryTag(tag),
+                    SubtitleTranslationTargets.mlKitCode(tag));
+        }
         assertNull(SubtitleTranslationTargets.mlKitCode("xx-XX"));
         assertNull(SubtitleTranslationTargets.mlKitCode(null));
     }
 
     @Test
-    public void primaryTagExtractsPrimarySubtag() {
+    public void primaryTagLowercasesTheSubtagAndRejectsAutoOrBlank() {
         assertEquals("en", SubtitleTranslationTargets.primaryTag("en-US"));
         assertEquals("zh", SubtitleTranslationTargets.primaryTag("zh-CN"));
         assertEquals("es", SubtitleTranslationTargets.primaryTag("es"));
-    }
-
-    @Test
-    public void primaryTagNullForAutoOrBlank() {
-        assertNull(SubtitleTranslationTargets.primaryTag("auto"));
-        assertNull(SubtitleTranslationTargets.primaryTag("Auto"));
-        assertNull(SubtitleTranslationTargets.primaryTag(""));
-        assertNull(SubtitleTranslationTargets.primaryTag(null));
+        assertEquals("es", SubtitleTranslationTargets.primaryTag("ES-es"));
+        for (String none : new String[]{"auto", "Auto", "", "  ", null}) {
+            assertNull(String.valueOf(none), SubtitleTranslationTargets.primaryTag(none));
+        }
     }
 }

@@ -20,7 +20,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -44,27 +43,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Settings screen for the AI post-processing layer (fork addition).
- * Lets the user toggle post-processing, pick a provider preset (Groq,
- * OpenAI, Cerebras, ... or Custom), and configure API key, model name and
- * the active prompt. The base-URL field is only shown for Custom; provider
- * presets carry their endpoint template.
- *
- * <p>The prompt is chosen from a list of <b>prompt profiles</b>: the built-in
- * default that ships with the app, the Formal, Casual and Very casual presets
- * (the same cleaning rules with lighter or heavier capitalization and
- * punctuation), plus any prompt the user creates here and can delete again.
- * Editing the text edits the selected profile; switching
- * profiles keeps the unsaved text of the one you leave, so no typing is lost
- * before the Save button persists everything.
- *
- * The model field is an editable dropdown: the refresh button next to it
- * calls the provider's /models endpoint with the current key and fills the
- * dropdown with the available model ids.
- */
 public class PostProcessSettingsActivity extends AppCompatActivity {
-
     private static final String[] COMMON_APP_PACKAGES = new String[] {
             "com.whatsapp",
             "org.telegram.messenger",
@@ -118,7 +97,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 t.setDaemon(true);
                 return t;
             });
-
     private SettingsManager settings;
     private MaterialSwitch switchEnabled;
     private MaterialSwitch switchVoiceEdit;
@@ -142,58 +120,22 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private Button btnSave;
     private Button btnTestConnection;
     private boolean hasValidLocalModel;
-
-    /** True when the last ordered read reported an unreadable stored API key. */
     private boolean apiKeyUnreadable;
-
-    /**
-     * Main-thread delivery for the credential-write outcome and for the
-     * provider network callbacks (both must touch views).
-     */
     private Handler mainHandler;
-
-    /** Provider id currently selected in the dropdown. */
     private String selectedProviderId;
 
-    /**
-     * Prompt profile ids in dropdown order: the built-in default first, then the
-     * user's own prompts. Ids double as display names (a profile is a file named
-     * after the prompt), so the position in this list is what maps a tap to an id.
-     */
     private final List<String> promptProfileIds = new ArrayList<>();
-
-    /** The prompt whose text the editor shows. */
     private String selectedPromptId;
 
-    /**
-     * Stored bodies loaded off the main thread, keyed by profile id, so
-     * switching prompts or stashing drafts never performs disk I/O on the UI thread.
-     */
     private final Map<String, String> storedPromptBodies = new HashMap<>();
 
-    /**
-     * Unsaved bodies keyed by profile id. Switching prompts stores the editor
-     * text here and restores it when you come back, so browsing the list never
-     * discards edits; the Save button is what writes them.
-     */
     private final Map<String, String> draftPromptBodies = new HashMap<>();
-
-    /**
-     * Suppresses the enable-check listener while the screen sets the switch
-     * programmatically (initial load, switching to a provider that cannot be
-     * enabled). Without it the guard below would fire a toast for a change the
-     * user did not make.
-     */
     private boolean suppressEnableChecks;
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // Cancel this screen's in-flight model-list fetch when it is destroyed
-        // (owner-scoped, P0.1), so its UI callbacks cannot touch a torn-down
-        // window (e.g. calling editModel.showDropDown() after the activity is
-        // gone would throw WindowManager.BadTokenException). A dictation from
-        // another surface is left untouched.
+
         PostProcessor.cancelAllFor(this);
         localModelExecutor.shutdownNow();
     }
@@ -214,13 +156,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 return windowInsets;
             });
         }
-
-        // No waiting on the legacy→marker migration is needed: the migration
-        // can no longer overwrite an existing marker (see
-        // SettingsManager.writeMarkerIfAbsent), so the race this screen used to
-        // guard against by blocking the UI thread is now impossible by
-        // construction. This used to be App.awaitPostProcessMigration(), a
-        // bounded main-thread wait.
 
         settings = new SettingsManager(this);
         mainHandler = new Handler(Looper.getMainLooper());
@@ -250,8 +185,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         editPrompt = findViewById(R.id.edit_prompt);
         btnRefreshModels = findViewById(R.id.btn_refresh_models);
         btnManageLocalModels.setOnClickListener(v -> showLocalModelsDialog());
-
-        // Provider dropdown: maps display labels to stable provider ids
         String[] labels = new String[SettingsManager.PROVIDERS.length];
         for (int i = 0; i < SettingsManager.PROVIDERS.length; i++) {
             labels[i] = SettingsManager.PROVIDERS[i].label;
@@ -265,9 +198,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             updateProviderUi(p, true);
         });
 
-        // Prompt list: the built-in default plus the user's own prompts. A tap
-        // only switches which body the editor shows; the Save button persists
-        // the selection and every edited body (see persistSettings).
         dropdownPromptProfile.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= promptProfileIds.size()) return;
             selectPrompt(promptProfileIds.get(position));
@@ -276,10 +206,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());
 
-        // The switch starts off and disabled: the real state (marker AND a usable
-        // credential, read on the credential lane) is applied by
-        // loadApiKeyAndState() once that ordered read answers, so this screen never
-        // derives it from credential I/O on the UI thread.
         switchEnabled.setEnabled(false);
         switchEnabled.setChecked(false);
         switchEnabled.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -287,7 +213,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             if (SettingsManager.PROVIDER_LOCAL_LLM.equals(selectedProviderId)) {
                 layoutApiKey.setError(null);
                 if (isChecked && !hasValidLocalModel) {
-                    Toast.makeText(this, R.string.pp_local_model_required, Toast.LENGTH_SHORT).show();
+                    UiNotify.shortToast(this, R.string.pp_local_model_required);
                 }
                 return;
             }
@@ -309,8 +235,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnTestConnection = findViewById(R.id.btn_test_connection);
         btnTestConnection.setOnClickListener(v -> testConnection(btnTestConnection));
 
-        // Load marker files and prompt profiles off the main thread first,
-        // then perform the ordered credential read.
         switchVoiceEdit.setEnabled(false);
         dropdownProvider.setEnabled(false);
         dropdownPromptProfile.setEnabled(false);
@@ -321,7 +245,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         loadInitialSettingsAsync();
     }
 
-    /** Loads all non-secret settings markers and prompt profiles off the main thread. */
     private void loadInitialSettingsAsync() {
         localModelExecutor.execute(() -> {
             final String storedProviderId = settings.getProviderId();
@@ -362,21 +285,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         return bodies;
     }
 
-    /**
-     * Loads the saved credential and the AI-fix state through ordered reads on the
-     * credential lane, then applies them on the main thread.
-     *
-     * <p>Why not read here: the key is encrypted with AndroidKeyStore, so the read
-     * is file I/O plus a decrypt, and the lane is what orders it behind the
-     * start-up legacy import (a key that lives only in the legacy prefs is
-     * therefore found rather than reported missing) and behind any save or deletion
-     * already queued.
-     *
-     * <p>Save, test and fetch stay disabled until the read has answered — they all
-     * depend on it — and an unreadable store is reported distinctly from "nothing
-     * configured": the field is left empty for re-entry rather than silently
-     * pretending there is no credential.
-     */
     private void loadApiKeyAndState() {
         setActionsEnabled(false);
         settings.readApiKey(mainHandler::post, read -> {
@@ -402,7 +310,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         });
     }
 
-    /** Flags the key field when the switch is on or the stored key is unreadable. */
     private void applyApiKeyErrorState() {
         if (SettingsManager.PROVIDER_LOCAL_LLM.equals(selectedProviderId)) {
             layoutApiKey.setError(null);
@@ -413,27 +320,16 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         layoutApiKey.setError(needsKey ? getString(R.string.pp_api_key_required) : null);
     }
 
-    /**
-     * Save, test and fetch all read or depend on the credential, so they stay
-     * disabled until the ordered read that loads it has answered.
-     */
     private void setActionsEnabled(boolean enabled) {
         if (btnSave != null) btnSave.setEnabled(enabled);
         if (btnTestConnection != null) btnTestConnection.setEnabled(enabled);
         if (btnRefreshModels != null) btnRefreshModels.setEnabled(enabled);
     }
 
-    // Prompt profiles: select, create, delete (or reset the built-in default)
-
-    /** Label shown for a profile: localized for a shipped prompt, the name otherwise. */
     private String promptLabel(String id) {
         return settings.getPromptProfileLabel(id);
     }
 
-    /**
-     * Refills the prompt dropdown from an already-loaded profile snapshot and
-     * shows {@code selectId} (the default when it no longer exists).
-     */
     private void applyLoadedPrompts(List<String> profileIds,
                                     Map<String, String> bodies,
                                     String selectId) {
@@ -463,7 +359,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         updatePromptActions();
     }
 
-    /** Switches the editor to another prompt, keeping the one you leave edited. */
     private void selectPrompt(String id) {
         if (id == null || id.equals(selectedPromptId)) return;
         stashPromptDraft();
@@ -473,10 +368,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         updatePromptActions();
     }
 
-    /**
-     * The body to show for {@code id}: the unsaved draft first, then the body
-     * read when the screen loaded (a preset's shipped text included).
-     */
     private String promptBodyFor(String id) {
         String draft = draftPromptBodies.get(id);
         if (draft != null) return draft;
@@ -484,14 +375,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         return stored != null ? stored : settings.getDefaultPrompt();
     }
 
-    /**
-     * Records the editor text as the draft of the selected prompt.
-     *
-     * <p>A user-created prompt is never stashed empty: an empty body would store
-     * nothing and the profile would silently lose its text, so the stored body
-     * wins instead. A shipped prompt is the exception — clearing it is a request
-     * to go back to the text that ships with the app.
-     */
     private void stashPromptDraft() {
         if (selectedPromptId == null) return;
         String body = editPrompt.getText().toString();
@@ -507,18 +390,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * "Delete" for a user prompt, "Restore default" for a shipped one: the
-     * default and the presets cannot be removed, but an edit applied to them
-     * can be discarded.
-     */
     private void updatePromptActions() {
         boolean isBuiltIn = PromptProfiles.isBuiltInId(selectedPromptId);
         btnPromptDelete.setText(isBuiltIn
                 ? R.string.pp_prompt_reset : R.string.pp_prompt_delete);
     }
 
-    /** Creates a new prompt from the text currently in the editor. */
     private void createPromptProfile() {
         EditText input = new EditText(this);
         input.setHint(R.string.pp_prompt_name_hint);
@@ -538,15 +415,11 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     String name = PromptProfiles.sanitizeName(input.getText().toString());
                     if (name == null) {
-                        Toast.makeText(this, R.string.pp_prompt_name_required,
-                                Toast.LENGTH_SHORT).show();
+                        UiNotify.shortToast(this, R.string.pp_prompt_name_required);
                         return;
                     }
                     stashPromptDraft();
-                    // The new prompt starts as a copy of what is on screen, which
-                    // is what makes "duplicate and tweak" a two-tap operation. An
-                    // empty editor would create nothing (the store refuses empty
-                    // bodies), so it starts from the shipped prompt instead.
+
                     String body = editPrompt.getText().toString();
                     if (body.trim().isEmpty()) body = settings.getDefaultPrompt();
                     final String finalBody = body;
@@ -567,21 +440,18 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) return;
                             btnPromptNew.setEnabled(true);
                             if (created == null) {
-                                Toast.makeText(this, R.string.pp_prompt_create_failed,
-                                        Toast.LENGTH_LONG).show();
+                                UiNotify.longToast(this, R.string.pp_prompt_create_failed);
                                 return;
                             }
                             draftPromptBodies.remove(created);
                             applyLoadedPrompts(refreshedIds, refreshedBodies, created);
-                            Toast.makeText(this, R.string.pp_prompt_created,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_prompt_created);
                         });
                     });
                 })
                 .show();
     }
 
-    /** Deletes the selected user prompt, or restores a shipped prompt. */
     private void deleteOrResetSelectedPrompt() {
         final String id = selectedPromptId;
         if (PromptProfiles.isBuiltInId(id)) {
@@ -591,8 +461,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.pp_prompt_reset, (dialog, which) -> {
                         if (isFinishing() || isDestroyed()) return;
-                        // Empty body = drop the override (and the legacy marker),
-                        // so the shipped prompt applies again.
+
                         btnPromptDelete.setEnabled(false);
                         localModelExecutor.execute(() -> {
                             settings.savePromptBody(id, "");
@@ -604,8 +473,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                                 btnPromptDelete.setEnabled(true);
                                 draftPromptBodies.remove(id);
                                 applyLoadedPrompts(refreshedIds, refreshedBodies, id);
-                                Toast.makeText(this, R.string.pp_prompt_reset_done,
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, R.string.pp_prompt_reset_done);
                             });
                         });
                     })
@@ -636,22 +504,19 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             if (isFinishing() || isDestroyed()) return;
                             btnPromptDelete.setEnabled(true);
                             if (!deleted) {
-                                Toast.makeText(this, R.string.pp_prompt_delete_failed,
-                                        Toast.LENGTH_LONG).show();
+                                UiNotify.longToast(this, R.string.pp_prompt_delete_failed);
                                 return;
                             }
                             draftPromptBodies.remove(id);
                             applyLoadedPrompts(refreshedIds, refreshedBodies,
                                     SettingsManager.PROMPT_DEFAULT_ID);
-                            Toast.makeText(this, R.string.pp_prompt_deleted,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_prompt_deleted);
                         });
                     });
                 })
                 .show();
     }
 
-    /** Shows existing per-app prompt rules with tap-to-remove and an Add action. */
     private void showAppRulesDialog() {
         localModelExecutor.execute(() -> {
             final Map<String, String> rules = settings.getAppProfileRules().loadAll();
@@ -699,8 +564,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         settings.getAppProfileRules().removeRule(appPackage);
                         mainHandler.post(() -> {
                             if (isFinishing() || isDestroyed()) return;
-                            Toast.makeText(this, R.string.pp_app_rule_deleted,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_app_rule_deleted);
                             showAppRulesDialog();
                         });
                     });
@@ -708,7 +572,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Dialog to add or update a {@code packageName -> profileId} mapping. */
     private void showAddAppRuleDialog() {
         final List<String> availableIds = new ArrayList<>(promptProfileIds);
         if (availableIds.isEmpty()) {
@@ -757,8 +620,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) return;
                     final String pkg = pkgInput.getText().toString().trim();
                     if (!AppProfileRules.isValidPackageName(pkg)) {
-                        Toast.makeText(this, R.string.pp_app_rule_invalid_package,
-                                Toast.LENGTH_SHORT).show();
+                        UiNotify.shortToast(this, R.string.pp_app_rule_invalid_package);
                         return;
                     }
                     int pos = profileSpinner.getSelectedItemPosition();
@@ -769,8 +631,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         settings.getAppProfileRules().putRule(pkg, targetId);
                         mainHandler.post(() -> {
                             if (isFinishing() || isDestroyed()) return;
-                            Toast.makeText(this, R.string.pp_app_rule_saved,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.pp_app_rule_saved);
                             showAppRulesDialog();
                         });
                     });
@@ -778,12 +639,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /**
-     * Shows/hides the base-URL field (Custom only) and, on user-initiated
-     * provider switches, pre-fills the model field with the provider's
-     * default model when the field is empty or still holds another
-     * provider's default (avoids clobbering a hand-edited model).
-     */
     private void updateProviderUi(SettingsManager.Provider p, boolean userInitiated) {
         boolean isLocalLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(p.id);
         boolean isCustom = !isLocalLlm && p.baseUrl == null;
@@ -802,15 +657,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         }
         applyApiKeyErrorState();
 
-        // Keep the model field consistent with the selected provider.
-        //  - userInitiated (provider switch): always adopt the new provider's
-        //    default model. A stale model from the previous provider (e.g.
-        //    "gpt-4o-mini" after switching OpenAI -> Groq, or any fetched
-        //    model like "openai/gpt-oss-120b") is rejected by the new
-        //    provider's API, silently defeating post-processing.
-        //  - Initial load: only replace a clearly foreign default (another
-        //    provider's known default model) or an empty field, so a model
-        //    the user hand-typed/customised is preserved.
         if (p.defaultModel != null && !p.defaultModel.isEmpty()) {
             String currentModel = editModel.getText().toString().trim();
             boolean belongsToAnotherProvider = false;
@@ -918,9 +764,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             settings.getLocalLlmModelStore().setActiveModel(fileName);
                             mainHandler.post(() -> {
                                 if (isFinishing() || isDestroyed()) return;
-                                Toast.makeText(this,
-                                        getString(R.string.pp_local_model_selected, fileName),
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, getString(R.string.pp_local_model_selected, fileName));
                                 refreshLocalModelSummaryAsync();
                             });
                         }))
@@ -945,8 +789,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                             store.deleteModel(fileName);
                             mainHandler.post(() -> {
                                 if (isFinishing() || isDestroyed()) return;
-                                Toast.makeText(this, R.string.pp_local_model_deleted,
-                                        Toast.LENGTH_SHORT).show();
+                                UiNotify.shortToast(this, R.string.pp_local_model_deleted);
                                 refreshLocalModelSummaryAsync();
                             });
                         }))
@@ -969,8 +812,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         try {
                             startActivity(view);
                         } catch (android.content.ActivityNotFoundException e) {
-                            Toast.makeText(this, R.string.models_no_browser,
-                                    Toast.LENGTH_SHORT).show();
+                            UiNotify.shortToast(this, R.string.models_no_browser);
                         }
                     }
                 })
@@ -988,18 +830,14 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     btnManageLocalModels.setEnabled(true);
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_import_failed,
-                                    "invalid .gguf filename"),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, "invalid .gguf filename"));
                 });
                 return;
             }
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                Toast.makeText(this, R.string.pp_local_model_importing, Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(this, R.string.pp_local_model_importing);
             });
-
             ModelImportHelper.ImportResult result;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 LocalLlmModelStore store = settings.getLocalLlmModelStore();
@@ -1016,16 +854,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 btnManageLocalModels.setEnabled(true);
                 if (finalResult.success) {
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_imported, displayName),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_imported, displayName));
                     refreshLocalModelSummaryAsync();
                 } else {
                     String err = finalResult.errorMessage != null
                             ? finalResult.errorMessage : "unknown error";
-                    Toast.makeText(this,
-                            getString(R.string.pp_local_model_import_failed, err),
-                            Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, err));
                 }
             });
         });
@@ -1045,7 +879,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 }
             }
         } catch (Exception ignored) {
-            // Fall through to null.
         }
         return null;
     }
@@ -1060,22 +893,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 }
             }
         } catch (Exception ignored) {
-            // Unknown size.
         }
         return -1L;
     }
 
-    /**
-     * Fetches the /models list from the currently selected provider using
-     * the values in the form (persisting them first, since PostProcessor
-     * reads from SettingsManager), and fills the model dropdown.
-     *
-     * <p>The request only starts once the credential write has completed — not
-     * merely been submitted — because the request reads the key back from
-     * {@link SettingsManager}. As before, it proceeds even if that write failed:
-     * the provider call then reports the missing key, which is the accurate
-     * reason.
-     */
     private void fetchModels() {
         persistSettings(saved -> requestModels());
     }
@@ -1091,9 +912,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 editModel.setAdapter(new ArrayAdapter<>(
                         PostProcessSettingsActivity.this,
                         android.R.layout.simple_list_item_1, models));
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_models_loaded) + " (" + models.size() + ")",
-                        Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_loaded) + " (" + models.size() + ")");
                 editModel.showDropDown();
             }
 
@@ -1102,14 +921,11 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 btnRefreshModels.setEnabled(true);
                 String detail = PostProcessor.MISSING_API_KEY_ERROR.equals(error)
                         ? getString(R.string.pp_api_key_required) : error;
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_models_error) + ": " + detail,
-                        Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_error) + ": " + detail);
             }
         });
     }
 
-    /** Persists the form, then probes the provider with the stored values. */
     private void testConnection(Button button) {
         button.setEnabled(false);
         persistSettings(saved -> requestConnection(button));
@@ -1122,8 +938,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             @Override
             public void onSuccess(String refinedText) {
                 button.setEnabled(true);
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_test_success), Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_test_success));
             }
 
             @Override
@@ -1141,55 +956,29 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 } else {
                     detail = error;
                 }
-                Toast.makeText(PostProcessSettingsActivity.this,
-                        getString(R.string.pp_test_error, detail), Toast.LENGTH_LONG).show();
+                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_test_error, detail));
             }
         });
     }
 
-    /**
-     * Save button: persists the form and closes the screen, but only once the
-     * credential write has actually succeeded. A failed write is not reported as
-     * a successful save, and the screen stays open so the user can retry (the
-     * failure itself is already reported by {@link #persistSettings}).
-     */
     private void saveAndClose() {
         persistSettings(saved -> {
             if (!saved) return;
-            Toast.makeText(this, R.string.pp_saved, Toast.LENGTH_SHORT).show();
+            UiNotify.shortToast(this, R.string.pp_saved);
             finish();
         });
     }
 
-    /** Continuation of {@link #persistSettings}; receives the credential outcome. */
     private interface PersistCallback {
         void onPersisted(boolean apiKeySaved);
     }
 
-    /**
-     * Writes the form.
-     *
-     * <p>The non-secret settings are marker files and are written synchronously.
-     * The API key is deliberately not: it is encrypted with an Android Keystore
-     * key, and every credential mutation — including the start-up legacy import —
-     * is serialized on {@link SettingsManager}'s credential lane, which must not
-     * be entered from the main thread while a migration holds it. The write is
-     * therefore submitted asynchronously; the save button is disabled until the
-     * outcome arrives, and {@code afterPersist} runs only once the operation has
-     * completed, with its durable result.
-     */
     private void persistSettings(PersistCallback afterPersist) {
-        // The cheap marker state (no credential I/O): it is what every surface
-        // consults, and the only thing this needs to know is whether AI fix was on
-        // before this save, so turning it off can cancel in-flight calls.
         final boolean wasEnabled = settings.isPostProcessMarkerSet();
         final String providerToSave = selectedProviderId != null
                 ? selectedProviderId : SettingsManager.PROVIDERS[0].id;
         final boolean isLocalLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(providerToSave);
-        // Never persist "AI fix is on" for a provider that cannot run. This is
-        // the last line of defence: the switch is disabled in the UI, but the
-        // marker file is what every surface actually consults, so the decision
-        // lives in SettingsManager rather than in this screen's view state.
+
         boolean nowEnabled = SettingsManager.resolveEnabledOnSave(
                 providerToSave, switchEnabled.isChecked());
         final String apiKey = editApiKey.getText().toString().trim();
@@ -1198,17 +987,14 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             nowEnabled = false;
             switchEnabled.setChecked(false);
             layoutApiKey.setError(getString(R.string.pp_api_key_required));
-            Toast.makeText(this, R.string.pp_api_key_required, Toast.LENGTH_SHORT).show();
+            UiNotify.shortToast(this, R.string.pp_api_key_required);
         }
-        // The outcome callback runs later, so the validated decision is captured
-        // now; only the credential/local-model result can still change it.
+
         final boolean requestedEnabled = nowEnabled;
         final String apiUrlToSave = editApiUrl.getText().toString().trim();
         final String modelToSave = editModel.getText().toString().trim();
         final boolean voiceEditToSave = switchVoiceEdit.isChecked();
 
-        // Prompt profiles: record what the editor holds for the visible profile,
-        // then snapshot every edited body plus the selection for off-main persistence.
         stashPromptDraft();
         final Map<String, String> draftsSnapshot = new HashMap<>(draftPromptBodies);
         final String promptIdToSave = selectedPromptId;
@@ -1219,7 +1005,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             settings.setApiUrl(apiUrlToSave);
             settings.setModelName(modelToSave);
             settings.setVoiceEditEnabled(voiceEditToSave);
-
             boolean promptsSaved = true;
             final List<String> savedDraftKeys = new ArrayList<>();
             final Map<String, String> updatedBodies = new HashMap<>();
@@ -1235,8 +1020,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             final boolean allPromptsSaved = promptsSaved;
 
             if (isLocalLlm) {
-                // Full-Local mode never touches SecureCredentialStore so any saved
-                // encrypted Groq/OpenAI key stays intact for instant Hybrid switching.
                 final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
                 final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
                 final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
@@ -1249,8 +1032,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     }
                     storedPromptBodies.putAll(updatedBodies);
                     if (!allPromptsSaved) {
-                        Toast.makeText(this, R.string.pp_prompt_save_failed,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, R.string.pp_prompt_save_failed);
                     }
                     hasValidLocalModel = validModel;
                     if (requestedEnabled && !effectiveEnabled) {
@@ -1260,10 +1042,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                         } finally {
                             suppressEnableChecks = false;
                         }
-                        Toast.makeText(this,
-                                !validModel ? R.string.pp_local_model_required
-                                        : R.string.pp_local_engine_unavailable,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, !validModel ? R.string.pp_local_model_required : R.string.pp_local_engine_unavailable);
                     }
                     if (wasEnabled && !effectiveEnabled) {
                         PostProcessor.cancelAll();
@@ -1283,17 +1062,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 }
                 storedPromptBodies.putAll(updatedBodies);
                 if (!allPromptsSaved) {
-                    Toast.makeText(this, R.string.pp_prompt_save_failed, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, R.string.pp_prompt_save_failed);
                 }
 
                 settings.setApiKey(apiKey, mainHandler::post, saved -> {
                     setSaving(false);
                     if (isFinishing() || isDestroyed()) return;
-
-                    // A failed write stored nothing (there is no plaintext fallback), so
-                    // the feature must not claim to be enabled with a key that will not
-                    // exist at request time. A previously stored credential, if any, is
-                    // left untouched.
                     boolean effectiveEnabled = requestedEnabled && saved;
                     settings.setPostProcessEnabledAsync(effectiveEnabled);
                     if (saved) {
@@ -1305,13 +1079,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     if (!saved) {
                         switchEnabled.setChecked(false);
                         layoutApiKey.setError(getString(R.string.pp_api_key_save_failed));
-                        Toast.makeText(this, R.string.pp_api_key_save_failed,
-                                Toast.LENGTH_LONG).show();
+                        UiNotify.longToast(this, R.string.pp_api_key_save_failed);
                     }
 
-                    // If post-processing is no longer on, cancel any in-flight LLM calls
-                    // in this process and broadcast to the IME component so it cancels its
-                    // own calls immediately instead of waiting for them to time out.
                     if (wasEnabled && !effectiveEnabled) {
                         PostProcessor.cancelAll();
                         Intent cancelIntent = new Intent(PostProcessor.CANCEL_ACTION);
@@ -1325,10 +1095,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         });
     }
 
-    /**
-     * Disables the save button while a credential write is queued or running, so
-     * a second tap cannot submit a second mutation on top of the first.
-     */
     private void setSaving(boolean saving) {
         if (btnSave != null) btnSave.setEnabled(!saving);
     }

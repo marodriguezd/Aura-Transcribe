@@ -9,33 +9,23 @@ use jni::JNIEnv;
 use crate::engine;
 use crate::jni_util::JvmGlobalRef;
 
-// Optional auto-stop endpointing (same level heuristics as recog_service)
-/// Absolute smoothed level (0..1) that must be exceeded to count as speech.
 const MIN_SPEECH_LEVEL: f32 = 0.05;
-/// How far above the running noise floor a level must be to count as speech.
+
 const SPEECH_MARGIN: f32 = 0.04;
-/// Trailing silence after confirmed speech that triggers auto-stop.
+
 const AUTO_STOP_SILENCE_MS: u64 = 2000;
-/// Require a short continuous speech run before arming trailing-silence
-/// endpointing. This filters microphone pops/initial noise without dropping
-/// samples: the complete audio buffer is still retained for transcription.
-const MIN_SPEECH_SAMPLES: usize = 1_600; // 100 ms at 16 kHz
-/// If no speech is ever detected, auto-stop after this long.
+
+const MIN_SPEECH_SAMPLES: usize = 1_600;
+
 const AUTO_STOP_NO_SPEECH_MS: u64 = 8000;
-/// Hard cap on one recording (~5 min): bounds the audio buffer (~19 MB at
-/// 16 kHz f32) even when auto-stop is off, so a forgotten recording can never
-/// grow until OOM. On expiry the Java surface receives `onAutoStop()` and
-/// commits whatever was captured, so no text is lost.
+
 const MAX_SESSION_MS: u64 = 300_000;
 
 pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
 // SAFETY: SendStream is only stored inside Mutex-protected VoiceSessionState/Session
-// and dropped when stopping/cleaning up capture; it is never shared unsynchronized.
+
 unsafe impl Send for SendStream {}
 
-/// Speech/silence tracking shared between the audio callback and the
-/// auto-stop monitor thread. Fully lock-free atomic structures to avoid
-/// lock contention and priority inversion on the real-time CPAL thread.
 pub struct Endpointing {
     started_at: Instant,
     last_voice_ms: AtomicU64,
@@ -49,28 +39,22 @@ pub struct VoiceSessionState {
     pub audio_buffer: Arc<Mutex<Vec<f32>>>,
     pub jvm: Arc<jni::JavaVM>,
     pub target_ref: JvmGlobalRef,
-    /// Generation supplied by the Java surface for the current recording.
+
     pub session_id: i32,
     pub last_level_sent_ms: Arc<AtomicU64>,
-    /// True while the current recording runs; flipped off on stop/cancel so
-    /// the auto-stop monitor (if any) exits.
+
     pub session_active: Arc<AtomicBool>,
-    /// Per-recording invalidation flag. A normal stop leaves this false so the
-    /// pump may deliver its final result; replacement/cancel sets it before
-    /// waking the pump, preventing stale callbacks.
+
     pub session_cancelled: Arc<AtomicBool>,
-    /// Command channel to the streaming pump (created per recording).
+
     pub stream_cmd_tx: Mutex<Option<crossbeam_channel::Sender<crate::engine::StreamCmd>>>,
-    /// True while the streaming pump is actively streaming (so stop/cancel
-    /// route to the pump instead of the whole-buffer path).
+
     pub streaming_active: Arc<AtomicBool>,
-    /// Serializes the stop-vs-pump-start decision so exactly one path
-    /// (streaming pump or whole-buffer) delivers the transcription.
+
     pub stream_lock: Arc<Mutex<()>>,
-    /// Generation of the ephemeral corrector context captured for this session,
-    /// used to clear it deterministically without clobbering a newer session.
+
     pub ephemeral_gen: u64,
-    /// Held while recording so background memory trim cannot unload the ASR engine.
+
     pub busy_guard: Option<engine::AsrBusyGuard>,
 }
 
@@ -116,7 +100,6 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         busy_guard: None,
     };
 
-    // Load engine in background: never block the caller on model I/O
     let target_ref_clone = target_ref.clone();
 
     std::thread::spawn(move || {
@@ -132,14 +115,6 @@ impl Drop for VoiceSessionState {
     }
 }
 
-/// Deterministically ends the session after a capture failure (no input
-/// device, stream build error, stream did not start): deactivates it so the
-/// auto-stop monitor and a pump still waiting for the engine exit, and marks
-/// it cancelled so a pump already streaming drops any late result.
-/// `session_active` alone cannot wake a pump blocked inside the native
-/// streaming loop, so the pump is sent Cancel; taking the sender also makes a
-/// repeated termination a no-op. Split from [`terminate_session`] so the
-/// contract is unit-testable without a device or a JNI env.
 fn terminate_session_latches(
     active: &AtomicBool,
     cancelled: &AtomicBool,
@@ -152,8 +127,6 @@ fn terminate_session_latches(
     }
 }
 
-/// Applies the capture-failure termination to a full session state, also
-/// dropping the capture stream if one exists.
 fn terminate_session(state: &mut VoiceSessionState) {
     state.stream = None;
     state.busy_guard = None;
@@ -165,25 +138,17 @@ fn terminate_session(state: &mut VoiceSessionState) {
     crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
 }
 
-/// Begin microphone capture. With `auto_stop` set, a monitor thread watches
-/// for trailing silence after speech (or a no-speech timeout) and invokes the
-/// Java-side `onAutoStop()` callback, which is expected to stop the recording
-/// the same way a manual tap would.
 pub fn start_recording(
     mut env: JNIEnv,
     state: &mut VoiceSessionState,
     auto_stop: bool,
     session_id: i32,
 ) {
-    // End any previous recording before replacing its per-recording state.
-    // The cancellation command is essential: session_active alone cannot wake
-    // a pump already blocked inside the native streaming loop.
     {
         let _guard = state.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         state.session_active.store(false, Ordering::SeqCst);
         state.session_cancelled.store(true, Ordering::SeqCst);
-        // Drop the old cpal stream before opening a replacement. Otherwise a
-        // failed new device/configuration can leave the old callback alive.
+
         state.stream = None;
         if let Some(tx) = state
             .stream_cmd_tx
@@ -193,9 +158,7 @@ pub fn start_recording(
         {
             let _ = tx.send(crate::engine::StreamCmd::Cancel);
         }
-        // Keep old pumps isolated from the next recording. They retain the
-        // previous Arcs and can finish draining/cancelling without consuming
-        // new audio or changing the new session's streaming flag.
+
         state.audio_buffer = Arc::new(Mutex::new(Vec::new()));
         state.streaming_active = Arc::new(AtomicBool::new(false));
     }
@@ -211,7 +174,6 @@ pub fn start_recording(
     }
     let buffer_clone = state.audio_buffer.clone();
 
-    // End any previous session's monitor, then arm a fresh flag.
     let session_active = Arc::new(AtomicBool::new(true));
     state.session_active = session_active.clone();
     let session_cancelled = Arc::new(AtomicBool::new(false));
@@ -235,9 +197,6 @@ pub fn start_recording(
     let endpoint_cb = endpoint.clone();
     let session_start = Instant::now();
 
-    // Streaming pump (Nemotron-family models): drains the audio
-    // buffer into a cache-aware transcribe.cpp stream and reports
-    // partial hypotheses live.
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<crate::engine::StreamCmd>();
     *state
         .stream_cmd_tx
@@ -271,8 +230,6 @@ pub fn start_recording(
         )
     });
 
-    // Always arm a session monitor (V3): with auto_stop the silence
-    // heuristics run; without it only the hard session cap applies.
     {
         let jvm_mon = state.jvm.clone();
         let target_ref_mon = state.target_ref.clone();
@@ -319,8 +276,6 @@ pub fn start_recording(
     let device = match host.default_input_device() {
         Some(d) => d,
         None => {
-            // End the session before reporting: the failed capture must not
-            // leave the monitor or a pump alive next to an error UI.
             terminate_session(state);
             notify_status_with_session(
                 &mut env,
@@ -427,14 +382,6 @@ pub fn start_recording(
     }
 }
 
-/// Runs the cache-aware streaming transcription for one recording. Waits for
-/// the engine, then streams the captured audio through the shared engine,
-/// reporting partial hypotheses live. The final text is delivered with the
-/// same callbacks as the whole-buffer path (`onStatusUpdate("Ready")` +
-/// `onTextTranscribed`), so the Java surfaces are unchanged. When the model
-/// has no native streaming (or the stream cannot start) the pump exits
-/// without delivering anything and `stop_recording` falls back to the
-/// whole-buffer path.
 #[allow(clippy::too_many_arguments)]
 fn streaming_pump(
     jvm: Arc<jni::JavaVM>,
@@ -449,28 +396,23 @@ fn streaming_pump(
     ephemeral_gen: u64,
     _busy: engine::AsrBusyGuard,
 ) {
-    // Wait for the engine (a recording can start while it is still loading).
     let engine_arc = loop {
         if let Some(e) = engine::get_engine() {
             break e;
         }
         if !session_active.load(Ordering::SeqCst) {
-            return; // session ended before the model was ready
+            return;
         }
         std::thread::sleep(Duration::from_millis(100));
     };
 
-    // Serialize the start decision with stop/cancel so exactly one path
-    // delivers the transcription (see stop_recording). Use the lock-free
-    // capability mirror so stop_recording on the UI thread cannot block behind
-    // another surface holding engine_arc.lock().
     {
         let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if !session_active.load(Ordering::SeqCst) {
-            return; // stop/cancel already ran the whole-buffer path
+            return;
         }
         if !engine::is_streaming_capable() {
-            return; // whole-buffer path handles transcription
+            return;
         }
         streaming_active.store(true, Ordering::SeqCst);
     }
@@ -485,9 +427,6 @@ fn streaming_pump(
     };
     let obj = target_ref.as_obj();
 
-    // Everything drained stays here so a failed/mid-stream fallback can
-    // re-transcribe the whole recording offline (no text lost).
-    // Pre-allocate 30 seconds to prevent dynamic reallocation during streaming.
     let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
 
     let result = {
@@ -508,9 +447,6 @@ fn streaming_pump(
         engine::transcribe_stream_shared(&engine_arc, &rx, &mut drain, &mut partial)
     };
 
-    // Keep streaming_active transitions serialized with stop_recording on Err
-    // so mid-stream failure never triggers both an early pump callback and a
-    // second whole-buffer callback from stop_recording.
     if let Err(msg) = result {
         if msg == "Canceled" {
             let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -580,9 +516,6 @@ fn streaming_pump(
         streaming_active.store(false, Ordering::SeqCst);
     }
 
-    // A normal stop sets session_active=false but still permits this pump to
-    // deliver its final text. Replacement/cancel sets session_cancelled=true;
-    // reject that stale result before every delivery path below.
     if session_cancelled.load(Ordering::SeqCst) {
         return;
     }
@@ -598,7 +531,7 @@ fn streaming_pump(
             }
             notify_text_with_session(&mut env, obj, &text, session_id);
         }
-        // Nothing was ever captured (instant stop).
+
         Ok(_) => {
             if !session_cancelled.load(Ordering::SeqCst) {
                 notify_status_with_session(
@@ -615,14 +548,10 @@ fn streaming_pump(
 
 pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     let state_session_id = state.session_id;
-    // Drop the stream to stop recording; end the auto-stop monitor if running.
+
     state.session_active.store(false, Ordering::SeqCst);
     state.stream = None;
 
-    // If the streaming pump is (or is about to be) in charge, signal end of
-    // input and let it finalize + deliver the text. The stream_lock makes
-    // this decision atomic with the pump's start, so exactly one path
-    // delivers.
     {
         let _guard = state.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if state.streaming_active.load(Ordering::SeqCst) {
@@ -652,7 +581,6 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         .lock()
         .unwrap_or_else(|p| p.into_inner()) = None;
 
-    // Guard against empty buffer (mic permission denied, instant stop, etc.)
     if buffer.is_empty() {
         state.busy_guard = None;
         crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
@@ -690,7 +618,6 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         };
         let obj = target_ref.as_obj();
 
-        // Wait for engine if somehow still loading
         if engine::get_engine().is_none() {
             if let Err(_) = engine::ensure_loaded(&mut env, obj) {
                 crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
@@ -747,7 +674,7 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.stream = None;
     state.busy_guard = None;
     *state.audio_buffer.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
-    // Abort the streaming pump (if any); it delivers nothing on cancel.
+
     if let Some(tx) = state
         .stream_cmd_tx
         .lock()
@@ -756,8 +683,7 @@ pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     {
         let _ = tx.send(crate::engine::StreamCmd::Cancel);
     }
-    // Clear the sender so a later recording cannot accidentally signal this
-    // session's channel.
+
     *state
         .stream_cmd_tx
         .lock()
@@ -823,22 +749,16 @@ mod tests {
 
         terminate_session_latches(&active, &cancelled, &cmd_tx);
 
-        // The auto-stop monitor and a pump still waiting for the engine observe
-        // the ended session (pump wait loop checks session_active each tick) and
-        // exit instead of re-arming.
         assert!(!active.load(Ordering::SeqCst));
-        // A pump already streaming must drop any late result: the delivery
-        // checks reject a terminated session.
+
         assert!(cancelled.load(Ordering::SeqCst));
-        // A pump blocked inside the native streaming loop cannot see the flag;
-        // it must be woken with the Cancel command.
+
         assert!(matches!(
             rx.try_recv(),
             Ok(crate::engine::StreamCmd::Cancel)
         ));
         assert!(cmd_tx.lock().unwrap_or_else(|p| p.into_inner()).is_none());
 
-        // Repeated termination is idempotent: no second command, no panic.
         terminate_session_latches(&active, &cancelled, &cmd_tx);
         assert!(rx.try_recv().is_err());
     }

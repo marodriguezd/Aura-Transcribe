@@ -1,7 +1,3 @@
-//! Small audio helpers shared between the engine and the subtitle pipeline.
-
-/// Fast sum of squares with ARM NEON vectorization on aarch64 and an unrolled
-/// multi-accumulator fallback on other architectures. Saturates CPU FMA pipelines.
 #[inline]
 pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     #[cfg(target_arch = "aarch64")]
@@ -11,7 +7,6 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
         let ptr = samples.as_ptr();
         let mut i = 0;
 
-        // Process in 16-float (64-byte) blocks across 4 independent NEON accumulators
         let mut acc0 = unsafe { vdupq_n_f32(0.0) };
         let mut acc1 = unsafe { vdupq_n_f32(0.0) };
         let mut acc2 = unsafe { vdupq_n_f32(0.0) };
@@ -38,7 +33,6 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
             vaddq_f32(sum01, sum23)
         };
 
-        // Process remaining 4-float blocks
         while i + 4 <= len {
             unsafe {
                 let v = vld1q_f32(ptr.add(i));
@@ -49,7 +43,6 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
 
         let mut total = unsafe { vaddvq_f32(acc) };
 
-        // Scalar tail for last 1..3 elements
         while i < len {
             let x = unsafe { *ptr.add(i) };
             total += x * x;
@@ -91,8 +84,6 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     }
 }
 
-/// Computes Root-Mean-Square (RMS) energy using vectorized SIMD sum of squares
-/// with NaN/Infinity sanitization (returns unclipped RMS >= 0.0).
 #[inline]
 pub fn fast_rms(samples: &[f32]) -> f32 {
     if samples.is_empty() {
@@ -105,18 +96,13 @@ pub fn fast_rms(samples: &[f32]) -> f32 {
     (sum / samples.len() as f32).sqrt()
 }
 
-/// Centre of the quietest 100 ms window in `samples[from..to]`; used to pick a
-/// natural split point when audio must be cut mid-speech.
 pub fn find_quietest_split(samples: &[f32], from: usize, to: usize) -> usize {
-    const WIN: usize = 1_600; // 100 ms
+    const WIN: usize = 1_600;
+
     if from + WIN > to {
         return to;
     }
-    // Sliding-window energy (O3 + SIMD): compute initial window energy and
-    // stepping window energies using fast_sum_squares SIMD blocks.
-    // The accumulator is f64: repeated subtract/add of f32 squares would
-    // otherwise accumulate rounding drift (catastrophic cancellation on
-    // long, quiet recordings can even push the energy slightly negative).
+
     let mut energy: f64 = fast_sum_squares(&samples[from..from + WIN]) as f64;
     let mut best_pos = to;
     let mut best_energy = f64::MAX;
@@ -148,7 +134,6 @@ mod tests {
 
     #[test]
     fn returns_to_when_window_does_not_fit() {
-        // from + WIN > to → no full window fits; contract is to return `to`.
         let samples = vec![0.0; 100];
         assert_eq!(find_quietest_split(&samples, 0, 100), 100);
     }
@@ -161,17 +146,12 @@ mod tests {
 
     #[test]
     fn flat_signal_returns_first_window_center() {
-        // Uniform signal: every window ties, so the first (leftmost) wins and
-        // its center is `from + WIN/2`.
         let samples = vec![1.0f32; 3200];
         assert_eq!(find_quietest_split(&samples, 0, 3200), 800);
     }
 
     #[test]
     fn quietest_window_center_selected() {
-        // 16 kHz mono, 4800 samples. Quietest full 100 ms window is the span
-        // [1600..3200] (all zeros); its centre is 2400 and must be chosen over
-        // the louder neighbours.
         let mut samples = vec![1.0f32; 4800];
         for s in &mut samples[1600..3200] {
             *s = 0.0;
@@ -181,13 +161,11 @@ mod tests {
 
     #[test]
     fn scan_is_bounded_to_from_to_window() {
-        // A quiet region outside [from, to] must NOT influence the result.
         let mut samples = vec![1.0f32; 6400];
         for s in &mut samples[4000..6400] {
             *s = 0.0;
         }
-        // Scan the loud [0..3200] range only; the quiet tail is irrelevant, so
-        // the result equals the flat-signal centre for that sub-range.
+
         assert_eq!(find_quietest_split(&samples, 0, 3200), 800);
     }
 
@@ -198,7 +176,6 @@ mod tests {
         assert_eq!(fast_sum_squares(&[2.0]), 4.0);
         assert_eq!(fast_sum_squares(&[1.0, 2.0, 3.0]), 14.0);
 
-        // Test unaligned sizes: 7, 15, 17, 33, 65 elements
         for len in [7, 15, 17, 33, 65, 1024] {
             let data: Vec<f32> = (0..len).map(|i| (i as f32) * 0.1).collect();
             let expected: f32 = data.iter().map(|&x| x * x).sum();

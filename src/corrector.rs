@@ -1,9 +1,3 @@
-//! Custom-word phonetic correction (post-ASR, pre-delivery).
-//!
-//! Applies a user-maintained dictionary of "correct" terms to transcript text.
-//! Pure phonetic matching, bigram similarity, and dictionary parsing logic
-//! are implemented in the decoupled pure Rust `aura-core` workspace crate.
-
 use once_cell::sync::Lazy;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -14,23 +8,12 @@ pub use aura_core::context::*;
 pub use aura_core::corrector::*;
 pub use aura_core::phonetic::*;
 
-/// Marker file in filesDir holding the user's terms, one per line. Lines
-/// starting with `#` are comments; blank lines are ignored.
 pub const CUSTOM_WORDS_FILE: &str = "custom_words";
 
-/// Cached dictionary + the mtime of the file it was loaded from, so we only
-/// re-read when the user edits the list.
 static CACHE: Lazy<Mutex<Option<CachedDict>>> = Lazy::new(|| Mutex::new(None));
 
-/// Ephemeral per-session terms extracted from the active editor's
-/// `DictationContext`, guarded by a monotonic generation counter so a late
-/// teardown from a superseded session can never wipe a newer session's terms.
 static EPHEMERAL: Lazy<Mutex<EphemeralState>> = Lazy::new(|| Mutex::new(EphemeralState::default()));
 
-/// filesDir path, published by the engine once it has resolved it. Stored
-/// globally because `transcribe_shared` runs on worker threads without JNI
-/// access; the engine's `do_load` (which has JNIEnv) sets it via
-/// [`set_files_dir`].
 static FILES_DIR: Lazy<Mutex<Option<PathBuf>>> = Lazy::new(|| Mutex::new(None));
 
 #[derive(Clone)]
@@ -45,9 +28,6 @@ struct EphemeralState {
     terms: Arc<Vec<Term>>,
 }
 
-/// Extracts high-signal terms from `raw_context` and stores them as the active
-/// ephemeral session vocabulary. Blank input clears any existing ephemeral
-/// terms. Returns the generation token assigned to this update.
 pub fn set_ephemeral_context(raw_context: &str) -> u64 {
     if raw_context.trim().is_empty() {
         return clear_ephemeral_context();
@@ -64,7 +44,6 @@ pub fn set_ephemeral_context(raw_context: &str) -> u64 {
     generation
 }
 
-/// Unconditionally clears the active ephemeral session vocabulary.
 pub fn clear_ephemeral_context() -> u64 {
     let mut guard = EPHEMERAL.lock().unwrap_or_else(|p| p.into_inner());
     guard.generation = guard.generation.wrapping_add(1);
@@ -74,9 +53,6 @@ pub fn clear_ephemeral_context() -> u64 {
     guard.generation
 }
 
-/// Clears the ephemeral session vocabulary only if its generation still matches
-/// `expected_gen`, preventing a late cancelled session from wiping a newer
-/// session's context.
 pub fn clear_ephemeral_context_if_gen(expected_gen: u64) {
     let mut guard = EPHEMERAL.lock().unwrap_or_else(|p| p.into_inner());
     if guard.generation == expected_gen && !guard.terms.is_empty() {
@@ -85,7 +61,6 @@ pub fn clear_ephemeral_context_if_gen(expected_gen: u64) {
     }
 }
 
-/// Returns the current generation counter of the ephemeral session vocabulary.
 pub fn current_ephemeral_gen() -> u64 {
     EPHEMERAL
         .lock()
@@ -93,16 +68,10 @@ pub fn current_ephemeral_gen() -> u64 {
         .generation
 }
 
-/// Publish the filesDir path so the corrector can locate the dictionary.
-/// Called once from `engine::do_load` after it resolves filesDir.
 pub fn set_files_dir(dir: &Path) {
     *FILES_DIR.lock().unwrap_or_else(|p| p.into_inner()) = Some(dir.to_path_buf());
 }
 
-/// Corrects `text` against the user's persistent custom dictionary (highest
-/// priority) overlaid with any active ephemeral session terms. Returns the text
-/// unchanged when neither source has terms or on any I/O error — correction
-/// must never lose text, so the safe fallback is always the raw transcript.
 pub fn correct_if_enabled(text: &str) -> String {
     if text.trim().is_empty() {
         return text.to_string();
@@ -121,9 +90,6 @@ pub fn correct_if_enabled(text: &str) -> String {
     }
 }
 
-/// Corrects `text` against ONLY the user's persistent `custom_words` dictionary,
-/// ignoring ephemeral dictation-session terms. Used by non-dictation surfaces
-/// (e.g. live subtitles) so screen/cursor terms never leak into them.
 pub fn correct_persistent_only(text: &str) -> String {
     if text.trim().is_empty() {
         return text.to_string();
@@ -135,9 +101,6 @@ pub fn correct_persistent_only(text: &str) -> String {
     correct(text, &dict)
 }
 
-/// Loads the dictionary from disk, returning the cached copy when the file's
-/// mtime is unchanged. Returns `None` if no filesDir is set, the file is
-/// absent, or reading fails — all treated as "no correction" (safe fallback).
 fn load_dict() -> Option<Arc<Dictionary>> {
     let dir = FILES_DIR
         .lock()
@@ -301,18 +264,15 @@ mod tests {
             "probando Nemotron en Málaga"
         );
 
-        // Session 2 replaces context before Session 1 clears.
         let gen2 = set_ephemeral_context("Inspecting PostProcessor and JNI");
         assert_ne!(gen1, gen2);
 
-        // Stale clear from Session 1 must NOT wipe Session 2's terms.
         clear_ephemeral_context_if_gen(gen1);
         assert_eq!(
             correct_if_enabled("llamando a postprocessor por jni"),
             "llamando a PostProcessor por JNI"
         );
 
-        // Matching clear from Session 2 wipes ephemeral terms cleanly.
         clear_ephemeral_context_if_gen(gen2);
         assert_eq!(
             correct_if_enabled("llamando a postprocessor por jni"),

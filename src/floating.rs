@@ -8,11 +8,6 @@ use crate::voice_session::{self, VoiceSessionState};
 
 static FLOATING_STATE: Lazy<Mutex<Option<VoiceSessionState>>> = Lazy::new(|| Mutex::new(None));
 
-/// Poison-tolerant lock on the shared floating session state. If a prior call
-/// panicked while holding the lock, a plain `.unwrap()` here would panic on
-/// the next JNI entry and take the whole process down with it (crash loop on
-/// a restarting START_STICKY service). Recover the poisoned guard instead,
-/// matching the engine/session resilience pattern elsewhere in the crate.
 fn with_floating_state<T>(f: impl FnOnce(&mut Option<VoiceSessionState>) -> T) -> T {
     let mut guard = FLOATING_STATE.lock().unwrap_or_else(|p| p.into_inner());
     f(&mut guard)

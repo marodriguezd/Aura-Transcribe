@@ -7,9 +7,6 @@ use crate::voice_session::{self, VoiceSessionState};
 
 static IME_STATE: Lazy<Mutex<Option<VoiceSessionState>>> = Lazy::new(|| Mutex::new(None));
 
-/// Poison-tolerant lock on the shared IME session state. If a prior call
-/// panicked while holding the lock, recover the poisoned guard instead of
-/// panicking on unwrap.
 fn with_ime_state<T>(f: impl FnOnce(&mut Option<VoiceSessionState>) -> T) -> T {
     let mut guard = IME_STATE.lock().unwrap_or_else(|p| p.into_inner());
     f(&mut guard)

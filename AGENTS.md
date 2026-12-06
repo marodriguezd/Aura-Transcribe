@@ -151,3 +151,70 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 - **Adding a new JNI surface:** `static` load order (`c++_shared` → `android_transcribe_app`), Java `native` methods + matching `Java_dev_notune_transcribe_<Class>_<method>` exports in `src/<mod>.rs` (`lib.rs` `pub mod`), register in `AndroidManifest.xml` (no `android:process`), update `app/proguard-rules.pro` if invoked reflectively/by name, keep `scripts/check_jni_parity.py` green.
 - **Known limits:** No arm64 device/emulator exists in GitHub Actions (JVM unit tests run in CI; `:app:assembleDebugAndroidTest` compiles instrumentation tests without executing them on hardware). Hardware Bluetooth routing and foldable/tablet runtime behavior require physical device smoke testing.
 - **Commits:** Conventional imperative English without trailing period (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `refactor:`, `build:`).
+
+---
+
+## 7. Code-Size Programme 1.0.8 (resume here after any context loss)
+
+An active programme halves the production line count of this repository with
+**identical runtime behaviour**, removes redundant comments and closes the code
+smells. Its state is **not** in this file: it lives in two working documents.
+
+| Document | What it holds |
+|---|---|
+| **`plan.md`** | Contract, measured baseline, reduction budget, the 17 catalogued smells with evidence, phases, per-file API contract, risks, Definition of Done |
+| **`progress.md`** | The only tracker: global state, phase checklist, per-file budget (86 rows), test-fleet map (47 rows), decisions, verification log, exact next action |
+
+**Phase order (never reorder):** `0` baseline → `T` final test fleet → `1`
+comments/blank lines → `2` shared helpers → `3` god-methods → `4` Rust → `5`
+god-classes + layouts → `6` close-out. The current phase, the per-file line
+budget (86 rows) and the test-fleet map (47 rows) are only in `progress.md`.
+
+**Resume protocol (mandatory):**
+
+1. Read `plan.md` §0 (equivalence contract), §2 (budget arithmetic), §6 (phases),
+   §12 (test-fleet rules) and §13 (target API contract).
+2. Read `progress.md` §1 (global state) and its **last section, "Siguiente
+   acción exacta"**, and continue from there. Never restart a phase that is
+   already `in progress`; never re-litigate a decision recorded in
+   `progress.md` §5.
+3. Update `progress.md` in the same commit as the code: global state, the file's
+   row (`Actual`/`Estado`), and the verification log.
+
+**Non-negotiable rules of that programme:**
+
+- **The test fleet in the repository IS the final fleet.** `app/src/test` holds
+  the tests of the refactored final state (bucket K, green now); `tests/pending`
+  holds the rest of that same fleet (bucket T, deliberately red until the
+  refactor creates the seam). The 47 inherited files are starting material being
+  replaced cluster by cluster and must reach `0/47`; they are never the goal in
+  themselves. Tests are written once (`plan.md` §12); the only permitted change
+  to a test is `git mv` when promoting it from `tests/pending/` to
+  `app/src/test/`. Never relax an assertion, never `@Ignore`, never adapt a test
+  to the code: fix the code. Audit with exactly one commit per test file:
+  `for f in $(git ls-files 'app/src/test/*.java' 'tests/pending/*.java'); do n=$(git log --oneline 06c9f35..HEAD -- "$f" | wc -l); [ "$n" -gt 1 ] && echo "EDITED ${n}x $f"; done`
+  — its output must stay empty.
+- **Test commands:** bucket K runs with `./gradlew testDebugUnitTest` (CI only on
+  this host); bucket T runs with `bash tests/pending/run.sh` and prints
+  `TARGET PASS x/y`. Report both numbers in `progress.md` after every cluster.
+- **A red target bucket is expected.** `tests/pending/` is a deliberate red-first
+  suite and must stay **outside** the Gradle source sets so it cannot break the
+  debug/release pipelines. Measure it with `tests/pending/run.sh` (`PASS x/y`).
+- **Lines are never faked.** No deleted tests, weakened assertions, emptied
+  method bodies, reflection or metaprogramming to hide lines, and no feature
+  removal. A file that reaches its real floor is documented in `progress.md` and
+  the deficit is redistributed.
+- **Verify where the contract says.** This host is Termux arm64: the §3 ban on
+  `./gradlew`, `cargo build`, `cargo check`, `cargo ndk` and `cargo test` still
+  applies. Local: the eight `scripts/check_*.py`, their `scripts/test_*.py`
+  self-tests, `cargo fmt --all -- --check`, off-device `javac`. Everything else
+  (lint, JVM tests, native build, packaging) is GitHub Actions only.
+- **Keep every invariant of §4 intact**, including the ones that look like
+  smells: the `catch (Throwable)` guards around FGS start and window attach, the
+  four `expect()` in `build.rs`/tests, the per-`run()` `model_language` re-read,
+  the poisoned-mutex recovery, session generation counters, marker file names and
+  formats, the single line `pp_default_prompt`, and the 37 JNI declarations.
+- **Branch and scope:** work on `refactor/1.0.8-slim`; touch only `app/src/main`,
+  `src/`, `crates/`, `res/layout` and the test fleet. `scripts/**`,
+  `.github/**`, `res/values*/strings.xml`, model packaging and version pins are
+  out of scope.

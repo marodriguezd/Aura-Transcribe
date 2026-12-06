@@ -25,7 +25,6 @@ import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.RadioGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -47,6 +46,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -108,11 +108,7 @@ public class MainActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 if (pendingDebugModelDownload) {
                     pendingDebugModelDownload = false;
-                    // The launcher is only ever started from
-                    // requestNotificationPermissionThenStartDownload(), which is
-                    // gated on TIRAMISU. Keeping the SDK check here as well makes
-                    // that assumption explicit (and keeps the API-33-only
-                    // permission constant out of the pre-33 bytecode path).
+
                     Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                             ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
                             : null;
@@ -123,63 +119,24 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
 
-    /**
-     * First-run model identity (P0.3): the HF LFS object id of the verified
-     * Nemotron 3.5 GGUF at the pinned revision. The download only activates
-     * the model after verifying this exact SHA-256, so a truncated or
-     * corrupted file can never become the active model.
-     */
     private static final String DEBUG_MODEL_NAME =
             "nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf";
     private static final String DEBUG_MODEL_SHA256 =
             "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65";
 
-    // Debug builds download the model on first run. Guard against multiple
-    // concurrent downloads (e.g. after a configuration change the Activity is
-    // recreated but the background thread keeps running).
     private static final AtomicBoolean isDownloadingDebugModel = new AtomicBoolean(false);
     private static final AtomicBoolean cancelDebugModelDownload = new AtomicBoolean(false);
     private static final Object debugModelFinalizationLock = new Object();
     private static volatile okhttp3.Call debugModelCall;
 
-    // Live reference to whichever MainActivity instance is currently in the
-    // foreground. The model download thread reads this field on completion
-    // instead of the Activity it was created in: if a config change
-    // (rotation, locale change, ...) happens during the download, the original
-    // Activity is destroyed and the runOnUiThread callback that targets it
-    // would short-circuit, leaving the new instance stuck on
-    // "Downloading model…" forever. Resolving the live instance at completion
-    // lets us notify the Activity that is actually on screen, regardless of
-    // which one started the download.
-    // Held weakly on purpose: a strong static Activity reference would keep the
-    // Activity (and its whole view tree) alive until the process died
-    // (StaticFieldLeak). The reference only exists to notify whichever
-    // instance is on screen, so losing it to GC is harmless - the download
-    // itself is owned by a static worker and finishes regardless.
     private static volatile java.lang.ref.WeakReference<MainActivity> sActiveInstance =
             new java.lang.ref.WeakReference<>(null);
 
-    // Model availability is probed on a background thread (see
-    // maybeDownloadDebugModel): the check walks the asset database and reads the
-    // active_model marker from disk, and running it during onCreate/onResume
-    // tripped StrictMode on the main thread. These two fields are main-thread
-    // state, touched only from onCreate/onResume and the posted result: the
-    // counter is the staleness guard (a result from a superseded probe is
-    // dropped instead of overwriting newer state) and the flag coalesces the
-    // onCreate/onResume pair so a cold start walks the assets only once.
     private final AtomicInteger modelProbeGeneration = new AtomicInteger();
     private boolean modelProbeInFlight;
 
     static {
-        try {
-            System.loadLibrary("c++_shared");
-            System.loadLibrary("android_transcribe_app");
-            AsrEngineBridge.markNativeLoaded();
-        } catch (Throwable t) {
-            try {
-                Log.w(TAG, "Failed to load native libraries", t);
-            } catch (Throwable ignored) {}
-        }
+        NativeLibraries.ensureAsrLoaded(TAG, true);
     }
 
     private TextView statusText;
@@ -237,22 +194,17 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btn_post_process).setOnClickListener(v ->
                 startActivity(new Intent(this, PostProcessSettingsActivity.class)));
 
-        // Opens the app's custom-words dictionary editor (backed by filesDir/custom_words).
         findViewById(R.id.btn_custom_words).setOnClickListener(v ->
                 startActivity(new Intent(this, CustomWordsActivity.class)));
 
-        // Settings stored as marker files in filesDir: the native engine reads them
-        // straight from the filesystem, with no ContentProvider involved.
         bindMarkerSwitch(R.id.switch_auto_record, "auto_record", false);
         bindMarkerSwitch(R.id.switch_select_transcription, "select_transcription", false);
-        // "Pause audio" is the opt-in for taking audio focus at all; with it off
-        // the app never requests focus and never interrupts playback.
+
         bindMarkerSwitch(R.id.switch_pause_audio, "pause_audio", false);
-        // Record-in-background defaults to ON; its marker file is the opt-out.
+
         bindMarkerSwitch(R.id.switch_record_background, "stop_on_hide", true);
         bindMarkerSwitch(R.id.switch_auto_stop, "auto_stop", false);
 
-        // Live subtitle line limit: 4 (default), 2, or 0 = unlimited.
         RadioGroup subsLinesGroup = findViewById(R.id.rg_subtitle_lines);
         int subsLines = SubtitlePrefs.getMaxLines(this);
         if (subsLines == 4) {
@@ -291,8 +243,6 @@ public class MainActivity extends AppCompatActivity {
             languageSpinner.setAdapter(languageAdapter);
             String currentTag = LocalePrefs.getTag(this);
             int selected = languageTags.indexOf(currentTag);
-            // setSelection(..., false) still fires onItemSelected on some
-            // devices, so guard the initial callback with a flag.
             final boolean[] languageInit = {true};
             languageSpinner.setSelection(Math.max(selected, 0), false);
             languageSpinner.setOnItemSelectedListener(
@@ -350,19 +300,13 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Handle notification actions after the views are ready.
         handleDownloadIntent(getIntent());
 
-        // Initial check: reflect engine/model state as soon as views are ready
         updateVoiceInputStatus();
         setupFloatingModeControls();
         setupMicModeControls();
         setupMicDiagnostics();
 
-        // Debug builds ship without the bundled model to keep the APK small;
-        // download it from Hugging Face on first run. This is also called from
-        // onResume() so a configuration change that occurs while downloading
-        // still initializes the engine once the model is ready.
         maybeDownloadDebugModel();
     }
 
@@ -383,17 +327,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Claim the foreground slot so a download finishing while we are on
-        // screen — including one started by an Activity that has since been
-        // destroyed by a config change mid-download — can post its UI update
-        // and initNative here. Read by startDebugModelDownload() on completion.
+
         sActiveInstance = new java.lang.ref.WeakReference<>(this);
-        // Re-check on return from the keyboard chooser, settings, or a test run.
+
         updateVoiceInputStatus();
         setupFloatingModeControls();
         setupMicModeControls();
-        // Re-check the debug model state after a configuration change or when
-        // returning from another screen.
+
         maybeDownloadDebugModel();
     }
 
@@ -418,10 +358,6 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnAccessibilityPerm != null) {
             btnAccessibilityPerm.setOnClickListener(v -> {
-                // Route through the prominent in-app disclosure FIRST. The user
-                // must be told in context what an Accessibility service can read
-                // and that it is optional before being sent to Android's
-                // settings; the disclosure screen is the only path there.
                 try {
                     startActivity(new Intent(this, AccessibilityDisclosureActivity.class));
                 } catch (RuntimeException t) {
@@ -430,22 +366,14 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        // Text-field scope: the bubble appears next to a focused text field
-        // and steps aside otherwise (see OverlayScopePolicy). The switch is
-        // independent of the overlay permission: it only changes when the
-        // running overlay is allowed to show.
         MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
         if (switchFieldScope != null) {
-            // setupFloatingModeControls() runs again on every onResume; drop
-            // the previous listener instead of stacking one per resume.
             switchFieldScope.setOnCheckedChangeListener(null);
             SettingsManager scopeSettings = new SettingsManager(this);
             switchFieldScope.setChecked(scopeSettings.isFloatingFieldScopeEnabled());
             switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
-                // A running overlay re-evaluates now, so turning the scope off
-                // brings the bubble straight back instead of waiting for the
-                // next focus event.
+
                 if (isServiceRunning(FloatingOverlayService.class)) {
                     try {
                         startService(new Intent(this, FloatingOverlayService.class)
@@ -465,7 +393,7 @@ public class MainActivity extends AppCompatActivity {
         switchFloating.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked) {
                 if (!Settings.canDrawOverlays(this)) {
-                    Toast.makeText(this, R.string.floating_overlay_permission_msg, Toast.LENGTH_LONG).show();
+                    UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
                     try {
                         Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:" + getPackageName()));
@@ -476,11 +404,6 @@ public class MainActivity extends AppCompatActivity {
                 }
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         != PackageManager.PERMISSION_GRANTED) {
-                    // Ask for the mic first: the floating service declares the
-                    // "microphone" foreground-service type, so starting it
-                    // without RECORD_AUDIO would crash it (and with START_STICKY
-                    // it would crash-loop). Revert the switch and resume once
-                    // the permission is granted.
                     pendingFloatingStart = true;
                     switchFloating.setChecked(false);
                     floatingMicPermissionLauncher.launch(
@@ -631,9 +554,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startFloatingService() {
-        // The switch is an explicit request for the pill: the action ends a
-        // persisted snooze, so switching it on after an app restart never
-        // leaves the user with a toggle that looks on and a hidden pill.
         Intent serviceIntent = new Intent(this, FloatingOverlayService.class)
                 .setAction(FloatingOverlayService.ACTION_START);
         ContextCompat.startForegroundService(this, serviceIntent);
@@ -650,12 +570,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         stopMicTest();
-        // Drop the foreground slot while we are not in the foreground. A
-        // download finishing while no Activity is foregrounded will resolve
-        // sActiveInstance to null and skip the UI update, leaving the next
-        // onResume() to detect the imported model (ModelAvailability) and call
-        // initNative there. This avoids posting runnables into a paused/destroyed
-        // Activity that would silently drop them.
+
         if (sActiveInstance.get() == this) {
             sActiveInstance = new java.lang.ref.WeakReference<>(null);
         }
@@ -667,15 +582,6 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    /**
-     * Reflects whether the primary voice-input flow is ready. Apps (SwiftKey,
-     * Firefox, …) fire {@link RecognizerIntent#ACTION_RECOGNIZE_SPEECH} via
-     * {@code startActivityForResult}, which {@link RecognizeActivity} handles.
-     * The flow works when (a) the mic permission is granted and (b) our activity
-     * is what Android resolves that intent to — either because it is the sole
-     * handler or because the user picked us as the default. This is deliberately
-     * judged on the activity path, NOT on being the default {@code RecognitionService}.
-     */
     private void updateVoiceInputStatus() {
         boolean micGranted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED;
@@ -697,7 +603,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** True if our RecognizeActivity is what RECOGNIZE_SPEECH resolves to. */
     private boolean isOurAppDefaultRecognizer() {
         Intent recog = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         ResolveInfo resolved = getPackageManager()
@@ -713,10 +618,7 @@ public class MainActivity extends AppCompatActivity {
                 ? ContextCompat.getColor(this, R.color.status_ok)
                 : themeColor(androidx.appcompat.R.attr.colorError);
         ImageViewCompat.setImageTintList(voiceStatusIcon, ColorStateList.valueOf(tint));
-        // The icon is a decorative state indicator: the adjacent
-        // voiceStatusText already announces the same message, so giving the icon
-        // its own description made TalkBack read the status twice. Hiding it
-        // from the accessibility tree keeps a single, ordered announcement.
+
         voiceStatusIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
@@ -726,12 +628,6 @@ public class MainActivity extends AppCompatActivity {
         return tv.resourceId != 0 ? ContextCompat.getColor(this, tv.resourceId) : tv.data;
     }
 
-    /**
-     * One-tap self-test: fires the exact intent a keyboard's mic does. If ours is
-     * the sole handler it launches straight away; if several apps handle it the
-     * system shows a chooser, where the user can pick us and "Always" — which sets
-     * the default and flips the status to ready on return.
-     */
     private void launchVoiceTest() {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -744,13 +640,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Explains the adb escape hatch for the MediaProjection consent dialog:
-     * once the PROJECT_MEDIA app-op is set to allow, the system permission
-     * activity returns RESULT_OK immediately, so subtitles start without the
-     * "Start recording or casting?" sheet. No app code depends on this — the
-     * normal dialog flow is the untouched fallback.
-     */
     private void showSubsAdvancedDialog() {
         String allowCmd = "adb shell appops set --user 0 " + getPackageName()
                 + " PROJECT_MEDIA allow";
@@ -781,10 +670,6 @@ public class MainActivity extends AppCompatActivity {
         Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG).show();
     }
 
-    /**
-     * Binds a switch to a marker file in filesDir. With {@code inverted}, the
-     * file's presence means the switch is OFF (used for default-on settings).
-     */
     private void bindMarkerSwitch(int switchId, String fileName, boolean inverted) {
         CompoundButton sw = findViewById(switchId);
         sw.setChecked(MarkerFileHelper.exists(this, fileName) != inverted);
@@ -810,40 +695,26 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // Called from Rust via JNI with engine status; forwarded to the UI thread
     public void onStatusUpdate(String status) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             statusText.setText(status);
-            // "Ready" may carry a suffix, e.g. "Ready (this model can't translate)".
+
             if (status.startsWith("Ready")) {
                 startSubsButton.setEnabled(true);
             }
         });
     }
 
-    // --- Debug model download -----------------------------------------------
-
-    /**
-     * Debug builds do not include the bundled speech model (keeps the APK under
-     * Telegram's 50 MB file limit). On first run, offer to download it from
-     * Hugging Face and treat it as an imported model.
-     */
     private void maybeDownloadDebugModel() {
         if (isDownloadingDebugModel.get()) {
             statusText.setText(R.string.debug_model_downloading);
             return;
         }
 
-        // A probe started a moment ago will report; re-running it here (a cold
-        // start calls this from onCreate() and then again from onResume()) would
-        // only repeat the same asset and marker walk.
         if (modelProbeInFlight) return;
         modelProbeInFlight = true;
 
-        // "Checking assets…" is also the layout default for this TextView, so the
-        // user sees one continuous state instead of a blank line until the
-        // engine reports "Ready" (or the download dialog takes over).
         statusText.setText(R.string.status_checking);
 
         final int generation = modelProbeGeneration.incrementAndGet();
@@ -854,12 +725,9 @@ public class MainActivity extends AppCompatActivity {
             final boolean ready = ModelAvailability.isModelReady(assets, filesDir);
             runOnUiThread(() -> {
                 modelProbeInFlight = false;
-                // Liveness first: a probe that outlives its Activity must not
-                // touch the views. isFinishing()/isDestroyed() are checked on the
-                // UI thread, atomic with the work below.
+
                 if (isFinishing() || isDestroyed()) return;
-                // Staleness: a newer probe (or a newer Activity instance) has
-                // already answered, so this result is obsolete.
+
                 if (generation != modelProbeGeneration.get()) return;
                 if (ready) {
                     initNative(this);
@@ -870,7 +738,6 @@ public class MainActivity extends AppCompatActivity {
         }, "model-probe").start();
     }
 
-    /** Offered when no model is available: the debug download dialog. */
     private void showDebugModelDownloadDialog() {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.debug_model_title)
@@ -907,46 +774,27 @@ public class MainActivity extends AppCompatActivity {
         final Context appContext = getApplicationContext();
 
         new Thread(() -> {
-            // Wrap the entire body in try/finally so the AtomicBoolean is
-            // cleared even if mkdirs() or the disk-space check fails before
-            // the HTTP path runs. Otherwise the guard stays at true and the
-            // user is locked out of retrying ("Downloading model…" forever).
             try {
             File modelsDir = new File(appContext.getFilesDir(), "models");
             if (!modelsDir.exists() && !modelsDir.mkdirs()) {
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(
-                                ui.getString(R.string.debug_model_cannot_create_dir));
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(
+                        ui.getString(R.string.debug_model_cannot_create_dir)));
                 return;
             }
 
-            // Rough sanity check: the model is ~560 MB; leave extra headroom.
             long requiredBytes = 700L * 1024 * 1024;
             if (DeviceStorage.availableBytes(appContext, appContext.getFilesDir()) < requiredBytes) {
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space));
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space)));
                 return;
             }
 
             File dest = new File(modelsDir, DEBUG_MODEL_NAME);
             File tmp = new File(modelsDir, DEBUG_MODEL_NAME + ".tmp");
-            // A leftover .tmp from an interrupted download must never block a
-            // fresh attempt (rename would fail over an existing file).
+
             if (tmp.exists()) tmp.delete();
             String url = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/"
                     + DEBUG_MODEL_NAME + "?download=true";
 
-            // Mobile networks can be slow for a 560 MB file; give generous timeouts.
             OkHttpClient client = new OkHttpClient.Builder()
                     .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                     .readTimeout(180, java.util.concurrent.TimeUnit.SECONDS)
@@ -986,9 +834,6 @@ public class MainActivity extends AppCompatActivity {
                     throw new java.util.concurrent.CancellationException();
                 }
 
-                // Verify the download BEFORE it can become the active model
-                // (P0.3): a truncated or altered file is deleted and reported,
-                // never activated.
                 String actualHash = FileSha256.sha256Hex(tmp);
                 if (cancelDebugModelDownload.get()) {
                     tmp.delete();
@@ -1008,9 +853,6 @@ public class MainActivity extends AppCompatActivity {
                         throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
                     }
 
-                    // Mark this downloaded file as the active imported model
-                    // atomically (temp + rename), the same way every other
-                    // cross-process marker is written (P1.2).
                     MarkerFileHelper.writeString(appContext, "active_model", DEBUG_MODEL_NAME);
                     if (cancelDebugModelDownload.get()) {
                         MarkerFileHelper.delete(appContext, "active_model");
@@ -1024,80 +866,30 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
 
-                // Notify whichever MainActivity is currently in the foreground
-                // (resolved at completion, NOT the captured MainActivity.this
-                // we were created in): if a config change happened during the
-                // download, the original Activity is destroyed and a naive
-                // runOnUiThread on it would short-circuit on isDestroyed().
-                // Reading sActiveInstance at completion lets us post directly
-                // to whichever Activity is actually on screen (B, after a
-                // rotation). If no Activity is foregrounded right now, the
-                // next instance picks it up in onResume() through the
-                // background model probe → initNative(); the UI text catches
-                // up on the next onStatusUpdate from Rust.
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    // Move the liveness check INSIDE the runOnUiThread body: the
-                    // outer check is on a background thread and there is a small
-                    // race window between reading isDestroyed() and the runnable
-                    // actually executing. Both activity destruction and the
-                    // runnable target run on the UI thread, so re-checking here
-                    // is atomic with the body below.
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.statusText.setText(R.string.debug_model_downloaded);
-                        ui.initNative(ui);
-                    });
-                }
+                postToUi(ui -> {
+                    ui.statusText.setText(R.string.debug_model_downloaded);
+                    ui.initNative(ui);
+                });
             } catch (java.util.concurrent.CancellationException e) {
                 tmp.delete();
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.statusText.setText(R.string.debug_model_cancelled);
-                    });
-                }
+                postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
             } catch (Exception e) {
                 if (cancelDebugModelDownload.get()) {
                     tmp.delete();
-                    final MainActivity ui = sActiveInstance.get();
-                    if (ui != null) {
-                        ui.runOnUiThread(() -> {
-                            if (ui.isFinishing() || ui.isDestroyed()) return;
-                            ui.statusText.setText(R.string.debug_model_cancelled);
-                        });
-                    }
+                    postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
                     return;
                 }
                 Log.e(TAG, "Debug model download failed", e);
                 tmp.delete();
-                // Same live-Activity dispatch as the success path: notify the
-                // currently foregrounded Activity (if any) so the retry
-                // dialog appears there. If no Activity is foregrounded, the
-                // next onResume() sees no bundled/imported model and re-shows
-                // the initial download dialog — a graceful fallback rather
-                // than a silent loss of the failure reason for one cycle.
+
                 final String reason = e.getMessage() != null ? e.getMessage()
                         : appContext.getString(R.string.debug_model_unknown_reason);
-                final MainActivity ui = sActiveInstance.get();
-                if (ui != null) {
-                    // Symmetric with the success path: liveness is checked on
-                    // the UI thread, atomic with the work below.
-                    ui.runOnUiThread(() -> {
-                        if (ui.isFinishing() || ui.isDestroyed()) return;
-                        ui.onModelDownloadFailed(reason);
-                    });
-                }
+                postToUi(ui -> ui.onModelDownloadFailed(reason));
             }
             } finally {
                 debugModelCall = null;
                 cancelDebugDownloadNotification();
-                // Reset regardless of whether we succeeded, caught an exception,
-                // or hit one of the early-return paths (mkdirs() failure or low
-                // disk space) — without this, the AtomicBoolean stays at true on
-                // disk-space failures and the user is locked into
-                // "Downloading model…" forever with no way to retry.
+
                 isDownloadingDebugModel.set(false);
             }
         }, "debug-model-download").start();
@@ -1144,6 +936,15 @@ public class MainActivity extends AppCompatActivity {
                 .setProgress(100, Math.max(0, percent), percent < 0)
                 .addAction(0, context.getString(R.string.debug_model_cancel), cancelPendingIntent);
         manager.notify(DEBUG_DOWNLOAD_NOTIFICATION_ID, builder.build());
+    }
+
+    private static void postToUi(Consumer<MainActivity> action) {
+        MainActivity ui = sActiveInstance.get();
+        if (ui == null) return;
+        ui.runOnUiThread(() -> {
+            if (ui.isFinishing() || ui.isDestroyed()) return;
+            action.accept(ui);
+        });
     }
 
     private static String formatBytes(long bytes) {
