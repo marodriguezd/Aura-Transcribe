@@ -515,7 +515,6 @@ public class LiveSubtitleService extends Service {
     private String mPendingPartialSource = null;
     private boolean mPartialBusy = false;
     private boolean mTranslationFallbackToOriginal = false;
-    private static final long PARTIAL_TRANSLATE_DEBOUNCE_MS = 380L;
     private final CaptionSegmentBuffer mCaptionBuffer = new CaptionSegmentBuffer();
     private final SubtitleTranslationQueue mTranslationQueue = new SubtitleTranslationQueue();
     private int mUtteranceGeneration = 0;
@@ -641,11 +640,13 @@ public class LiveSubtitleService extends Service {
             mLastPartialSource = text;
             return;
         }
-        if (mPartialBusy) {
+        long sinceLast = now - mLastPartialTranslateTimeMs;
+        SubtitlePartialPolicy.Action action = SubtitlePartialPolicy.decide(mPartialBusy, sinceLast);
+        if (action == SubtitlePartialPolicy.Action.WAIT) {
             mPendingPartialSource = text;
             return;
         }
-        if (now - mLastPartialTranslateTimeMs < PARTIAL_TRANSLATE_DEBOUNCE_MS) {
+        if (action == SubtitlePartialPolicy.Action.DEFER) {
             mPendingPartialSource = text;
             final String pending = text;
             final int gen = mTranslationQueue.generation();
@@ -657,7 +658,7 @@ public class LiveSubtitleService extends Service {
 
                     renderTranslatedCaption("");
                 }
-            }, PARTIAL_TRANSLATE_DEBOUNCE_MS - (now - mLastPartialTranslateTimeMs));
+            }, SubtitlePartialPolicy.deferDelayMs(sinceLast));
             return;
         }
         triggerPartialTranslation(text, sourceCode, targetCode, contextPrefix, now);
