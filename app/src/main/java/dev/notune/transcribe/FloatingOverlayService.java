@@ -633,114 +633,116 @@ public class FloatingOverlayService extends Service {
     }
 
     private void installPillTouchListener() {
-        mBubbleRoot.setOnTouchListener(new View.OnTouchListener() {
-            private int initialX, initialY;
-            private float initialTouchX, initialTouchY;
-            private boolean isClick = false;
-            private boolean mHasStartedDrag = false;
-            private boolean mWasRestingOnDown = false;
-            private boolean mWasRestingInPlaceOnDown = false;
-            private int mSessionIdOnDown = 0;
+        mBubbleRoot.setOnTouchListener(new PillTouchListener());
+    }
 
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                if (mIsDestroyed) return true;
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        return onDown(event);
-                    case MotionEvent.ACTION_MOVE:
-                        return onDrag(v, event);
-                    case MotionEvent.ACTION_UP:
-                        return onUp(v);
-                    case MotionEvent.ACTION_CANCEL:
-                        return onCancelGesture();
-                    default:
-                        return false;
-                }
+    private final class PillTouchListener implements View.OnTouchListener {
+        private int initialX, initialY;
+        private float initialTouchX, initialTouchY;
+        private boolean isClick = false;
+        private boolean mHasStartedDrag = false;
+        private boolean mWasRestingOnDown = false;
+        private boolean mWasRestingInPlaceOnDown = false;
+        private int mSessionIdOnDown = 0;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            if (mIsDestroyed) return true;
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    return onDown(event);
+                case MotionEvent.ACTION_MOVE:
+                    return onDrag(event);
+                case MotionEvent.ACTION_UP:
+                    return onUp(v);
+                case MotionEvent.ACTION_CANCEL:
+                    return onCancelGesture();
+                default:
+                    return false;
             }
+        }
 
-            private boolean onDown(MotionEvent event) {
-                noteScopeTouch();
-                cancelInactivityTimer();
-                cancelAnimators();
-                mWasRestingOnDown = mIsResting;
-                mWasRestingInPlaceOnDown = mIsRestingInPlace;
-                initialX = mParams.x;
-                initialY = mParams.y;
-                initialTouchX = event.getRawX();
-                initialTouchY = event.getRawY();
-                isClick = true;
-                mHasStartedDrag = false;
-                mSessionIdOnDown = mSession.sessionId();
-
-                armHoldToTalk();
-                if (mBubbleRoot != null) {
-                    mBubbleRoot.setAlpha(1.0f);
-                }
-                return true;
+        private boolean onDown(MotionEvent event) {
+            noteScopeTouch();
+            cancelInactivityTimer();
+            cancelAnimators();
+            mWasRestingOnDown = mIsResting;
+            mWasRestingInPlaceOnDown = mIsRestingInPlace;
+            initialX = mParams.x;
+            initialY = mParams.y;
+            initialTouchX = event.getRawX();
+            initialTouchY = event.getRawY();
+            isClick = true;
+            mHasStartedDrag = false;
+            mSessionIdOnDown = mSession.sessionId();
+            armHoldToTalk();
+            if (mBubbleRoot != null) {
+                mBubbleRoot.setAlpha(1.0f);
             }
+            return true;
+        }
 
-            private boolean onDrag(View v, MotionEvent event) {
-                noteScopeTouch();
-                int dx = (int) (event.getRawX() - initialTouchX);
-                int dy = (int) (event.getRawY() - initialTouchY);
-                if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) {
-                    mHasStartedDrag = true;
-                    isClick = false;
-
-                    cancelHoldToTalk();
-                    mPreImeY = -1;
-                    leaveRestingState(false);
-                    if (mWasRestingOnDown && !mWasRestingInPlaceOnDown) {
-                        float density = getResources().getDisplayMetrics().density;
-                        int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
-                        initialX = OverlayGestures.dragOriginX(mIsRestingLeft,
-                                getRealScreenWidth(), fullWidth);
-                    }
-                    showDismissTarget();
-                    tickBubble();
-                }
-                if (mHasStartedDrag) updateDrag(event, dx, dy);
-                return true;
+        private boolean onDrag(MotionEvent event) {
+            noteScopeTouch();
+            int dx = (int) (event.getRawX() - initialTouchX);
+            int dy = (int) (event.getRawY() - initialTouchY);
+            if (!mHasStartedDrag && OverlayGestures.startsDrag(dx, dy)) {
+                beginDrag();
             }
+            if (mHasStartedDrag) updateDrag(event, dx, dy);
+            return true;
+        }
 
-            private void updateDrag(MotionEvent event, int dx, int dy) {
-                mParams.x = initialX + dx;
-                mParams.y = initialY + dy;
-                mBubbleX = mParams.x;
-                mBubbleY = mParams.y;
-                updateWindowLayout();
-                updateDismissTargetHover(event.getRawX(), event.getRawY());
+        private void beginDrag() {
+            mHasStartedDrag = true;
+            isClick = false;
+            cancelHoldToTalk();
+            mPreImeY = -1;
+            leaveRestingState(false);
+            if (mWasRestingOnDown && !mWasRestingInPlaceOnDown) {
+                float density = getResources().getDisplayMetrics().density;
+                int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
+                initialX = OverlayGestures.dragOriginX(mIsRestingLeft,
+                        getRealScreenWidth(), fullWidth);
             }
+            showDismissTarget();
+            tickBubble();
+        }
 
-            private boolean onUp(View v) {
-                v.performClick();
+        private void updateDrag(MotionEvent event, int dx, int dy) {
+            mParams.x = initialX + dx;
+            mParams.y = initialY + dy;
+            mBubbleX = mParams.x;
+            mBubbleY = mParams.y;
+            updateWindowLayout();
+            updateDismissTargetHover(event.getRawX(), event.getRawY());
+        }
 
-                cancelHoldToTalk();
-                boolean wasHoldRecording = mSession.holdsRecording();
-                if (wasHoldRecording) finishHoldRecording();
+        private boolean onUp(View v) {
+            v.performClick();
+            cancelHoldToTalk();
+            boolean wasHoldRecording = mSession.holdsRecording();
+            if (wasHoldRecording) finishHoldRecording();
+            boolean sessionRanDuringGesture = mSession.sessionId() != mSessionIdOnDown;
+            boolean dismissRequested = mIsHoveringDismiss;
+            hideDismissTarget();
+            OverlayGestures.Release release = OverlayGestures.onRelease(
+                    dismissRequested, wasHoldRecording, isClick,
+                    mWasRestingOnDown, sessionRanDuringGesture);
+            if (release == OverlayGestures.Release.HIDE_FOR_NOW) hideForNow();
+            else if (release == OverlayGestures.Release.RESTING_TAP) onRestingPillTap();
+            else if (release == OverlayGestures.Release.PILL_TAP) onPillTap();
+            else snapToNearestEdge(null);
+            return true;
+        }
 
-                boolean sessionRanDuringGesture = mSession.sessionId() != mSessionIdOnDown;
-                boolean dismissRequested = mIsHoveringDismiss;
-                hideDismissTarget();
-                OverlayGestures.Release release = OverlayGestures.onRelease(
-                        dismissRequested, wasHoldRecording, isClick,
-                        mWasRestingOnDown, sessionRanDuringGesture);
-                if (release == OverlayGestures.Release.HIDE_FOR_NOW) hideForNow();
-                else if (release == OverlayGestures.Release.RESTING_TAP) onRestingPillTap();
-                else if (release == OverlayGestures.Release.PILL_TAP) onPillTap();
-                else snapToNearestEdge(null);
-                return true;
-            }
-
-            private boolean onCancelGesture() {
-                cancelHoldToTalk();
-                if (mSession.holdsRecording()) finishHoldRecording();
-                hideDismissTarget();
-                snapToNearestEdge(null);
-                return true;
-            }
-        });
+        private boolean onCancelGesture() {
+            cancelHoldToTalk();
+            if (mSession.holdsRecording()) finishHoldRecording();
+            hideDismissTarget();
+            snapToNearestEdge(null);
+            return true;
+        }
     }
 
     private void installOverlayActions() {
