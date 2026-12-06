@@ -335,9 +335,7 @@ public final class AudioDeviceManager {
         try {
             List<String> connected = getConnectedInputDevices(context);
             if (!connected.isEmpty()) {
-                for (String dev : connected) {
-                    if (dev.contains("Bluetooth")) return dev;
-                }
+                for (String dev : connected) if (dev.contains("Bluetooth")) return dev;
                 return connected.get(0);
             }
         } catch (Exception ignored) {}
@@ -463,9 +461,7 @@ public final class AudioDeviceManager {
         try {
             try {
                 android.bluetooth.BluetoothAdapter adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
-                if (adapter != null && adapter.isEnabled()) {
-                    if (adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) return true;
-                }
+                if (adapter != null && adapter.isEnabled()) if (adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) return true;
             } catch (Exception ignored) {}
 
             AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);

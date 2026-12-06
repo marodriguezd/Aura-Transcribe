@@ -88,9 +88,7 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         }
         final String key = sourceLanguage + ":" + targetLanguage;
         final Translator translator = getOrCreateTranslator(key, callback);
-        if (translator == null) {
-            return;
-        }
+        if (translator == null) return;
 
         final boolean packDownloaded;
         synchronized (this) {

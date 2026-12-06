@@ -39,9 +39,7 @@ public class CustomWordsActivity extends AppCompatActivity {
         applyInsets(findViewById(R.id.custom_words_root));
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> finish());
-        }
+        if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
 
         MaterialSwitch switchAutoLearn = findViewById(R.id.switch_auto_learn_words);
         TextInputEditText edit = findViewById(R.id.edit_words);
@@ -95,9 +93,7 @@ public class CustomWordsActivity extends AppCompatActivity {
                 Set<String> remaining = CorrectionLearner.parseCustomWords(newContent);
                 Set<String> removed = new HashSet<>(initialSnapshot);
                 removed.removeAll(remaining);
-                if (!removed.isEmpty()) {
-                    new CorrectionLearner(getFilesDir()).removeCandidates(removed);
-                }
+                if (!removed.isEmpty()) new CorrectionLearner(getFilesDir()).removeCandidates(removed);
             }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;

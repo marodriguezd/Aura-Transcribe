@@ -25,9 +25,7 @@ public final class DeviceMemoryPolicy {
     private DeviceMemoryPolicy() { }
 
     public static RamTier classifyTier(long totalRamBytes, boolean isLowRamDevice) {
-        if (isLowRamDevice || totalRamBytes <= 0L || totalRamBytes <= BASELINE_RAM_MAX_BYTES) {
-            return RamTier.BASELINE_4GB;
-        }
+        if (isLowRamDevice || totalRamBytes <= 0L || totalRamBytes <= BASELINE_RAM_MAX_BYTES) return RamTier.BASELINE_4GB;
         return totalRamBytes <= MID_RAM_MAX_BYTES ? RamTier.MID_6GB : RamTier.HIGH_8GB_PLUS;
     }
 

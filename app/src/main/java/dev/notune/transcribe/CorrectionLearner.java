@@ -149,9 +149,7 @@ public final class CorrectionLearner {
         synchronized (IO_LOCK) {
             Map<String, Integer> candidates = loadCandidatesLocked();
             int removed = 0;
-            for (String w : words) {
-                if (w != null && candidates.remove(w.trim()) != null) removed++;
-            }
+            for (String w : words) if (w != null && candidates.remove(w.trim()) != null) removed++;
             if (removed > 0) saveCandidatesLocked(candidates);
             return removed;
         }

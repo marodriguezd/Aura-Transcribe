@@ -54,12 +54,8 @@ public class App extends Application {
 
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             MEMORY_TRIM_EXECUTOR.execute(() -> {
-                if (!PostProcessor.hasInFlightLocalRequests()) {
-                    LocalLlmBridge.unloadIfLoaded();
-                }
-                if (!RustInputMethodService.isWindowVisible()) {
-                    AsrEngineBridge.unloadIfIdle();
-                }
+                if (!PostProcessor.hasInFlightLocalRequests()) LocalLlmBridge.unloadIfLoaded();
+                if (!RustInputMethodService.isWindowVisible()) AsrEngineBridge.unloadIfIdle();
             });
         }
     }

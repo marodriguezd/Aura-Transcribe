@@ -21,9 +21,7 @@ final class ProviderEndpoint {
 
     private static String resolve(String configuredUrl, String path) {
         String base = configuredUrl != null ? configuredUrl.trim() : "";
-        while (base.endsWith("/")) {
-            base = base.substring(0, base.length() - 1);
-        }
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         return base.endsWith(path) ? base : base + path;
     }
 }

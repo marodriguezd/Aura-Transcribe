@@ -6,9 +6,7 @@ final class NativeSessionPolicy {
 
     static boolean shouldCancelOnTerminalError(String status, boolean recording,
             boolean resultPending) {
-        if (status == null || !status.startsWith("Error")) {
-            return false;
-        }
+        if (status == null || !status.startsWith("Error")) return false;
         return recording || resultPending;
     }
 }

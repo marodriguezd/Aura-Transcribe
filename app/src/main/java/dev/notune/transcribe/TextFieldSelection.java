@@ -6,9 +6,7 @@ final class TextFieldSelection {
 
     static DictationContext extract(String appPackage, String fullText, int selStart, int selEnd) {
         if (fullText == null) return DictationContext.EMPTY;
-        if (selStart < 0 || selEnd < 0) {
-            return DictationContext.of(appPackage, fullText, "");
-        }
+        if (selStart < 0 || selEnd < 0) return DictationContext.of(appPackage, fullText, "");
         int len = fullText.length();
         int start = Math.min(Math.min(selStart, selEnd), len);
         int end = Math.min(Math.max(selStart, selEnd), len);

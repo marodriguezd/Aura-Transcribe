@@ -183,9 +183,7 @@ public class VoiceRecognitionService extends RecognitionService {
                 public void onError(String error) {
                     if (!session.accepts(sessionId)) return;
 
-                    if (BuildConfig.DEBUG) {
-                        Log.w(TAG, "Post-process failed, delivering raw text: " + error);
-                    }
+                    if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, delivering raw text: " + error);
                     postResults(cb, text);
                 }
             });

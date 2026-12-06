@@ -22,9 +22,7 @@ public final class FileSha256 {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] buffer = new byte[8192];
             int read;
-            while ((read = in.read(buffer)) != -1) {
-                digest.update(buffer, 0, read);
-            }
+            while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
             return toHex(digest.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IOException("SHA-256 unavailable", e);

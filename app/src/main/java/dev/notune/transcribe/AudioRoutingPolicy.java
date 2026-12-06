@@ -30,16 +30,8 @@ public final class AudioRoutingPolicy {
     private static Candidate select(List<Candidate> devices, boolean bluetoothAllowed,
                                     boolean wiredUsbAllowed, boolean requireSource) {
         if (devices == null || devices.isEmpty()) return null;
-        if (bluetoothAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && (!requireSource || c.source) && isBluetoothInputType(c.type)) return c;
-            }
-        }
-        if (wiredUsbAllowed) {
-            for (Candidate c : devices) {
-                if (c != null && (!requireSource || c.source) && isWiredOrUsbInputType(c.type)) return c;
-            }
-        }
+        if (bluetoothAllowed) for (Candidate c : devices) if (c != null && (!requireSource || c.source) && isBluetoothInputType(c.type)) return c;
+        if (wiredUsbAllowed) for (Candidate c : devices) if (c != null && (!requireSource || c.source) && isWiredOrUsbInputType(c.type)) return c;
         return null;
     }
 

@@ -28,9 +28,7 @@ final class AndroidCredentialKeyProvider implements SecureCredentialStore.KeyPro
                 throw new KeyStoreException("Could not open the Android Keystore", e);
             }
             Key existing = keyStore.getKey(KEY_ALIAS, null);
-            if (existing instanceof SecretKey) {
-                return (SecretKey) existing;
-            }
+            if (existing instanceof SecretKey) return (SecretKey) existing;
             KeyGenerator generator = KeyGenerator.getInstance(
                     KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE);
             generator.init(new KeyGenParameterSpec.Builder(

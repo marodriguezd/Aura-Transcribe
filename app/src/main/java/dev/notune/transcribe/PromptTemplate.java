@@ -17,12 +17,8 @@ final class PromptTemplate {
     static String select(String resolvedPrompt, DictationContext context,
                          boolean voiceEditEnabled, String voiceEditPrompt) {
         if (context != null && !context.getSelectedText().isEmpty()) {
-            if (resolvedPrompt != null && resolvedPrompt.contains("${selected_text}")) {
-                return resolvedPrompt;
-            }
-            if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) {
-                return voiceEditPrompt;
-            }
+            if (resolvedPrompt != null && resolvedPrompt.contains("${selected_text}")) return resolvedPrompt;
+            if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) return voiceEditPrompt;
         }
         return resolvedPrompt;
     }
@@ -30,9 +26,7 @@ final class PromptTemplate {
     static String render(String template, String rawText, DictationContext context) {
         if (template == null) return null;
         Matcher matcher = PLACEHOLDER.matcher(template);
-        if (!matcher.find()) {
-            return template;
-        }
+        if (!matcher.find()) return template;
         DictationContext safeContext = context != null ? context : DictationContext.EMPTY;
         String safeRawText = rawText != null ? rawText : "";
         StringBuffer out = new StringBuffer(template.length() + safeRawText.length());

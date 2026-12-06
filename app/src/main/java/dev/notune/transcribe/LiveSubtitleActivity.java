@@ -149,9 +149,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     }
 
     private OnDeviceSubtitleTranslator prewarmTranslatorInstance() {
-        if (mPrewarmTranslator == null) {
-            mPrewarmTranslator = new OnDeviceSubtitleTranslator();
-        }
+        if (mPrewarmTranslator == null) mPrewarmTranslator = new OnDeviceSubtitleTranslator();
         return mPrewarmTranslator;
     }
 
@@ -165,9 +163,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     }
 
     private void startProjection() {
-        if (mProjectionStarted) {
-            return;
-        }
+        if (mProjectionStarted) return;
         mProjectionStarted = true;
         projectionLauncher.launch(mProjectionManager.createScreenCaptureIntent());
     }

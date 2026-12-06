@@ -28,9 +28,7 @@ public final class SubtitleDisplayStabilizer {
         String result = candidate;
         if (!lockedPrefix.isEmpty()) {
             int common = commonPrefixLength(candidate, lockedPrefix);
-            if (candidate.startsWith(lockedPrefix) || common * 5 >= lockedPrefix.length() * 3) {
-                result = mergeLockedPrefixWithCandidate(lockedPrefix, candidate);
-            }
+            if (candidate.startsWith(lockedPrefix) || common * 5 >= lockedPrefix.length() * 3) result = mergeLockedPrefixWithCandidate(lockedPrefix, candidate);
         }
         previousPartialHypothesis = candidate;
         return result;

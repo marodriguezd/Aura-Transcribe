@@ -22,9 +22,7 @@ final class OverlayAnchorPolicy {
         int maxPillTop = Math.max(safeTop, safeBottom - pillHeight);
 
         int y = Math.round(caretTop - pillHeight - gap);
-        if (y < safeTop + gap) {
-            y = Math.round(caretBottom + gap);
-        }
+        if (y < safeTop + gap) y = Math.round(caretBottom + gap);
         y = clamp(y, safeTop, maxPillTop);
         int x;
         if (caretExact) {

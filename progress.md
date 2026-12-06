@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 371** líneas (Java 16 871 + Rust 7 500) |
+| Producción (Java main + Rust) | **24275** líneas (Java 16775 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,6 %** (−7 937 líneas; Java −6 911, Rust −1 026) |
+| Avance de reducción | **24,9 %** (−8033 líneas; Java −7007, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -142,59 +142,59 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 |  166 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 |  185 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | 193 | R |
-| C5 | `PostProcessor.java` | 1382 | 654 | −728 |  877 | R |
+| C5 | `PostProcessor.java` | 1382 | 654 | −728 |  875 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 |  1097 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 204 | R |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
-| C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 |  976 | R |
+| C5 | `AppProfileRules.java` | 202 | 95 | −107 |  104 | SUELO (déficit 11) |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 |  974 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 |  598 | R |
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 |  588 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 |  313 | R |
-| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
+| C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 |  233 | R |
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 |  927 | R |
-| C7 | `AudioDeviceManager.java` | 699 | 329 | −370 |  541 | R |
-| C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
-| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
-| C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | | — |
+| C7 | `AudioDeviceManager.java` | 699 | 329 | −370 |  537 | R |
+| C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 |  156 | OK |
+| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 |  231 | R |
+| C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 |  244 | — |
 | C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | 119 | OK |
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 164 | SUELO |
 | C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | 79 | OK |
-| C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | | — |
-| C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 | 611 | OK |
-| C8 | `CorrectionLearner.java` | 503 | 243 | −260 | 324 | SUELO (déficit 81) |
+| C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 |  64 | — |
+| C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 |  599 | OK |
+| C8 | `CorrectionLearner.java` | 503 | 243 | −260 |  322 | SUELO (déficit 81) |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 89 | OK |
-| C8 | `App.java` | 178 | 86 | −92 | | — |
-| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 | 134 | R |
-| C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 | 68 | OK |
+| C8 | `App.java` | 178 | 86 | −92 |  95 | — |
+| C8 | `CustomWordsActivity.java` | 157 | 76 | −81 |  130 | R |
+| C8 | `DeviceMemoryPolicy.java` | 155 | 75 | −80 |  66 | OK |
 | C8 | `CredentialRead.java` | 147 | 71 | −76 | | — |
 | C8 | `BoundedSourceCopy.java` | 127 | 61 | −66 | 56 | R |
 | C8 | `DictationContext.java` | 125 | 60 | −65 | 60 | OK |
 | C8 | `CredentialOperations.java` | 123 | 60 | −63 | 57 | R |
-| C8 | `WaveformView.java` | 121 | 60 | −61 | | — |
-| C8 | `OverlayPillPolicy.java` | 112 | 60 | −52 | | — |
-| C8 | `AudioFocusPauser.java` | 110 | 60 | −50 | | — |
-| C8 | `FileAudioChunks.java` | 103 | 60 | −43 | | — |
-| C8 | `LocalePrefs.java` | 103 | 60 | −43 | | — |
-| C8 | `MicLevelView.java` | 103 | 60 | −43 | | — |
-| C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 | | — |
+| C8 | `WaveformView.java` | 121 | 60 | −61 |  92 | — |
+| C8 | `OverlayPillPolicy.java` | 112 | 60 | −52 |  49 | — |
+| C8 | `AudioFocusPauser.java` | 110 | 60 | −50 |  71 | — |
+| C8 | `FileAudioChunks.java` | 103 | 60 | −43 |  50 | — |
+| C8 | `LocalePrefs.java` | 103 | 60 | −43 |  77 | — |
+| C8 | `MicLevelView.java` | 103 | 60 | −43 |  87 | — |
+| C8 | `OverlayAnchorPolicy.java` | 100 | 60 | −40 |  41 | — |
 | C8 | `AccessibilityDisclosureActivity.java` | 92 | 60 | −32 |  58 | R |
 | C8 | `ApiKeyRead.java` | 88 | 60 | −28 | | — |
 | C8 | `InputFieldHeuristic.java` | 85 | 60 | −25 | | — |
 | C8 | `ModelAvailability.java` | 85 | 60 | −25 | | — |
 | C8 | `SubtitleTranslationTargets.java` | 80 | 60 | −20 | | — |
-| C8 | `AndroidCredentialKeyProvider.java` | 74 | 60 | −14 | | — |
+| C8 | `AndroidCredentialKeyProvider.java` | 74 | 60 | −14 |  46 | — |
 | C8 | `OverlayScopePolicy.java` | 74 | 60 | −14 | | — |
 | C8 | `SubtitlePrefs.java` | 72 | 60 | −12 | | — |
 | C8 | `ThemePrefs.java` | 71 | 60 | −11 | | — |
-| C8 | `FileSha256.java` | 55 | 60 | −-5 | | — |
-| C8 | `AsrEngineBridge.java` | 52 | 60 | −-8 | | — |
+| C8 | `FileSha256.java` | 55 | 60 | −-5 |  40 | — |
+| C8 | `AsrEngineBridge.java` | 52 | 60 | −-8 |  31 | — |
 | C8 | `DeviceStorage.java` | 50 | 60 | −-10 | | — |
 | C8 | `SubtitleTranslator.java` | 50 | 60 | −-10 | | — |
-| C8 | `SubtitleAudioLoop.java` | 44 | 60 | −-16 | | — |
+| C8 | `SubtitleAudioLoop.java` | 44 | 60 | −-16 |  15 | — |
 | C8 | `DictationSessionLimit.java` | 38 | 60 | −-22 | | — |
-| C8 | `NativeSessionPolicy.java` | 32 | 60 | −-28 | | — |
+| C8 | `NativeSessionPolicy.java` | 32 | 60 | −-28 |  12 | — |
 | **C9** | **Rust (26 archivos)** | **8526** | **4950** | **−3576** | | — |
 | C9 | `src/subtitle.rs` | 1467 | 738 | −729 | | — |
 | C9 | `src/engine.rs` | 1217 | 707 | −510 | | — |
@@ -547,3 +547,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `BoundedSourceCopy` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 56; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `CredentialOperations` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 57; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S17: compactación de `OverlayWindowGeometry` | 6 líneas menos al pasar los bloques de una sola sentencia a una línea; actual 30; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S17: barrido mecánico residual | segunda/tercera pasada de colapsado en 31 archivos (96 líneas netas): bloques anidados que solo fueron colapsables tras la primera pasada; mismo orden y condiciones; typecheck del host 0 errores |
