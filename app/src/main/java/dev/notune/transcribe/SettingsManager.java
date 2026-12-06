@@ -54,9 +54,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public static boolean isProviderAvailable(String id) {
         if (id == null) return false;
-        for (Provider p : PROVIDERS) {
-            if (p.id.equals(id)) return true;
-        }
+        for (Provider p : PROVIDERS) if (p.id.equals(id)) return true;
         return false;
     }
 
@@ -93,9 +91,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     };
 
     public static Provider providerById(String id) {
-        for (Provider p : PROVIDERS) {
-            if (p.id.equals(id)) return p;
-        }
+        for (Provider p : PROVIDERS) if (p.id.equals(id)) return p;
         return PROVIDERS[PROVIDERS.length - 1];
     }
 
@@ -137,12 +133,8 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                                                       ApiKeyRead credential,
                                                       boolean hasValidLocalModel,
                                                       boolean isLocalNativeAvailable) {
-        if (!isProviderAvailable(providerId)) {
-            return false;
-        }
-        if (PROVIDER_LOCAL_LLM.equals(providerId)) {
-            return hasValidLocalModel && isLocalNativeAvailable;
-        }
+        if (!isProviderAvailable(providerId)) return false;
+        if (PROVIDER_LOCAL_LLM.equals(providerId)) return hasValidLocalModel && isLocalNativeAvailable;
         return credential != null && credential.hasCredential();
     }
 
@@ -163,9 +155,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         boolean effective = enabled && isProviderAvailable(getProviderId());
         sCachedMarkerEnabled = effective;
         MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
-        if (!effective) {
-            unloadLocalLlmAsync();
-        }
+        if (!effective) unloadLocalLlmAsync();
     }
 
     public void setPostProcessEnabledAsync(boolean enabled) {
@@ -173,9 +163,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         sCachedMarkerEnabled = effective;
         CREDENTIAL_OPS.submit(() -> {
             MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
-            if (!effective) {
-                LocalLlmBridge.unloadIfLoaded();
-            }
+            if (!effective) LocalLlmBridge.unloadIfLoaded();
             return true;
         }, null, null);
     }
@@ -192,9 +180,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 () -> {
                     String providerId = getProviderId();
                     boolean switchedOn = isPostProcessSwitchedOn();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
-                        return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
-                    }
+                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
                     return resolvePostProcessEnabled(switchedOn, providerId, null,
                             getLocalLlmModelStore().hasValidActiveModel(),
                             LocalLlmBridge.isNativeAvailable());
@@ -208,9 +194,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         CREDENTIAL_OPS.submitValue(
                 () -> {
                     String providerId = getProviderId();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
-                        return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
-                    }
+                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
                     return resolvePostProcessConfigured(providerId, null,
                             getLocalLlmModelStore().hasValidActiveModel(),
                             LocalLlmBridge.isNativeAvailable());
@@ -260,9 +244,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         String resolved = (id == null || id.isEmpty()) ? "custom" : id;
         sCachedProviderId = resolved;
         writeMarker(PP_PROVIDER_FILE, id);
-        if (!PROVIDER_LOCAL_LLM.equals(resolved)) {
-            unloadLocalLlmAsync();
-        }
+        if (!PROVIDER_LOCAL_LLM.equals(resolved)) unloadLocalLlmAsync();
     }
 
     public LocalLlmModelStore getLocalLlmModelStore() {
@@ -313,9 +295,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     private int readIntMarker(String fileName, int defaultValue) {
         String raw = readMarker(fileName);
-        if (raw == null || raw.trim().isEmpty()) {
-            return defaultValue;
-        }
+        if (raw == null || raw.trim().isEmpty()) return defaultValue;
         try {
             return Integer.parseInt(raw.trim());
         } catch (NumberFormatException ignored) {
@@ -385,9 +365,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (PROMPT_DEFAULT_ID.equals(id)) return appContext.getString(R.string.pp_prompt_default_name);
         if (PROMPT_FORMAL_ID.equals(id)) return appContext.getString(R.string.pp_prompt_formal_name);
         if (PROMPT_CASUAL_ID.equals(id)) return appContext.getString(R.string.pp_prompt_casual_name);
-        if (PROMPT_VERY_CASUAL_ID.equals(id)) {
-            return appContext.getString(R.string.pp_prompt_very_casual_name);
-        }
+        if (PROMPT_VERY_CASUAL_ID.equals(id)) return appContext.getString(R.string.pp_prompt_very_casual_name);
         return id;
     }
 
@@ -468,18 +446,12 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     @Override
     public boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
         String resolvedId = resolvePromptId(appPackage);
-        if (!PROMPT_DEFAULT_ID.equals(resolvedId)) {
-            return false;
-        }
+        if (!PROMPT_DEFAULT_ID.equals(resolvedId)) return false;
         String defaultPromptTrimmed = getDefaultPrompt().trim();
         String storedOverride = PromptProfiles.read(appContext.getFilesDir(), PROMPT_DEFAULT_ID);
-        if (storedOverride != null && !storedOverride.trim().isEmpty()) {
-            return storedOverride.trim().equals(defaultPromptTrimmed);
-        }
+        if (storedOverride != null && !storedOverride.trim().isEmpty()) return storedOverride.trim().equals(defaultPromptTrimmed);
         String legacy = readMarker(PP_PROMPT_FILE);
-        if (legacy != null && !legacy.trim().isEmpty()) {
-            return legacy.trim().equals(defaultPromptTrimmed);
-        }
+        if (legacy != null && !legacy.trim().isEmpty()) return legacy.trim().equals(defaultPromptTrimmed);
         return true;
     }
 
@@ -491,9 +463,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             String trimmed = body == null ? "" : body.trim();
             if (trimmed.isEmpty() || trimmed.equals(builtIn.trim())) {
                 boolean removed = PromptProfiles.delete(filesDir, id);
-                if (PROMPT_DEFAULT_ID.equals(id)) {
-                    writeMarker(PP_PROMPT_FILE, "");
-                }
+                if (PROMPT_DEFAULT_ID.equals(id)) writeMarker(PP_PROMPT_FILE, "");
                 return removed;
             }
         }
@@ -511,9 +481,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (id == null || PromptProfiles.isBuiltInId(id)) return false;
         boolean deleted = PromptProfiles.delete(appContext.getFilesDir(), id);
         if (deleted) {
-            if (id.equals(getActivePromptProfileId())) {
-                setActivePromptProfileId(PROMPT_DEFAULT_ID);
-            }
+            if (id.equals(getActivePromptProfileId())) setActivePromptProfileId(PROMPT_DEFAULT_ID);
             getAppProfileRules().pruneMissingProfiles(new HashSet<>(getPromptProfileIds()));
         }
         return deleted;
@@ -572,9 +540,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     private static void refreshSwitchCache(File filesDir) {
         if (filesDir == null) return;
-        if (sCachedMarkerEnabled == null) {
-            sCachedMarkerEnabled = new File(filesDir, PP_ENABLED_FILE).exists();
-        }
+        if (sCachedMarkerEnabled == null) sCachedMarkerEnabled = new File(filesDir, PP_ENABLED_FILE).exists();
         if (sCachedProviderId == null) {
             String value = MarkerFileHelper.readStringFromFile(filesDir, PP_PROVIDER_FILE, null);
             sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
@@ -589,9 +555,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         try (FileOutputStream fos = new FileOutputStream(lockFile, true)) {
             FileChannel channel = fos.getChannel();
             lock = channel.tryLock();
-            if (lock == null) {
-                return true;
-            }
+            if (lock == null) return true;
             if (sentinel.exists()) return true;
             migratedThisCall = migrateLegacySettings(app, filesDir, sentinel);
         } catch (OverlappingFileLockException e) {
@@ -602,9 +566,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             if (lock != null && lock.isValid()) {
                 try { lock.release(); } catch (IOException ignored) {}
             }
-            if (migratedThisCall) {
-                lockFile.delete();
-            }
+            if (migratedThisCall) lockFile.delete();
         }
         return true;
     }
@@ -648,9 +610,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                     LEGACY_KEY_MODEL_NAME, LEGACY_KEY_SYSTEM_PROMPT}) {
                 editor.remove(key);
             }
-            if (!editor.commit()) {
-                Log.e(TAG, "Legacy settings could not be cleared from SharedPreferences");
-            }
+            if (!editor.commit()) Log.e(TAG, "Legacy settings could not be cleared from SharedPreferences");
         } catch (Exception e) {
             Log.e(TAG, "Failed to clear legacy SharedPreferences", e);
         }
@@ -727,13 +687,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
         @Override
         public CredentialMigration.LegacyRead readLegacyEncrypted() {
-            if (!legacyEncryptedFile.exists()) {
-                return new CredentialMigration.LegacyRead(true, null);
-            }
+            if (!legacyEncryptedFile.exists()) return new CredentialMigration.LegacyRead(true, null);
             SharedPreferences encrypted = openLegacyEncrypted();
-            if (encrypted == null) {
-                return CredentialMigration.LegacyRead.unavailable();
-            }
+            if (encrypted == null) return CredentialMigration.LegacyRead.unavailable();
             try {
                 String key = encrypted.getString(LEGACY_KEY_API_KEY, "");
                 return new CredentialMigration.LegacyRead(
@@ -800,8 +756,6 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     private static void migrateLegacyString(SharedPreferences legacy, File filesDir,
                                             String key, String fileName, String fallback) {
-        if (legacy.contains(key)) {
-            writeMarkerIfAbsent(filesDir, fileName, legacy.getString(key, fallback));
-        }
+        if (legacy.contains(key)) writeMarkerIfAbsent(filesDir, fileName, legacy.getString(key, fallback));
     }
 }
