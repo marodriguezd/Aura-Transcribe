@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 950** líneas (Java 17 450 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 904** líneas (Java 17 404 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,8 %** (−7 358 líneas; Java −6 332, Rust −1 026) |
+| Avance de reducción | **22,9 %** (−7 404 líneas; Java −6 378, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -509,3 +509,6 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 3 S16: `LiveSubtitleService` traducción parcial y en cola | `extractedTranslation` unifica extracción + caché, `drainPendingPartial` el pendiente, `markTranslationUnavailable` el aviso (una sola vez) y `abandonCapture` las cuatro salidas de `startAudioCapture`; servicio 937 → 938 (neto +1 por los helpers), métodos > 60 reducidos de 67 a ~45; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S16: `FloatingDictationAccessibilityService.performInsert` | método de 87 líneas partido en `insertWithSetText` (set-text + caret) y `observeInsertion`, con `packageOf`/`ownPackageName` eliminando los bloques repetidos; servicio 807 → 819 (+12 por la descomposición); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Checkpoint de medición | producción **24 950** (Java 17 450 + Rust 7 500), 22,8 % de reducción; `cargo fmt --all -- --check` PASS; JNI parity 37; `check_license_docs`, `check_release_notes` (250 palabras), `check_release_workflow`, `check_repo_hygiene`, `check_translations` (7 locales) PASS; propiedades del programa sin tocar |
+| 2026-12-06 | en curso | Fase 3/5 S16: `FloatingOverlayService` animación y haptics | `snapToNearestEdge` y `leaveRestingState` comparten `animateBubbleX` con callback de cierre (el cancelado y el final de posición viven una vez), `canMoveWindow`/`currentBubbleWidth` sustituyen las guardas y el fallback repetidos, y `tickBubble(int)` unifica las cuatro haptics de la píldora; servicio 2631 → 2591 (−40); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 3/5 S16: `MainActivity.setupFloatingModeControls` | método de 80 líneas partido en `bindPermissionButtons`, `openOverlayPermissionSettings` (intención compartida por los dos caminos) y `setupFieldScopeSwitch`; el arranque de la descarga fija el estado una sola vez; actividad 1004 → 998 (−6); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Checkpoint de medición (2) | producción **24 904** (Java 17 404 + Rust 7 500), 22,9 % de reducción; `check_jni_parity` 37 y `check_repo_hygiene` PASS tras los últimos commits; `cargo fmt` no cambia (sin ediciones Rust) |
