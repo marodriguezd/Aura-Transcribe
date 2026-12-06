@@ -553,28 +553,10 @@ public class LiveSubtitleService extends Service {
     private void onFinalTranslated(String text) {
         if (text == null || text.trim().isEmpty()) return;
         mUtteranceGeneration++;
-        if (mTranslationFallbackToOriginal) {
-            mLastPartialSource = "";
-            mLastTranslatedPartial = "";
-            mPendingPartialSource = null;
-            mCaptionBuffer.add(text, true);
-            if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
-            resolveSource(text);
-            mSubtitleContextWindow.recordFinal(text, text,
-                    mSessionResolvedSourceCode, System.currentTimeMillis());
-            renderTranslatedCaption("");
-            return;
-        }
-        if (SubtitleTextMetrics.isPunctuationOnly(text) || !mTranslationQueue.canEnqueue()) {
-            mLastPartialSource = "";
-            mLastTranslatedPartial = "";
-            mPendingPartialSource = null;
-            mCaptionBuffer.add(text, true);
-            if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
-            resolveSource(text);
-            mSubtitleContextWindow.recordFinal(text, text,
-                    mSessionResolvedSourceCode, System.currentTimeMillis());
-            renderTranslatedCaption("");
+        if (mTranslationFallbackToOriginal
+                || SubtitleTextMetrics.isPunctuationOnly(text)
+                || !mTranslationQueue.canEnqueue()) {
+            commitUntranslated(text);
             return;
         }
         long now = System.currentTimeMillis();
@@ -607,6 +589,23 @@ public class LiveSubtitleService extends Service {
         renderTranslatedCaption("");
     }
 
+    /** Commits a final line as-is: it cannot or does not need to be translated. */
+    private void commitUntranslated(String text) {
+        mLastPartialSource = "";
+        mLastTranslatedPartial = "";
+        mPendingPartialSource = null;
+        mCaptionBuffer.add(text, true);
+        if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
+        resolveSource(text);
+        mSubtitleContextWindow.recordFinal(text, text,
+                mSessionResolvedSourceCode, System.currentTimeMillis());
+        renderTranslatedCaption("");
+    }
+
+    private String stabilized(String text) {
+        return (mDisplayStabilizer != null) ? mDisplayStabilizer.stabilize(text) : text;
+    }
+
     private void onPartialTranslated(String text) {
         if (text == null || text.trim().isEmpty()) return;
         if (mTranslationFallbackToOriginal) {
@@ -624,9 +623,7 @@ public class LiveSubtitleService extends Service {
         String cached = mSubtitleContextWindow.getCached(sourceCode, targetCode,
                 contextPrefix, text);
         if (cached != null) {
-            mLastTranslatedPartial = (mDisplayStabilizer != null)
-                    ? mDisplayStabilizer.stabilize(cached)
-                    : cached;
+            mLastTranslatedPartial = stabilized(cached);
             mLastPartialSource = text;
             return;
         }
@@ -685,11 +682,7 @@ public class LiveSubtitleService extends Service {
                         mSubtitleContextWindow.putCached(sourceCode, targetCode,
                                 contextPrefix, text, extracted);
                     }
-                    if (mDisplayStabilizer != null) {
-                        mLastTranslatedPartial = mDisplayStabilizer.stabilize(extracted);
-                    } else {
-                        mLastTranslatedPartial = extracted;
-                    }
+                    mLastTranslatedPartial = stabilized(extracted);
                     renderTranslatedCaption("");
                     String pending = mPendingPartialSource;
                     mPendingPartialSource = null;
