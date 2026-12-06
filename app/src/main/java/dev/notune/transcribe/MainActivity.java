@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -779,127 +780,135 @@ public class MainActivity extends AppCompatActivity {
         cancelDebugModelDownload.set(false);
         showDebugDownloadNotification(0, -1, -1);
         final Context appContext = getApplicationContext();
+        new Thread(() -> runDebugModelDownload(appContext), "debug-model-download").start();
+    }
 
-        new Thread(() -> {
-            try {
-            File modelsDir = new File(appContext.getFilesDir(), "models");
-            if (!modelsDir.exists() && !modelsDir.mkdirs()) {
-                postToUi(ui -> ui.onModelDownloadFailed(
-                        ui.getString(R.string.debug_model_cannot_create_dir)));
-                return;
-            }
-
-            long requiredBytes = 700L * 1024 * 1024;
-            if (DeviceStorage.availableBytes(appContext, appContext.getFilesDir()) < requiredBytes) {
-                postToUi(ui -> ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space)));
-                return;
-            }
+    private void runDebugModelDownload(Context appContext) {
+        File tmp = null;
+        try {
+            File modelsDir = prepareModelDirectory(appContext);
+            if (modelsDir == null) return;
 
             File dest = new File(modelsDir, DEBUG_MODEL_NAME);
-            File tmp = new File(modelsDir, DEBUG_MODEL_NAME + ".tmp");
-
+            tmp = new File(modelsDir, DEBUG_MODEL_NAME + ".tmp");
             if (tmp.exists()) tmp.delete();
-            String url = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/"
-                    + DEBUG_MODEL_NAME + "?download=true";
 
-            OkHttpClient client = new OkHttpClient.Builder()
-                    .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                    .readTimeout(180, java.util.concurrent.TimeUnit.SECONDS)
-                    .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-                    .build();
-            Request request = new Request.Builder().url(url).build();
-            debugModelCall = client.newCall(request);
-            try (Response response = debugModelCall.execute()) {
-                if (!response.isSuccessful() || response.body() == null) {
-                    throw new IOException(appContext.getString(R.string.debug_model_http_error,
-                            response.code()));
-                }
-                long totalBytes = response.body().contentLength();
-                long downloadedBytes = 0;
-                int lastPercent = -1;
-                try (InputStream is = response.body().byteStream();
-                     FileOutputStream fos = new FileOutputStream(tmp)) {
-                    byte[] buffer = new byte[64 * 1024];
-                    int read;
-                    while ((read = is.read(buffer)) != -1) {
-                        if (cancelDebugModelDownload.get()) {
-                            throw new java.util.concurrent.CancellationException();
-                        }
-                        fos.write(buffer, 0, read);
-                        downloadedBytes += read;
-                        int percent = totalBytes > 0
-                                ? (int) Math.min(100, downloadedBytes * 100 / totalBytes)
-                                : -1;
-                        if (percent != lastPercent
-                                && (percent < 0 || percent % 2 == 0 || percent == 100)) {
-                            lastPercent = percent;
-                            showDebugDownloadNotification(percent, downloadedBytes, totalBytes);
-                        }
-                    }
-                }
-                if (cancelDebugModelDownload.get()) {
-                    throw new java.util.concurrent.CancellationException();
-                }
+            downloadToTemp(appContext, tmp);
+            installDownloadedModel(appContext, tmp, dest);
 
-                String actualHash = FileSha256.sha256Hex(tmp);
-                if (cancelDebugModelDownload.get()) {
-                    tmp.delete();
-                    throw new java.util.concurrent.CancellationException();
-                }
-                if (!DEBUG_MODEL_SHA256.equalsIgnoreCase(actualHash)) {
-                    tmp.delete();
-                    throw new IOException(appContext.getString(R.string.debug_model_checksum_mismatch,
-                            DEBUG_MODEL_SHA256, actualHash));
-                }
-
-                synchronized (debugModelFinalizationLock) {
-                    if (cancelDebugModelDownload.get()) {
-                        throw new java.util.concurrent.CancellationException();
-                    }
-                    if (!tmp.renameTo(dest)) {
-                        throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
-                    }
-
-                    MarkerFileHelper.writeString(appContext, "active_model", DEBUG_MODEL_NAME);
-                    if (cancelDebugModelDownload.get()) {
-                        MarkerFileHelper.delete(appContext, "active_model");
-                        dest.delete();
-                        throw new java.util.concurrent.CancellationException();
-                    }
-                    if (!DEBUG_MODEL_NAME.equals(
-                            MarkerFileHelper.readString(appContext, "active_model", ""))) {
-                        dest.delete();
-                        throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
-                    }
-                }
-
-                postToUi(ui -> {
-                    ui.statusText.setText(R.string.debug_model_downloaded);
-                    ui.initNative(ui);
-                });
-            } catch (java.util.concurrent.CancellationException e) {
-                tmp.delete();
+            postToUi(ui -> {
+                ui.statusText.setText(R.string.debug_model_downloaded);
+                ui.initNative(ui);
+            });
+        } catch (CancellationException e) {
+            deleteQuietly(tmp);
+            postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
+        } catch (Exception e) {
+            deleteQuietly(tmp);
+            if (cancelDebugModelDownload.get()) {
                 postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
-            } catch (Exception e) {
-                if (cancelDebugModelDownload.get()) {
-                    tmp.delete();
-                    postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
-                    return;
+                return;
+            }
+            Log.e(TAG, "Debug model download failed", e);
+            final String reason = e.getMessage() != null ? e.getMessage()
+                    : appContext.getString(R.string.debug_model_unknown_reason);
+            postToUi(ui -> ui.onModelDownloadFailed(reason));
+        } finally {
+            debugModelCall = null;
+            cancelDebugDownloadNotification();
+            isDownloadingDebugModel.set(false);
+        }
+    }
+
+    /** Creates the models directory and checks the free space it needs. */
+    private File prepareModelDirectory(Context appContext) {
+        File modelsDir = new File(appContext.getFilesDir(), "models");
+        if (!modelsDir.exists() && !modelsDir.mkdirs()) {
+            postToUi(ui -> ui.onModelDownloadFailed(
+                    ui.getString(R.string.debug_model_cannot_create_dir)));
+            return null;
+        }
+        if (!ModelDownloadProgress.hasEnoughSpace(
+                DeviceStorage.availableBytes(appContext, appContext.getFilesDir()))) {
+            postToUi(ui -> ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space)));
+            return null;
+        }
+        return modelsDir;
+    }
+
+    private void downloadToTemp(Context appContext, File tmp) throws IOException {
+        String url = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/"
+                + DEBUG_MODEL_NAME + "?download=true";
+
+        OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(180, java.util.concurrent.TimeUnit.SECONDS)
+                .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                .build();
+        Request request = new Request.Builder().url(url).build();
+        debugModelCall = client.newCall(request);
+        try (Response response = debugModelCall.execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException(appContext.getString(R.string.debug_model_http_error,
+                        response.code()));
+            }
+            long totalBytes = response.body().contentLength();
+            long downloadedBytes = 0;
+            int lastPercent = -1;
+            try (InputStream is = response.body().byteStream();
+                 FileOutputStream fos = new FileOutputStream(tmp)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = is.read(buffer)) != -1) {
+                    if (cancelDebugModelDownload.get()) throw new CancellationException();
+                    fos.write(buffer, 0, read);
+                    downloadedBytes += read;
+                    int percent = ModelDownloadProgress.percent(downloadedBytes, totalBytes);
+                    if (ModelDownloadProgress.shouldNotify(percent, lastPercent)) {
+                        lastPercent = percent;
+                        showDebugDownloadNotification(percent, downloadedBytes, totalBytes);
+                    }
                 }
-                Log.e(TAG, "Debug model download failed", e);
-                tmp.delete();
-
-                final String reason = e.getMessage() != null ? e.getMessage()
-                        : appContext.getString(R.string.debug_model_unknown_reason);
-                postToUi(ui -> ui.onModelDownloadFailed(reason));
             }
-            } finally {
-                debugModelCall = null;
-                cancelDebugDownloadNotification();
+            if (cancelDebugModelDownload.get()) throw new CancellationException();
+        }
+    }
 
-                isDownloadingDebugModel.set(false);
+    /** Verifies the downloaded file and promotes it to the active model. */
+    private void installDownloadedModel(Context appContext, File tmp, File dest) throws IOException {
+        String actualHash = FileSha256.sha256Hex(tmp);
+        if (cancelDebugModelDownload.get()) {
+            tmp.delete();
+            throw new CancellationException();
+        }
+        if (!DEBUG_MODEL_SHA256.equalsIgnoreCase(actualHash)) {
+            tmp.delete();
+            throw new IOException(appContext.getString(R.string.debug_model_checksum_mismatch,
+                    DEBUG_MODEL_SHA256, actualHash));
+        }
+
+        synchronized (debugModelFinalizationLock) {
+            if (cancelDebugModelDownload.get()) throw new CancellationException();
+            if (!tmp.renameTo(dest)) {
+                throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
             }
-        }, "debug-model-download").start();
+
+            MarkerFileHelper.writeString(appContext, "active_model", DEBUG_MODEL_NAME);
+            if (cancelDebugModelDownload.get()) {
+                MarkerFileHelper.delete(appContext, "active_model");
+                dest.delete();
+                throw new CancellationException();
+            }
+            if (!DEBUG_MODEL_NAME.equals(
+                    MarkerFileHelper.readString(appContext, "active_model", ""))) {
+                dest.delete();
+                throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
+            }
+        }
+    }
+
+    private static void deleteQuietly(File file) {
+        if (file != null) file.delete();
     }
 
     private void showDebugDownloadNotification(int percent, long downloadedBytes, long totalBytes) {
