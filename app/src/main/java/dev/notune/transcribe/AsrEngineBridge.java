@@ -11,9 +11,7 @@ public final class AsrEngineBridge {
     }
 
     public static boolean unloadIfIdle() {
-        if (!sNativeLoaded) {
-            return false;
-        }
+        if (!sNativeLoaded) return false;
         try {
             return nativeUnloadIfIdle();
         } catch (UnsatisfiedLinkError ignored) {

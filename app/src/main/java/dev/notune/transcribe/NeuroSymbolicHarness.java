@@ -256,9 +256,7 @@ public final class NeuroSymbolicHarness {
 
             if (!inv.urlOrEmailTokens.isEmpty()) {
                 String lowerOut = candidate.toLowerCase(Locale.ROOT);
-                for (String token : inv.urlOrEmailTokens) {
-                    if (!lowerOut.contains(token.toLowerCase(Locale.ROOT))) return new VerificationResult(fallback, Verdict.FALLBACK_URL_EMAIL);
-                }
+                for (String token : inv.urlOrEmailTokens) if (!lowerOut.contains(token.toLowerCase(Locale.ROOT))) return new VerificationResult(fallback, Verdict.FALLBACK_URL_EMAIL);
             }
 
             candidate = restoreProtectedTokenCasing(candidate, inv.protectedTokens);
@@ -497,13 +495,7 @@ public final class NeuroSymbolicHarness {
         if (outWords.size() < 9) return false;
         List<String> inWords = extractLowerWords(input);
         int maxN = Math.min(8, outWords.size() / 3);
-        for (int n = 3; n <= maxN; n++) {
-            for (int start = 0; start <= outWords.size() - 3 * n; start++) {
-                if (matchesConsecutive(outWords, start, n, 3)) {
-                    if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) return true;
-                }
-            }
-        }
+        for (int n = 3; n <= maxN; n++) for (int start = 0; start <= outWords.size() - 3 * n; start++) if (matchesConsecutive(outWords, start, n, 3)) if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) return true;
         return false;
     }
 
@@ -583,11 +575,7 @@ public final class NeuroSymbolicHarness {
         if (firstWord.equals("I") || firstWord.startsWith("I'") || firstWord.startsWith("I’")) return text;
 
         if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) return text;
-        if (protectedTokens != null) {
-            for (String prot : protectedTokens) {
-                if (prot.equalsIgnoreCase(firstWord)) return text;
-            }
-        }
+        if (protectedTokens != null) for (String prot : protectedTokens) if (prot.equalsIgnoreCase(firstWord)) return text;
 
         String rawFirstWord = extractLeadingWord(rawCleaned != null ? rawCleaned : "");
         if (isAllCapsAcronym(rawFirstWord)) return text;

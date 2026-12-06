@@ -40,9 +40,7 @@ final class OverlayPillPolicy {
         } catch (NumberFormatException e) {
             return SNOOZE_MS;
         }
-        if (deadline < MIN_DEADLINE_MS) {
-            return SNOOZE_MS;
-        }
+        if (deadline < MIN_DEADLINE_MS) return SNOOZE_MS;
         long remaining = deadline - nowMs;
         if (remaining <= 0) return 0L;
 

@@ -61,9 +61,7 @@ public final class LocalePrefs {
 
     public static void setTag(Context context, String tag) {
         String normalized = tag == null ? AUTO : tag.trim();
-        if (!AUTO.equals(normalized) && !SUPPORTED.contains(normalized)) {
-            normalized = AUTO;
-        }
+        if (!AUTO.equals(normalized) && !SUPPORTED.contains(normalized)) normalized = AUTO;
         MarkerFileHelper.writeString(context, FILE_NAME, normalized);
         apply(context);
     }

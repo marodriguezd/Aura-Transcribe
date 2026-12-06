@@ -36,9 +36,7 @@ final class MarkerStore {
 
     static boolean isKnown(String name) {
         if (name == null) return false;
-        for (String known : ALL) {
-            if (known.equals(name)) return true;
-        }
+        for (String known : ALL) if (known.equals(name)) return true;
         return false;
     }
 }

@@ -38,9 +38,7 @@ public class MicLevelView extends View {
     public void setLevel(float level) {
         if (level < 0f) level = 0f;
         if (level > 1f) level = 1f;
-        if (level == target && Math.abs(current - target) < 0.0001f) {
-            return;
-        }
+        if (level == target && Math.abs(current - target) < 0.0001f) return;
         target = level;
 
         if (animator == null) {
@@ -61,9 +59,7 @@ public class MicLevelView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (animator != null && animator.isRunning()) {
-            animator.cancel();
-        }
+        if (animator != null && animator.isRunning()) animator.cancel();
     }
 
     @Override

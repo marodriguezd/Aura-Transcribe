@@ -7,9 +7,7 @@ final class FileAudioChunks {
     }
 
     static float[] resample(float[] input, int length, int fromRate, int toRate) {
-        if (input == null || length <= 0 || fromRate <= 0 || toRate <= 0) {
-            return new float[0];
-        }
+        if (input == null || length <= 0 || fromRate <= 0 || toRate <= 0) return new float[0];
 
         int usable = Math.min(length, input.length);
         if (usable <= 0) return new float[0];

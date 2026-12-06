@@ -46,9 +46,7 @@ public class AudioFocusPauser {
                     .setAcceptsDelayedFocusGain(false)
                     .build();
             int result = am.requestAudioFocus(focusRequest);
-            if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) {
-                Log.d(TAG, "Audio focus request was not granted; continuing without it");
-            }
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) Log.d(TAG, "Audio focus request was not granted; continuing without it");
         } catch (RuntimeException e) {
             Log.w(TAG, "Could not request audio focus", e);
         }
@@ -59,9 +57,7 @@ public class AudioFocusPauser {
         if (am == null) return;
 
         try {
-            if (focusRequest != null) {
-                am.abandonAudioFocusRequest(focusRequest);
-            }
+            if (focusRequest != null) am.abandonAudioFocusRequest(focusRequest);
             focusRequest = null;
         } catch (RuntimeException e) {
             Log.w(TAG, "Could not abandon audio focus", e);

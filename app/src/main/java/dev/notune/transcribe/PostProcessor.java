@@ -291,9 +291,7 @@ public class PostProcessor {
     public static void cancelAllFor(Object owner) {
         CallRegistry.cancelAllForOwner(owner);
         if (owner == null) return;
-        for (Map.Entry<LocalRequestHandle, Object> entry : LOCAL_REQUESTS.entrySet()) {
-            if (entry.getValue() == owner) entry.getKey().cancel();
-        }
+        for (Map.Entry<LocalRequestHandle, Object> entry : LOCAL_REQUESTS.entrySet()) if (entry.getValue() == owner) entry.getKey().cancel();
     }
 
     public void process(final String rawText, final PostProcessCallback callback) {
