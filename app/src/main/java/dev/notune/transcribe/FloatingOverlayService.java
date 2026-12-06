@@ -687,21 +687,19 @@ public class FloatingOverlayService extends Service {
                                 getRealScreenWidth(), fullWidth);
                     }
                     showDismissTarget();
-                    if (v != null) {
-                        try {
-                            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        } catch (Throwable ignored) {}
-                    }
+                    tickBubble();
                 }
-                if (mHasStartedDrag) {
-                    mParams.x = initialX + dx;
-                    mParams.y = initialY + dy;
-                    mBubbleX = mParams.x;
-                    mBubbleY = mParams.y;
-                    updateWindowLayout();
-                    updateDismissTargetHover(event.getRawX(), event.getRawY());
-                }
+                if (mHasStartedDrag) updateDrag(event, dx, dy);
                 return true;
+            }
+
+            private void updateDrag(MotionEvent event, int dx, int dy) {
+                mParams.x = initialX + dx;
+                mParams.y = initialY + dy;
+                mBubbleX = mParams.x;
+                mBubbleY = mParams.y;
+                updateWindowLayout();
+                updateDismissTargetHover(event.getRawX(), event.getRawY());
             }
 
             private boolean onUp(View v) {
@@ -885,11 +883,7 @@ public class FloatingOverlayService extends Service {
 
         if (hovering != mIsHoveringDismiss) {
             setDismissHoverState(hovering);
-            if (hovering && mBubbleRoot != null) {
-                try {
-                    mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                } catch (Throwable ignored) {}
-            }
+            if (hovering) tickBubble(HapticFeedbackConstants.LONG_PRESS);
         }
     }
 
@@ -1285,9 +1279,13 @@ public class FloatingOverlayService extends Service {
     }
 
     private void tickBubble() {
+        tickBubble(HapticFeedbackConstants.KEYBOARD_TAP);
+    }
+
+    private void tickBubble(int feedbackConstant) {
         if (mBubbleRoot == null) return;
         try {
-            mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            mBubbleRoot.performHapticFeedback(feedbackConstant);
         } catch (Throwable ignored) {}
     }
 
@@ -1616,12 +1614,9 @@ public class FloatingOverlayService extends Service {
                 MaterialColors.getColor(mBubbleIcon,
                         com.google.android.material.R.attr.colorOnPrimary)));
         if (mBubbleRoot != null) {
-            try {
-                mBubbleRoot.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                        ? HapticFeedbackConstants.CONFIRM
-                        : HapticFeedbackConstants.KEYBOARD_TAP);
-            } catch (Throwable ignored) {}
-
+            tickBubble(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? HapticFeedbackConstants.CONFIRM
+                    : HapticFeedbackConstants.KEYBOARD_TAP);
             mBubbleRoot.announceForAccessibility(
                     getString(R.string.floating_status_inserted));
         }
@@ -2379,11 +2374,7 @@ public class FloatingOverlayService extends Service {
         }
         mSnapAnimator = animateBubbleX(startX, targetX, 300,
                 new android.view.animation.OvershootInterpolator(0.8f), () -> {
-                    if (mBubbleRoot != null) {
-                        try {
-                            mBubbleRoot.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                        } catch (Throwable ignored) {}
-                    }
+                    tickBubble();
                     saveBubblePosition();
                     if (onEnd != null) onEnd.run();
                     scheduleInactivityTimer();
