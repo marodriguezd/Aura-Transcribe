@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 868** líneas (Java 17 368 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 865** líneas (Java 17 365 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,0 %** (−7 440 líneas; Java −6 414, Rust −1 026) |
+| Avance de reducción | **23,0 %** (−7 443 líneas; Java −6 417, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2491 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2488 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 818 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1029 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 807 | R |
@@ -424,7 +424,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 más (todos los métodos > 60 partidos); después, compactación de `FloatingOverlayService` (2491, objetivo 1750), `RustInputMethodService` (1029, objetivo 600), `LiveSubtitleService` (943, objetivo 604) y `MainActivity` (998, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: hechos S2, S5 y S6, los `onCreate` de `MainActivity`/`PostProcessSettingsActivity`/`TranscribeFileActivity`/`ModelsActivity`, `persistSettings` (121), `performInsert` (87), `decodeAndTranscribeStreaming` (173) y las tres salidas de `startAudioCapture`. Quedan los métodos > 60 más (todos los métodos > 60 partidos); después, compactación de `FloatingOverlayService` (2488, objetivo 1750), `RustInputMethodService` (1029, objetivo 600), `LiveSubtitleService` (943, objetivo 604) y `MainActivity` (998, objetivo 550) para acercarse al hito A (22 600). Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -526,3 +526,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 3 S16: guarda de sesión en los callbacks del overlay | `postForSession(sessionId, body)` unifica las cuatro copias del patrón «descartar si la sesión cambió → publicar en el hilo principal → volver a comprobar sesión y destrucción» (`onAutoStop`, `onStatusUpdate`, `onPartialText`, `onTextTranscribed`); sin cambio de líneas neto (10+/10−), una sola fuente de verdad para la guarda; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S7: `FloatingOverlayService.setScopeVisible` | el método (44) se parte en `showScope`/`hideScope` con la misma secuencia exacta (fade solo si se anima, `finishScopeHide` como fin de la animación de ocultado, temporizador de inactividad al mostrar y cancelación de animadores al ocultar); servicio 2604 → 2599 (−5); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S7: compactación de bloques de una sola sentencia en `FloatingOverlayService` | 54 bloques `if/else if/for/while { una sentencia }` pasan a una línea (mismo orden y misma condición, sin declaraciones entre ellos), como ya hace el resto del archivo; servicio 2599 → 2491 (−108); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S7: tap de la píldora en `FloatingOverlayService` | `handlePendingResult` unifica la guarda de destrucción y las dos salidas (resultado en vuelo → abrir tarjeta; transcripción pendiente → reintentar pegado) de `onPillTap` y `onRestingPillTap`; servicio 2491 → 2488 (−3); typecheck del host 0 errores |
