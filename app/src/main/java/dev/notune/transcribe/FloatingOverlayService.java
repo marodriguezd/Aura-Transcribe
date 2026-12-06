@@ -1156,28 +1156,18 @@ public class FloatingOverlayService extends Service {
     private int[] savedSpot() {
         String saved = MarkerFileHelper.readString(this, BUBBLE_POS_MARKER, null);
         if (saved == null || saved.isEmpty()) return null;
-        int comma = saved.indexOf(',');
-        if (comma <= 0) return null;
-        try {
-            int x = Integer.parseInt(saved.substring(0, comma).trim());
-            int y = Integer.parseInt(saved.substring(comma + 1).trim());
-            float density = getResources().getDisplayMetrics().density;
-            int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
-            int screenWidth = getRealScreenWidth();
-            int screenHeight = getRealScreenHeight();
-            int maxY = Math.max(0, screenHeight - (int) (48 * density));
-
-            if (x <= 0 || x >= screenWidth - restingWidth) {
-                x = calculateRestingX(x <= 0, screenWidth, restingWidth);
-            } else {
-                x = Math.max(0,
-                        Math.min(x, Math.max(0, screenWidth - measureBubbleWidth())));
-            }
-            return new int[]{x, Math.max(0, Math.min(y, maxY))};
-        } catch (NumberFormatException e) {
-            Log.w(TAG, "Invalid saved bubble position", e);
-            return null;
+        float density = getResources().getDisplayMetrics().density;
+        int[] spot = OverlayBubblePosition.parse(
+                saved,
+                getRealScreenWidth(),
+                getRealScreenHeight(),
+                (int) (RESTING_PILL_WIDTH_DP * density),
+                measureBubbleWidth(),
+                (int) (48 * density));
+        if (spot == null) {
+            Log.w(TAG, "Invalid saved bubble position");
         }
+        return spot;
     }
 
     private void saveBubblePosition() {
