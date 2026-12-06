@@ -398,12 +398,17 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 - **Host:** Termux arm64 sin KVM. Prohibido `./gradlew`, `cargo build/check/test`
   (`AGENTS.md` §3). Solo gates ligeros + `javac` off-device + `cargo fmt --check`.
 - **Gradle, lint, tests JVM y build nativo:** únicamente en GitHub Actions.
-- **`javac` contra `android.jar`:** el host **sí** tiene `android-sdk/platforms/android-37.0/android.jar`,
-  OkHttp 4.12, `org.json`, Material y appcompat en `~/.gradle`, y un build debug previo en
-  `app/build`. Aun así las clases Android **no** se pueden typecheckear completas aquí porque
-  falta la `R` de las librerías (non-transitive R) y el único `aapt2` disponible es x86_64
-  (`Exec format error` en arm64). Se typechequean sin problema las clases puras (políticas,
-  stores de fichero, `TextFieldSelection`, utilidades); las Android quedan para CI.
+- **`javac` contra `android.jar`:** el host typechequea **todas** las clases Android. El
+  harness `/tmp/tc.sh` (fuera del repo) compila las 77 fuentes contra
+  `android-sdk/platforms/android-37.0/android.jar`, el `R.jar` completo de librerías
+  (non-transitive R, `app/build/intermediates/compile_and_runtime_r_class_jar/`), los 113
+  `classes.jar` de AAR y las dependencias planas del caché de Gradle (OkHttp 4.12,
+  `org.json`, Kotlin, androidx), más un `R.java` generado desde `res/` por
+  `/tmp/genR.py` porque los `R.jar` de `app/build` son de noviembre y no conocen los
+  recursos 1.0.7. `aapt2` del host sí es nativo (paquete Debian, no x86_64) pero su
+  versión no lee el `resources.arsc` de API 37, de ahí la `R` sintética. Límite: los
+  valores de `R` son dummy, así que el typecheck caza tipos y nombres de recursos, no
+  sus ids; eso lo valida CI. Sin ejecución en device ni tests JVM de Android.
 - **Device:** nada visual ni de audio está verificado; hace falta un arm64 real
   para overlay (pill, spinner, paste, snooze, caret), IME, popup, subtítulos y
   transcripción de fichero.
