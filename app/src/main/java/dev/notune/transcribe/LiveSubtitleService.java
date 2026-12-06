@@ -263,8 +263,7 @@ public class LiveSubtitleService extends Service {
         mSubtitleText = mOverlayView.findViewById(R.id.subs_text);
         mSubtitleText.setText(getString(R.string.subs_waiting_for_audio));
 
-        mCommittedText.setLength(0);
-        mCommittedBase = 0;
+        mCommitted.clear();
         mWindowStartAbs = 0;
         mDisplayedEndAbs = 0;
 
@@ -495,9 +494,7 @@ public class LiveSubtitleService extends Service {
         }
     }
 
-    private final StringBuilder mCommittedText = new StringBuilder();
-    private static final int MAX_COMMITTED_CHARS = 600;
-    private long mCommittedBase = 0;
+    private final CommittedTranscript mCommitted = new CommittedTranscript();
     private long mWindowStartAbs = 0;
     private int mMaxLines = SubtitlePrefs.DEFAULT_MAX_LINES;
     private long mDisplayedEndAbs = 0;
@@ -539,13 +536,7 @@ public class LiveSubtitleService extends Service {
                     mLastPartial = "";
                     onFinalTranslated(text);
                 } else {
-                    if (mCommittedText.length() > 0) mCommittedText.append(' ');
-                    mCommittedText.append(text);
-                    int excess = mCommittedText.length() - MAX_COMMITTED_CHARS;
-                    if (excess > 0) {
-                        mCommittedText.delete(0, excess);
-                        mCommittedBase += excess;
-                    }
+                    mCommitted.append(text);
                     updateDisplay("");
                 }
             } else {
@@ -840,13 +831,10 @@ public class LiveSubtitleService extends Service {
             return;
         }
 
-        int start = mCaptionBuffer.windowStart();
-        if (start > text.length()) start = text.length();
-        while (start < text.length() && text.charAt(start) == ' ') start++;
+        int start = CaptionWindow.visibleStart(text, mCaptionBuffer.windowStart());
         mCaptionBuffer.setWindowStart(start);
         String visible = text.substring(start);
-        int tailVisibleStart = tailStart - start;
-        if (tailVisibleStart < 0) tailVisibleStart = -1;
+        int tailVisibleStart = CaptionWindow.tailIndex(tailStart, start);
 
         if (mMaxLines > 0) {
             int width = mSubtitleText.getWidth()
@@ -859,11 +847,10 @@ public class LiveSubtitleService extends Service {
                 if (lineCount > mMaxLines) {
                     int cut = layout.getLineStart(lineCount - mMaxLines);
                     if (cut > 0) {
-                        start = Math.min(text.length(), start + cut);
+                        start = CaptionWindow.advance(start, cut, text.length());
                         mCaptionBuffer.setWindowStart(start);
                         visible = text.substring(start);
-                        tailVisibleStart = tailStart - start;
-                        if (tailVisibleStart < 0) tailVisibleStart = -1;
+                        tailVisibleStart = CaptionWindow.tailIndex(tailStart, start);
                     }
                 }
             }
@@ -888,10 +875,10 @@ public class LiveSubtitleService extends Service {
 
     private void updateDisplay(String partial) {
         String full = partial.isEmpty()
-                ? mCommittedText.toString()
-                : (mCommittedText.length() == 0 ? partial : mCommittedText + " " + partial);
+                ? mCommitted.text()
+                : (mCommitted.length() == 0 ? partial : mCommitted.text() + " " + partial);
 
-        long fullEndAbs = mCommittedBase + full.length();
+        long fullEndAbs = mCommitted.base() + full.length();
         if (fullEndAbs < mDisplayedEndAbs) return;
         mDisplayedEndAbs = fullEndAbs;
 
@@ -900,9 +887,7 @@ public class LiveSubtitleService extends Service {
             return;
         }
 
-        int rel = (int) Math.max(0, Math.min(mWindowStartAbs - mCommittedBase, full.length()));
-
-        while (rel < full.length() && full.charAt(rel) == ' ') rel++;
+        int rel = CaptionWindow.skipSpaces(full, CaptionWindow.clamp(mWindowStartAbs - mCommitted.base(), full.length()));
         String visible = full.substring(rel);
 
         int width = mSubtitleText.getWidth()
@@ -915,7 +900,7 @@ public class LiveSubtitleService extends Service {
             if (lineCount > mMaxLines) {
                 int cut = layout.getLineStart(lineCount - mMaxLines);
                 visible = visible.substring(cut);
-                mWindowStartAbs = mCommittedBase + rel + cut;
+                mWindowStartAbs = mCommitted.base() + rel + cut;
             }
         }
         mSubtitleText.setText(visible);
