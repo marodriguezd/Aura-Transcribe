@@ -373,65 +373,66 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             }
             CharSequence eventPkg = event.getPackageName();
             int eventType = event.getEventType();
-            if (eventPkg != null && getPackageName().contentEquals(eventPkg)) {
-                if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                        && isOwnActivityWindow(event.getClassName())) {
-                    notifyFocusListener(false);
-                }
-                return;
-            }
-
-            if (isInputMethodPackage(eventPkg)) {
-                return;
-            }
+            if (handleOwnPackageEvent(eventPkg, eventType, event.getClassName())) return;
+            if (isInputMethodPackage(eventPkg)) return;
 
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 flushEditObservation();
                 clearLastFocusedNode();
                 return;
             }
-
             if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
                 handleTextChangedEvent(event, eventPkg);
                 return;
             }
-
             if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
                 handleSelectionChangedEvent(event, eventPkg);
                 return;
             }
-
             if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-                AccessibilityNodeInfo source = event.getSource();
-                if (source == null) {
-                    scheduleInputFocusVerification(-1);
-                    return;
-                }
-                CharSequence sourcePkg = source.getPackageName();
-                if (sourcePkg != null && getPackageName().contentEquals(sourcePkg)) {
-                    release(source);
-                    return;
-                }
-                if (source.isEditable() && source.isEnabled() && !source.isPassword()
-                        && !InputFieldHeuristic.isDigitalField(source.getInputType())) {
-                    cancelInputFocusVerification();
-                    setLastFocusedNode(source);
-                } else {
-                    int sourceWindowId = -1;
-                    try {
-                        sourceWindowId = source.getWindowId();
-                        Log.i(TAG, "focus left the field: " + source.getClassName());
-                    } catch (RuntimeException ignored) {
-                    }
-                    release(source);
-                    notifyFocusListener(false);
-
-                    scheduleInputFocusVerification(sourceWindowId);
-                }
+                handleViewFocusedEvent(event);
             }
         } catch (RuntimeException t) {
             Log.w(TAG, "Error handling accessibility event", t);
         }
+    }
+
+    private boolean handleOwnPackageEvent(CharSequence eventPkg, int eventType,
+                                          CharSequence className) {
+        if (eventPkg == null || !getPackageName().contentEquals(eventPkg)) return false;
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && isOwnActivityWindow(className)) {
+            notifyFocusListener(false);
+        }
+        return true;
+    }
+
+    private void handleViewFocusedEvent(AccessibilityEvent event) {
+        AccessibilityNodeInfo source = event.getSource();
+        if (source == null) {
+            scheduleInputFocusVerification(-1);
+            return;
+        }
+        CharSequence sourcePkg = source.getPackageName();
+        if (sourcePkg != null && getPackageName().contentEquals(sourcePkg)) {
+            release(source);
+            return;
+        }
+        if (source.isEditable() && source.isEnabled() && !source.isPassword()
+                && !InputFieldHeuristic.isDigitalField(source.getInputType())) {
+            cancelInputFocusVerification();
+            setLastFocusedNode(source);
+            return;
+        }
+        int sourceWindowId = -1;
+        try {
+            sourceWindowId = source.getWindowId();
+            Log.i(TAG, "focus left the field: " + source.getClassName());
+        } catch (RuntimeException ignored) {
+        }
+        release(source);
+        notifyFocusListener(false);
+        scheduleInputFocusVerification(sourceWindowId);
     }
 
     @Override
