@@ -268,17 +268,8 @@ public final class AudioDeviceManager {
     }
 
     public static AudioRecord createAudioRecord(Context context, String micPreference) {
-        if (context == null
-                || ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-            Log.w(TAG, "RECORD_AUDIO not granted; refusing to create an AudioRecord");
-            return null;
-        }
-        int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
-        if (minBuf <= 0) {
-            minBuf = 4096;
-        }
-        int bufferSize = Math.max(minBuf * 4, 8192);
+        if (!canRecordAudio(context)) return null;
+        int bufferSize = captureBufferSize();
 
         boolean useVoiceComm = !MIC_MODE_BUILTIN_ONLY.equals(micPreference) && isBluetoothConnected(context);
         int primarySource = useVoiceComm ? MediaRecorder.AudioSource.VOICE_COMMUNICATION : MediaRecorder.AudioSource.VOICE_RECOGNITION;
@@ -287,19 +278,12 @@ public final class AudioDeviceManager {
         AudioDeviceInfo target = findTargetDevice(context, micPreference);
         AudioRecord record = null;
         try {
-            AudioRecord.Builder builder = new AudioRecord.Builder()
-                .setAudioSource(primarySource)
-                .setAudioFormat(new AudioFormat.Builder()
-                    .setEncoding(AUDIO_FORMAT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(CHANNEL_CONFIG)
-                    .build())
-                .setBufferSizeInBytes(bufferSize);
-            record = builder.build();
+            record = buildRecord(primarySource, bufferSize);
             if (target != null && record != null) {
                 record.setPreferredDevice(target);
             }
-            Log.i("BluetoothSCO", "AudioRecord initialized with source=" + (primarySource == MediaRecorder.AudioSource.VOICE_COMMUNICATION ? "VOICE_COMMUNICATION" : (primarySource == MediaRecorder.AudioSource.VOICE_RECOGNITION ? "VOICE_RECOGNITION" : "MIC")) + " target=" + (target != null ? target.getId() : "default"));
+            Log.i("BluetoothSCO", "AudioRecord initialized with source=" + sourceName(primarySource)
+                    + " target=" + (target != null ? target.getId() : "default"));
         } catch (Exception t) {
             Log.e(TAG, "Error creating AudioRecord with primary source " + primarySource, t);
         }
@@ -309,25 +293,54 @@ public final class AudioDeviceManager {
                 try { record.release(); } catch (Exception ignored) {}
             }
             try {
-                AudioRecord.Builder builder = new AudioRecord.Builder()
-                    .setAudioSource(fallbackSource)
-                    .setAudioFormat(new AudioFormat.Builder()
-                        .setEncoding(AUDIO_FORMAT)
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(CHANNEL_CONFIG)
-                        .build())
-                    .setBufferSizeInBytes(bufferSize);
-                record = builder.build();
+                record = buildRecord(fallbackSource, bufferSize);
                 if (target != null && record != null) {
                     record.setPreferredDevice(target);
                 }
-                Log.i("BluetoothSCO", "AudioRecord fallback initialized with source=" + (fallbackSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION ? "VOICE_COMMUNICATION" : (fallbackSource == MediaRecorder.AudioSource.VOICE_RECOGNITION ? "VOICE_RECOGNITION" : "MIC")));
+                Log.i("BluetoothSCO", "AudioRecord fallback initialized with source="
+                        + sourceName(fallbackSource));
             } catch (Exception t) {
                 Log.e(TAG, "Error creating AudioRecord fallback with source " + fallbackSource, t);
             }
         }
 
         return record;
+    }
+
+    private static boolean canRecordAudio(Context context) {
+        if (context != null
+                && ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
+                        == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        Log.w(TAG, "RECORD_AUDIO not granted; refusing to create an AudioRecord");
+        return false;
+    }
+
+    private static int captureBufferSize() {
+        int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
+        if (minBuf <= 0) {
+            minBuf = 4096;
+        }
+        return Math.max(minBuf * 4, 8192);
+    }
+
+    private static AudioRecord buildRecord(int source, int bufferSize) {
+        return new AudioRecord.Builder()
+            .setAudioSource(source)
+            .setAudioFormat(new AudioFormat.Builder()
+                .setEncoding(AUDIO_FORMAT)
+                .setSampleRate(SAMPLE_RATE)
+                .setChannelMask(CHANNEL_CONFIG)
+                .build())
+            .setBufferSizeInBytes(bufferSize)
+            .build();
+    }
+
+    private static String sourceName(int source) {
+        if (source == MediaRecorder.AudioSource.VOICE_COMMUNICATION) return "VOICE_COMMUNICATION";
+        if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) return "VOICE_RECOGNITION";
+        return "MIC";
     }
 
     public static boolean isBluetoothCapturing(Context context) {
