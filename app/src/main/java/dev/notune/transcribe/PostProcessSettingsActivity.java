@@ -468,32 +468,39 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private void deleteOrResetSelectedPrompt() {
         final String id = selectedPromptId;
         if (PromptProfiles.isBuiltInId(id)) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.pp_prompt_reset_title)
-                    .setMessage(getString(R.string.pp_prompt_reset_message, promptLabel(id)))
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.pp_prompt_reset, (dialog, which) -> {
-                        if (isFinishing() || isDestroyed()) return;
-
-                        btnPromptDelete.setEnabled(false);
-                        localModelExecutor.execute(() -> {
-                            settings.savePromptBody(id, "");
-                            settings.setActivePromptProfileId(id);
-                            final List<String> refreshedIds = settings.getPromptProfileIds();
-                            final Map<String, String> refreshedBodies = readPromptBodies(refreshedIds);
-                            mainHandler.post(() -> {
-                                if (isFinishing() || isDestroyed()) return;
-                                btnPromptDelete.setEnabled(true);
-                                draftPromptBodies.remove(id);
-                                applyLoadedPrompts(refreshedIds, refreshedBodies, id);
-                                UiNotify.shortToast(this, R.string.pp_prompt_reset_done);
-                            });
-                        });
-                    })
-                    .show();
-            return;
+            resetBuiltInPrompt(id);
+        } else {
+            deletePromptProfile(id);
         }
+    }
 
+    private void resetBuiltInPrompt(final String id) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.pp_prompt_reset_title)
+                .setMessage(getString(R.string.pp_prompt_reset_message, promptLabel(id)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.pp_prompt_reset, (dialog, which) -> {
+                    if (isFinishing() || isDestroyed()) return;
+
+                    btnPromptDelete.setEnabled(false);
+                    localModelExecutor.execute(() -> {
+                        settings.savePromptBody(id, "");
+                        settings.setActivePromptProfileId(id);
+                        final List<String> refreshedIds = settings.getPromptProfileIds();
+                        final Map<String, String> refreshedBodies = readPromptBodies(refreshedIds);
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            btnPromptDelete.setEnabled(true);
+                            draftPromptBodies.remove(id);
+                            applyLoadedPrompts(refreshedIds, refreshedBodies, id);
+                            UiNotify.shortToast(this, R.string.pp_prompt_reset_done);
+                        });
+                    });
+                })
+                .show();
+    }
+
+    private void deletePromptProfile(final String id) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.pp_prompt_delete_title)
                 .setMessage(getString(R.string.pp_prompt_delete_message, id))
@@ -590,10 +597,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         if (availableIds.isEmpty()) {
             availableIds.add(SettingsManager.PROMPT_DEFAULT_ID);
         }
-        String[] profileLabels = new String[availableIds.size()];
-        for (int i = 0; i < availableIds.size(); i++) {
-            profileLabels[i] = promptLabel(availableIds.get(i));
-        }
 
         int padding = (int) (24 * getResources().getDisplayMetrics().density);
         int gap = (int) (12 * getResources().getDisplayMetrics().density);
@@ -602,7 +605,23 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(padding, gap, padding, 0);
+        AutoCompleteTextView pkgInput = newPackageInput(minTarget);
+        container.addView(pkgInput, matchParentWrap());
+        Spinner profileSpinner = newProfileSpinner(availableIds, minTarget);
+        LinearLayout.LayoutParams spinnerLp = matchParentWrap();
+        spinnerLp.topMargin = gap;
+        container.addView(profileSpinner, spinnerLp);
 
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.pp_app_rule_add_title)
+                .setView(container)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.pp_save,
+                        (dialog, which) -> saveAppRule(pkgInput, profileSpinner, availableIds))
+                .show();
+    }
+
+    private AutoCompleteTextView newPackageInput(int minTarget) {
         AutoCompleteTextView pkgInput = new AutoCompleteTextView(this);
         pkgInput.setHint(R.string.pp_app_rule_package_hint);
         pkgInput.setSingleLine(true);
@@ -611,45 +630,48 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         pkgInput.setThreshold(1);
         pkgInput.setAdapter(new ArrayAdapter<>(
                 this, android.R.layout.simple_dropdown_item_1line, COMMON_APP_PACKAGES));
-        container.addView(pkgInput, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return pkgInput;
+    }
 
+    private Spinner newProfileSpinner(List<String> availableIds, int minTarget) {
+        String[] labels = new String[availableIds.size()];
+        for (int i = 0; i < availableIds.size(); i++) {
+            labels[i] = promptLabel(availableIds.get(i));
+        }
         Spinner profileSpinner = new Spinner(this);
         profileSpinner.setMinimumHeight(minTarget);
         ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, profileLabels);
+                this, android.R.layout.simple_spinner_item, labels);
         spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         profileSpinner.setAdapter(spinnerAdapter);
-        LinearLayout.LayoutParams spinnerLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        spinnerLp.topMargin = gap;
-        container.addView(profileSpinner, spinnerLp);
+        return profileSpinner;
+    }
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.pp_app_rule_add_title)
-                .setView(container)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.pp_save, (dialog, which) -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    final String pkg = pkgInput.getText().toString().trim();
-                    if (!AppProfileRules.isValidPackageName(pkg)) {
-                        UiNotify.shortToast(this, R.string.pp_app_rule_invalid_package);
-                        return;
-                    }
-                    int pos = profileSpinner.getSelectedItemPosition();
-                    final String targetId = (pos >= 0 && pos < availableIds.size())
-                            ? availableIds.get(pos)
-                            : SettingsManager.PROMPT_DEFAULT_ID;
-                    localModelExecutor.execute(() -> {
-                        settings.getAppProfileRules().putRule(pkg, targetId);
-                        mainHandler.post(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            UiNotify.shortToast(this, R.string.pp_app_rule_saved);
-                            showAppRulesDialog();
-                        });
-                    });
-                })
-                .show();
+    private LinearLayout.LayoutParams matchParentWrap() {
+        return new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void saveAppRule(AutoCompleteTextView pkgInput, Spinner profileSpinner,
+                             List<String> availableIds) {
+        if (isFinishing() || isDestroyed()) return;
+        final String pkg = pkgInput.getText().toString().trim();
+        if (!AppProfileRules.isValidPackageName(pkg)) {
+            UiNotify.shortToast(this, R.string.pp_app_rule_invalid_package);
+            return;
+        }
+        int pos = profileSpinner.getSelectedItemPosition();
+        final String targetId = (pos >= 0 && pos < availableIds.size())
+                ? availableIds.get(pos)
+                : SettingsManager.PROMPT_DEFAULT_ID;
+        localModelExecutor.execute(() -> {
+            settings.getAppProfileRules().putRule(pkg, targetId);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                UiNotify.shortToast(this, R.string.pp_app_rule_saved);
+                showAppRulesDialog();
+            });
+        });
     }
 
     private void updateProviderUi(SettingsManager.Provider p, boolean userInitiated) {
