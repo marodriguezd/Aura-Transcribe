@@ -69,6 +69,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private volatile int currentOpId = 0;
     private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
     private volatile boolean decodeStarted = false;
+    private File tempAudioFile;
     private final AtomicReference<String> chunkError = new AtomicReference<>(null);
 
     private static final class UserVisibleDecodeException extends IOException {
@@ -310,62 +311,15 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
     private void decodeAndTranscribeStreaming(Uri uri, int opId) throws IOException {
         MediaExtractor extractor = new MediaExtractor();
-        File tempAudioFile = null;
         MediaCodec codec = null;
         try {
-            boolean dataSourceSet = false;
-
-            try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
-                if (afd != null) {
-                    extractor.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                    dataSourceSet = true;
-                }
-            } catch (Throwable ignored) {}
-
-            if (!dataSourceSet) {
-                long declaredSize = queryDeclaredSize(uri);
-                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                    if (in != null) {
-                        tempAudioFile = File.createTempFile("audio_decode_", ".tmp", getCacheDir());
-
-                        BoundedSourceCopy.copyToFile(
-                                in, tempAudioFile,
-                                BoundedSourceCopy.MAX_SOURCE_FILE_BYTES, declaredSize);
-                        extractor.setDataSource(tempAudioFile.getAbsolutePath());
-                        dataSourceSet = true;
-                    }
-                } catch (BoundedSourceCopy.SourceTooLargeException tooLarge) {
-                    throw tooLarge;
-                } catch (Throwable ignored) {}
-            }
-
-            if (!dataSourceSet) {
-                String scheme = uri.getScheme();
-                if (!"content".equalsIgnoreCase(scheme)
-                        && !"android.resource".equalsIgnoreCase(scheme)) {
-                    throw new IOException("Unsupported URI scheme: " + scheme);
-                }
-                extractor.setDataSource(this, uri, null);
-            }
-
-            int audioTrackIndex = -1;
-            MediaFormat inputFormat = null;
-            for (int i = 0; i < extractor.getTrackCount(); i++) {
-                MediaFormat format = extractor.getTrackFormat(i);
-                String trackMime = format.getString(MediaFormat.KEY_MIME);
-                if (trackMime != null && trackMime.startsWith("audio/")) {
-                    audioTrackIndex = i;
-                    inputFormat = format;
-                    break;
-                }
-            }
-            if (audioTrackIndex < 0 || inputFormat == null) {
+            pointExtractorAt(uri, extractor);
+            MediaFormat inputFormat = selectAudioTrack(extractor);
+            if (inputFormat == null) {
                 Log.e(TAG, "No audio track found");
                 showError(getString(R.string.file_error_no_audio));
                 return;
             }
-            extractor.selectTrack(audioTrackIndex);
-
             String mime = inputFormat.getString(MediaFormat.KEY_MIME);
             int sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE);
             int channelCount = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
@@ -379,95 +333,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
             codec.configure(inputFormat, null, null, 0);
             codec.start();
 
-            MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
-            boolean inputDone = false;
-            boolean outputDone = false;
-            long timeoutUs = 10000;
-            float[] chunk = new float[CHUNK_SECONDS * sampleRate];
-            int filled = 0;
-            long totalSourceFrames = 0;
-
-            while (!outputDone) {
-                if (cancelRequested.get()) throw new CancellationException();
-
-                if (!inputDone) {
-                    int inputBufferIndex = codec.dequeueInputBuffer(timeoutUs);
-                    if (inputBufferIndex >= 0) {
-                        ByteBuffer inputBuffer = codec.getInputBuffer(inputBufferIndex);
-                        int bytesRead = extractor.readSampleData(inputBuffer, 0);
-                        if (bytesRead < 0) {
-                            codec.queueInputBuffer(inputBufferIndex, 0, 0, 0,
-                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                            inputDone = true;
-                        } else {
-                            long presentationTimeUs = extractor.getSampleTime();
-                            codec.queueInputBuffer(inputBufferIndex, 0, bytesRead,
-                                    presentationTimeUs, 0);
-                            extractor.advance();
-                        }
-                    }
-                }
-
-                int outputBufferIndex = codec.dequeueOutputBuffer(bufferInfo, timeoutUs);
-
-                if (outputBufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    MediaFormat outFormat = codec.getOutputFormat();
-                    int outRate = intOr(outFormat, MediaFormat.KEY_SAMPLE_RATE, sampleRate);
-                    int outChannels = intOr(outFormat, MediaFormat.KEY_CHANNEL_COUNT, channelCount);
-                    if (outRate > 0 && outRate != sampleRate) {
-                        if (filled > 0) {
-                            transcribeChunk(chunk, filled, sampleRate, opId);
-                            filled = 0;
-                        }
-                        sampleRate = outRate;
-                        chunk = new float[CHUNK_SECONDS * sampleRate];
-                        Log.i(TAG, "Decoder output sample rate changed to " + sampleRate);
-                    }
-                    if (outChannels > 0) channelCount = outChannels;
-                    continue;
-                }
-
-                if (outputBufferIndex < 0) continue;
-
-                if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                    outputDone = true;
-                }
-
-                ByteBuffer outputBuffer = codec.getOutputBuffer(outputBufferIndex);
-                if (outputBuffer != null && bufferInfo.size > 0) {
-                    outputBuffer.position(bufferInfo.offset);
-                    outputBuffer.limit(bufferInfo.offset + bufferInfo.size);
-
-                    ShortBuffer shortBuf = outputBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
-                    int frameCount = shortBuf.remaining() / channelCount;
-                    totalSourceFrames += frameCount;
-                    if (FileAudioChunks.exceedsDurationCap(
-                            totalSourceFrames, sampleRate, MAX_DURATION_SECONDS)) {
-                        throw new UserVisibleDecodeException(getString(R.string.file_error_too_long));
-                    }
-                    for (int i = 0; i < frameCount; i++) {
-                        if (channelCount == 1) {
-                            chunk[filled++] = shortBuf.get() / 32768.0f;
-                        } else {
-                            float sum = 0f;
-                            for (int c = 0; c < channelCount; c++) {
-                                sum += shortBuf.get() / 32768.0f;
-                            }
-                            chunk[filled++] = sum / channelCount;
-                        }
-                        if (filled == chunk.length) {
-                            transcribeChunk(chunk, filled, sampleRate, opId);
-                            filled = 0;
-                        }
-                    }
-                }
-
-                codec.releaseOutputBuffer(outputBufferIndex, false);
-            }
-
-            if (filled > 0) {
-                transcribeChunk(chunk, filled, sampleRate, opId);
-            }
+            pumpDecoder(codec, extractor, sampleRate, channelCount, opId);
         } finally {
             if (codec != null) {
                 try { codec.stop(); } catch (Exception ignored) { }
@@ -476,10 +342,148 @@ public class TranscribeFileActivity extends AppCompatActivity {
             extractor.release();
             if (tempAudioFile != null) {
                 tempAudioFile.delete();
+                tempAudioFile = null;
             }
         }
-
         deliverAccumulated(opId);
+    }
+
+    private void pointExtractorAt(Uri uri, MediaExtractor extractor) throws IOException {
+        boolean dataSourceSet = false;
+        try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            if (afd != null) {
+                extractor.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                dataSourceSet = true;
+            }
+        } catch (Throwable ignored) {}
+        if (!dataSourceSet) {
+            long declaredSize = queryDeclaredSize(uri);
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in != null) {
+                    tempAudioFile = File.createTempFile("audio_decode_", ".tmp", getCacheDir());
+                    BoundedSourceCopy.copyToFile(in, tempAudioFile,
+                            BoundedSourceCopy.MAX_SOURCE_FILE_BYTES, declaredSize);
+                    extractor.setDataSource(tempAudioFile.getAbsolutePath());
+                    dataSourceSet = true;
+                }
+            } catch (BoundedSourceCopy.SourceTooLargeException tooLarge) {
+                throw tooLarge;
+            } catch (Throwable ignored) {}
+        }
+        if (dataSourceSet) return;
+        String scheme = uri.getScheme();
+        if (!"content".equalsIgnoreCase(scheme)
+                && !"android.resource".equalsIgnoreCase(scheme)) {
+            throw new IOException("Unsupported URI scheme: " + scheme);
+        }
+        extractor.setDataSource(this, uri, null);
+    }
+
+    private MediaFormat selectAudioTrack(MediaExtractor extractor) {
+        for (int i = 0; i < extractor.getTrackCount(); i++) {
+            MediaFormat format = extractor.getTrackFormat(i);
+            String mime = format.getString(MediaFormat.KEY_MIME);
+            if (mime != null && mime.startsWith("audio/")) {
+                extractor.selectTrack(i);
+                return format;
+            }
+        }
+        return null;
+    }
+
+    private void pumpDecoder(MediaCodec codec, MediaExtractor extractor, int initialRate,
+                             int initialChannels, int opId) throws IOException {
+        MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+        boolean inputDone = false;
+        boolean outputDone = false;
+        long timeoutUs = 10000;
+        int sampleRate = initialRate;
+        int channelCount = initialChannels;
+        float[] chunk = new float[CHUNK_SECONDS * sampleRate];
+        int filled = 0;
+        long totalSourceFrames = 0;
+
+        while (!outputDone) {
+            if (cancelRequested.get()) throw new CancellationException();
+
+            if (!inputDone && feedInput(codec, extractor, timeoutUs)) {
+                inputDone = true;
+            }
+
+            int outputBufferIndex = codec.dequeueOutputBuffer(bufferInfo, timeoutUs);
+
+            if (outputBufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                MediaFormat outFormat = codec.getOutputFormat();
+                int outRate = intOr(outFormat, MediaFormat.KEY_SAMPLE_RATE, sampleRate);
+                int outChannels = intOr(outFormat, MediaFormat.KEY_CHANNEL_COUNT, channelCount);
+                if (outRate > 0 && outRate != sampleRate) {
+                    if (filled > 0) {
+                        transcribeChunk(chunk, filled, sampleRate, opId);
+                        filled = 0;
+                    }
+                    sampleRate = outRate;
+                    chunk = new float[CHUNK_SECONDS * sampleRate];
+                    Log.i(TAG, "Decoder output sample rate changed to " + sampleRate);
+                }
+                if (outChannels > 0) channelCount = outChannels;
+                continue;
+            }
+
+            if (outputBufferIndex < 0) continue;
+
+            if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                outputDone = true;
+            }
+
+            ByteBuffer outputBuffer = codec.getOutputBuffer(outputBufferIndex);
+            if (outputBuffer != null && bufferInfo.size > 0) {
+                outputBuffer.position(bufferInfo.offset);
+                outputBuffer.limit(bufferInfo.offset + bufferInfo.size);
+
+                ShortBuffer shortBuf = outputBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+                int frameCount = shortBuf.remaining() / channelCount;
+                totalSourceFrames += frameCount;
+                if (FileAudioChunks.exceedsDurationCap(
+                        totalSourceFrames, sampleRate, MAX_DURATION_SECONDS)) {
+                    throw new UserVisibleDecodeException(getString(R.string.file_error_too_long));
+                }
+                for (int i = 0; i < frameCount; i++) {
+                    if (channelCount == 1) {
+                        chunk[filled++] = shortBuf.get() / 32768.0f;
+                    } else {
+                        float sum = 0f;
+                        for (int c = 0; c < channelCount; c++) {
+                            sum += shortBuf.get() / 32768.0f;
+                        }
+                        chunk[filled++] = sum / channelCount;
+                    }
+                    if (filled == chunk.length) {
+                        transcribeChunk(chunk, filled, sampleRate, opId);
+                        filled = 0;
+                    }
+                }
+            }
+
+            codec.releaseOutputBuffer(outputBufferIndex, false);
+        }
+
+        if (filled > 0) {
+            transcribeChunk(chunk, filled, sampleRate, opId);
+        }
+    }
+
+    private static boolean feedInput(MediaCodec codec, MediaExtractor extractor, long timeoutUs) {
+        int inputBufferIndex = codec.dequeueInputBuffer(timeoutUs);
+        if (inputBufferIndex < 0) return false;
+        ByteBuffer inputBuffer = codec.getInputBuffer(inputBufferIndex);
+        int bytesRead = extractor.readSampleData(inputBuffer, 0);
+        if (bytesRead < 0) {
+            codec.queueInputBuffer(inputBufferIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            return true;
+        }
+        codec.queueInputBuffer(inputBufferIndex, 0, bytesRead, extractor.getSampleTime(), 0);
+        extractor.advance();
+        return false;
     }
 
     private static int intOr(MediaFormat format, String key, int fallback) {

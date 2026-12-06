@@ -150,7 +150,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
 | C6 | `MainActivity.java` | 1187 | 550 | −637 | 1004 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 616 | R |
-| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
+| C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 603 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 937 | R |
