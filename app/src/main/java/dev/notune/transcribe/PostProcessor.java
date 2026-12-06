@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -31,27 +32,20 @@ import okhttp3.Response;
 
 public class PostProcessor {
     private static final String TAG = "PostProcessor";
-    private static final String DIAGNOSTIC_INPUT =
-            "This is a diagnostic post-processing test.";
+    private static final String DIAGNOSTIC_INPUT = "This is a diagnostic post-processing test.";
     private static final String DIAGNOSTIC_MARKER = "POSTPROCESS_DIAGNOSTIC_OK";
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
     public static final String CANCEL_ACTION = "dev.notune.transcribe.CANCEL_PP";
-
     public static final String MISSING_API_KEY_ERROR =
             "API key required; open post-processing settings";
-
     public static final String UNREADABLE_API_KEY_ERROR =
             "Stored API key could not be read; re-enter it in post-processing settings";
-
     public static final String UNAVAILABLE_PROVIDER_ERROR =
             "Selected post-processing provider is unavailable";
-
     public static final String MISSING_LOCAL_MODEL_ERROR =
             "On-device GGUF model required; open post-processing settings";
-
     public static final String LOCAL_ENGINE_UNAVAILABLE_ERROR =
             "On-device LLM engine is unavailable on this device";
-
     public static final String LOCAL_MODEL_TOO_LARGE_ERROR =
             "Selected GGUF model is too large for this device's RAM";
     static final long LOCAL_INFERENCE_TIMEOUT_MS = 30_000L;
@@ -62,33 +56,22 @@ public class PostProcessor {
     private static volatile OkHttpClient sharedClient;
     private static final Object CLIENT_LOCK = new Object();
 
+    private static ThreadFactory daemonThreads(String name) {
+        return runnable -> {
+            Thread thread = new Thread(runnable, name);
+            thread.setDaemon(true);
+            return thread;
+        };
+    }
+
     private static final ExecutorService LOCAL_LLM_EXECUTOR =
-            Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "local-llm-exec");
-                t.setDaemon(true);
-                return t;
-            });
-
+            Executors.newSingleThreadExecutor(daemonThreads("local-llm-exec"));
     private static final ScheduledExecutorService LOCAL_LLM_TIMEOUT_SCHEDULER =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "local-llm-timeout");
-                t.setDaemon(true);
-                return t;
-            });
-
+            Executors.newSingleThreadScheduledExecutor(daemonThreads("local-llm-timeout"));
     private static final ScheduledExecutorService LOCAL_LLM_IDLE_UNLOAD_SCHEDULER =
-            Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "local-llm-idle-unload");
-                t.setDaemon(true);
-                return t;
-            });
-
+            Executors.newSingleThreadScheduledExecutor(daemonThreads("local-llm-idle-unload"));
     private static final ExecutorService PP_PREP_EXECUTOR =
-            Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "pp-prep");
-                t.setDaemon(true);
-                return t;
-            });
+            Executors.newSingleThreadExecutor(daemonThreads("pp-prep"));
 
     static final class IdleUnloadCoordinator {
         private final ScheduledExecutorService scheduler;
@@ -111,34 +94,29 @@ public class PostProcessor {
         }
 
         void scheduleUnload(LocalLlmRunner runner, long delayMs) {
-            if (runner == null) {
-                return;
-            }
+            if (runner == null) return;
             if (delayMs <= 0L) {
                 cancelPending();
-                try {
-                    runner.unloadIfLoaded();
-                } catch (Exception ignored) {
-                }
+                unloadQuietly(runner);
                 return;
             }
             synchronized (lock) {
                 final long expectedGen = ++generation;
-                if (pending != null) {
-                    pending.cancel(false);
-                }
+                if (pending != null) pending.cancel(false);
                 pending = scheduler.schedule(() -> {
                     synchronized (lock) {
-                        if (generation != expectedGen) {
-                            return;
-                        }
+                        if (generation != expectedGen) return;
                         pending = null;
                     }
-                    try {
-                        runner.unloadIfLoaded();
-                    } catch (Exception ignored) {
-                    }
+                    unloadQuietly(runner);
                 }, delayMs, TimeUnit.MILLISECONDS);
+            }
+        }
+
+        private static void unloadQuietly(LocalLlmRunner runner) {
+            try {
+                runner.unloadIfLoaded();
+            } catch (Exception ignored) {
             }
         }
     }
@@ -159,30 +137,15 @@ public class PostProcessor {
     }
 
     private static final LocalLlmRunner PRODUCTION_LOCAL_RUNNER = new LocalLlmRunner() {
-        @Override
-        public boolean isAvailable() {
-            return LocalLlmBridge.isNativeAvailable();
+        @Override public boolean isAvailable() { return LocalLlmBridge.isNativeAvailable(); }
+        @Override public boolean loadModel(String path, int threads, int context) {
+            return LocalLlmBridge.loadModel(path, threads, context);
         }
-
-        @Override
-        public boolean loadModel(String modelPath, int threads, int contextSize) {
-            return LocalLlmBridge.loadModel(modelPath, threads, contextSize);
+        @Override public String generate(String system, String user, int maxTokens) {
+            return LocalLlmBridge.generate(system, user, maxTokens);
         }
-
-        @Override
-        public String generate(String systemPrompt, String userPrompt, int maxTokens) {
-            return LocalLlmBridge.generate(systemPrompt, userPrompt, maxTokens);
-        }
-
-        @Override
-        public void cancel() {
-            LocalLlmBridge.cancel();
-        }
-
-        @Override
-        public void unloadIfLoaded() {
-            LocalLlmBridge.unloadIfLoaded();
-        }
+        @Override public void cancel() { LocalLlmBridge.cancel(); }
+        @Override public void unloadIfLoaded() { LocalLlmBridge.unloadIfLoaded(); }
     };
 
     private static final class LocalRequestHandle {
@@ -194,9 +157,7 @@ public class PostProcessor {
         }
 
         void cancel() {
-            if (cancelled.compareAndSet(false, true)) {
-                runner.cancel();
-            }
+            if (cancelled.compareAndSet(false, true)) runner.cancel();
         }
     }
 
@@ -265,48 +226,22 @@ public class PostProcessor {
 
     interface PostProcessorSettings {
         boolean isPostProcessSwitchedOn();
-
         String getEffectiveApiUrl();
-
         void readApiKey(java.util.concurrent.Executor callbackExecutor,
                         java.util.function.Consumer<ApiKeyRead> callback);
-
         String getModelName();
-
         String getActivePromptBody();
 
-        default String getPromptBodyForApp(String appPackage) {
-            return getActivePromptBody();
-        }
-
-        default boolean isVoiceEditEnabled() {
-            return true;
-        }
-
-        default String getVoiceEditPrompt() {
-            return "";
-        }
-
-        default String getProviderId() {
-            return "custom";
-        }
-
-        default String getLocalModelPath() {
-            return "";
-        }
-
-        default int getLocalThreads() {
-            return DeviceMemoryPolicy.BASELINE_THREADS;
-        }
-
-        default int getLocalContextSize() {
-            return DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
-        }
-
+        default String getPromptBodyForApp(String appPackage) { return getActivePromptBody(); }
+        default boolean isVoiceEditEnabled() { return true; }
+        default String getVoiceEditPrompt() { return ""; }
+        default String getProviderId() { return "custom"; }
+        default String getLocalModelPath() { return ""; }
+        default int getLocalThreads() { return DeviceMemoryPolicy.BASELINE_THREADS; }
+        default int getLocalContextSize() { return DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE; }
         default DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
-
         default boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
             String body = getPromptBodyForApp(appPackage);
             return body == null || body.trim().isEmpty();
@@ -377,20 +312,14 @@ public class PostProcessor {
 
     public void testConnection(final PostProcessCallback callback) {
         processInternal(DIAGNOSTIC_INPUT, DictationContext.EMPTY, new PostProcessCallback() {
-            @Override
-            public void onSuccess(String refinedText) {
-                if (DIAGNOSTIC_MARKER.equals(refinedText != null
-                        ? refinedText.trim() : "")) {
+            @Override public void onSuccess(String refinedText) {
+                if (DIAGNOSTIC_MARKER.equals(refinedText != null ? refinedText.trim() : "")) {
                     callback.onSuccess(refinedText);
                 } else {
                     callback.onError("Provider responded, but the diagnostic marker was not returned");
                 }
             }
-
-            @Override
-            public void onError(String error) {
-                callback.onError(error);
-            }
+            @Override public void onError(String error) { callback.onError(error); }
         }, true);
     }
 
@@ -402,7 +331,10 @@ public class PostProcessor {
         }
 
         final DictationContext safeContext = context != null ? context : DictationContext.EMPTY;
-        Runnable prepTask = () -> startProcessInternal(rawText, safeContext, callback, forceRequest);
+        runPrep(() -> startProcessInternal(rawText, safeContext, callback, forceRequest));
+    }
+
+    private void runPrep(Runnable prepTask) {
         if (uiHandler != null) {
             PP_PREP_EXECUTOR.execute(prepTask);
         } else {
@@ -454,26 +386,16 @@ public class PostProcessor {
         final RenderedMessages rendered = buildRenderedMessages(rawText, context, forceRequest);
 
         try {
-            JSONObject json = new JSONObject();
-            json.put("model", model);
-
-            json.put("stream", false);
-
             JSONArray messages = new JSONArray();
             if (!rendered.systemPrompt.isEmpty()) {
-                JSONObject systemMessage = new JSONObject();
-                systemMessage.put("role", "system");
-                systemMessage.put("content", rendered.systemPrompt);
-                messages.put(systemMessage);
+                messages.put(new JSONObject().put("role", "system")
+                        .put("content", rendered.systemPrompt));
             }
-
-            JSONObject userMessage = new JSONObject();
-            userMessage.put("role", "user");
-
-            userMessage.put("content", rendered.userPrompt);
-            messages.put(userMessage);
-            json.put("messages", messages);
-
+            messages.put(new JSONObject().put("role", "user").put("content", rendered.userPrompt));
+            JSONObject json = new JSONObject()
+                    .put("model", model)
+                    .put("stream", false)
+                    .put("messages", messages);
             RequestBody body = RequestBody.create(json.toString(), JSON);
             Request.Builder requestBuilder = new Request.Builder()
                     .url(completionUrl)
@@ -482,7 +404,6 @@ public class PostProcessor {
             if (apiKey != null && !apiKey.isEmpty()) {
                 requestBuilder.addHeader("Authorization", "Bearer " + apiKey);
             }
-
             Call call = getSharedClient().newCall(requestBuilder.build());
             CallRegistry.register(call, owner);
             call.enqueue(new Callback() {
@@ -517,19 +438,13 @@ public class PostProcessor {
                                 dispatchToUi(() -> callback.onError("Empty response body"));
                                 return;
                             }
-                            String responseData = readBoundedResponseBody(responseResource.body());
-                            JSONObject responseJson = new JSONObject(responseData);
-                            JSONArray choices = responseJson.getJSONArray("choices");
-                            if (choices.length() == 0) {
-                                dispatchToUi(() -> callback.onError("Empty response from AI"));
-                                return;
-                            }
-
-                            JSONObject message = choices.getJSONObject(0)
-                                    .optJSONObject("message");
+                            JSONArray choices = new JSONObject(
+                                    readBoundedResponseBody(responseResource.body()))
+                                    .getJSONArray("choices");
+                            JSONObject message = choices.length() == 0
+                                    ? null : choices.getJSONObject(0).optJSONObject("message");
                             String resultText = message != null
-                                    ? message.optString("content", "").trim()
-                                    : "";
+                                    ? message.optString("content", "").trim() : "";
                             if (resultText.isEmpty()) {
                                 dispatchToUi(() -> callback.onError("Empty response from AI"));
                             } else {
@@ -831,11 +746,10 @@ public class PostProcessor {
     }
 
     private static void debugLog(String message) {
-        if (BuildConfig.DEBUG) {
-            try {
-                Log.d(TAG, message);
-            } catch (Throwable ignored) {
-            }
+        if (!BuildConfig.DEBUG) return;
+        try {
+            Log.d(TAG, message);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -844,24 +758,19 @@ public class PostProcessor {
     }
 
     private void dispatchToUi(Runnable action) {
-        if (uiHandler != null) {
-            uiHandler.post(() -> {
-                if (validator != null && !validator.getAsBoolean()) return;
-                action.run();
-            });
-        } else {
+        Runnable guarded = () -> {
             if (validator != null && !validator.getAsBoolean()) return;
             action.run();
+        };
+        if (uiHandler != null) {
+            uiHandler.post(guarded);
+        } else {
+            guarded.run();
         }
     }
 
     public void fetchModels(final ModelsCallback callback) {
-        Runnable prepTask = () -> startFetchModels(callback);
-        if (uiHandler != null) {
-            PP_PREP_EXECUTOR.execute(prepTask);
-        } else {
-            prepTask.run();
-        }
+        runPrep(() -> startFetchModels(callback));
     }
 
     private void startFetchModels(final ModelsCallback callback) {
@@ -957,11 +866,10 @@ public class PostProcessor {
 
     static final class CallRegistry {
         private static final Map<Call, Object> OWNERS = new ConcurrentHashMap<>();
+        private static final Object NO_OWNER = new Object();
 
         private CallRegistry() {
         }
-
-        private static final Object NO_OWNER = new Object();
 
         static void register(Call call, Object owner) {
             if (call != null) OWNERS.put(call, owner != null ? owner : NO_OWNER);
@@ -980,11 +888,12 @@ public class PostProcessor {
         static void cancelAllForOwner(Object owner) {
             if (owner == null) return;
             for (Map.Entry<Call, Object> entry : OWNERS.entrySet()) {
-                if (entry.getValue() == owner) {
-                    Call call = entry.getKey();
-                    if (!call.isCanceled()) call.cancel();
-                }
+                if (entry.getValue() == owner) cancelQuietly(entry.getKey());
             }
+        }
+
+        private static void cancelQuietly(Call call) {
+            if (!call.isCanceled()) call.cancel();
         }
     }
 }

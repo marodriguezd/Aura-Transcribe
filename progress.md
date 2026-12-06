@@ -142,7 +142,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
-| C5 | `PostProcessor.java` | 1382 | 654 | −728 | 990 | R |
+| C5 | `PostProcessor.java` | 1382 | 654 | −728 | 899 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 1113 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
