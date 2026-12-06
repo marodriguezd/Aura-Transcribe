@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 736 líneas (−23,4 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 781 líneas (−23,3 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 736** líneas (Java 17 236 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 781** líneas (Java 17 281 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,4 %** (−7 572 líneas; Java −6 546, Rust −1 026) |
+| Avance de reducción | **23,3 %** (−7 527 líneas; Java −6 501, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **268 casos verdes** en 37 archivos |
+| Bucket K (verde obligatorio) | **276 casos verdes** en 38 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit 4.13.2: **7/7** `CaptionSegmentBufferTest` en su ubicación final; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S28 (2026-12-06). Último CI verde: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | `javac` + JUnit 4.13.2: **8/8** `OverlaySnoozeControllerTest` en su ubicación final; 16 gates Python PASS; JNI 37; CI pendiente sobre S29 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -134,7 +134,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2739 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2733 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 815 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1019 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48) y `CaptionSegmentBuffer` (42) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42) y `OverlaySnoozeController` (51) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -344,6 +344,7 @@ Viejos restantes:__/47
 | D24 | Se amplía la flota con tests nuevos en `tests/pending/` y promoción por `git mv` (directriz del usuario); primer caso: `RecognitionSessionPolicy`, extraída de `VoiceRecognitionService` | La flota heredada sigue congelada: no se edita ningún test existente. `VoiceRecognitionService` es Android + JNI y no se puede instanciar en JVM, así que se extrae su política pura (sesión, partials, texto preferido) y se prueba (`RecognitionSessionPolicyTest`, 5 casos) antes de promoverla. Cuesta +13 líneas de producción netas (política 15, servicio −2), asumido a cambio de cobertura |
 | D25 | `SubtitleTranslationQueue` se extrae de `LiveSubtitleService`, aunque cuesta **+30 líneas netas** (seam 48, servicio 1025 → 1007) | Es lógica central no cubierta (cap 8, single-flight, generación de invalidación, FIFO) y el usuario pidió aumentar la cobertura de lo que se debe tocar. Se escribió el test primero (`SubtitleTranslationQueueTest`, 5 casos, rojo por `cannot find symbol`) y se conserva la equivalencia exacta: `reset` = generación++, vaciar, `busy=false`; `finish` = `busy=false`, eliminar, devolver `isCurrent`. El coste se asume y se resta del avance |
 | D26 | `CaptionSegmentBuffer` se extrae de `LiveSubtitleService` y el coste es **+4 líneas netas** (seam 42, servicio 1007 → 969) | Es el buffer acotado de segmentos con la ventana de visualización: cap 24, recorte que desplaza `windowStart` y `clear`. Vivía mezclado con el render (un `ArrayDeque` + `mTranslatedWindowStart` + un `trim` privado) sin cobertura JVM. Se escribió el test primero (**7/7**, rojo por `cannot find symbol`) y el servicio delega sin cambiar la composición exacta del texto (cada segmento seguido de un espacio) ni el orden de limpieza |
+| D27 | `OverlaySnoozeController` se extrae de `FloatingOverlayService` con coste **+45 líneas netas** (controlador 51, servicio 2739 → 2733) | `plan.md` §13 lo nombra como colaborador del overlay y el snooze no tenía cobertura JVM. El controlador posee el estado, el marker `floating_snoozed` y la programación de la vuelta (storage y scheduler inyectados); el servicio conserva los efectos de UI (cancelar sesión, colapsar, notificar). Se escribió el test primero (**8/8**, rojo por tipo inexistente) y el orden se mantiene idéntico: marcar → escribir → programar; al salir, desmarcar → cancelar → borrar |
 
 ---
 
@@ -416,11 +417,12 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    congelado en `tests/pending/` antes de tocar producción. Ya existen
    `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
    `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI),
-   `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`
-   y `CaptionSegmentBuffer`. Los que `plan.md` §13 aún nombra son
-   `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`
-   y `OverlayNotifications`. Siguiente candidato recomendado:
-   `OverlaySnoozeController` (ventana de 10 min sobre el marker `floating_snoozed`).
+   `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`,
+   `CaptionSegmentBuffer` y `OverlaySnoozeController`. Los que `plan.md` §13 aún nombra son
+   `OverlayDelivery`, `OverlayTheming`, `OverlayGestures` y `OverlayNotifications`.
+   Siguiente candidato recomendado: `OverlayDelivery` (resultado de
+   `deliverText`: INSERTED/COPIED/FAILED y su confirmación), o `OverlayTheming`
+   (tintes por tema) si se prefiere algo puramente visual.
 3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
@@ -447,3 +449,5 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-05 | en curso | Promoción S27: `SubtitleTranslationQueueTest` | `git mv` a `app/src/test/`; **5/5** verde en su ubicación final; bucket K 256 → 261 casos (36 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S28: `CaptionSegmentBuffer` + `LiveSubtitleService` | test primero (`CaptionSegmentBufferTest`, 7 casos) en rojo (`cannot find symbol`); seam puro de 42 líneas (cap 24, desplazamiento de `windowStart` al recortar, `clear`) y servicio 1007 → 969 (−38) que delega en él, eliminando `CaptionSegment`, `mCaptionSegments`, `mTranslatedWindowStart`, `MAX_CAPTION_SEGMENTS` y `trimCaptionSegments`; **7/7** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-06 | en curso | Promoción S28: `CaptionSegmentBufferTest` | `git mv` a `app/src/test/` en el mismo commit (una sola intervención sobre el archivo); **7/7** verde en su ubicación final; bucket K 261 → 268 casos (37 archivos), bucket T 0 |
+| 2026-12-06 | en curso | Cobertura S29: `OverlaySnoozeController` + `FloatingOverlayService` | test primero (8 casos) en rojo (`package OverlaySnoozeController does not exist`); controlador puro de 51 líneas con `Storage` + `LongConsumer`/`Runnable` inyectados (estado, marker, vuelta) y servicio 2739 → 2733 que delega en él, eliminando `mSnoozed` y `restoreSnooze()`; **8/8** verde con `javac` + JUnit 4.13.2 (con `OverlayPillPolicy`); 16 gates Python PASS; JNI 37; pendiente CI |
+| 2026-12-06 | en curso | Promoción S29: `OverlaySnoozeControllerTest` | `git mv` a `app/src/test/` en el mismo commit; **8/8** verde en su ubicación final; bucket K 268 → 276 casos (38 archivos), bucket T 0 |
