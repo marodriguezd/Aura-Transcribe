@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: fase 1 cerrada, fase T en curso, producción 24 845 líneas (−23,1 %).**
+> **Estado: fase 1 cerrada, fase T en curso, producción 24 868 líneas (−23,0 %).**
 > Plan: `plan.md` (leer §0, §2, §6 y §12 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -27,17 +27,17 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`) |
+| Fase actual | **T + fase 2** (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`, `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`, `SubtitlePartialPolicy`, `HttpErrorText`, `CredentialRedaction`) |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 845** líneas (Java 17 345 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 868** líneas (Java 17 368 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **23,1 %** (−7 463 líneas; Java −6 437, Rust −1 026) |
+| Avance de reducción | **23,0 %** (−7 440 líneas; Java −6 414, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **288 casos verdes** en 40 archivos |
+| Bucket K (verde obligatorio) | **303 casos verdes** en 42 archivos |
 | Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
-| Última verificación | `javac` + JUnit 4.13.2: **4/4** `SubtitlePartialPolicyTest` en su ubicación final; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S31 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
+| Última verificación | `javac` + JUnit 4.13.2: **9/9** `HttpErrorTextTest` y **6/6** `CredentialRedactionTest` en su ubicación final; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; CI pendiente sobre S32/S33 (2026-12-06). Último CI verde conocido: `debug_telegram` run `4758884802` sobre `5dbb055` |
 | Device smoke | no hecho |
 
 ---
@@ -141,7 +141,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 174 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 195 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | | — |
-| C5 | `PostProcessor.java` | 1382 | 654 | −728 | | — |
+| C5 | `PostProcessor.java` | 1382 | 654 | −728 | 1057 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 1101 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 188 | OK |
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
@@ -225,7 +225,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 **Suma de objetivos:** 16 150 líneas (umbral 16 154).
 
-**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46) y `SubtitlePartialPolicy` (24) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
+**Costuras nuevas (fuera del baseline de 86 filas):** `TextFieldSelection` (45 líneas), `OverlayWindowGeometry` (36), `NativeLibraries` (24), `MarkerStore` (44), `UiNotify` (25), `SubtitleTextMetrics` (34), `SubtitleTranslationQueue` (48), `CaptionSegmentBuffer` (42), `OverlaySnoozeController` (51), `OverlayDelivery` (46), `SubtitlePartialPolicy` (24), `HttpErrorText` (35) y `CredentialRedaction` (18) nacen en la fase T/2 como seams exigidos por `plan.md` §13. Los cuerpos antiguos ya desaparecieron de los servicios (los dos primeros), de las 8 superficies ASR (el tercero), de la tabla de constantes de `SettingsManager` (el cuarto) y de los 42 `Toast.makeText` (el quinto), que ahora delegan en ellos; la fase 5 los reutiliza en lugar de duplicar la lógica.
 
 ---
 
@@ -344,6 +344,8 @@ Viejos restantes:__/47
 | D24 | Se amplía la flota con tests nuevos en `tests/pending/` y promoción por `git mv` (directriz del usuario); primer caso: `RecognitionSessionPolicy`, extraída de `VoiceRecognitionService` | La flota heredada sigue congelada: no se edita ningún test existente. `VoiceRecognitionService` es Android + JNI y no se puede instanciar en JVM, así que se extrae su política pura (sesión, partials, texto preferido) y se prueba (`RecognitionSessionPolicyTest`, 5 casos) antes de promoverla. Cuesta +13 líneas de producción netas (política 15, servicio −2), asumido a cambio de cobertura |
 | D25 | `SubtitleTranslationQueue` se extrae de `LiveSubtitleService`, aunque cuesta **+30 líneas netas** (seam 48, servicio 1025 → 1007) | Es lógica central no cubierta (cap 8, single-flight, generación de invalidación, FIFO) y el usuario pidió aumentar la cobertura de lo que se debe tocar. Se escribió el test primero (`SubtitleTranslationQueueTest`, 5 casos, rojo por `cannot find symbol`) y se conserva la equivalencia exacta: `reset` = generación++, vaciar, `busy=false`; `finish` = `busy=false`, eliminar, devolver `isCurrent`. El coste se asume y se resta del avance |
 | D26 | `CaptionSegmentBuffer` se extrae de `LiveSubtitleService` y el coste es **+4 líneas netas** (seam 42, servicio 1007 → 969) | Es el buffer acotado de segmentos con la ventana de visualización: cap 24, recorte que desplaza `windowStart` y `clear`. Vivía mezclado con el render (un `ArrayDeque` + `mTranslatedWindowStart` + un `trim` privado) sin cobertura JVM. Se escribió el test primero (**7/7**, rojo por `cannot find symbol`) y el servicio delega sin cambiar la composición exacta del texto (cada segmento seguido de un espacio) ni el orden de limpieza |
+| D31 | `CredentialRedaction` sale de `PostProcessor.extractProviderErrorMessage` con coste **+2 líneas netas** (clase 18) | Mantiene literal el orden de la cadena: colapsar espacios + `trim`, `bearer <token>` → `Bearer [redacted]`, `sk-…` → `[redacted]`, y truncado a 180 con `…`. La normalización vivía tras el parseo JSON (`org.json`, no disponible en JVM puro), así que el parseo se queda en `PostProcessor` y solo el texto viaja a la clase pura. Test primero (**6/6**, rojo por símbolo inexistente); el caso `providerErrorMessageRedactsCredentialLikeValues` de `PostProcessorTest` sigue en verde sin editarse |
+| D30 | `HttpErrorText` sale de `PostProcessor.describeHttpError` con coste **+21 líneas netas** (clase 35, `PostProcessor` 1087 → 1057) | El `switch` de códigos (400/401/403/404/408/429/resto), el prefijo `API Error <code>: ` y el `": " + detail` condicional eran texto puro sin cobertura directa. Se escribió el test primero (**9/9**, rojo por símbolo inexistente) y el resultado es idéntico byte a byte, incluido que un `detail` vacío no añade separador |
 | D29 | `SubtitlePartialPolicy` sustituye el ternario de debounce de `LiveSubtitleService` con coste **+25 líneas netas** (política 24, servicio 969 → 970) | El servicio tenía tres ramas encadenadas (ocupado, dentro del debounce, traducir) y el cálculo `380 - (now - last)` inline. La política expone `decide(busy, sinceLast)` y `deferDelayMs` con `DEBOUNCE_MS = 380`; se escribió el test primero (**4/4**, rojo por tipo inexistente) y el orden de las ramas y el delay se conservan exactos (sin recortar a 0 cuando el reloj retrocede) |
 | D28 | `OverlayDelivery` centraliza la semántica INSERTED/COPIED/FAILED con coste **+39 líneas netas** (seam 46, overlay 2733 → 2734, accesibilidad 815 → 807) | El enum `Delivery` vivía en `FloatingDictationAccessibilityService` y el overlay repetía ternarios `COPIED ? copied : ready` y comprobaciones `== INSERTED`. Ahora `OverlayDelivery` posee `Kind`/`Status`/`Action`, `statusFor`, `landed`, `offersInsert` y `afterAttempt` (confirmar, quedarse en la tarjeta o caer a la pill), y el overlay traduce a recursos en un solo helper. Test primero (**8/8**, rojo por tipo inexistente); comportamiento idéntico, incluido que un texto entregado ya no ofrece Insert |
 | D27 | `OverlaySnoozeController` se extrae de `FloatingOverlayService` con coste **+45 líneas netas** (controlador 51, servicio 2739 → 2733) | `plan.md` §13 lo nombra como colaborador del overlay y el snooze no tenía cobertura JVM. El controlador posee el estado, el marker `floating_snoozed` y la programación de la vuelta (storage y scheduler inyectados); el servicio conserva los efectos de UI (cancelar sesión, colapsar, notificar). Se escribió el test primero (**8/8**, rojo por tipo inexistente) y el orden se mantiene idéntico: marcar → escribir → programar; al salir, desmarcar → cancelar → borrar |
@@ -420,12 +422,15 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
    `TextFieldSelection` (extract/insert/caret), `OverlayWindowGeometry`,
    `NativeLibraries` (sin test JVM por D19; lo cubre el build nativo de CI),
    `MarkerStore` (tabla + test), `SubtitleTextMetrics`, `SubtitleTranslationQueue`,
-   `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery` y
-   `SubtitlePartialPolicy`. Los que `plan.md` §13 aún nombra son `OverlayTheming`,
-   `OverlayGestures` y `OverlayNotifications`. Siguiente candidato recomendado:
-   otro seam puro de `LiveSubtitleService` (970 líneas, objetivo 604) o de
-   `FloatingOverlayService` (2734, objetivo 1750) que no dependa de vistas; los
-   tres `Overlay*` restantes son mayormente Android y se abordan en fase 5 con CI.
+   `CaptionSegmentBuffer`, `OverlaySnoozeController`, `OverlayDelivery`,
+   `SubtitlePartialPolicy`, `HttpErrorText` y `CredentialRedaction`. Los que
+   `plan.md` §13 aún nombra son `OverlayTheming`, `OverlayGestures` y
+   `OverlayNotifications`. Siguiente candidato recomendado: otro seam puro de
+   `PostProcessor` (1057 líneas, objetivo 654: quedan `resolveEffectivePrompt`,
+   `renderPromptTemplate` y `buildCompletionUrl`, ya estáticas y probablemente
+   cubiertas por `PostProcessorTest`), de `LiveSubtitleService` (970, objetivo
+   604) o de `FloatingOverlayService` (2734, objetivo 1750); los tres `Overlay*`
+   restantes son mayormente Android y se abordan en fase 5 con CI.
 3. Los helpers de fase 2 ya rentables están hechos (`NativeLibraries`, `MarkerStore`, `UiNotify`, `postToUi`). `Notifications`/`themedInflater` se descartaron/aplazaron por D21. Las clases puras compactadas son `CorrectionLearner` (324, `SUELO` por D22), `PromptProfiles` (95), `AppProfileRules` (106, `SUELO` por D23), `DeviceMemoryPolicy` (68) y `SourceLanguageResolver` (119, ≤ 126). Hechos `SubtitleDisplayStabilizer` (158), `SubtitleContextWindow` (79), `AudioRoutingPolicy` (72), `DictationContext` (60), `ModelImportHelper` (89), `LocalLlmModelStore` (188), `SecureCredentialStore` (174) y `CredentialMigration` (195). Las clases verificables en local contra su test K quedan cerradas. En fase 5 (CI-only) se compactó `AudioRecordBridge` (164, `SUELO`: concurrencia crítica y el test solo cubre RMS/idempotencia). Quedan `AudioDeviceManager` (564), `LiveSubtitleService` (969, objetivo 604), `VoiceRecognitionService` (235) y las clases-dios, más el Rust de fase 4. Las tres `Overlay*Policy` ya están por debajo de su objetivo y se marcarán `SUELO`.
 4. Los refactors grandes (`FloatingOverlayService`, `SettingsManager`, Rust) no se
    pueden typecheckear en este host: exigen CI o un host con dependencias resueltas.
@@ -458,3 +463,6 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Promoción S30: `OverlayDeliveryTest` | `git mv` a `app/src/test/` en el mismo commit; **8/8** verde en su ubicación final; bucket K 276 → 284 casos (39 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S31: `SubtitlePartialPolicy` + `LiveSubtitleService` | test primero (4 casos) en rojo (`package SubtitlePartialPolicy does not exist`); política pura de 24 líneas (debounce 380 ms, espera por traductor ocupado, retardo restante) y servicio 969 → 970 que delega en ella y pierde `PARTIAL_TRANSLATE_DEBOUNCE_MS`; **4/4** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
 | 2026-12-06 | en curso | Promoción S31: `SubtitlePartialPolicyTest` | `git mv` a `app/src/test/` en el mismo commit; **4/4** verde en su ubicación final; bucket K 284 → 288 casos (40 archivos), bucket T 0 |
+| 2026-12-06 | en curso | Cobertura S32: `HttpErrorText` + `PostProcessor` | test primero (9 casos) en rojo (`cannot find symbol`); clase pura de 35 líneas (`statusMessage`, `withDetail`, `format`) y `PostProcessor` 1087 → 1057 que delega el `switch`, el prefijo y el detalle; **9/9** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-06 | en curso | Cobertura S33: `CredentialRedaction` + `PostProcessor` | test primero (6 casos) en rojo (`cannot find symbol`); clase pura de 18 líneas con el orden exacto de redacción y truncado, mientras el parseo JSON se queda en `PostProcessor`; **6/6** verde con `javac` + JUnit 4.13.2; 16 gates Python PASS; `cargo fmt --check` PASS; JNI 37; pendiente CI |
+| 2026-12-06 | en curso | Promoción S32/S33: `HttpErrorTextTest` y `CredentialRedactionTest` | `git mv` a `app/src/test/` en el mismo commit; **9/9** y **6/6** verdes en su ubicación final; bucket K 288 → 303 casos (42 archivos), bucket T 0 |
