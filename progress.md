@@ -29,11 +29,11 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — S2 y S16 del overlay hechos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **25 023** líneas (Java 17 523 + Rust 7 500) |
+| Producción (Java main + Rust) | **25 075** líneas (Java 17 575 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **22,5 %** (−7 285 líneas; Java −6 259, Rust −1 026) |
+| Avance de reducción | **22,4 %** (−7 233 líneas; Java −6 207, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
-| Bucket K (verde obligatorio) | **363 casos verdes** en 50 archivos |
+| Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
 | Tests viejos restantes | **10 de 47** |
 | Tests editados tras congelar | 0 |
@@ -135,7 +135,7 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2641 | R |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2631 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 807 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1023 | R |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 842 | R |
@@ -148,12 +148,12 @@ curso · `OK` en objetivo · `SUELO` en su mínimo justificado · `FIJO` intocab
 | C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | | — |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 106 | SUELO (déficit 11) |
-| C6 | `MainActivity.java` | 1187 | 550 | −637 | 995 | R |
+| C6 | `MainActivity.java` | 1187 | 550 | −637 | 1004 | R |
 | C6 | `ModelsActivity.java` | 761 | 353 | −408 | 642 | R |
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 599 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 321 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 237 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 942 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 937 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | | — |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 158 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 233 | R |
@@ -324,6 +324,7 @@ Viejos restantes:__/47
 | D34 | `OverlayGestures` y `OverlayNotifications` salen de `FloatingOverlayService` con coste **+33 líneas netas** (clases 29 + 14, servicio 2734 → 2724) | El `ACTION_UP` del pill encadenaba cinco condiciones anidadas que deciden entre ocultar (snooze), hacer snap, abrir desde reposo o tratar el toque como tap de tarjeta, incluida la regla 1.0.7 de que una sesión que terminó durante el gesto no debe abrir otra; y el slop de arrastre era un `10` literal repetido. `OverlayGestures` posee `startsDrag` (`DRAG_SLOP`), `onRelease` (enum `Release`, mismo orden de prioridad) y `dragOriginX` (origen al arrastrar desde reposo). `OverlayNotifications` posee el texto del cuerpo (oculto vs activo) y la acción «Mostrar» solo en snooze, que es lo que exige la notificación honesta. Tests primero (**7/7** y **3/3**, rojo por símbolo inexistente); `FloatingOverlayServiceTest`/`FloatingOverlayTest` sin editar |
 | D35 | `OverlayTheming` sale de `FloatingOverlayService` con coste **+27 líneas netas** (clase 35, servicio 2724 → 2716) | Cinco ternarios repartidos por `applyWindowBlur` y `applyOverlayIconTints` elegían el token de tema según el estado (con blur, grabando, Bluetooth) y las dos constantes de alfa vivían junto a las de layout. `OverlayTheming` posee `cardSurfaceAlpha` (con las constantes 184/224), `bubbleIconRes`, `waveColorAttr`, `recordCircleAttr` y `micIconAttr`; el servicio solo aplica el token. Test primero (**6/6**, rojo por símbolo inexistente); las aserciones usan los `R.attr` de appcompat/Material, así que el test necesita el `R.jar` de librerías en el classpath (Gradle lo pone; el harness local también) |
 | D36 | `OverlaySessionController` sale de `FloatingOverlayService` con coste **+43 líneas netas** (clase 54, servicio 2716 → 2705) | Los cuatro campos `mIsRecording`/`mResultPending`/`mHoldRecording`/`mCurrentSessionId` formaban tres estados de verdad exclusivos (grabando, resultado en vuelo, reposo) más el contador de generación, y las transiciones estaban repartidas por 40 usos. La clase posee las tres transiciones (`start`/`stop`/`reset`), la guarda de "no empezar sobre un resultado pendiente", el id por sesión (`start` lo incrementa, `invalidate` lo avanza sin cambiar estado) y el hold que solo se consume una vez (`finishHold`). Test primero (**9/9**, rojo por símbolo inexistente), con el caso explícito de que un hold ya cerrado no puede parar una sesión ajena |
+| D38 | `ModelDownloadProgress` (21) y `OverlayBubblePosition` (32) se crean con **coste neto** aunque la fase 3 busca reducir | La regla del usuario es que lo que no tenga test se escriba primero para poder verificarlo después. La descarga de modelo y el recorte de `floating_bubble_pos` eran lógica pura sin cobertura: ambas nacen con test congelado en `tests/pending/` (**8/8** y **7/7**) y se promocionan con `git mv`. El coste medido es actividad 995 → 1004 (+9) y overlay 2641 → 2631 (−10) más 53 líneas de clases, que se restarán del avance y se compensarán en la fase 5 |
 | D37 | `Notifications` se crea pese a medir **+11 líneas netas** (clase 55, overlay 2705 → 2666, subtítulos 955 → 949), revirtiendo D21 | D21 lo descartó con +8 porque solo unificaba los canales; la directriz actual del usuario es cerrar **todas** las costuras nombradas en `plan.md` §13 antes de seguir con la fase 3, porque el typecheck local ya permite tocar Android sin CI. La clase posee el canal común (overlay con descripción, subtítulos sin ella), el `PendingIntent` de servicio, el builder *ongoing* y el aviso de error; los dos servicios solo aportan textos, iconos y acciones. Sin test JVM (necesita `Context`, mismo criterio que D19): lo cubren el typecheck completo y la compilación de CI |
 | D1 | El bucket T vive fuera de Gradle (`tests/pending/` + `run.sh`) | Un rojo deliberado en `app/src/test` rompería `testDebugUnitTest` y con él la verificación del build debug en CI; el termómetro se ejecuta aparte y se promociona archivo por archivo |
 | D2 | Rust baja −42 % y Java −53 % | El código `unsafe`/JNI tiene invariantes de memoria; forzar −53 % ahí sería irresponsable |
@@ -423,7 +424,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 
 ## 8. Siguiente acción exacta
 
-1. Fase 3 en curso: S2 y S5 hechos, más el `onCreate` de `MainActivity` y los métodos-dios del overlay; siguen `MainActivity.startDebugModelDownload` (S6, 128 líneas), los métodos > 60 que quedan en `LiveSubtitleService` (942, objetivo 604), `PostProcessSettingsActivity`, `FloatingDictationAccessibilityService` y `TranscribeFileActivity`, y después el resto de S16. Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
+1. Fase 3 en curso: S2, S5 y S6 hechos, más los `onCreate` de `MainActivity`/`PostProcessSettingsActivity` pendiente este último y los métodos-dios del overlay; siguen los métodos > 60 que quedan en `LiveSubtitleService` (937, objetivo 604), `PostProcessSettingsActivity` (1101), `FloatingDictationAccessibilityService` (807) y `TranscribeFileActivity` (599), y después el resto de S16. Regla vigente: cada lógica pura sin cobertura nace con su test en `tests/pending/` (D38). Quedan **10 archivos heredados**. Los que dependen de Android/OkHttp
    (`PostProcessorTest`, los 3 de credenciales, `FloatingOverlayTest`,
    `AccessibilityInsertionTest`, `AudioRecordBridgeTest`, `AudioDeviceManagerTest`,
    `AuraTranscribeBrandingTest`) exigen Gradle/CI para sustitutos que instancian
@@ -492,6 +493,9 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Cobertura S41: `OverlaySessionController` + `FloatingOverlayService` | test primero (9 casos) en rojo (`cannot find symbol`); máquina de estados pura de 54 líneas (`start`/`stop`/`reset`/`invalidate`/`beginHold`/`endHold`/`finishHold`, id por sesión) y servicio 2716 → 2705 que pierde los cuatro campos y sus transiciones repartidas; **9/9** verde con `javac` + JUnit 4.13.2; typecheck completo del host 0 errores |
 | 2026-12-06 | en curso | Promoción S41: `OverlaySessionControllerTest` | `git mv` a `app/src/test/`; **9/9** verde en su ubicación final; `tests/pending/run.sh` → `TARGET PASS 0/0`; bucket K 354 → 363 casos (50 archivos), bucket T 0 |
 | 2026-12-06 | en curso | Cobertura S42: `Notifications` + overlay/subtítulos | canal común, `serviceIntent`, builder *ongoing* y `post` de error; overlay 2705 → 2666 y subtítulos 955 → 949 (−44 en total) a cambio de la clase de 55 líneas (neto +11, D37); sin test JVM por `Context` (D19); typecheck completo del host 0 errores |
+| 2026-12-06 | en curso | Fase 3 S6: `MainActivity.startDebugModelDownload` + `ModelDownloadProgress` | test primero en `tests/pending/` (8 casos, rojo por `cannot find symbol`) y promoción con `git mv`; el método de 128 líneas se parte en `runDebugModelDownload`/`prepareModelDirectory`/`downloadToTemp`/`installDownloadedModel` con la indentación corregida; la política pura (porcentaje, aviso cada par, reserva de 700 MiB) vive en `ModelDownloadProgress`; actividad 995 → 1004 y clase de 21 líneas; `TARGET PASS 1/1`, **8/8** verde en su ubicación final; typecheck 0 errores |
+| 2026-12-06 | en curso | Fase 3 S16: `LiveSubtitleService.stopSubtitleSession` y `setupOverlay` | la parada de captura se extrae a `stopAudioCapture` (registro, hilo, MediaProjection) y el reset común de traducción se comparte en `resetTranslationState` entre parada y arranque; `stopQuietly`/`releaseRecord` dejan de duplicar el `stop` protegido; servicio 942 → 937 (−5); typecheck 0 errores |
+| 2026-12-06 | en curso | Cobertura S43: `OverlayBubblePosition` + `FloatingOverlayService` | test primero en `tests/pending/` (7 casos, rojo por `cannot find symbol`) y promoción con `git mv`; el parseo y recorte de `floating_bubble_pos` (bordes de píldora, clamp de x e y, marcador inválido) sale a una clase pura de 32 líneas y `savedSpot` solo lee pantalla/densidad; servicio 2641 → 2631 (−10), clase +32 (neto +22, D38); `TARGET PASS 1/1`, **7/7** verde en su ubicación final; typecheck 0 errores |
 | 2026-12-06 | en curso | Fase 3 S5: `RustInputMethodService.onCreateInputView` | método de 249 líneas partido en `buildInputView` (tema, insets y bindings) + `wireInputListeners`/`wirePostProcessToggle`/`wireKeyboardListeners`; los dos listeners de repetición (26 líneas cada uno) se pliegan en `installRepeatKey` y los `KEYCODE_*` down/up en `sendKey`, con `onSwitchKeyboardTapped`, `onRecordTapped` y `sendEnterOrEditorAction` como métodos con nombre; servicio 1019 → 1023 (+4, coste de la descomposición); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S16: `MainActivity.onCreate` | método de 163 líneas partido en `applyEdgeToEdgeInsets`, `bindHeaderActions` (con `openOnClick`), `bindMarkerSwitches`, `setupSubtitleLines`, `setupLanguageSpinner` y `setupThemeGroup`; `onCreate` queda en ~20 líneas que solo orquestan; actividad 988 → 995 (+7); typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 3 S16: `LiveSubtitleService.onFinalTranslated` | las dos ramas idénticas de “compromete sin traducir” se unen en `commitUntranslated` (y la condición pasa a un solo cortocircuito con el mismo orden) y los tres ternarios de `stabilize` se pliegan en `stabilized`; servicio 949 → 942 (−7); typecheck del host 0 errores |
