@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T, 2 y Fase 4 Clústeres 1–2 cerradas con CI verde (`47847000553` en `10787fe`); Clúster 3 (`voice_session.rs` + `recog_service.rs`) refactorizado en local; siguiente: Fase 4 Clúster 4 (`engine.rs` + `subtitle.rs`).**
+> **Estado: Fases S, T, 2 y Fase 4 Clústeres 1–3 cerradas con CI verde (`47851006787` en `74de0e6`); Clúster 4 (`engine.rs` + `subtitle.rs`) refactorizado en local; siguiente: Fase 5 (Java + `res/layout`).**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,14 +26,14 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 (Rust) en curso** — Clústeres 1 (`crates/`) y 2 (`src/` pequeños/medianos) verdes en CI; Clúster 3 refactorizado en local; siguiente: **Clúster 4 (`engine.rs` + `subtitle.rs`)** |
+| Fase actual | **Fase 4 (Rust) en curso** — Clústeres 1–3 verdes en CI; Clúster 4 refactorizado en local; siguiente: **Fase 5 (consolidación Java + `res/layout`)** |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último CI verde confirmado `c945c14` / run `47835428153`) |
-| Producción (Java main + Rust) | **24 473** líneas (Java **17 246** = 15 686 baseline + 1 560 nuevas · Rust **7 227** = 5 150 `src` + 2 077 `crates`) |
-| `code_chars` Java main / Rust | Java **518 962** · Rust **162 345** (113 893 `src` + 48 452 `crates`) |
+| Producción (Java main + Rust) | **24 443** líneas (Java **17 246** = 15 686 baseline + 1 560 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **518 962** · Rust **161 951** (113 499 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **66** líneas de comentario · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
-| Avance neto en líneas | **−24,25 %** (−7 835 líneas vs 32 308: Java −6 536, Rust −1 299) |
-| Hito alcanzado | **Fase S + T + 2 + Fase 4 Clústeres 1–2 verdes en CI; Clúster 3 local** (actual = 24 473; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
+| Avance neto en líneas | **−24,34 %** (−7 865 líneas vs 32 308: Java −6 536, Rust −1 329) |
+| Hito alcanzado | **Fase S + T + 2 + Fase 4 Clústeres 1–3 verdes en CI; Clúster 4 local** (actual = 24 443; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE** (`47847000553` en `10787fe`: jobs `Verification & Gauntlet Tests` y `Build & Deploy APK` en `success`; antes `47835428153` en `c945c14`). `gh` no está autenticado en este host: estado leído con la API pública de GitHub. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
@@ -84,7 +84,8 @@
 ### Fase 4 — Rust (**Clúster 1 `crates/` cerrado en CI; faltan Clústeres 2–4 en `src/`**)
 - [x] **Clúster 1 (`crates/aura-core` + `crates/aura-llm`):** `corrector.rs` 440, `phonetic.rs` 156, `context.rs` 213, `engine.rs` 384, `sanitize.rs` 201, `lib.rs` 198 (−206 líneas, −2 076 `code_chars`, **CI verde `47835428153`**)
 - [x] **Clúster 2 (`src/` pequeños/medianos) refactorizado:** `VoiceSessionSlot` compartido en `voice_session.rs` (18 entrypoints JNI explícitos, sin macros) + `with_new_string` en `jni_util.rs` + `cancel_flag` en `transcribe_file.rs` + helpers de `AssetManager`/stream en `assets.rs` + acumuladores en array en `audio.rs`; `src/` 5 237 → **5 202** (−35). Push `bd81dad` + fix E0597 (`let out` en `jni_get_string`): **CI verde `47847000553`**.
-- [x] **Clúster 3 (`src/` backends de voz) en local:** `voice_session.rs` (815 → **792**) y `recog_service.rs` (672 → **619**) con `engine::preload_in_background`, `send_cmd`, `call_text`, `abort_start` y `audio::update_noise_floor` compartidos; 6 `jni_util::call_and_clear(` en `recog_service.rs` (el test exige ≥5) y cero `env.call_method` crudo. Pendiente de push/CI.
+- [x] **Clúster 3 (`src/` backends de voz):** `voice_session.rs` (815 → **792**) y `recog_service.rs` (672 → **619**) con `engine::preload_in_background`, `send_cmd`, `call_text`, `abort_start` y `audio::update_noise_floor` compartidos; 6 `jni_util::call_and_clear(` en `recog_service.rs` (el test exige ≥5) y cero `env.call_method` crudo. **CI verde `47851006787`.**
+- [x] **Clúster 4 (`src/` motores centrales) en local:** `engine.rs` (979 → **958**) y `subtitle.rs` (1210 → **1201**) con `retry_primary_language`, `correct_or_raw`, `guarded_transcription`, `install_engine`, `send_stream_input`, `clear/store_partial_text` y `queue_job`; constantes de lag y `catch_unwind` intactos. Pendiente de push/CI.
 - [ ] **Clúster 4 (`src/` motores centrales):** `src/engine.rs` (972, 12 `.clone()`) + `src/subtitle.rs` (1 210, 16 `.clone()`)
 - [x] Gate por clúster: 1 clúster Rust por push + `cargo fmt --check` + JNI parity 37 + **CI verde** (Clústeres 1 y 2 verdes: `47835428153` y `47847000553`)
 
@@ -171,8 +172,8 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `DictationSessionLimit.java` | 38 | 60 | +22 | 18 | OK |
 | C8 | `NativeSessionPolicy.java` | 32 | 60 | +28 | 12 | OK |
 | | **Subtotal Java baseline (60)** | **23782** | **11200** | **−12582** | **15686** | |
-| C9 | `src/subtitle.rs` | 1467 | 738 | −729 | 1210 | C |
-| C9 | `src/engine.rs` | 1217 | 707 | −510 | 979 | R (`preload_in_background`; Clúster 4) |
+| C9 | `src/subtitle.rs` | 1467 | 738 | −729 | 1201 | R (helpers de stream/Job/partial) |
+| C9 | `src/engine.rs` | 1217 | 707 | −510 | 958 | R (retry/corrector/guard/install compartidos) |
 | C9 | `src/voice_session.rs` | 845 | 491 | −354 | 792 | R (slot + preload/abort/noise-floor compartidos) |
 | C9 | `src/recog_service.rs` | 773 | 449 | −324 | 619 | R (`send_cmd`, `call_text`, preload, VAD) |
 | C9 | `crates/aura-core/src/corrector.rs` | 567 | 329 | −238 | 440 | R |
@@ -197,7 +198,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/main_activity.rs` | 27 | 40 | +13 | 27 | FIJO |
 | C9 | `src/models.rs` | 26 | 40 | +14 | 23 | FIJO |
 | C9 | `src/lib.rs` | 14 | 40 | +26 | 14 | FIJO |
-| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7227** | Clústeres 1–2 verdes; Clúster 3 local |
+| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7197** | Clústeres 1–3 verdes; Clúster 4 local |
 
 ### 3.2 Costuras y colaboradores nuevos fuera del baseline (29 archivos Java = 1 560 líneas)
 
@@ -234,7 +235,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `RecognitionSessionPolicy.java` | 15 | Extraído en `49d7bc7` (+13 netas). |
 | | **Subtotal nuevas (29)** | **1560** | |
 
-**Reconciliación exacta (`HEAD` tras Clúster 3):** `15 686` (Java baseline) + `1 560` (Java nuevas) + `7 227` (Rust) = **`24 473`** líneas totales (`17 246` Java + `7 227` Rust).
+**Reconciliación exacta (`HEAD` tras Clúster 4):** `15 686` (Java baseline) + `1 560` (Java nuevas) + `7 197` (Rust) = **`24 443`** líneas totales (`17 246` Java + `7 197` Rust).
 
 ---
 
@@ -394,7 +395,8 @@ Legacy intactos:  __/47
 | **2026-12-07** | `c945c14` (run `47835428153`) | Fase 4 Clúster 1 (`crates/aura-core` + `crates/aura-llm`) | **CI VERDE** (`Verification & Gauntlet` + `Build & Deploy APK`: `cargo test`, `cargo-ndk` arm64, `lintDebug`, `testDebugUnitTest`, 16 KB); Producción **24 560** (`crates` 2 283 → 2 077, −206 lín., −2 076 `code_chars`); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
 | **2026-12-07** | `bd81dad` (run `47845095118`) | Fase 4 Clúster 2 (`src/` pequeños/medianos), primer push | **CI ROJO** en `Verification & Gauntlet`: `cargo test --workspace` → `E0597` en `src/assets.rs` (`jni_get_string` devolvía el `match` como expresión de cola y el temporal `JavaStr` moría después de `jstr`). Corregido restaurando `let out = …; out` con comentario. |
 | **2026-12-07** | `10787fe` (run `47847000553`) | Fase 4 Clúster 2 + fix E0597 | **CI VERDE** (ambos jobs `success`: `cargo test --workspace`, `cargo-ndk` arm64, `testDebugUnitTest`, `lintDebug`, 16 KB). `src/` 5 237 → **5 202** (−35 lín., −1 122 `code_chars`), producción **24 525** (−24,09 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
-| **2026-12-07** | Clúster 3 (local, sin commit aún) | Fase 4 Clúster 3 (`voice_session.rs` + `recog_service.rs`) | `src/` 5 202 → **5 150** (−52 lín., −627 `code_chars`), producción **24 473** (−24,25 %); `cargo fmt --all -- --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS; `jni_util::call_and_clear(` ×6 en `recog_service.rs` (guarda ≥5) y 0 `env.call_method` crudo. CI pendiente |
+| **2026-12-07** | `74de0e6` (run `47851006787`) | Fase 4 Clúster 3 | **CI VERDE** (ambos jobs `success`). `src/` 5 202 → **5 150** (−52 lín., −627 `code_chars`), producción **24 473** (−24,25 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS; `jni_util::call_and_clear(` ×6 en `recog_service.rs` (guarda ≥5) y 0 `env.call_method` crudo |
+| **2026-12-07** | Clúster 4 (local, sin commit aún) | Fase 4 Clúster 4 (`engine.rs` + `subtitle.rs`) | `src/` 5 150 → **5 120** (−30 lín., −394 `code_chars`), producción **24 443** (−24,34 %); `cargo fmt --all -- --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS. CI pendiente |
 
 ---
 
@@ -410,8 +412,8 @@ Legacy intactos:  __/47
 ## 8. Siguiente acción exacta
 
 1. **FASE 4 — Clúster 3 (`src/voice_session.rs` + `src/recog_service.rs`):** reducir `.clone()` (27 + 14) sustituyéndolos por borrows donde el `Arc`/`String` no cruce hilo, extraer helpers limpios de apertura de stream/estado/callbacks y partir métodos largos, sin cambiar orden ni semántica. **PITFALL:** todos los callbacks de `src/recog_service.rs` deben seguir pasando por `jni_util::call_and_clear`/`notify_*` (sin `env.call_method` crudo, lo exige `RecogServiceCallbackSafetyTest`); mantener callback `cpal` O(1), `SendStream` `// SAFETY:` y el slot compartido. `cargo fmt --check` + JNI parity 37 + 6 gates + 10 self-tests, actualizar `progress.md`, push y esperar CI verde (`/repos/marodriguezd/Aura-Transcribe/actions/runs`).
-2. **CERRAR CLÚSTER 3:** commitear (`refactor: deduplicate the voice session and recognition service plumbing`), push y verificar CI verde.
-3. **FASE 4 — Clúster 4 (`src/engine.rs` + `src/subtitle.rs`).**
+2. **CERRAR CLÚSTER 4:** commitear (`refactor: deduplicate the engine and subtitle pipelines`), push y verificar CI verde. Con eso la Fase 4 (Rust) queda completa.
+3. **FASE 5 — Consolidación neta Java + Layouts (`res/layout`).**
 3. **FASE 4 — Clúster 4 (`src/engine.rs` + `src/subtitle.rs`):** reducir duplicación/matches largos y `.clone()` (12 + 16), manteniendo re-lectura de `model_language` por `run()`, reintento `att_context_right`, `catch_unwind` + mutex poison recovery, constantes de lag de subtítulos y `// SAFETY:`. Push y esperar CI verde.
 4. **FASE 5 — Consolidación neta Java + Layouts (`res/layout`):** reducir duplicación UI/lógica en las clases Java grandes (sin wrappers `Host` ni minificación ni APIs JDK 11+ fuera de `minSdk 26`), evaluar S8/S11, y refactorizar `app/src/main/res/layout/*.xml` (2 662 lín.) hacia `styles.xml` sin tocar `strings.xml`.
 5. **FASE 6 — Cierre:** auditoría completa §14, CI `debug_telegram.yml` + `android_release.yml` (`validation_only=true`) en verde, y checklist de device smoke arm64.

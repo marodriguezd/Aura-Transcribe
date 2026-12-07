@@ -171,16 +171,7 @@ impl Engine {
         // model_language is re-read on every run on purpose: the settings UI can
         // change it while the engine is already loaded, and caching it here made
         // the new language only apply after a restart.
-        let new_lang = std::fs::read_to_string(&self.lang_file)
-            .ok()
-            .and_then(|raw| {
-                let s = raw.trim();
-                if s.is_empty() || s.eq_ignore_ascii_case("auto") {
-                    None
-                } else {
-                    Some(s.to_string())
-                }
-            });
+        let new_lang = read_config(&self.lang_file).filter(|s| !s.eq_ignore_ascii_case("auto"));
         if new_lang != self.language {
             self.language = new_lang;
         }
@@ -256,14 +247,7 @@ impl Engine {
             match self.session.run(samples, &opts) {
                 Ok(t) => return Ok(t.text),
                 Err(transcribe_cpp::Error::Unsupported(msg)) if hint.is_some() => {
-                    let lang = hint.take().unwrap();
-                    hint = lang.split_once('-').map(|(primary, _)| primary.to_string());
-                    log::warn!(
-                        "language hint '{}' rejected ({}); retrying with {:?}",
-                        lang,
-                        msg,
-                        hint
-                    );
+                    retry_primary_language(&mut hint, &msg);
                 }
                 Err(e) => return Err(e.to_string()),
             }
@@ -305,14 +289,7 @@ impl Engine {
             match self.session.stream(&run_opts, &stream_opts) {
                 Ok(s) => break s,
                 Err(transcribe_cpp::Error::Unsupported(msg)) if hint.is_some() => {
-                    let lang = hint.take().unwrap();
-                    hint = lang.split_once('-').map(|(primary, _)| primary.to_string());
-                    log::warn!(
-                        "language hint '{}' rejected ({}); retrying with {:?}",
-                        lang,
-                        msg,
-                        hint
-                    );
+                    retry_primary_language(&mut hint, &msg);
                 }
 
                 // A model whose Parakeet stream rejects att_context_right must be
@@ -449,8 +426,7 @@ fn purge_native_allocator() {
     extern "C" {
         fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
     }
-    // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
-
+    // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly.
     unsafe {
         if mallopt(M_PURGE_ALL, 0) == 0 {
             let _ = mallopt(M_PURGE, 0);
@@ -473,6 +449,43 @@ enum LoadState {
     Done,
 
     Failed(String),
+}
+
+fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
+    let lang = hint.take().unwrap();
+    *hint = lang.split_once('-').map(|(primary, _)| primary.to_string());
+    log::warn!(
+        "language hint '{}' rejected ({}); retrying with {:?}",
+        lang,
+        msg,
+        hint
+    );
+}
+
+fn correct_or_raw(text: String, use_ephemeral: bool) -> String {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if use_ephemeral {
+            crate::corrector::correct_if_enabled(&text)
+        } else {
+            crate::corrector::correct_persistent_only(&text)
+        }
+    }))
+    .unwrap_or_else(|_| {
+        log::error!("corrector panicked; returning raw transcript");
+        text
+    })
+}
+
+fn guarded_transcription(
+    panic_message: &str,
+    transcribe: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    // A panic in the native engine must become an error result, and a poisoned
+    // mutex is recovered instead of poisoning every later transcription.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(transcribe)).unwrap_or_else(|_| {
+        log::error!("{}", panic_message);
+        Err("transcription failed unexpectedly, please try again".to_string())
+    })
 }
 
 pub fn get_engine() -> Option<Arc<Mutex<Engine>>> {
@@ -514,32 +527,14 @@ fn transcribe_shared_with_task(
     let _busy = AsrBusyGuard::acquire();
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
-    // A panic in the native engine must become an error result, and a poisoned
-    // mutex is recovered instead of poisoning every later transcription.
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut guard = engine
+    let result = guarded_transcription("transcription panicked; reporting as error", || {
+        engine
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        guard.transcribe_with_task(samples, task)
-    }))
-    .unwrap_or_else(|_| {
-        log::error!("transcription panicked; reporting as error");
-        Err("transcription failed unexpectedly, please try again".to_string())
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .transcribe_with_task(samples, task)
     });
 
-    let result = result.map(|text| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if use_ephemeral {
-                crate::corrector::correct_if_enabled(&text)
-            } else {
-                crate::corrector::correct_persistent_only(&text)
-            }
-        }))
-        .unwrap_or_else(|_| {
-            log::error!("corrector panicked; returning raw transcript");
-            text
-        })
-    });
+    let result = result.map(|text| correct_or_raw(text, use_ephemeral));
     log::info!(
         "transcribed {:.1}s audio in {:.2}s",
         audio_secs,
@@ -574,31 +569,16 @@ fn stream_shared(
     on_partial: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
     let _busy = AsrBusyGuard::acquire();
-    // A panic in the native engine must become an error result, and a poisoned
-    // mutex is recovered instead of poisoning every later transcription.
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut guard = engine
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        guard.run_stream(surface, rx, drain, on_partial)
-    }))
-    .unwrap_or_else(|_| {
-        log::error!("streaming transcription panicked; reporting as error");
-        Err("transcription failed unexpectedly, please try again".to_string())
-    });
-    result.map(|text| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if surface == StreamSurface::Subtitle {
-                crate::corrector::correct_persistent_only(&text)
-            } else {
-                crate::corrector::correct_if_enabled(&text)
-            }
-        }))
-        .unwrap_or_else(|_| {
-            log::error!("corrector panicked; returning raw transcript");
-            text
-        })
-    })
+    let result = guarded_transcription(
+        "streaming transcription panicked; reporting as error",
+        || {
+            engine
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .run_stream(surface, rx, drain, on_partial)
+        },
+    );
+    result.map(|text| correct_or_raw(text, surface != StreamSurface::Subtitle))
 }
 
 pub fn supports_streaming_shared(engine: &Arc<Mutex<Engine>>) -> bool {
@@ -840,6 +820,13 @@ fn check_cpu_features() -> Result<(), String> {
     Ok(())
 }
 
+fn install_engine(engine: Engine) -> String {
+    let status = engine.ready_status;
+    STREAMING_CAPABLE.store(engine.supports_streaming, Ordering::SeqCst);
+    *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::new(Mutex::new(engine)));
+    status
+}
+
 fn read_config(path: &Path) -> Option<String> {
     let s = std::fs::read_to_string(path).ok()?;
     let s = s.trim();
@@ -902,11 +889,7 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
             &files_dir.join(MODEL_LANGUAGE_FILE),
         ) {
             Ok(engine) => {
-                let status = engine.ready_status;
-                STREAMING_CAPABLE.store(engine.supports_streaming, Ordering::SeqCst);
-                *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) =
-                    Some(Arc::new(Mutex::new(engine)));
-                notify_status(env, context, status);
+                notify_status(env, context, install_engine(engine));
                 return Ok(());
             }
             Err(e) => {
@@ -940,11 +923,7 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
         &files_dir.join(MODEL_LANGUAGE_FILE),
     ) {
         Ok(engine) => {
-            let status = engine.ready_status;
-            STREAMING_CAPABLE.store(engine.supports_streaming, Ordering::SeqCst);
-            *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) =
-                Some(Arc::new(Mutex::new(engine)));
-            notify_status(env, context, status);
+            notify_status(env, context, install_engine(engine));
             Ok(())
         }
         Err(e) => {
