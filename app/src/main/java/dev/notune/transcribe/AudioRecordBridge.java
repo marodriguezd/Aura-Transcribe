@@ -48,7 +48,7 @@ public class AudioRecordBridge {
             audioRecord = AudioDeviceManager.createAudioRecord(context, micPreference);
             if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "Failed to initialize AudioRecord");
-                if (audioRecord != null) { try { audioRecord.release(); } catch (Throwable ignored) {} audioRecord = null; }
+                if (audioRecord != null) { try { audioRecord.release(); } catch (RuntimeException ignored) {} audioRecord = null; }
                 if (callback != null) callback.onError("Failed to initialize AudioRecord");
                 AudioDeviceManager.releaseMicrophone(context);
                 return false;
@@ -68,7 +68,7 @@ public class AudioRecordBridge {
             captureThread = new Thread(() -> captureLoop(nativeBuffer, nativeShortBuffer, callback), "AudioRecordCaptureThread");
             captureThread.start();
             return true;
-        } catch (Throwable t) {
+        } catch (Exception t) {
             Log.e(TAG, "Error starting AudioRecord capture", t);
             if (callback != null) callback.onError(t.getMessage());
             stop();
@@ -109,7 +109,7 @@ public class AudioRecordBridge {
                     break;
                 }
             }
-        } catch (Throwable t) {
+        } catch (Exception t) {
             Log.w(TAG, "Exception in AudioRecord capture thread", t);
             if (callback != null && isRecording.get()) callback.onError(t.getMessage());
         } finally {
@@ -123,7 +123,7 @@ public class AudioRecordBridge {
         if (audioRecord != null) {
             try {
                 if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop();
-            } catch (Throwable ignored) {}
+            } catch (RuntimeException ignored) {}
         }
         boolean threadStopped = true;
         if (captureThread != null) {
@@ -133,7 +133,7 @@ public class AudioRecordBridge {
             if (threadStopped) captureThread = null;
         }
         if (threadStopped && audioRecord != null) {
-            try { audioRecord.release(); } catch (Throwable ignored) {}
+            try { audioRecord.release(); } catch (RuntimeException ignored) {}
             audioRecord = null;
         }
         directBuffer = null;
