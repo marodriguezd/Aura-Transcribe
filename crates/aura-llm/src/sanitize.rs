@@ -10,25 +10,34 @@ pub const DEFAULT_MAX_TOKENS: usize = 512;
 pub const MIN_MAX_TOKENS: usize = 16;
 pub const MAX_MAX_TOKENS: usize = 1024;
 
-pub fn clamp_threads(threads: i32) -> u32 {
-    if threads <= 0 {
-        return DEFAULT_THREADS;
+fn clamp_positive(value: i32, default: u32, min: u32, max: u32) -> u32 {
+    if value <= 0 {
+        default
+    } else {
+        (value as u32).clamp(min, max)
     }
-    (threads as u32).clamp(MIN_THREADS, MAX_THREADS)
+}
+
+pub fn clamp_threads(threads: i32) -> u32 {
+    clamp_positive(threads, DEFAULT_THREADS, MIN_THREADS, MAX_THREADS)
 }
 
 pub fn clamp_context_size(context_size: i32) -> u32 {
-    if context_size <= 0 {
-        return DEFAULT_CONTEXT_SIZE;
-    }
-    (context_size as u32).clamp(MIN_CONTEXT_SIZE, MAX_CONTEXT_SIZE)
+    clamp_positive(
+        context_size,
+        DEFAULT_CONTEXT_SIZE,
+        MIN_CONTEXT_SIZE,
+        MAX_CONTEXT_SIZE,
+    )
 }
 
 pub fn clamp_max_tokens(max_tokens: i32) -> usize {
-    if max_tokens <= 0 {
-        return DEFAULT_MAX_TOKENS;
-    }
-    (max_tokens as usize).clamp(MIN_MAX_TOKENS, MAX_MAX_TOKENS)
+    clamp_positive(
+        max_tokens,
+        DEFAULT_MAX_TOKENS as u32,
+        MIN_MAX_TOKENS as u32,
+        MAX_MAX_TOKENS as u32,
+    ) as usize
 }
 
 pub fn format_chatml_prompt(system_prompt: &str, user_prompt: &str) -> String {

@@ -12,131 +12,45 @@ pub fn phonetic_key(input: &str) -> String {
         })
         .collect();
     let mut out = String::with_capacity(s.len());
-    let n = s.len();
     let mut i = 0;
-    while i < n {
+    while i < s.len() {
         let c = s[i];
         let n1 = s.get(i + 1).copied().unwrap_or('\0');
         let n2 = s.get(i + 2).copied().unwrap_or('\0');
-
-        match (c, n1, n2) {
-            ('c', 'h', _) => {
-                out.push('x');
-                i += 2;
-            }
-
-            ('l', 'l', _) => {
-                out.push('y');
-                i += 2;
-            }
-
-            ('q', 'u', _) => {
-                out.push('k');
-                i += 2;
-            }
-
-            ('g', 'u', 'e') | ('g', 'u', 'i') => {
-                out.push('g');
-                out.push(n2);
-                i += 3;
-            }
-
-            ('g', 'ü', _) => {
-                out.push('g');
-                out.push('w');
-                i += 2;
-            }
-
-            ('p', 'h', _) => {
-                out.push('f');
-                i += 2;
-            }
-
-            ('g', 'h', _) => {
-                out.push('f');
-                i += 2;
-            }
-
-            ('k', 'n', _) => {
-                out.push('n');
-                i += 2;
-            }
-
-            ('w', 'r', _) => {
-                out.push('r');
-                i += 2;
-            }
-
-            ('s', 'h', _) => {
-                out.push('s');
-                i += 2;
-            }
-
-            ('t', 'h', _) => {
-                out.push('d');
-                i += 2;
-            }
-
-            ('w', 'h', _) => {
-                out.push('w');
-                i += 2;
-            }
-
-            ('c', 'e', _) | ('c', 'i', _) => {
-                out.push('s');
-                out.push(n1);
-                i += 2;
-            }
-
-            ('c', 'a', _) | ('c', 'o', _) | ('c', 'u', _) => {
-                out.push('k');
-                out.push(n1);
-                i += 2;
-            }
-
-            ('c', 'y', _) => {
-                out.push('s');
-                out.push('y');
-                i += 2;
-            }
-
-            ('g', 'e', _) | ('g', 'i', _) | ('j', 'e', _) | ('j', 'i', _) => {
-                out.push('h');
-                out.push(n1);
-                i += 2;
-            }
-
-            ('x', _, _) => {
-                out.push('k');
-                out.push('s');
-                i += 1;
-            }
-
-            ('v', _, _) => {
-                out.push('b');
-                i += 1;
-            }
-
-            ('z', _, _) => {
-                out.push('s');
-                i += 1;
-            }
-
-            ('ñ', _, _) => {
-                out.push('n');
-                out.push('y');
-                i += 1;
-            }
-
-            ('h', _, _) => {
-                i += 1;
-            }
-
+        let (emit, step) = match (c, n1, n2) {
+            ('c', 'h', _) => ("x", 2),
+            ('l', 'l', _) => ("y", 2),
+            ('q', 'u', _) => ("k", 2),
+            ('g', 'u', 'e') => ("ge", 3),
+            ('g', 'u', 'i') => ("gi", 3),
+            ('g', 'ü', _) => ("gw", 2),
+            ('p', 'h', _) | ('g', 'h', _) => ("f", 2),
+            ('k', 'n', _) => ("n", 2),
+            ('w', 'r', _) => ("r", 2),
+            ('s', 'h', _) => ("s", 2),
+            ('t', 'h', _) => ("d", 2),
+            ('w', 'h', _) => ("w", 2),
+            ('c', 'e', _) => ("se", 2),
+            ('c', 'i', _) => ("si", 2),
+            ('c', 'y', _) => ("sy", 2),
+            ('c', 'a', _) => ("ka", 2),
+            ('c', 'o', _) => ("ko", 2),
+            ('c', 'u', _) => ("ku", 2),
+            ('g', 'e', _) | ('j', 'e', _) => ("he", 2),
+            ('g', 'i', _) | ('j', 'i', _) => ("hi", 2),
+            ('x', _, _) => ("ks", 1),
+            ('v', _, _) => ("b", 1),
+            ('z', _, _) => ("s", 1),
+            ('ñ', _, _) => ("ny", 1),
+            ('h', _, _) => ("", 1),
             _ => {
                 out.push(c);
                 i += 1;
+                continue;
             }
-        }
+        };
+        out.push_str(emit);
+        i += step;
     }
     collapse_duplicates(&out)
 }
@@ -199,19 +113,12 @@ mod tests {
     #[test]
     fn test_english_phonetic_digraphs() {
         assert_eq!(phonetic_key("phone"), "fone");
-
         assert_eq!(phonetic_key("ghost"), "fost");
-
         assert_eq!(phonetic_key("knife"), "nife");
-
         assert_eq!(phonetic_key("write"), "rite");
-
         assert_eq!(phonetic_key("this"), "dis");
-
         assert_eq!(phonetic_key("what"), "wat");
-
         assert_eq!(phonetic_key("ship"), "sip");
-
         assert_eq!(phonetic_key("box"), "boks");
     }
 

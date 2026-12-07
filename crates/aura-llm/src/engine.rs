@@ -42,7 +42,6 @@ fn purge_native_allocator() {
         fn mallopt(param: c_int, value: c_int) -> c_int;
     }
     // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
-
     unsafe {
         if mallopt(M_PURGE_ALL, 0) == 0 {
             let _ = mallopt(M_PURGE, 0);
@@ -169,30 +168,20 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
 }
 
 fn render_prompt(model: &LlamaModel, system_prompt: &str, user_prompt: &str) -> String {
-    if let Ok(template) = model.chat_template(None) {
+    (|| -> Option<String> {
+        let template = model.chat_template(None).ok()?;
         let mut messages = Vec::with_capacity(2);
-        let mut valid = true;
         if !system_prompt.trim().is_empty() {
-            match LlamaChatMessage::new("system".to_string(), system_prompt.trim().to_string()) {
-                Ok(msg) => messages.push(msg),
-                Err(_) => valid = false,
-            }
+            messages.push(
+                LlamaChatMessage::new("system".to_string(), system_prompt.trim().to_string())
+                    .ok()?,
+            );
         }
-        if valid {
-            match LlamaChatMessage::new("user".to_string(), user_prompt.to_string()) {
-                Ok(msg) => messages.push(msg),
-                Err(_) => valid = false,
-            }
-        }
-        if valid {
-            if let Ok(formatted) = model.apply_chat_template(&template, &messages, true) {
-                if !formatted.trim().is_empty() {
-                    return formatted;
-                }
-            }
-        }
-    }
-    format_chatml_prompt(system_prompt, user_prompt)
+        messages.push(LlamaChatMessage::new("user".to_string(), user_prompt.to_string()).ok()?);
+        let formatted = model.apply_chat_template(&template, &messages, true).ok()?;
+        (!formatted.trim().is_empty()).then_some(formatted)
+    })()
+    .unwrap_or_else(|| format_chatml_prompt(system_prompt, user_prompt))
 }
 
 pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Result<Option<String>> {
@@ -232,15 +221,14 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         ));
     }
 
-    let (mut ctx, used_q8) = if let Some(q8) = *quantize_kv {
-        let params = build_context_params(threads, context_size, q8);
-        let ctx = model
-            .new_context(backend, params)
-            .context("failed to create llama context")?;
-        (ctx, q8)
-    } else {
-        let q8_params = build_context_params(threads, context_size, true);
-        match model.new_context(backend, q8_params) {
+    let make_ctx = |q8| {
+        model
+            .new_context(backend, build_context_params(threads, context_size, q8))
+            .context("failed to create llama context")
+    };
+    let (mut ctx, used_q8) = match *quantize_kv {
+        Some(q8) => (make_ctx(q8)?, q8),
+        None => match make_ctx(true) {
             Ok(ctx) => {
                 *quantize_kv = Some(true);
                 (ctx, true)
@@ -249,14 +237,11 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 log::info!(
                     "aura-llm: Q8_0 KV cache unavailable ({err}); falling back to default KV cache"
                 );
-                let params = build_context_params(threads, context_size, false);
-                let ctx = model
-                    .new_context(backend, params)
-                    .context("failed to create llama context")?;
+                let ctx = make_ctx(false)?;
                 *quantize_kv = Some(false);
                 (ctx, false)
             }
-        }
+        },
     };
 
     let batch_cap = MAX_PREFILL_BATCH.min(ctx_limit);
