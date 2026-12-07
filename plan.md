@@ -29,10 +29,10 @@ Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run
 
 | Ámbito | Baseline (`06c9f35`) | Actual (`c945c14`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 176** (90 arch.) | −6 606 (−27,8 %) | 5 682 → **66** | 16 103 → 15 104 | 518 624 → 517 033 |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 179** (90 arch.) | −6 603 (−27,8 %) | 5 682 → **66** | 16 103 → 15 104 | 518 624 → 517 149 |
 | Rust `src/` | 6 059 (15 arch.) | **5 120** (15 arch.) | −939 (−15,5 %) | 1 013 → **57** | 4 591 → **4 464 (−2,8 %)** | 115 956 → **113 499** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,8 %) | 232 → **7** | 1 987 → **1 826 (−8,1 %)** | 50 881 → **48 452 (−2 429)** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 373 (116)** | **−7 935 (−24,56 %)** | **6 927 → 130** | **22 681 → 21 394** | **685 461 → 678 990** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 376 (116)** | **−7 932 (−24,55 %)** | **6 927 → 130** | **22 681 → 21 394** | **685 461 → 679 106** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | pendiente de Fase 5 |
@@ -127,7 +127,7 @@ EOF
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 354 | 2 101 + 64 = **2 165** | 2 100 | `CorrectionLearner`/`AppProfileRules` en `SUELO`; resto cercano a objetivo. |
 | | **Java subtotal** | **23 782** | **17 246** | **11 200** | |
 | C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 120) | **8 526** | **7 197** | **4 950** | **Fase 4 cerrada y verde en CI** (`47857546501`): `crates` −206, `src` −117. |
-| | **TOTAL** | **32 308** | **24 373** | **16 154** | |
+| | **TOTAL** | **32 308** | **24 376** | **16 154** | |
 
 ---
 
