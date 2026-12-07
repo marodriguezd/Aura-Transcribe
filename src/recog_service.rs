@@ -327,12 +327,9 @@ fn streaming_pump(
     shared: Arc<Endpoint>,
     rx: crossbeam_channel::Receiver<crate::engine::StreamCmd>,
 ) {
-    let mut env = match shared.jvm.attach_current_thread() {
-        Ok(e) => e,
-        Err(_) => {
-            crate::audio::stop_streaming(&shared.stream_lock, &shared.streaming_active);
-            return;
-        }
+    let Some(mut env) = jni_util::attach_thread(&shared.jvm, "recognition service") else {
+        crate::audio::stop_streaming(&shared.stream_lock, &shared.streaming_active);
+        return;
     };
     let target = shared.target.as_obj();
     let outcome = crate::audio::run_streaming_pump(
@@ -408,13 +405,10 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
 
     *stream.lock().unwrap_or_else(|p| p.into_inner()) = None;
 
-    let mut env = match shared.jvm.attach_current_thread() {
-        Ok(e) => e,
-        Err(_) => {
-            send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
-            clear_session(&shared);
-            return;
-        }
+    let Some(mut env) = jni_util::attach_thread(&shared.jvm, "recognition service stream") else {
+        send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
+        clear_session(&shared);
+        return;
     };
     let target = shared.target.as_obj();
 

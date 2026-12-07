@@ -154,9 +154,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     let worker_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
         let _busy = worker_busy;
-        let mut env = match jvm.attach_current_thread() {
-            Ok(e) => e,
-            Err(_) => return,
+        let Some(mut env) = jni_util::attach_thread(&jvm, "transcribe file") else {
+            return;
         };
         let obj = target_ref.as_obj();
 
