@@ -260,8 +260,8 @@ public class MainActivity extends AppCompatActivity {
                             }
                             String tag = languageTags.get(position);
                             if (!tag.equals(LocalePrefs.getTag(MainActivity.this))) {
-                LocalePrefs.setTag(MainActivity.this, tag);
-            }
+                                LocalePrefs.setTag(MainActivity.this, tag);
+                            }
                         }
 
                         @Override

@@ -495,8 +495,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
                     throw new CancellationException();
                 }
                 if (System.currentTimeMillis() > deadline) {
-            throw new UserVisibleDecodeException(getString(R.string.file_error_timeout));
-        }
+                    throw new UserVisibleDecodeException(getString(R.string.file_error_timeout));
+                }
             }
         } finally {
             pendingChunk = null;
