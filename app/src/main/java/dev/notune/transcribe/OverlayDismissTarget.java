@@ -97,7 +97,7 @@ final class OverlayDismissTarget {
     }
 
     private void setup() {
-        Context night = ThemePrefs.wrapForNight(context, ThemePrefs.getMode(context));
+        Context night = ThemePrefs.wrapForNight(service, ThemePrefs.getMode(service));
         Context themed = new ContextThemeWrapper(night, R.style.AppTheme);
         view = LayoutInflater.from(themed).inflate(R.layout.overlay_dismiss_target, null);
         circle = view.findViewById(R.id.dismiss_target_circle);
