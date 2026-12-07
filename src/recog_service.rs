@@ -60,6 +60,15 @@ struct Session {
 
 static SESSION: Lazy<Mutex<Option<Session>>> = Lazy::new(|| Mutex::new(None));
 
+fn send_cmd(
+    slot: &Mutex<Option<crossbeam_channel::Sender<crate::engine::StreamCmd>>>,
+    cmd: crate::engine::StreamCmd,
+) {
+    if let Some(tx) = slot.lock().unwrap_or_else(|p| p.into_inner()).clone() {
+        let _ = tx.send(cmd);
+    }
+}
+
 fn call_rms(env: &mut JNIEnv, obj: &JObject, rms_db: f32, session_id: i32) {
     jni_util::call_and_clear(
         env,
@@ -80,40 +89,30 @@ fn call_error(env: &mut JNIEnv, obj: &JObject, code: i32, session_id: i32) {
     );
 }
 
-fn call_results(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
+fn call_text(env: &mut JNIEnv, obj: &JObject, method: &str, text: &str, session_id: i32) {
     match env.new_string(text) {
         Ok(jtxt) => {
             jni_util::call_and_clear(
                 env,
                 obj,
-                "onResults",
+                method,
                 "(Ljava/lang/String;I)V",
                 &[(&jtxt).into(), session_id.into()],
             );
         }
         Err(e) => {
-            log::warn!("Could not allocate onResults text: {}", e);
-            jni_util::clear_exception(env, "onResults");
+            log::warn!("Could not allocate {} text: {}", method, e);
+            jni_util::clear_exception(env, method);
         }
     }
 }
 
+fn call_results(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
+    call_text(env, obj, "onResults", text, session_id);
+}
+
 fn call_partial(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
-    match env.new_string(text) {
-        Ok(jtxt) => {
-            jni_util::call_and_clear(
-                env,
-                obj,
-                "onPartialText",
-                "(Ljava/lang/String;I)V",
-                &[(&jtxt).into(), session_id.into()],
-            );
-        }
-        Err(e) => {
-            log::warn!("Could not allocate onPartialText text: {}", e);
-            jni_util::clear_exception(env, "onPartialText");
-        }
-    }
+    call_text(env, obj, "onPartialText", text, session_id);
 }
 
 #[no_mangle]
@@ -131,9 +130,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         Err(_) => return,
     };
 
-    std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref);
-    });
+    engine::preload_in_background(&target_ref);
 }
 
 #[no_mangle]
@@ -157,15 +154,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         if let Some(old) = guard.take() {
             old.shared.cancelled.store(true, Ordering::SeqCst);
             old.shared.finalized.store(true, Ordering::SeqCst);
-            if let Some(tx) = old
-                .shared
-                .stream_cmd_tx
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .clone()
-            {
-                let _ = tx.send(crate::engine::StreamCmd::Cancel);
-            }
+            send_cmd(&old.shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
             *old.stream.lock().unwrap_or_else(|p| p.into_inner()) = None;
         }
     }
@@ -254,10 +243,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     );
 
     if !engine::is_engine_loaded() {
-        let preload_ref = shared.target.clone();
-        std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_ref);
-        });
+        engine::preload_in_background(&shared.target);
     }
 
     let mon_shared = shared.clone();
@@ -303,15 +289,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     if let Some(session) = guard.as_ref() {
         session.shared.cancelled.store(true, Ordering::SeqCst);
         session.shared.finalized.store(true, Ordering::SeqCst);
-        if let Some(tx) = session
-            .shared
-            .stream_cmd_tx
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
-        {
-            let _ = tx.send(crate::engine::StreamCmd::Cancel);
-        }
+        send_cmd(
+            &session.shared.stream_cmd_tx,
+            crate::engine::StreamCmd::Cancel,
+        );
         *session.stream.lock().unwrap_or_else(|p| p.into_inner()) = None;
     }
     *guard = None;
@@ -372,20 +353,7 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
             shared.speech_run_samples.store(0, Ordering::SeqCst);
         }
 
-        let mut current_bits = shared.noise_floor_bits.load(Ordering::Relaxed);
-        loop {
-            let current_val = f32::from_bits(current_bits);
-            let new_val = (current_val * 0.95 + level * 0.05).clamp(0.0, 1.0);
-            match shared.noise_floor_bits.compare_exchange_weak(
-                current_bits,
-                new_val.to_bits(),
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => break,
-                Err(b) => current_bits = b,
-            }
-        }
+        crate::audio::update_noise_floor(&shared.noise_floor_bits, level);
     }
 
     let now_ms = shared.started_at.elapsed().as_millis() as u64;
@@ -573,14 +541,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     let mut env = match shared.jvm.attach_current_thread() {
         Ok(e) => e,
         Err(_) => {
-            if let Some(tx) = shared
-                .stream_cmd_tx
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .clone()
-            {
-                let _ = tx.send(crate::engine::StreamCmd::Cancel);
-            }
+            send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
             clear_session(&shared);
             return;
         }
@@ -599,14 +560,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     }
 
     if shared.total_pushed.load(Ordering::SeqCst) < 3200 {
-        if let Some(tx) = shared
-            .stream_cmd_tx
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone()
-        {
-            let _ = tx.send(crate::engine::StreamCmd::Cancel);
-        }
+        send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
         call_error(&mut env, target, ERROR_NO_MATCH, shared.session_id);
         clear_session(&shared);
         return;
@@ -623,14 +577,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     {
         let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if shared.streaming_active.load(Ordering::SeqCst) {
-            if let Some(tx) = shared
-                .stream_cmd_tx
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .clone()
-            {
-                let _ = tx.send(crate::engine::StreamCmd::Stop);
-            }
+            send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Stop);
             return;
         }
     }

@@ -1,3 +1,22 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+
+pub fn update_noise_floor(noise_floor_bits: &AtomicU32, level: f32) {
+    let mut current_bits = noise_floor_bits.load(Ordering::Relaxed);
+    loop {
+        let current_val = f32::from_bits(current_bits);
+        let new_val = (current_val * 0.95 + level * 0.05).clamp(0.0, 1.0);
+        match noise_floor_bits.compare_exchange_weak(
+            current_bits,
+            new_val.to_bits(),
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => break,
+            Err(b) => current_bits = b,
+        }
+    }
+}
+
 #[inline]
 pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     #[cfg(target_arch = "aarch64")]
