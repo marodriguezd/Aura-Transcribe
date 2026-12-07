@@ -680,7 +680,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 editModel.setAdapter(new ArrayAdapter<>(
                         PostProcessSettingsActivity.this,
                         android.R.layout.simple_list_item_1, models));
-                UiNotify.shortToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_loaded) + " (" + models.size() + ")");
+                UiNotify.shortToast(PostProcessSettingsActivity.this,
+                getString(R.string.pp_models_loaded) + " (" + models.size() + ")");
                 editModel.showDropDown();
             }
 
@@ -689,7 +690,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 btnRefreshModels.setEnabled(true);
                 String detail = PostProcessor.MISSING_API_KEY_ERROR.equals(error)
                         ? getString(R.string.pp_api_key_required) : error;
-                UiNotify.longToast(PostProcessSettingsActivity.this, getString(R.string.pp_models_error) + ": " + detail);
+                UiNotify.longToast(PostProcessSettingsActivity.this,
+                getString(R.string.pp_models_error) + ": " + detail);
             }
         });
     }

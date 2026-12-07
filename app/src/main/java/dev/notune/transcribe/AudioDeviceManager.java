@@ -260,7 +260,9 @@ public final class AudioDeviceManager {
         int bufferSize = captureBufferSize();
 
         boolean useVoiceComm = !MIC_MODE_BUILTIN_ONLY.equals(micPreference) && isBluetoothConnected(context);
-        int primarySource = useVoiceComm ? MediaRecorder.AudioSource.VOICE_COMMUNICATION : MediaRecorder.AudioSource.VOICE_RECOGNITION;
+        int primarySource = useVoiceComm
+                ? MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                : MediaRecorder.AudioSource.VOICE_RECOGNITION;
         int fallbackSource = useVoiceComm ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
 
         AudioDeviceInfo target = findTargetDevice(context, micPreference);
@@ -461,7 +463,11 @@ public final class AudioDeviceManager {
         try {
             try {
                 android.bluetooth.BluetoothAdapter adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
-                if (adapter != null && adapter.isEnabled()) if (adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) return true;
+                if (adapter != null && adapter.isEnabled()
+                        && adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET)
+                                == android.bluetooth.BluetoothAdapter.STATE_CONNECTED) {
+                    return true;
+                }
             } catch (Exception ignored) {}
 
             AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);

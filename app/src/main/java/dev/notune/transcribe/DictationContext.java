@@ -16,8 +16,11 @@ public final class DictationContext {
     }
 
     public static DictationContext of(String appPackage, String textBeforeCursor, String selectedText) {
-        String pkg = normalizeAppPackage(appPackage), before = normalizeTextBeforeCursor(textBeforeCursor), selected = normalizeSelectedText(selectedText);
-        return pkg.isEmpty() && before.isEmpty() && selected.isEmpty() ? EMPTY : new DictationContext(pkg, before, selected);
+        String pkg = normalizeAppPackage(appPackage);
+        String before = normalizeTextBeforeCursor(textBeforeCursor);
+        String selected = normalizeSelectedText(selectedText);
+        boolean empty = pkg.isEmpty() && before.isEmpty() && selected.isEmpty();
+        return empty ? EMPTY : new DictationContext(pkg, before, selected);
     }
 
     private static String normalizeAppPackage(String v) {
@@ -49,12 +52,15 @@ public final class DictationContext {
         if (this == o) return true;
         if (!(o instanceof DictationContext)) return false;
         DictationContext t = (DictationContext) o;
-        return appPackage.equals(t.appPackage) && textBeforeCursor.equals(t.textBeforeCursor) && selectedText.equals(t.selectedText);
+        return appPackage.equals(t.appPackage)
+                && textBeforeCursor.equals(t.textBeforeCursor)
+                && selectedText.equals(t.selectedText);
     }
 
     @Override public int hashCode() { return Objects.hash(appPackage, textBeforeCursor, selectedText); }
     @Override public String toString() {
-        return "DictationContext{" + "appPackage='" + appPackage + '\'' + ", textBeforeCursorLen=" + textBeforeCursor.length()
+        return "DictationContext{" + "appPackage='" + appPackage + '\''
+                + ", textBeforeCursorLen=" + textBeforeCursor.length()
                 + ", selectedTextLen=" + selectedText.length() + '}';
     }
 }

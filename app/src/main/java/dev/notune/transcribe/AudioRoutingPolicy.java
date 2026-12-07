@@ -10,11 +10,19 @@ public final class AudioRoutingPolicy {
     public static final int TYPE_USB_HEADSET = 22;
     public static final int TYPE_HEARING_AID = 23;
     public static final int TYPE_BLE_HEADSET = 26;
+    // LE Audio speakers are output-only, so they are never an input candidate.
     public static final int TYPE_BLE_SPEAKER = 27;
 
     public static final class Candidate {
-        public final int type; public final boolean source; public final int id;
-        public Candidate(int type, boolean source, int id) { this.type = type; this.source = source; this.id = id; }
+        public final int type;
+        public final boolean source;
+        public final int id;
+
+        public Candidate(int type, boolean source, int id) {
+            this.type = type;
+            this.source = source;
+            this.id = id;
+        }
     }
 
     private AudioRoutingPolicy() {}
@@ -30,8 +38,24 @@ public final class AudioRoutingPolicy {
     private static Candidate select(List<Candidate> devices, boolean bluetoothAllowed,
                                     boolean wiredUsbAllowed, boolean requireSource) {
         if (devices == null || devices.isEmpty()) return null;
-        if (bluetoothAllowed) for (Candidate c : devices) if (c != null && (!requireSource || c.source) && isBluetoothInputType(c.type)) return c;
-        if (wiredUsbAllowed) for (Candidate c : devices) if (c != null && (!requireSource || c.source) && isWiredOrUsbInputType(c.type)) return c;
+        if (bluetoothAllowed) {
+            Candidate bluetooth = firstMatching(devices, requireSource, true);
+            if (bluetooth != null) return bluetooth;
+        }
+        if (wiredUsbAllowed) return firstMatching(devices, requireSource, false);
+        return null;
+    }
+
+    private static Candidate firstMatching(List<Candidate> devices, boolean requireSource,
+                                           boolean bluetooth) {
+        for (Candidate candidate : devices) {
+            if (candidate == null) continue;
+            if (requireSource && !candidate.source) continue;
+            boolean matches = bluetooth
+                    ? isBluetoothInputType(candidate.type)
+                    : isWiredOrUsbInputType(candidate.type);
+            if (matches) return candidate;
+        }
         return null;
     }
 

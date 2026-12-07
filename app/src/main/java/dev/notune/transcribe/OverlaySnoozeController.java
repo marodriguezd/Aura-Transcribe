@@ -43,9 +43,14 @@ final class OverlaySnoozeController {
 
     boolean leave() {
         if (!snoozed) return false;
+        clear();
+        return true;
+    }
+
+    /** Ends the snooze without touching the window, for a destroyed service. */
+    void clear() {
         snoozed = false;
         cancel.run();
         storage.write(null);
-        return true;
     }
 }

@@ -18,7 +18,9 @@ final class PromptTemplate {
                          boolean voiceEditEnabled, String voiceEditPrompt) {
         if (context != null && !context.getSelectedText().isEmpty()) {
             if (resolvedPrompt != null && resolvedPrompt.contains("${selected_text}")) return resolvedPrompt;
-            if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) return voiceEditPrompt;
+            if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) {
+            return voiceEditPrompt;
+        }
         }
         return resolvedPrompt;
     }

@@ -10,13 +10,40 @@ public final class SourceLanguageResolver {
     private static final Set<String> SUPPORTED = new HashSet<>(Arrays.asList(
             "en", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko"));
 
-    private static final Set<String> STOP_EN = new HashSet<>(Arrays.asList("the","and","that","with","have","this","from","they","would","about","there","their","what","which","when","your","will","can","just","because","into","people","think","know","going","really","very","here","some","than","welcome","back","hello","everyone","today"));
-    private static final Set<String> STOP_ES = new HashSet<>(Arrays.asList("los","las","del","una","para","con","por","pero","como","esta","este","esto","son","todo","todos","fue","muy","sin","sobre","entre","cuando","desde","porque","nosotros","tienen","hace","donde","hola","bienvenidos","hoy"));
-    private static final Set<String> STOP_FR = new HashSet<>(Arrays.asList("les","des","dans","pour","avec","sur","pas","plus","cette","sont","mais","comme","tout","tous","aussi","fait","bien","sans","entre","quand","depuis","parce","nous","vous","ils","elle","leurs","bonjour","bienvenue"));
-    private static final Set<String> STOP_DE = new HashSet<>(Arrays.asList("der","die","das","und","ist","nicht","mit","auf","sich","dem","den","ein","eine","als","auch","aber","oder","wie","wir","sind","war","wird","noch","nach","durch","wenn","nur","hallo","willkommen","heute"));
-    private static final Set<String> STOP_IT = new HashSet<>(Arrays.asList("che","non","per","sono","della","delle","degli","anche","questo","questa","essere","molto","hanno","fatto","tutto","tutti","dalla","nella","quando","siamo","dopo","prima","sempre","ciao","benvenuti","oggi"));
-    private static final Set<String> STOP_PT = new HashSet<>(Arrays.asList("uma","com","mais","mas","foi","seus","suas","pela","pelo","nos","das","dos","isso","muito","quando","sobre","depois","ainda","mesmo","ola","bem","hoje"));
-    private static final Set<String> ULTRA_EXCLUSIVE = new HashSet<>(Arrays.asList("the","and","that","with","this","from","they","welcome","hello","everyone","los","las","del","pero","nosotros","bienvenidos","les","dans","avec","cette","bonjour","der","und","nicht","wir","della","degli","questo","questa","sono","muito","isso","seus","pela"));
+    private static final Set<String> STOP_EN = tokens(
+            "the", "and", "that", "with", "have", "this", "from", "they", "would", "about",
+            "there", "their", "what", "which", "when", "your", "will", "can", "just", "because",
+            "into", "people", "think", "know", "going", "really", "very", "here", "some", "than",
+            "welcome", "back", "hello", "everyone", "today");
+    private static final Set<String> STOP_ES = tokens(
+            "los", "las", "del", "una", "para", "con", "por", "pero", "como", "esta", "este",
+            "esto", "son", "todo", "todos", "fue", "muy", "sin", "sobre", "entre", "cuando",
+            "desde", "porque", "nosotros", "tienen", "hace", "donde", "hola", "bienvenidos", "hoy");
+    private static final Set<String> STOP_FR = tokens(
+            "les", "des", "dans", "pour", "avec", "sur", "pas", "plus", "cette", "sont", "mais",
+            "comme", "tout", "tous", "aussi", "fait", "bien", "sans", "entre", "quand", "depuis",
+            "parce", "nous", "vous", "ils", "elle", "leurs", "bonjour", "bienvenue");
+    private static final Set<String> STOP_DE = tokens(
+            "der", "die", "das", "und", "ist", "nicht", "mit", "auf", "sich", "dem", "den", "ein",
+            "eine", "als", "auch", "aber", "oder", "wie", "wir", "sind", "war", "wird", "noch",
+            "nach", "durch", "wenn", "nur", "hallo", "willkommen", "heute");
+    private static final Set<String> STOP_IT = tokens(
+            "che", "non", "per", "sono", "della", "delle", "degli", "anche", "questo", "questa",
+            "essere", "molto", "hanno", "fatto", "tutto", "tutti", "dalla", "nella", "quando",
+            "siamo", "dopo", "prima", "sempre", "ciao", "benvenuti", "oggi");
+    private static final Set<String> STOP_PT = tokens(
+            "uma", "com", "mais", "mas", "foi", "seus", "suas", "pela", "pelo", "nos", "das",
+            "dos", "isso", "muito", "quando", "sobre", "depois", "ainda", "mesmo", "ola", "bem",
+            "hoje");
+    private static final Set<String> ULTRA_EXCLUSIVE = tokens(
+            "the", "and", "that", "with", "this", "from", "they", "welcome", "hello", "everyone",
+            "los", "las", "del", "pero", "nosotros", "bienvenidos", "les", "dans", "avec", "cette",
+            "bonjour", "der", "und", "nicht", "wir", "della", "degli", "questo", "questa", "sono",
+            "muito", "isso", "seus", "pela");
+
+    private static Set<String> tokens(String... words) {
+        return new HashSet<>(Arrays.asList(words));
+    }
 
     public static String resolve(String text, String modelLanguageTag) {
         String fromModel = primaryCode(modelLanguageTag);
@@ -63,10 +90,22 @@ public final class SourceLanguageResolver {
         for (int i = 0; i < lower.length(); ) {
             int cp = lower.codePointAt(i);
             i += Character.charCount(cp);
-            if ((cp >= 0x3040 && cp <= 0x309F) || (cp >= 0x30A0 && cp <= 0x30FF)) { hasKana = true; continue; }
-            if (cp >= 0xAC00 && cp <= 0xD7AF) { hasHangul = true; continue; }
-            if (cp >= 0x4E00 && cp <= 0x9FFF) { hasCjk = true; continue; }
-            if (cp >= 0x0400 && cp <= 0x04FF) { hasCyrillic = true; continue; }
+            if ((cp >= 0x3040 && cp <= 0x309F) || (cp >= 0x30A0 && cp <= 0x30FF)) {
+                hasKana = true;
+                continue;
+            }
+            if (cp >= 0xAC00 && cp <= 0xD7AF) {
+                hasHangul = true;
+                continue;
+            }
+            if (cp >= 0x4E00 && cp <= 0x9FFF) {
+                hasCjk = true;
+                continue;
+            }
+            if (cp >= 0x0400 && cp <= 0x04FF) {
+                hasCyrillic = true;
+                continue;
+            }
             sawLatinLetter |= (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')
                     || (cp >= 0x00C0 && cp <= 0x024F);
             if (cp == 'ñ' || cp == '¿' || cp == '¡') return "es";
@@ -85,11 +124,24 @@ public final class SourceLanguageResolver {
         if (!sawLatinLetter) return null;
         int best = Math.max(Math.max(de, fr), Math.max(it, pt));
         if (best < 1) return null;
-        int winners = 0; String winLang = null;
-        if (de == best) { winners++; winLang = "de"; }
-        if (fr == best) { winners++; winLang = "fr"; }
-        if (it == best) { winners++; winLang = "it"; }
-        if (pt == best) { winners++; winLang = "pt"; }
+        int winners = 0;
+        String winLang = null;
+        if (de == best) {
+            winners++;
+            winLang = "de";
+        }
+        if (fr == best) {
+            winners++;
+            winLang = "fr";
+        }
+        if (it == best) {
+            winners++;
+            winLang = "it";
+        }
+        if (pt == best) {
+            winners++;
+            winLang = "pt";
+        }
         return winners == 1 ? winLang : null;
     }
 

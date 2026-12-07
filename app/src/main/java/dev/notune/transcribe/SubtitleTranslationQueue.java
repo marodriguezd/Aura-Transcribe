@@ -8,7 +8,10 @@ final class SubtitleTranslationQueue {
     static final class Job {
         final String text;
         final int generation;
-        Job(String text, int generation) { this.text = text; this.generation = generation; }
+        Job(String text, int generation) {
+            this.text = text;
+            this.generation = generation;
+        }
     }
 
     private final ArrayDeque<Job> jobs = new ArrayDeque<>();

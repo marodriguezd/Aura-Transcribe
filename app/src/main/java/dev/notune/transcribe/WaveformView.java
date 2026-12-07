@@ -22,9 +22,20 @@ public class WaveformView extends View {
     private int barColor = Color.WHITE;
     private ValueAnimator animator;
 
-    public WaveformView(Context c) { super(c); init(); }
-    public WaveformView(Context c, AttributeSet a) { super(c, a); init(); }
-    public WaveformView(Context c, AttributeSet a, int s) { super(c, a, s); init(); }
+    public WaveformView(Context c) {
+        super(c);
+        init();
+    }
+
+    public WaveformView(Context c, AttributeSet a) {
+        super(c, a);
+        init();
+    }
+
+    public WaveformView(Context c, AttributeSet a, int s) {
+        super(c, a, s);
+        init();
+    }
 
     private void init() {
         paint.setStyle(Paint.Style.FILL);
