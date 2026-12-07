@@ -384,6 +384,10 @@ public class LiveSubtitleService extends Service {
         startAudioThread();
     }
 
+    // Playback capture is API 29+; startAudioCapture is only reached after the
+    // projection setup has already required Q.
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    @SuppressLint("MissingPermission")
     private AudioRecord buildCaptureRecord() {
         AudioPlaybackCaptureConfiguration config = new AudioPlaybackCaptureConfiguration.Builder(mMediaProjection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA)

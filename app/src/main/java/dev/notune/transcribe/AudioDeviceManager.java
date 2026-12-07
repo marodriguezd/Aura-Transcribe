@@ -10,6 +10,8 @@ import android.media.MediaRecorder;
 import android.os.Build;
 import android.util.Log;
 
+import android.annotation.SuppressLint;
+
 import androidx.annotation.RequiresApi;
 import androidx.core.content.ContextCompat;
 
@@ -309,6 +311,8 @@ public final class AudioDeviceManager {
         return Math.max(minBuf * 4, 8192);
     }
 
+    // Every caller checks canRecordAudio first, which lint cannot follow across methods.
+    @SuppressLint("MissingPermission")
     private static AudioRecord buildRecord(int source, int bufferSize) {
         return new AudioRecord.Builder()
             .setAudioSource(source)
