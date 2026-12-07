@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases S, T, 2 cerradas con CI verde (`47881655241` en `66d5e25`). Fase 4 Ola A1 ejecutada (captura/VAD/pump compartidos, `D52`); Fase 5 (Java + Layouts) REABIERTA para refactorización estructural (`D50` revoca `D48`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último código CI verde confirmado: 2026-12-07 (`66d5e25`, run `47881655241`) · Ola A1: producción **24 340**, gates locales verdes.
+> **Estado: en ejecución — Fases S, T, 2 cerradas y Fase 4 Ola A1 CERRADA con CI verde (`47909705650` en `b543aab`, ambos jobs `success`). Pendientes: Fase 4 Ola A2 (`src/` JNI/motores) y Fase 5 (Olas B1–B4 Java + Olas C1–C2 Layouts).**
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Checkpoint actual CI verde: 2026-12-07 (`b543aab`, run `47909705650`, producción **24 340**, `−24,66 %`) · Siguiente: **Ola A2**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -23,48 +23,48 @@ Reglas duras que gobiernan todo el programa:
 
 ---
 
-## 1. Línea base y estado verificado (`06c9f35` → `66d5e25` / `5aa6fc3`)
+## 1. Línea base y estado verificado (`06c9f35` → `b543aab`)
 
-Medición reproducible con el script de §1.3 en `HEAD` (código `66d5e25`, run `47881655241` verde en ambos jobs):
+Medición reproducible con el script de §1.3 en `HEAD` (`b543aab`, run `47909705650` verde en ambos jobs):
 
-| Ámbito | Baseline (`06c9f35`) | Actual (`66d5e25`) | Δ | Comentarios | Código (líneas) | `code_chars` |
+| Ámbito | Baseline (`06c9f35`) | Actual (`b543aab`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
 | Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 179** (90 arch.: 15 575 base + 1 604 nuevas) | −6 603 (−27,76 %) | 5 682 → **67** | 16 103 → **15 045** | 518 624 → **517 149** |
-| Rust `src/` | 6 059 (15 arch.) | **5 084** (15 arch.) | −975 (−16,09 %) | 976 → **52** | 4 628 → **4 439** | 117 576 → **112 103** |
+| Rust `src/` | 6 059 (15 arch.) | **5 084** (15 arch.) | −975 (−16,09 %) | 976 → **52** | 4 628 → **4 439** | 117 576 → **112 087** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,81 %) | 227 → **7** | 1 992 → **1 826** | 51 026 → **48 452** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 340 (116)** | **−7 968 (−24,66 %)** | **6 885 → 126** | **22 723 → 21 310** | **687 226 → 677 704** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 340 (116)** | **−7 968 (−24,66 %)** | **6 885 → 126** | **22 723 → 21 310** | **687 226 → 677 688** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — Ola C | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | **212** | 2 353 | pendiente de Ola C |
 | `res/values*/strings.xml` | 6 407 | 6 407 | intocable | — | — | — |
 
-**Lo ya completado y verificado en CI (`47881655241` en `66d5e25`):**
+**Lo ya completado y verificado en CI (`47909705650` en `b543aab`):**
 - Fases **S** y **T** cerradas con CI verde (`volatile int sessionId`, `OverlaySnoozeController.clear()`, `FloatingOverlayTest` migrado sin perder aserciones, minificación tóxica revertida con `gt120 = 10` solo URLs/regex, `// SAFETY:` y comentarios whitelist restaurados, guardas de visibilidad/migración/JNI restauradas, `OverlayDismissTargetTest` añadido).
-- Fase **4** (`crates/` −206 lín. en `c945c14`; `src/` −117 lín. de micro-dedup) y Fase **5** incrementos 1–2 (`VoiceRecognitionService`, `ReasoningOutput`, `abandonPauseAudio`, `overflowCut`, −67 lín.) verdes en CI (`47881655241`). Sin embargo, **Fase 4 (`src/`) y Fase 5 (Java + Layouts) se REABREN (`D50` revoca `D48`)** porque el ahorro estructural real sigue intacto.
-- **Dónde está todo el ahorro grande pendiente:** en **Ola A (`src/*.rs` estructural: 5 120 lín., 72 `.clone()`, captura/VAD/streaming gemelos y funciones >120 lín.)**, **Ola B (consolidación Java estructural: eliminar boilerplate `Host` +229 netas, S11/S8, FQNs y UI wiring en 17 179 lín.)**, y **Ola C (`res/layout/*.xml`: 2 662 lín. con 212 lín. de comentarios XML + estilos Material 3)**.
+- Fase **4** (`crates/` −206 lín. en `c945c14`; `src/` −117 lín. micro-dedup + **Ola A1** `5 120 → 5 084`: `voice_session` `639`, `recog_service` `489`, `audio` `466`, verde en `47909705650`) y Fase **5** incrementos 1–2 (`VoiceRecognitionService`, `ReasoningOutput`, `abandonPauseAudio`, `overflowCut`) verdes en CI. Siguen abiertas **Ola A2** (`src/` JNI/motores) y **Fase 5** (Olas B1–B4 + C1–C2) bajo `D50`.
+- **Dónde está todo el ahorro grande pendiente:** en **Ola A2 (`src/*.rs`: 5 084 lín., 71 `.clone()`, `jni_util`/`engine`/`subtitle`/`assets`)**, **Ola B (consolidación Java estructural: eliminar boilerplate `Host` +229 netas, S11/S8, FQNs y UI wiring en 17 179 lín.)**, y **Ola C (`res/layout/*.xml`: 2 662 lín. con 212 lín. de comentarios XML + estilos Material 3)**.
 
-### 1.1 Archivos que concentran la masa actual (`66d5e25`)
+### 1.1 Archivos que concentran la masa actual (`b543aab`)
 
-| Java (`17 179` total) | Base | Actual | | Rust (`7 197` total) | Base | Actual |
+| Java (`17 179` total) | Base | Actual | | Rust (`7 161` total) | Base | Actual |
 |---|---:|---:|---|---|---:|---:|
 | `FloatingOverlayService` | 3 729 | 2 298 | | `src/subtitle.rs` | 1 467 | 1 201 |
 | `RustInputMethodService` | 1 226 | 975 | | `src/engine.rs` | 1 217 | 958 |
 | `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 639 |
-| `LiveSubtitleService` | 1 280 | 929 | | `src/recog_service.rs` | 773 | 619 |
+| `LiveSubtitleService` | 1 280 | 929 | | `src/recog_service.rs` | 773 | 489 |
 | `PostProcessor` | 1 382 | 881 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
 | `PostProcessSettingsActivity` | 1 335 | 870 | | `src/assets.rs` | 426 | 392 |
 | `FloatingDictationAccessibilityService` | 1 158 | 776 | | `crates/aura-llm/src/engine.rs` *(hecho)* | 427 | 384 |
 | `SettingsManager` | 1 324 | 755 | | `src/corrector.rs` | 322 | 282 |
 | `NeuroSymbolicHarness` | 857 | 593 | | `src/transcribe_file.rs` | 233 | 214 |
 | `ModelsActivity` | 761 | 584 | | `crates/aura-core/src/context.rs` *(hecho)* | 270 | 213 |
-| `TranscribeFileActivity` | 752 | 570 | | `src/audio.rs` | 227 | 219 |
+| `TranscribeFileActivity` | 752 | 570 | | `src/audio.rs` | 227 | 466 |
 | `AudioDeviceManager` | 699 | 547 | | `src/jni_util.rs` | 237 | 214 |
 | 30 colaboradores nuevos (Java) | — | 1 604 | | `crates/aura-llm/src/{sanitize,lib}.rs` *(hecho)* | 423 | 399 |
 
 ### 1.2 Los "smells" no son código muerto
 
 No hay features huérfanas (`NeuroSymbolicHarness` lo usa `PostProcessor`; `CorrectionLearner` lo usan IME, overlay y `CustomWordsActivity`). El ahorro real pendiente viene de:
-- **Rust `src/` (5 120 lín. totales; 4 485 prod + 635 inline tests):** `src/voice_session.rs` (792) y `src/recog_service.rs` (619) siguen duplicando apertura de stream `cpal`, VAD y `streaming_pump`; quedan **72 `.clone()`** y **6 `env.new_string`** (`jni_util.rs` subió `+10` a 214 con `with_new_string`); y siguen funciones largas en `engine.rs` (958), `subtitle.rs` (1 201) y `assets.rs` (392).
+- **Rust `src/` (5 084 lín. totales; Ola A1 completada en captura/VAD/pump):** quedan **71 `.clone()`** y **6 `env.new_string`** (`jni_util.rs` subió `+10` a 214 con `with_new_string`), y siguen funciones largas en `engine.rs` (958), `subtitle.rs` (1 201) y `assets.rs` (392).
 - **Java estructural (17 179 lín. / 90 arch.):** el barrido anterior de bloques literales de 4–6 líneas dejó intactos el boilerplate de interfaces `Host` de 1 solo llamador (`+229` líneas netas entre `OverlayScopeController`, `OverlayDismissTarget`, `LocalModelSettings` y sus hosts), **S11** (`wrapForNight` ×5), **S8**, ~250 nombres totalmente cualificados (`android.widget.*`), spinners/diálogos repetidos entre Activities y duplicación interna de UI en `FloatingOverlayService` (2 298) y actividades grandes.
 - **XML (`res/layout/*.xml`, 2 662 lín.):** **212** líneas de comentarios XML narrativos + decenas de tarjetas/títulos/cuerpos/botones repetidos extraíbles a `styles.xml`.
 
@@ -116,7 +116,7 @@ EOF
 
 **Regla de contabilidad:** todo archivo nuevo en `app/src/main/java` tributa al presupuesto de su clúster padre (`progress.md` §3.2):
 
-| # | Clúster | Baseline | Actual (`66d5e25`, incl. nuevos) | Objetivo ideal | Estado real |
+| # | Clúster | Baseline | Actual (`b543aab`, incl. nuevos) | Objetivo ideal | Estado real |
 |---|---|---:|---:|---:|---|
 | C1 | Overlay flotante (`FloatingOverlayService` + 10 nuevos) | 3 729 | 2 298 + 650 = **2 948** | 1 750 | S1/S2/S18 cerrados; quitar `Host` de `Scope`/`Dismiss` + B3 + S8 en Fase 5. |
 | C2 | Accessibility (`FloatingDictationAccessibilityService` + `TextFieldSelection`) | 1 158 | 776 + 43 = **819** | 500 | Pendiente de consolidación estructural Ola B4. |
@@ -127,8 +127,8 @@ EOF
 | C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 716 | 2 639 + 270 = **2 909** | 1 750 | `overflowCut` hecho; quitar Javadoc/`@SuppressLint` sin nota + Ola B4. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 353 | 2 593 + 64 = **2 657** | 2 100 | `VoiceRecognitionService` `dispatch` hecho; `CorrectionLearner`/`AppProfileRules` en `SUELO`. |
 | | **Java subtotal** | **23 782** | **17 179** *(15 575 + 1 604)* | **11 200** | |
-| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 084) | **8 526** | **7 161** | **4 950** | `crates/` hecho (`47835428153`); `src/` Ola A1 hecha (`D52`), Ola A2 pendiente. |
-| | **TOTAL** | **32 308** | **24 376** | **16 154** | |
+| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 084) | **8 526** | **7 161** | **4 950** | `crates/` hecho (`47835428153`); `src/` Ola A1 hecha (`47909705650`), Ola A2 pendiente. |
+| | **TOTAL** | **32 308** | **24 340** | **16 154** | |
 
 ---
 
@@ -146,9 +146,9 @@ EOF
 
 ---
 
-## 4. Catálogo de smells con evidencia y estado real (`66d5e25`)
+## 4. Catálogo de smells con evidencia y estado real (`b543aab`)
 
-| # | Smell | Estado en `66d5e25` | Evidencia / Trabajo pendiente |
+| # | Smell | Estado en `b543aab` | Evidencia / Trabajo pendiente |
 |---|---|---|---|
 | S1 | Bloque `findViewById` duplicado en overlay | **Cerrado** | `bindOverlayViews()` en `FloatingOverlayService`. |
 | S2 | Método-dios `reapplyTheme()` (242 líneas) | **Cerrado** | `copyChrome()` + `inflateThemedOverlay()`. |
@@ -163,11 +163,11 @@ EOF
 | S11 | `Context`/inflater temático repetido (`wrapForNight` ×5) | **Abierto (Ola B2)** | Unificar en `ThemePrefs.themedContext`/`themedInflater` entre `FloatingOverlayService` (2×), `OverlayDismissTarget` y `RustInputMethodService` (2×). |
 | S12 | `Toast.makeText` repetido + insets | **Cerrado** | `UiNotify` + `SystemBars`. |
 | S13 | Builders de notificación/FGS duplicados | **Cerrado** | `Notifications`. |
-| S14 | Rust: `.clone()` defensivo y plumbing JNI | **En curso (`crates/` hecho; `src/` reabierto Ola A)** | **`crates/` cerrado (`c945c14`, −206 lín., 3 `.clone()`).** En `src/` siguen **72 `.clone()`** (`voice_session.rs` 24, `subtitle.rs` 15, `engine.rs` 13, `recog_service.rs` 9, `transcribe_file.rs` 7, `corrector.rs` 4) + **6 `env.new_string`** (`assets.rs` 4, `jni_util.rs` 1, `recog_service.rs` 1; `jni_util.rs` engordó `204 → 214`). |
-| S15 | Rust: bloques `match`, funciones largas y captura/streaming gemelos | **En curso (`crates/` hecho; `src/` reabierto Ola A)** | Falta unificar apertura `cpal`/VAD/`streaming_pump` entre `voice_session.rs` (792) y `recog_service.rs` (619) + simplificar `subtitle.rs` (1 201), `engine.rs` (958) y `assets.rs` (392). |
+| S14 | Rust: `.clone()` defensivo y plumbing JNI | **En curso (`crates/` + Ola A1 hechos; Ola A2 pendiente)** | **`crates/` cerrado (`c945c14`, −206 lín., 3 `.clone()`).** En `src/` siguen **71 `.clone()`** (`voice_session.rs` 23, `subtitle.rs` 15, `engine.rs` 13, `recog_service.rs` 9, `transcribe_file.rs` 7, `corrector.rs` 4) + **6 `env.new_string`** (`assets.rs` 4, `jni_util.rs` 1, `recog_service.rs` 1; `jni_util.rs` subió `204 → 214`). |
+| S15 | Rust: bloques `match`, funciones largas y captura/streaming gemelos | **En curso (Ola A1 hecha; falta Ola A2)** | Captura `cpal`/VAD/`streaming_pump` unificados en `src/audio.rs` (`b543aab`); falta simplificar `jni_util.rs` (214), `engine.rs` (958), `subtitle.rs` (1 201) y `assets.rs` (392). |
 | S16 | Métodos Java > 60 líneas | **Cerrado** | 0 métodos top-level > 60 líneas en Java main. |
 | S17 | Idiomas Java 17, FQNs, comentarios/supresiones y limpieza | **En curso (Ola B1/B2/C1)** | Quedan ~250 FQNs (`android.widget.*`), spinners/diálogos repetidos, Javadoc fuera de whitelist en `ReasoningOutput.java:3`, `@SuppressLint("MissingPermission")` sin nota en `LiveSubtitleService.java:364`, y **212** líneas de comentarios XML en `res/layout/`. Respetar `minSdk = 26`. |
-| S18 | Regresiones de auditoría 2026-12-07 (`volatile`, CI, snooze, whitelist) | **Cerrado (`304df64`..`6a82cb1`)** | `volatile int sessionId`, CI verde (`47881655241` en `66d5e25`), `mSnooze.clear()`, `// SAFETY:` (incluidos 2 completados en `jni_util.rs`/`engine.rs`), indentaciones saneadas. |
+| S18 | Regresiones de auditoría 2026-12-07 (`volatile`, CI, snooze, whitelist) | **Cerrado (`304df64`..`b543aab`)** | `volatile int sessionId`, CI verde (`47909705650` en `b543aab`), `mSnooze.clear()`, `// SAFETY:` (nota: revisar `src/audio.rs:43` `acc3` por línea adicional), indentaciones saneadas. |
 
 ---
 
@@ -181,7 +181,7 @@ EOF
 | **1** | Comentarios y blancos | **Cerrada** | Solo comentarios whitelist + `// SAFETY:`. |
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
-| **4** | **Rust (`crates/` → `src/` en Olas A1–A2)** | **Reabierta (`D50` — refactor estructural)** | `crates/` hecho (`c945c14`). Ejecutar **Ola A1** (`audio` + `voice_session` + `recog_service`) y **Ola A2** (`jni_util` + `engine` + `subtitle` + `assets`) con CI verde (`478...` ambos jobs `success`). |
+| **4** | **Rust (`crates/` → `src/` en Olas A1–A2)** | **En curso (`crates/` + Ola A1 cerrados; falta Ola A2)** | **Ola A1** (`b543aab`, CI verde `47909705650`). Falta **Ola A2** (`jni_util` + `engine` + `subtitle` + `assets`) con CI verde (ambos jobs `success`). |
 | **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **Reabierta (`D50` — refactor estructural)** | Ejecutar **Ola B1–B4** (quitar `Host` +229, S11, UI/FQN, S8 + grandes clases) y **Ola C1–C2** (212 comentarios XML + `styles.xml`). CI verde en cada push. |
 | **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Final** | Definition of Done §14 completo. |
 
@@ -189,20 +189,13 @@ EOF
 
 ## 6. Fases restantes en detalle (Plan estructural `D50` — Olas A, B, C y D)
 
-**Regla crítica de paridad JNI y `Host`:** `scripts/check_jni_parity.py` lee textualmente los 37 nombres `#[no_mangle] pub unsafe extern "system" fn Java_dev_notune_transcribe_*` en los `.rs` (**PROHIBIDO** generar funciones JNI con macros). Además, **nunca** pushear un commit `docs:` separado sobre una ejecución CI en curso (`D51`): actualizar `progress.md` en el **mismo commit** que el código, y validar en CI con `gh run view <id> --json conclusion,jobs` que **ambos** jobs terminan en `"success"` (`cancelled` NO es verde).
+**Regla crítica de paridad JNI y `Host`:** `scripts/check_jni_parity.py` lee textualmente los 37 nombres `#[no_mangle] pub unsafe extern "system" fn Java_dev_notune_transcribe_*` en los `.rs` (**PROHIBIDO** generar funciones JNI con macros). Además, **nunca** pushear un commit `docs:` separado sobre una ejecución CI en curso (`D51`): actualizar `progress.md` en el **mismo commit** que el código, y validar en CI con `gh run view <id> --json conclusion,jobs` (o la API pública REST de GitHub si `gh` no tiene sesión en el harness activo) que **ambos** jobs terminan en `"success"` (`cancelled` NO es verde).
 
 ### Ola A — Rust `src/` estructural (`5 120 → ≤ 4 650`, ~−450 líneas reales; 1 push por sub-ola A1 y A2)
 
-1. **Ola A1 — Captura `cpal`, VAD y streaming compartidos (`src/audio.rs`, `src/voice_session.rs`, `src/recog_service.rs`):**
-   - `src/audio.rs` (219):
-     - Extraer `open_mic_16k_mono(...)` unificando `cpal::default_host` + `default_input_device` + `StreamConfig { channels: 1, sample_rate: SampleRate(16000), .. }` + `build_input_stream` + `s.play()` + `SendStream` entre `voice_session.rs:322-410` y `recog_service.rs:184-235`. Mantener `// SAFETY:` en `SendStream` y `fast_sum_squares`.
-     - Extraer `EndpointVad` (`observe(&self, data_len: usize, level: f32) -> bool`) que encapsule `noise_floor_bits`, `speech_started`, `last_voice_ms`, `speech_run_samples`, `started_at` y devuelva `true` **únicamente** en la transición `speech_started: false → true`, unificando `voice_session.rs:352-375` y `recog_service.rs:321-358` con ordenación `Acquire`/`Release` intacta y coste O(1) en callback `cpal`.
-   - `src/voice_session.rs` (792, 24 `.clone()`) + `src/recog_service.rs` (619, 9 `.clone()`):
-     - Extraer un helper compartido `run_streaming_pump(...)` que unifique el bucle idéntico de espera a `engine::get_engine()`, adquisición bajo `stream_lock`, `attach_current_thread`, `drain` a `local` y restauración mid-stream (`voice_session.rs:414-575` vs `recog_service.rs:399-528`). Eliminar `.clone()` evitables.
-     - **TRAMPA CRÍTICA:** `RecogServiceCallbackSafetyTest.java` exige **≥5 `jni_util::call_and_clear(`** en `src/recog_service.rs` y **prohíbe** `env.call_method` crudo en ese archivo.
-   - Gate A1: `cargo fmt --all -- --check` + `6/6 check_*.py` (JNI 37) + `10/10 test_*.py` + `progress.md` en el mismo commit → push → esperar ambos jobs `success`.
+1. **Ola A1 — CERRADA (`b543aab`, CI verde `47909705650`, `D52`):** `SendStream`, `open_mic_16k_mono`, `EndpointVad` y `run_streaming_pump` consolidados en `src/audio.rs` (466), consumidos por `src/voice_session.rs` (639) y `src/recog_service.rs` (489, 6 `jni_util::call_and_clear(`, 0 `env.call_method` crudo). `src/` `5 120 → 5 084` (`code_chars` `−1 418`).
 
-2. **Ola A2 — JNI compacto y motores centrales (`src/jni_util.rs`, `src/engine.rs`, `src/subtitle.rs`, `src/assets.rs`):**
+2. **Ola A2 *(siguiente paso inmediato)* — JNI compacto y motores centrales (`src/jni_util.rs`, `src/engine.rs`, `src/subtitle.rs`, `src/assets.rs`):**
    - `src/jni_util.rs` (214 → ~145): reemplazar `with_new_string` (que engordó `204 → 214` por wrapping de closures) por un helper compacto `call_str_session(env, obj, method, text, session_id)` para las 3 funciones `(Ljava/lang/String;I)V` y un helper compacto para `notify_status`/`notify_subtitle`. Exigir ahorro neto `< 204`.
    - `src/engine.rs` (958 → ~870): deduplicar las 2 invocaciones idénticas de `Engine::load(...)` en `do_load` (`L882` y `L916`), reducir los 13 `.clone()` innecesarios y descomponer/limpiar `run_stream` (153 lín.) manteniendo `model_language` re-leído por `run()`, reintento de `att_context_right` con `None`, `panic::catch_unwind` + recuperación de mutex envenenado y `// SAFETY:` en `mallopt`.
    - `src/subtitle.rs` (1 201 → ~1 080): factorizar `.lock().unwrap_or_else(|p| p.into_inner())` / checks repetidos de `GENERATION`, limpiar los 15 `.clone()` innecesarios en `initNative` (224 lín.), `run_stream_worker` (129 lín.) y `pushAudio` (125 lín.), preservando las constantes `MAX_FINAL_LAG_SAMPLES = 8s`, `MAX_PARTIAL_LAG_SAMPLES = 3s` y `MAX_PARTIAL_COST_SECS = 2.0`.
@@ -277,8 +270,8 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 
 - **Prohibido en local (`AGENTS.md` §3):** `cargo build`, `cargo check`, `cargo ndk`, `cargo test` (y evitar cargas nativas Gradle pesadas; toda compilación arm64 y suite Rust corre en GitHub Actions).
 - **Permitido en local:** `cargo fmt --all` / `--check`, todos los `python3 scripts/check_*.py` (6 gates) y `scripts/test_*.py` (10 self-tests), `cmp`, `git`, medición §1.3, auditoría `--follow` de tests. (Si se necesita reproducir un fallo JVM/lint puntual, en este host hay JDK 21 + Android SDK, pero el gate oficial sigue siendo GitHub Actions.)
-- **Obligatorio en CI (GitHub Actions — `gh` SÍ está autenticado en este host):** comprobar con `gh run list --branch refactor/1.0.8-slim` y `gh run view <id> --json conclusion,jobs` tras **cada** ola A1–A2 y B1–C2. Un run SOLO está verde cuando **ambos** jobs (`🛡️ Verification & Gauntlet Tests` y `🚀 Build & Deploy APK`) terminan en `"success"` (`cancelled` NO es verde).
-- **Regla anti-cancelación (`D51`):** nunca pushear un commit `docs:` suelto mientras el run de código siga ejecutándose (cancela el build por concurrencia y quema cuota de egress de caché). Actualizar `progress.md` en el **mismo commit** que el código. Si GitHub falla por cuota de egress o Maven Central `429 Too Many Requests` en `Generate resolved Gradle dependency license report`, esperar brevemente y reintentar una vez con `gh run rerun <id> --failed`.
+- **Obligatorio en CI (GitHub Actions):** comprobar tras **cada** ola A2 y B1–C2 con `gh run list --branch refactor/1.0.8-slim` y `gh run view <id> --json conclusion,jobs` — o si `gh` carece de credenciales en la subshell del arnés activo, consultar la API pública REST de GitHub (`https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs?branch=refactor/1.0.8-slim&per_page=10` y `.../actions/runs/<id>/jobs`). Un run SOLO está verde cuando **ambos** jobs (`🛡️ Verification & Gauntlet Tests` y `🚀 Build & Deploy APK`) terminan en `"success"` (`cancelled` NO es verde).
+- **Regla anti-cancelación (`D51`):** nunca pushear un commit `docs:` suelto mientras el run de código siga ejecutándose (cancela el build por concurrencia y quema cuota de egress de caché). Actualizar `progress.md` en el **mismo commit** que el código. Si GitHub falla por cuota de egress o Maven Central `429 Too Many Requests` en `Generate resolved Gradle dependency license report`, esperar brevemente y reintentar una vez (`gh run rerun <id> --failed` si está autenticado, o desde GitHub UI / commit vacío si no).
 
 ---
 
