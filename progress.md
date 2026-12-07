@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde (`47857546501` en `04b2c4d`); Fase 5 iniciada (consolidación Java). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
+> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde; Fase 5 incremento 1 verde (`47861779191` en `c0cf34d`). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,7 +26,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — primer incremento Java (`VoiceRecognitionService`) pendiente de CI; siguiente: clases grandes + `res/layout` |
+| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — incremento 1 (`VoiceRecognitionService`) verde en CI; siguiente: clases grandes + `res/layout` |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último CI verde confirmado `c945c14` / run `47835428153`) |
 | Producción (Java main + Rust) | **24 435** líneas (Java **17 238** = 15 686 baseline + 1 552 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **518 549** · Rust **161 957** (113 505 `src` + 48 452 `crates`) |
@@ -34,7 +34,7 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
 | Avance neto en líneas | **−24,37 %** (−7 873 líneas vs 32 308: Java −6 544, Rust −1 329) |
 | Hito alcanzado | **Fase S + T + 2 + Fase 4 verdes en CI; Fase 5 iniciada** (actual = 24 435; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
-| Estado de CI (GitHub Actions) | **VERDE** (`47857546501` en `04b2c4d`, ambos jobs `success`; antes `47851006787`, `47847000553`, `47835428153`). `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
+| Estado de CI (GitHub Actions) | **VERDE** (`47861779191` en `c0cf34d`; antes `47857546501`, `47851006787`, `47847000553`, `47835428153`), ambos jobs `success`. `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
@@ -400,7 +400,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | Clúster 4 (local) | Fase 4 Clúster 4 (`engine.rs` + `subtitle.rs`) | `src/` 5 150 → **5 120** (−30 lín., −394 `code_chars`), producción **24 443** (−24,34 %); `cargo fmt --all -- --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
 | **2026-12-07** | `110acba` (run `47854795512`) | Fase 4 Clúster 4, primer push | **CI ROJO**: 3 × `E0308` en `engine.rs` — `install_engine` devolvía `String` y `ready_status` es `&'static str`. Corregido el tipo de retorno (2 sitios + firma). |
 | **2026-12-07** | `04b2c4d` (run `47857546501`) | Fase 4 Clúster 4 + fix E0308 | **CI VERDE** (ambos jobs `success`). **Fase 4 cerrada:** Rust `crates/` 2 077 + `src/` **5 120** = 7 197 líneas (baseline 8 526, −15,6 %), producción **24 443** (−24,34 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
-| **2026-12-07** | Fase 5, incremento 1 (local) | `VoiceRecognitionService` (Java) | 231 → **223** (−8), producción **24 435** (−24,37 %); 6 gates Python + `cargo fmt --check` PASS. CI pendiente |
+| **2026-12-07** | `c0cf34d` (run `47861779191`) | Fase 5, incremento 1 (`VoiceRecognitionService`) | **CI VERDE** (ambos jobs `success`). 231 → **223** (−8), producción **24 435** (−24,37 %); 6 gates Python + `cargo fmt --check` PASS |
 
 ---
 
@@ -416,10 +416,11 @@ Legacy intactos:  __/47
 ## 8. Siguiente acción exacta
 
 1. **FASE 4 — Clúster 3 (`src/voice_session.rs` + `src/recog_service.rs`):** reducir `.clone()` (27 + 14) sustituyéndolos por borrows donde el `Arc`/`String` no cruce hilo, extraer helpers limpios de apertura de stream/estado/callbacks y partir métodos largos, sin cambiar orden ni semántica. **PITFALL:** todos los callbacks de `src/recog_service.rs` deben seguir pasando por `jni_util::call_and_clear`/`notify_*` (sin `env.call_method` crudo, lo exige `RecogServiceCallbackSafetyTest`); mantener callback `cpal` O(1), `SendStream` `// SAFETY:` y el slot compartido. `cargo fmt --check` + JNI parity 37 + 6 gates + 10 self-tests, actualizar `progress.md`, push y esperar CI verde (`/repos/marodriguezd/Aura-Transcribe/actions/runs`).
-2. **FASE 5 — Consolidación neta Java + Layouts (`res/layout`), sin `Host`-bloat ni minificación:**
-   - **Java (17 246):** empezar por `PostProcessSettingsActivity` (870), `LiveSubtitleService` (936), `RustInputMethodService` (1 001), `MainActivity` (972) y `PostProcess` (881): localizar duplicación real entre métodos hermanos (listeners, diálogos, bindings, hilos + `postOnUi`) y extraer helpers privados que **ahorren líneas netas**. Prohibido crear interfaces `Host` de 10–15 métodos.
-   - **`res/layout` (2 661):** extraer a `values/styles.xml` solo atributos resueltos por la **propia vista** (`textAppearance`, `textColor`, `app:tint`, `contentPadding`, paddings); los `android:layout_*` **no** se pueden aplicar desde un style porque los `LayoutParams` los genera el padre desde el `AttributeSet`.
-   - Gate por hito: 1–2 clases por commit, `./gradlew testDebugUnitTest`/`lintDebug` solo en CI, actualizar `progress.md` y esperar verde.
+2. **FASE 5 — continuar consolidación neta Java (17 238) + Layouts (2 661), sin `Host`-bloat ni minificación:**
+   - **Criterio de rentabilidad medido (nuevo, derivado de este incremento):** extraer un helper privado solo si el bloque repetido tiene **≥5 líneas de cuerpo** y aparece **≥3 veces**; si el helper cuesta más líneas que las que ahorra (p. ej. `clearBluetoothRoutes` en `AudioDeviceManager`, 2 usos) se deja como está y se anota. Así se evita el churn sin ahorro.
+   - **Siguientes objetivos, en orden:** `RustInputMethodService` (1 001 — secuencia `stopRecording` + liberar micrófono + abandonar audio focus + `updateRecordButtonUI(false)`, 4 sitios), `PostProcessSettingsActivity` (870 — 20 guardas `isFinishing() || isDestroyed()` y el patrón `mainHandler.post(guard + …)`), `LiveSubtitleService` (936), `MainActivity` (972), `PostProcessor` (881), `ModelsActivity` (584) y `TranscribeFileActivity` (570).
+   - **`res/layout` (2 661):** extraer a `values/styles.xml` solo atributos resueltos por la **propia vista** (`textAppearance`, `textColor`, `app:tint`, `contentPadding`, paddings); los `android:layout_*` **no** se pueden aplicar desde un style porque los `LayoutParams` los genera el padre desde el `AttributeSet` (descartado tras analizarlo: el ahorro real sería <100 líneas).
+   - Gate por hito: 1–2 clases por commit, `testDebugUnitTest`/`lintDebug` solo en CI, actualizar `progress.md` y esperar verde. No acumular sobre rojo.
 3. **FASE 6 — Cierre:** auditoría §14, CI `debug_telegram` + `android_release` (`validation_only=true`) y checklist de device smoke arm64.
 3. **FASE 4 — Clúster 4 (`src/engine.rs` + `src/subtitle.rs`):** reducir duplicación/matches largos y `.clone()` (12 + 16), manteniendo re-lectura de `model_language` por `run()`, reintento `att_context_right`, `catch_unwind` + mutex poison recovery, constantes de lag de subtítulos y `// SAFETY:`. Push y esperar CI verde.
 4. **FASE 5 — Consolidación neta Java + Layouts (`res/layout`):** reducir duplicación UI/lógica en las clases Java grandes (sin wrappers `Host` ni minificación ni APIs JDK 11+ fuera de `minSdk 26`), evaluar S8/S11, y refactorizar `app/src/main/res/layout/*.xml` (2 662 lín.) hacia `styles.xml` sin tocar `strings.xml`.

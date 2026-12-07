@@ -181,7 +181,7 @@ EOF
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **Cerrada** | Clústeres 1–4 verdes en CI (último: `47857546501` en `04b2c4d`). `crates` 2 077 + `src` 5 120 = 7 197 líneas. |
-| **5** | **Consolidación Java neta + `res/layout`** | **En curso (incremento 1: `VoiceRecognitionService`)** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
+| **5** | **Consolidación Java neta + `res/layout`** | **En curso (incremento 1 verde: `VoiceRecognitionService`)** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
 | **6** | **Cierre, auditoría final y device smoke** | **Final** | Definition of Done §14 completo. |
 
 ---
