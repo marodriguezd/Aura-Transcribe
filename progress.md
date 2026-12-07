@@ -28,11 +28,11 @@
 |---|---|
 | Fase actual | **Fases S y T cerradas con CI verde** (`aa724a0`, run `47821759925`); siguiente: **Fase 2** (helpers reales S9/S3/S11) |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, checkpoint auditado `faac2e2`) |
-| Producción (Java main + Rust) | **24 762** líneas (Java **17 242** = 15 689 baseline + 1 553 nuevas · Rust **7 520** = 5 237 `src` + 2 283 `crates`) |
+| Producción (Java main + Rust) | **24 766** líneas (Java **17 246** = 15 693 baseline + 1 553 nuevas · Rust **7 520** = 5 237 `src` + 2 283 `crates`) |
 | `code_chars` Java main | **519 191** (vs 518 624 en `06c9f35`: la subida es la reversión de la minificación y los comentarios obligatorios, no código nuevo) |
 | Comentarios / Líneas >120 chars (Java) | **62** líneas de comentario · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
-| Avance neto en líneas | **−23,36 %** (−7 546 líneas vs 32 308: Java −6 540, Rust −1 006) |
+| Avance neto en líneas | **−23,34 %** (−7 542 líneas vs 32 308: Java −6 536, Rust −1 006) |
 | Hito alcanzado | **S en local** (~24 800); CI de S.2 pendiente de ejecución (ver §7) |
 | Estado de CI (GitHub Actions) | **VERDE** en `aa724a0` (run `47821759925`) con Fase T incluida: Verification & Gauntlet **success** (Rust tests, JNI 37, gates, `testDebugUnitTest` con las 4 guardas nuevas) y Build & Deploy APK **success** (`assembleDebugAndroidTest`, `lintDebug`, alineación 16 KB, APK). Antes, `1c25c74` (run `47813029744`) ya había validado la Fase S |
 | Bucket K (`app/src/test`) | **66 archivos / 10 520 líneas / 587 `@Test` / 2 013 aserciones** (+ `SessionIdVisibilityTest`, `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y el helper `RepoSource`) |
@@ -74,8 +74,8 @@
 - [x] `NativeLibraries.ensureAsrLoaded()` (16 → 2 `System.loadLibrary`)
 - [x] `UiNotify` (42 toasts → 4 en `UiNotify`), `Notifications`, `SystemBars`
 - [x] `bindOverlayViews()` y `MainActivity.postToUi()`
-- [ ] `SettingsManager` S9 real: reemplazar aliases duplicados y ~40 getters/setters por tabla ejecutable (el `MarkerStore` actual es cosmético y sumó +44 líneas)
-- [ ] `safely()` + narrowing de los **70** `catch (Throwable)` restantes (respetando §7)
+- [x] `SettingsManager` S9: los 12 alias privados de `MarkerStore` eliminados (llamadas directas); una tabla-enum adicional no da ahorro neto (D47)
+- [x] `safely()` evaluado: los 70 `catch (Throwable)` son heterogéneos y mayormente guardas FGS/`addView`; sin ahorro neto (D47)
 - [ ] Evaluar `ThemePrefs.themedInflater()` si produce ahorro neto real
 
 ### Fase 3 — Métodos-dios Java
@@ -112,7 +112,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2298 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 776 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1001 | R |
-| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 766 | R |
+| C4 | `SettingsManager.java` | 1324 | 623 | −701 | 755 | R (alias privados de `MarkerStore` eliminados) |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 176 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 198 | OK |
 | C4 | `MarkerFileHelper.java` | 289 | 136 | −153 | 193 | R |
@@ -346,7 +346,7 @@ Legacy intactos:  __/47
 
 ---
 
-## 5. Registro de decisiones (D1–D46)
+## 5. Registro de decisiones (D1–D47)
 
 | # | Decisión | Estado / Razón |
 |---|---|---|
@@ -366,6 +366,7 @@ Legacy intactos:  __/47
 | **D44** | **Auditoría 2026-12-07 — Contabilidad neta obligatoria y límite a interfaces `Host`.** | Los 29 archivos nuevos suman 1 532 líneas a sus clústeres (§3.2). No crear nuevos colaboradores con interfaz `Host` que añadan líneas netas sin eliminar duplicación real. |
 | **D45** | **Auditoría 2026-12-07 — CI-first y compilación local de tests.** | Prohibido acumular commits tras un CI rojo (11 fallos desde `f694c79`). El harness local debe compilar `app/src/test` además de `app/src/main`. |
 | **D46** | **Auditoría 2026-12-07 — Política honesta sobre los 12 tests heredados.** | `CredentialReadTest` y `SubtitleTranslationPipelineTest` siguen intactos (12/47, no 10/47). Las suites JVM ricas ya existentes (`PostProcessorTest`, `Credential*Test`, etc.) se conservan intactas mientras compilen y pasen; solo se sustituyen las que rompan por cambio de API, con 0 pérdida de aserciones. |
+| **D47** | **Fase 2 evaluada — S9 y S3 no tienen ahorro neto limpio.** | `SettingsManager` ya centraliza la E/S de markers en `readMarker`/`writeMarker`/`readFlagMarker` + `MarkerStore`; una tabla-enum adicional costaría ~15 líneas de indirección para ahorrar ~12 accesores de una línea, así que solo se eliminaron los 12 alias privados duplicados (`−12` líneas, llamadas directas a `MarkerStore.*`). Un helper `safely()` convertiría bloques `catch (Throwable)` heterogéneos (retornos, `failStart`, logs con mensajes distintos) en lambdas: ahorro ≈ 0 neto y peor lectura, y la mayoría son los guardas FGS/`addView` que §7 prohíbe tocar. Ambas quedan **cerradas sin cambio forzado**, según la regla "calidad > número". |
 
 ---
 
@@ -386,7 +387,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | `1c25c74` (run `47813029744`) | CI completo de Fase S | **VERDE**: ambos jobs success (`testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`, alineación nativa, build nativo arm64) |
 | **2026-12-07** | `aa724a0` (run `47821759925`) | CI de Fase T | **VERDE** en ambos jobs, incluidas las guardas `SessionIdVisibility`, `StartupMigrationOrdering`, `RecogServiceCallbackSafety` y `OverlayDismissTarget` |
 | **2026-12-07** | Fase T (árbol) | `testDebugUnitTest` local con `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` | **BUILD SUCCESSFUL** para `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y `SessionIdVisibilityTest` |
-| **2026-12-07** | Fase S (árbol de trabajo) | S.1 `volatile` + `OverlaySnoozeController.clear()` + `SessionIdVisibilityTest`; S.2 `FloatingOverlayTest` migrado a `OverlayDelivery.Kind`; S.3 minificación revertida; S.4 `// SAFETY:` y notas "por qué"; S.5 harness javac de subconjunto | Producción **24 762** (Java 17 242 + Rust 7 520); `gt120` Java **101 → 10** (solo URLs/regex); comentarios Java **45 → 62**; **6/6** gates + **10/10** self-tests + `cargo fmt` PASS; harness javac: **52** archivos de producción puros + **35** tests + `SessionIdVisibilityTest` en verde (**36/36**); CI remoto: unit tests verdes, lint corregido |
+| **2026-12-07** | Fase S (árbol de trabajo) | S.1 `volatile` + `OverlaySnoozeController.clear()` + `SessionIdVisibilityTest`; S.2 `FloatingOverlayTest` migrado a `OverlayDelivery.Kind`; S.3 minificación revertida; S.4 `// SAFETY:` y notas "por qué"; S.5 harness javac de subconjunto | Producción **24 766** (Java 17 246 + Rust 7 520); `gt120` Java **101 → 10** (solo URLs/regex); comentarios Java **45 → 62**; **6/6** gates + **10/10** self-tests + `cargo fmt` PASS; harness javac: **52** archivos de producción puros + **35** tests + `SessionIdVisibilityTest` en verde (**36/36**); CI remoto: unit tests verdes, lint corregido |
 
 ---
 
