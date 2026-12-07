@@ -26,8 +26,8 @@ public final class CaptionSegmentBuffer {
             if (first != null && !first.finalText) break;
             Segment removed = segments.removeFirst();
             if (removed != null && removed.shown != null) {
-            windowStart = Math.max(0, windowStart - removed.shown.length() - 1);
-        }
+                windowStart = Math.max(0, windowStart - removed.shown.length() - 1);
+            }
         }
     }
 

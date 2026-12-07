@@ -49,13 +49,13 @@ public class AudioRecordBridge {
             if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "Failed to initialize AudioRecord");
                 if (audioRecord != null) {
-            try {
-                audioRecord.release();
-            } catch (RuntimeException ignored) {
-                // The record was already released on the capture path.
-            }
-            audioRecord = null;
-        }
+                    try {
+                        audioRecord.release();
+                    } catch (RuntimeException ignored) {
+                        // The record was already released on the capture path.
+                    }
+                    audioRecord = null;
+                }
                 if (callback != null) callback.onError("Failed to initialize AudioRecord");
                 AudioDeviceManager.releaseMicrophone(context);
                 return false;
@@ -115,8 +115,8 @@ public class AudioRecordBridge {
                 } else if (samplesRead < 0) {
                     Log.w(TAG, "AudioRecord read error: " + samplesRead);
                     if (callback != null && isRecording.get()) {
-            callback.onError("AudioRecord read error: " + samplesRead);
-        }
+                        callback.onError("AudioRecord read error: " + samplesRead);
+                    }
                     break;
                 }
             }

@@ -33,8 +33,8 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static final String LEGACY_KEY_SYSTEM_PROMPT = "system_prompt";
     private static final String LEGACY_KEY_API_KEY = "api_key";
     private static final String LEGACY_ENCRYPTED_PREFS_NAME = PREFS_NAME + "_encrypted";
-                                        private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
-                private static final String MIGRATION_SENTINEL = MarkerStore.MIGRATION_SENTINEL;
+    private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
+    private static final String MIGRATION_SENTINEL = MarkerStore.MIGRATION_SENTINEL;
     private static final String DEFAULT_API_URL = "https://api.openai.com/v1";
     private static final String DEFAULT_MODEL = "gpt-4o-mini";
 

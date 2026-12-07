@@ -699,8 +699,8 @@ public class FloatingOverlayService extends Service {
                         mSession.invalidate();
                         PostProcessor.cancelAllFor(FloatingOverlayService.this);
                         if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) {
-            deliverFinalText(mLastRawTranscript);
-        }
+                            deliverFinalText(mLastRawTranscript);
+                        }
                     }
                     return;
                 }
@@ -899,8 +899,8 @@ public class FloatingOverlayService extends Service {
     private int getRealScreenHeight() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return mWindowManager.getCurrentWindowMetrics().getBounds().height();
-        }
+                return mWindowManager.getCurrentWindowMetrics().getBounds().height();
+            }
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.y;
@@ -992,8 +992,8 @@ public class FloatingOverlayService extends Service {
     private int getRealScreenWidth() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return mWindowManager.getCurrentWindowMetrics().getBounds().width();
-        }
+                return mWindowManager.getCurrentWindowMetrics().getBounds().width();
+            }
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.x;
@@ -1786,8 +1786,8 @@ public class FloatingOverlayService extends Service {
             } else {
                 leaveRestingState(false);
                 if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) {
-            mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
-        }
+                    mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
+                }
                 snapToNearestEdge(null);
             }
         });

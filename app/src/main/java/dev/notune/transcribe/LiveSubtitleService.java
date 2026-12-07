@@ -468,8 +468,8 @@ public class LiveSubtitleService extends Service {
                 if (read > 0) {
                     totalRead += read;
                     if (BuildConfig.DEBUG && totalRead % (16000 * 5) < read) {
-            Log.d(TAG, "Reading audio... Total samples: " + totalRead);
-        }
+                        Log.d(TAG, "Reading audio... Total samples: " + totalRead);
+                    }
 
                     SubtitleAudioLoop.toNormalizedFloats(buffer, read, floatBuffer);
                     pushAudio(floatBuffer, read);

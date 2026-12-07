@@ -19,8 +19,8 @@ final class PromptTemplate {
         if (context != null && !context.getSelectedText().isEmpty()) {
             if (resolvedPrompt != null && resolvedPrompt.contains("${selected_text}")) return resolvedPrompt;
             if (voiceEditEnabled && voiceEditPrompt != null && !voiceEditPrompt.trim().isEmpty()) {
-            return voiceEditPrompt;
-        }
+                return voiceEditPrompt;
+            }
         }
         return resolvedPrompt;
     }
