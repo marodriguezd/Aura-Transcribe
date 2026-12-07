@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde; Fase 5 en curso (incrementos 1 y 2). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
+> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde; Fase 5 incrementos 1–2 verdes, Java en suelo limpio medido. Siguiente: decidir el trabajo de `res/layout` (riesgo visual) y saltar a Fase 6.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,7 +26,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — incremento 1 verde (`VoiceRecognitionService`); incremento 2 (`RustInputMethodService`, `LiveSubtitleService`, `ReasoningOutput`) pendiente de CI; siguiente: `MainActivity`, `PostProcessSettingsActivity` |
+| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 incrementos 1–2 VERDES** (`47881655241`); Java en suelo limpio medido (0 grupos de ≥4 líneas repetidos en las 3 clases mayores) |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último CI verde confirmado `c945c14` / run `47835428153`) |
 | Producción (Java main + Rust) | **24 376** líneas (Java **17 179** = 15 575 restantes del baseline + 1 604 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **517 149** · Rust **161 957** (113 505 `src` + 48 452 `crates`) |
@@ -34,7 +34,7 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
 | Avance neto en líneas | **−24,55 %** (−7 932 líneas vs 32 308: Java −6 603, Rust −1 329) |
 | Hito alcanzado | **Fase S + T + 2 + Fase 4 verdes en CI; Fase 5 en curso** (actual = 24 376; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
-| Estado de CI (GitHub Actions) | **VERDE** (`47861779191` en `c0cf34d`; antes `47857546501`, `47851006787`, `47847000553`, `47835428153`), ambos jobs `success`. `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
+| Estado de CI (GitHub Actions) | **VERDE** (`47881655241` en `66d5e25`, ambos jobs `success`; antes `47861779191` en `c0cf34d`; antes `47857546501`, `47851006787`, `47847000553`, `47835428153`), ambos jobs `success`. `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
@@ -351,7 +351,7 @@ Legacy intactos:  __/47
 
 ---
 
-## 5. Registro de decisiones (D1–D47)
+## 5. Registro de decisiones (D1–D49)
 
 | # | Decisión | Estado / Razón |
 |---|---|---|
@@ -372,6 +372,8 @@ Legacy intactos:  __/47
 | **D45** | **Auditoría 2026-12-07 — CI-first y compilación local de tests.** | Prohibido acumular commits tras un CI rojo (11 fallos desde `f694c79`). El harness local debe compilar `app/src/test` además de `app/src/main`. |
 | **D46** | **Auditoría 2026-12-07 — Política honesta sobre los 12 tests heredados.** | `CredentialReadTest` y `SubtitleTranslationPipelineTest` siguen intactos (12/47, no 10/47). Las suites JVM ricas ya existentes (`PostProcessorTest`, `Credential*Test`, etc.) se conservan intactas mientras compilen y pasen; solo se sustituyen las que rompan por cambio de API, con 0 pérdida de aserciones. |
 | **D47** | **Fase 2 evaluada — S9 y S3 no tienen ahorro neto limpio.** | `SettingsManager` ya centraliza la E/S de markers en `readMarker`/`writeMarker`/`readFlagMarker` + `MarkerStore`; una tabla-enum adicional costaría ~15 líneas de indirección para ahorrar ~12 accesores de una línea, así que solo se eliminaron los 12 alias privados duplicados (`−12` líneas, llamadas directas a `MarkerStore.*`). Un helper `safely()` convertiría bloques `catch (Throwable)` heterogéneos (retornos, `failStart`, logs con mensajes distintos) en lambdas: ahorro ≈ 0 neto y peor lectura, y la mayoría son los guardas FGS/`addView` que §7 prohíbe tocar. Ambas quedan **cerradas sin cambio forzado**, según la regla "calidad > número". |
+| **D48** | **Suelo limpio de Java en Fase 5, medido.** | Barrido de bloques normalizados de 4, 5 y 6 líneas (≥105–130 chars) sobre las 89 clases: **0 grupos con ≥3 repeticiones** en `FloatingOverlayService` (2 298), `PostProcessSettingsActivity` (870), `ModelsActivity` (584), `MainActivity` (972) y `FloatingOverlayService`/`SettingsManager`/`AudioDeviceManager` a 6 líneas. Lo que queda son sentencias sueltas (`findViewById`, guardas `isFinishing()||isDestroyed()` de una línea, `mainHandler.post`), que ningún helper puede comprimir sin minificar. Descartados además por coste > ahorro: `describeFailureIfAny` en `PostProcessor` (2 sitios), `abandonCurrentOperation` en `TranscribeFileActivity` (3 sitios × 3 líneas = empate). **No se fuerza más reducción en Java.** |
+| **D49** | **Etiquetas con escapes Unicode.** | Los literales que contienen `<`/`>` se escriben como `\u003c`/`\u003e` en `ReasoningOutput` para que el texto sobreviva intacto a cualquier transporte; el test congelado de `LocalLlmBridge` es la red que detectó la pérdida. |
 
 ---
 
@@ -402,7 +404,9 @@ Legacy intactos:  __/47
 | **2026-12-07** | `110acba` (run `47854795512`) | Fase 4 Clúster 4, primer push | **CI ROJO**: 3 × `E0308` en `engine.rs` — `install_engine` devolvía `String` y `ready_status` es `&'static str`. Corregido el tipo de retorno (2 sitios + firma). |
 | **2026-12-07** | `04b2c4d` (run `47857546501`) | Fase 4 Clúster 4 + fix E0308 | **CI VERDE** (ambos jobs `success`). **Fase 4 cerrada:** Rust `crates/` 2 077 + `src/` **5 120** = 7 197 líneas (baseline 8 526, −15,6 %), producción **24 443** (−24,34 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
 | **2026-12-07** | `c0cf34d` (run `47861779191`) | Fase 5, incremento 1 (`VoiceRecognitionService`) | **CI VERDE** (ambos jobs `success`). 231 → **223** (−8), producción **24 435** (−24,37 %); 6 gates Python + `cargo fmt --check` PASS |
-| **2026-12-07** | Fase 5, incremento 2 (local) | `RustInputMethodService` + `LiveSubtitleService` + `ReasoningOutput` + `LocalLlmBridge`/`NeuroSymbolicHarness` | Java 17 238 → **17 179** (−59), producción **24 376** (−24,55 %), `code_chars` 518 549 → **517 149**, `gt120` = 10; **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` + `cargo fmt --check` PASS; auditoría `--follow` de tests: **0 ediciones**; `javac` local de los archivos puros: verde. CI pendiente |
+| **2026-12-07** | `b6349a4` (run `47878824434`) | Fase 5, incremento 2, primer push | **CI ROJO** en `Verification & Gauntlet`: `LocalLlmBridgeTest.sanitizeOutputStripsThinkBlocksAndEmptyFences` → `expected:<Hello []world!> but was:<Hello [<think]b…>`. Causa: los literales `<think>`/`</think>` del archivo nuevo se grabaron **sin los `<`**, así que el helper nunca reconocía un bloque. Reproducido en local con `javac` + `java` antes de tocar nada. |
+| **2026-12-07** | `66d5e25` (run `47881655241`) | Fix: etiquetas con escapes `\u003c`/`\u003e` + verificación local de los 5 casos del test congelado (`nested`, `basic`, `unclosed`, `orphan`, `none`: **5/5 OK**) | **CI VERDE** (ambos jobs `success`). Producción **24 376** (−24,55 %); 6 gates Python + `cargo fmt --check` PASS |
+| **2026-12-07** | Fase 5, incremento 2 (local) | `RustInputMethodService` + `LiveSubtitleService` + `ReasoningOutput` + `LocalLlmBridge`/`NeuroSymbolicHarness` | Java 17 238 → **17 179** (−59), producción **24 376** (−24,55 %), `code_chars` 518 549 → **517 149**, `gt120` = 10; **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` + `cargo fmt --check` PASS; auditoría `--follow` de tests: **0 ediciones**; `javac` local de los archivos puros: verde. |
 
 ---
 
@@ -417,7 +421,6 @@ Legacy intactos:  __/47
 
 ## 8. Siguiente acción exacta
 
-1. **FASE 5 — incremento 2 ya en árbol (push + CI):** `RustInputMethodService` 1 001 → **975** (`abandonPauseAudio()` sustituye 11 bloques idénticos), `LiveSubtitleService` 936 → **929** (`overflowCut`), `LocalLlmBridge` 204 → **169** + `NeuroSymbolicHarness` 628 → **593** (limpiador de ` thinking` duplicado extraído a `ReasoningOutput`, 41 líneas). Producción **24 376** (−24,55 %). `javac` local confirma que `ReasoningOutput` + `NeuroSymbolicHarness` + `DictationContext` + `PromptTemplate` compilan sin errores. Push y esperar verde antes de seguir.
-2. **FASE 5 — siguientes objetivos (medir antes de extraer):** `MainActivity` (972), `PostProcessSettingsActivity` (870 — **ya auditada: no rentable**, sus 20 guardas `isFinishing() || isDestroyed()` son de una línea y un helper no ahorra líneas), `PostProcessor` (881 — **también descartada**: el helper `describeHttpError` compartido costaría más de lo que ahorra en 2 sitios), `ModelsActivity` (584), `TranscribeFileActivity` (570). Criterio: bloque de ≥5 líneas repetido ≥3 veces; si no, se anota y se pasa al siguiente. Buscar duplicación **entre archivos** con el script de bloques de 5 líneas (fue lo que encontró `ReasoningOutput`).
-3. **`res/layout` (2 661):** solo atributos resueltos por la propia vista (`textAppearance`, `textColor`, `app:tint`, `contentPadding`, paddings) a `values/styles.xml`; los `android:layout_*` no son aplicables desde un style (los `LayoutParams` los genera el padre desde el `AttributeSet`).
-4. **FASE 6 — Cierre:** auditoría §14, CI `debug_telegram` + `android_release` (`validation_only=true`) y checklist de device smoke arm64.
+1. **FASE 5 cerrada en lo que queda de Java.** Incrementos 1–2 verdes en CI (`47881655241` en `66d5e25`): `VoiceRecognitionService` 231 → 223, `RustInputMethodService` 1 001 → **975**, `LiveSubtitleService` 936 → **929**, `LocalLlmBridge` 204 → **169**, `NeuroSymbolicHarness` 628 → **593**, más `ReasoningOutput` (44). Producción **24 376** (−24,55 %). D45 documenta la medición que demuestra que Java está en su suelo limpio: **0 grupos de ≥4 líneas repetidos** en `FloatingOverlayService`, `MainActivity`, `PostProcessSettingsActivity`, `ModelsActivity`, `SettingsManager` y `AudioDeviceManager`. No se fuerza más reducción.
+2. **`res/layout` (2 661 líneas / 14 archivos) — decisión pendiente del usuario.** Único ahorro real restante: extraer a `values/styles.xml` los pares `android:textAppearance` + `android:textColor` (`?attr/colorOnSurfaceVariant` ×33, `?attr/textAppearanceBodyMedium` ×22, `BodySmall` ×17) sustituyéndolos por un `style=`. Ahorro estimado **< 100 líneas** y **ninguna verificación visual posible en este host** (sin emulador ni dispositivo arm64): es riesgo de regresión visual a cambio de poco presupuesto. **No hacerlo sin confirmación explícita.**
+3. **FASE 6 — Cierre:** auditoría §14 (smells, comentarios whitelist, `code_chars`, `gt120`), CI `debug_telegram` + `android_release` con `validation_only=true`, y checklist de device smoke arm64 (nada visual, de audio, overlay, IME, subtítulos ni LLM local está verificado en hardware real).
