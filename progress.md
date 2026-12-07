@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde (`47857546501` en `04b2c4d`); siguiente: Fase 5 (consolidación Java + `res/layout`).**
+> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde (`47857546501` en `04b2c4d`); Fase 5 iniciada (consolidación Java). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,14 +26,14 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 (Rust) CERRADA** — `crates/` + `src/` refactorizados y verdes en CI; siguiente: **Fase 5 (consolidación Java + `res/layout`)** |
+| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — primer incremento Java (`VoiceRecognitionService`) pendiente de CI; siguiente: clases grandes + `res/layout` |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último CI verde confirmado `c945c14` / run `47835428153`) |
-| Producción (Java main + Rust) | **24 443** líneas (Java **17 246** = 15 686 baseline + 1 560 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
-| `code_chars` Java main / Rust | Java **518 962** · Rust **161 951** (113 499 `src` + 48 452 `crates`) |
+| Producción (Java main + Rust) | **24 435** líneas (Java **17 238** = 15 686 baseline + 1 552 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **518 549** · Rust **161 957** (113 505 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **66** líneas de comentario · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
-| Avance neto en líneas | **−24,34 %** (−7 865 líneas vs 32 308: Java −6 536, Rust −1 329) |
-| Hito alcanzado | **Fase S + T + 2 + Fase 4 Clústeres 1–3 verdes en CI; Clúster 4 local** (actual = 24 443; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
+| Avance neto en líneas | **−24,37 %** (−7 873 líneas vs 32 308: Java −6 544, Rust −1 329) |
+| Hito alcanzado | **Fase S + T + 2 + Fase 4 verdes en CI; Fase 5 iniciada** (actual = 24 435; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE** (`47857546501` en `04b2c4d`, ambos jobs `success`; antes `47851006787`, `47847000553`, `47835428153`). `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
@@ -91,6 +91,7 @@
 
 ### Fase 5 — Consolidación Java y layouts (sin `Host`-bloat)
 - [x] Extraídos `OverlayWindowGeometry`, `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`, `OverlayNotifications`, `OverlaySessionController`, `OverlayBubblePosition`, `OverlayDismissTarget`, `OverlayScopeController`, `LocalModelSettings`
+- [x] **Primer incremento: `VoiceRecognitionService` (231 → 223)** — los 5 callbacks simples (`readyForSpeech`, `beginningOfSpeech`, `rmsChanged`, `endOfSpeech`, `partialResults`) comparten `dispatch(sessionId, Consumer<Callback>)`, y `partialResults`/`results` comparten `hypothesisBundle`. `onResults`/`onError` se dejan intactos a propósito: liberan el micrófono **antes** del chequeo `cb == null`, y moverlo dentro de `dispatch` cambiaría ese orden.
 - [ ] Reducción neta real en `FloatingOverlayService`, `RustInputMethodService`, `MainActivity`, `LiveSubtitleService`, `PostProcessor`, `PostProcessSettingsActivity`, `ModelsActivity`, `TranscribeFileActivity`, `AudioDeviceManager`, `FloatingDictationAccessibilityService`
 - [ ] Evaluar S8 (estados paralelos del overlay) con tabla de verdad
 - [ ] Layouts (`res/layout`, 2 662 líneas): extraer estilos repetidos a `styles.xml` sin tocar `strings.xml`
@@ -132,7 +133,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 936 | R |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | 547 | R |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 161 | OK |
-| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 231 | R |
+| C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 223 | R (`dispatch` + `hypothesisBundle`) |
 | C7 | `OnDeviceSubtitleTranslator.java` | 283 | 133 | −150 | 244 | C |
 | C7 | `SourceLanguageResolver.java` | 268 | 126 | −142 | 171 | OK |
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 175 | SUELO |
@@ -399,6 +400,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | Clúster 4 (local) | Fase 4 Clúster 4 (`engine.rs` + `subtitle.rs`) | `src/` 5 150 → **5 120** (−30 lín., −394 `code_chars`), producción **24 443** (−24,34 %); `cargo fmt --all -- --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
 | **2026-12-07** | `110acba` (run `47854795512`) | Fase 4 Clúster 4, primer push | **CI ROJO**: 3 × `E0308` en `engine.rs` — `install_engine` devolvía `String` y `ready_status` es `&'static str`. Corregido el tipo de retorno (2 sitios + firma). |
 | **2026-12-07** | `04b2c4d` (run `47857546501`) | Fase 4 Clúster 4 + fix E0308 | **CI VERDE** (ambos jobs `success`). **Fase 4 cerrada:** Rust `crates/` 2 077 + `src/` **5 120** = 7 197 líneas (baseline 8 526, −15,6 %), producción **24 443** (−24,34 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
+| **2026-12-07** | Fase 5, incremento 1 (local) | `VoiceRecognitionService` (Java) | 231 → **223** (−8), producción **24 435** (−24,37 %); 6 gates Python + `cargo fmt --check` PASS. CI pendiente |
 
 ---
 

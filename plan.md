@@ -29,10 +29,10 @@ Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run
 
 | Ámbito | Baseline (`06c9f35`) | Actual (`c945c14`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 246** (89 arch.) | −6 536 (−27,5 %) | 5 682 → **66** | 16 103 → 15 114 | 518 624 → 518 962 |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 238** (89 arch.) | −6 544 (−27,5 %) | 5 682 → **66** | 16 103 → 15 104 | 518 624 → 518 549 |
 | Rust `src/` | 6 059 (15 arch.) | **5 120** (15 arch.) | −939 (−15,5 %) | 1 013 → **57** | 4 591 → **4 464 (−2,8 %)** | 115 956 → **113 499** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,8 %) | 232 → **7** | 1 987 → **1 826 (−8,1 %)** | 50 881 → **48 452 (−2 429)** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 443 (115)** | **−7 865 (−24,34 %)** | **6 927 → 130** | **22 681 → 21 404** | **685 461 → 681 914** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 435 (115)** | **−7 873 (−24,37 %)** | **6 927 → 130** | **22 681 → 21 394** | **685 461 → 680 506** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | pendiente de Fase 5 |
@@ -181,7 +181,7 @@ EOF
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **Cerrada** | Clústeres 1–4 verdes en CI (último: `47857546501` en `04b2c4d`). `crates` 2 077 + `src` 5 120 = 7 197 líneas. |
-| **5** | **Consolidación Java neta + `res/layout`** | **Siguiente tras Fase 4** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
+| **5** | **Consolidación Java neta + `res/layout`** | **En curso (incremento 1: `VoiceRecognitionService`)** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
 | **6** | **Cierre, auditoría final y device smoke** | **Final** | Definition of Done §14 completo. |
 
 ---
