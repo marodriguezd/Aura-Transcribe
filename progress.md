@@ -26,7 +26,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase S cerrada en local (S.1–S.5)**; pendiente la validación de CI de S.2 (este host no tiene `gh` autenticado) antes de abrir Fase T |
+| Fase actual | **Fases S y T cerradas con CI verde** (`aa724a0`, run `47821759925`); siguiente: **Fase 2** (helpers reales S9/S3/S11) |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, checkpoint auditado `faac2e2`) |
 | Producción (Java main + Rust) | **24 762** líneas (Java **17 242** = 15 689 baseline + 1 553 nuevas · Rust **7 520** = 5 237 `src` + 2 283 `crates`) |
 | `code_chars` Java main | **519 191** (vs 518 624 en `06c9f35`: la subida es la reversión de la minificación y los comentarios obligatorios, no código nuevo) |
@@ -34,7 +34,7 @@
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
 | Avance neto en líneas | **−23,36 %** (−7 546 líneas vs 32 308: Java −6 540, Rust −1 006) |
 | Hito alcanzado | **S en local** (~24 800); CI de S.2 pendiente de ejecución (ver §7) |
-| Estado de CI (GitHub Actions) | **VERDE** en `1c25c74` (run `47813029744`): `🛡️ Verification & Gauntlet Tests` **success** (Rust tests, JNI 37, gates, `testDebugUnitTest`) y `🚀 Build & Deploy APK` **success** (`assembleDebugAndroidTest`, `lintDebug`, alineación nativa 16 KB, APK). El fallo previo de lint (8 errores: 2 `MissingPermission`, 6 `NewApi` de playback capture API 29) se reprodujo con `:app:lintDebug` local y se corrigió en `138f274` |
+| Estado de CI (GitHub Actions) | **VERDE** en `aa724a0` (run `47821759925`) con Fase T incluida: Verification & Gauntlet **success** (Rust tests, JNI 37, gates, `testDebugUnitTest` con las 4 guardas nuevas) y Build & Deploy APK **success** (`assembleDebugAndroidTest`, `lintDebug`, alineación 16 KB, APK). Antes, `1c25c74` (run `47813029744`) ya había validado la Fase S |
 | Bucket K (`app/src/test`) | **66 archivos / 10 520 líneas / 587 `@Test` / 2 013 aserciones** (+ `SessionIdVisibilityTest`, `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y el helper `RepoSource`) |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0` — vacío; los extractos recientes carecen de cobertura aquí) |
 | Tests heredados restantes | **12 de 47** intactos (5 724 líneas, incl. `FloatingOverlayTest` roto, `CredentialReadTest` y `SubtitleTranslationPipelineTest`) |
@@ -384,7 +384,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | `47800871461` (304df64) | CI remoto de Fase S | Verification & Gauntlet **success** (`Run unit tests (hard gate)` incluido) · Build **failure** en `Lint (hard gate)` |
 | **2026-12-07** | `lintDebug` local + `138f274` | Reproducción local del gate de lint y corrección | **8 errores → 0**: `MissingPermission` en `AudioDeviceManager.buildRecord` y `LiveSubtitleService.buildCaptureRecord`, y `NewApi` de `AudioPlaybackCaptureConfiguration`/`setAudioPlaybackCaptureConfig` con `@RequiresApi(Q)`. `BUILD SUCCESSFUL`, 18 warnings |
 | **2026-12-07** | `1c25c74` (run `47813029744`) | CI completo de Fase S | **VERDE**: ambos jobs success (`testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`, alineación nativa, build nativo arm64) |
-| **2026-12-07** | Fase T (árbol) | `testDebugUnitTest` local con `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` | **BUILD SUCCESSFUL** para `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y `SessionIdVisibilityTest` |
+| **2026-12-07** | `aa724a0` (run `47821759925`) | CI de Fase T | **VERDE** en ambos jobs, incluidas las guardas `SessionIdVisibility`, `StartupMigrationOrdering`, `RecogServiceCallbackSafety` y `OverlayDismissTarget` |
 | **2026-12-07** | Fase T (árbol) | `testDebugUnitTest` local con `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` | **BUILD SUCCESSFUL** para `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y `SessionIdVisibilityTest` |
 | **2026-12-07** | Fase S (árbol de trabajo) | S.1 `volatile` + `OverlaySnoozeController.clear()` + `SessionIdVisibilityTest`; S.2 `FloatingOverlayTest` migrado a `OverlayDelivery.Kind`; S.3 minificación revertida; S.4 `// SAFETY:` y notas "por qué"; S.5 harness javac de subconjunto | Producción **24 762** (Java 17 242 + Rust 7 520); `gt120` Java **101 → 10** (solo URLs/regex); comentarios Java **45 → 62**; **6/6** gates + **10/10** self-tests + `cargo fmt` PASS; harness javac: **52** archivos de producción puros + **35** tests + `SessionIdVisibilityTest` en verde (**36/36**); CI remoto: unit tests verdes, lint corregido |
 
