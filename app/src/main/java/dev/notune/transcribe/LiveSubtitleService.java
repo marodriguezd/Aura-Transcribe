@@ -822,22 +822,12 @@ public class LiveSubtitleService extends Service {
         int tailVisibleStart = CaptionWindow.tailIndex(tailStart, start);
 
         if (mMaxLines > 0) {
-            int width = mSubtitleText.getWidth()
-                    - mSubtitleText.getPaddingLeft() - mSubtitleText.getPaddingRight();
-            if (width > 0 && !visible.isEmpty()) {
-                StaticLayout layout = StaticLayout.Builder
-                        .obtain(visible, 0, visible.length(), mSubtitleText.getPaint(), width)
-                        .build();
-                int lineCount = layout.getLineCount();
-                if (lineCount > mMaxLines) {
-                    int cut = layout.getLineStart(lineCount - mMaxLines);
-                    if (cut > 0) {
-                        start = CaptionWindow.advance(start, cut, text.length());
-                        mCaptionBuffer.setWindowStart(start);
-                        visible = text.substring(start);
-                        tailVisibleStart = CaptionWindow.tailIndex(tailStart, start);
-                    }
-                }
+            int cut = overflowCut(visible);
+            if (cut > 0) {
+                start = CaptionWindow.advance(start, cut, text.length());
+                mCaptionBuffer.setWindowStart(start);
+                visible = text.substring(start);
+                tailVisibleStart = CaptionWindow.tailIndex(tailStart, start);
             }
         }
 
@@ -876,20 +866,23 @@ public class LiveSubtitleService extends Service {
         int rel = CaptionWindow.skipSpaces(full, from);
         String visible = full.substring(rel);
 
-        int width = mSubtitleText.getWidth()
-                - mSubtitleText.getPaddingLeft() - mSubtitleText.getPaddingRight();
-        if (width > 0 && !visible.isEmpty()) {
-            StaticLayout layout = StaticLayout.Builder
-                    .obtain(visible, 0, visible.length(), mSubtitleText.getPaint(), width)
-                    .build();
-            int lineCount = layout.getLineCount();
-            if (lineCount > mMaxLines) {
-                int cut = layout.getLineStart(lineCount - mMaxLines);
-                visible = visible.substring(cut);
-                mWindowStartAbs = mCommitted.base() + rel + cut;
-            }
+        int cut = overflowCut(visible);
+        if (cut > 0) {
+            visible = visible.substring(cut);
+            mWindowStartAbs = mCommitted.base() + rel + cut;
         }
         mSubtitleText.setText(visible);
+    }
+
+    private int overflowCut(String visible) {
+        int width = mSubtitleText.getWidth()
+                - mSubtitleText.getPaddingLeft() - mSubtitleText.getPaddingRight();
+        if (width <= 0 || visible.isEmpty()) return 0;
+        StaticLayout layout = StaticLayout.Builder
+                .obtain(visible, 0, visible.length(), mSubtitleText.getPaint(), width)
+                .build();
+        int lineCount = layout.getLineCount();
+        return lineCount > mMaxLines ? layout.getLineStart(lineCount - mMaxLines) : 0;
     }
 
     private void createNotificationChannel() {

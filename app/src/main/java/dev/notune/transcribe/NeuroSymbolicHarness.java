@@ -239,7 +239,7 @@ public final class NeuroSymbolicHarness {
 
         if (llmOutput == null) return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
 
-        String candidate = stripThinkBlocks(llmOutput).trim();
+        String candidate = ReasoningOutput.stripThinkBlocks(llmOutput).trim();
         if (!inv.originallyFenced) candidate = stripOuterCodeFences(candidate).trim();
         candidate = stripConversationalPreamble(candidate).trim();
         if (!inv.originallyQuoted) candidate = stripSpuriousWrappingQuotes(candidate).trim();
@@ -440,41 +440,6 @@ public final class NeuroSymbolicHarness {
     private static String capTail(String text, int maxChars) {
         if (text == null) return "";
         return text.length() <= maxChars ? text : text.substring(text.length() - maxChars);
-    }
-
-    private static String stripThinkBlocks(String input) {
-        String lower = input.toLowerCase(Locale.ROOT);
-        final String openTag = "<think>";
-        final String closeTag = "</think>";
-
-        if (!lower.contains(openTag) && !lower.contains(closeTag)) return input;
-
-        StringBuilder out = new StringBuilder(input.length());
-        int cursor = 0;
-
-        int firstClose = lower.indexOf(closeTag);
-        if (firstClose >= 0) {
-            int firstOpen = lower.indexOf(openTag);
-            if (firstOpen < 0 || firstClose < firstOpen) cursor = firstClose + closeTag.length();
-        }
-
-        while (cursor < input.length()) {
-            int openIdx = lower.indexOf(openTag, cursor);
-            if (openIdx >= 0) {
-                out.append(input, cursor, openIdx);
-                int afterOpen = openIdx + openTag.length();
-                int closeIdx = lower.indexOf(closeTag, afterOpen);
-                if (closeIdx >= 0) {
-                    cursor = closeIdx + closeTag.length();
-                } else {
-                    break;
-                }
-            } else {
-                out.append(input, cursor, input.length());
-                break;
-            }
-        }
-        return out.toString();
     }
 
     private static String stripOuterCodeFences(String trimmed) {

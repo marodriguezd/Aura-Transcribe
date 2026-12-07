@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde; Fase 5 incremento 1 verde (`47861779191` en `c0cf34d`). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
+> **Estado: Fases S, T, 2 y 4 (Rust completo) cerradas con CI verde; Fase 5 en curso (incrementos 1 y 2). Siguiente: continuar Fase 5 en las clases grandes y `res/layout`.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,14 +26,14 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — incremento 1 (`VoiceRecognitionService`) verde en CI; siguiente: clases grandes + `res/layout` |
+| Fase actual | **Fase 4 (Rust) CERRADA** · **Fase 5 en curso** — incremento 1 verde (`VoiceRecognitionService`); incremento 2 (`RustInputMethodService`, `LiveSubtitleService`, `ReasoningOutput`) pendiente de CI; siguiente: `MainActivity`, `PostProcessSettingsActivity` |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último CI verde confirmado `c945c14` / run `47835428153`) |
-| Producción (Java main + Rust) | **24 435** líneas (Java **17 238** = 15 686 baseline + 1 552 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
-| `code_chars` Java main / Rust | Java **518 549** · Rust **161 957** (113 505 `src` + 48 452 `crates`) |
+| Producción (Java main + Rust) | **24 373** líneas (Java **17 176** = 15 575 restantes del baseline + 1 601 nuevas · Rust **7 197** = 5 120 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **517 033** · Rust **161 957** (113 505 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **66** líneas de comentario · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
-| Avance neto en líneas | **−24,37 %** (−7 873 líneas vs 32 308: Java −6 544, Rust −1 329) |
-| Hito alcanzado | **Fase S + T + 2 + Fase 4 verdes en CI; Fase 5 iniciada** (actual = 24 435; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
+| Avance neto en líneas | **−24,56 %** (−7 935 líneas vs 32 308: Java −6 606, Rust −1 329) |
+| Hito alcanzado | **Fase S + T + 2 + Fase 4 verdes en CI; Fase 5 en curso** (actual = 24 373; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE** (`47861779191` en `c0cf34d`; antes `47857546501`, `47851006787`, `47847000553`, `47835428153`), ambos jobs `success`. `gh` no está autenticado en este host: el estado se leyó de la API pública y de la página HTML del run. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
@@ -114,7 +114,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 |---|---|---:|---:|---:|---:|---|
 | C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2298 | R |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 776 | R |
-| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 1001 | R |
+| C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 975 | R (`abandonPauseAudio`, 11 sitios) |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 755 | R (alias privados de `MarkerStore` eliminados) |
 | C4 | `SecureCredentialStore.java` | 417 | 196 | −221 | 176 | OK |
 | C4 | `CredentialMigration.java` | 414 | 195 | −219 | 198 | OK |
@@ -122,7 +122,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C5 | `PostProcessor.java` | 1382 | 654 | −728 | 881 | R |
 | C5 | `PostProcessSettingsActivity.java` | 1335 | 630 | −705 | 870 | R |
 | C5 | `LocalLlmModelStore.java` | 399 | 188 | −211 | 216 | OK |
-| C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 204 | R |
+| C5 | `LocalLlmBridge.java` | 291 | 137 | −154 | 169 | R (`stripThinkBlocks` → `ReasoningOutput`) |
 | C5 | `PromptProfiles.java` | 203 | 96 | −107 | 95 | OK |
 | C5 | `AppProfileRules.java` | 202 | 95 | −107 | 107 | SUELO |
 | C6 | `MainActivity.java` | 1187 | 550 | −637 | 972 | R |
@@ -130,7 +130,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C6 | `TranscribeFileActivity.java` | 752 | 349 | −403 | 570 | R |
 | C6 | `RecognizeActivity.java` | 369 | 171 | −198 | 296 | R |
 | C6 | `LiveSubtitleActivity.java` | 275 | 127 | −148 | 212 | R |
-| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 936 | R |
+| C7 | `LiveSubtitleService.java` | 1280 | 604 | −676 | 929 | R (`overflowCut`) |
 | C7 | `AudioDeviceManager.java` | 699 | 329 | −370 | 547 | R |
 | C7 | `SubtitleDisplayStabilizer.java` | 346 | 163 | −183 | 161 | OK |
 | C7 | `VoiceRecognitionService.java` | 295 | 139 | −156 | 223 | R (`dispatch` + `hypothesisBundle`) |
@@ -139,7 +139,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C7 | `AudioRecordBridge.java` | 213 | 100 | −113 | 175 | SUELO |
 | C7 | `SubtitleContextWindow.java` | 168 | 79 | −89 | 101 | OK |
 | C7 | `AudioRoutingPolicy.java` | 164 | 77 | −87 | 88 | OK |
-| C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 | 628 | OK |
+| C8 | `NeuroSymbolicHarness.java` | 857 | 755 | −102 | 593 | OK (`stripThinkBlocks` → `ReasoningOutput`) |
 | C8 | `CorrectionLearner.java` | 503 | 243 | −260 | 322 | SUELO |
 | C8 | `ModelImportHelper.java` | 187 | 90 | −97 | 114 | OK |
 | C8 | `App.java` | 178 | 86 | −92 | 97 | R |
@@ -201,7 +201,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/lib.rs` | 14 | 40 | +26 | 14 | FIJO |
 | | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7197** | Clústeres 1–3 verdes; Clúster 4 local |
 
-### 3.2 Costuras y colaboradores nuevos fuera del baseline (29 archivos Java = 1 560 líneas)
+### 3.2 Costuras y colaboradores nuevos fuera del baseline (30 archivos Java = 1 601 líneas)
 
 | Clúster | Archivo nuevo | Actual | Origen / Nota |
 |---|---|---:|---|
@@ -219,6 +219,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C4 | `MarkerStore.java` | 42 | Extraído en `236d831` (+44 netas; usado directamente por `SettingsManager` tras `2da59b0`). |
 | C5 | `LocalModelSettings.java` | 293 | Extraído en `59c8b7d` (+75 netas). Sin test unitario. |
 | C5 | `PromptTemplate.java` | 54 | Extraído en `90ad80f`. |
+| C5 | `ReasoningOutput.java` | 41 | Extraído de `LocalLlmBridge` + `NeuroSymbolicHarness` (limpiador de ` thinking` idéntico en ambos, −103 netas). |
 | C5 | `HttpErrorText.java` | 35 | Extraído en `f0ac9fd`. |
 | C5 | `ProviderEndpoint.java` | 27 | Extraído en `90ad80f`. |
 | C5 | `CredentialRedaction.java` | 18 | Extraído en `f0ac9fd`. |
@@ -401,6 +402,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | `110acba` (run `47854795512`) | Fase 4 Clúster 4, primer push | **CI ROJO**: 3 × `E0308` en `engine.rs` — `install_engine` devolvía `String` y `ready_status` es `&'static str`. Corregido el tipo de retorno (2 sitios + firma). |
 | **2026-12-07** | `04b2c4d` (run `47857546501`) | Fase 4 Clúster 4 + fix E0308 | **CI VERDE** (ambos jobs `success`). **Fase 4 cerrada:** Rust `crates/` 2 077 + `src/` **5 120** = 7 197 líneas (baseline 8 526, −15,6 %), producción **24 443** (−24,34 %); `cargo fmt --check` + **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS |
 | **2026-12-07** | `c0cf34d` (run `47861779191`) | Fase 5, incremento 1 (`VoiceRecognitionService`) | **CI VERDE** (ambos jobs `success`). 231 → **223** (−8), producción **24 435** (−24,37 %); 6 gates Python + `cargo fmt --check` PASS |
+| **2026-12-07** | Fase 5, incremento 2 (local) | `RustInputMethodService` + `LiveSubtitleService` + `ReasoningOutput` + `LocalLlmBridge`/`NeuroSymbolicHarness` | Java 17 238 → **17 176** (−62), producción **24 373** (−24,56 %), `code_chars` 518 549 → **517 033**, `gt120` = 10; **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` + `cargo fmt --check` PASS; auditoría `--follow` de tests: **0 ediciones**; `javac` local de los archivos puros: verde. CI pendiente |
 
 ---
 
@@ -415,13 +417,7 @@ Legacy intactos:  __/47
 
 ## 8. Siguiente acción exacta
 
-1. **FASE 4 — Clúster 3 (`src/voice_session.rs` + `src/recog_service.rs`):** reducir `.clone()` (27 + 14) sustituyéndolos por borrows donde el `Arc`/`String` no cruce hilo, extraer helpers limpios de apertura de stream/estado/callbacks y partir métodos largos, sin cambiar orden ni semántica. **PITFALL:** todos los callbacks de `src/recog_service.rs` deben seguir pasando por `jni_util::call_and_clear`/`notify_*` (sin `env.call_method` crudo, lo exige `RecogServiceCallbackSafetyTest`); mantener callback `cpal` O(1), `SendStream` `// SAFETY:` y el slot compartido. `cargo fmt --check` + JNI parity 37 + 6 gates + 10 self-tests, actualizar `progress.md`, push y esperar CI verde (`/repos/marodriguezd/Aura-Transcribe/actions/runs`).
-2. **FASE 5 — continuar consolidación neta Java (17 238) + Layouts (2 661), sin `Host`-bloat ni minificación:**
-   - **Criterio de rentabilidad medido (nuevo, derivado de este incremento):** extraer un helper privado solo si el bloque repetido tiene **≥5 líneas de cuerpo** y aparece **≥3 veces**; si el helper cuesta más líneas que las que ahorra (p. ej. `clearBluetoothRoutes` en `AudioDeviceManager`, 2 usos) se deja como está y se anota. Así se evita el churn sin ahorro.
-   - **Siguientes objetivos, en orden:** `RustInputMethodService` (1 001 — secuencia `stopRecording` + liberar micrófono + abandonar audio focus + `updateRecordButtonUI(false)`, 4 sitios), `PostProcessSettingsActivity` (870 — 20 guardas `isFinishing() || isDestroyed()` y el patrón `mainHandler.post(guard + …)`), `LiveSubtitleService` (936), `MainActivity` (972), `PostProcessor` (881), `ModelsActivity` (584) y `TranscribeFileActivity` (570).
-   - **`res/layout` (2 661):** extraer a `values/styles.xml` solo atributos resueltos por la **propia vista** (`textAppearance`, `textColor`, `app:tint`, `contentPadding`, paddings); los `android:layout_*` **no** se pueden aplicar desde un style porque los `LayoutParams` los genera el padre desde el `AttributeSet` (descartado tras analizarlo: el ahorro real sería <100 líneas).
-   - Gate por hito: 1–2 clases por commit, `testDebugUnitTest`/`lintDebug` solo en CI, actualizar `progress.md` y esperar verde. No acumular sobre rojo.
-3. **FASE 6 — Cierre:** auditoría §14, CI `debug_telegram` + `android_release` (`validation_only=true`) y checklist de device smoke arm64.
-3. **FASE 4 — Clúster 4 (`src/engine.rs` + `src/subtitle.rs`):** reducir duplicación/matches largos y `.clone()` (12 + 16), manteniendo re-lectura de `model_language` por `run()`, reintento `att_context_right`, `catch_unwind` + mutex poison recovery, constantes de lag de subtítulos y `// SAFETY:`. Push y esperar CI verde.
-4. **FASE 5 — Consolidación neta Java + Layouts (`res/layout`):** reducir duplicación UI/lógica en las clases Java grandes (sin wrappers `Host` ni minificación ni APIs JDK 11+ fuera de `minSdk 26`), evaluar S8/S11, y refactorizar `app/src/main/res/layout/*.xml` (2 662 lín.) hacia `styles.xml` sin tocar `strings.xml`.
-5. **FASE 6 — Cierre:** auditoría completa §14, CI `debug_telegram.yml` + `android_release.yml` (`validation_only=true`) en verde, y checklist de device smoke arm64.
+1. **FASE 5 — incremento 2 ya en árbol (push + CI):** `RustInputMethodService` 1 001 → **975** (`abandonPauseAudio()` sustituye 11 bloques idénticos), `LiveSubtitleService` 936 → **929** (`overflowCut`), `LocalLlmBridge` 204 → **169** + `NeuroSymbolicHarness` 628 → **593** (limpiador de ` thinking` duplicado extraído a `ReasoningOutput`, 41 líneas). Producción **24 373** (−24,56 %). `javac` local confirma que `ReasoningOutput` + `NeuroSymbolicHarness` + `DictationContext` + `PromptTemplate` compilan sin errores. Push y esperar verde antes de seguir.
+2. **FASE 5 — siguientes objetivos (medir antes de extraer):** `MainActivity` (972), `PostProcessSettingsActivity` (870 — **ya auditada: no rentable**, sus 20 guardas `isFinishing() || isDestroyed()` son de una línea y un helper no ahorra líneas), `PostProcessor` (881 — **también descartada**: el helper `describeHttpError` compartido costaría más de lo que ahorra en 2 sitios), `ModelsActivity` (584), `TranscribeFileActivity` (570). Criterio: bloque de ≥5 líneas repetido ≥3 veces; si no, se anota y se pasa al siguiente. Buscar duplicación **entre archivos** con el script de bloques de 5 líneas (fue lo que encontró `ReasoningOutput`).
+3. **`res/layout` (2 661):** solo atributos resueltos por la propia vista (`textAppearance`, `textColor`, `app:tint`, `contentPadding`, paddings) a `values/styles.xml`; los `android:layout_*` no son aplicables desde un style (los `LayoutParams` los genera el padre desde el `AttributeSet`).
+4. **FASE 6 — Cierre:** auditoría §14, CI `debug_telegram` + `android_release` (`validation_only=true`) y checklist de device smoke arm64.
