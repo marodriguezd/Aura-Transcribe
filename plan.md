@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases S, T, 2 y Fase 4 Clúster 1 (`crates/`) cerradas con CI verde (`47835428153` en `c945c14`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Checkpoint actual: 2026-12-07 (`c945c14`, rama `refactor/1.0.8-slim`, CI verde `47835428153`).
+> **Estado: en ejecución — Fases S, T, 2 y Fase 4 completa (`crates/` + `src/`) cerradas con CI verde (`47857546501` en `04b2c4d`).**
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Checkpoint actual: 2026-12-07 (`04b2c4d`, rama `refactor/1.0.8-slim`, CI verde `47857546501`).
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -30,9 +30,9 @@ Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run
 | Ámbito | Baseline (`06c9f35`) | Actual (`c945c14`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
 | Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 246** (89 arch.) | −6 536 (−27,5 %) | 5 682 → **66** | 16 103 → 15 114 | 518 624 → 518 962 |
-| Rust `src/` | 6 059 (15 arch.) | **5 237** (15 arch.) | −822 (−13,6 %) | 1 013 → **61** | 4 591 → **4 591 (0 %)** | 115 956 → 115 642 |
+| Rust `src/` | 6 059 (15 arch.) | **5 120** (15 arch.) | −939 (−15,5 %) | 1 013 → **57** | 4 591 → **4 464 (−2,8 %)** | 115 956 → **113 499** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,8 %) | 232 → **7** | 1 987 → **1 826 (−8,1 %)** | 50 881 → **48 452 (−2 429)** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 560 (115)** | **−7 748 (−23,98 %)** | **6 927 → 134** | **22 681 → 21 531** | **685 461 → 683 056** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 443 (115)** | **−7 865 (−24,34 %)** | **6 927 → 130** | **22 681 → 21 404** | **685 461 → 681 914** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | pendiente de Fase 5 |
@@ -40,25 +40,25 @@ Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run
 
 **Lo ya completado y verificado en CI (`47835428153`):**
 - Fases **S** y **T** cerradas con CI verde (`volatile int sessionId`, `OverlaySnoozeController.clear()`, `FloatingOverlayTest` migrado sin perder aserciones, minificación tóxica revertida con `gt120 = 10` solo URLs/regex, `// SAFETY:` y comentarios whitelist restaurados, guardas de visibilidad/migración/JNI restauradas, `OverlayDismissTargetTest` añadido).
-- Fase **4 Clúster 1 (`crates/aura-core` + `crates/aura-llm`)** completada (`−206` líneas reales y `−2 076` `code_chars`, con `cargo test` y build arm64 verdes en CI).
-- **Dónde está todo el ahorro grande pendiente:** en **`src/*.rs`** (`5 237` líneas con `4 591` de código al 0 % refactorizado), en la **consolidación neta de las clases Java grandes** (`17 246` líneas sin minificar) y en **`res/layout/*.xml`** (`2 662` líneas).
+- Fase **4 completa (`crates/` + `src/`)** refactorizada y verde en CI (`47857546501`): `crates` 2 283 → 2 077 y `src` 5 237 → 5 120.
+- **Dónde está todo el ahorro grande pendiente:** en la **consolidación neta de las clases Java grandes** (`17 246` líneas sin minificar) y en **`res/layout/*.xml`** (`2 661` líneas).
 
 ### 1.1 Archivos que concentran la masa actual (`c945c14`)
 
-| Java (`17 246` total) | Base | Actual | | Rust (`7 314` total) | Base | Actual |
+| Java (`17 246` total) | Base | Actual | | Rust (`7 197` total) | Base | Actual |
 |---|---:|---:|---|---|---:|---:|
-| `FloatingOverlayService` | 3 729 | 2 298 | | `src/subtitle.rs` | 1 467 | 1 210 |
-| `RustInputMethodService` | 1 226 | 1 001 | | `src/engine.rs` | 1 217 | 972 |
-| `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 765 |
-| `LiveSubtitleService` | 1 280 | 936 | | `src/recog_service.rs` | 773 | 672 |
+| `FloatingOverlayService` | 3 729 | 2 298 | | `src/subtitle.rs` | 1 467 | 1 201 |
+| `RustInputMethodService` | 1 226 | 1 001 | | `src/engine.rs` | 1 217 | 958 |
+| `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 792 |
+| `LiveSubtitleService` | 1 280 | 936 | | `src/recog_service.rs` | 773 | 619 |
 | `PostProcessor` | 1 382 | 881 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
-| `PostProcessSettingsActivity` | 1 335 | 870 | | `src/assets.rs` | 426 | 395 |
+| `PostProcessSettingsActivity` | 1 335 | 870 | | `src/assets.rs` | 426 | 392 |
 | `FloatingDictationAccessibilityService` | 1 158 | 776 | | `crates/aura-llm/src/engine.rs` *(hecho)* | 427 | 384 |
 | `SettingsManager` | 1 324 | 755 | | `src/corrector.rs` | 322 | 282 |
-| `NeuroSymbolicHarness` | 857 | 628 | | `src/transcribe_file.rs` | 233 | 229 |
+| `NeuroSymbolicHarness` | 857 | 628 | | `src/transcribe_file.rs` | 233 | 214 |
 | `ModelsActivity` | 761 | 584 | | `crates/aura-core/src/context.rs` *(hecho)* | 270 | 213 |
-| `TranscribeFileActivity` | 752 | 570 | | `src/audio.rs` | 227 | 211 |
-| `AudioDeviceManager` | 699 | 547 | | `src/jni_util.rs` | 237 | 204 |
+| `TranscribeFileActivity` | 752 | 570 | | `src/audio.rs` | 227 | 219 |
+| `AudioDeviceManager` | 699 | 547 | | `src/jni_util.rs` | 237 | 214 |
 | 29 colaboradores nuevos (Java) | — | 1 560 | | `crates/aura-llm/src/{sanitize,lib}.rs` *(hecho)* | 423 | 399 |
 
 ### 1.2 Los "smells" no son código muerto
@@ -126,8 +126,8 @@ EOF
 | C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 715 | 2 426 + 239 = **2 665** | 1 750 | `LiveSubtitleService` (936) y `AudioDeviceManager` (547) en Fase 5. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 354 | 2 101 + 64 = **2 165** | 2 100 | `CorrectionLearner`/`AppProfileRules` en `SUELO`; resto cercano a objetivo. |
 | | **Java subtotal** | **23 782** | **17 246** | **11 200** | |
-| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 237) | **8 526** | **7 314** | **4 950** | Clúster 1 (`crates/`) **hecho y verde en CI** (`−206` lín.); `src/` al 0 % todavía. |
-| | **TOTAL** | **32 308** | **24 560** | **16 150** | |
+| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 120) | **8 526** | **7 197** | **4 950** | **Fase 4 cerrada y verde en CI** (`47857546501`): `crates` −206, `src` −117. |
+| | **TOTAL** | **32 308** | **24 443** | **16 150** | |
 
 ---
 
@@ -180,7 +180,7 @@ EOF
 | **1** | Comentarios y blancos | **Cerrada** | Solo comentarios whitelist + `// SAFETY:`. |
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
-| **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **En curso (Clúster 1 hecho)** | Clúster 1 (`crates/`) verde en CI (`47835428153`). Faltan Clústeres 2–4 en `src/` (1 clúster por push + CI verde). |
+| **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **Cerrada** | Clústeres 1–4 verdes en CI (último: `47857546501` en `04b2c4d`). `crates` 2 077 + `src` 5 120 = 7 197 líneas. |
 | **5** | **Consolidación Java neta + `res/layout`** | **Siguiente tras Fase 4** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
 | **6** | **Cierre, auditoría final y device smoke** | **Final** | Definition of Done §14 completo. |
 
