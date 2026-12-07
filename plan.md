@@ -449,7 +449,27 @@ los toque se rechaza:
 `cargo fmt --all -- --check`, todos los `python3 scripts/check_*.py` y
 `scripts/test_*.py`, `cmp`, `git`, `javac` off-device con el SDK 37 (patrón ya
 usado en la 1.0.7) y ejecución de tests JVM puros con un shim de JUnit en
-`/tmp` (no se commitea).
+`$TMPDIR` (no se commitea).
+
+**Harness local de typecheck (reconstruible, no se commitea).** `/tmp` no es
+escribible en Termux y desaparece entre sesiones; el harness vive en
+`$TMPDIR/opencode/tc/` y se rehace en minutos:
+
+1. `libs/`: copiar todos los `.jar` del caché de Gradle
+   (`~/.gradle/caches/modules-2`) y extraer el `classes.jar` de cada `.aar`.
+   Los AAR modernos **no** traen las clases `R` (non-transitive R).
+2. `gen/dev/notune/transcribe/R.java`: generar solo los símbolos que usan las
+   fuentes (parseo de `R.<tipo>.<nombre>`), con `int = 0`; idem
+   `BuildConfig.java` (`DEBUG = true`, `APPLICATION_ID`).
+3. Stubs para los `R.attr` de librería referenciados
+   (`androidx.appcompat.R.attr.*`, `com.google.android.material.R.attr.*`).
+4. `javac -proc:none -source 17 -target 17 -cp "android-37.0/android.jar:libs/*`
+   sobre `app/src/main/java` + `gen/`. El resultado útil es «0 errores»: no
+   ejecuta nada, pero atrapa cualquier rotura de tipos, firmas o símbolos antes
+   de tocar CI.
+
+Con eso se puede editar Android sin device y sin Gradle, como exige §8 para la
+fase 5.
 
 **Prohibido en local:** `./gradlew`, `cargo build`, `cargo check`, `cargo ndk`,
 `cargo test` (puede colgar el host).
