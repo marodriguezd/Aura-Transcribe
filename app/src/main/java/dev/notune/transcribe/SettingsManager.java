@@ -33,20 +33,8 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static final String LEGACY_KEY_SYSTEM_PROMPT = "system_prompt";
     private static final String LEGACY_KEY_API_KEY = "api_key";
     private static final String LEGACY_ENCRYPTED_PREFS_NAME = PREFS_NAME + "_encrypted";
-    private static final String PP_ENABLED_FILE = MarkerStore.PP_ENABLED;
-    private static final String PP_PROVIDER_FILE = MarkerStore.PP_PROVIDER;
-    private static final String PP_API_URL_FILE = MarkerStore.PP_API_URL;
-    private static final String PP_MODEL_FILE = MarkerStore.PP_MODEL;
-    private static final String PP_PROMPT_FILE = MarkerStore.PP_PROMPT;
-    private static final String PP_PROMPT_PROFILE_FILE = MarkerStore.PP_PROMPT_PROFILE;
-    private static final String PP_VOICE_EDIT_FILE = MarkerStore.PP_VOICE_EDIT;
-    private static final String PP_LOCAL_THREADS_FILE = MarkerStore.PP_LOCAL_THREADS;
-    private static final String PP_LOCAL_CTX_FILE = MarkerStore.PP_LOCAL_CTX;
-    private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
-    private static final String MIC_MODE_FILE = MarkerStore.MIC_MODE;
-    private static final String AUTO_LEARN_WORDS_FILE = MarkerStore.AUTO_LEARN_WORDS;
-    private static final String FLOATING_FIELD_SCOPE_FILE = MarkerStore.FLOATING_FIELD_SCOPE;
-    private static final String MIGRATION_SENTINEL = MarkerStore.MIGRATION_SENTINEL;
+                                        private static final String PP_API_KEY_FILE = SecureCredentialStore.LEGACY_MARKER_FILE;
+                private static final String MIGRATION_SENTINEL = MarkerStore.MIGRATION_SENTINEL;
     private static final String DEFAULT_API_URL = "https://api.openai.com/v1";
     private static final String DEFAULT_MODEL = "gpt-4o-mini";
 
@@ -119,7 +107,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     public boolean isPostProcessMarkerSet() {
         Boolean cached = sCachedMarkerEnabled;
         if (cached != null) return cached;
-        boolean exists = MarkerFileHelper.exists(appContext, PP_ENABLED_FILE);
+        boolean exists = MarkerFileHelper.exists(appContext, MarkerStore.PP_ENABLED);
         sCachedMarkerEnabled = exists;
         return exists;
     }
@@ -154,7 +142,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     public void setPostProcessEnabled(boolean enabled) {
         boolean effective = enabled && isProviderAvailable(getProviderId());
         sCachedMarkerEnabled = effective;
-        MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+        MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective);
         if (!effective) unloadLocalLlmAsync();
     }
 
@@ -162,7 +150,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         final boolean effective = enabled && isProviderAvailable(getProviderId());
         sCachedMarkerEnabled = effective;
         CREDENTIAL_OPS.submit(() -> {
-            MarkerFileHelper.setExists(appContext, PP_ENABLED_FILE, effective);
+            MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective);
             if (!effective) LocalLlmBridge.unloadIfLoaded();
             return true;
         }, null, null);
@@ -227,18 +215,18 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getApiUrl() {
-        String value = readMarker(PP_API_URL_FILE);
+        String value = readMarker(MarkerStore.PP_API_URL);
         return (value == null || value.isEmpty()) ? DEFAULT_API_URL : value;
     }
 
     public void setApiUrl(String url) {
-        writeMarker(PP_API_URL_FILE, url);
+        writeMarker(MarkerStore.PP_API_URL, url);
     }
 
     public String getProviderId() {
         String cached = sCachedProviderId;
         if (cached != null) return cached;
-        String value = readMarker(PP_PROVIDER_FILE);
+        String value = readMarker(MarkerStore.PP_PROVIDER);
         String resolved = (value == null || value.isEmpty()) ? "custom" : value;
         sCachedProviderId = resolved;
         return resolved;
@@ -247,7 +235,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     public void setProviderId(String id) {
         String resolved = (id == null || id.isEmpty()) ? "custom" : id;
         sCachedProviderId = resolved;
-        writeMarker(PP_PROVIDER_FILE, id);
+        writeMarker(MarkerStore.PP_PROVIDER, id);
         if (!PROVIDER_LOCAL_LLM.equals(resolved)) unloadLocalLlmAsync();
     }
 
@@ -263,22 +251,22 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     @Override
     public int getLocalThreads() {
-        return LocalLlmBridge.clampThreads(readIntMarker(PP_LOCAL_THREADS_FILE,
+        return LocalLlmBridge.clampThreads(readIntMarker(MarkerStore.PP_LOCAL_THREADS,
                 DeviceMemoryPolicy.BASELINE_THREADS));
     }
 
     public void setLocalThreads(int threads) {
-        writeMarker(PP_LOCAL_THREADS_FILE, String.valueOf(LocalLlmBridge.clampThreads(threads)));
+        writeMarker(MarkerStore.PP_LOCAL_THREADS, String.valueOf(LocalLlmBridge.clampThreads(threads)));
     }
 
     @Override
     public int getLocalContextSize() {
-        return LocalLlmBridge.clampContextSize(readIntMarker(PP_LOCAL_CTX_FILE,
+        return LocalLlmBridge.clampContextSize(readIntMarker(MarkerStore.PP_LOCAL_CTX,
                 DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE));
     }
 
     public void setLocalContextSize(int contextSize) {
-        writeMarker(PP_LOCAL_CTX_FILE,
+        writeMarker(MarkerStore.PP_LOCAL_CTX,
                 String.valueOf(LocalLlmBridge.clampContextSize(contextSize)));
     }
 
@@ -341,12 +329,12 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getModelName() {
-        String value = readMarker(PP_MODEL_FILE);
+        String value = readMarker(MarkerStore.PP_MODEL);
         return (value == null || value.isEmpty()) ? DEFAULT_MODEL : value;
     }
 
     public void setModelName(String model) {
-        writeMarker(PP_MODEL_FILE, model);
+        writeMarker(MarkerStore.PP_MODEL, model);
     }
 
     public String getActivePromptBody() {
@@ -374,12 +362,12 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getActivePromptProfileId() {
-        String id = readMarker(PP_PROMPT_PROFILE_FILE);
+        String id = readMarker(MarkerStore.PP_PROMPT_PROFILE);
         return (id == null || id.trim().isEmpty()) ? PROMPT_DEFAULT_ID : id.trim();
     }
 
     public void setActivePromptProfileId(String id) {
-        writeMarker(PP_PROMPT_PROFILE_FILE,
+        writeMarker(MarkerStore.PP_PROMPT_PROFILE,
                 (id == null || id.trim().isEmpty()) ? PROMPT_DEFAULT_ID : id.trim());
     }
 
@@ -387,7 +375,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         String stored = PromptProfiles.read(appContext.getFilesDir(), id);
         if (stored != null) return stored;
         if (PROMPT_DEFAULT_ID.equals(id)) {
-            String legacy = readMarker(PP_PROMPT_FILE);
+            String legacy = readMarker(MarkerStore.PP_PROMPT);
             if (legacy != null && !legacy.trim().isEmpty()) return legacy;
         }
         String builtIn = builtInPromptBody(id);
@@ -424,11 +412,11 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     @Override
     public boolean isVoiceEditEnabled() {
-        return readFlagMarker(PP_VOICE_EDIT_FILE);
+        return readFlagMarker(MarkerStore.PP_VOICE_EDIT);
     }
 
     public void setVoiceEditEnabled(boolean enabled) {
-        writeMarker(PP_VOICE_EDIT_FILE, enabled ? "1" : "0");
+        writeMarker(MarkerStore.PP_VOICE_EDIT, enabled ? "1" : "0");
     }
 
     public AppProfileRules getAppProfileRules() {
@@ -456,7 +444,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (storedOverride != null && !storedOverride.trim().isEmpty()) {
             return storedOverride.trim().equals(defaultPromptTrimmed);
         }
-        String legacy = readMarker(PP_PROMPT_FILE);
+        String legacy = readMarker(MarkerStore.PP_PROMPT);
         if (legacy != null && !legacy.trim().isEmpty()) return legacy.trim().equals(defaultPromptTrimmed);
         return true;
     }
@@ -469,7 +457,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
             String trimmed = body == null ? "" : body.trim();
             if (trimmed.isEmpty() || trimmed.equals(builtIn.trim())) {
                 boolean removed = PromptProfiles.delete(filesDir, id);
-                if (PROMPT_DEFAULT_ID.equals(id)) writeMarker(PP_PROMPT_FILE, "");
+                if (PROMPT_DEFAULT_ID.equals(id)) writeMarker(MarkerStore.PP_PROMPT, "");
                 return removed;
             }
         }
@@ -494,28 +482,28 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public String getMicMode() {
-        String val = readMarker(MIC_MODE_FILE);
+        String val = readMarker(MarkerStore.MIC_MODE);
         return val != null && !val.trim().isEmpty() ? val.trim() : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY;
     }
 
     public void setMicMode(String mode) {
-        writeMarker(MIC_MODE_FILE, mode != null ? mode : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY);
+        writeMarker(MarkerStore.MIC_MODE, mode != null ? mode : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY);
     }
 
     public boolean isAutoLearnWordsEnabled() {
-        return readFlagMarker(AUTO_LEARN_WORDS_FILE);
+        return readFlagMarker(MarkerStore.AUTO_LEARN_WORDS);
     }
 
     public void setAutoLearnWordsEnabled(boolean enabled) {
-        writeMarker(AUTO_LEARN_WORDS_FILE, enabled ? "1" : "0");
+        writeMarker(MarkerStore.AUTO_LEARN_WORDS, enabled ? "1" : "0");
     }
 
     public boolean isFloatingFieldScopeEnabled() {
-        return readFlagMarker(FLOATING_FIELD_SCOPE_FILE);
+        return readFlagMarker(MarkerStore.FLOATING_FIELD_SCOPE);
     }
 
     public void setFloatingFieldScopeEnabled(boolean enabled) {
-        writeMarker(FLOATING_FIELD_SCOPE_FILE, enabled ? "1" : "0");
+        writeMarker(MarkerStore.FLOATING_FIELD_SCOPE, enabled ? "1" : "0");
     }
 
     private String readMarker(String fileName) {
@@ -546,9 +534,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     private static void refreshSwitchCache(File filesDir) {
         if (filesDir == null) return;
-        if (sCachedMarkerEnabled == null) sCachedMarkerEnabled = new File(filesDir, PP_ENABLED_FILE).exists();
+        if (sCachedMarkerEnabled == null) sCachedMarkerEnabled = new File(filesDir, MarkerStore.PP_ENABLED).exists();
         if (sCachedProviderId == null) {
-            String value = MarkerFileHelper.readStringFromFile(filesDir, PP_PROVIDER_FILE, null);
+            String value = MarkerFileHelper.readStringFromFile(filesDir, MarkerStore.PP_PROVIDER, null);
             sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
         }
     }
@@ -580,12 +568,12 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private static boolean migrateLegacySettings(Context app, File filesDir, File sentinel) {
         SharedPreferences legacy = legacyPrefs(app);
         migrateEnabledMarker(legacy, filesDir);
-        migrateLegacyString(legacy, filesDir, LEGACY_KEY_PROVIDER, PP_PROVIDER_FILE, "custom");
-        migrateLegacyString(legacy, filesDir, LEGACY_KEY_API_URL, PP_API_URL_FILE, DEFAULT_API_URL);
-        migrateLegacyString(legacy, filesDir, LEGACY_KEY_MODEL_NAME, PP_MODEL_FILE, DEFAULT_MODEL);
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_PROVIDER, MarkerStore.PP_PROVIDER, "custom");
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_API_URL, MarkerStore.PP_API_URL, DEFAULT_API_URL);
+        migrateLegacyString(legacy, filesDir, LEGACY_KEY_MODEL_NAME, MarkerStore.PP_MODEL, DEFAULT_MODEL);
         if (legacy.contains(LEGACY_KEY_SYSTEM_PROMPT)) {
             String prompt = legacy.getString(LEGACY_KEY_SYSTEM_PROMPT, "");
-            if (prompt != null && !prompt.isEmpty()) writeMarkerIfAbsent(filesDir, PP_PROMPT_FILE, prompt);
+            if (prompt != null && !prompt.isEmpty()) writeMarkerIfAbsent(filesDir, MarkerStore.PP_PROMPT, prompt);
         }
         credentialMigration(app, legacy).migrate();
         clearLegacyPrefs(legacy);
@@ -602,7 +590,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (!legacy.contains(LEGACY_KEY_POST_PROCESS_ENABLED)) return;
         if (!legacy.getBoolean(LEGACY_KEY_POST_PROCESS_ENABLED, false)) return;
         try {
-            new File(filesDir, PP_ENABLED_FILE).createNewFile();
+            new File(filesDir, MarkerStore.PP_ENABLED).createNewFile();
         } catch (IOException e) {
             Log.e(TAG, "Failed to create pp_enabled marker during migration", e);
         }
