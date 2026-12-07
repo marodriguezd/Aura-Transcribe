@@ -123,8 +123,7 @@ public class RecognizeActivity extends AppCompatActivity {
             isRecording = false;
             resultPending = false;
             currentSessionId++;
-            try { cancelRecording(); } catch (Throwable t) {
- }
+            try { cancelRecording(); } catch (Throwable ignored) { }
             AudioDeviceManager.releaseMicrophone(this);
             if (pauseAudioActive) {
                 audioPauser.abandon(this);
@@ -149,8 +148,7 @@ public class RecognizeActivity extends AppCompatActivity {
             audioPauser.abandon(this);
             pauseAudioActive = false;
         }
-        try { cleanupNative(); } catch (Throwable t) {
- }
+        try { cleanupNative(); } catch (Throwable ignored) { }
 
         PostProcessor.cancelAllFor(this);
     }
