@@ -6,32 +6,23 @@ use crate::phonetic::{levenshtein_distance, phonetic_key};
 pub const MAX_PHONETIC_DISTANCE: usize = 2;
 
 const EPHEMERAL_MIN_CHARS_DIST_1: usize = 5;
-
 const EPHEMERAL_MIN_CHARS_DIST_2: usize = 7;
-
 const EPHEMERAL_MIN_COSINE_DIST_1: f64 = 0.35;
-
 const EPHEMERAL_MIN_COSINE_DIST_2: f64 = 0.45;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Term {
     pub text: String,
-
     pub lower: String,
-
     pub key: String,
-
     pub key_chars: usize,
-
     pub bigrams: HashMap<(char, char), u32>,
-
     pub bigram_norm: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dictionary {
     pub single: Vec<Term>,
-
     pub multi: HashMap<usize, Vec<Term>>,
 }
 
@@ -89,55 +80,13 @@ pub fn parse_dict(raw: &str) -> Dictionary {
     Dictionary { single, multi }
 }
 
-pub fn best_term(word_lower: &str, terms: &[Term]) -> Option<String> {
-    for t in terms {
-        if t.lower == word_lower {
-            return Some(t.text.clone());
-        }
+fn best_match(word_lower: &str, terms: &[Term], ephemeral: bool) -> Option<String> {
+    if let Some(t) = terms.iter().find(|t| t.lower == word_lower) {
+        return Some(t.text.clone());
     }
-
     let key = phonetic_key(word_lower);
     let key_chars = key.chars().count();
-    let mut best: Option<(usize, f64, usize)> = None;
-
-    let mut word_bigrams: Option<(HashMap<(char, char), u32>, f64)> = None;
-
-    for (idx, t) in terms.iter().enumerate() {
-        let max_dist = if key_chars <= 4 || t.key_chars <= 4 {
-            1
-        } else {
-            MAX_PHONETIC_DISTANCE
-        };
-        let len_diff = key_chars.abs_diff(t.key_chars);
-        if len_diff > max_dist {
-            continue;
-        }
-        let dist = levenshtein_distance(&key, &t.key);
-        if dist > max_dist {
-            continue;
-        }
-
-        let (wb, wb_norm) = word_bigrams.get_or_insert_with(|| compute_bigrams(word_lower));
-        let sim = cosine_similarity_precomputed(wb, *wb_norm, &t.bigrams, t.bigram_norm);
-        let neg = -sim;
-        match best {
-            Some((bd, bn, _)) if (dist, neg) >= (bd, bn) => {}
-            _ => best = Some((dist, neg, idx)),
-        }
-    }
-    best.map(|(_, _, idx)| terms[idx].text.clone())
-}
-
-pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
-    for t in terms {
-        if t.lower == word_lower {
-            return Some(t.text.clone());
-        }
-    }
-
-    let key = phonetic_key(word_lower);
-    let key_chars = key.chars().count();
-    if key_chars < 3 {
+    if ephemeral && key_chars < 3 {
         return None;
     }
 
@@ -145,19 +94,24 @@ pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
     let mut word_bigrams: Option<(HashMap<(char, char), u32>, f64)> = None;
 
     for (idx, t) in terms.iter().enumerate() {
-        if t.key_chars < 3 {
+        if ephemeral && t.key_chars < 3 {
             continue;
         }
-        let max_dist = if key_chars >= EPHEMERAL_MIN_CHARS_DIST_2
-            && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_2
-        {
-            MAX_PHONETIC_DISTANCE
-        } else if key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
-            && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
-        {
+        let max_dist = if ephemeral {
+            if key_chars >= EPHEMERAL_MIN_CHARS_DIST_2 && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_2
+            {
+                MAX_PHONETIC_DISTANCE
+            } else if key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
+                && t.key_chars >= EPHEMERAL_MIN_CHARS_DIST_1
+            {
+                1
+            } else {
+                0
+            }
+        } else if key_chars <= 4 || t.key_chars <= 4 {
             1
         } else {
-            0
+            MAX_PHONETIC_DISTANCE
         };
         if key_chars.abs_diff(t.key_chars) > max_dist {
             continue;
@@ -169,20 +123,26 @@ pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
 
         let (wb, wb_norm) = word_bigrams.get_or_insert_with(|| compute_bigrams(word_lower));
         let sim = cosine_similarity_precomputed(wb, *wb_norm, &t.bigrams, t.bigram_norm);
-        if dist == 1 && sim < EPHEMERAL_MIN_COSINE_DIST_1 {
+        if ephemeral
+            && ((dist == 1 && sim < EPHEMERAL_MIN_COSINE_DIST_1)
+                || (dist >= 2 && sim < EPHEMERAL_MIN_COSINE_DIST_2))
+        {
             continue;
         }
-        if dist >= 2 && sim < EPHEMERAL_MIN_COSINE_DIST_2 {
-            continue;
-        }
-
         let neg = -sim;
-        match best {
-            Some((bd, bn, _)) if (dist, neg) >= (bd, bn) => {}
-            _ => best = Some((dist, neg, idx)),
+        if !matches!(best, Some((bd, bn, _)) if (dist, neg) >= (bd, bn)) {
+            best = Some((dist, neg, idx));
         }
     }
     best.map(|(_, _, idx)| terms[idx].text.clone())
+}
+
+pub fn best_term(word_lower: &str, terms: &[Term]) -> Option<String> {
+    best_match(word_lower, terms, false)
+}
+
+pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
+    best_match(word_lower, terms, true)
 }
 
 pub fn apply_case(term: &str, original: &str) -> String {
@@ -201,51 +161,37 @@ pub enum Segment {
 }
 
 pub fn is_word_char(c: char, prev: char, next: char) -> bool {
-    if c.is_alphanumeric() || c == '\'' || c == '\u{2019}' {
-        return true;
-    }
-    if (c == '.' || c == '-' || c == '_') && prev.is_alphanumeric() && next.is_alphanumeric() {
-        return true;
-    }
-    false
+    c.is_alphanumeric()
+        || c == '\''
+        || c == '\u{2019}'
+        || ((c == '.' || c == '-' || c == '_') && prev.is_alphanumeric() && next.is_alphanumeric())
 }
 
 pub fn tokenize(text: &str) -> Vec<Segment> {
     let chars: Vec<char> = text.chars().collect();
-    let n = chars.len();
     let mut out = Vec::new();
     let mut buf = String::new();
     let mut is_word = false;
-    for i in 0..n {
-        let c = chars[i];
+    let push_seg = |out: &mut Vec<Segment>, word: bool, s: String| {
+        if !s.is_empty() {
+            out.push(if word {
+                Segment::Word(s)
+            } else {
+                Segment::Sep(s)
+            });
+        }
+    };
+    for (i, &c) in chars.iter().enumerate() {
         let prev = if i > 0 { chars[i - 1] } else { '\0' };
         let next = chars.get(i + 1).copied().unwrap_or('\0');
         let wc = is_word_char(c, prev, next);
-        if wc {
-            if !is_word {
-                if !buf.is_empty() {
-                    out.push(Segment::Sep(std::mem::take(&mut buf)));
-                }
-                is_word = true;
-            }
-            buf.push(c);
-        } else {
-            if is_word {
-                if !buf.is_empty() {
-                    out.push(Segment::Word(std::mem::take(&mut buf)));
-                }
-                is_word = false;
-            }
-            buf.push(c);
+        if wc != is_word {
+            push_seg(&mut out, is_word, std::mem::take(&mut buf));
+            is_word = wc;
         }
+        buf.push(c);
     }
-    if !buf.is_empty() {
-        if is_word {
-            out.push(Segment::Word(buf));
-        } else {
-            out.push(Segment::Sep(buf));
-        }
-    }
+    push_seg(&mut out, is_word, buf);
     out
 }
 
@@ -267,35 +213,20 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
     }
 
     let segments = tokenize(text);
-    let word_indices: Vec<usize> = segments
-        .iter()
-        .enumerate()
-        .filter_map(|(i, s)| {
-            if matches!(s, Segment::Word(_)) {
-                Some(i)
-            } else {
-                None
-            }
-        })
-        .collect();
-    let words: Vec<String> = word_indices
-        .iter()
-        .filter_map(|&i| {
-            if let Segment::Word(w) = &segments[i] {
-                Some(w.to_lowercase())
-            } else {
-                None
-            }
-        })
-        .collect();
+    let mut word_indices = Vec::new();
+    let mut words = Vec::new();
+    for (idx, seg) in segments.iter().enumerate() {
+        if let Segment::Word(w) = seg {
+            word_indices.push(idx);
+            words.push(w.to_lowercase());
+        }
+    }
 
     let max_window = dict.multi.keys().copied().max().unwrap_or(0);
-
     let mut output: Vec<String> = segments
         .iter()
         .map(|s| match s {
-            Segment::Word(w) => w.clone(),
-            Segment::Sep(s) => s.clone(),
+            Segment::Word(t) | Segment::Sep(t) => t.clone(),
         })
         .collect();
 
@@ -305,27 +236,22 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
         if max_window >= 2 {
             let upper = max_window.min(words.len() - i);
             for window in (2..=upper).rev() {
-                let candidates = match dict.multi.get(&window) {
-                    Some(c) if !c.is_empty() => c.as_slice(),
-                    _ => continue,
+                let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) else {
+                    continue;
                 };
-                let contiguous_words =
-                    (word_indices[i] + 1..word_indices[i + window - 1]).all(|seg_idx| {
-                        match &segments[seg_idx] {
-                            Segment::Sep(sep) => sep.chars().all(|c| c.is_whitespace()),
-                            Segment::Word(_) => true,
-                        }
+                let contiguous =
+                    (word_indices[i] + 1..word_indices[i + window - 1]).all(|idx| match &segments
+                        [idx]
+                    {
+                        Segment::Sep(sep) => sep.chars().all(char::is_whitespace),
+                        Segment::Word(_) => true,
                     });
-                if !contiguous_words {
+                if !contiguous {
                     continue;
                 }
-                let joined: String = (i..i + window)
-                    .map(|j| words[j].as_str())
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let joined = words[i..i + window].join(" ");
                 if let Some(term) = best_term(&joined, candidates) {
-                    let term_words: Vec<&str> = term.split_whitespace().collect();
-                    for (j, tw) in term_words.iter().enumerate() {
+                    for (j, tw) in term.split_whitespace().enumerate() {
                         let seg_idx = word_indices[i + j];
                         if let Segment::Word(orig) = &segments[seg_idx] {
                             output[seg_idx] = apply_case(tw, orig);
@@ -343,11 +269,9 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
 
         let w = &words[i];
         let matched_term = best_term(w, &dict.single).or_else(|| {
-            if ephemeral.is_empty() {
-                None
-            } else {
-                best_term_ephemeral(w, ephemeral)
-            }
+            (!ephemeral.is_empty())
+                .then(|| best_term_ephemeral(w, ephemeral))
+                .flatten()
         });
         if let Some(term) = matched_term {
             let seg_idx = word_indices[i];

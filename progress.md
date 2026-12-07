@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases S, T y 2 cerradas con CI verde (`47831749542` en `f80ef68`) — entrando en Fase 4 (Rust).**
+> **Estado: Fase 4 (Rust) en curso — Clúster 1 (`crates/aura-core` + `crates/aura-llm`) refactorizado, pendiente push + CI verde.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,13 +26,13 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fases S, T y 2 cerradas con CI verde (`47831749542` en `f80ef68`) — entrando en Fase 4 (Rust)** |
+| Fase actual | **Fase 4 (Rust) en curso** — Clúster 1 (`crates/aura-core` + `crates/aura-llm`) listo para verificación en CI |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, checkpoint auditoría `faac2e2`, último CI verde `f80ef68`) |
-| Producción (Java main + Rust) | **24 766** líneas (Java **17 246** = 15 686 baseline + 1 560 nuevas · Rust **7 520** = 5 237 `src` + 2 283 `crates`) |
-| `code_chars` Java main | **518 962** (vs 518 624 en `06c9f35`: incluye la reversión de la minificación y los comentarios obligatorios) |
+| Producción (Java main + Rust) | **24 560** líneas (Java **17 246** = 15 686 baseline + 1 560 nuevas · Rust **7 314** = 5 237 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **518 962** · Rust **164 094** (115 642 `src` + 48 452 `crates`, −2 076 chars en Clúster 1) |
 | Comentarios / Líneas >120 chars (Java) | **66** líneas de comentario · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado sin minificación) |
-| Avance neto en líneas | **−23,34 %** (−7 542 líneas vs 32 308: Java −6 536, Rust −1 006) |
+| Avance neto en líneas | **−23,98 %** (−7 748 líneas vs 32 308: Java −6 536, Rust −1 212) |
 | Hito alcanzado | **Fase S + T + 2 cerradas con CI verde** (S = 24 766; A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE** (`47831749542` en `f80ef68`, `47828944688` en `2da59b0`, `47821759925` en `aa724a0`, `47813029744` en `1c25c74`): `Verification & Gauntlet` + `Build & Deploy APK` (`testDebugUnitTest`, `lintDebug`, Rust `cargo test`, build arm64, alineación 16 KB) |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
@@ -81,11 +81,11 @@
 ### Fase 3 — Métodos-dios Java
 - [x] Todos los métodos top-level > 60 líneas divididos (`0` restantes en Java main en `faac2e2`)
 
-### Fase 4 — Rust (**0 % ejecutada hasta ahora**)
-- [ ] `crates/aura-core` (`corrector.rs`, `phonetic.rs`, `context.rs`) + `crates/aura-llm` (`engine.rs`, `sanitize.rs`, `lib.rs`)
+### Fase 4 — Rust (**Clúster 1 `crates/` hecho; pendiente CI y `src/`**)
+- [x] `crates/aura-core` (`corrector.rs` 440, `phonetic.rs` 156, `context.rs` 213) + `crates/aura-llm` (`engine.rs` 384, `sanitize.rs` 201, `lib.rs` 198): −206 líneas y −2 076 `code_chars` sin cambiar API ni tests
 - [ ] `src/jni_util.rs`, `src/assets.rs`, `src/corrector.rs`, `src/audio.rs`, `src/transcribe_file.rs`
 - [ ] `src/engine.rs`, `src/subtitle.rs`, `src/voice_session.rs`, `src/recog_service.rs` (82 `.clone()`, 11 `env.new_string`, `match` largos)
-- [ ] Gate: 1 clúster Rust por push + `cargo fmt --check` + JNI parity 37 + **CI verde**
+- [ ] Gate: 1 clúster Rust por push + `cargo fmt --check` + JNI parity 37 + **CI verde** (en curso para Clúster 1)
 
 ### Fase 5 — Consolidación Java y layouts (sin `Host`-bloat)
 - [x] Extraídos `OverlayWindowGeometry`, `OverlaySnoozeController`, `OverlayDelivery`, `OverlayTheming`, `OverlayGestures`, `OverlayNotifications`, `OverlaySessionController`, `OverlayBubblePosition`, `OverlayDismissTarget`, `OverlayScopeController`, `LocalModelSettings`
@@ -174,18 +174,18 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/engine.rs` | 1217 | 707 | −510 | 972 | C |
 | C9 | `src/voice_session.rs` | 845 | 491 | −354 | 765 | C |
 | C9 | `src/recog_service.rs` | 773 | 449 | −324 | 672 | C |
-| C9 | `crates/aura-core/src/corrector.rs` | 567 | 329 | −238 | 516 | C |
-| C9 | `crates/aura-llm/src/engine.rs` | 427 | 248 | −179 | 399 | C |
+| C9 | `crates/aura-core/src/corrector.rs` | 567 | 329 | −238 | 440 | R |
+| C9 | `crates/aura-llm/src/engine.rs` | 427 | 248 | −179 | 384 | R |
 | C9 | `src/assets.rs` | 426 | 247 | −179 | 395 | C |
 | C9 | `src/corrector.rs` | 322 | 187 | −135 | 282 | C |
-| C9 | `crates/aura-core/src/context.rs` | 270 | 157 | −113 | 235 | C |
+| C9 | `crates/aura-core/src/context.rs` | 270 | 157 | −113 | 213 | R |
 | C9 | `crates/aura-core/tests/adversarial_suite.rs` | 265 | 154 | −111 | 255 | C |
-| C9 | `crates/aura-core/src/phonetic.rs` | 257 | 149 | −108 | 249 | C |
+| C9 | `crates/aura-core/src/phonetic.rs` | 257 | 149 | −108 | 156 | R |
 | C9 | `src/jni_util.rs` | 237 | 138 | −99 | 204 | C |
 | C9 | `src/transcribe_file.rs` | 233 | 135 | −98 | 229 | C |
 | C9 | `src/audio.rs` | 227 | 132 | −95 | 211 | C |
-| C9 | `crates/aura-llm/src/lib.rs` | 213 | 124 | −89 | 207 | C |
-| C9 | `crates/aura-llm/src/sanitize.rs` | 210 | 122 | −88 | 192 | C |
+| C9 | `crates/aura-llm/src/lib.rs` | 213 | 124 | −89 | 198 | R |
+| C9 | `crates/aura-llm/src/sanitize.rs` | 210 | 122 | −88 | 201 | R |
 | C9 | `crates/aura-core/tests/negative_suite.rs` | 97 | 56 | −41 | 91 | C |
 | C9 | `src/floating.rs` | 86 | 50 | −36 | 81 | C |
 | C9 | `src/ime.rs` | 83 | 48 | −35 | 80 | C |
@@ -196,7 +196,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/main_activity.rs` | 27 | 40 | +13 | 27 | FIJO |
 | C9 | `src/models.rs` | 26 | 40 | +14 | 23 | FIJO |
 | C9 | `src/lib.rs` | 14 | 40 | +26 | 14 | FIJO |
-| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7520** | |
+| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7314** | |
 
 ### 3.2 Costuras y colaboradores nuevos fuera del baseline (29 archivos Java = 1 560 líneas)
 
@@ -233,7 +233,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `RecognitionSessionPolicy.java` | 15 | Extraído en `49d7bc7` (+13 netas). |
 | | **Subtotal nuevas (29)** | **1560** | |
 
-**Reconciliación exacta (`HEAD`):** `15 686` (Java baseline) + `1 560` (Java nuevas) + `7 520` (Rust) = **`24 766`** líneas totales (`17 246` Java + `7 520` Rust).
+**Reconciliación exacta (`HEAD`):** `15 686` (Java baseline) + `1 560` (Java nuevas) + `7 314` (Rust) = **`24 560`** líneas totales (`17 246` Java + `7 314` Rust).
 
 ---
 
@@ -389,7 +389,8 @@ Legacy intactos:  __/47
 | **2026-12-07** | `aa724a0` (run `47821759925`) | CI de Fase T | **VERDE** en ambos jobs, incluidas las guardas `SessionIdVisibility`, `StartupMigrationOrdering`, `RecogServiceCallbackSafety` y `OverlayDismissTarget` |
 | **2026-12-07** | `2da59b0` (run `47828944688`) | CI de Fase 2 | **VERDE** en ambos jobs (`testDebugUnitTest`, `lintDebug`, build nativo arm64) con `SettingsManager` sin alias duplicados |
 | **2026-12-07** | `f80ef68` (run `47831749542`) | CI de cierre Fase 2 | **VERDE** en ambos jobs (`Verification & Gauntlet` + `Build & Deploy APK`) |
-| **2026-12-07** | Step 1 (indentación + tracker) | Limpieza de indentación rota en 10 archivos Java (`SettingsManager:36`, `FloatingOverlayService`, `AudioRecordBridge`, etc.) + reconciliación total de `progress.md` | Producción **24 766** (Java 17 246 + Rust 7 520), `gt120` = 10; 0 desajustes entre §3 y disco; 6 gates Python + `cargo fmt --check` PASS |
+| **2026-12-07** | Step 1 (`6a82cb1`) | Limpieza de indentación rota en 10 archivos Java + reconciliación total de `progress.md` | Producción **24 766** (Java 17 246 + Rust 7 520), `gt120` = 10; 0 desajustes entre §3 y disco; 6 gates Python + `cargo fmt --check` PASS |
+| **2026-12-07** | Fase 4 Clúster 1 (`crates/`) | Refactor idiomático de `aura-core` (`phonetic`, `corrector`, `context`) + `aura-llm` (`lib` `jni_guard`, `engine`, `sanitize`) sin tocar API ni tests | Producción **24 560** (`crates` 2 283 → 2 077, −206 lín., −2 076 `code_chars`); `cargo fmt --check` PASS; **6/6** `check_*.py` (JNI 37) + **10/10** `test_*.py` PASS; push a CI pendiente |
 
 ---
 
@@ -397,14 +398,13 @@ Legacy intactos:  __/47
 
 - **Host Termux arm64 sin KVM:** prohibido ejecutar `cargo build`, `cargo check`, `cargo ndk` y `cargo test` en local (`AGENTS.md` §3). La compilación nativa arm64 y la suite Rust corren en GitHub Actions.
 - **Lint y tests JVM:** validados en GitHub Actions (`47831749542` en `f80ef68` verde) y reproducibles puntualmente en local con `:app:lintDebug` / `:app:testDebugUnitTest`.
-- **Rust:** 0 % refactorizado en código hasta `f80ef68` (solo comentarios y `// SAFETY:` de Fase S.4).
+- **Rust:** Clúster 1 (`crates/aura-core` y `crates/aura-llm`) recién refactorizado, pendiente de verificación en CI; `src/` sigue al 0 % refactorizado en código.
 - **Device arm64:** **nada visual, de audio, overlay, IME, subtítulos o LLM local está verificado en hardware real.**
 
 ---
 
 ## 8. Siguiente acción exacta
 
-1. **Sanear indentación Java de `304df64`/`2da59b0` y reconciliar `progress.md`** (commit de limpieza antes de tocar Rust).
-2. **FASE 4 — Clúster 1 (`crates/aura-core` y `crates/aura-llm`):** eliminar `.clone()` innecesarios, colapsar tablas/matches repetitivos (`phonetic_key`, `best_term`/`best_term_ephemeral`, `jni_guard` en `aura-llm`, `clamp_positive`), verificar `cargo fmt --check` y `check_jni_parity.py` (37), pushear y esperar CI verde (`cargo test` + build arm64).
-3. **FASE 4 — Clúster 2 y 3 (`src/`):** primero módulos medianos (`jni_util.rs`, `assets.rs`, `corrector.rs`, `audio.rs`, `transcribe_file.rs`) y luego los grandes (`engine.rs`, `subtitle.rs`, `voice_session.rs`, `recog_service.rs`), un clúster por push con CI verde, manteniendo los 37 símbolos JNI, `// SAFETY:`, `catch_unwind` y la re-lectura de `model_language`.
-4. **FASE 5 (consolidación neta en las clases Java grandes + S8 + `res/layout` → `styles.xml`) → FASE 6 (cierre, CI completo y device smoke).**
+1. **Verificar en GitHub Actions el push de Clúster 1 (`crates/`)** (`cargo test`, `clippy`, build nativo arm64, `testDebugUnitTest`, `lintDebug`).
+2. **FASE 4 — Clúster 2 y 3 (`src/`):** primero módulos medianos (`jni_util.rs`, `assets.rs`, `corrector.rs`, `audio.rs`, `transcribe_file.rs`) y luego los grandes (`engine.rs`, `subtitle.rs`, `voice_session.rs`, `recog_service.rs`), un clúster por push con CI verde, manteniendo los 37 símbolos JNI, `// SAFETY:`, `catch_unwind` y la re-lectura de `model_language`.
+3. **FASE 5 (consolidación neta en las clases Java grandes + S8 + `res/layout` → `styles.xml`) → FASE 6 (cierre, CI completo y device smoke).**

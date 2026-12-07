@@ -49,29 +49,27 @@ pub fn extract_ephemeral_terms(context: &str, max_terms: usize) -> Vec<String> {
         let token_sentence_start = at_sentence_start || starts_with_inverted_punct;
         let ends_sentence = token_ends_sentence(raw_token);
 
-        let cleaned = strip_surrounding_punct(raw_token);
+        let cleaned = raw_token.trim_matches(SURROUNDING_PUNCT);
         if !cleaned.is_empty() && !is_ignored_noise(cleaned) {
             if let Some(is_technical) = classify_token(cleaned, token_sentence_start) {
-                let key = cleaned.to_lowercase();
-                let new_cand = Candidate {
-                    term: cleaned.to_string(),
-                    is_technical,
-                    pos: token_pos,
-                };
-                match dedup.get_mut(&key) {
-                    Some(existing) => {
-                        if (new_cand.is_technical && !existing.is_technical)
-                            || (new_cand.is_technical == existing.is_technical)
-                        {
-                            *existing = new_cand;
+                dedup
+                    .entry(cleaned.to_lowercase())
+                    .and_modify(|e| {
+                        if is_technical || !e.is_technical {
+                            *e = Candidate {
+                                term: cleaned.to_string(),
+                                is_technical,
+                                pos: token_pos,
+                            };
                         } else {
-                            existing.pos = token_pos;
+                            e.pos = token_pos;
                         }
-                    }
-                    None => {
-                        dedup.insert(key, new_cand);
-                    }
-                }
+                    })
+                    .or_insert_with(|| Candidate {
+                        term: cleaned.to_string(),
+                        is_technical,
+                        pos: token_pos,
+                    });
             }
         }
 
@@ -88,35 +86,15 @@ pub fn extract_ephemeral_terms(context: &str, max_terms: usize) -> Vec<String> {
     candidates.into_iter().map(|c| c.term).collect()
 }
 
-fn strip_surrounding_punct(raw: &str) -> &str {
-    raw.trim_matches(SURROUNDING_PUNCT)
-}
-
 fn token_ends_sentence(raw: &str) -> bool {
-    let trimmed = raw.trim_end_matches(&[')', ']', '}', '"', '\'', '»'][..]);
-    trimmed.ends_with('.')
-        || trimmed.ends_with('!')
-        || trimmed.ends_with('?')
-        || trimmed.ends_with('…')
+    raw.trim_end_matches(&[')', ']', '}', '"', '\'', '»'][..])
+        .ends_with(['.', '!', '?', '…'])
 }
 
 fn is_ignored_noise(token: &str) -> bool {
-    if !token.chars().any(|c| c.is_alphabetic()) {
-        return true;
-    }
-    if token.chars().count() > MAX_URL_LEN && is_url(token) {
-        return true;
-    }
-    false
-}
-
-fn is_url(token: &str) -> bool {
-    let lower = token.to_ascii_lowercase();
-    lower.starts_with("http://")
-        || lower.starts_with("https://")
-        || lower.starts_with("ftp://")
-        || lower.starts_with("www.")
-        || token.contains("://")
+    !token.chars().any(|c| c.is_alphabetic())
+        || (token.chars().count() > MAX_URL_LEN
+            && (token.contains("://") || token.to_ascii_lowercase().starts_with("www.")))
 }
 
 fn classify_token(token: &str, at_sentence_start: bool) -> Option<bool> {
