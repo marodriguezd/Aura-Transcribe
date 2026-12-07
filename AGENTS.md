@@ -205,15 +205,15 @@ budget (86 baseline rows + new files) and the test-fleet map (47 rows) are only 
   debug/release pipelines. Measure it with `tests/pending/run.sh` (`PASS x/y`).
 - **Lines are never faked.** No deleted tests or safety guards without replacement, no weakened assertions, emptied
   method bodies, reflection or metaprogramming to hide lines, no feature
-  removal, and **no minification** (never collapse multi-statement blocks, nested `if`/`for`/`try`, or >120-char lines to lower `\n` counts; monitor `code_chars` and `gt120` in `plan.md` §1.3). A file that reaches its clean real floor is documented in `progress.md` and
+  removal, and **no minification** (never collapse multi-statement blocks, nested `if`/`for`/`try`, or >120-char lines to lower `\n` counts; monitor `code_chars` and `gt120` in `plan.md` §1.3). A "clean floor" must never be declared solely from scanning for identical 4–6 line literal blocks; real structural refactoring (shared Rust capture/VAD/streaming plumbing, removing single-caller `Host`-interface boilerplate, multi-Activity UI/spinner/dialog helpers, FQN cleanup, S8/S11, and non-whitelist XML comments) must be executed first, while verifying net reductions in both `total` and `code_chars`. A file that truly reaches its clean real floor after structural work is documented in `progress.md` and
   the deficit is redistributed.
-- **CI-first & honest net accounting.** Never pile commits on top of red GitHub Actions (`gh run list` / `gh run view`); the local `javac` harness must compile `app/src/test` as well as `app/src/main`. Every new file created outside the 86-file baseline must be tracked in `progress.md` §3.2 and avoid `Host`-interface boilerplate that bloats net LOC without eliminating real duplication.
+- **CI-first & honest net accounting.** Never pile commits on top of red GitHub Actions. Verify CI with `gh run list --branch refactor/1.0.8-slim` and `gh run view <id> --json conclusion,jobs` (`gh` IS authenticated on this host): a run is ONLY green when **both** `🛡️ Verification & Gauntlet Tests` and `🚀 Build & Deploy APK` report `"conclusion": "success"` (`cancelled` is NEVER green). Never push a separate follow-up `docs:` commit while a code CI run is still executing (it cancels the running build via `cancel-in-progress` and wastes GitHub cache egress quota): always update `progress.md` in the **same commit** as the code change, and group one coherent wave per push. The local `javac` harness must compile `app/src/test` as well as `app/src/main`. Every new file created outside the 86-file baseline must be tracked in `progress.md` §3.2 and avoid `Host`-interface boilerplate that bloats net LOC without eliminating real duplication.
 - **Keep concurrency visibility and whitelist comments intact.** Every session/recording ID or state flag read across JNI/`cpal`/UI threads (e.g., `OverlaySessionController.sessionId`) MUST remain `volatile` or synchronized, and every `plan.md` §3 whitelist comment (`// SAFETY:` on Rust `unsafe`, in-place `@SuppressWarnings` justifications, FGS/BLE/`Root = null`/`model_language` invariants) MUST be preserved.
 - **Verify where the contract says.** This host is Termux arm64: the §3 ban on
   `./gradlew`, `cargo build`, `cargo check`, `cargo ndk` and `cargo test` still
-  applies. Local: the eight `scripts/check_*.py`, their `scripts/test_*.py`
+  applies. Local: the six `scripts/check_*.py` and ten `scripts/test_*.py`
   self-tests, `cargo fmt --all -- --check`, off-device `javac`. Everything else
-  (lint, JVM tests, native build, packaging) is GitHub Actions only.
+  (lint, JVM tests, native build, packaging, `verify_artifact_notices.py` / `verify_signing_identity.py`) is GitHub Actions only.
 - **Keep every invariant of §4 intact**, including the ones that look like
   smells: the `catch (Throwable)` guards around FGS start and window attach, the
   four `expect()` in `build.rs`/tests, the per-`run()` `model_language` re-read,
