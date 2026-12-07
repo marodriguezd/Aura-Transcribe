@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fase S de estabilización obligatoria antes de continuar.**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Checkpoint de auditoría: 2026-12-07 (`faac2e2`, rama `refactor/1.0.8-slim`, 51 commits locales sin pushear) · Último CI verde: `d868058` (run `47640961161`).
+> **Estado: en ejecución — Fases S, T, 2 y Fase 4 Clúster 1 (`crates/`) cerradas con CI verde (`47835428153` en `c945c14`).**
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Checkpoint actual: 2026-12-07 (`c945c14`, rama `refactor/1.0.8-slim`, CI verde `47835428153`).
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -17,57 +17,55 @@ Reglas duras que gobiernan todo el programa:
 2. **El ahorro nunca se fabrica.** No se borran tests ni guardas de seguridad sin sustituto, no se bajan aserciones, no se eliminan rutas defensivas load-bearing, no se vacían cuerpos de método, no se usa reflexión ni metaprogramación para esconder líneas. Si un archivo llega a su suelo real, se documenta y el déficit se redistribuye. Ver §2.
 3. **Un cambio estructural y un cambio de comportamiento nunca comparten commit.** Verde → transformar → verde → commit.
 4. **Los tests son el contrato, no el resultado.** Un test escrito y congelado en la flota final **nunca se edita** salvo `git mv` al promocionarlo desde `tests/pending/`. Si un test y el código discrepan, se corrige el código.
-5. **Cero minificación ni compactación sintáctica (regla añadida tras la auditoría 2026-12-07).** Colapsar llaves de `if/for/while/try`, apilar múltiples sentencias en una sola línea, o crear líneas de 120–345 caracteres para bajar el conteo de `\n` **está prohibido**. La métrica real vigila tanto `total` como `code_chars` y `gt120`: la reducción debe venir de **eliminar duplicación, simplificar diseño y refactorizar Rust y Java**, nunca de apretar texto.
-6. **CI-first (prohibido apilar commits sobre CI en rojo).** Si GitHub Actions falla en cualquier commit, todo trabajo nuevo de refactor queda bloqueado hasta devolver CI a verde. El harness local de `javac` debe compilar **también `app/src/test`** contra `android.jar` + librerías + JUnit para no quedar ciego ante roturas de tests.
+5. **Cero minificación ni compactación sintáctica.** Colapsar llaves de `if/for/while/try`, apilar múltiples sentencias en una sola línea, o crear líneas de >120 caracteres para bajar el conteo de `\n` **está prohibido**. La métrica real vigila tanto `total` como `code_chars` y `gt120`: la reducción debe venir de **eliminar duplicación, simplificar diseño y refactorizar Rust y Java**, nunca de apretar texto.
+6. **CI-first (prohibido apilar commits sobre CI en rojo).** Si GitHub Actions falla en cualquier commit, todo trabajo nuevo de refactor queda bloqueado hasta devolver CI a verde.
 7. **Contabilidad neta honesta del árbol completo.** Toda clase nueva creada fuera del baseline de 86 archivos suma sus líneas al presupuesto de su clúster (`progress.md` §3.2). No se extraen colaboradores con interfaces `Host` que añadan líneas netas sin eliminar duplicación real o aislar lógica pura crítica.
 
 ---
 
-## 1. Línea base y estado auditado (`06c9f35` → `faac2e2`)
+## 1. Línea base y estado verificado (`06c9f35` → `c945c14`)
 
-Medición reproducible con el script de §1.3 en la auditoría del 2026-12-07:
+Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run `47835428153` verde):
 
-| Ámbito | Baseline (`06c9f35`) | Actual (`faac2e2`) | Δ | Comentarios | Código (líneas) | `code_chars` |
+| Ámbito | Baseline (`06c9f35`) | Actual (`c945c14`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **16 896** (89 arch.) | −6 886 (−29,0 %) | 5 682 → **45** | 16 103 → 14 800 | 518 624 → **518 785 (+161)** |
-| Rust `src/` | 6 059 (15 arch.) | **5 217** (15 arch.) | −842 (−13,9 %) | 1 013 → **41** | 4 591 → **4 591 (0 %)** | — |
-| Rust `crates/` | 2 467 (11 arch.) | **2 283** (11 arch.) | −184 (−7,5 %) | 232 → **7** | 1 987 → **1 987 (0 %)** | — |
-| **Producción (objetivo)** | **32 308 (86)** | **24 396 (115)** | **−7 912 (−24,49 %)** | **6 927 → 93** | **22 681 → 21 378** | — |
-| Java test (`app/src/test`) | 11 176 (47 arch.) | 10 299 (62 arch.) | −877 | 1 216 → 594 | 8 345 → 8 160 | — |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 246** (89 arch.) | −6 536 (−27,5 %) | 5 682 → **66** | 16 103 → 15 114 | 518 624 → 518 962 |
+| Rust `src/` | 6 059 (15 arch.) | **5 237** (15 arch.) | −822 (−13,6 %) | 1 013 → **61** | 4 591 → **4 591 (0 %)** | 115 956 → 115 642 |
+| Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,8 %) | 232 → **7** | 1 987 → **1 826 (−8,1 %)** | 50 881 → **48 452 (−2 429)** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 560 (115)** | **−7 748 (−23,98 %)** | **6 927 → 134** | **22 681 → 21 531** | **685 461 → 683 056** |
+| Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
-| `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | — |
+| `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | pendiente de Fase 5 |
 | `res/values*/strings.xml` | 6 407 | 6 407 | intocable | — | — | — |
 
-**Qué reveló la auditoría sobre el −24,49 % actual:**
+**Lo ya completado y verificado en CI (`47835428153`):**
+- Fases **S** y **T** cerradas con CI verde (`volatile int sessionId`, `OverlaySnoozeController.clear()`, `FloatingOverlayTest` migrado sin perder aserciones, minificación tóxica revertida con `gt120 = 10` solo URLs/regex, `// SAFETY:` y comentarios whitelist restaurados, guardas de visibilidad/migración/JNI restauradas, `OverlayDismissTargetTest` añadido).
+- Fase **4 Clúster 1 (`crates/aura-core` + `crates/aura-llm`)** completada (`−206` líneas reales y `−2 076` `code_chars`, con `cargo test` y build arm64 verdes en CI).
+- **Dónde está todo el ahorro grande pendiente:** en **`src/*.rs`** (`5 237` líneas con `4 591` de código al 0 % refactorizado), en la **consolidación neta de las clases Java grandes** (`17 246` líneas sin minificar) y en **`res/layout/*.xml`** (`2 662` líneas).
 
-- **−6 680 líneas (84,4 % del ahorro)** provienen solo de borrar comentarios (`05b0f6d`, `bd29203`), incluyendo comentarios contractuales de la lista blanca y justificaciones de `@SuppressWarnings`.
-- **−701 líneas** provienen de 23 commits de minificación mecánica de bloques (`if/for/try` en una línea, llaves colapsadas); los caracteres reales de código Java (`code_chars`) **subieron +161**.
-- **+441 líneas netas** fueron *añadidas* por las 29 clases nuevas (1 532 líneas) frente a lo ahorrado en sus orígenes (`OverlayScopeController` +100, `LocalModelSettings` +75, `OverlayDismissTarget` +54, `OverlaySessionController`+`Notifications` +53, `OverlaySnoozeController` +45, `MarkerStore` +44, etc.).
-- **Rust (`src/` y `crates/`) tiene 0 % de refactorización de código**: exactamente las mismas 4 591 + 1 987 líneas no-comentario que en `06c9f35`.
+### 1.1 Archivos que concentran la masa actual (`c945c14`)
 
-### 1.1 Archivos que concentran la masa actual (`faac2e2`)
-
-| Java (`16 896` total) | Base | Actual | | Rust (`7 500` total) | Base | Actual |
+| Java (`17 246` total) | Base | Actual | | Rust (`7 314` total) | Base | Actual |
 |---|---:|---:|---|---|---:|---:|
-| `FloatingOverlayService` | 3 729 | 2 283 | | `src/subtitle.rs` | 1 467 | 1 210 |
-| `RustInputMethodService` | 1 226 | 997 | | `src/engine.rs` | 1 217 | 961 |
-| `MainActivity` | 1 187 | 962 | | `src/voice_session.rs` | 845 | 765 |
-| `LiveSubtitleService` | 1 280 | 924 | | `src/recog_service.rs` | 773 | 672 |
-| `PostProcessor` | 1 382 | 875 | | `crates/aura-core/src/corrector.rs` | 567 | 516 |
-| `PostProcessSettingsActivity` | 1 335 | 868 | | `crates/aura-llm/src/engine.rs` | 427 | 399 |
-| `FloatingDictationAccessibilityService` | 1 158 | 772 | | `src/assets.rs` | 426 | 393 |
-| `SettingsManager` | 1 324 | 758 | | `src/corrector.rs` | 322 | 282 |
-| `NeuroSymbolicHarness` | 857 | 599 | | `crates/aura-core/tests/adversarial_suite.rs` | 265 | 255 |
-| `ModelsActivity` | 761 | 583 | | `crates/aura-core/src/phonetic.rs` | 257 | 249 |
-| `TranscribeFileActivity` | 752 | 568 | | `crates/aura-core/src/context.rs` | 270 | 235 |
-| `AudioDeviceManager` | 699 | 537 | | `src/transcribe_file.rs` | 233 | 229 |
-| 29 colaboradores nuevos (Java) | — | 1 532 | | `crates/aura-llm/src/lib.rs` | 213 | 207 |
+| `FloatingOverlayService` | 3 729 | 2 298 | | `src/subtitle.rs` | 1 467 | 1 210 |
+| `RustInputMethodService` | 1 226 | 1 001 | | `src/engine.rs` | 1 217 | 972 |
+| `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 765 |
+| `LiveSubtitleService` | 1 280 | 936 | | `src/recog_service.rs` | 773 | 672 |
+| `PostProcessor` | 1 382 | 881 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
+| `PostProcessSettingsActivity` | 1 335 | 870 | | `src/assets.rs` | 426 | 395 |
+| `FloatingDictationAccessibilityService` | 1 158 | 776 | | `crates/aura-llm/src/engine.rs` *(hecho)* | 427 | 384 |
+| `SettingsManager` | 1 324 | 755 | | `src/corrector.rs` | 322 | 282 |
+| `NeuroSymbolicHarness` | 857 | 628 | | `src/transcribe_file.rs` | 233 | 229 |
+| `ModelsActivity` | 761 | 584 | | `crates/aura-core/src/context.rs` *(hecho)* | 270 | 213 |
+| `TranscribeFileActivity` | 752 | 570 | | `src/audio.rs` | 227 | 211 |
+| `AudioDeviceManager` | 699 | 547 | | `src/jni_util.rs` | 237 | 204 |
+| 29 colaboradores nuevos (Java) | — | 1 560 | | `crates/aura-llm/src/{sanitize,lib}.rs` *(hecho)* | 423 | 399 |
 
 ### 1.2 Los "smells" no son código muerto
 
-Verificado en línea base y reconfirmado en `faac2e2`: no hay features huérfanas (`NeuroSymbolicHarness` lo usa `PostProcessor`; `CorrectionLearner` lo usan IME, overlay y `CustomWordsActivity`). El ahorro real pendiente viene de:
-- Refactorización real en **Rust** (S14/S15, hoy al 0 %): helpers JNI compartidos, unificación de callbacks, eliminación de `.clone()` innecesarios y extracción de ramas `match` duplicadas.
-- Consolidación real en **Java** sin boilerplate `Host`: tabla real de lectura/escritura en `SettingsManager` (eliminando ~40 métodos get/set repetidos, no solo sus constantes), `safely()` real para los 70 `catch (Throwable)`, eliminación de wrappers/boilerplate innecesario y fusión de micro-clases cuando no aportan costura pura valiosa.
+No hay features huérfanas (`NeuroSymbolicHarness` lo usa `PostProcessor`; `CorrectionLearner` lo usan IME, overlay y `CustomWordsActivity`). El ahorro real pendiente viene de:
+- **Rust `src/` (`4 591` líneas de código intactas):** helpers JNI compartidos en `jni_util.rs`, extracción de `VoiceSessionSlot` entre `floating.rs`/`ime.rs`/`recognize.rs` manteniendo explícitos los símbolos JNI, reducción de los **82 `.clone()`** y partición limpia de `engine.rs`, `subtitle.rs`, `voice_session.rs` y `recog_service.rs`.
+- **Java Fase 5 (sin `Host`-bloat ni minificación):** reducción real de duplicación interna en UI/diálogos/listeners/adaptadores de las 10 clases grandes y consolidación de `res/layout/*.xml` en `styles.xml`.
 
 ### 1.3 Script de medición (usar en cada checkpoint)
 
@@ -101,163 +99,134 @@ EOF
 ## 2. Presupuesto de reducción: aritmética honesta
 
 **Umbral contractual ideal:** 32 308 → **≤ 16 154** líneas (−50,0 %).
-
-La auditoría confirmó una tensión estructural que el plan original subestimaba:
-- En Java se extrajeron 29 clases nuevas (1 532 líneas) siguiendo el patrón de colaborador con interfaz `Host` + campos re-declarados, lo que **añadió +441 líneas netas** en vez de reducir.
-- Al restaurar las ~150–250 líneas de minificación tóxica (líneas >120 chars y bloques sin llaves apilados) y reintroducir las ~200–350 líneas obligatorias de comentarios de contrato (`// SAFETY:`, `@SuppressWarnings`, invariantes Rust/FGS/BLE), el punto de partida limpio tras la Fase S rondará **~24 800 líneas**.
-- **Regla de prioridad absoluta:** **código limpio y legible + tests verdes > número arbitrario**. Queda prohibido acercarse a 16 154 mediante minificación o borrando comentarios de contrato. Si el suelo limpio real documentado (tras exprimir Rust + Java + `SettingsManager` + `safely()` + consolidación de colaboradores) queda entre **17 200 y 20 000 líneas**, ese suelo documentado archivo por archivo es un cierre válido; intentar bajarlo artificialmente rompiendo legibilidad no lo es.
+**Regla de prioridad absoluta:** **código limpio y legible + tests verdes > número arbitrario**. Queda prohibido acercarse a 16 154 mediante minificación o borrando comentarios de contrato. Si el suelo limpio real documentado (tras exprimir `src/*.rs` + consolidación Java + `res/layout`) queda entre **17 200 y 20 000 líneas**, ese suelo documentado archivo por archivo es un cierre legítimo.
 
 ### 2.1 Hitos (checkpoints de decisión)
 
 | Hito | Total | Ratio | Qué exige |
 |---|---:|---:|---|
-| **S (Estabilización)** | ~24 800 | −23 % | Bug `volatile` corregido, CI verde, minificación revertida, comentarios whitelist restaurados. **Bloqueante.** |
-| **A (Helpers reales)** | ≤ 22 600 | −30 % | Tabla ejecutable de markers en `SettingsManager` (S9 real), `safely()` (S3), cierre de `tests/pending` y legacy (T3). |
-| **B (Rust + consolidación)** | ≤ 19 400 | −40 % | Fase 4 Rust completa (S14/S15 en `crates/` + `src/`) + Java 17 limpio + eliminación de boilerplate neto. |
+| **S (Estabilización)** | 24 766 | −23,3 % | **ALCANZADO (`1c25c74` / `6a82cb1`)**: `volatile`, CI verde, minificación revertida, comentarios whitelist restaurados. |
+| **A (Helpers + Clústeres iniciales)** | ≤ 22 600 | −30 % | Cerrar Fase 4 `src/` Clúster 2–3 y primera ola de consolidación neta Java. |
+| **B (Rust completo + Java)** | ≤ 19 400 | −40 % | Fase 4 Rust completa (`crates/` + `src/`) + consolidación Java 17 limpia. |
 | **C (Objetivo ideal)** | ≤ 16 154 | −50 % | Solo si se alcanza con código limpio, idiomático y legible. |
-| **Suelo documentado** | 17 200–20 000 | −38 %..−47 % | Resultado legítimo si `progress.md` demuestra en cada archivo por qué bajar más degradaría legibilidad o invariantes. |
+| **Suelo documentado** | 17 200–20 000 | −38 %..−47 % | Resultado legítimo si `progress.md` demuestra archivo por archivo por qué bajar más degradaría legibilidad o invariantes. |
 
 ### 2.2 Presupuesto por clúster (incluyendo archivos nuevos dentro de su clúster)
 
 **Regla de contabilidad:** todo archivo nuevo en `app/src/main/java` tributa al presupuesto de su clúster padre (`progress.md` §3.2):
 
-| # | Clúster | Baseline | Actual (`faac2e2`, incl. nuevos) | Objetivo ideal | Estado real |
+| # | Clúster | Baseline | Actual (`c945c14`, incl. nuevos) | Objetivo ideal | Estado real |
 |---|---|---:|---:|---:|---|
-| C1 | Overlay flotante (`FloatingOverlayService` + 10 nuevos) | 3 729 | 2 283 + 577 = **2 860** | 1 750 | En curso (CI roto en `FloatingOverlayTest`; `sessionId` sin `volatile`; 27 `catch (Throwable)`). |
-| C2 | Accessibility (`FloatingDictationAccessibilityService` + `TextFieldSelection`) | 1 158 | 772 + 43 = **815** | 500 | Falta justificación `@SuppressWarnings`; `Delivery` movido a `OverlayDelivery.Kind`. |
-| C3 | IME (`RustInputMethodService`) | 1 226 | **997** | 600 | Minificado en bloques; 10 `catch (Throwable)`; falta consolidación. |
-| C4 | Ajustes y credenciales (`SettingsManager` + 3 + `MarkerStore`) | 2 444 | 1 066 + 42 = **1 108** | 1 150 | S9 incompleto (`MarkerStore` solo movió strings; faltan getters/setters por tabla). |
-| C5 | Post-proceso (`PostProcessor` + 5 + `LocalModelSettings`, `HttpErrorText`, `CredentialRedaction`, `ProviderEndpoint`, `PromptTemplate`) | 3 812 | 2 230 + 425 = **2 655** | 1 800 | `LocalModelSettings` (293) extraído sin tests y con +75 líneas netas. |
-| C6 | Activities (5 + `ModelDownloadProgress`, `SystemBars`) | 3 344 | 2 624 + 64 = **2 688** | 1 550 | `MainActivity` (962), `ModelsActivity` (583), `TranscribeFileActivity` (568) con duplicación UI/adapters. |
-| C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 715 | 2 332 + 225 = **2 557** | 1 750 | `LiveSubtitleService` (924) y `AudioDeviceManager` (537) aún altos. |
-| C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 354 | 2 060 + 64 = **2 124** | 2 100 | `CorrectionLearner` y `AppProfileRules` en `SUELO`; `NeuroSymbolicHarness` muy minificado. |
-| | **Java subtotal** | **23 782** | **16 896** | **11 200** | |
-| C9 | **Rust** (26 archivos) | **8 526** | **7 500** | **4 950** | Solo limpieza de comentarios (`-1 026`); 0 % código refactorizado. |
-| | **TOTAL** | **32 308** | **24 396** | **16 150** | |
+| C1 | Overlay flotante (`FloatingOverlayService` + 10 nuevos) | 3 729 | 2 298 + 592 = **2 890** | 1 750 | S1/S2/S18 cerrados; consolidar duplicación UI interna en Fase 5 (sin más `Host`). |
+| C2 | Accessibility (`FloatingDictationAccessibilityService` + `TextFieldSelection`) | 1 158 | 776 + 43 = **819** | 500 | Pendiente de consolidación Fase 5. |
+| C3 | IME (`RustInputMethodService`) | 1 226 | **1 001** | 600 | Pendiente de consolidación Fase 5. |
+| C4 | Ajustes y credenciales (`SettingsManager` + 3 + `MarkerStore`) | 2 444 | 1 114 + 42 = **1 156** | 1 150 | **En objetivo** tras eliminar aliases duplicados (`2da59b0`, D47). |
+| C5 | Post-proceso (`PostProcessor` + 5 + 5 nuevos incl. `LocalModelSettings`) | 3 812 | 2 266 + 427 = **2 693** | 1 800 | `PostProcessor` (881) y `PostProcessSettingsActivity` (870) en Fase 5. |
+| C6 | Activities (5 + `ModelDownloadProgress`, `SystemBars`) | 3 344 | 2 634 + 64 = **2 698** | 1 550 | `MainActivity` (972), `ModelsActivity` (584), `TranscribeFileActivity` (570) en Fase 5. |
+| C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 715 | 2 426 + 239 = **2 665** | 1 750 | `LiveSubtitleService` (936) y `AudioDeviceManager` (547) en Fase 5. |
+| C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 354 | 2 101 + 64 = **2 165** | 2 100 | `CorrectionLearner`/`AppProfileRules` en `SUELO`; resto cercano a objetivo. |
+| | **Java subtotal** | **23 782** | **17 246** | **11 200** | |
+| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 237) | **8 526** | **7 314** | **4 950** | Clúster 1 (`crates/`) **hecho y verde en CI** (`−206` lín.); `src/` al 0 % todavía. |
+| | **TOTAL** | **32 308** | **24 560** | **16 150** | |
 
 ---
 
 ## 3. Política de comentarios (lista blanca obligatoria)
 
-**Se elimina (completado salvo re-auditoría de `LocalModelSettings`/`Overlay*`):**
-- Comentarios que narran el código, cabeceras decorativas (`// ----`), historial inline, código comentado, Javadoc trivial que repite la firma.
+**Se elimina:** narración del código, cabeceras decorativas, historial inline, código comentado, Javadoc trivial.
 
-**Se conserva (OBLIGATORIO — violado en el barrido actual `05b0f6d`/`bd29203`, debe restaurarse en Fase S):**
-1. Cabeceras de licencia MIT y avisos legales si las hubiera en el origen.
-2. **`// SAFETY:` en cada bloque `unsafe` no-JNI de Rust.** Hoy faltan en **11 sitios**: `src/assets.rs:361`, `src/audio.rs:10,11,12,13,16,30,37,44,47` (puede consolidarse con un comentario `// SAFETY:` claro sobre el invariante del puntero y rango de `len` si se agrupan o documentan), y `src/engine.rs:809` (`libc::getauxval(AT_HWCAP)`).
-3. **Justificación in-situ de cada `@SuppressWarnings`, `tools:ignore` y `noinspection` (`AGENTS.md` §6).** Hoy falta en:
-   - `FloatingDictationAccessibilityService.java:303` (`@SuppressWarnings("deprecation")`: `getParcelableArray(String)` sigue siendo necesario en API < 33).
-   - Verificar `BoundedSourceCopy.java:50` (`// noinspection ResultOfMethodCallIgnored`).
-4. **Comentarios "por qué" de workarounds de plataforma (máximo 1–2 líneas concisas):**
-   - Orden obligatorio FGS `mediaProjection` en Android 14+ (`LiveSubtitleService.java`).
-   - `root = null` deliberado en `LayoutInflater.inflate` para ventanas `WindowManager`/IME.
-   - `TYPE_BLE_SPEAKER` (27) excluido por ser altavoz LE Audio output-only (`AudioRoutingPolicy.java`, `AudioDeviceManager.java`).
-   - `pp_default_prompt` / `pp_style_*` en una línea XML por AAPT2 (strings.xml está intocado, referencia en `PromptProfiles` si aplica).
-   - `App.onCreate`: orden síncrono de `migrateIfNeeded` antes de crear componentes.
-5. **Notas de invariante de concurrencia:**
-   - `OverlaySessionController.java`: por qué `sessionId` es `volatile` (leído desde hilos nativos JNI/`cpal` en callbacks `onAudioLevel`/`postForSession` y mutado en hilo UI).
-   - `src/engine.rs`: por qué `model_language` se re-lee en cada `run()`, doble pasada de `att_context_right`, `catch_unwind` + recuperación de mutex envenenado en `transcribe_shared`.
-   - `src/voice_session.rs` / `src/recog_service.rs`: por qué el callback de `cpal` solo hace trabajo O(1) y usa `call_and_clear` en JNI.
-6. **Punteros concisos (`// ver AGENTS.md §4.4`)** cuando el contrato largo ya vive en `AGENTS.md`.
-
-**Tope de comentarios:** ~250–900 líneas justificadas y útiles en todo el repo (hoy hay solo 93 totales y 1 `//` en todo Java, lo que es insuficiencia grave en puntos críticos).
+**Se conserva (OBLIGATORIO):**
+1. Cabeceras de licencia MIT y avisos legales si existieran en el origen.
+2. **`// SAFETY:` en cada bloque `unsafe` no-JNI de Rust** (restaurados en `304df64` para `src/assets.rs`, `src/audio.rs`, `src/engine.rs`; mantenerlos al refactorizar `src/`).
+3. **Justificación in-situ de cada `@SuppressWarnings`, `@SuppressLint`, `tools:ignore` y `noinspection` (`AGENTS.md` §6).**
+4. **Comentarios "por qué" de workarounds de plataforma (máximo 1–2 líneas concisas):** orden FGS `mediaProjection` (Android 14+), `root = null` en `inflate` (`WindowManager`/IME), `TYPE_BLE_SPEAKER` (27) excluido, `pp_default_prompt` en una línea XML por AAPT2, orden síncrono de `migrateIfNeeded` en `App.onCreate`.
+5. **Notas de invariante de concurrencia:** `volatile int sessionId` en `OverlaySessionController`, `model_language` re-leído en cada `run()`, doble pasada `att_context_right`, `catch_unwind` + recuperación de mutex envenenado en `transcribe_shared`, callback `cpal` O(1) y `call_and_clear` en JNI.
+6. **Punteros concisos (`// ver AGENTS.md §4.4`)** cuando el contrato ya viva allí.
 
 ---
 
-## 4. Catálogo de smells con evidencia y estado real (`faac2e2`)
+## 4. Catálogo de smells con evidencia y estado real (`c945c14`)
 
-| # | Smell | Estado en `faac2e2` | Evidencia / Trabajo pendiente |
+| # | Smell | Estado en `c945c14` | Evidencia / Trabajo pendiente |
 |---|---|---|---|
-| S1 | Bloque `findViewById` duplicado en overlay | **Cerrado** | `bindOverlayViews()` unificó las dos copias en `FloatingOverlayService`. |
-| S2 | Método-dios `reapplyTheme()` (242 líneas) | **Cerrado** | Reducido con `copyChrome()` e `inflateThemedOverlay()`. |
-| S3 | `catch (Throwable)` repetido (104 en baseline) | **Parcial (70 abiertos)** | Quedan **70** en Java: 27 en `FloatingOverlayService`, 10 en `RustInputMethodService`, 7 en `TranscribeFileActivity`, 5 en `RecognizeActivity`, 5 en `VoiceRecognitionService`. Falta helper `safely()` o narrowing real. |
-| S4 | `catch (Throwable)` prohibido en `AudioRecordBridge` | **Cerrado (`7164e06`)** | Acotado a `Exception` y `RuntimeException` (pendiente validar en CI). |
-| S5 | Método-dios `RustInputMethodService.onCreateInputView()` | **Cerrado** | Dividido en `buildInputView`, `wireInputListeners`, `installRepeatKey`, `sendKey`. |
-| S6 | `MainActivity.startDebugModelDownload()` (206 líneas + 6 copias `postToUi`) | **Cerrado** | `postToUi` unificado + descarga dividida + `ModelDownloadProgress`. |
-| S7 | God class `FloatingOverlayService` (3 729 → 2 283) | **Parcial (neto inflado)** | Extraídos `OverlayWindowGeometry`, `OverlaySnoozeController`, `OverlayDelivery`, `OverlayGestures`, `OverlayNotifications`, `OverlayTheming`, `OverlaySessionController`, `OverlayBubblePosition`, `OverlayDismissTarget`, `OverlayScopeController`. Aún faltan piezas (ej. anclaje al caret / tarjeta), pero **sin seguir añadiendo líneas netas con interfaces `Host` redundantes**. |
-| S8 | Estado paralelo en flags booleanos del overlay | **Abierto** | Evaluar con tabla de verdad tras estabilizar `OverlaySessionController`; no forzar si rompe semántica. |
-| S9 | `SettingsManager` (65 métodos, 86 `MarkerFileHelper`) | **Cosmético / Incompleto** | `MarkerStore` (42 líneas) solo extrajo 13 `String`s y un `isKnown()` muerto en producción; `SettingsManager.java:35-48` los re-declara y conserva los ~40 getters/setters repetidos (y quedan 71 usos de `MarkerFileHelper.` en Java). Falta una tabla/helper `readBool/writeBool/readStr/writeStr` que sí reduzca líneas reales. |
-| S10 | Carga nativa `System.loadLibrary` repetida (16 usos) | **Cerrado** | `NativeLibraries.ensureAsrLoaded()` + `LocalLlmBridge` perezoso (2 usos totales). |
-| S11 | `Context`/inflater temático repetido | **Abierto (aplazado)** | Sigue repetido en IME, overlay y `OverlayDismissTarget`; unificar si da ahorro neto limpio (`DynamicColors` opcional por parámetro booleano). |
-| S12 | `Toast.makeText` repetido (42 usos) | **Cerrado** | `UiNotify` + `SystemBars` unificó además 8 listeners de insets. |
-| S13 | Builders de notificación/FGS duplicados | **Cerrado** | `Notifications` unifica canal + builder entre overlay y subtítulos (sin test unitario; validado por compile/CI). |
-| S14 | Rust: `.clone()` defensivo y plumbing JNI | **Abierto (0 %)** | **88 `.clone()`** (`voice_session.rs` 27, `subtitle.rs` 16, `recog_service.rs` 14, `engine.rs` 12, `transcribe_file.rs` 9, `aura-core` 6), **11 `env.new_string`**, **8 `catch_unwind`**. |
-| S15 | Rust: bloques `match` y funciones largas | **Abierto (0 %)** | `src/subtitle.rs` (1 210), `src/engine.rs` (961), `src/voice_session.rs` (765), `src/recog_service.rs` (672). |
-| S16 | Métodos Java > 60 líneas | **Cerrado (en longitud)** | Ya hay **0 métodos top-level > 60 líneas** en Java main (conviene vigilar que descomponer no haya creado indirección innecesaria). |
-| S17 | Idiomas Java 17 y limpieza | **Mal aplicado (minificación)** | Se usó "S17" como excusa para 23 commits de colapsar bloques en una sola línea (101 líneas >120 chars, hasta 345 chars). Hay que **deshacer esa minificación** y aplicar Java 17 real (switch expressions, `var` donde mejora claridad, collections factory/helpers). |
-| **S18** | **Regresiones introducidas por el programa (2026-12-07)** | **CRÍTICO — ABIERTO** | 1) `OverlaySessionController.sessionId` perdió `volatile` (data race ARM64); 2) `FloatingOverlayTest` roto en CI por borrar `FloatingDictationAccessibilityService.Delivery`; 3) 11 fallos de CI ignorados; 4) `SNOOZE_MARKER` escrito directo en `FloatingOverlayService.onDestroy()` (línea 1728) saltándose `OverlaySnoozeController`; 5) Comentarios whitelist y `// SAFETY:` borrados; 6) 101 líneas >120 chars / multi-sentencia. |
+| S1 | Bloque `findViewById` duplicado en overlay | **Cerrado** | `bindOverlayViews()` en `FloatingOverlayService`. |
+| S2 | Método-dios `reapplyTheme()` (242 líneas) | **Cerrado** | `copyChrome()` + `inflateThemedOverlay()`. |
+| S3 | `catch (Throwable)` repetido (104 en baseline) | **Evaluado (D47 — 70 abiertos)** | Los restantes son heterogéneos o guardas FGS/`addView` (§7); no forzar `safely()` con lambdas salvo donde simplifique de verdad en Fase 5. |
+| S4 | `catch (Throwable)` prohibido en `AudioRecordBridge` | **Cerrado (`7164e06`)** | Acotado a `Exception` y `RuntimeException`. |
+| S5 | Método-dios `RustInputMethodService.onCreateInputView()` | **Cerrado** | Dividido en helpers cohesivos. |
+| S6 | `MainActivity.startDebugModelDownload()` (206 líneas) | **Cerrado** | `postToUi` + `ModelDownloadProgress`. |
+| S7 | God class `FloatingOverlayService` (3 729 → 2 298) | **Parcial (Fase 5)** | Colaboradores extraídos. Pendiente reducir duplicación interna de tarjeta/anclaje/listeners **exigiendo ahorro neto de líneas (sin más `Host`)**. |
+| S8 | Estado paralelo en flags booleanos del overlay | **Abierto (Fase 5)** | Evaluar con tabla de verdad; no forzar si rompe semántica. |
+| S9 | `SettingsManager` (1 324 → 755) | **Cerrado (D47)** | Aliases duplicados eliminados en `2da59b0`; lectura/escritura ya pasa por `readMarker`/`writeMarker`/`readFlagMarker` + `MarkerStore`. |
+| S10 | Carga nativa `System.loadLibrary` repetida (16 usos) | **Cerrado** | `NativeLibraries.ensureAsrLoaded()` + `LocalLlmBridge`. |
+| S11 | `Context`/inflater temático repetido | **Abierto (Fase 5)** | Evaluar `ThemePrefs.themedInflater` en IME, overlay y `OverlayDismissTarget`. |
+| S12 | `Toast.makeText` repetido + insets | **Cerrado** | `UiNotify` + `SystemBars`. |
+| S13 | Builders de notificación/FGS duplicados | **Cerrado** | `Notifications`. |
+| S14 | Rust: `.clone()` defensivo y plumbing JNI | **En curso (Clúster 1 hecho)** | **`crates/` cerrado (`c945c14`, −206 lín.).** Quedan en `src/`: **82 `.clone()`** (`voice_session.rs` 27, `subtitle.rs` 16, `recog_service.rs` 14, `engine.rs` 12, `transcribe_file.rs` 9, `corrector.rs` 4) + **11 `env.new_string`** (`jni_util.rs` 5, `assets.rs` 4, `recog_service.rs` 2). |
+| S15 | Rust: bloques `match` y funciones largas | **En curso (Clúster 1 hecho)** | **`crates/` cerrado (`c945c14`).** Quedan en `src/`: `subtitle.rs` (1 210), `engine.rs` (972), `voice_session.rs` (765), `recog_service.rs` (672), `assets.rs` (395), `corrector.rs` (282), `transcribe_file.rs` (229), `audio.rs` (211). |
+| S16 | Métodos Java > 60 líneas | **Cerrado** | 0 métodos top-level > 60 líneas en Java main. |
+| S17 | Idiomas Java 17 y limpieza | **En curso (Fase 5)** | Minificación revertida en Fase S (`gt120 = 10` solo URLs/regex). Aplicar Java 17 limpio en Fase 5 **respetando `minSdk = 26`**. |
+| S18 | Regresiones de auditoría 2026-12-07 (`volatile`, CI, snooze, whitelist) | **Cerrado (`304df64`..`6a82cb1`)** | `volatile int sessionId`, CI verde, `mSnooze.clear()`, `// SAFETY:` y `@SuppressWarnings` restaurados, indentaciones saneadas. |
 
 ---
 
-## 5. Orden obligatorio de fases (revisado tras auditoría)
+## 5. Orden obligatorio de fases (estado vivo)
 
-| Fase | Alcance | Skill principal | Gate de salida |
+| Fase | Alcance | Estado | Gate de salida |
 |---|---|---|---|
-| **0** | Inventario y presupuesto | — | Hecho; actualizado con §3.1 (86 filas) + §3.2 (29 archivos nuevos) en `progress.md`. |
-| **S** | **Estabilización y rescate (BLOQUEANTE)** | `debugging`, `clean-code` | `volatile int sessionId`, CI **100 % verde** con los 51+ commits pendientes validados en GitHub Actions, minificación revertida (`gt120` minificado = 0, sin líneas multi-sentencia), `SNOOZE_MARKER` por `OverlaySnoozeController`, comentarios whitelist + `// SAFETY:` restaurados. |
-| **T** | **Cierre real de la flota de tests** | `tdd`, `clean-code` §5 | Resolver los 12/47 tests heredados + tests pendientes de extractos Fase 5 (`OverlayDismissTarget`, `OverlayScopeController`, `LocalModelSettings` en su lógica pura/host), auditar caídas de aserciones, reponer guardas no frágiles para los 4 checks eliminados, `tests/pending/` funcional y con `TARGET PASS x/y` real, **CI 100 % verde**. |
-| **2** | **Cierre de helpers Java reales (S9, S3, S11)** | `refactoring-patterns` | `SettingsManager` tabla ejecutable (matando duplicación real, no solo strings de `MarkerStore`), `safely()` para reducir los 70 `catch (Throwable)`, `themedInflater` si ahorra neto; CI verde. |
-| **4** | **Rust (`crates/*` primero, luego `src/*`)** | `m15-anti-pattern` + `rust-best-practices` | Eliminar `.clone()` innecesarios, consolidar helpers JNI/callbacks y partir matches/funciones en `subtitle.rs`, `engine.rs`, `voice_session.rs`, `recog_service.rs`, `aura-core`, `aura-llm`. Máximo 1 clúster Rust por run de CI. `cargo fmt --check`, `check_jni_parity` = 37, **CI `cargo test`/`clippy`/build nativo verde**. |
-| **5** | **Consolidación Java + Layouts (`res/layout`)** | `refactor` + `clean-code` | Reducir duplicación interna en `FloatingOverlayService`, `LiveSubtitleService`, `MainActivity`, `ModelsActivity`, `PostProcessSettingsActivity`, `RustInputMethodService`, `AudioDeviceManager`, `TranscribeFileActivity` **exigiendo ahorro neto de líneas (sin `Host` bloated)**; extraer estilos a `styles.xml` en `res/layout` (sin tocar `strings.xml`); evaluar S8. CI verde. |
-| **6** | **Cierre, auditoría final y smoke en device** | `remove-technical-debt`, `minimalist-review` | Definition of Done §14 completo. |
+| **0** | Inventario y presupuesto | **Cerrada** | `progress.md` con 86 filas + 29 nuevas en §3. |
+| **S** | Estabilización y rescate | **Cerrada (`1c25c74`, `6a82cb1`)** | `volatile`, CI verde, minificación revertida, comentarios whitelist restaurados. |
+| **T** | Flota de tests y guardas | **Cerrada (`aa724a0`)** | 67 archivos (587 `@Test`, 2 031 asserts), 0 ediciones congeladas, CI verde. |
+| **1** | Comentarios y blancos | **Cerrada** | Solo comentarios whitelist + `// SAFETY:`. |
+| **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
+| **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
+| **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **En curso (Clúster 1 hecho)** | Clúster 1 (`crates/`) verde en CI (`47835428153`). Faltan Clústeres 2–4 en `src/` (1 clúster por push + CI verde). |
+| **5** | **Consolidación Java neta + `res/layout`** | **Siguiente tras Fase 4** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
+| **6** | **Cierre, auditoría final y device smoke** | **Final** | Definition of Done §14 completo. |
 
 ---
 
 ## 6. Fases restantes en detalle
 
-### Fase S — Estabilización y rescate (obligatoria ANTES de Fase T/2/4/5)
+### Fase 4 — Rust `src/` (Clústeres 2, 3 y 4; máximo 1 clúster por push a CI)
 
-1. **S.1 — Concurrencia y diseño inmediato:**
-   - En `OverlaySessionController.java`, marcar `private volatile int sessionId;` (y revisar `state`/`holdRecording` para garantizar visibilidad si algún hilo secundario los lee — hoy `postForSession`/`onAudioLevel` leen `sessionId()`, mientras que los callbacks internos corren en `mMainHandler`; documentar explícitamente la invariante de hilos).
-   - En `FloatingOverlayService.java:1728` (`onDestroy`), sustituir la escritura directa `MarkerFileHelper.writeString(this, SNOOZE_MARKER, null)` por una llamada limpia al controlador (`mSnooze.clear()` o `mSnooze.leave()` según semántica exacta — verificar `onDestroy` vs `leaveSnooze` para no disparar UI si ya está destruido).
-   - Restaurar una guarda de test (sin reflexión frágil sobre nombres de campos privados si no hace falta, o verificando el contrato de visibilidad) para que nunca vuelva a perderse `volatile` en los IDs de sesión de `OverlaySessionController`, `RustInputMethodService`, `RecognizeActivity` y `VoiceRecognitionService`.
-2. **S.2 — Desatascar CI inmediatamente:**
-   - Diagnosticar `FloatingOverlayTest.java:13-17` y `f694c79`: decidir según §13 si `FloatingOverlayTest` se sustituye ahora por su versión contractual en la flota final (usando `OverlayDelivery.Kind` y `OverlayWindowGeometry` / `OverlayBubblePosition` + conservando sus 20 casos / 39+ aserciones sin perder ni una!) o si `FloatingDictationAccessibilityService.Delivery` se conserva como alias temporal hasta T3. **Recomendación:** sustituir `FloatingOverlayTest` limpiamente en un solo commit respetando todas sus aserciones en términos de `OverlayDelivery.Kind` + `OverlayWindowGeometry` y registrándolo en `progress.md` §4.2, O restaurar el enum delegado si aún no se toca la flota.
-   - **Push a `refactor/1.0.8-slim` y verificar en GitHub Actions (`gh run list` / `gh run view`) que `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` pasen en verde para todos los 51+ commits pendientes.** Si aparecen errores nuevos de lint o tests en CI (muy probable tras 60 commits a ciegas), corregirlos todos hasta lograr **CI 100 % verde** antes de continuar.
-3. **S.3 — Revertir minificación tóxica:**
-   - Limpiar el estilo en todos los archivos tocados por `a59a4b5`, `0702378`, `17b2661` y los commits `refactor: compact ...` donde se apilaron sentencias en una línea (`NeuroSymbolicHarness.java:498`, `MainActivity.java:666`, `AudioDeviceManager.java:464`, `SourceLanguageResolver.java:13-19`, `LocalLlmModelStore.java:141`, `AudioRecordBridge.java`, etc.).
-   - Regla práctica de formato Java: máximo ~100–120 columnas (salvo literales URL/SHA-256), nunca dos sentencias de control (`for`/`if`/`try`) en la misma línea, nunca `catch (...) {}` ni bloques multi-sentencia en una sola línea. Pasar a legibilidad limpia y medir `gt120` y `code_chars` tras el saneo.
-4. **S.4 — Restaurar comentarios de la lista blanca (§3):**
-   - Añadir `// SAFETY:` en los 11 bloques `unsafe` de `src/assets.rs`, `src/audio.rs` y `src/engine.rs`.
-   - Añadir la justificación junto a `@SuppressWarnings("deprecation")` en `FloatingDictationAccessibilityService.java:303`.
-   - Restaurar notas breves "por qué" en `src/engine.rs`, `LiveSubtitleService.java` (FGS `mediaProjection`), `AudioRoutingPolicy.java` (`TYPE_BLE_SPEAKER`), `App.java` (orden síncrono de migración), y `Overlay*`/`FloatingOverlayService` (`Root = null` en inflate).
-5. **S.5 — Reconstruir el harness local de typecheck:**
-   - Asegurar que el script local de verificación en `$TMPDIR` compile **tanto `app/src/main/java` como `app/src/test/java`** (usando `junit-4.13.2.jar` + `mockito`/`okhttp-mockwebserver`/`org.json` si están en `~/.gradle/caches` o al menos todos los tests JVM puros), para evitar otra racha ciega.
+**Regla crítica de paridad JNI:** `scripts/check_jni_parity.py` lee textualmente los nombres `#[no_mangle] pub unsafe extern "system" fn Java_dev_notune_transcribe_*` en los archivos `.rs`. **PROHIBIDO generar funciones JNI con macros**; deja siempre las 37 firmas explícitas.
 
-### Fase T — Cierre real de la flota de tests (antes de Fase 2/4/5)
+1. **Clúster 2 (`src/` pequeños y medianos — hacer primero):**
+   - `src/jni_util.rs` (204 lín.): extraer un helper `call_with_string(env, obj, method, sig, value, extra_args, context)` que unifique `notify_status`, `notify_status_with_session`, `notify_text_with_session`, `notify_partial_with_session` y `notify_subtitle` (las 5 repiten exactamente el mismo `match env.new_string(...)` + `call_and_clear` + `clear_exception`).
+   - `src/floating.rs` (81) + `src/ime.rs` (80) + `src/recognize.rs` (72): compartir el manejo del `Mutex<Option<VoiceSessionState>>` (p. ej. un wrapper/slot `VoiceSessionSlot` en `voice_session.rs` con `init`/`cleanup`/`with_active`) para que los 18 entrypoints JNI explícitos queden de 1–2 líneas cada uno (conservando `clear_ephemeral_context` donde corresponda según cada superficie).
+   - `src/assets.rs` (395), `src/corrector.rs` (282), `src/transcribe_file.rs` (229), `src/audio.rs` (211): eliminar `.clone()` innecesarios (`transcribe_file.rs` tiene 9, `corrector.rs` 4), simplificar boilerplate JNI de `assets.rs` (`new_string` / buffers) preservando determinismo al cerrar streams Java, errores y `// SAFETY:`.
+   - Verificar `cargo fmt --all -- --check`, `scripts/check_jni_parity.py` (37), `tests/RecogServiceCallbackSafetyTest`, actualizar `progress.md`, push y **esperar CI verde (`478...`)**.
+2. **Clúster 3 (`src/voice_session.rs` + `src/recog_service.rs`):**
+   - `src/voice_session.rs` (765 lín., **27 `.clone()`**) + `src/recog_service.rs` (672 lín., **14 `.clone()`**, 2 `env.new_string`).
+   - Reducir clonados de `Arc`/`String`/`Vec` innecesarios usando borrows/referencias, extraer helpers limpios para callbacks y apertura de stream.
+   - **PITFALL:** `RecogServiceCallbackSafetyTest.java` exige que **todos** los callbacks de `src/recog_service.rs` pasen por `jni_util::call_and_clear` (o `notify_*`) y prohíbe `env.call_method` crudo en `recog_service.rs`. Mantener callback `cpal` O(1) y `SendStream` `// SAFETY:`.
+   - Push y **esperar CI verde**.
+3. **Clúster 4 (`src/engine.rs` + `src/subtitle.rs`):**
+   - `src/engine.rs` (972 lín., **12 `.clone()`**) + `src/subtitle.rs` (1 210 lín., **16 `.clone()`**).
+   - Extraer funciones pequeñas y limpias para ramas `match` repetidas, estados de pipeline/decodificación y construcción de resultados sin alterar semántica ni orden.
+   - Mantener intactos: re-lectura de `model_language` en cada `run()`, reintento de `att_context_right` con `None`, `panic::catch_unwind` + recuperación de mutex envenenado, `MAX_FINAL_LAG_SAMPLES`/`MAX_PARTIAL_LAG_SAMPLES`/`MAX_PARTIAL_COST_SECS`, y todos los `// SAFETY:`.
+   - Push y **esperar CI verde**.
 
-1. Auditar los **12 archivos heredados intactos** (`progress.md` §4.2):
-   - **No reescribir por capricho** las suites ricas y complejas que ya están en JVM pura y funcionan perfecto (`PostProcessorTest` 1 841, `CredentialOperationsTest` 898, `CredentialMigrationTest` 888, `SecureCredentialStoreTest` 697, `CredentialReadTest` 149, `SubtitleTranslationPipelineTest` 145, `PostProcessConfigurationGuardTest` 283, `AudioRecordBridgeTest` 243, `AudioDeviceManagerTest` 130, `AuraTranscribeBrandingTest` 79): esas suites tienen cobertura profunda de bordes y su tamaño no cuenta para el −50 % de producción. Marcar su estado honestamente en `progress.md`: solo sustituir si una API de su costura cambia en el refactor (como `AccessibilityInsertionTest` -> `TextFieldSelectionTest` / `FloatingOverlayTest` -> `OverlayDelivery`/`OverlayWindowGeometry`), conservando **el 100 % de sus casos y aserciones**.
-2. Auditar las caídas de aserciones en los **28 tests reescritos** (`CorrectionLearnerTest` 59→46, `AudioRoutingPolicyTest` 64→53, `LocalLlmModelStoreTest` 51→42, `NativeSessionPolicyTest` 18→10, `MarkerFileHelper*` 40→22, `SubtitleTranslationTargetsTest` 23→16) comparando contra `06c9f35` y restaurando cualquier caso límite omitido.
-3. Extraer/cubrir en `tests/pending/` (rojo → verde → `git mv`) la lógica de negocio nueva sin tests de Fase 5 (lógica pura/de estado de `OverlayScopeController`, `OverlayDismissTarget`, `LocalModelSettings` validación/formateo) y las costuras de **Fase 2** (`SettingsManager` tabla de markers, `safely()`) y **Fase 4** (tests unitarios Rust en `crates/*` y `src/*` ejecutados en CI).
-4. Restaurar cobertura equivalente para las 4 guardas borradas (`SessionIdVisibilityTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest`, `TranscribeFileCancellationTest`) sin atarlas a nombres de variables locales si van a cambiar, o ejecutando comprobaciones AST/unitarias equivalentes.
+### Fase 5 — Consolidación Java neta y Layouts (`res/layout`)
 
-### Fase 2 — Cierre de helpers Java reales
-
-1. **S9 real en `SettingsManager`:** sustituir el envoltorio cosmético actual de `MarkerStore` + los 13 aliases privados + los ~40 métodos `get/is/set` repetidos por una tabla/mapa declarativo de markers (booleanos y strings) con `readFlag`/`writeFlag`/`readValue`/`writeValue` genéricos, verificando que los 13 nombres de archivo y sus valores por defecto coincidan al 100 % con Rust y `MarkerStoreTest`.
-2. **S3 (`safely()`):** crear un helper acotado para los `catch (Throwable)` repetitivos de logging/best-effort en `FloatingOverlayService` (27), `RustInputMethodService` (10), `TranscribeFileActivity` (7), `RecognizeActivity` (5), `VoiceRecognitionService` (5) — **respetando §7**: no alterar los guardas críticos documentados de arranque FGS / `addView` ni tragar `Error` en rutas de audio/routing (`AudioRecordBridge`).
-3. **S11 (`ThemePrefs.themedInflater`):** evaluar e implementar si produce ahorro neto real en `FloatingOverlayService`, `RustInputMethodService` y `OverlayDismissTarget`.
-
-### Fase 4 — Rust (`crates/*` primero, luego `src/*`)
-
-1. Empezar por `crates/aura-core` (`corrector.rs` 516, `phonetic.rs` 249, `context.rs` 235) y `crates/aura-llm` (`engine.rs` 399, `sanitize.rs` 192, `lib.rs` 207): reducir `.clone()` usando slices/referencias/`Cow`, simplificar helpers repetidos.
-2. Seguir con `src/jni_util.rs`, `src/assets.rs`, `src/corrector.rs`, `src/audio.rs`, `src/transcribe_file.rs`: unificar el patrón repetido de `env.new_string` / retorno de error / `catch_unwind` en helpers con pruebas en CI.
-3. Refactorizar los grandes (`src/subtitle.rs` 1 210, `src/engine.rs` 961, `src/voice_session.rs` 765, `src/recog_service.rs` 672): extraer subfunciones limpias para ramas `match` duplicadas, reducir `.clone()` (de 82 a lo estrictamente necesario por ownership/hilos) y eliminar duplicación entre `ime.rs`/`floating.rs`/`recognize.rs` si es seguro para la paridad JNI (mantener los 37 símbolos exactos).
-4. **Regla estricta:** en local solo `cargo fmt --all -- --check` y `scripts/check_jni_parity.py`. **Un solo módulo/clúster Rust por push + verificación obligatoria de `cargo test`/`clippy`/build arm64 en GitHub Actions.**
-
-### Fase 5 — Consolidación Java y layouts
-
-1. **Principio anti-bloat:** en `FloatingOverlayService` (2 283), `PostProcessSettingsActivity` (868), `MainActivity` (962), `RustInputMethodService` (997), `LiveSubtitleService` (924), `PostProcessor` (875), `ModelsActivity` (583), `TranscribeFileActivity` (568), `AudioDeviceManager` (537), solo crear una clase nueva si genera **reducción neta real** del conjunto o aísla lógica pura altamente testeable. Eliminar la duplicación de UI/adaptadores/diálogos/listeners mediante helpers cohesionados del paquete sin boilerplate de interfaces `Host` de 15 métodos.
-2. Evaluar **S8** (colapsar flags booleanos paralelos de `FloatingOverlayService`) con una tabla de verdad probada antes en tests.
-3. **`res/layout` (2 662 líneas):** extraer atributos y estilos repetidos de botones, filas, cards e iconos a `res/values/styles.xml` sin alterar apariencia ni IDs ni `strings.xml`.
-4. Aplicar idiomas **Java 17 reales** (switch expressions, pattern matching donde aplique, `List.of`/`Set.of` respetando `minSdk = 26` — ojo: `List.of`/`Set.of` requieren API 30+ en runtime si no hay desugaring; verificar compatibilidad `minSdk = 26` antes de usar APIs JDK 11+!).
+1. **Principio anti-bloat y compatibilidad `minSdk = 26`:**
+   - En `FloatingOverlayService` (2 298), `RustInputMethodService` (1 001), `MainActivity` (972), `LiveSubtitleService` (936), `PostProcessor` (881), `PostProcessSettingsActivity` (870), `FloatingDictationAccessibilityService` (776), `SettingsManager` (755), `ModelsActivity` (584), `TranscribeFileActivity` (570), `AudioDeviceManager` (547): buscar **ahorro neto real** eliminando lógica duplicada de UI, listeners, diálogos, spinners, adaptadores o bindings entre métodos hermanos.
+   - **Prohibido:** crear nuevas clases `Host` con interfaces de 10–15 métodos que suman más boilerplate del que ahorran, o minificar sentencias en una sola línea (>120 cols o multi-sentencia).
+   - **Cuidado `minSdk = 26`:** nunca introducir `List.of()`, `Set.of()`, `Map.of()` ni APIs JDK 11+ no soportadas en API 26 (`lintDebug` falla en `NewApi`).
+2. **Evaluar S8 y S11:**
+   - **S8:** solo si existe una tabla de verdad idéntica que simplifique flags paralelos de `FloatingOverlayService`; si no, documentar y cerrar.
+   - **S11 (`ThemePrefs.themedInflater`):** unificar inflado temático (`FloatingOverlayService`, `RustInputMethodService`, `OverlayDismissTarget`) solo si produce ahorro neto limpio.
+3. **Layouts (`app/src/main/res/layout/*.xml`, 2 662 líneas):**
+   - Los archivos con más masa son `activity_main.xml` (907), `overlay_floating_dictation.xml` (326), `activity_models.xml` (299), `activity_post_process_settings.xml` (252), `ime_layout.xml` (218).
+   - Extraer conjuntos repetidos de atributos (botones, tarjetas, filas de ajustes, divisores, iconos, textos) a `app/src/main/res/values/styles.xml`, manteniendo 100 % idénticos los `@+id/...`, apariencia visual, `?attr/color*` tokens, touch targets ≥ 48 dp, y **sin tocar `res/values*/strings.xml`**.
 
 ### Fase 6 — Cierre
 
-1. Re-auditar §3 (comentarios whitelist + `// SAFETY:`), §4 (S1–S18 todos cerrados o justificados), §12 (`--follow` = 0 ediciones a tests congelados), `code_chars`, `gt120`.
-2. Correr todos los gates locales + CI (`debug_telegram` y `android_release` con `validation_only=true`).
-3. Ejecutar prueba manual completa en dispositivo físico arm64 y anotar en `progress.md` §7.
-4. Actualizar `AGENTS.md` §7 y añadir entrada de resumen en `CHANGELOG.md` (solo si el usuario decide cerrar release/PR).
+1. Re-auditar §3 (comentarios whitelist + `// SAFETY:`), §4 (S1–S18 cerrados o justificados), §12 (`--follow` `^(A|M) > 1` vacío), `code_chars` y `gt120`.
+2. Correr los 6 gates `scripts/check_*.py` + 10 `scripts/test_*.py` + `cargo fmt --all -- --check` + CI (`debug_telegram.yml` y `android_release.yml` con `workflow_dispatch` `validation_only=true`).
+3. Registrar en `progress.md` §7 las pruebas manuales en dispositivo arm64 físico (o marcar pendiente para verificación humana en hardware real).
+4. Actualizar `AGENTS.md` §7 y añadir entrada de resumen en `CHANGELOG.md` solo si procede cerrar el PR.
 
 ---
 
@@ -266,7 +235,7 @@ La auditoría confirmó una tensión estructural que el plan original subestimab
 Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 
 1. `AndroidManifest.xml` sin `android:process` (invariante mono-proceso).
-2. **37** declaraciones JNI con paridad exacta y nombres `Java_dev_notune_transcribe_*`.
+2. **37** declaraciones JNI con paridad exacta, explícitas en texto fuente (sin macros) y nombres `Java_dev_notune_transcribe_*`.
 3. Nombres y firmas de callbacks: `onStatusUpdate`, `onTextTranscribed`, `onAudioLevel`, `onRmsChanged`, `onSubtitleText`, `onPartialText`, `onAutoStop`.
 4. Orden de carga: `c++_shared` → motor (`android_transcribe_app` / `aura_llm`).
 5. `panic::catch_unwind` + recuperación de mutex envenenado en `transcribe_shared`.
@@ -280,16 +249,15 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 13. `kotlin-stdlib` `1.8.22` constraint; `lintDebug` con `abortOnError=true`.
 14. Textos legales byte-idénticos a sus copias empaquetadas; SHA-256 del modelo y revisión de Hugging Face sincronizados.
 15. `RELEASE_NOTES.md`: 125–250 palabras, solo la versión publicada.
-16. **Compatibilidad runtime `minSdk = 26`:** en Java main no usar APIs de librería estándar introducidas después de Android 8.0/API 26 salvo las soportadas por `coreLibraryDesugaring` si estuviera habilitado (confirmar en `app/build.gradle.kts`; p. ej., evitar `List.of`/`Set.of`/`String.isBlank` a ciegas si el project usa `Arrays.asList`/`Collections.unmodifiableSet`/`trim().isEmpty()`).
+16. **Compatibilidad runtime `minSdk = 26`:** en Java main no usar APIs de librería estándar introducidas después de API 26 (`List.of`, `Set.of`, etc.) sin verificar desugaring/lint.
 
 ---
 
 ## 8. Verificación (este host es Termux arm64, sin KVM)
 
-- **Prohibido en local (`AGENTS.md` §3):** `./gradlew`, `cargo build`, `cargo check`, `cargo ndk`, `cargo test` (puede colgar el host).
-- **Permitido en local:** `cargo fmt --all -- --check`, todos los `python3 scripts/check_*.py` y `scripts/test_*.py`, `cmp`, `git`, medición §1.3, y `javac` off-device contra `android.jar` (API 37) + librerías de Gradle cache + JUnit (`$TMPDIR/tc/`).
-- **Regla obligatoria del harness local:** debe compilar **`app/src/main/java` Y `app/src/test/java`** (o todos los tests puros + con dependencias de Gradle cache) para detectar errores como el de `FloatingOverlayTest` antes de commitear.
-- **Obligatorio en CI (GitHub Actions):** `gh run list` / `gh run view <id>` debe comprobarse tras la Fase S, tras cada clúster de Fase 4 (Rust) y tras cada hito de Fase 2/5. Nunca acumular commits locales sin CI verde.
+- **Prohibido en local (`AGENTS.md` §3):** `cargo build`, `cargo check`, `cargo ndk`, `cargo test` (y evitar cargas nativas Gradle pesadas; toda compilación arm64 y suite Rust corre en GitHub Actions).
+- **Permitido en local:** `cargo fmt --all` / `--check`, todos los `python3 scripts/check_*.py` (6 gates) y `scripts/test_*.py` (10 self-tests), `cmp`, `git`, medición §1.3, auditoría `--follow` de tests. (Si se necesita reproducir un fallo JVM/lint puntual, en este host hay JDK 21 + Android SDK, pero el gate oficial sigue siendo GitHub Actions.)
+- **Obligatorio en CI (GitHub Actions):** `gh run list` / `gh run view <id>` debe comprobarse tras **cada** clúster de Fase 4 (Rust) y cada hito de Fase 5. Nunca acumular commits con CI rojo.
 
 ---
 
@@ -297,12 +265,12 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 
 | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|
-| Data race en callbacks JNI/audio (como `OverlaySessionController.sessionId`) | Alta | Crítico | `volatile` obligatorio en todo contador/flag leído desde hilos nativos/audio; restaurar test de visibilidad. |
-| Acumular commits con CI rojo | Alta | Alto | Regla §0.6: paro inmediato al primer CI rojo; harness local compila tests también. |
-| Minificación disfrazada de refactor | Alta | Alto | Regla §0.5: prohibido colapsar bloques multi-sentencia o pasar de 120 cols; vigilar `code_chars` y `gt120`. |
-| Boilerplate de interfaces `Host` que infla LOC neto | Alta | Medio | Regla §0.7: contabilizar archivos nuevos en `progress.md` §3.2; exigir ahorro neto por extracción. |
-| Rust roto sin compilación local | Alta | Alto | Commits pequeños (1 módulo/clúster Rust por push) + espera activa a CI verde. |
-| Pérdida de edge cases al reescribir tests heredados ricos | Media | Alto | Auditar asserts antes/después; conservar intactos los tests JVM ricos que ya funcionan. |
+| Data race en callbacks JNI/audio | Media | Crítico | `volatile` obligatorio en contadores/flags leídos entre hilos (`SessionIdVisibilityTest`). |
+| Macros Rust rompiendo `check_jni_parity.py` | Alta | Alto | Dejar las 37 funciones `#[no_mangle] pub unsafe extern "system" fn` explícitas; compartir helpers dentro del cuerpo. |
+| Romper `RecogServiceCallbackSafetyTest` al refactorizar `recog_service.rs` | Media | Alto | Enrutar todo callback por `jni_util::call_and_clear` (sin `env.call_method` crudo). |
+| Rust roto sin compilación local | Alta | Alto | 1 clúster Rust por push + espera activa a CI verde (`cargo test` + `cargo-ndk`). |
+| `NewApi` por APIs JDK 11+ en `minSdk 26` | Media | Medio | Evitar `List.of`/`Set.of` y comprobar `lintDebug` en CI. |
+| Minificación o boilerplate `Host` inflando LOC | Media | Alto | Vigilar `code_chars`, `gt120` y contabilidad neta §3.2; calidad > número. |
 
 ---
 
@@ -310,7 +278,7 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 
 - Rama: `refactor/1.0.8-slim`.
 - Formato: imperativo en inglés sin punto final (`fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
-- Granularidad: un cambio lógico o un módulo por commit, actualizando `progress.md` en el mismo commit.
+- Granularidad: un clúster/módulo por commit, actualizando `progress.md` en el mismo commit.
 
 ---
 
@@ -329,8 +297,7 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
     [ "$n" -gt 1 ] && echo "EDITED ${n}x $f"
   done
   ```
-  *(La versión previa sin `--follow` en `progress.md` y `AGENTS.md` ocultaba el historial previo al `git mv`, mientras que contar commits con `--oneline` daba falsos positivos sobre `git mv` puros `R100`. Con `^(A|M)` > 1 se detecta cualquier edición posterior a su creación o reescritura inicial.)*
-- **Tests heredados que ya son JVM puros y completos** (`PostProcessorTest`, `Credential*Test`, `SubtitleTranslationPipelineTest`, etc.): **no es obligatorio reescribirlos** si mantienen 100 % de fidelidad y no bloquean ningún refactor; la métrica del programa aplica al código de producción, no a encoger tests buenos arriesgando edge cases.
+- **Tests heredados ricos (`PostProcessorTest`, `Credential*Test`, `SubtitleTranslationPipelineTest`, etc.):** se conservan intactos mientras compilen y pasen; su tamaño no cuenta para el −50 % de producción.
 
 ---
 
@@ -338,18 +305,18 @@ Contratos de `AGENTS.md` que **nunca** se modifican aunque parezcan smells:
 
 - **Sobreviven (con sus APIs públicas/package usadas por los tests):**
   `PostProcessor`, `PostProcessConfiguration`, `PromptProfiles`, `SettingsManager`, `NeuroSymbolicHarness`, `CorrectionLearner`, `SecureCredentialStore`, `CredentialOperations`, `MarkerFileHelper`, `ModelImportHelper`, `FileAudioChunks`, `DictationSessionLimit`, `DeviceMemoryPolicy`, `DeviceStorage`, `AudioRoutingPolicy`, `AudioDeviceManager`, `AudioRecordBridge`, `SourceLanguageResolver`, `SubtitleDisplayStabilizer`, `SubtitleContextWindow`, `OnDeviceSubtitleTranslator`, `InputFieldHeuristic`, `OverlayPillPolicy`, `OverlayScopePolicy`, `OverlayAnchorPolicy`, `ThemePrefs`, `App`.
-- **Costuras creadas (`29` archivos hasta `faac2e2`):**
-  `CaptionSegmentBuffer`, `CaptionWindow`, `CommittedTranscript`, `CredentialRedaction`, `HttpErrorText`, `LocalModelSettings`, `MarkerStore`, `ModelDownloadProgress`, `NativeLibraries`, `Notifications`, `OverlayBubblePosition`, `OverlayDelivery` (reemplazó a `FloatingDictationAccessibilityService.Delivery` con `OverlayDelivery.Kind`), `OverlayDismissTarget`, `OverlayGestures`, `OverlayNotifications`, `OverlayScopeController`, `OverlaySessionController` (**debe llevar `volatile int sessionId`**), `OverlaySnoozeController`, `OverlayTheming`, `OverlayWindowGeometry`, `PromptTemplate`, `ProviderEndpoint`, `RecognitionSessionPolicy`, `SubtitlePartialPolicy`, `SubtitleTextMetrics`, `SubtitleTranslationQueue`, `SystemBars`, `TextFieldSelection`, `UiNotify`.
+- **Costuras creadas (`29` archivos Java):**
+  `CaptionSegmentBuffer`, `CaptionWindow`, `CommittedTranscript`, `CredentialRedaction`, `HttpErrorText`, `LocalModelSettings`, `MarkerStore`, `ModelDownloadProgress`, `NativeLibraries`, `Notifications`, `OverlayBubblePosition`, `OverlayDelivery`, `OverlayDismissTarget`, `OverlayGestures`, `OverlayNotifications`, `OverlayScopeController`, `OverlaySessionController` (`volatile int sessionId`), `OverlaySnoozeController`, `OverlayTheming`, `OverlayWindowGeometry`, `PromptTemplate`, `ProviderEndpoint`, `RecognitionSessionPolicy`, `SubtitlePartialPolicy`, `SubtitleTextMetrics`, `SubtitleTranslationQueue`, `SystemBars`, `TextFieldSelection`, `UiNotify`.
 
 ---
 
 ## 14. Definition of Done
 
-1. **CI 100 % verde** en GitHub Actions (`debug_telegram` + `android_release` `validation_only=true`) sobre el commit final, sin fallos en `testDebugUnitTest`, `lintDebug`, build nativo ni `cargo test`/`clippy`.
-2. **Estabilidad y equivalencia 100 %:** 0 data races (`volatile` en todos los IDs de sesión), 0 fugas de estado (`OverlaySnoozeController`), todos los invariantes de §7 intactos.
-3. **Calidad real de código:** 0 líneas minificadas (sin bloques multi-sentencia ni líneas >120 chars salvo URLs/literales), Rust realmente refactorizado (`crates/` y `src/`), `SettingsManager` sin duplicación mecánica de getters/setters, reducción neta sustancial de producción (≤ 16 154 si es limpio, o suelo real honestamente documentado archivo por archivo).
-4. **Comentarios whitelist intactos:** todos los `// SAFETY:` en `unsafe`, justificaciones de `@SuppressWarnings`/`tools:ignore` y workarounds críticos presentes.
-5. **Flota de tests coherente:** 0 tests rotos, auditoría de aserciones restaurada donde cayó, tests de los colaboradores nuevos, `tests/pending/run.sh` sin fallos bloqueantes, 0 ediciones ilegales a tests congelados.
-6. **Los 6 gates Python ejecutables + 10 self-tests + `cargo fmt --all -- --check` verdes** (`verify_artifact_notices` y `verify_signing_identity` verdes en CI).
+1. **CI 100 % verde** en GitHub Actions (`debug_telegram` + `android_release` `validation_only=true`) sobre el commit final (`testDebugUnitTest`, `lintDebug`, build nativo arm64, `cargo test`/`clippy`).
+2. **Estabilidad y equivalencia 100 %:** 0 data races (`volatile` en todos los IDs de sesión), 0 fugas de estado, todos los invariantes de §7 intactos.
+3. **Calidad real de código:** 0 líneas minificadas (sin bloques multi-sentencia ni líneas >120 chars salvo URLs/literales), Rust realmente refactorizado (`crates/` y `src/`), consolidación limpia en Java y `res/layout`, reducción neta sustancial de producción (≤ 16 154 si es limpio, o suelo real documentado archivo por archivo).
+4. **Comentarios whitelist intactos:** todos los `// SAFETY:` en `unsafe`, justificaciones de `@SuppressWarnings`/`@SuppressLint`/`tools:ignore` y workarounds críticos presentes.
+5. **Flota de tests coherente:** 67+ archivos verdes, 0 ediciones ilegales a tests congelados (`--follow` `^(A|M) > 1` vacío).
+6. **Los 6 gates Python + 10 self-tests + `cargo fmt --all -- --check` verdes** (`verify_artifact_notices` y `verify_signing_identity` verdes en CI).
 7. **Smoke manual en dispositivo arm64** anotado en `progress.md` §7.
 8. `AGENTS.md`, `plan.md`, `progress.md` 100 % sincronizados con las cifras reales en disco.
