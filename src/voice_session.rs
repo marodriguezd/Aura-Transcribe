@@ -46,8 +46,8 @@ pub struct VoiceSessionState {
 }
 
 use crate::jni_util::{
-    notify_level_with_session, notify_partial_with_session, notify_status_with_session,
-    notify_text_with_session,
+    attach_thread, notify_level_with_session, notify_partial_with_session,
+    notify_status_with_session, notify_text_with_session,
 };
 
 pub struct VoiceSessionSlot {
@@ -371,12 +371,9 @@ fn streaming_pump(
     ephemeral_gen: u64,
     _busy: engine::AsrBusyGuard,
 ) {
-    let mut env = match jvm.attach_current_thread() {
-        Ok(e) => e,
-        Err(_) => {
-            crate::audio::stop_streaming(&stream_lock, &streaming_active);
-            return;
-        }
+    let Some(mut env) = attach_thread(&jvm, "voice session pump") else {
+        crate::audio::stop_streaming(&stream_lock, &streaming_active);
+        return;
     };
     let obj = target_ref.as_obj();
     let outcome = crate::audio::run_streaming_pump(
@@ -512,12 +509,9 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.busy_guard = None;
     std::thread::spawn(move || {
         let _busy = worker_busy;
-        let mut env = match jvm.attach_current_thread() {
-            Ok(e) => e,
-            Err(_) => {
-                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-                return;
-            }
+        let Some(mut env) = attach_thread(&jvm, "voice session worker") else {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            return;
         };
         let obj = target_ref.as_obj();
 

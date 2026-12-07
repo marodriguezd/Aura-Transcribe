@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering}
 use std::sync::{Arc, Mutex};
 
 use crate::engine;
-use crate::jni_util::JvmGlobalRef;
+use crate::jni_util::{attach_thread, JvmGlobalRef};
 
 static GENERATION: AtomicU32 = AtomicU32::new(0);
 
@@ -170,27 +170,18 @@ impl SubtitleVad {
 }
 
 pub fn ends_with_sentence_punct(text: &str) -> bool {
-    let t = text.trim_end();
-    let mut chars = t.chars().rev();
-    let last = match chars.next() {
-        Some(c) => c,
-        None => return false,
-    };
-    match last {
-        '。' | '？' | '！' | '?' | '!' | '…' => true,
-        '.' => {
-            let prev = chars.next();
-            let prev2 = chars.next();
-            match (prev, prev2) {
-                (Some(c), _) if c.is_ascii_digit() => false,
+    let mut chars = text.trim_end().chars().rev();
+    match chars.next() {
+        Some('。' | '？' | '！' | '?' | '!' | '…') => true,
+        Some('.') => match (chars.next(), chars.next()) {
+            (Some(c), _) if c.is_ascii_digit() => false,
 
-                (Some(c), Some('.')) if c.is_ascii_alphabetic() => false,
+            (Some(c), Some('.')) if c.is_ascii_alphabetic() => false,
 
-                (Some(c), None) if c.is_ascii_uppercase() => false,
-                (Some(c), Some(' ')) if c.is_ascii_uppercase() => false,
-                _ => true,
-            }
-        }
+            (Some(c), None) if c.is_ascii_uppercase() => false,
+            (Some(c), Some(' ')) if c.is_ascii_uppercase() => false,
+            _ => true,
+        },
         _ => false,
     }
 }
@@ -208,22 +199,14 @@ pub fn should_finalize_segment(
     silence_run: usize,
     last_partial: &str,
 ) -> bool {
-    if silence_run >= FINALIZE_SILENCE_SAMPLES || segment_samples >= MAX_SEGMENT_SAMPLES {
-        return true;
-    }
-    if segment_samples >= MIN_SEGMENT_SAMPLES
-        && silence_run >= EARLY_SENTENCE_SILENCE_SAMPLES
-        && ends_with_sentence_punct(last_partial)
-    {
-        return true;
-    }
-    if segment_samples >= CLAUSE_SPLIT_MIN_SEGMENT_SAMPLES
-        && silence_run >= CLAUSE_SPLIT_SILENCE_SAMPLES
-        && ends_with_clause_punct(last_partial)
-    {
-        return true;
-    }
-    false
+    silence_run >= FINALIZE_SILENCE_SAMPLES
+        || segment_samples >= MAX_SEGMENT_SAMPLES
+        || (segment_samples >= MIN_SEGMENT_SAMPLES
+            && silence_run >= EARLY_SENTENCE_SILENCE_SAMPLES
+            && ends_with_sentence_punct(last_partial))
+        || (segment_samples >= CLAUSE_SPLIT_MIN_SEGMENT_SAMPLES
+            && silence_run >= CLAUSE_SPLIT_SILENCE_SAMPLES
+            && ends_with_clause_punct(last_partial))
 }
 
 pub fn split_forced_cut(pipeline: SubtitlePipeline, samples: &mut Vec<f32>) -> Vec<f32> {
@@ -354,12 +337,8 @@ fn run_stream_worker(
     partial_text: Arc<Mutex<String>>,
     current_utterance_id: Arc<AtomicU64>,
 ) {
-    let mut env = match vm.attach_current_thread() {
-        Ok(e) => e,
-        Err(e) => {
-            log::error!("Subtitle stream worker failed to attach: {}", e);
-            return;
-        }
+    let Some(mut env) = attach_thread(&vm, "Subtitle stream worker") else {
+        return;
     };
     let service_obj = service_ref.as_obj();
     loop {
@@ -557,12 +536,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
     }
 
     std::thread::spawn(move || {
-        let mut env = match vm.attach_current_thread() {
-            Ok(e) => e,
-            Err(e) => {
-                log::error!("Subtitle worker failed to attach: {}", e);
-                return;
-            }
+        let Some(mut env) = attach_thread(&vm, "Subtitle worker") else {
+            return;
         };
         let service_obj = service_ref.as_obj();
 
@@ -792,9 +767,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pus
         let boundary =
             should_finalize_segment(state.segment.len(), state.silence_run, &last_partial);
         if boundary {
-            let ends_by_pause = state.silence_run >= CLAUSE_SPLIT_SILENCE_SAMPLES;
             let mut samples = std::mem::take(&mut state.segment);
-            if ends_by_pause {
+            if state.silence_run >= CLAUSE_SPLIT_SILENCE_SAMPLES {
                 let keep = samples.len() - state.silence_run + FINAL_TAIL_SAMPLES;
                 samples.truncate(keep.min(samples.len()));
                 state.has_speech = false;
@@ -846,11 +820,7 @@ fn partial_affordable(state: &LiveSubtitleState) -> bool {
 }
 
 pub fn merge_fits(current_len: usize, next_len: usize, cap: usize) -> bool {
-    if current_len == 0 {
-        next_len <= cap
-    } else {
-        current_len.saturating_add(next_len) <= cap
-    }
+    current_len.saturating_add(next_len) <= cap
 }
 
 #[cfg(test)]

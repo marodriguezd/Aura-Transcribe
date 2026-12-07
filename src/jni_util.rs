@@ -93,79 +93,62 @@ pub fn clear_exception(env: &mut JNIEnv, context: &str) {
     );
 }
 
-fn with_new_string(
+pub fn attach_thread<'a>(vm: &'a jni::JavaVM, context: &str) -> Option<jni::AttachGuard<'a>> {
+    vm.attach_current_thread()
+        .map_err(|e| log::error!("{}: failed to attach JNI thread: {}", context, e))
+        .ok()
+}
+
+fn call_with_string(
     env: &mut JNIEnv,
+    obj: &JObject,
+    method: &str,
+    sig: &str,
     value: &str,
-    context: &str,
-    call: impl FnOnce(&mut JNIEnv, &JString),
-) {
-    match env.new_string(value) {
-        Ok(jstring) => call(env, &jstring),
-        Err(_) => clear_exception(env, context),
-    }
+    extra: Option<JValue<'_, '_>>,
+) -> bool {
+    let Ok(jstring) = env.new_string(value) else {
+        clear_exception(env, method);
+        return false;
+    };
+    let mut args = Vec::with_capacity(2);
+    args.push(JValue::from(&jstring));
+    args.extend(extra);
+    call_and_clear(env, obj, method, sig, &args)
+}
+
+fn notify_str_session(env: &mut JNIEnv, obj: &JObject, method: &str, text: &str, session_id: i32) {
+    call_with_string(
+        env,
+        obj,
+        method,
+        "(Ljava/lang/String;I)V",
+        text,
+        Some(session_id.into()),
+    );
 }
 
 pub fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
-    with_new_string(env, msg, "notify_status new_string", |env, jmsg| {
-        call_and_clear(
-            env,
-            obj,
-            "onStatusUpdate",
-            "(Ljava/lang/String;)V",
-            &[jmsg.into()],
-        );
-    });
+    call_with_string(
+        env,
+        obj,
+        "onStatusUpdate",
+        "(Ljava/lang/String;)V",
+        msg,
+        None,
+    );
 }
 
 pub fn notify_status_with_session(env: &mut JNIEnv, obj: &JObject, msg: &str, session_id: i32) {
-    with_new_string(
-        env,
-        msg,
-        "notify_status_with_session new_string",
-        |env, jmsg| {
-            call_and_clear(
-                env,
-                obj,
-                "onStatusUpdate",
-                "(Ljava/lang/String;I)V",
-                &[jmsg.into(), session_id.into()],
-            );
-        },
-    );
+    notify_str_session(env, obj, "onStatusUpdate", msg, session_id);
 }
 
 pub fn notify_text_with_session(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
-    with_new_string(
-        env,
-        text,
-        "notify_text_with_session new_string",
-        |env, jtxt| {
-            call_and_clear(
-                env,
-                obj,
-                "onTextTranscribed",
-                "(Ljava/lang/String;I)V",
-                &[jtxt.into(), session_id.into()],
-            );
-        },
-    );
+    notify_str_session(env, obj, "onTextTranscribed", text, session_id);
 }
 
 pub fn notify_partial_with_session(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
-    with_new_string(
-        env,
-        text,
-        "notify_partial_with_session new_string",
-        |env, jtxt| {
-            call_and_clear(
-                env,
-                obj,
-                "onPartialText",
-                "(Ljava/lang/String;I)V",
-                &[jtxt.into(), session_id.into()],
-            );
-        },
-    );
+    notify_str_session(env, obj, "onPartialText", text, session_id);
 }
 
 pub fn notify_level_with_session(env: &mut JNIEnv, obj: &JObject, level: f32, session_id: i32) {
@@ -179,15 +162,14 @@ pub fn notify_level_with_session(env: &mut JNIEnv, obj: &JObject, level: f32, se
 }
 
 pub fn notify_subtitle(env: &mut JNIEnv, obj: &JObject, text: &str, is_final: bool) {
-    with_new_string(env, text, "notify_subtitle new_string", |env, jtxt| {
-        call_and_clear(
-            env,
-            obj,
-            "onSubtitleText",
-            "(Ljava/lang/String;Z)V",
-            &[jtxt.into(), is_final.into()],
-        );
-    });
+    call_with_string(
+        env,
+        obj,
+        "onSubtitleText",
+        "(Ljava/lang/String;Z)V",
+        text,
+        Some(is_final.into()),
+    );
 }
 
 pub fn notify_auto_stop_with_session(env: &mut JNIEnv, obj: &JObject, session_id: i32) {

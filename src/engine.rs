@@ -157,24 +157,19 @@ impl Engine {
     }
 
     fn subtitle_language(&mut self) -> Option<String> {
-        if let Some(dir) = self.lang_file.parent() {
-            if let Some(tag) = read_config(&dir.join(SUBTITLE_SOURCE_LANGUAGE_FILE)) {
-                if !tag.eq_ignore_ascii_case("auto") {
-                    return Some(tag);
-                }
-            }
-        }
-        self.effective_language()
+        let tag = self
+            .lang_file
+            .parent()
+            .and_then(|dir| read_config(&dir.join(SUBTITLE_SOURCE_LANGUAGE_FILE)))
+            .filter(|tag| !tag.eq_ignore_ascii_case("auto"));
+        tag.or_else(|| self.effective_language())
     }
 
     fn effective_language(&mut self) -> Option<String> {
         // model_language is re-read on every run on purpose: the settings UI can
         // change it while the engine is already loaded, and caching it here made
         // the new language only apply after a restart.
-        let new_lang = read_config(&self.lang_file).filter(|s| !s.eq_ignore_ascii_case("auto"));
-        if new_lang != self.language {
-            self.language = new_lang;
-        }
+        self.language = read_config(&self.lang_file).filter(|s| !s.eq_ignore_ascii_case("auto"));
         match (&self.language, self.native_lang_detect) {
             (Some(l), _) => Some(l.clone()),
             (None, true) => None,
@@ -321,6 +316,7 @@ impl Engine {
         let mut last_emitted = String::new();
         let mut cadence_ms: u64 = 0;
         let mut chunk: Vec<f32> = Vec::with_capacity(4096);
+        let mut stopping = false;
         loop {
             chunk.clear();
             drain(&mut chunk);
@@ -329,60 +325,56 @@ impl Engine {
                 stream
                     .feed(&chunk)
                     .map_err(|e| format!("stream feed: {}", e))?;
-                let text = stream.text();
-                let shown = text.display();
-                let trimmed = shown.trim();
-                if !trimmed.is_empty() && trimmed != last_emitted {
-                    let now = std::time::Instant::now();
-                    if partial_count > 0 {
-                        cadence_ms += now.duration_since(last_partial).as_millis() as u64;
+                if !stopping {
+                    let text = stream.text();
+                    let shown = text.display();
+                    let trimmed = shown.trim();
+                    if !trimmed.is_empty() && trimmed != last_emitted {
+                        let now = std::time::Instant::now();
+                        if partial_count > 0 {
+                            cadence_ms += now.duration_since(last_partial).as_millis() as u64;
+                        }
+                        last_partial = now;
+                        partial_count += 1;
+                        last_emitted.clear();
+                        last_emitted.push_str(trimmed);
+                        on_partial(trimmed);
                     }
-                    last_partial = now;
-                    partial_count += 1;
-                    last_emitted.clear();
-                    last_emitted.push_str(trimmed);
-                    on_partial(trimmed);
                 }
             }
 
+            if stopping {
+                stream
+                    .finalize()
+                    .map_err(|e| format!("stream finalize: {}", e))?;
+                let t = stream.text();
+                let final_text = t.display().trim().to_string();
+                let audio_secs = total_fed as f64 / 16_000.0;
+                let wall_secs = started.elapsed().as_secs_f64();
+                let rtf = if audio_secs > 0.0 {
+                    wall_secs / audio_secs
+                } else {
+                    0.0
+                };
+                let avg_cadence = if partial_count > 1 {
+                    cadence_ms as f64 / (partial_count - 1) as f64
+                } else {
+                    0.0
+                };
+                log::info!(
+                    "streamed {:.1}s audio in {:.2}s (rtf={:.2}, partials={}, cadence={:.0}ms, att_context_right={:?})",
+                    audio_secs,
+                    wall_secs,
+                    rtf,
+                    partial_count,
+                    avg_cadence,
+                    effective_ctx
+                );
+                return Ok(final_text);
+            }
+
             match rx.recv_timeout(std::time::Duration::from_millis(STREAM_TICK_MS)) {
-                Ok(StreamCmd::Stop) => {
-                    chunk.clear();
-                    drain(&mut chunk);
-                    if !chunk.is_empty() {
-                        total_fed += chunk.len();
-                        stream
-                            .feed(&chunk)
-                            .map_err(|e| format!("stream feed: {}", e))?;
-                    }
-                    stream
-                        .finalize()
-                        .map_err(|e| format!("stream finalize: {}", e))?;
-                    let t = stream.text();
-                    let final_text = t.display().trim().to_string();
-                    let audio_secs = total_fed as f64 / 16_000.0;
-                    let wall_secs = started.elapsed().as_secs_f64();
-                    let rtf = if audio_secs > 0.0 {
-                        wall_secs / audio_secs
-                    } else {
-                        0.0
-                    };
-                    let avg_cadence = if partial_count > 1 {
-                        cadence_ms as f64 / (partial_count - 1) as f64
-                    } else {
-                        0.0
-                    };
-                    log::info!(
-                        "streamed {:.1}s audio in {:.2}s (rtf={:.2}, partials={}, cadence={:.0}ms, att_context_right={:?})",
-                        audio_secs,
-                        wall_secs,
-                        rtf,
-                        partial_count,
-                        avg_cadence,
-                        effective_ctx
-                    );
-                    return Ok(final_text);
-                }
+                Ok(StreamCmd::Stop) => stopping = true,
                 Ok(StreamCmd::Cancel) => {
                     stream.reset();
                     return Err("Canceled".to_string());
@@ -664,11 +656,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_AsrEngineBridge_nativeU
     if env.exception_check().unwrap_or(false) {
         let _ = env.exception_clear();
     }
-    if unloaded {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    unloaded.into()
 }
 
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
@@ -769,13 +757,13 @@ fn performance_core_count() -> i32 {
     let mut freqs: Vec<u64> = Vec::new();
     for i in 0..64 {
         let path = format!("/sys/devices/system/cpu/cpu{i}/cpufreq/cpuinfo_max_freq");
-        match std::fs::read_to_string(&path) {
-            Ok(s) => match s.trim().parse::<u64>() {
-                Ok(f) => freqs.push(f),
-                Err(_) => continue,
-            },
-            Err(_) => continue,
-        }
+        let Ok(s) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(f) = s.trim().parse::<u64>() else {
+            continue;
+        };
+        freqs.push(f);
     }
     match freqs.iter().max() {
         Some(&max) if max > 0 => {

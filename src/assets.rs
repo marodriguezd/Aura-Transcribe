@@ -57,6 +57,29 @@ fn close_asset_stream(env: &mut JNIEnv, stream: &JObject, ctx: &str) {
     }
 }
 
+fn list_assets<'local>(
+    env: &mut JNIEnv<'local>,
+    asset_manager: &JObject,
+    path: &str,
+    ctx: &str,
+) -> anyhow::Result<(JObjectArray<'local>, jni::sys::jsize)> {
+    let path_jstring = jni_result!(env, ctx, env.new_string(path))?;
+    let list_array_obj = jni_result!(
+        env,
+        ctx,
+        env.call_method(
+            asset_manager,
+            "list",
+            "(Ljava/lang/String;)[Ljava/lang/String;",
+            &[(&path_jstring).into()],
+        )
+        .and_then(|v| v.l())
+    )?;
+    let list_array: JObjectArray = list_array_obj.into();
+    let len = jni_result!(env, ctx, env.get_array_length(&list_array))?;
+    Ok((list_array, len))
+}
+
 pub fn files_dir(env: &mut JNIEnv, context: &JObject) -> anyhow::Result<PathBuf> {
     let files_dir_obj = jni_result!(
         env,
@@ -137,28 +160,11 @@ fn extraction_matches_assets(
 ) -> anyhow::Result<bool> {
     let asset_manager_obj = asset_manager(env, context, "extraction_matches_assets getAssets")?;
 
-    let path_jstring = jni_result!(
+    let (list_array, len) = list_assets(
         env,
-        "extraction_matches_assets new_string dir",
-        env.new_string(BUILTIN_MODEL_DIR)
-    )?;
-    let list_array_obj = jni_result!(
-        env,
-        "extraction_matches_assets list",
-        env.call_method(
-            &asset_manager_obj,
-            "list",
-            "(Ljava/lang/String;)[Ljava/lang/String;",
-            &[(&path_jstring).into()],
-        )
-        .and_then(|v| v.l())
-    )?;
-
-    let list_array: JObjectArray = list_array_obj.into();
-    let len = jni_result!(
-        env,
-        "extraction_matches_assets get_array_length",
-        env.get_array_length(&list_array)
+        &asset_manager_obj,
+        BUILTIN_MODEL_DIR,
+        "extraction_matches_assets",
     )?;
     if len <= 0 {
         return Ok(false);
@@ -251,29 +257,7 @@ fn copy_assets_recursively(
     path: &str,
     target_root: &Path,
 ) -> anyhow::Result<()> {
-    let path_jstring = jni_result!(
-        env,
-        "copy_assets_recursively new_string",
-        env.new_string(path)
-    )?;
-    let list_array_obj = jni_result!(
-        env,
-        "copy_assets_recursively list",
-        env.call_method(
-            asset_manager,
-            "list",
-            "(Ljava/lang/String;)[Ljava/lang/String;",
-            &[(&path_jstring).into()],
-        )
-        .and_then(|v| v.l())
-    )?;
-
-    let list_array: JObjectArray = list_array_obj.into();
-    let len = jni_result!(
-        env,
-        "copy_assets_recursively get_array_length",
-        env.get_array_length(&list_array)
-    )?;
+    let (list_array, len) = list_assets(env, asset_manager, path, "copy_assets_recursively")?;
 
     if len == 0 {
         return copy_asset_file(env, asset_manager, path, target_root);

@@ -26,13 +26,13 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 Ola A1 CERRADA con CI verde (`47909705650` en `b543aab`); Ola A2 siguiente. Fase 5 (Java Olas B1–B4 + Layouts Olas C1–C2) REABIERTA (`D50`)** |
+| Fase actual | **Fase 4 Ola A2 ejecutada (`jni_util`/`engine`/`subtitle`/`assets` + `attach_thread` compartido) — pendiente de confirmar CI. Fase 5 (Java Olas B1–B4 + Layouts Olas C1–C2) REABIERTA (`D50`)** |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `b543aab` / run `47909705650`) |
-| Producción (Java main + Rust) | **24 340** líneas (Java **17 179** = 15 575 restantes del baseline + 1 604 nuevas en 30 arch. · Rust **7 161** = 5 084 `src` + 2 077 `crates`) |
-| `code_chars` Java main / Rust | Java **517 149** · Rust **160 539** (112 087 `src` + 48 452 `crates`) |
+| Producción (Java main + Rust) | **24 251** líneas (Java **17 179** = 15 575 restantes del baseline + 1 604 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **517 149** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (1 Javadoc no-whitelist en `ReasoningOutput.java:3`; falta nota en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado tras refactor estructural real sin minificación) |
-| Avance neto en líneas | **−24,66 %** (−7 968 líneas vs 32 308: Java −6 603, Rust −1 365) |
+| Avance neto en líneas | **−24,91 %** (−8 057 líneas vs 32 308: Java −6 603, Rust −1 454) |
 | Hito alcanzado | **Hito S superado; Ola A1 verde (`47909705650`), en ruta estructural hacia B/C** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`b543aab`):** run **`47909705650`** (ambos jobs `success`; antes `7b057f3` `47897896658` docs verde y `66d5e25` `47881655241` verde). Verificable con `gh run view <id> --json conclusion,jobs` o, si `gh` no hereda credenciales en el arnés activo, vía API pública REST (`/repos/marodriguezd/Aura-Transcribe/actions/runs`). |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
@@ -40,7 +40,7 @@
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
 | Regresiones confirmadas (S18) | **Todas cerradas en Fase S/T** (`volatile int sessionId` + `SessionIdVisibilityTest`, `FloatingOverlayTest` verde, minificación revertida, `mSnooze.clear()` en `onDestroy`, `@SuppressWarnings`/`@SuppressLint` y `// SAFETY:` restaurados) |
-| Gates locales (`2026-12-07`, tras Ola A1) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · `recog_service.rs`: 6 `jni_util::call_and_clear(` y 0 `env.call_method` crudo · `verify_artifact_notices`/`verify_signing_identity` solo CI |
+| Gates locales (`2026-12-07`, tras Ola A2) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 251`) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
 | Device smoke | **No hecho** |
 
 ---
@@ -174,19 +174,19 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `DictationSessionLimit.java` | 38 | 60 | +22 | 18 | OK |
 | C8 | `NativeSessionPolicy.java` | 32 | 60 | +28 | 12 | OK |
 | | **Subtotal Java baseline (60)** | **23782** | **11200** | **−12582** | **15575** | |
-| C9 | `src/subtitle.rs` | 1467 | 738 | −729 | 1201 | R (helpers de stream/Job/partial) |
-| C9 | `src/engine.rs` | 1217 | 707 | −510 | 958 | R (retry/corrector/guard/install compartidos) |
-| C9 | `src/voice_session.rs` | 845 | 491 | −354 | 639 | R (Ola A1: captura/VAD/pump en `audio.rs`, `deliver_transcript`/`notify_error`, latches) |
-| C9 | `src/recog_service.rs` | 773 | 449 | −324 | 489 | R (Ola A1: `open_mic_16k_mono` + `EndpointVad` + `run_streaming_pump`) |
+| C9 | `src/subtitle.rs` | 1467 | 738 | −729 | 1171 | R (helpers de stream/Job/partial, `attach_thread`) |
+| C9 | `src/engine.rs` | 1217 | 707 | −510 | 946 | R (retry/corrector/guard/install compartidos, `run_stream` sin duplicar feed) |
+| C9 | `src/voice_session.rs` | 845 | 491 | −354 | 633 | R (Ola A1: captura/VAD/pump en `audio.rs`; A2: `attach_thread`) |
+| C9 | `src/recog_service.rs` | 773 | 449 | −324 | 483 | R (Ola A1: `open_mic_16k_mono` + `EndpointVad` + `run_streaming_pump`; A2: `attach_thread`) |
 | C9 | `crates/aura-core/src/corrector.rs` | 567 | 329 | −238 | 440 | R |
 | C9 | `crates/aura-llm/src/engine.rs` | 427 | 248 | −179 | 384 | R |
-| C9 | `src/assets.rs` | 426 | 247 | −179 | 392 | R (helpers `AssetManager`/stream) |
+| C9 | `src/assets.rs` | 426 | 247 | −179 | 376 | R (`AssetManager`/stream + `list_assets` compartido) |
 | C9 | `src/corrector.rs` | 322 | 187 | −135 | 282 | SUELO (mitad del archivo son tests; los `Arc::clone` restantes son necesarios) |
 | C9 | `crates/aura-core/src/context.rs` | 270 | 157 | −113 | 213 | R |
 | C9 | `crates/aura-core/tests/adversarial_suite.rs` | 265 | 154 | −111 | 255 | C |
 | C9 | `crates/aura-core/src/phonetic.rs` | 257 | 149 | −108 | 156 | R |
-| C9 | `src/jni_util.rs` | 237 | 138 | −99 | 214 | R (`with_new_string`) |
-| C9 | `src/transcribe_file.rs` | 233 | 135 | −98 | 214 | R (`cancel_flag`, clones, preload) |
+| C9 | `src/jni_util.rs` | 237 | 138 | −99 | 196 | R (`call_with_string`, `attach_thread`) |
+| C9 | `src/transcribe_file.rs` | 233 | 135 | −98 | 213 | R (`cancel_flag`, clones, preload; A2: `attach_thread`) |
 | C9 | `src/audio.rs` | 227 | 132 | −95 | 466 | R (Ola A1: `SendStream`, `open_mic_16k_mono`, `EndpointVad`, `run_streaming_pump`) |
 | C9 | `crates/aura-llm/src/lib.rs` | 213 | 124 | −89 | 198 | R |
 | C9 | `crates/aura-llm/src/sanitize.rs` | 210 | 122 | −88 | 201 | R |
@@ -200,7 +200,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/main_activity.rs` | 27 | 40 | +13 | 27 | FIJO |
 | C9 | `src/models.rs` | 26 | 40 | +14 | 23 | FIJO |
 | C9 | `src/lib.rs` | 14 | 40 | +26 | 14 | FIJO |
-| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7161** | `crates/` hecho; `src/` Ola A1 hecha (`D52`), Ola A2 pendiente |
+| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7072** | `crates/` hecho; `src/` Ola A1 + A2 hechas, pendiente CI |
 
 ### 3.2 Costuras y colaboradores nuevos fuera del baseline (30 archivos Java = 1 604 líneas)
 
@@ -238,7 +238,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `RecognitionSessionPolicy.java` | 15 | Extraído en `49d7bc7` (+13 netas). |
 | | **Subtotal nuevas (30)** | **1604** | |
 
-**Reconciliación exacta (`b543aab`):** `15 575` (Java baseline) + `1 604` (Java nuevas, 30 arch.) + `7 161` (Rust: `5 084` `src` + `2 077` `crates`) = **`24 340`** líneas totales (`17 179` Java + `7 161` Rust) — `0` desajustes contra disco.
+**Reconciliación exacta (Ola A2):** `15 575` (Java baseline) + `1 604` (Java nuevas, 30 arch.) + `7 072` (Rust: `4 995` `src` + `2 077` `crates`) = **`24 251`** líneas totales (`17 179` Java + `7 072` Rust) — `0` desajustes contra disco.
 
 ---
 
@@ -378,6 +378,7 @@ Legacy intactos:  __/47
 | **D50** | **Auditoría 2026-12-07 — Reapertura estructural (Olas A, B, C y D).** | No se declara suelo limpio ni se cierra Fase 4 (`src/`) / Fase 5 (Java + XML) sin refactorización estructural real: **Ola A** (`open_mic_16k_mono`, `EndpointVad`, `run_streaming_pump`, `jni_util`, `Engine::load`, `subtitle.rs`, `assets.rs`), **Ola B** (quitar `Host` +229, S11, UI/FQN, `FloatingOverlayService` + S8, grandes clases Java), **Ola C** (212 comentarios XML + `styles.xml`) y **Ola D** (cierre §14). |
 | **D51** | **Auditoría 2026-12-07 — Anti-cancelación CI y verificación real agnóstica al arnés.** | Actualizar `progress.md` en el **mismo commit** que cada ola de código (prohibido pushear un `docs:` separado sobre un run activo). Verificar con `gh run view <id> --json conclusion,jobs` — o con la API pública REST de GitHub (`GET /repos/marodriguezd/Aura-Transcribe/actions/runs?branch=...` y `/jobs`) si `gh` no hereda credenciales en el arnés activo — que **ambos** jobs acaben en `"success"` (`cancelled` NO cuenta como verde). En fallos de infra Maven `429` / cache egress, reintentar una vez. |
 | **D52** | **Ola A1 — el ahorro estructural de `src/` se concentra en A2.** | Extraer `open_mic_16k_mono`, `EndpointVad` y `run_streaming_pump` elimina dos copias reales de captura/VAD/bucle de streaming, pero el wrapper por superficie (status vs códigos de error, cancelación, handoff al batch) sigue siendo específico: A1 mide **−36 lín.** (`code_chars` −1 402) y no se fuerza minificación ni se borran rutas defensivas. La reducción de `src/` hasta el objetivo de la Ola A se completa en A2 (`jni_util`, `engine`, `subtitle`, `assets`), que se medirá con el mismo criterio. |
+| **D53** | **Ola A2 — dedup real medido, abstracciones net-negativas descartadas.** | `src/` **5 084 → 4 995** (−89): `attach_thread` compartido en `jni_util` y aplicado a 7 sitios de adjunción JNI (`subtitle` ×2, `recog_service` ×2, `voice_session` ×2, `transcribe_file`), `call_with_string`/`notify_str_session`, `run_stream` con un único bloque de feed, `should_finalize_segment`/`merge_fits`/`ends_with_sentence_punct` simplificados y `list_assets` compartido en `assets`. La dedup de las dos `Engine::load` y el helper `call_obj` se **descartaron**: rustfmt los expande y añaden líneas netas (regla "calidad > número"). `code_chars` Rust `160 539 → 159 879`; `gt120` Rust `2 → 1`. |
 
 ---
 
