@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 324** líneas (Java 16 824 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 399** líneas (Java 16 899 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,7 %** (−7 984 líneas; Java −6 958, Rust −1 026) |
+| Avance de reducción | **24,5 %** (−7 909 líneas; Java −6 883, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -561,3 +561,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 2 S12: `SystemBars` unifica el padding de barras del sistema | Ocho actividades repetían el mismo listener de insets (`systemBars | displayCutout`) y los mismos imports. La clase nueva (33) expone `pad` (reemplaza padding) y `padKeepingBasePadding` (captura el padding base una vez, como las dos variantes aditivas), y cada actividad queda en una llamada; además se retiran los imports que quedaron sin uso. 8 archivos 116 → 8 líneas (−108), clase +33, neto −70; typecheck del host 0 errores (92 fuentes) |
 | 2026-12-06 | en curso | Limpieza: imports sin uso | 24 imports muertos en 12 archivos (algunos quedaron tras las extracciones de esta sesión, p. ej. `SystemClock`/`AccelerateInterpolator` en el overlay); eliminados sin tocar código, −24 líneas; typecheck del host 0 errores |
 | 2026-12-06 | en curso | Fase 5 S7: dedup de la apariencia de la píldora | `setBubbleIconSize`, `setBubbleRootSize` y `syncBubbleWindowWrap` unifican los bloques idénticos de `applyRestingAppearance`/`applyPillAppearance` (tamaño de icono, layout params de la raíz con alfa 1, y el `WRAP_CONTENT` + `updatePillGlyph` final); servicio 2294 → 2283 (−11); typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S7: `LocalModelSettings` sale de `PostProcessSettingsActivity` | Nueve métodos y el catálogo de modelos recomendados (232 líneas) vivían en la actividad. La clase nueva (293) posee el resumen del modelo activo con ajuste a la RAM, el diálogo de modelos con acciones de usar/borrar, la importación SAF con validación de nombre y tamaño declarado, y los enlaces recomendados; un `Host` aporta contexto, ejecutor, handler, guarda de finalización y los tres efectos (resumen, botón gestionar, lanzador del selector). Actividad 1073 → 874 (−199); typecheck del host 0 errores (93 fuentes) |
