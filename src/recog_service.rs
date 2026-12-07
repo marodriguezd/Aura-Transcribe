@@ -1,15 +1,14 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
 use once_cell::sync::Lazy;
 
+use crate::audio::{EndpointVad, SendStream, StreamOutcome};
 use crate::engine;
 use crate::jni_util::{self, JvmGlobalRef};
-use crate::voice_session::SendStream;
 
 const MIN_SPEECH_LEVEL: f32 = 0.12;
 
@@ -34,14 +33,10 @@ struct Endpoint {
     audio_buffer: Mutex<Vec<f32>>,
 
     total_pushed: AtomicUsize,
-    last_voice_ms: AtomicU64,
-    noise_floor_bits: AtomicU32,
     last_level_sent_ms: AtomicU64,
-    speech_started: AtomicBool,
-    speech_run_samples: AtomicUsize,
+    vad: EndpointVad,
     finalized: AtomicBool,
     cancelled: AtomicBool,
-    started_at: Instant,
 
     stream_cmd_tx: Mutex<Option<crossbeam_channel::Sender<crate::engine::StreamCmd>>>,
 
@@ -159,19 +154,14 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
         }
     }
 
-    let now = Instant::now();
     let shared = Arc::new(Endpoint {
         session_id: session_id as i32,
         audio_buffer: Mutex::new(Vec::new()),
         total_pushed: AtomicUsize::new(0),
-        last_voice_ms: AtomicU64::new(0),
-        noise_floor_bits: AtomicU32::new(0.0f32.to_bits()),
         last_level_sent_ms: AtomicU64::new(0),
-        speech_started: AtomicBool::new(false),
-        speech_run_samples: AtomicUsize::new(0),
+        vad: EndpointVad::new(MIN_SPEECH_LEVEL, SPEECH_MARGIN, MIN_SPEECH_SAMPLES),
         finalized: AtomicBool::new(false),
         cancelled: AtomicBool::new(false),
-        started_at: now,
         stream_cmd_tx: Mutex::new(None),
         streaming_active: AtomicBool::new(false),
         stream_lock: Mutex::new(()),
@@ -181,49 +171,15 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     });
     let stream_holder: Arc<Mutex<Option<SendStream>>> = Arc::new(Mutex::new(None));
 
-    let host = cpal::default_host();
-    let device = match host.default_input_device() {
-        Some(d) => d,
-        None => {
-            call_error(
-                &mut env,
-                shared.target.as_obj(),
-                ERROR_AUDIO,
-                shared.session_id,
-            );
-            return;
-        }
-    };
-    let config = cpal::StreamConfig {
-        channels: 1,
-        sample_rate: cpal::SampleRate(16000),
-        buffer_size: cpal::BufferSize::Default,
-    };
-
     let cb_shared = shared.clone();
-    let stream = device.build_input_stream(
-        &config,
-        move |data: &[f32], _: &_| audio_callback(&cb_shared, data),
+    let stream = crate::audio::open_mic_16k_mono(
+        move |data: &[f32], _: &cpal::InputCallbackInfo| audio_callback(&cb_shared, data),
         |e| log::error!("RecognitionService stream error: {}", e),
-        None,
     );
-
-    match stream {
-        Ok(s) => {
-            if let Err(e) = s.play() {
-                log::error!("Failed to start microphone: {}", e);
-                call_error(
-                    &mut env,
-                    shared.target.as_obj(),
-                    ERROR_AUDIO,
-                    shared.session_id,
-                );
-                return;
-            }
-            *stream_holder.lock().unwrap_or_else(|p| p.into_inner()) = Some(SendStream(s));
-        }
+    let stream = match stream {
+        Ok(stream) => stream,
         Err(e) => {
-            log::error!("Failed to open microphone: {}", e);
+            log::error!("Microphone unavailable: {}", e);
             call_error(
                 &mut env,
                 shared.target.as_obj(),
@@ -232,7 +188,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
             );
             return;
         }
-    }
+    };
+    *stream_holder.lock().unwrap_or_else(|p| p.into_inner()) = Some(stream);
 
     jni_util::call_and_clear(
         &mut env,
@@ -321,42 +278,19 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
     let rms = crate::audio::fast_rms(data);
     let level = (rms * 6.0).clamp(0.0, 1.0);
 
-    let floor = f32::from_bits(shared.noise_floor_bits.load(Ordering::Relaxed));
-    let is_speech = level > MIN_SPEECH_LEVEL && level > floor + SPEECH_MARGIN;
-
-    if is_speech {
-        let elapsed_ms = shared.started_at.elapsed().as_millis() as u64;
-        if shared.speech_started.load(Ordering::Acquire) {
-            shared.last_voice_ms.store(elapsed_ms, Ordering::Release);
-        } else {
-            let run = shared
-                .speech_run_samples
-                .fetch_add(data.len(), Ordering::SeqCst)
-                + data.len();
-            if run >= MIN_SPEECH_SAMPLES {
-                shared.last_voice_ms.store(elapsed_ms, Ordering::Release);
-                if !shared.speech_started.swap(true, Ordering::AcqRel) {
-                    if let Ok(mut env) = shared.jvm.attach_current_thread_permanently() {
-                        jni_util::call_and_clear(
-                            &mut env,
-                            shared.target.as_obj(),
-                            "onBeginningOfSpeech",
-                            "(I)V",
-                            &[shared.session_id.into()],
-                        );
-                    }
-                }
-            }
+    if shared.vad.observe(data.len(), level) {
+        if let Ok(mut env) = shared.jvm.attach_current_thread_permanently() {
+            jni_util::call_and_clear(
+                &mut env,
+                shared.target.as_obj(),
+                "onBeginningOfSpeech",
+                "(I)V",
+                &[shared.session_id.into()],
+            );
         }
-    } else {
-        if !shared.speech_started.load(Ordering::SeqCst) {
-            shared.speech_run_samples.store(0, Ordering::SeqCst);
-        }
-
-        crate::audio::update_noise_floor(&shared.noise_floor_bits, level);
     }
 
-    let now_ms = shared.started_at.elapsed().as_millis() as u64;
+    let now_ms = shared.vad.elapsed_ms();
     let last = shared.last_level_sent_ms.load(Ordering::Relaxed);
     if now_ms >= last + LEVEL_UPDATE_MS {
         shared.last_level_sent_ms.store(now_ms, Ordering::Relaxed);
@@ -379,17 +313,10 @@ fn endpoint_monitor(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>
             return;
         }
 
-        let elapsed = shared.started_at.elapsed();
-        let elapsed_ms = elapsed.as_millis() as u64;
-        let speech = shared.speech_started.load(Ordering::Acquire);
-        let last_voice_ms = shared.last_voice_ms.load(Ordering::Acquire);
-        let silence_ms = elapsed_ms.saturating_sub(last_voice_ms);
-
-        let done = (speech && silence_ms >= SILENCE_MS)
-            || elapsed >= Duration::from_millis(MAX_SESSION_MS)
-            || (!speech && elapsed >= Duration::from_millis(NO_SPEECH_TIMEOUT_MS));
-
-        if done {
+        if shared
+            .vad
+            .expired(SILENCE_MS, NO_SPEECH_TIMEOUT_MS, MAX_SESSION_MS)
+        {
             finalize(shared, stream);
             return;
         }
@@ -400,66 +327,30 @@ fn streaming_pump(
     shared: Arc<Endpoint>,
     rx: crossbeam_channel::Receiver<crate::engine::StreamCmd>,
 ) {
-    let engine_arc = loop {
-        if let Some(e) = engine::get_engine() {
-            break e;
-        }
-        if shared.finalized.load(Ordering::SeqCst) || shared.cancelled.load(Ordering::SeqCst) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-
-    {
-        let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        if shared.finalized.load(Ordering::SeqCst) || shared.cancelled.load(Ordering::SeqCst) {
-            return;
-        }
-        if !engine::is_streaming_capable() {
-            return;
-        }
-        shared.streaming_active.store(true, Ordering::SeqCst);
-    }
-
     let mut env = match shared.jvm.attach_current_thread() {
         Ok(e) => e,
         Err(_) => {
-            let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            shared.streaming_active.store(false, Ordering::SeqCst);
+            crate::audio::stop_streaming(&shared.stream_lock, &shared.streaming_active);
             return;
         }
     };
     let target = shared.target.as_obj();
+    let outcome = crate::audio::run_streaming_pump(
+        &mut env,
+        || !shared.finalized.load(Ordering::SeqCst) && !shared.cancelled.load(Ordering::SeqCst),
+        || shared.cancelled.load(Ordering::SeqCst),
+        &shared.target,
+        &shared.audio_buffer,
+        &rx,
+        &shared.stream_lock,
+        &shared.streaming_active,
+        |local_env, local_target, text| {
+            call_partial(local_env, local_target, text, shared.session_id);
+        },
+    );
 
-    let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
-
-    let result = {
-        let shared_ref = &shared;
-        let mut drain = |chunk: &mut Vec<f32>| {
-            {
-                let mut b = shared_ref
-                    .audio_buffer
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner());
-                chunk.extend(b.drain(..));
-            }
-            local.extend_from_slice(chunk);
-        };
-        let mut partial = |text: &str| {
-            let _ = env.with_local_frame(16, |local_env| {
-                call_partial(local_env, target, text, shared.session_id);
-                Ok::<(), jni::errors::Error>(())
-            });
-        };
-        engine::transcribe_stream_shared(&engine_arc, &rx, &mut drain, &mut partial)
-    };
-
-    match result {
-        Ok(text) => {
-            {
-                let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-                shared.streaming_active.store(false, Ordering::SeqCst);
-            }
+    match outcome {
+        StreamOutcome::Completed { text, .. } => {
             if !shared.cancelled.load(Ordering::SeqCst) {
                 if !text.trim().is_empty() {
                     call_results(&mut env, target, &text, shared.session_id);
@@ -469,56 +360,35 @@ fn streaming_pump(
             }
             clear_session(&shared);
         }
-        Err(msg) if msg == "Canceled" => {
-            let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            shared.streaming_active.store(false, Ordering::SeqCst);
-            clear_session(&shared);
-        }
-        Err(msg) => {
-            let handoff_to_finalize = {
-                let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-                shared.streaming_active.store(false, Ordering::SeqCst);
-                if !shared.finalized.load(Ordering::SeqCst)
-                    && !shared.cancelled.load(Ordering::SeqCst)
-                {
-                    let mut buf = shared
-                        .audio_buffer
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner());
-                    if buf.is_empty() {
-                        *buf = std::mem::take(&mut local);
-                    } else if !local.is_empty() {
-                        local.append(&mut *buf);
-                        *buf = std::mem::take(&mut local);
-                    }
-                    true
-                } else {
-                    false
-                }
-            };
-            if handoff_to_finalize || shared.cancelled.load(Ordering::SeqCst) {
+        StreamOutcome::Canceled => clear_session(&shared),
+        StreamOutcome::Skipped => {}
+        StreamOutcome::Failed {
+            message,
+            handed_off,
+            fallback,
+        } => {
+            if handed_off || shared.cancelled.load(Ordering::SeqCst) {
                 return;
             }
-            if local.is_empty() {
-                log::error!("Streaming failed: {}", msg);
-                call_error(&mut env, target, ERROR_SERVER, shared.session_id);
-            } else {
-                match engine::transcribe_shared(&engine_arc, local) {
-                    Ok(text) if !text.trim().is_empty() => {
-                        if !shared.cancelled.load(Ordering::SeqCst) {
-                            call_results(&mut env, target, &text, shared.session_id);
-                        }
+            match fallback {
+                None => {
+                    log::error!("Streaming failed: {}", message);
+                    call_error(&mut env, target, ERROR_SERVER, shared.session_id);
+                }
+                Some(Ok(text)) if !text.trim().is_empty() => {
+                    if !shared.cancelled.load(Ordering::SeqCst) {
+                        call_results(&mut env, target, &text, shared.session_id);
                     }
-                    Ok(_) => {
-                        if !shared.cancelled.load(Ordering::SeqCst) {
-                            call_error(&mut env, target, ERROR_NO_MATCH, shared.session_id);
-                        }
+                }
+                Some(Ok(_)) => {
+                    if !shared.cancelled.load(Ordering::SeqCst) {
+                        call_error(&mut env, target, ERROR_NO_MATCH, shared.session_id);
                     }
-                    Err(e) => {
-                        log::error!("Transcription failed: {}", e);
-                        if !shared.cancelled.load(Ordering::SeqCst) {
-                            call_error(&mut env, target, ERROR_SERVER, shared.session_id);
-                        }
+                }
+                Some(Err(error)) => {
+                    log::error!("Transcription failed: {}", error);
+                    if !shared.cancelled.load(Ordering::SeqCst) {
+                        call_error(&mut env, target, ERROR_SERVER, shared.session_id);
                     }
                 }
             }

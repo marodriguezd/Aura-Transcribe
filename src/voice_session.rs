@@ -1,11 +1,11 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use jni::objects::JObject;
 use jni::JNIEnv;
 
+use crate::audio::{EndpointVad, SendStream, StreamOutcome};
 use crate::engine;
 use crate::jni_util::JvmGlobalRef;
 
@@ -20,19 +20,6 @@ const MIN_SPEECH_SAMPLES: usize = 1_600;
 const AUTO_STOP_NO_SPEECH_MS: u64 = 8000;
 
 const MAX_SESSION_MS: u64 = 300_000;
-
-pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
-// SAFETY: SendStream is only stored inside Mutex-protected VoiceSessionState/Session
-
-unsafe impl Send for SendStream {}
-
-pub struct Endpointing {
-    started_at: Instant,
-    last_voice_ms: AtomicU64,
-    noise_floor_bits: AtomicU32,
-    speech_started: AtomicBool,
-    speech_run_samples: AtomicUsize,
-}
 
 pub struct VoiceSessionState {
     pub stream: Option<SendStream>,
@@ -188,6 +175,35 @@ fn abort_start(env: &mut JNIEnv, state: &mut VoiceSessionState, message: &str) {
     notify_status_with_session(env, state.target_ref.as_obj(), message, state.session_id);
 }
 
+fn deliver_transcript(
+    env: &mut JNIEnv,
+    obj: &JObject,
+    text: &str,
+    session_id: i32,
+    cancelled: &AtomicBool,
+) {
+    if cancelled.load(Ordering::SeqCst) {
+        return;
+    }
+    notify_status_with_session(env, obj, "Ready", session_id);
+    if cancelled.load(Ordering::SeqCst) {
+        return;
+    }
+    notify_text_with_session(env, obj, text, session_id);
+}
+
+fn notify_error(
+    env: &mut JNIEnv,
+    obj: &JObject,
+    message: &str,
+    session_id: i32,
+    cancelled: &AtomicBool,
+) {
+    if !cancelled.load(Ordering::SeqCst) {
+        notify_status_with_session(env, obj, message, session_id);
+    }
+}
+
 pub fn start_recording(
     mut env: JNIEnv,
     state: &mut VoiceSessionState,
@@ -196,19 +212,12 @@ pub fn start_recording(
 ) {
     {
         let _guard = state.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        state.session_active.store(false, Ordering::SeqCst);
-        state.session_cancelled.store(true, Ordering::SeqCst);
-
+        terminate_session_latches(
+            &state.session_active,
+            &state.session_cancelled,
+            &state.stream_cmd_tx,
+        );
         state.stream = None;
-        if let Some(tx) = state
-            .stream_cmd_tx
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
-            let _ = tx.send(crate::engine::StreamCmd::Cancel);
-        }
-
         state.audio_buffer = Arc::new(Mutex::new(Vec::new()));
         state.streaming_active = Arc::new(AtomicBool::new(false));
     }
@@ -227,13 +236,11 @@ pub fn start_recording(
     state.session_cancelled = session_cancelled.clone();
 
     let endpoint = if auto_stop {
-        Some(Arc::new(Endpointing {
-            started_at: Instant::now(),
-            last_voice_ms: AtomicU64::new(0),
-            noise_floor_bits: AtomicU32::new(0.0f32.to_bits()),
-            speech_started: AtomicBool::new(false),
-            speech_run_samples: AtomicUsize::new(0),
-        }))
+        Some(Arc::new(EndpointVad::new(
+            MIN_SPEECH_LEVEL,
+            SPEECH_MARGIN,
+            MIN_SPEECH_SAMPLES,
+        )))
     } else {
         None
     };
@@ -287,16 +294,12 @@ pub fn start_recording(
             if !session_active_monitor.load(Ordering::SeqCst) {
                 return;
             }
-            let mut done = started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS);
-            if let Some(ep) = &ep_monitor {
-                let speech = ep.speech_started.load(Ordering::Acquire);
-                let elapsed_ms = ep.started_at.elapsed().as_millis() as u64;
-                let last_voice_ms = ep.last_voice_ms.load(Ordering::Acquire);
-                let silence_ms = elapsed_ms.saturating_sub(last_voice_ms);
-                done = done
-                    || (speech && silence_ms >= AUTO_STOP_SILENCE_MS)
-                    || (!speech && elapsed_ms >= AUTO_STOP_NO_SPEECH_MS);
-            }
+            let done = match &ep_monitor {
+                Some(vad) => {
+                    vad.expired(AUTO_STOP_SILENCE_MS, AUTO_STOP_NO_SPEECH_MS, MAX_SESSION_MS)
+                }
+                None => started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS),
+            };
             if done {
                 if session_active_monitor.swap(false, Ordering::SeqCst) {
                     if let Ok(mut env) = jvm_mon.attach_current_thread_permanently() {
@@ -319,28 +322,8 @@ pub fn start_recording(
         state.session_id,
     );
 
-    let host = cpal::default_host();
-    let device = match host.default_input_device() {
-        Some(d) => d,
-        None => {
-            abort_start(
-                &mut env,
-                state,
-                "Error: no microphone available. Check permissions.",
-            );
-            return;
-        }
-    };
-
-    let config = cpal::StreamConfig {
-        channels: 1,
-        sample_rate: cpal::SampleRate(16000),
-        buffer_size: cpal::BufferSize::Default,
-    };
-
-    let stream = device.build_input_stream(
-        &config,
-        move |data: &[f32], _: &_| {
+    let stream = match crate::audio::open_mic_16k_mono(
+        move |data: &[f32], _: &cpal::InputCallbackInfo| {
             buffer_clone
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
@@ -349,29 +332,8 @@ pub fn start_recording(
             let rms = crate::audio::fast_rms(data);
             let level = (rms * 6.0).clamp(0.0, 1.0);
 
-            if let Some(ep) = &endpoint_cb {
-                let floor = f32::from_bits(ep.noise_floor_bits.load(Ordering::Relaxed));
-                let is_speech = level > MIN_SPEECH_LEVEL && level > floor + SPEECH_MARGIN;
-                if is_speech {
-                    let elapsed_ms = ep.started_at.elapsed().as_millis() as u64;
-                    if ep.speech_started.load(Ordering::Acquire) {
-                        ep.last_voice_ms.store(elapsed_ms, Ordering::Release);
-                    } else {
-                        let run = ep
-                            .speech_run_samples
-                            .fetch_add(data.len(), Ordering::SeqCst)
-                            + data.len();
-                        if run >= MIN_SPEECH_SAMPLES {
-                            ep.last_voice_ms.store(elapsed_ms, Ordering::Release);
-                            ep.speech_started.store(true, Ordering::Release);
-                        }
-                    }
-                } else {
-                    if !ep.speech_started.load(Ordering::SeqCst) {
-                        ep.speech_run_samples.store(0, Ordering::SeqCst);
-                    }
-                    crate::audio::update_noise_floor(&ep.noise_floor_bits, level);
-                }
+            if let Some(vad) = &endpoint_cb {
+                vad.observe(data.len(), level);
             }
 
             let now_ms = session_start.elapsed().as_millis() as u64;
@@ -385,29 +347,14 @@ pub fn start_recording(
             }
         },
         |e| log::error!("Stream err: {}", e),
-        None,
-    );
-
-    match stream {
-        Ok(s) => {
-            if let Err(e) = s.play() {
-                abort_start(
-                    &mut env,
-                    state,
-                    &format!("Error: failed to start microphone: {}", e),
-                );
-                return;
-            }
-            state.stream = Some(SendStream(s));
-        }
+    ) {
+        Ok(stream) => stream,
         Err(e) => {
-            abort_start(
-                &mut env,
-                state,
-                &format!("Error: failed to open microphone: {}", e),
-            );
+            abort_start(&mut env, state, &format!("Error: {}", e));
+            return;
         }
-    }
+    };
+    state.stream = Some(stream);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -424,152 +371,81 @@ fn streaming_pump(
     ephemeral_gen: u64,
     _busy: engine::AsrBusyGuard,
 ) {
-    let engine_arc = loop {
-        if let Some(e) = engine::get_engine() {
-            break e;
-        }
-        if !session_active.load(Ordering::SeqCst) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-
-    {
-        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        if !session_active.load(Ordering::SeqCst) {
-            return;
-        }
-        if !engine::is_streaming_capable() {
-            return;
-        }
-        streaming_active.store(true, Ordering::SeqCst);
-    }
-
     let mut env = match jvm.attach_current_thread() {
         Ok(e) => e,
         Err(_) => {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
+            crate::audio::stop_streaming(&stream_lock, &streaming_active);
             return;
         }
     };
     let obj = target_ref.as_obj();
+    let outcome = crate::audio::run_streaming_pump(
+        &mut env,
+        || session_active.load(Ordering::SeqCst),
+        || session_cancelled.load(Ordering::SeqCst),
+        &target_ref,
+        &buffer,
+        &rx,
+        &stream_lock,
+        &streaming_active,
+        |local_env, local_target, text| {
+            notify_partial_with_session(local_env, local_target, text, session_id);
+        },
+    );
 
-    let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
-
-    let result = {
-        let mut drain = |chunk: &mut Vec<f32>| {
-            {
-                let mut b = buffer.lock().unwrap_or_else(|p| p.into_inner());
-                chunk.extend(b.drain(..));
-            }
-            local.extend_from_slice(chunk);
-        };
-        let mut partial = |text: &str| {
-            let _ = env.with_local_frame(16, |local_env| {
-                notify_partial_with_session(local_env, &obj, text, session_id);
-                Ok::<(), jni::errors::Error>(())
-            });
-        };
-        engine::transcribe_stream_shared(&engine_arc, &rx, &mut drain, &mut partial)
-    };
-
-    if let Err(msg) = result {
-        if msg == "Canceled" {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
+    match outcome {
+        StreamOutcome::Completed { text, captured } => {
             crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            return;
-        }
-        let still_active = {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
-            if session_active.load(Ordering::SeqCst) {
-                let mut b = buffer.lock().unwrap_or_else(|p| p.into_inner());
-                if b.is_empty() {
-                    *b = std::mem::take(&mut local);
-                } else if !local.is_empty() {
-                    local.extend_from_slice(&b);
-                    *b = std::mem::take(&mut local);
-                }
-                true
+            if session_cancelled.load(Ordering::SeqCst) {
+                return;
+            }
+            if captured {
+                deliver_transcript(&mut env, obj, &text, session_id, &session_cancelled);
             } else {
-                false
-            }
-        };
-        if still_active {
-            return;
-        }
-        if session_cancelled.load(Ordering::SeqCst) {
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            return;
-        }
-        if local.is_empty() {
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            notify_status_with_session(&mut env, obj, &format!("Error: {}", msg), session_id);
-        } else {
-            let fallback = engine::transcribe_shared(&engine_arc, local);
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            match fallback {
-                Ok(t) => {
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_status_with_session(&mut env, obj, "Ready", session_id);
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_text_with_session(&mut env, obj, &t, session_id);
-                }
-                Err(e) => {
-                    if !session_cancelled.load(Ordering::SeqCst) {
-                        notify_status_with_session(
-                            &mut env,
-                            obj,
-                            &format!("Error: {}", e),
-                            session_id,
-                        );
-                    }
-                }
-            }
-        }
-        return;
-    }
-
-    crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-
-    {
-        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        streaming_active.store(false, Ordering::SeqCst);
-    }
-
-    if session_cancelled.load(Ordering::SeqCst) {
-        return;
-    }
-
-    match result {
-        Ok(text) if !local.is_empty() => {
-            if session_cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            notify_status_with_session(&mut env, obj, "Ready", session_id);
-            if session_cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            notify_text_with_session(&mut env, obj, &text, session_id);
-        }
-
-        Ok(_) => {
-            if !session_cancelled.load(Ordering::SeqCst) {
-                notify_status_with_session(
+                notify_error(
                     &mut env,
                     obj,
                     "Error: no audio recorded. Check microphone permissions.",
                     session_id,
+                    &session_cancelled,
                 );
             }
         }
-        Err(_) => unreachable!(),
+        StreamOutcome::Canceled => {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+        }
+        StreamOutcome::Skipped => {}
+        StreamOutcome::Failed {
+            message,
+            handed_off,
+            fallback,
+        } => {
+            if handed_off {
+                return;
+            }
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            if session_cancelled.load(Ordering::SeqCst) {
+                return;
+            }
+            match fallback {
+                None => notify_status_with_session(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", message),
+                    session_id,
+                ),
+                Some(Ok(text)) => {
+                    deliver_transcript(&mut env, obj, &text, session_id, &session_cancelled);
+                }
+                Some(Err(error)) => notify_error(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", error),
+                    session_id,
+                    &session_cancelled,
+                ),
+            }
+        }
     }
 }
 
@@ -661,60 +537,38 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
             }
             match res {
                 Ok(text) => {
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_status_with_session(&mut env, obj, "Ready", state_session_id);
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_text_with_session(&mut env, obj, &text, state_session_id);
+                    deliver_transcript(&mut env, obj, &text, state_session_id, &session_cancelled);
                 }
-                Err(e) => {
-                    if !session_cancelled.load(Ordering::SeqCst) {
-                        notify_status_with_session(
-                            &mut env,
-                            obj,
-                            &format!("Error: {}", e),
-                            state_session_id,
-                        );
-                    }
-                }
+                Err(e) => notify_error(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", e),
+                    state_session_id,
+                    &session_cancelled,
+                ),
             }
         } else {
             crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            if !session_cancelled.load(Ordering::SeqCst) {
-                notify_status_with_session(
-                    &mut env,
-                    obj,
-                    "Error: model not loaded",
-                    state_session_id,
-                );
-            }
+            notify_error(
+                &mut env,
+                obj,
+                "Error: model not loaded",
+                state_session_id,
+                &session_cancelled,
+            );
         }
     });
 }
 
 pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
-    state.session_active.store(false, Ordering::SeqCst);
-    state.session_cancelled.store(true, Ordering::SeqCst);
     state.stream = None;
     state.busy_guard = None;
+    terminate_session_latches(
+        &state.session_active,
+        &state.session_cancelled,
+        &state.stream_cmd_tx,
+    );
     *state.audio_buffer.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
-
-    if let Some(tx) = state
-        .stream_cmd_tx
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .clone()
-    {
-        let _ = tx.send(crate::engine::StreamCmd::Cancel);
-    }
-
-    *state
-        .stream_cmd_tx
-        .lock()
-        .unwrap_or_else(|p| p.into_inner()) = None;
     crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
     notify_status_with_session(
         &mut env,
@@ -747,24 +601,17 @@ mod tests {
     }
 
     #[test]
-    fn test_endpointing_state_transitions() {
-        let ep = Endpointing {
-            started_at: Instant::now(),
-            last_voice_ms: AtomicU64::new(0),
-            noise_floor_bits: AtomicU32::new(0.05f32.to_bits()),
-            speech_started: AtomicBool::new(false),
-            speech_run_samples: AtomicUsize::new(0),
-        };
+    fn endpointing_state_transitions() {
+        let ep = EndpointVad::new(0.05, 0.0, 1_600);
 
-        assert_eq!(ep.speech_started.load(Ordering::SeqCst), false);
-        assert_eq!(ep.speech_run_samples.load(Ordering::SeqCst), 0);
-        let floor = f32::from_bits(ep.noise_floor_bits.load(Ordering::Relaxed));
-        assert!((floor - 0.05).abs() < 1e-6);
+        assert!(!ep.started_talking());
+        assert_eq!(ep.samples_run(), 0);
+        assert!((ep.noise_floor() - 0.0).abs() < 1e-6);
 
-        ep.speech_run_samples.fetch_add(1600, Ordering::SeqCst);
-        assert_eq!(ep.speech_run_samples.load(Ordering::SeqCst), 1600);
-        ep.speech_started.store(true, Ordering::SeqCst);
-        assert_eq!(ep.speech_started.load(Ordering::SeqCst), true);
+        assert!(ep.observe(1_600, 1.0));
+        assert!(ep.started_talking());
+        assert!(!ep.observe(1_600, 1.0));
+        assert_eq!(ep.samples_run(), 1_600);
     }
 
     #[test]
