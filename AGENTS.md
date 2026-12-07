@@ -185,13 +185,16 @@ budget (86 baseline rows + new files) and the test-fleet map (47 rows) are only 
 
 - **The test fleet in the repository IS the final fleet.** `app/src/test` holds
   the tests of the refactored final state (bucket K, green now); `tests/pending`
-  holds the rest of that same fleet (bucket T, deliberately red until the
-  refactor creates the seam). The 47 inherited files are starting material being
-  replaced cluster by cluster and must reach `0/47`; they are never the goal in
-  themselves. Tests are written once (`plan.md` §12); the only permitted change
-  to a test is `git mv` when promoting it from `tests/pending/` to
-  `app/src/test/`. Never relax an assertion, never `@Ignore`, never adapt a test
-  to the code: fix the code. Audit with `--follow` to distinguish pure `git mv` (`R100`) from edits (`M`) after initial creation/rewrite:
+  holds any pending target seams (bucket T, `TARGET PASS x/y` via
+  `tests/pending/run.sh`). Rich inherited pure-JVM suites (e.g.
+  `PostProcessorTest`, `Credential*Test`, `SubtitleTranslationPipelineTest`)
+  are preserved intact while passing (`progress.md` §5 D46) instead of being
+  rewritten at the risk of losing edge cases. Tests are written once (`plan.md`
+  §12); the only permitted change to a frozen test is `git mv` when promoting
+  it from `tests/pending/` to `app/src/test/`. Never relax an assertion, never
+  `@Ignore`, never adapt a test to the code: fix the code. Audit with `--follow`
+  to distinguish pure `git mv` (`R100`) from edits (`M`) after initial
+  creation/rewrite:
   `for f in $(git ls-files 'app/src/test/**/*.java' 'tests/pending/**/*.java'); do n=$(git log --follow --name-status --format="" 06c9f35..HEAD -- "$f" | grep -cE '^(A|M)' || true); [ "$n" -gt 1 ] && echo "EDITED ${n}x $f"; done`
   — its output must stay empty.
 - **Test commands:** bucket K runs with `./gradlew testDebugUnitTest` (CI only on
@@ -216,6 +219,11 @@ budget (86 baseline rows + new files) and the test-fleet map (47 rows) are only 
   four `expect()` in `build.rs`/tests, the per-`run()` `model_language` re-read,
   the poisoned-mutex recovery, session generation counters, marker file names and
   formats, the single line `pp_default_prompt`, and the 37 JNI declarations.
+  Keep all 37 `#[no_mangle] pub unsafe extern "system" fn` Rust signatures explicit
+  in source text (never generate them via macros, or `scripts/check_jni_parity.py`
+  will fail), and ensure production Java stays compatible with `minSdk = 26`
+  (never introduce un-desugared JDK 11+ APIs such as `List.of()`/`Set.of()`, which
+  fail `lintDebug`).
 - **Branch and scope:** work on `refactor/1.0.8-slim`; touch only `app/src/main`,
   `src/`, `crates/`, `res/layout` and the test fleet. `scripts/**`,
   `.github/**`, `res/values*/strings.xml`, model packaging and version pins are
