@@ -29,10 +29,10 @@ Medición reproducible con el script de §1.3 tras cerrar Wave 1 (`c945c14`, run
 
 | Ámbito | Baseline (`06c9f35`) | Actual (`c945c14`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 238** (89 arch.) | −6 544 (−27,5 %) | 5 682 → **66** | 16 103 → 15 104 | 518 624 → 518 549 |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 176** (90 arch.) | −6 606 (−27,8 %) | 5 682 → **66** | 16 103 → 15 104 | 518 624 → 517 033 |
 | Rust `src/` | 6 059 (15 arch.) | **5 120** (15 arch.) | −939 (−15,5 %) | 1 013 → **57** | 4 591 → **4 464 (−2,8 %)** | 115 956 → **113 499** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,8 %) | 232 → **7** | 1 987 → **1 826 (−8,1 %)** | 50 881 → **48 452 (−2 429)** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 435 (115)** | **−7 873 (−24,37 %)** | **6 927 → 130** | **22 681 → 21 394** | **685 461 → 680 506** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 373 (116)** | **−7 935 (−24,56 %)** | **6 927 → 130** | **22 681 → 21 394** | **685 461 → 678 990** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — fase 5 | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | 0 | 2 353 | pendiente de Fase 5 |
@@ -119,15 +119,15 @@ EOF
 |---|---|---:|---:|---:|---|
 | C1 | Overlay flotante (`FloatingOverlayService` + 10 nuevos) | 3 729 | 2 298 + 592 = **2 890** | 1 750 | S1/S2/S18 cerrados; consolidar duplicación UI interna en Fase 5 (sin más `Host`). |
 | C2 | Accessibility (`FloatingDictationAccessibilityService` + `TextFieldSelection`) | 1 158 | 776 + 43 = **819** | 500 | Pendiente de consolidación Fase 5. |
-| C3 | IME (`RustInputMethodService`) | 1 226 | **1 001** | 600 | Pendiente de consolidación Fase 5. |
+| C3 | IME (`RustInputMethodService`) | 1 226 | **975** | 600 | `abandonPauseAudio()` compartido (11 sitios); resto en Fase 5. |
 | C4 | Ajustes y credenciales (`SettingsManager` + 3 + `MarkerStore`) | 2 444 | 1 114 + 42 = **1 156** | 1 150 | **En objetivo** tras eliminar aliases duplicados (`2da59b0`, D47). |
 | C5 | Post-proceso (`PostProcessor` + 5 + 5 nuevos incl. `LocalModelSettings`) | 3 812 | 2 266 + 427 = **2 693** | 1 800 | `PostProcessor` (881) y `PostProcessSettingsActivity` (870) en Fase 5. |
 | C6 | Activities (5 + `ModelDownloadProgress`, `SystemBars`) | 3 344 | 2 634 + 64 = **2 698** | 1 550 | `MainActivity` (972), `ModelsActivity` (584), `TranscribeFileActivity` (570) en Fase 5. |
-| C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 715 | 2 426 + 239 = **2 665** | 1 750 | `LiveSubtitleService` (936) y `AudioDeviceManager` (547) en Fase 5. |
+| C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 715 | 2 419 + 239 = **2 658** | 1 750 | `LiveSubtitleService` (929) y `AudioDeviceManager` (547) en Fase 5; `overflowCut` compartido. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 354 | 2 101 + 64 = **2 165** | 2 100 | `CorrectionLearner`/`AppProfileRules` en `SUELO`; resto cercano a objetivo. |
 | | **Java subtotal** | **23 782** | **17 246** | **11 200** | |
 | C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 120) | **8 526** | **7 197** | **4 950** | **Fase 4 cerrada y verde en CI** (`47857546501`): `crates` −206, `src` −117. |
-| | **TOTAL** | **32 308** | **24 443** | **16 150** | |
+| | **TOTAL** | **32 308** | **24 373** | **16 154** | |
 
 ---
 
@@ -181,7 +181,7 @@ EOF
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en 4 clústeres)** | **Cerrada** | Clústeres 1–4 verdes en CI (último: `47857546501` en `04b2c4d`). `crates` 2 077 + `src` 5 120 = 7 197 líneas. |
-| **5** | **Consolidación Java neta + `res/layout`** | **En curso (incremento 1 verde: `VoiceRecognitionService`)** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
+| **5** | **Consolidación Java neta + `res/layout`** | **En curso (incrementos 1–2: `VoiceRecognitionService`, `ReasoningOutput`, `RustInputMethodService`, `LiveSubtitleService`)** | Reducción neta real en las 10 clases grandes + `styles.xml` en layouts + S8/S11. CI verde. |
 | **6** | **Cierre, auditoría final y device smoke** | **Final** | Definition of Done §14 completo. |
 
 ---

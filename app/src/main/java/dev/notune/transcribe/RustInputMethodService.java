@@ -270,10 +270,7 @@ public class RustInputMethodService extends InputMethodService {
             resultPending = true;
             AudioDeviceManager.releaseMicrophone(this);
             stopRecording();
-            if (pauseAudioActive) {
-                audioPauser.abandon(this);
-                pauseAudioActive = false;
-            }
+            abandonPauseAudio();
             updateRecordButtonUI(false);
         } else {
             switchToPreviousInputMethodSafe();
@@ -293,10 +290,7 @@ public class RustInputMethodService extends InputMethodService {
         if (isRecording) {
             AudioDeviceManager.releaseMicrophone(this);
             stopRecording();
-            if (pauseAudioActive) {
-                audioPauser.abandon(this);
-                pauseAudioActive = false;
-            }
+            abandonPauseAudio();
 
             resultPending = true;
             updateRecordButtonUI(false);
@@ -309,10 +303,7 @@ public class RustInputMethodService extends InputMethodService {
         }
         SettingsManager sm = new SettingsManager(this);
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
-            if (pauseAudioActive) {
-                audioPauser.abandon(this);
-                pauseAudioActive = false;
-            }
+            abandonPauseAudio();
             AudioDeviceManager.releaseMicrophone(this);
             if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
             return;
@@ -418,10 +409,7 @@ public class RustInputMethodService extends InputMethodService {
                     pauseAudioActive = true;
                 }
                 if (!AudioDeviceManager.acquireMicrophone(this, smFinal.getMicMode())) {
-                    if (pauseAudioActive) {
-                        audioPauser.abandon(this);
-                        pauseAudioActive = false;
-                    }
+                    abandonPauseAudio();
                     AudioDeviceManager.releaseMicrophone(this);
                     if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
                     return;
@@ -460,10 +448,7 @@ public class RustInputMethodService extends InputMethodService {
         } else {
             AudioDeviceManager.cancelPrewarm(this);
         }
-        if (pauseAudioActive) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        abandonPauseAudio();
     }
 
     @Override
@@ -516,6 +501,13 @@ public class RustInputMethodService extends InputMethodService {
         if (!observed.isEmpty() && editObservation.onEdit(observed, now) && mainHandler != null) {
             mainHandler.removeCallbacks(editDebounceRunnable);
             mainHandler.postDelayed(editDebounceRunnable, CorrectionLearner.DEBOUNCE_MS);
+        }
+    }
+
+    private void abandonPauseAudio() {
+        if (pauseAudioActive) {
+            audioPauser.abandon(this);
+            pauseAudioActive = false;
         }
     }
 
@@ -591,10 +583,7 @@ public class RustInputMethodService extends InputMethodService {
         isDestroyed = true;
 
         try { cleanupNative(); } catch (Throwable ignored) { }
-        if (pauseAudioActive) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        abandonPauseAudio();
 
         PostProcessor.cancelAllFor(this);
         try { unregisterReceiver(cancelReceiver); } catch (Throwable ignored) { }
@@ -614,10 +603,7 @@ public class RustInputMethodService extends InputMethodService {
             if (isRecording) {
                 AudioDeviceManager.releaseMicrophone(RustInputMethodService.this);
                 stopRecording();
-                if (pauseAudioActive) {
-                    audioPauser.abandon(this);
-                    pauseAudioActive = false;
-                }
+                abandonPauseAudio();
                 resultPending = true;
                 updateRecordButtonUI(false);
             }
@@ -660,10 +646,7 @@ public class RustInputMethodService extends InputMethodService {
             pendingSwitchBack = false;
             switchToPreviousInputMethodSafe();
         }
-        if (pauseAudioActive && status != null && status.startsWith("Error")) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        if (status != null && status.startsWith("Error")) abandonPauseAudio();
     }
 
     private void updateUiState() {
@@ -725,10 +708,7 @@ public class RustInputMethodService extends InputMethodService {
         try { cancelRecording(); } catch (Throwable ignored) { }
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
-        if (pauseAudioActive) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        abandonPauseAudio();
         updateRecordButtonUI(false);
         if (statusView != null) statusView.setText(getString(R.string.ime_cancelled));
         if (hintView != null) hintView.setText(getString(R.string.ime_tap_to_record));
@@ -764,10 +744,7 @@ public class RustInputMethodService extends InputMethodService {
         sessionDictationContext = DictationContext.EMPTY;
         updateRecordButtonUI(false);
         if (statusView != null) statusView.setText(getString(R.string.ime_tap_to_record));
-        if (pauseAudioActive) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        abandonPauseAudio();
         if (pendingSwitchBack) {
             pendingSwitchBack = false;
             switchToPreviousInputMethodSafe();
@@ -839,10 +816,7 @@ public class RustInputMethodService extends InputMethodService {
         } else {
             pendingCommitText = committed;
         }
-        if (pauseAudioActive) {
-            audioPauser.abandon(this);
-            pauseAudioActive = false;
-        }
+        abandonPauseAudio();
         updateRecordButtonUI(false);
         if (statusView != null) statusView.setText(getString(R.string.ime_tap_to_record));
         if (pendingSwitchBack) {
