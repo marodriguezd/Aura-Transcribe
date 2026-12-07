@@ -820,7 +820,7 @@ fn check_cpu_features() -> Result<(), String> {
     Ok(())
 }
 
-fn install_engine(engine: Engine) -> String {
+fn install_engine(engine: Engine) -> &'static str {
     let status = engine.ready_status;
     STREAMING_CAPABLE.store(engine.supports_streaming, Ordering::SeqCst);
     *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::new(Mutex::new(engine)));
