@@ -1,6 +1,5 @@
 package dev.notune.transcribe;
 
-/** Drops the reasoning blocks a local model may emit before its answer. */
 final class ReasoningOutput {
     private static final String OPEN_TAG = "\u003cthink\u003e";
     private static final String CLOSE_TAG = "\u003c/think\u003e";

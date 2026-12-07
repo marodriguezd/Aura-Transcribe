@@ -13,35 +13,15 @@ import android.view.WindowManager;
 final class OverlayDismissTarget {
     private static final String TAG = "OverlayDismissTarget";
 
-    interface Host {
-        WindowManager windowManager();
-
-        int bubbleX();
-
-        int bubbleY();
-
-        int screenWidth();
-
-        int screenHeight();
-
-        int navBarInset();
-
-        boolean isTouchExplorationEnabled();
-
-        void tickBubble(int feedbackConstant);
-    }
-
-    private final Context context;
-    private final Host host;
+    private final FloatingOverlayService service;
     private View view;
     private View circle;
     private WindowManager.LayoutParams params;
     private boolean attached;
     private boolean hovering;
 
-    OverlayDismissTarget(Context context, Host host) {
-        this.context = context;
-        this.host = host;
+    OverlayDismissTarget(FloatingOverlayService service) {
+        this.service = service;
     }
 
     View view() {
@@ -53,7 +33,7 @@ final class OverlayDismissTarget {
     }
 
     void show() {
-        WindowManager wm = host.windowManager();
+        WindowManager wm = service.mWindowManager;
         if (wm == null) return;
         if (view == null) setup();
         if (view != null && !attached) {
@@ -73,17 +53,17 @@ final class OverlayDismissTarget {
 
     void updateHover(float rawX, float rawY) {
         if (!attached || view == null || params == null) return;
-        float density = context.getResources().getDisplayMetrics().density;
-        boolean over = isOverTarget(rawX, rawY, host.bubbleX(), host.bubbleY(),
-                host.screenWidth(), host.screenHeight(), params.y, density);
+        float density = service.getResources().getDisplayMetrics().density;
+        boolean over = isOverTarget(rawX, rawY, service.mParams.x, service.mParams.y,
+                service.getRealScreenWidth(), service.getRealScreenHeight(), params.y, density);
         if (over != hovering) {
             setHover(over);
-            if (over) host.tickBubble(HapticFeedbackConstants.LONG_PRESS);
+            if (over) service.tickBubble(HapticFeedbackConstants.LONG_PRESS);
         }
     }
 
     void hide() {
-        WindowManager wm = host.windowManager();
+        WindowManager wm = service.mWindowManager;
         if (wm != null && view != null && attached) {
             view.animate()
                     .alpha(0f)
@@ -91,9 +71,9 @@ final class OverlayDismissTarget {
                     .scaleY(0.6f)
                     .setDuration(150)
                     .withEndAction(() -> {
-                        if (attached && host.windowManager() != null && view != null) {
+                        if (attached && service.mWindowManager != null && view != null) {
                             try {
-                                host.windowManager().removeView(view);
+                                service.mWindowManager.removeView(view);
                             } catch (Throwable t) {
                                 Log.w(TAG, "Failed to remove dismiss target view", t);
                             }
@@ -106,7 +86,7 @@ final class OverlayDismissTarget {
     }
 
     void destroy() {
-        WindowManager wm = host.windowManager();
+        WindowManager wm = service.mWindowManager;
         if (!attached || wm == null || view == null) return;
         try {
             if (view.isAttachedToWindow()) wm.removeView(view);
@@ -121,7 +101,7 @@ final class OverlayDismissTarget {
         Context themed = new ContextThemeWrapper(night, R.style.AppTheme);
         view = LayoutInflater.from(themed).inflate(R.layout.overlay_dismiss_target, null);
         circle = view.findViewById(R.id.dismiss_target_circle);
-        float density = context.getResources().getDisplayMetrics().density;
+        float density = service.getResources().getDisplayMetrics().density;
         params = new WindowManager.LayoutParams(
                 (int) (72 * density),
                 (int) (72 * density),
@@ -131,7 +111,7 @@ final class OverlayDismissTarget {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        params.y = host.navBarInset() + (int) (36 * density);
+        params.y = service.systemBarInsets()[1] + (int) (36 * density);
     }
 
     /** Whether the drag is close enough to the hide target to arm it. */
@@ -152,7 +132,7 @@ final class OverlayDismissTarget {
         if (circle == null) return;
         circle.setBackgroundResource(
                 over ? R.drawable.bg_dismiss_circle_hover : R.drawable.bg_dismiss_circle);
-        if (host.isTouchExplorationEnabled()) {
+        if (service.isTouchExplorationEnabled()) {
             circle.setScaleX(1f);
             circle.setScaleY(1f);
         } else if (over) {
