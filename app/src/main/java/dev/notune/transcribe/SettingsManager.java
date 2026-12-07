@@ -16,6 +16,7 @@ import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -358,7 +359,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     public static final String PROMPT_VERY_CASUAL_ID = PromptProfiles.VERY_CASUAL_ID;
 
     public List<String> getPromptProfileIds() {
-        List<String> ids = new ArrayList<>(List.of(
+        List<String> ids = new ArrayList<>(Arrays.asList(
                 PROMPT_DEFAULT_ID, PROMPT_FORMAL_ID, PROMPT_CASUAL_ID, PROMPT_VERY_CASUAL_ID));
         ids.addAll(PromptProfiles.customIds(appContext.getFilesDir()));
         return ids;
