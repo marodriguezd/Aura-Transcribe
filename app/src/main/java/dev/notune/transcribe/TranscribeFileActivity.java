@@ -160,8 +160,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
         PostProcessor.cancelAllFor(this);
         super.onDestroy();
-        try { cleanupNative(); } catch (Throwable t) {
- }
+        try { cleanupNative(); } catch (Throwable ignored) { }
     }
 
     private Uri getAudioUri() {
