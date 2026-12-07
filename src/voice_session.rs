@@ -63,6 +63,56 @@ use crate::jni_util::{
     notify_text_with_session,
 };
 
+pub struct VoiceSessionSlot {
+    state: Mutex<Option<VoiceSessionState>>,
+}
+
+impl VoiceSessionSlot {
+    pub const fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<VoiceSessionState>> {
+        self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub fn init(&self, env: JNIEnv, target: JObject) {
+        if let Some(state) = init_session(env, target) {
+            *self.lock() = Some(state);
+        }
+    }
+
+    pub fn cleanup(&self, clear_context: bool) {
+        if clear_context {
+            crate::corrector::clear_ephemeral_context();
+        }
+        *self.lock() = None;
+    }
+
+    pub fn start(&self, env: JNIEnv, auto_stop: bool, session_id: i32, clear_context: bool) {
+        if let Some(state) = self.lock().as_mut() {
+            if clear_context {
+                crate::corrector::clear_ephemeral_context();
+            }
+            start_recording(env, state, auto_stop, session_id);
+        }
+    }
+
+    pub fn stop(&self, env: JNIEnv) {
+        if let Some(state) = self.lock().as_mut() {
+            stop_recording(env, state);
+        }
+    }
+
+    pub fn cancel(&self, env: JNIEnv) {
+        if let Some(state) = self.lock().as_mut() {
+            cancel_recording(env, state);
+        }
+    }
+}
+
 pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),

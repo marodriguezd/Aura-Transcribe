@@ -12,8 +12,7 @@ struct JvmGlobalRefInner {
 impl Drop for JvmGlobalRefInner {
     fn drop(&mut self) {
         if self.jvm.get_env().is_ok() {
-            // SAFETY: `self.reference` is initialized on construction and
-
+            // SAFETY: `self.reference` is initialized on construction and is dropped once here.
             unsafe {
                 ManuallyDrop::drop(&mut self.reference);
             }
@@ -21,8 +20,7 @@ impl Drop for JvmGlobalRefInner {
         }
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _guard = self.jvm.attach_current_thread();
-            // SAFETY: `self.reference` is dropped once while `_guard` keeps
-
+            // SAFETY: `self.reference` is dropped once while `_guard` keeps the thread attached.
             unsafe {
                 ManuallyDrop::drop(&mut self.reference);
             }
@@ -95,64 +93,79 @@ pub fn clear_exception(env: &mut JNIEnv, context: &str) {
     );
 }
 
-pub fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
-    match env.new_string(msg) {
-        Ok(jmsg) => {
-            call_and_clear(
-                env,
-                obj,
-                "onStatusUpdate",
-                "(Ljava/lang/String;)V",
-                &[(&jmsg).into()],
-            );
-        }
-        Err(_) => clear_exception(env, "notify_status new_string"),
+fn with_new_string(
+    env: &mut JNIEnv,
+    value: &str,
+    context: &str,
+    call: impl FnOnce(&mut JNIEnv, &JString),
+) {
+    match env.new_string(value) {
+        Ok(jstring) => call(env, &jstring),
+        Err(_) => clear_exception(env, context),
     }
 }
 
+pub fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
+    with_new_string(env, msg, "notify_status new_string", |env, jmsg| {
+        call_and_clear(
+            env,
+            obj,
+            "onStatusUpdate",
+            "(Ljava/lang/String;)V",
+            &[jmsg.into()],
+        );
+    });
+}
+
 pub fn notify_status_with_session(env: &mut JNIEnv, obj: &JObject, msg: &str, session_id: i32) {
-    match env.new_string(msg) {
-        Ok(jmsg) => {
+    with_new_string(
+        env,
+        msg,
+        "notify_status_with_session new_string",
+        |env, jmsg| {
             call_and_clear(
                 env,
                 obj,
                 "onStatusUpdate",
                 "(Ljava/lang/String;I)V",
-                &[(&jmsg).into(), session_id.into()],
+                &[jmsg.into(), session_id.into()],
             );
-        }
-        Err(_) => clear_exception(env, "notify_status_with_session new_string"),
-    }
+        },
+    );
 }
 
 pub fn notify_text_with_session(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
-    match env.new_string(text) {
-        Ok(jtxt) => {
+    with_new_string(
+        env,
+        text,
+        "notify_text_with_session new_string",
+        |env, jtxt| {
             call_and_clear(
                 env,
                 obj,
                 "onTextTranscribed",
                 "(Ljava/lang/String;I)V",
-                &[(&jtxt).into(), session_id.into()],
+                &[jtxt.into(), session_id.into()],
             );
-        }
-        Err(_) => clear_exception(env, "notify_text_with_session new_string"),
-    }
+        },
+    );
 }
 
 pub fn notify_partial_with_session(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
-    match env.new_string(text) {
-        Ok(jtxt) => {
+    with_new_string(
+        env,
+        text,
+        "notify_partial_with_session new_string",
+        |env, jtxt| {
             call_and_clear(
                 env,
                 obj,
                 "onPartialText",
                 "(Ljava/lang/String;I)V",
-                &[(&jtxt).into(), session_id.into()],
+                &[jtxt.into(), session_id.into()],
             );
-        }
-        Err(_) => clear_exception(env, "notify_partial_with_session new_string"),
-    }
+        },
+    );
 }
 
 pub fn notify_level_with_session(env: &mut JNIEnv, obj: &JObject, level: f32, session_id: i32) {
@@ -166,18 +179,15 @@ pub fn notify_level_with_session(env: &mut JNIEnv, obj: &JObject, level: f32, se
 }
 
 pub fn notify_subtitle(env: &mut JNIEnv, obj: &JObject, text: &str, is_final: bool) {
-    match env.new_string(text) {
-        Ok(jtxt) => {
-            call_and_clear(
-                env,
-                obj,
-                "onSubtitleText",
-                "(Ljava/lang/String;Z)V",
-                &[(&jtxt).into(), is_final.into()],
-            );
-        }
-        Err(_) => clear_exception(env, "notify_subtitle new_string"),
-    }
+    with_new_string(env, text, "notify_subtitle new_string", |env, jtxt| {
+        call_and_clear(
+            env,
+            obj,
+            "onSubtitleText",
+            "(Ljava/lang/String;Z)V",
+            &[jtxt.into(), is_final.into()],
+        );
+    });
 }
 
 pub fn notify_auto_stop_with_session(env: &mut JNIEnv, obj: &JObject, session_id: i32) {
