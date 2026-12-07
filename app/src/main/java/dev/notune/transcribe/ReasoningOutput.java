@@ -2,12 +2,15 @@ package dev.notune.transcribe;
 
 /** Drops the reasoning blocks a local model may emit before its answer. */
 final class ReasoningOutput {
+    private static final String OPEN_TAG = "\u003cthink\u003e";
+    private static final String CLOSE_TAG = "\u003c/think\u003e";
+
     private ReasoningOutput() {}
 
     static String stripThinkBlocks(String input) {
         String lower = input.toLowerCase(java.util.Locale.ROOT);
-        final String openTag = " thinking";
-        final String closeTag = "</think>";
+        final String openTag = OPEN_TAG;
+        final String closeTag = CLOSE_TAG;
 
         if (!lower.contains(openTag) && !lower.contains(closeTag)) return input;
 
