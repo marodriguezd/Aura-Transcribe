@@ -361,6 +361,7 @@ public class LiveSubtitleService extends Service {
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    // MediaProjection captures internal audio only after explicit consent, with RECORD_AUDIO held.
     @SuppressLint("MissingPermission")
     private void startAudioCapture() {
         Log.d(TAG, "Starting audio capture. MediaProjection: " + mMediaProjection);

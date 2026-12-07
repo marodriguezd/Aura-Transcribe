@@ -7,34 +7,10 @@ import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 
 final class OverlayScopeController {
-    interface Host {
-        View overlayView();
-
-        Handler handler();
-
-        boolean destroyed();
-
-        boolean sessionActive();
-
-        boolean snoozed();
-
-        boolean fieldScopeEnabled();
-
-        boolean accessibilityEnabled();
-
-        int imeHeight();
-
-        void scheduleInactivityTimer();
-
-        void cancelInactivityTimer();
-
-        void cancelAnimators();
-    }
-
     private static final long FADE_MS = 160L;
     private static final long TOUCH_HOLD_MS = 2500L;
 
-    private final Host host;
+    private final FloatingOverlayService service;
     private final Runnable hideRunnable = this::apply;
     private final Runnable holdRecheckRunnable = () -> apply(true);
     private boolean hidden;
@@ -43,8 +19,8 @@ final class OverlayScopeController {
     private boolean seedRetried;
     private long holdUntil;
 
-    OverlayScopeController(Host host) {
-        this.host = host;
+    OverlayScopeController(FloatingOverlayService service) {
+        this.service = service;
     }
 
     boolean isFieldFocused() {
@@ -80,14 +56,14 @@ final class OverlayScopeController {
     }
 
     void scheduleHide() {
-        Handler handler = host.handler();
+        Handler handler = service.mMainHandler;
         if (handler == null) return;
         handler.removeCallbacks(hideRunnable);
         handler.postDelayed(hideRunnable, OverlayScopePolicy.HIDE_DELAY_MS);
     }
 
     void cancelHide() {
-        Handler handler = host.handler();
+        Handler handler = service.mMainHandler;
         if (handler != null) handler.removeCallbacks(hideRunnable);
     }
 
@@ -101,7 +77,7 @@ final class OverlayScopeController {
     }
 
     private void scheduleHoldRecheck() {
-        Handler handler = host.handler();
+        Handler handler = service.mMainHandler;
         if (handler == null) return;
         long delay = Math.max(0L, holdUntil - SystemClock.elapsedRealtime());
         handler.removeCallbacks(holdRecheckRunnable);
@@ -109,8 +85,8 @@ final class OverlayScopeController {
     }
 
     void show(boolean animate) {
-        View overlay = host.overlayView();
-        if (host.destroyed() || overlay == null) return;
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
         setVisible(overlay, true, animate);
     }
 
@@ -119,15 +95,15 @@ final class OverlayScopeController {
     }
 
     void apply(boolean animate) {
-        View overlay = host.overlayView();
-        if (host.destroyed() || overlay == null) return;
-        boolean show = !OverlayScopePolicy.shouldHideForSnooze(host.snoozed(), host.sessionActive())
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
+        boolean show = !OverlayScopePolicy.shouldHideForSnooze(service.mSnooze.isSnoozed(), service.isSessionActive())
                 && OverlayScopePolicy.shouldShow(
-                host.fieldScopeEnabled(),
-                host.accessibilityEnabled(),
+                service.isFieldScopeEnabled(),
+                FloatingDictationAccessibilityService.isEnabled(),
                 stateKnown,
-                host.sessionActive(),
-                fieldFocused || host.imeHeight() > 0);
+                service.isSessionActive(),
+                fieldFocused || service.mLastImeHeight > 0);
         if (!show && isHoldActive()) {
             scheduleHoldRecheck();
             return;
@@ -153,13 +129,13 @@ final class OverlayScopeController {
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
         }
-        host.scheduleInactivityTimer();
+        service.scheduleInactivityTimer();
     }
 
     private void hide(View overlay, boolean animate) {
         cancelHide();
-        host.cancelInactivityTimer();
-        host.cancelAnimators();
+        service.cancelInactivityTimer();
+        service.cancelAnimators();
         hidden = true;
         if (!animate) {
             overlay.setVisibility(View.GONE);
@@ -175,8 +151,8 @@ final class OverlayScopeController {
     }
 
     private void finishHide() {
-        View overlay = host.overlayView();
-        if (host.destroyed() || overlay == null) return;
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
         if (!hidden) {
             overlay.setAlpha(1f);
             return;

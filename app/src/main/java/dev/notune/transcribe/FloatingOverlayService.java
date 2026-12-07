@@ -69,9 +69,9 @@ public class FloatingOverlayService extends Service {
         NativeLibraries.ensureAsrLoaded(TAG, false);
     }
 
-    private WindowManager mWindowManager;
-    private View mOverlayView;
-    private WindowManager.LayoutParams mParams;
+    WindowManager mWindowManager;
+    View mOverlayView;
+    WindowManager.LayoutParams mParams;
     private boolean mViewIsNight;
     private View mBubbleRoot;
     private View mBubbleContent;
@@ -103,20 +103,6 @@ public class FloatingOverlayService extends Service {
     private int mBubbleX = 20;
     private int mBubbleY = 200;
     private OverlayDismissTarget mDismiss;
-    private final OverlayDismissTarget.Host mDismissHost = new OverlayDismissTarget.Host() {
-        @Override public WindowManager windowManager() { return mWindowManager; }
-        @Override public int bubbleX() { return mParams.x; }
-        @Override public int bubbleY() { return mParams.y; }
-        @Override public int screenWidth() { return getRealScreenWidth(); }
-        @Override public int screenHeight() { return getRealScreenHeight(); }
-        @Override public int navBarInset() { return systemBarInsets()[1]; }
-        @Override public boolean isTouchExplorationEnabled() {
-            return FloatingOverlayService.this.isTouchExplorationEnabled();
-        }
-        @Override public void tickBubble(int feedbackConstant) {
-            FloatingOverlayService.this.tickBubble(feedbackConstant);
-        }
-    };
     private static final long INACTIVITY_REST_DELAY_MS = 2500L;
     private static final long ANCHOR_MOVE_MS = 200L;
     private static final long CARET_ANCHOR_DELAY_MS = 120L;
@@ -138,7 +124,7 @@ public class FloatingOverlayService extends Service {
     private boolean mIsRestingLeft = false;
     private boolean mIsRestingInPlace = false;
     private int mPreImeY = -1;
-    private int mLastImeHeight = 0;
+    int mLastImeHeight = 0;
     private boolean mHoldArmed = false;
     private final Runnable mHoldStartRunnable = this::beginHoldRecording;
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
@@ -146,27 +132,8 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSessionWarningClearRunnable = this::clearSessionLimitWarning;
     private static volatile boolean sIsRunning = false;
     private final Runnable mCaretAnchorRunnable = this::anchorToCaret;
-    private OverlaySnoozeController mSnooze;
+    OverlaySnoozeController mSnooze;
     private OverlayScopeController mScope;
-    private final OverlayScopeController.Host mScopeHost = new OverlayScopeController.Host() {
-        @Override public View overlayView() { return mOverlayView; }
-        @Override public Handler handler() { return mMainHandler; }
-        @Override public boolean destroyed() { return mIsDestroyed; }
-        @Override public boolean sessionActive() { return isSessionActive(); }
-        @Override public boolean snoozed() { return mSnooze.isSnoozed(); }
-        @Override public boolean fieldScopeEnabled() { return isFieldScopeEnabled(); }
-        @Override public boolean accessibilityEnabled() {
-            return FloatingDictationAccessibilityService.isEnabled();
-        }
-        @Override public int imeHeight() { return mLastImeHeight; }
-        @Override public void scheduleInactivityTimer() {
-            FloatingOverlayService.this.scheduleInactivityTimer();
-        }
-        @Override public void cancelInactivityTimer() {
-            FloatingOverlayService.this.cancelInactivityTimer();
-        }
-        @Override public void cancelAnimators() { FloatingOverlayService.this.cancelAnimators(); }
-    };
 
     public static boolean isRunning() {
         return sIsRunning;
@@ -176,21 +143,21 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSnoozeReturnRunnable = this::leaveSnooze;
     private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
-    private Handler mMainHandler;
+    Handler mMainHandler;
     private final OverlaySessionController mSession = new OverlaySessionController();
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
     private DictationContext mSessionDictationContext = DictationContext.EMPTY;
     private String mTranscribedResult = null;
-    private volatile boolean mIsDestroyed = false;
+    volatile boolean mIsDestroyed = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        mDismiss = new OverlayDismissTarget(this, mDismissHost);
-        mScope = new OverlayScopeController(mScopeHost);
+        mDismiss = new OverlayDismissTarget(this);
+        mScope = new OverlayScopeController(this);
         initSnooze();
         if (!hasStartPermissions() || !startNativeForeground()) return;
         attachOverlayView();
@@ -466,14 +433,14 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private boolean isSessionActive() {
+    boolean isSessionActive() {
         return mSession.isRecording()
                 || mSession.isResultPending()
                 || mTranscribedResult != null
                 || isPanelVisible();
     }
 
-    private boolean isFieldScopeEnabled() {
+    boolean isFieldScopeEnabled() {
         try {
             return new SettingsManager(this).isFloatingFieldScopeEnabled();
         } catch (RuntimeException e) {
@@ -887,7 +854,7 @@ public class FloatingOverlayService extends Service {
         background.mutate().setAlpha(alpha);
     }
 
-    private boolean isTouchExplorationEnabled() {
+    boolean isTouchExplorationEnabled() {
         try {
             AccessibilityManager am = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
             return am != null && am.isTouchExplorationEnabled();
@@ -896,7 +863,7 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private int getRealScreenHeight() {
+    int getRealScreenHeight() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 return mWindowManager.getCurrentWindowMetrics().getBounds().height();
@@ -962,7 +929,7 @@ public class FloatingOverlayService extends Service {
         MarkerFileHelper.writeString(this, BUBBLE_POS_MARKER, mBubbleX + "," + mBubbleY);
     }
 
-    private int[] systemBarInsets() {
+    int[] systemBarInsets() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mWindowManager != null) {
             try {
                 WindowInsets insets = mWindowManager.getCurrentWindowMetrics().getWindowInsets();
@@ -989,7 +956,7 @@ public class FloatingOverlayService extends Service {
         return new int[]{0, 0};
     }
 
-    private int getRealScreenWidth() {
+    int getRealScreenWidth() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 return mWindowManager.getCurrentWindowMetrics().getBounds().width();
@@ -1072,7 +1039,7 @@ public class FloatingOverlayService extends Service {
         tickBubble(HapticFeedbackConstants.KEYBOARD_TAP);
     }
 
-    private void tickBubble(int feedbackConstant) {
+    void tickBubble(int feedbackConstant) {
         if (mBubbleRoot == null) return;
         try {
             mBubbleRoot.performHapticFeedback(feedbackConstant);
@@ -1993,7 +1960,7 @@ public class FloatingOverlayService extends Service {
         mMoveAnimator.start();
     }
 
-    private void scheduleInactivityTimer() {
+    void scheduleInactivityTimer() {
         cancelInactivityTimer();
         if (mIsDestroyed || mSession.isRecording() || mSession.isResultPending() || mIsResting) return;
 
@@ -2002,11 +1969,11 @@ public class FloatingOverlayService extends Service {
         if (mMainHandler != null) mMainHandler.postDelayed(mInactivityRunnable, INACTIVITY_REST_DELAY_MS);
     }
 
-    private void cancelInactivityTimer() {
+    void cancelInactivityTimer() {
         if (mMainHandler != null && mInactivityRunnable != null) mMainHandler.removeCallbacks(mInactivityRunnable);
     }
 
-    private void cancelAnimators() {
+    void cancelAnimators() {
         if (mSnapAnimator != null) {
             mSnapAnimator.cancel();
             mSnapAnimator = null;

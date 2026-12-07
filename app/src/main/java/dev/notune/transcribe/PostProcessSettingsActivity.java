@@ -48,12 +48,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             "com.github.android"
     };
 
-    private final ActivityResultLauncher<String[]> pickLocalModelLauncher =
+    final ActivityResultLauncher<String[]> pickLocalModelLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri != null) PostProcessSettingsActivity.this.localModels.importUri(uri);
             });
 
-    private final ExecutorService localModelExecutor =
+    final ExecutorService localModelExecutor =
             Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "local-llm-models-io");
                 t.setDaemon(true);
@@ -74,7 +74,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private View rowCloudModel;
     private View layoutLocalModel;
     private TextView txtLocalModelSummary;
-    private Button btnManageLocalModels;
+    Button btnManageLocalModels;
     private EditText editApiUrl;
     private EditText editApiKey;
     private AutoCompleteTextView editModel;
@@ -84,7 +84,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private Button btnTestConnection;
     private boolean hasValidLocalModel;
     private boolean apiKeyUnreadable;
-    private Handler mainHandler;
+    Handler mainHandler;
     private String selectedProviderId;
 
     private final List<String> promptProfileIds = new ArrayList<>();
@@ -95,22 +95,14 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private final Map<String, String> draftPromptBodies = new HashMap<>();
     private boolean suppressEnableChecks;
 
-    private final LocalModelSettings.Host mLocalModelHost = new LocalModelSettings.Host() {
-        @Override public Context context() { return PostProcessSettingsActivity.this; }
-        @Override public ExecutorService executor() { return localModelExecutor; }
-        @Override public Handler handler() { return mainHandler; }
-        @Override public boolean isGone() { return isFinishing() || isDestroyed(); }
-        @Override public void setSummary(String summary, boolean hasValidModel) {
-            hasValidLocalModel = hasValidModel;
-            txtLocalModelSummary.setText(summary);
-        }
-        @Override public void setManageEnabled(boolean enabled) {
-            btnManageLocalModels.setEnabled(enabled);
-        }
-        @Override public void launchModelPicker() {
-            pickLocalModelLauncher.launch(new String[]{"*/*"});
-        }
-    };
+    boolean isGone() {
+        return isFinishing() || isDestroyed();
+    }
+
+    void setLocalModelSummary(String summary, boolean hasValidModel) {
+        hasValidLocalModel = hasValidModel;
+        txtLocalModelSummary.setText(summary);
+    }
 
     @Override
     protected void onDestroy() {
@@ -128,7 +120,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         applyInsets();
 
         settings = new SettingsManager(this);
-        localModels = new LocalModelSettings(settings, mLocalModelHost);
+        localModels = new LocalModelSettings(settings, this);
         mainHandler = new Handler(Looper.getMainLooper());
 
         bindViews();
