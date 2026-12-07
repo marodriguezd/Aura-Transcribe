@@ -74,14 +74,8 @@ final class OverlayDismissTarget {
     void updateHover(float rawX, float rawY) {
         if (!attached || view == null || params == null) return;
         float density = context.getResources().getDisplayMetrics().density;
-        float targetCenterX = host.screenWidth() / 2f;
-        float targetCenterY = host.screenHeight() - params.y - (36 * density);
-        float bubbleCenterX = host.bubbleX() + (32 * density);
-        float bubbleCenterY = host.bubbleY() + (32 * density);
-        double bubbleDist = Math.hypot(bubbleCenterX - targetCenterX, bubbleCenterY - targetCenterY);
-        double touchDist = Math.hypot(rawX - targetCenterX, rawY - targetCenterY);
-        float threshold = 100 * density;
-        boolean over = bubbleDist < threshold || touchDist < threshold;
+        boolean over = isOverTarget(rawX, rawY, host.bubbleX(), host.bubbleY(),
+                host.screenWidth(), host.screenHeight(), params.y, density);
         if (over != hovering) {
             setHover(over);
             if (over) host.tickBubble(HapticFeedbackConstants.LONG_PRESS);
@@ -138,6 +132,19 @@ final class OverlayDismissTarget {
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         params.y = host.navBarInset() + (int) (36 * density);
+    }
+
+    /** Whether the drag is close enough to the hide target to arm it. */
+    static boolean isOverTarget(float rawX, float rawY, int bubbleX, int bubbleY,
+                                int screenWidth, int screenHeight, int targetY, float density) {
+        float targetCenterX = screenWidth / 2f;
+        float targetCenterY = screenHeight - targetY - (36 * density);
+        float bubbleCenterX = bubbleX + (32 * density);
+        float bubbleCenterY = bubbleY + (32 * density);
+        double bubbleDist = Math.hypot(bubbleCenterX - targetCenterX, bubbleCenterY - targetCenterY);
+        double touchDist = Math.hypot(rawX - targetCenterX, rawY - targetCenterY);
+        float threshold = 100 * density;
+        return bubbleDist < threshold || touchDist < threshold;
     }
 
     private void setHover(boolean over) {

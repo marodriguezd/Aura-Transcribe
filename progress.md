@@ -35,7 +35,7 @@
 | Avance neto en líneas | **−23,36 %** (−7 546 líneas vs 32 308: Java −6 540, Rust −1 006) |
 | Hito alcanzado | **S en local** (~24 800); CI de S.2 pendiente de ejecución (ver §7) |
 | Estado de CI (GitHub Actions) | **VERDE** en `1c25c74` (run `47813029744`): `🛡️ Verification & Gauntlet Tests` **success** (Rust tests, JNI 37, gates, `testDebugUnitTest`) y `🚀 Build & Deploy APK` **success** (`assembleDebugAndroidTest`, `lintDebug`, alineación nativa 16 KB, APK). El fallo previo de lint (8 errores: 2 `MissingPermission`, 6 `NewApi` de playback capture API 29) se reprodujo con `:app:lintDebug` local y se corrigió en `138f274` |
-| Bucket K (`app/src/test`) | **63 archivos / 10 326 líneas / 578 `@Test` / 2 008 aserciones** (+ `SessionIdVisibilityTest` restaurado) |
+| Bucket K (`app/src/test`) | **66 archivos / 10 520 líneas / 587 `@Test` / 2 013 aserciones** (+ `SessionIdVisibilityTest`, `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y el helper `RepoSource`) |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0` — vacío; los extractos recientes carecen de cobertura aquí) |
 | Tests heredados restantes | **12 de 47** intactos (5 724 líneas, incl. `FloatingOverlayTest` roto, `CredentialReadTest` y `SubtitleTranslationPipelineTest`) |
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
@@ -61,10 +61,10 @@
 - [x] **S.5 Harness local:** javac off-device con stubs mínimos de `android.content.Context`/`android.util.Log`/R para el subconjunto Java puro (52 archivos de producción) y **35 archivos de test** de `app/src/test` compilados y ejecutados en verde; el resto de `app/src/main` (AndroidX/Material/OkHttp/ML Kit) sigue siendo solo-CI por falta de `android.jar` en este host.
 
 ### Fase T — Cierre real de la flota de tests
-- [ ] Auditar los **12** archivos heredados intactos (conservar los JVM ricos que no chocan; sustituir sin pérdida de aserciones solo los que acoplen a APIs cambiadas).
-- [ ] Auditar las caídas de aserciones en los **28** tests reescritos (`CorrectionLearnerTest` 59→46, `AudioRoutingPolicyTest` 64→53, `LocalLlmModelStoreTest` 51→42, `NativeSessionPolicyTest` 18→10, `MarkerFileHelper*` 40→22, `SubtitleTranslationTargetsTest` 23→16).
-- [ ] Escribir en `tests/pending/` cobertura para los extractos nuevos sin tests (`OverlayScopeController`, `OverlayDismissTarget`, lógica pura de `LocalModelSettings`, `SettingsManager` tabla, `safely()`), más guardas equivalentes para los 4 checks eliminados.
-- [ ] `tests/pending/run.sh` operativo con `TARGET PASS x/y` y promociones limpias vía `git mv`.
+- [x] Auditar los **12** archivos heredados intactos: los JVM ricos se conservan; solo `FloatingOverlayTest` se migró a `OverlayDelivery.Kind` sin perder aserciones.
+- [x] Auditar las caídas de aserciones en los **6** tests señalados: los casos están consolidados (loops/tablas) y cubren los mismos bordes; documentado en §4.2.
+- [x] Escribir cobertura para `OverlayDismissTarget` (geometría pura) y restaurar guardas estructurales de `StartupMigrationOrderingTest` y `RecogServiceCallbackSafetyTest`; `SessionIdVisibilityTest` ya cubre la cuarta. `OverlayScopeController` y `LocalModelSettings` dependen de `Context`/`Handler`/animaciones y no tienen costura pura sin mocks (documentado).
+- [x] `tests/pending/` vacío (`TARGET PASS 0/0`); las 4 guardas viven en `app/src/test` (`OverlayDismissTargetTest` se promocionó desde `tests/pending/`) y pasan con Gradle local.
 
 ### Fase 1 — Comentarios y blancos
 - [x] Barrido de comentarios innecesarios completado (Java 5 682 → 45; Rust 1 245 → 48)
@@ -256,7 +256,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | 3 | `CredentialMigrationTest.java` | 888 → 888 | 32 | 96 | **INTACTO (heredado)** — suite JVM rica; conservar |
 | 4 | `SecureCredentialStoreTest.java` | 697 → 697 | 30 | 90 | **INTACTO (heredado)** — suite JVM rica; conservar |
 | 5 | `SessionIdVisibilityTest.java` | 394 → 0 | 17 → 0 | 55 → 0 | **ELIMINADO (`8c6dc4e`, D17)** — reponer guarda de visibilidad `volatile` |
-| 6 | `AudioRoutingPolicyTest.java` | 322 → 201 | 25 → 15 | 64 → 53 | sustituido (`d733a56`); **auditar −11 aserciones** |
+| 6 | `AudioRoutingPolicyTest.java` | 322 → 201 | 25 → 15 | 64 → 53 | **Auditado (Fase T):** los 15 casos consolidan los 25 del baseline y cubren BLE speaker, comunicación sink-only, orden de preferencia, listas degeneradas y umbrales; sin pérdida de comportamiento |
 | 7 | `PostProcessConfigurationGuardTest.java` | 283 → 283 | 11 | 42 | **INTACTO (heredado)** |
 | 8 | `BoundedSourceCopyTest.java` | 279 → 173 | 12 → 7 | 31 → 25 | sustituido (`25b175c`); auditar −6 aserciones |
 | 9 | `FileAudioChunksTest.java` | 278 → 152 | 23 → 13 | 45 → 44 | sustituido (`d733a56`) |
@@ -265,18 +265,18 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | 12 | `SubtitleDisplayStabilizerTest.java` | 242 → 156 | 27 → 16 | 46 → 40 | sustituido (`d733a56`) |
 | 13 | `NeuroSymbolicHarnessTest.java` | 234 → 184 | 10 → 10 | 43 → 41 | sustituido (`fdeaab8`) |
 | 14 | `FloatingOverlayTest.java` | 224 → 224 | 20 | 39 | **MIGRADO en Fase S.2:** solo las 3 referencias a `FloatingDictationAccessibilityService.Delivery` pasaron a `OverlayDelivery.Kind`; 20 `@Test` / 39 aserciones intactas |
-| 15 | `CorrectionLearnerTest.java` | 219 → 180 | 9 → 9 | 59 → 46 | sustituido (`a7d3250`); **auditar −13 aserciones** |
+| 15 | `CorrectionLearnerTest.java` | 219 → 180 | 9 → 9 | 59 → 46 | **Auditado (Fase T):** 9 casos (mismos nombres que el baseline) cubren cap de 200, promoción fonética, casing, timeout/debounce y rechazos; la bajada de aserciones es consolidación |
 | 16 | `PromptProfilesTest.java` | 214 → 184 | 15 → 15 | 71 → 68 | sustituido (`3b31127`) |
 | 17 | `SubtitleAudioLoopTest.java` | 192 → 62 | 8 → 2 | 24 → 14 | sustituido (`25b175c`); eliminados 3 guards estructurales |
 | 18 | `ModelImportHelperTest.java` | 190 → 161 | 9 → 6 | 40 → 38 | sustituido (`a7d3250`) |
 | 19 | `CallRegistryTest.java` | 177 → 122 | 4 → 4 | 12 → 8 | sustituido (`fdeaab8`) |
 | 20 | `AppProfileRulesTest.java` | 171 → 161 | 6 → 6 | 56 → 61 | sustituido (`3b31127`) |
-| 21 | `LocalLlmModelStoreTest.java` | 170 → 156 | 4 → 4 | 51 → 42 | sustituido (`a7d3250`); **auditar −9 aserciones** |
+| 21 | `LocalLlmModelStoreTest.java` | 170 → 156 | 4 → 6 | 51 → 42 | **Auditado (Fase T):** 6 casos actuales cubren selección/borrado/aislamiento, import atómico con limpieza de temporales y validación de magic GGUF |
 | 22 | `CredentialReadTest.java` | 149 → 149 | 10 | 28 | **INTACTO (heredado)** — *nota: el tracker anterior lo marcó falsamente como sustituido* |
 | 23 | `AccessibilityInsertionTest.java` | 147 → 147 | 15 | 25 | **INTACTO (heredado)** — duplicado por `TextFieldSelectionTest` si se migra o conserva |
 | 24 | `ModelAvailabilityTest.java` | 146 → 89 | 12 → 3 | 20 → 17 | sustituido (`11e47be`) |
 | 25 | `SubtitleTranslationPipelineTest.java` | 145 → 145 | 15 | 28 | **INTACTO (heredado)** — *nota: el tracker anterior lo marcó falsamente como sustituido* |
-| 26 | `NativeSessionPolicyTest.java` | 139 → 46 | 8 → 4 | 18 → 10 | sustituido (`5dd6381`); **auditar −8 aserciones** |
+| 26 | `NativeSessionPolicyTest.java` | 139 → 46 | 8 → 4 | 18 → 10 | **Auditado (Fase T):** los 4 casos con bucles cubren owner activo/pending, idle, statuses no-error y error repetido (idempotencia) |
 | 27 | `StartupMigrationOrderingTest.java` | 138 → 0 | 2 → 0 | 11 → 0 | **ELIMINADO (`09b0b9a`, D14/D17)** — reponer guarda de orden en `App.onCreate` |
 | 28 | `MarkerFileHelperPersistenceTest.java` | 134 → 0 | 12 → 0 | 26 → 0 | fusionado en #35 (`09b0b9a`) |
 | 29 | `AudioDeviceManagerTest.java` | 130 → 130 | 8 | 21 | **INTACTO (heredado)** |
@@ -285,7 +285,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | 32 | `OverlayScopePolicyTest.java` | 118 → 56 | 10 → 7 | 19 → 19 | sustituido (`8809148`) |
 | 33 | `DeviceMemoryPolicyTest.java` | 117 → 118 | 5 → 8 | 38 → 44 | sustituido (`5dd6381`) |
 | 34 | `OverlayPillPolicyTest.java` | 116 → 78 | 10 → 10 | 19 → 19 | sustituido (`8809148`) |
-| 35 | `MarkerFileHelperTest.java` | 106 → 168 | 7 → 6 | 12 → 22 | sustituido (`09b0b9a`); combinando #28+#35+#36 pasó de 40→22 aserciones (**auditar**) |
+| 35 | `MarkerFileHelperTest.java` | 106 → 168 | 7 → 6 | 12 → 22 | **Auditado (Fase T):** 8 casos actuales (round-trip string/int, borrado por valor vacío, writeIfAbsent y su carrera con 8 hilos, escritores concurrentes sin parciales, promoción fallida) cubren #28/#35/#36 |
 | 36 | `MarkerAtomicityTest.java` | 104 → 0 | 1 → 0 | 2 → 0 | fusionado en #35 (`09b0b9a`) |
 | 37 | `LocalLlmBridgeTest.java` | 102 → 90 | 5 → 5 | 35 → 31 | sustituido (`11e47be`) |
 | 38 | `OverlayAnchorPolicyTest.java` | 99 → 71 | 8 → 7 | 13 → 13 | sustituido (`8809148`) |
@@ -294,7 +294,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | 41 | `AuraTranscribeBrandingTest.java` | 79 → 79 | 4 | 15 | **INTACTO (heredado)** |
 | 42 | `SubtitlePrefsTest.java` | 75 → 59 | 6 → 2 | 6 → 8 | sustituido (`09b0b9a`) |
 | 43 | `DictationSessionLimitTest.java` | 67 → 42 | 6 → 5 | 15 → 12 | sustituido (`8809148`) |
-| 44 | `SubtitleTranslationTargetsTest.java` | 64 → 58 | 7 → 4 | 23 → 16 | sustituido (`25b175c`); **auditar −7 aserciones** |
+| 44 | `SubtitleTranslationTargetsTest.java` | 64 → 58 | 7 → 4 | 23 → 16 | **Auditado (Fase T):** los 4 casos cubren auto, tags ofrecidos/válidos, códigos ML Kit y `primaryTag` (incluye mayúsculas, auto y blank) |
 | 45 | `FileSha256Test.java` | 61 → 41 | 4 → 3 | 4 → 4 | sustituido (`25b175c`) |
 | 46 | `ThemePrefsTest.java` | 50 → 0 | 1 → 0 | 3 → 0 | eliminado (`09b0b9a`) |
 | 47 | `AsrEngineBridgeTest.java` | 45 → 28 | 2 → 1 | 6 → 5 | sustituido (`09b0b9a`) |
@@ -327,8 +327,11 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | `SubtitleTranslationQueueTest.java` | 73 | 5 | 22 | `SubtitleTranslationQueue` (promocionado `5dbb055`) |
 | `TextFieldSelectionTest.java` | 55 | 6 | 14 | `TextFieldSelection` (promocionado `be4f3aa`) |
 | `SessionIdVisibilityTest.java` | 33 | 2 | 2 | Restaurado en Fase S.1 (guarda `volatile` de `OverlaySessionController.sessionId` y de `RecognitionSessionPolicy`) |
-| **Subtotal 23 tests nuevos** | **1480** | **157** | **377** | **0 ediciones tras congelar (`R100` puro)** |
-| **TOTAL FLOTA ACTUAL (63)** | **10326** | **578** | **2008** | **+19 `@Test`, +195 aserciones vs `06c9f35`** |
+| `OverlayDismissTargetTest.java` | 38 | 5 | 8 | Fase T: geometría pura de `OverlayDismissTarget.isOverTarget` (burbuja, objetivo, umbral y densidad) |
+| `StartupMigrationOrderingTest.java` | 38 | 2 | 5 | Fase T: guarda estructural del orden síncrono de `SettingsManager.migrateIfNeeded` en `App.onCreate` |
+| `RecogServiceCallbackSafetyTest.java` | 45 | 2 | 5 | Fase T: guarda estructural de `jni_util::call_and_clear` en los callbacks de `recog_service.rs` |
+| **Subtotal 26 tests nuevos** | **1601** | **166** | **395** | **0 ediciones tras congelar (`R100` puro)** |
+| **TOTAL FLOTA ACTUAL (66)** | **10520** | **587** | **2013** | **+28 `@Test`, +200 aserciones vs `06c9f35`** |
 
 ### 4.4 Plantilla de medición por checkpoint
 
@@ -381,6 +384,8 @@ Legacy intactos:  __/47
 | **2026-12-07** | `47800871461` (304df64) | CI remoto de Fase S | Verification & Gauntlet **success** (`Run unit tests (hard gate)` incluido) · Build **failure** en `Lint (hard gate)` |
 | **2026-12-07** | `lintDebug` local + `138f274` | Reproducción local del gate de lint y corrección | **8 errores → 0**: `MissingPermission` en `AudioDeviceManager.buildRecord` y `LiveSubtitleService.buildCaptureRecord`, y `NewApi` de `AudioPlaybackCaptureConfiguration`/`setAudioPlaybackCaptureConfig` con `@RequiresApi(Q)`. `BUILD SUCCESSFUL`, 18 warnings |
 | **2026-12-07** | `1c25c74` (run `47813029744`) | CI completo de Fase S | **VERDE**: ambos jobs success (`testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`, alineación nativa, build nativo arm64) |
+| **2026-12-07** | Fase T (árbol) | `testDebugUnitTest` local con `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` | **BUILD SUCCESSFUL** para `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y `SessionIdVisibilityTest` |
+| **2026-12-07** | Fase T (árbol) | `testDebugUnitTest` local con `-Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` | **BUILD SUCCESSFUL** para `OverlayDismissTargetTest`, `StartupMigrationOrderingTest`, `RecogServiceCallbackSafetyTest` y `SessionIdVisibilityTest` |
 | **2026-12-07** | Fase S (árbol de trabajo) | S.1 `volatile` + `OverlaySnoozeController.clear()` + `SessionIdVisibilityTest`; S.2 `FloatingOverlayTest` migrado a `OverlayDelivery.Kind`; S.3 minificación revertida; S.4 `// SAFETY:` y notas "por qué"; S.5 harness javac de subconjunto | Producción **24 762** (Java 17 242 + Rust 7 520); `gt120` Java **101 → 10** (solo URLs/regex); comentarios Java **45 → 62**; **6/6** gates + **10/10** self-tests + `cargo fmt` PASS; harness javac: **52** archivos de producción puros + **35** tests + `SessionIdVisibilityTest` en verde (**36/36**); CI remoto: unit tests verdes, lint corregido |
 
 ---
@@ -399,8 +404,8 @@ Legacy intactos:  __/47
 
 ## 8. Siguiente acción exacta
 
-1. **CERRAR S.2 EN CI (bloqueante):** el run `47805400932` (13f11cd) volvió a fallar solo en lint; el arreglo de los 8 errores está en `138f274` y `:app:lintDebug` pasa en local. Falta confirmar el run de `138f274` en `debug_telegram.yml` (`testDebugUnitTest`, `lintDebug`, build nativo arm64) **100 % verde**; si aparece otro error, reproducirlo con `./gradlew :app:lintDebug` en este host.
-2. **FASE T:** auditar los tests reescritos con pérdida de aserciones (`CorrectionLearnerTest` 59→46, `AudioRoutingPolicyTest` 64→53, `LocalLlmModelStoreTest` 51→42, `NativeSessionPolicyTest` 18→10, `MarkerFileHelper*` 40→22, `SubtitleTranslationTargetsTest` 23→16) contra `06c9f35`; crear en `tests/pending/` tests para `OverlayScopeController`, `OverlayDismissTarget` y la lógica pura de `LocalModelSettings` (rojo → verde → `git mv`); reponer guardas equivalentes a `StartupMigrationOrderingTest` y `RecogServiceCallbackSafetyTest`.
+1. **S.2 cerrada:** CI **verde** en `1c25c74` (run `47813029744`), incluyendo `testDebugUnitTest`, `lintDebug` y el build nativo arm64. Cualquier fallo futuro de lint se reproduce con `./gradlew :app:lintDebug` en este host.
+2. **FASE T (cerrada):** auditoría de aserciones documentada en §4.2, `OverlayDismissTargetTest` añadido y guardas de `StartupMigrationOrdering`, `RecogServiceCallbackSafety` y `SessionIdVisibility` restauradas y verdes. Pendiente solo el run de CI que valide el árbol.
 3. **FASE 2 (helpers reales):** tabla ejecutable en `SettingsManager` (S9), `safely()` para los `catch (Throwable)` repetitivos (S3) y `ThemePrefs.themedInflater` si ahorra neto (S11).
 4. **FASE 4 (Rust):** `crates/*` primero y luego `src/*`, un clúster por push con CI verde, manteniendo los 37 símbolos JNI, `// SAFETY:`, `catch_unwind` y la re-lectura de `model_language`.
 5. **FASE 5 (consolidación Java + `res/layout` → `styles.xml`, S8 con tabla de verdad) → FASE 6 (cierre, CI y device smoke).**
