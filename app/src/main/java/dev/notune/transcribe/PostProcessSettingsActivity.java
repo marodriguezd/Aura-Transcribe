@@ -1,14 +1,11 @@
 package dev.notune.transcribe;
 
+import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.OpenableColumns;
 import android.text.InputType;
-import android.text.format.Formatter;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -30,8 +27,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
 
-import java.io.File;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,36 +48,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             "com.github.android"
     };
 
-    private static final class LocalModelLink {
-        final String name;
-        final int descRes;
-        final String url;
-
-        LocalModelLink(String name, int descRes, String url) {
-            this.name = name;
-            this.descRes = descRes;
-            this.url = url;
-        }
-    }
-
-    private static final LocalModelLink[] RECOMMENDED_LOCAL_MODELS = new LocalModelLink[] {
-            new LocalModelLink(
-                    "Qwen3 0.6B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_06b,
-                    "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF"),
-            new LocalModelLink(
-                    "Qwen3 1.7B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_17b,
-                    "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF"),
-            new LocalModelLink(
-                    "Qwen3 4B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_4b,
-                    "https://huggingface.co/Qwen/Qwen3-4B-GGUF"),
-    };
-
     private final ActivityResultLauncher<String[]> pickLocalModelLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null) importLocalModelUri(uri);
+                if (uri != null) PostProcessSettingsActivity.this.localModels.importUri(uri);
             });
 
     private final ExecutorService localModelExecutor =
@@ -92,6 +60,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 return t;
             });
     private SettingsManager settings;
+    private LocalModelSettings localModels;
     private MaterialSwitch switchEnabled;
     private MaterialSwitch switchVoiceEdit;
     private AutoCompleteTextView dropdownProvider;
@@ -126,6 +95,23 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private final Map<String, String> draftPromptBodies = new HashMap<>();
     private boolean suppressEnableChecks;
 
+    private final LocalModelSettings.Host mLocalModelHost = new LocalModelSettings.Host() {
+        @Override public Context context() { return PostProcessSettingsActivity.this; }
+        @Override public ExecutorService executor() { return localModelExecutor; }
+        @Override public Handler handler() { return mainHandler; }
+        @Override public boolean isGone() { return isFinishing() || isDestroyed(); }
+        @Override public void setSummary(String summary, boolean hasValidModel) {
+            hasValidLocalModel = hasValidModel;
+            txtLocalModelSummary.setText(summary);
+        }
+        @Override public void setManageEnabled(boolean enabled) {
+            btnManageLocalModels.setEnabled(enabled);
+        }
+        @Override public void launchModelPicker() {
+            pickLocalModelLauncher.launch(new String[]{"*/*"});
+        }
+    };
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -142,6 +128,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         applyInsets();
 
         settings = new SettingsManager(this);
+        localModels = new LocalModelSettings(settings, mLocalModelHost);
         mainHandler = new Handler(Looper.getMainLooper());
 
         bindViews();
@@ -179,7 +166,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnRefreshModels = findViewById(R.id.btn_refresh_models);
         btnSave = findViewById(R.id.btn_save);
         btnTestConnection = findViewById(R.id.btn_test_connection);
-        btnManageLocalModels.setOnClickListener(v -> showLocalModelsDialog());
+        btnManageLocalModels.setOnClickListener(v -> localModels.showModelsDialog());
     }
 
     private void setupProviderDropdown() {
@@ -675,212 +662,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     }
 
     private void refreshLocalModelSummaryAsync() {
-        localModelExecutor.execute(() -> {
-            LocalLlmModelStore store = settings.getLocalLlmModelStore();
-            File active = store.resolveActiveModelFile();
-            boolean valid = active != null;
-            DeviceMemoryPolicy.RamTier tier = settings.getDeviceRamTier();
-            String summary;
-            if (valid) {
-                DeviceMemoryPolicy.ModelFit fit =
-                        DeviceMemoryPolicy.evaluateModelFit(tier, active.length());
-                String base = getString(R.string.pp_local_model_label) + ": " + active.getName()
-                        + " (" + Formatter.formatShortFileSize(this, active.length()) + ")";
-                String fitNote = formatModelFitNote(fit);
-                summary = fitNote.isEmpty() ? base : base + "\n" + fitNote;
-            } else {
-                summary = getString(R.string.pp_local_model_none);
-            }
-            mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                hasValidLocalModel = valid;
-                txtLocalModelSummary.setText(summary);
-            });
-        });
-    }
-
-    private String formatModelFitNote(DeviceMemoryPolicy.ModelFit fit) {
-        if (fit == DeviceMemoryPolicy.ModelFit.TIGHT_WARNING) return getString(R.string.pp_local_model_fit_tight);
-        if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) return getString(R.string.pp_local_model_fit_too_large);
-        return "";
-    }
-
-    private void showLocalModelsDialog() {
-        localModelExecutor.execute(() -> {
-            LocalLlmModelStore store = settings.getLocalLlmModelStore();
-            List<LocalLlmModelStore.ModelEntry> models = store.listModels();
-            String activeName = store.getActiveModelName();
-            DeviceMemoryPolicy.RamTier tier = settings.getDeviceRamTier();
-            mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.pp_local_models_title)
-                        .setPositiveButton(R.string.pp_local_models_import, (d, w) -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            pickLocalModelLauncher.launch(new String[]{"*/*"});
-                        })
-                        .setNeutralButton(R.string.pp_local_models_recommended, (d, w) -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            showRecommendedLocalModelsDialog();
-                        })
-                        .setNegativeButton(android.R.string.ok, null);
-
-                if (models.isEmpty()) {
-                    builder.setMessage(R.string.pp_local_models_empty);
-                } else {
-                    CharSequence[] items = new CharSequence[models.size()];
-                    for (int i = 0; i < models.size(); i++) {
-                        LocalLlmModelStore.ModelEntry entry = models.get(i);
-                        String prefix = entry.name.equals(activeName) ? "\u2713 " : "";
-                        String line = prefix + entry.name + " ("
-                                + Formatter.formatShortFileSize(this, entry.sizeBytes) + ")";
-                        String fitNote = formatModelFitNote(
-                                DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes));
-                        items[i] = fitNote.isEmpty() ? line : line + "\n" + fitNote;
-                    }
-                    builder.setItems(items, (d, which) -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        if (which >= 0 && which < models.size()) showLocalModelActionsDialog(models.get(which).name);
-                    });
-                }
-                builder.show();
-            });
-        });
-    }
-
-    private void showLocalModelActionsDialog(final String fileName) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(fileName)
-                .setPositiveButton(R.string.pp_local_model_use, (d, w) ->
-                        localModelExecutor.execute(() -> {
-                            settings.getLocalLlmModelStore().setActiveModel(fileName);
-                            mainHandler.post(() -> {
-                                if (isFinishing() || isDestroyed()) return;
-                                UiNotify.shortToast(this, getString(R.string.pp_local_model_selected, fileName));
-                                refreshLocalModelSummaryAsync();
-                            });
-                        }))
-                .setNegativeButton(R.string.pp_prompt_delete, (d, w) ->
-                        confirmDeleteLocalModel(fileName))
-                .setNeutralButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    private void confirmDeleteLocalModel(final String fileName) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.pp_local_model_delete_title)
-                .setMessage(getString(R.string.pp_local_model_delete_message, fileName))
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.pp_prompt_delete, (d, w) ->
-                        localModelExecutor.execute(() -> {
-                            LocalLlmModelStore store = settings.getLocalLlmModelStore();
-                            boolean wasActive = fileName.equals(store.getActiveModelName());
-                            if (wasActive) LocalLlmBridge.unloadIfLoaded();
-                            store.deleteModel(fileName);
-                            mainHandler.post(() -> {
-                                if (isFinishing() || isDestroyed()) return;
-                                UiNotify.shortToast(this, R.string.pp_local_model_deleted);
-                                refreshLocalModelSummaryAsync();
-                            });
-                        }))
-                .show();
-    }
-
-    private void showRecommendedLocalModelsDialog() {
-        CharSequence[] items = new CharSequence[RECOMMENDED_LOCAL_MODELS.length];
-        for (int i = 0; i < RECOMMENDED_LOCAL_MODELS.length; i++) {
-            LocalModelLink link = RECOMMENDED_LOCAL_MODELS[i];
-            items[i] = link.name + "\n" + getString(link.descRes);
-        }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.pp_local_models_recommended_title)
-                .setItems(items, (d, which) -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    if (which >= 0 && which < RECOMMENDED_LOCAL_MODELS.length) {
-                        Intent view = new Intent(Intent.ACTION_VIEW,
-                                Uri.parse(RECOMMENDED_LOCAL_MODELS[which].url));
-                        try {
-                            startActivity(view);
-                        } catch (android.content.ActivityNotFoundException e) {
-                            UiNotify.shortToast(this, R.string.models_no_browser);
-                        }
-                    }
-                })
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
-    }
-
-    private void importLocalModelUri(final Uri uri) {
-        btnManageLocalModels.setEnabled(false);
-
-        localModelExecutor.execute(() -> {
-            final String displayName = querySafDisplayName(uri);
-            final long declaredSize = querySafFileSize(uri);
-            if (!LocalLlmModelStore.isValidFileName(displayName)) {
-                mainHandler.post(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    btnManageLocalModels.setEnabled(true);
-                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, "invalid .gguf filename"));
-                });
-                return;
-            }
-            mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                UiNotify.shortToast(this, R.string.pp_local_model_importing);
-            });
-            ModelImportHelper.ImportResult result;
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
-                LocalLlmModelStore store = settings.getLocalLlmModelStore();
-                result = store.importFromStream(in, displayName, declaredSize, null);
-                if (result.success) store.setActiveModel(displayName);
-            } catch (Exception e) {
-                result = ModelImportHelper.ImportResult.error(
-                        e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-            }
-            final ModelImportHelper.ImportResult finalResult = result;
-            mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                btnManageLocalModels.setEnabled(true);
-                if (finalResult.success) {
-                    UiNotify.longToast(this, getString(R.string.pp_local_model_imported, displayName));
-                    refreshLocalModelSummaryAsync();
-                } else {
-                    String err = finalResult.errorMessage != null
-                            ? finalResult.errorMessage : "unknown error";
-                    UiNotify.longToast(this, getString(R.string.pp_local_model_import_failed, err));
-                }
-            });
-        });
-    }
-
-    private String querySafDisplayName(Uri uri) {
-        try (Cursor cursor = getContentResolver().query(
-                uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0) {
-                    String raw = cursor.getString(idx);
-                    if (raw != null) {
-                        int slash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
-                        return (slash >= 0 ? raw.substring(slash + 1) : raw).trim();
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
-    }
-
-    private long querySafFileSize(Uri uri) {
-        try (Cursor cursor = getContentResolver().query(
-                uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int idx = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (idx >= 0 && !cursor.isNull(idx)) return cursor.getLong(idx);
-            }
-        } catch (Exception ignored) {
-        }
-        return -1L;
+        localModels.showSummaryAsync();
     }
 
     private void fetchModels() {
