@@ -13,6 +13,7 @@ import android.util.Log;
 import dev.notune.transcribe.BuildConfig;
 
 import java.util.ArrayList;
+import java.util.function.Consumer;
 
 public class VoiceRecognitionService extends RecognitionService {
     private static final String TAG = "OfflineVoiceInput";
@@ -98,57 +99,52 @@ public class VoiceRecognitionService extends RecognitionService {
         super.onDestroy();
     }
 
-    public void onReadyForSpeech(int sessionId) {
+    private void dispatch(int sessionId, Consumer<Callback> action) {
         if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
             if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
+            action.accept(cb);
+        });
+    }
+
+    private static Bundle hypothesisBundle(String text) {
+        ArrayList<String> hypotheses = new ArrayList<>();
+        hypotheses.add(text);
+        Bundle bundle = new Bundle();
+        bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
+        return bundle;
+    }
+
+    public void onReadyForSpeech(int sessionId) {
+        dispatch(sessionId, cb -> {
             try { cb.readyForSpeech(new Bundle()); } catch (RemoteException ignored) {}
         });
     }
 
     public void onBeginningOfSpeech(int sessionId) {
-        if (!session.accepts(sessionId)) return;
-        mainHandler.post(() -> {
-            if (!session.accepts(sessionId)) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.beginningOfSpeech(); } catch (RemoteException ignored) {}
         });
     }
 
     public void onRmsChanged(float rmsdB, int sessionId) {
-        if (!session.accepts(sessionId)) return;
-        mainHandler.post(() -> {
-            if (!session.accepts(sessionId)) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.rmsChanged(rmsdB); } catch (RemoteException ignored) {}
         });
     }
 
     public void onEndOfSpeech(int sessionId) {
-        if (!session.accepts(sessionId)) return;
-        mainHandler.post(() -> {
-            if (!session.accepts(sessionId)) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.endOfSpeech(); } catch (RemoteException ignored) {}
         });
     }
 
     public void onPartialText(String text, int sessionId) {
-        if (!session.accepts(sessionId)) return;
-        mainHandler.post(() -> {
-            if (!session.accepts(sessionId)) return;
-            Callback cb = mCallback;
-            if (cb == null || !RecognitionSessionPolicy.isUsablePartial(text)) return;
-            ArrayList<String> hypotheses = new ArrayList<>();
-            hypotheses.add(text);
-            Bundle bundle = new Bundle();
-            bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
-            try { cb.partialResults(bundle); } catch (RemoteException ignored) {}
+        dispatch(sessionId, cb -> {
+            if (!RecognitionSessionPolicy.isUsablePartial(text)) return;
+            try { cb.partialResults(hypothesisBundle(text)); } catch (RemoteException ignored) {}
         });
     }
 
@@ -193,11 +189,7 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     private void postResults(Callback cb, String text) {
-        ArrayList<String> hypotheses = new ArrayList<>();
-        hypotheses.add(text);
-        Bundle bundle = new Bundle();
-        bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
-        try { cb.results(bundle); } catch (RemoteException ignored) {}
+        try { cb.results(hypothesisBundle(text)); } catch (RemoteException ignored) {}
     }
 
     public void onError(int errorCode, int sessionId) {
