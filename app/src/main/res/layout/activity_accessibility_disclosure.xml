@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Prominent in-app disclosure for the optional Accessibility service.
-
-  Shown as its own screen, immediately before the user is sent to Android's
-  Accessibility settings — not buried in a settings list, a privacy policy or the
-  store listing. Structure follows the Google Play "prominent disclosure"
-  guidance: what the app will see, why it is needed, that it is optional, and how
-  to turn it off, each as a separate, readable section.
--->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/a11y_disclosure_root"
@@ -15,15 +6,6 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
-    <!-- Lint reports [UselessParent] here and suggests moving the background up
-         onto this LinearLayout. Do NOT: the root FrameLayout is the view the
-         insets listener gets, and AccessibilityDisclosureActivity applies the
-         system-bar insets to it with setPadding(insets.left, insets.top,
-         insets.right, insets.bottom). Any horizontal spacing therefore has to
-         live on the child as a *margin*, because a padding on the root would be
-         overwritten by that setPadding on every inset change. The parent carries
-         the full-bleed surface colour, the child carries the reading-column
-         margins; neither is redundant. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -108,8 +90,6 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- Explicit consent. The user is only taken to Android's Accessibility
-             settings after choosing Continue; nothing is enabled automatically. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_disclosure_continue"
             android:layout_width="match_parent"

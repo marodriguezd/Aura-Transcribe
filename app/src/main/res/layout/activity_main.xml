@@ -17,10 +17,6 @@
             app:title="@string/app_name" />
     </com.google.android.material.appbar.AppBarLayout>
 
-    <!-- Adaptive content width: content_horizontal_margin grows with the window
-         size class (16dp compact / 48dp at w600dp / 140dp at w840dp) so a line
-         of body text keeps a readable measure on a tablet or unfolded foldable
-         instead of stretching full-bleed. The app bar above stays full width. -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -36,7 +32,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Tagline -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -46,9 +41,6 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="16dp"/>
 
-            <!-- 1. Voice input readiness card (primary flow: keyboard mic / web voice
-                 search fire RECOGNIZE_SPEECH, which RecognizeActivity handles). The
-                 status text/icon and button visibility are set in MainActivity. -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -100,7 +92,6 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="16dp"/>
 
-                    <!-- Shown only when RECORD_AUDIO is missing. -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_voice_grant"
                         android:layout_width="match_parent"
@@ -109,7 +100,6 @@
                         android:visibility="gone"
                         android:layout_marginBottom="8dp"/>
 
-                    <!-- One-tap self-test: fires the real RECOGNIZE_SPEECH intent. -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_voice_try"
                         android:layout_width="match_parent"
@@ -125,7 +115,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Floating dictation bubble & Accessibility permission card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -197,8 +186,6 @@
                             android:text="@string/btn_accessibility_permission"/>
                     </LinearLayout>
 
-                    <!-- Text-field scope: one rule, two lines, and a full
-                         48 dp row for the switch. -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -229,7 +216,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 2. Subtitles Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -274,7 +260,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 3. Speech model card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -304,7 +289,6 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="8dp"/>
 
-                    <!-- Native engine warm-up state, updated from Rust. -->
                     <TextView
                         android:id="@+id/text_status"
                         android:layout_width="match_parent"
@@ -322,7 +306,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- AI Post-processing Card (fork addition) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -357,8 +340,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Custom Words Card (fork addition): phonetic post-correction of
-                 transcript words against a user dictionary. -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -396,7 +377,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Audio Input / Microphone Selection Card (FUTO Style) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -458,7 +438,6 @@
                             android:paddingVertical="4dp"/>
                     </RadioGroup>
 
-                    <!-- Divider -->
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
@@ -466,7 +445,6 @@
                         android:layout_marginTop="16dp"
                         android:layout_marginBottom="12dp"/>
 
-                    <!-- Sound Test & Diagnostics -->
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -482,10 +460,6 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="12dp"/>
 
-                    <!-- baselineAligned=false is intentional: this row asks for
-                         vertical centring, but the default baseline alignment
-                         would align the label to the 56dp level meter's top
-                         instead of centring it. -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -540,7 +514,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 4. Appearance Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -608,8 +581,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 5. Dedicated Voice keyboard (IME): an optional way to use voice
-                 input, kept above the settings so it stays easy to find. -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -648,7 +619,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- 6. Settings Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -670,7 +640,6 @@
                         android:text="@string/section_settings"
                         android:textAppearance="?attr/textAppearanceTitleLarge"/>
 
-                    <!-- Auto-start recording -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -706,7 +675,6 @@
                             android:layout_height="wrap_content"/>
                     </LinearLayout>
 
-                    <!-- Pause audio -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -742,7 +710,6 @@
                             android:layout_height="wrap_content"/>
                     </LinearLayout>
 
-                    <!-- Select transcription -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -778,7 +745,6 @@
                             android:layout_height="wrap_content"/>
                     </LinearLayout>
 
-                    <!-- Record in background -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -814,7 +780,6 @@
                             android:layout_height="wrap_content"/>
                     </LinearLayout>
 
-                    <!-- Auto-stop after silence -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -850,7 +815,6 @@
                             android:layout_height="wrap_content"/>
                     </LinearLayout>
 
-                    <!-- Subtitle line count -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

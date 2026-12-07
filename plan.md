@@ -35,7 +35,7 @@ Medición reproducible con el script de §1.3 en `HEAD` (`b543aab`, run `4790970
 | **Producción (objetivo)** | **32 308 (86)** | **24 147 (116)** | **−8 161 (−25,26 %)** | **6 885 → 126** | **22 723 → 21 140** | **687 226 → 673 961** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
-| `res/layout` — Ola C | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | **212** | 2 353 | pendiente de Ola C |
+| `res/layout` — Ola C | 2 662 (14 arch.) | **2 450** (14 arch.) | −212 | **212 → 0** | 2 353 | C1 hecha; C2 pendiente |
 | `res/values*/strings.xml` | 6 407 | 6 407 | intocable | — | — | — |
 
 **Lo ya completado y verificado en CI (`47909705650` en `b543aab`):**
