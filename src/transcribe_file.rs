@@ -18,6 +18,16 @@ struct TranscribeFileState {
 
 static STATE: Lazy<Mutex<Option<TranscribeFileState>>> = Lazy::new(|| Mutex::new(None));
 
+fn cancel_flag(cancel_slot: &Mutex<Option<Arc<AtomicBool>>>) {
+    if let Some(cancelled) = cancel_slot
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+    {
+        cancelled.store(true, Ordering::SeqCst);
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_initNative(
     env: JNIEnv,
@@ -50,7 +60,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     };
 
     let state = TranscribeFileState {
-        jvm: vm.clone(),
+        jvm: vm,
         target_ref: target_ref.clone(),
         current_cancel: Mutex::new(None),
         _busy: engine::AsrBusyGuard::acquire(),
@@ -60,20 +70,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         .unwrap_or_else(|p| p.into_inner())
         .replace(state)
     {
-        if let Some(prev_cancel) = previous_state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            prev_cancel.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&previous_state.current_cancel);
     }
 
-    let target_ref_clone = target_ref.clone();
-
     std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
+        let _ = engine::ensure_loaded_from_thread(&target_ref);
     });
 }
 
@@ -83,14 +84,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     _class: JClass,
 ) {
     if let Some(previous_state) = STATE.lock().unwrap_or_else(|p| p.into_inner()).take() {
-        if let Some(prev_cancel) = previous_state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            prev_cancel.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&previous_state.current_cancel);
     }
 }
 
@@ -217,13 +211,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     _class: JClass,
 ) {
     if let Some(state) = STATE.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
-        if let Some(cancelled) = state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            cancelled.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&state.current_cancel);
     }
 }

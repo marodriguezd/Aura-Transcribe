@@ -1,4 +1,4 @@
-use jni::objects::JObject;
+use jni::objects::{JObject, JObjectArray};
 use jni::JNIEnv;
 use std::path::{Path, PathBuf};
 
@@ -22,14 +22,37 @@ macro_rules! jni_result {
 
 fn jni_get_string(env: &mut JNIEnv, ctx: &str, obj: JObject) -> anyhow::Result<String> {
     let jstr = jni::objects::JString::from(obj);
-    let out = match env.get_string(&jstr) {
+    match env.get_string(&jstr) {
         Ok(s) => Ok(String::from(s)),
         Err(e) => {
             crate::jni_util::clear_exception(env, ctx);
             Err(anyhow::anyhow!("{}: {}", ctx, e))
         }
-    };
-    out
+    }
+}
+
+fn asset_manager<'local>(
+    env: &mut JNIEnv<'local>,
+    context: &JObject,
+    ctx: &str,
+) -> anyhow::Result<JObject<'local>> {
+    jni_result!(
+        env,
+        ctx,
+        env.call_method(
+            context,
+            "getAssets",
+            "()Landroid/content/res/AssetManager;",
+            &[]
+        )
+        .and_then(|v| v.l())
+    )
+}
+
+fn close_asset_stream(env: &mut JNIEnv, stream: &JObject, ctx: &str) {
+    if env.call_method(stream, "close", "()V", &[]).is_err() {
+        crate::jni_util::clear_exception(env, ctx);
+    }
 }
 
 pub fn files_dir(env: &mut JNIEnv, context: &JObject) -> anyhow::Result<PathBuf> {
@@ -83,17 +106,7 @@ pub fn extract_builtin_model(env: &mut JNIEnv, context: &JObject) -> anyhow::Res
 
     std::fs::create_dir_all(&model_dir)?;
 
-    let asset_manager_obj = jni_result!(
-        env,
-        "extract_builtin_model getAssets",
-        env.call_method(
-            context,
-            "getAssets",
-            "()Landroid/content/res/AssetManager;",
-            &[],
-        )
-        .and_then(|v| v.l())
-    )?;
+    let asset_manager_obj = asset_manager(env, context, "extract_builtin_model getAssets")?;
 
     copy_assets_recursively(env, &asset_manager_obj, BUILTIN_MODEL_DIR, &base_path)?;
 
@@ -120,19 +133,7 @@ fn extraction_matches_assets(
     context: &JObject,
     model_dir: &Path,
 ) -> anyhow::Result<bool> {
-    use jni::objects::JObjectArray;
-
-    let asset_manager_obj = jni_result!(
-        env,
-        "extraction_matches_assets getAssets",
-        env.call_method(
-            context,
-            "getAssets",
-            "()Landroid/content/res/AssetManager;",
-            &[],
-        )
-        .and_then(|v| v.l())
-    )?;
+    let asset_manager_obj = asset_manager(env, context, "extraction_matches_assets getAssets")?;
 
     let path_jstring = jni_result!(
         env,
@@ -204,9 +205,7 @@ fn extraction_matches_assets(
                 env.call_method(&stream, "available", "()I", &[])
                     .and_then(|v| v.i())
             );
-            if env.call_method(&stream, "close", "()V", &[]).is_err() {
-                crate::jni_util::clear_exception(env, "extraction_matches_assets close");
-            }
+            close_asset_stream(env, &stream, "extraction_matches_assets close");
             let avail = match avail_res {
                 Ok(a) if a >= 0 => a as u64,
                 Ok(_) => {
@@ -250,8 +249,6 @@ fn copy_assets_recursively(
     path: &str,
     target_root: &Path,
 ) -> anyhow::Result<()> {
-    use jni::objects::JObjectArray;
-
     let path_jstring = jni_result!(
         env,
         "copy_assets_recursively new_string",
@@ -379,9 +376,7 @@ fn copy_asset_file(
                 Ok(())
             })();
 
-            if env.call_method(&stream_obj, "close", "()V", &[]).is_err() {
-                crate::jni_util::clear_exception(env, "copy_asset_file close");
-            }
+            close_asset_stream(env, &stream_obj, "copy_asset_file close");
             copy_res?;
             log::info!("Extracted: {:?}", target_file_path);
             Ok(())

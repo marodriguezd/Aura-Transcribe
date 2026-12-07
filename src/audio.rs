@@ -63,27 +63,16 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     {
         let chunks = samples.chunks_exact(8);
         let remainder = chunks.remainder();
-        let mut sum0 = 0.0f32;
-        let mut sum1 = 0.0f32;
-        let mut sum2 = 0.0f32;
-        let mut sum3 = 0.0f32;
-        let mut sum4 = 0.0f32;
-        let mut sum5 = 0.0f32;
-        let mut sum6 = 0.0f32;
-        let mut sum7 = 0.0f32;
+        let mut sums = [0.0f32; 8];
 
         for chunk in chunks {
-            sum0 += chunk[0] * chunk[0];
-            sum1 += chunk[1] * chunk[1];
-            sum2 += chunk[2] * chunk[2];
-            sum3 += chunk[3] * chunk[3];
-            sum4 += chunk[4] * chunk[4];
-            sum5 += chunk[5] * chunk[5];
-            sum6 += chunk[6] * chunk[6];
-            sum7 += chunk[7] * chunk[7];
+            for (sum, &x) in sums.iter_mut().zip(chunk) {
+                *sum += x * x;
+            }
         }
 
-        let mut total = (sum0 + sum1) + (sum2 + sum3) + (sum4 + sum5) + (sum6 + sum7);
+        let mut total =
+            (sums[0] + sums[1]) + (sums[2] + sums[3]) + (sums[4] + sums[5]) + (sums[6] + sums[7]);
         for &x in remainder {
             total += x * x;
         }
