@@ -98,7 +98,10 @@ public final class AppProfileRules {
 
     private boolean saveAllLocked(Map<String, String> rules) {
         StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> e : rules.entrySet()) sb.append(sb.length() > 0 ? "\n" : "").append(e.getKey()).append('=').append(e.getValue());
+        for (Map.Entry<String, String> e : rules.entrySet()) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
         return MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString());
     }
 }

@@ -510,7 +510,8 @@ public class ModelsActivity extends AppCompatActivity {
                         });
             } catch (Exception e) {
                 Log.e(TAG, "Model import failed", e);
-                result = ModelImportHelper.ImportResult.error("Failed to open or process model stream: " + e.getMessage());
+                result = ModelImportHelper.ImportResult.error(
+                    "Failed to open or process model stream: " + e.getMessage());
             }
 
             final boolean success = result.success;

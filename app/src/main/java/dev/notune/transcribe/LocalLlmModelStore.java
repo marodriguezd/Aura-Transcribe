@@ -25,8 +25,13 @@ public final class LocalLlmModelStore {
     public static final int MIN_GGUF_BYTES = 24;
 
     public static final class ModelEntry {
-        public final String name; public final long sizeBytes;
-        public ModelEntry(String name, long sizeBytes) { this.name = name; this.sizeBytes = sizeBytes; }
+        public final String name;
+        public final long sizeBytes;
+
+        public ModelEntry(String name, long sizeBytes) {
+            this.name = name;
+            this.sizeBytes = sizeBytes;
+        }
     }
 
     private final File filesDir;
@@ -76,7 +81,10 @@ public final class LocalLlmModelStore {
         if (files == null || files.length == 0) return Collections.emptyList();
         Arrays.sort(files, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
         List<ModelEntry> out = new ArrayList<>();
-        for (File file : files) if (file.isFile() && isValidFileName(file.getName())) out.add(new ModelEntry(file.getName(), file.length()));
+        for (File file : files) {
+            if (!file.isFile() || !isValidFileName(file.getName())) continue;
+            out.add(new ModelEntry(file.getName(), file.length()));
+        }
         return out;
     }
 
@@ -114,8 +122,10 @@ public final class LocalLlmModelStore {
     }
 
     public ModelImportHelper.ImportResult importFromStream(InputStream in, String displayName,
-                                                           long declaredSize, ModelImportHelper.ProgressListener progressListener) {
-        return importFromStream(in, displayName, declaredSize, ModelImportHelper.MAX_MODEL_SIZE_BYTES, progressListener);
+                                                           long declaredSize,
+                                                           ModelImportHelper.ProgressListener progressListener) {
+        return importFromStream(in, displayName, declaredSize,
+                ModelImportHelper.MAX_MODEL_SIZE_BYTES, progressListener);
     }
 
     ModelImportHelper.ImportResult importFromStream(InputStream in, String displayName, long declaredSize,
@@ -130,15 +140,26 @@ public final class LocalLlmModelStore {
                 if (r < 0) return ModelImportHelper.ImportResult.error("File is too small to be a valid GGUF model");
                 headerRead += r;
             }
-        } catch (IOException e) { return ModelImportHelper.ImportResult.error("Failed to read GGUF header: " + e.getMessage()); }
-        if (!isValidGgufMagic(header)) return ModelImportHelper.ImportResult.error("File is not a valid GGUF model (missing GGUF magic)");
-        if (!modelsDir.exists() && !modelsDir.mkdirs()) return ModelImportHelper.ImportResult.error("Could not create llm_models directory");
+        } catch (IOException e) {
+            return ModelImportHelper.ImportResult.error("Failed to read GGUF header: " + e.getMessage());
+        }
+        if (!isValidGgufMagic(header)) {
+            return ModelImportHelper.ImportResult.error("File is not a valid GGUF model (missing GGUF magic)");
+        }
+        if (!modelsDir.exists() && !modelsDir.mkdirs()) {
+            return ModelImportHelper.ImportResult.error("Could not create llm_models directory");
+        }
         File destFile = new File(modelsDir, displayName);
         File tempFile = new File(modelsDir, displayName + "." + UUID.randomUUID() + ".tmp");
         InputStream full = new SequenceInputStream(new ByteArrayInputStream(header), in);
-        ModelImportHelper.ImportResult copied = ModelImportHelper.copyToTemp(full, tempFile, declaredSize, maxSizeBytes, listener);
+        ModelImportHelper.ImportResult copied = ModelImportHelper.copyToTemp(
+                full, tempFile, declaredSize, maxSizeBytes, listener);
         if (!copied.success) return copied;
-        if (copied.bytesCopied < MIN_GGUF_BYTES) { tempFile.delete(); return ModelImportHelper.ImportResult.error(copied.bytesCopied, "File is truncated (smaller than GGUF header)"); }
+        if (copied.bytesCopied < MIN_GGUF_BYTES) {
+            tempFile.delete();
+            return ModelImportHelper.ImportResult.error(
+                    copied.bytesCopied, "File is truncated (smaller than GGUF header)");
+        }
         if (!promoteFile(tempFile, destFile)) {
             if (tempFile.exists()) tempFile.delete();
             return ModelImportHelper.ImportResult.error(copied.bytesCopied, "Failed to finalize imported GGUF model");
@@ -178,11 +199,18 @@ public final class LocalLlmModelStore {
 
     private static boolean promoteFile(File source, File destination) {
         try {
-            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(source.toPath(), destination.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             return true;
         } catch (AtomicMoveNotSupportedException e) {
-            try { Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING); return true; }
-            catch (IOException ex) { return false; }
-        } catch (IOException e) { return false; }
+            try {
+                Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            } catch (IOException ex) {
+                return false;
+            }
+        } catch (IOException e) {
+            return false;
+        }
     }
 }

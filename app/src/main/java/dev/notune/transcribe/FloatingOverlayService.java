@@ -376,6 +376,8 @@ public class FloatingOverlayService extends Service {
         Context night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this));
         mViewIsNight = ThemePrefs.isNight(night);
         Context themed = new android.view.ContextThemeWrapper(night, R.style.AppTheme);
+        // Root must stay null: the overlay root is attached to the WindowManager,
+        // so it must not be measured against a parent view at inflation time.
         return LayoutInflater.from(themed).inflate(R.layout.overlay_floating_dictation, null);
     }
 
@@ -696,7 +698,9 @@ public class FloatingOverlayService extends Service {
                             && getString(R.string.ime_refining).equals(mStatusText.getText().toString())) {
                         mSession.invalidate();
                         PostProcessor.cancelAllFor(FloatingOverlayService.this);
-                        if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) deliverFinalText(mLastRawTranscript);
+                        if (mLastRawTranscript != null && !mLastRawTranscript.trim().isEmpty()) {
+            deliverFinalText(mLastRawTranscript);
+        }
                     }
                     return;
                 }
@@ -894,7 +898,9 @@ public class FloatingOverlayService extends Service {
 
     private int getRealScreenHeight() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return mWindowManager.getCurrentWindowMetrics().getBounds().height();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return mWindowManager.getCurrentWindowMetrics().getBounds().height();
+        }
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.y;
@@ -985,7 +991,9 @@ public class FloatingOverlayService extends Service {
 
     private int getRealScreenWidth() {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return mWindowManager.getCurrentWindowMetrics().getBounds().width();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return mWindowManager.getCurrentWindowMetrics().getBounds().width();
+        }
             Point size = new Point();
             mWindowManager.getDefaultDisplay().getRealSize(size);
             return size.x;
@@ -1710,8 +1718,12 @@ public class FloatingOverlayService extends Service {
             View to = newRoot.findViewById(id);
             if (from == null || to == null) continue;
             to.setVisibility(from.getVisibility());
-            if (from instanceof TextView && to instanceof TextView) ((TextView) to).setText(((TextView) from).getText());
-            if (from instanceof CompoundButton && to instanceof CompoundButton) ((CompoundButton) to).setChecked(((CompoundButton) from).isChecked());
+            if (from instanceof TextView && to instanceof TextView) {
+                ((TextView) to).setText(((TextView) from).getText());
+            }
+            if (from instanceof CompoundButton && to instanceof CompoundButton) {
+                ((CompoundButton) to).setChecked(((CompoundButton) from).isChecked());
+            }
             if (id == R.id.floating_more_button) to.setRotation(from.getRotation());
         }
     }
@@ -1725,7 +1737,7 @@ public class FloatingOverlayService extends Service {
         sIsRunning = false;
         mIsDestroyed = true;
 
-        MarkerFileHelper.writeString(this, SNOOZE_MARKER, null);
+        mSnooze.clear();
         mSession.invalidate();
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
@@ -1773,7 +1785,9 @@ public class FloatingOverlayService extends Service {
                 resizeWindow(true);
             } else {
                 leaveRestingState(false);
-                if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
+                if (oldScreenWidth > 0 && oldScreenWidth != newScreenWidth) {
+            mParams.x = (int) ((long) mParams.x * newScreenWidth / oldScreenWidth);
+        }
                 snapToNearestEdge(null);
             }
         });
@@ -1791,7 +1805,8 @@ public class FloatingOverlayService extends Service {
         return OverlayWindowGeometry.calculateRestingX(isLeft, screenWidth, restingWidth);
     }
 
-    static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight, int statusBarHeight, int imeHeight, int margin) {
+    static int calculateImeAvoidanceY(int currentY, int bubbleHeight, int screenHeight,
+                                      int statusBarHeight, int imeHeight, int margin) {
         return OverlayWindowGeometry.calculateImeAvoidanceY(
                 currentY, bubbleHeight, screenHeight, statusBarHeight, imeHeight, margin);
     }

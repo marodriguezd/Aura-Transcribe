@@ -61,7 +61,15 @@ public final class NeuroSymbolicHarness {
                     + "resultado|salida|respuesta"
                     + ")(?:\\s*[:\\-–—]\\s*|\\s*\\r?\\n)\\s*");
 
-    public enum Verdict { ACCEPTED, FALLBACK_EMPTY, FALLBACK_LOOP, FALLBACK_LENGTH, FALLBACK_NUMBERS, FALLBACK_NEGATION, FALLBACK_URL_EMAIL }
+    public enum Verdict {
+        ACCEPTED,
+        FALLBACK_EMPTY,
+        FALLBACK_LOOP,
+        FALLBACK_LENGTH,
+        FALLBACK_NUMBERS,
+        FALLBACK_NEGATION,
+        FALLBACK_URL_EMAIL
+    }
 
     public static final class InvariantSnapshot {
         public final Set<String> numberSkeletons;
@@ -237,26 +245,38 @@ public final class NeuroSymbolicHarness {
         if (!inv.originallyQuoted) candidate = stripSpuriousWrappingQuotes(candidate).trim();
         if (candidate.isEmpty()) return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
 
-        if (hasDegenerateRepetitionLoop(candidate, cleanedInput)) return new VerificationResult(fallback, Verdict.FALLBACK_LOOP);
+        if (hasDegenerateRepetitionLoop(candidate, cleanedInput)) {
+            return new VerificationResult(fallback, Verdict.FALLBACK_LOOP);
+        }
 
         if (!isVoiceEditMode) {
             int inLen = cleanedInput.length();
             if (inLen >= 20) {
                 int maxLen = Math.max((int) (inLen * 1.45) + 24, inLen + 40);
                 int minLen = (int) (inLen * 0.45);
-                if (candidate.length() > maxLen || candidate.length() < minLen) return new VerificationResult(fallback, Verdict.FALLBACK_LENGTH);
+                if (candidate.length() > maxLen || candidate.length() < minLen) {
+                    return new VerificationResult(fallback, Verdict.FALLBACK_LENGTH);
+                }
             }
 
             if (!inv.numberSkeletons.isEmpty()) {
                 Set<String> outNumbers = extractNumberSkeletons(candidate);
-                if (!outNumbers.containsAll(inv.numberSkeletons)) return new VerificationResult(fallback, Verdict.FALLBACK_NUMBERS);
+                if (!outNumbers.containsAll(inv.numberSkeletons)) {
+                    return new VerificationResult(fallback, Verdict.FALLBACK_NUMBERS);
+                }
             }
 
-            if (inv.negationCount > 0 && countNegations(candidate) == 0) return new VerificationResult(fallback, Verdict.FALLBACK_NEGATION);
+            if (inv.negationCount > 0 && countNegations(candidate) == 0) {
+                return new VerificationResult(fallback, Verdict.FALLBACK_NEGATION);
+            }
 
             if (!inv.urlOrEmailTokens.isEmpty()) {
                 String lowerOut = candidate.toLowerCase(Locale.ROOT);
-                for (String token : inv.urlOrEmailTokens) if (!lowerOut.contains(token.toLowerCase(Locale.ROOT))) return new VerificationResult(fallback, Verdict.FALLBACK_URL_EMAIL);
+                for (String token : inv.urlOrEmailTokens) {
+                    if (!lowerOut.contains(token.toLowerCase(Locale.ROOT))) {
+                        return new VerificationResult(fallback, Verdict.FALLBACK_URL_EMAIL);
+                    }
+                }
             }
 
             candidate = restoreProtectedTokenCasing(candidate, inv.protectedTokens);
@@ -495,7 +515,12 @@ public final class NeuroSymbolicHarness {
         if (outWords.size() < 9) return false;
         List<String> inWords = extractLowerWords(input);
         int maxN = Math.min(8, outWords.size() / 3);
-        for (int n = 3; n <= maxN; n++) for (int start = 0; start <= outWords.size() - 3 * n; start++) if (matchesConsecutive(outWords, start, n, 3)) if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) return true;
+        for (int n = 3; n <= maxN; n++) {
+            for (int start = 0; start <= outWords.size() - 3 * n; start++) {
+                if (!matchesConsecutive(outWords, start, n, 3)) continue;
+                if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) return true;
+            }
+        }
         return false;
     }
 
@@ -575,7 +600,11 @@ public final class NeuroSymbolicHarness {
         if (firstWord.equals("I") || firstWord.startsWith("I'") || firstWord.startsWith("I’")) return text;
 
         if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) return text;
-        if (protectedTokens != null) for (String prot : protectedTokens) if (prot.equalsIgnoreCase(firstWord)) return text;
+        if (protectedTokens != null) {
+            for (String prot : protectedTokens) {
+                if (prot.equalsIgnoreCase(firstWord)) return text;
+            }
+        }
 
         String rawFirstWord = extractLeadingWord(rawCleaned != null ? rawCleaned : "");
         if (isAllCapsAcronym(rawFirstWord)) return text;

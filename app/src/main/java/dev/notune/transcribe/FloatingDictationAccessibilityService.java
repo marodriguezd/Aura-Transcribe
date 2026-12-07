@@ -300,10 +300,14 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return rect;
     }
 
+    // The untyped getParcelableArray(String) overload is the only one available
+    // before API 33, and lint cannot see that guarded branch.
     @SuppressWarnings("deprecation")
     private static Parcelable[] characterLocations(Bundle extras) {
         String key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return extras.getParcelableArray(key, Parcelable.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return extras.getParcelableArray(key, Parcelable.class);
+        }
         return extras.getParcelableArray(key);
     }
 

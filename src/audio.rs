@@ -7,12 +7,15 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
         let ptr = samples.as_ptr();
         let mut i = 0;
 
+        // SAFETY: NEON is baseline on the arm64 target this app ships (+neon is
+        // pinned in .cargo/config.toml), so these intrinsics always have a CPU.
         let mut acc0 = unsafe { vdupq_n_f32(0.0) };
         let mut acc1 = unsafe { vdupq_n_f32(0.0) };
         let mut acc2 = unsafe { vdupq_n_f32(0.0) };
         let mut acc3 = unsafe { vdupq_n_f32(0.0) };
 
         while i + 16 <= len {
+            // SAFETY: i + 16 <= len keeps all four 4-lane loads inside the slice.
             unsafe {
                 let v0 = vld1q_f32(ptr.add(i));
                 let v1 = vld1q_f32(ptr.add(i + 4));
@@ -27,6 +30,7 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
             i += 16;
         }
 
+        // SAFETY: the accumulators are live NEON registers from the same function.
         let mut acc = unsafe {
             let sum01 = vaddq_f32(acc0, acc1);
             let sum23 = vaddq_f32(acc2, acc3);
@@ -34,6 +38,7 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
         };
 
         while i + 4 <= len {
+            // SAFETY: i + 4 <= len keeps this 4-lane load inside the slice.
             unsafe {
                 let v = vld1q_f32(ptr.add(i));
                 acc = vfmaq_f32(acc, v, v);
@@ -41,9 +46,11 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
             i += 4;
         }
 
+        // SAFETY: the accumulator is a live NEON register from the same function.
         let mut total = unsafe { vaddvq_f32(acc) };
 
         while i < len {
+            // SAFETY: the loop condition bounds i by len, so ptr.add(i) is in range.
             let x = unsafe { *ptr.add(i) };
             total += x * x;
             i += 1;

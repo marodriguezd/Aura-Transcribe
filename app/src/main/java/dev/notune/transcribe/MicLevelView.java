@@ -17,9 +17,20 @@ public class MicLevelView extends View {
     private int baseColor = Color.WHITE;
     private ValueAnimator animator;
 
-    public MicLevelView(Context c) { super(c); init(); }
-    public MicLevelView(Context c, AttributeSet a) { super(c, a); init(); }
-    public MicLevelView(Context c, AttributeSet a, int s) { super(c, a, s); init(); }
+    public MicLevelView(Context c) {
+        super(c);
+        init();
+    }
+
+    public MicLevelView(Context c, AttributeSet a) {
+        super(c, a);
+        init();
+    }
+
+    public MicLevelView(Context c, AttributeSet a, int s) {
+        super(c, a, s);
+        init();
+    }
 
     private void init() {
         paint.setStyle(Paint.Style.FILL);

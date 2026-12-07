@@ -13,7 +13,10 @@ public final class SubtitleContextWindow {
 
     private static final class LruCache extends LinkedHashMap<String, String> {
         LruCache() { super(16, 0.75f, true); }
-        @Override protected boolean removeEldestEntry(Map.Entry<String, String> eldest) { return size() > CACHE_CAPACITY; }
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > CACHE_CAPACITY;
+        }
     }
 
     public void recordFinal(String source, String translated, String sourceLang, long nowMs) {
@@ -25,7 +28,10 @@ public final class SubtitleContextWindow {
     }
 
     public void reset() {
-        lastFinalSource = ""; lastFinalTranslated = lastSourceLang = null; lastTimestampMs = 0L;
+        lastFinalSource = "";
+        lastFinalTranslated = null;
+        lastSourceLang = null;
+        lastTimestampMs = 0L;
     }
 
     public boolean hasValidContext(String sourceLang, long nowMs) {
@@ -46,7 +52,10 @@ public final class SubtitleContextWindow {
         if (rawTranslated == null) return "";
         int idx = rawTranslated.lastIndexOf('\n');
         if (idx >= 0) return rawTranslated.substring(idx + 1).trim();
-        if (lastFinalTranslated == null || lastFinalTranslated.isEmpty() || !rawTranslated.startsWith(lastFinalTranslated)) return rawTranslated.trim();
+        if (lastFinalTranslated == null || lastFinalTranslated.isEmpty()
+                || !rawTranslated.startsWith(lastFinalTranslated)) {
+            return rawTranslated.trim();
+        }
         String rest = rawTranslated.substring(lastFinalTranslated.length());
         int i = 0;
         while (i < rest.length() && (Character.isWhitespace(rest.charAt(i)) || isPunctuation(rest.charAt(i)))) i++;
@@ -54,18 +63,31 @@ public final class SubtitleContextWindow {
     }
 
     private static boolean isPunctuation(char c) {
-        return c == '.' || c == ',' || c == '!' || c == '?' || c == ';' || c == ':' || c == '。' || c == '，' || c == '、' || c == '！' || c == '？' || c == '：' || c == '；' || c == '…';
+        switch (c) {
+            case '.': case ',': case '!': case '?': case ';': case ':':
+            case '。': case '，': case '、': case '！': case '？': case '：': case '；': case '…':
+                return true;
+            default:
+                return false;
+        }
     }
 
-    public static String cacheKey(String sourceLang, String targetLang, String contextPrefix, String sourceText) {
-        return (sourceLang == null ? "" : sourceLang) + ":" + (targetLang == null ? "" : targetLang) + "|" + (contextPrefix == null ? "" : contextPrefix) + "|" + (sourceText == null ? "" : sourceText);
+    public static String cacheKey(String sourceLang, String targetLang, String contextPrefix,
+                                  String sourceText) {
+        return orEmpty(sourceLang) + ":" + orEmpty(targetLang)
+                + "|" + orEmpty(contextPrefix) + "|" + orEmpty(sourceText);
+    }
+
+    private static String orEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     public String getCached(String sourceLang, String targetLang, String contextPrefix, String sourceText) {
         return cache.get(cacheKey(sourceLang, targetLang, contextPrefix, sourceText));
     }
 
-    public void putCached(String sourceLang, String targetLang, String contextPrefix, String sourceText, String translated) {
+    public void putCached(String sourceLang, String targetLang, String contextPrefix,
+                          String sourceText, String translated) {
         cache.put(cacheKey(sourceLang, targetLang, contextPrefix, sourceText), translated);
     }
 

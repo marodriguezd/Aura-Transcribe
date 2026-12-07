@@ -21,7 +21,10 @@ final class CredentialMigration {
     static final class LegacyRead {
         final boolean completed;
         final String key;
-        LegacyRead(boolean completed, String key) { this.completed = completed; this.key = key; }
+        LegacyRead(boolean completed, String key) {
+            this.completed = completed;
+            this.key = key;
+        }
         static LegacyRead unavailable() { return new LegacyRead(false, null); }
     }
 
@@ -40,7 +43,9 @@ final class CredentialMigration {
 
     CredentialMigration(SecureCredentialStore store, LegacySources legacy,
                         File filesDir, Diagnostics diagnostics) {
-        if (store == null || legacy == null || filesDir == null || diagnostics == null) throw new IllegalArgumentException("store, legacy, filesDir and diagnostics are required");
+        if (store == null || legacy == null || filesDir == null || diagnostics == null) {
+            throw new IllegalArgumentException("store, legacy, filesDir and diagnostics are required");
+        }
         this.store = store;
         this.legacy = legacy;
         this.filesDir = filesDir;
@@ -56,12 +61,16 @@ final class CredentialMigration {
         }
         if (store.exists()) {
             if (!anyLegacyCopyPresent()) return Outcome.UP_TO_DATE;
-            if (storedCredentialIsReadable()) return deleteLegacyCopies() ? Outcome.UP_TO_DATE : Outcome.LEGACY_COPY_RETAINED;
+            if (storedCredentialIsReadable()) {
+                return deleteLegacyCopies() ? Outcome.UP_TO_DATE : Outcome.LEGACY_COPY_RETAINED;
+            }
             diagnostics.warn("Encrypted API key could not be read;"
                     + " the newest legacy copy will be used if one exists");
         }
         SecureCredentialStore.MigrationOutcome marker = store.migrateLegacyMarkerIfNeeded();
-        if (marker == SecureCredentialStore.MigrationOutcome.MIGRATED) return deleteLegacyCopies() ? Outcome.MIGRATED : Outcome.LEGACY_COPY_RETAINED;
+        if (marker == SecureCredentialStore.MigrationOutcome.MIGRATED) {
+            return deleteLegacyCopies() ? Outcome.MIGRATED : Outcome.LEGACY_COPY_RETAINED;
+        }
         if (marker == SecureCredentialStore.MigrationOutcome.LEGACY_UNREADABLE) {
             diagnostics.error("Legacy API key marker is unreadable; leaving it in place");
             return Outcome.DEFERRED;
@@ -156,8 +165,12 @@ final class CredentialMigration {
 
     private boolean writeTombstone() {
         boolean written = MarkerFileHelper.writeStringToFile(filesDir, SENTINEL_NAME, TOMBSTONE);
-        if (written && !TOMBSTONE.equals(MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null))) written = false;
-        if (!written) diagnostics.warn("API key deletion tombstone could not be written; deletion not reported as complete");
+        String stored = MarkerFileHelper.readStringFromFile(filesDir, SENTINEL_NAME, null);
+        if (written && !TOMBSTONE.equals(stored)) written = false;
+        if (!written) {
+            diagnostics.warn("API key deletion tombstone could not be written;"
+                    + " deletion not reported as complete");
+        }
         return written;
     }
 

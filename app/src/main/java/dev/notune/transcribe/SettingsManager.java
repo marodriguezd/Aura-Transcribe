@@ -77,14 +77,16 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public static final Provider[] PROVIDERS = new Provider[] {
         new Provider(PROVIDER_LOCAL_LLM, "On-Device GGUF (Local)", null, ""),
-        new Provider("groq",      "Groq",       "https://api.groq.com/openai/v1",       "llama-3.3-70b-versatile"),
-        new Provider("openai",    "OpenAI",     "https://api.openai.com/v1",            "gpt-4o-mini"),
-        new Provider("cerebras",  "Cerebras",   "https://api.cerebras.ai/v1",           "llama-3.3-70b"),
-        new Provider("openrouter","OpenRouter", "https://openrouter.ai/api/v1",         "meta-llama/llama-3.3-70b-instruct"),
-        new Provider("mistral",   "Mistral",    "https://api.mistral.ai/v1",            "mistral-small-latest"),
-        new Provider("together",  "Together",   "https://api.together.xyz/v1",          "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
-        new Provider("ollama",    "Ollama (local)", "http://localhost:11434/v1",        "llama3.2"),
-        new Provider("custom",    "Custom",     null,                                    ""),
+        new Provider("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+        new Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        new Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b"),
+        new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1",
+                "meta-llama/llama-3.3-70b-instruct"),
+        new Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"),
+        new Provider("together", "Together", "https://api.together.xyz/v1",
+                "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
+        new Provider("ollama", "Ollama (local)", "http://localhost:11434/v1", "llama3.2"),
+        new Provider("custom", "Custom", null, ""),
     };
 
     public static Provider providerById(String id) {
@@ -177,7 +179,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 () -> {
                     String providerId = getProviderId();
                     boolean switchedOn = isPostProcessSwitchedOn();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
+                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
+            return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
+        }
                     return resolvePostProcessEnabled(switchedOn, providerId, null,
                             getLocalLlmModelStore().hasValidActiveModel(),
                             LocalLlmBridge.isNativeAvailable());
@@ -191,7 +195,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         CREDENTIAL_OPS.submitValue(
                 () -> {
                     String providerId = getProviderId();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
+                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
+            return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
+        }
                     return resolvePostProcessConfigured(providerId, null,
                             getLocalLlmModelStore().hasValidActiveModel(),
                             LocalLlmBridge.isNativeAvailable());
@@ -446,7 +452,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (!PROMPT_DEFAULT_ID.equals(resolvedId)) return false;
         String defaultPromptTrimmed = getDefaultPrompt().trim();
         String storedOverride = PromptProfiles.read(appContext.getFilesDir(), PROMPT_DEFAULT_ID);
-        if (storedOverride != null && !storedOverride.trim().isEmpty()) return storedOverride.trim().equals(defaultPromptTrimmed);
+        if (storedOverride != null && !storedOverride.trim().isEmpty()) {
+            return storedOverride.trim().equals(defaultPromptTrimmed);
+        }
         String legacy = readMarker(PP_PROMPT_FILE);
         if (legacy != null && !legacy.trim().isEmpty()) return legacy.trim().equals(defaultPromptTrimmed);
         return true;

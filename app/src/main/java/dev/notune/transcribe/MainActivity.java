@@ -259,7 +259,9 @@ public class MainActivity extends AppCompatActivity {
                                 return;
                             }
                             String tag = languageTags.get(position);
-                            if (!tag.equals(LocalePrefs.getTag(MainActivity.this))) LocalePrefs.setTag(MainActivity.this, tag);
+                            if (!tag.equals(LocalePrefs.getTag(MainActivity.this))) {
+                LocalePrefs.setTag(MainActivity.this, tag);
+            }
                         }
 
                         @Override
@@ -422,8 +424,9 @@ public class MainActivity extends AppCompatActivity {
             String newMode;
             if (checkedId == R.id.rb_mic_bluetooth) {
                 newMode = AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                                != PackageManager.PERMISSION_GRANTED) {
                     permissionsLauncher.launch(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT});
                 }
             } else if (checkedId == R.id.rb_mic_builtin) {
@@ -662,8 +665,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void checkAndRequestPermissions() {
         List<String> needed = new ArrayList<>();
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.RECORD_AUDIO);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) needed.add(android.Manifest.permission.BLUETOOTH_CONNECT);
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            needed.add(android.Manifest.permission.RECORD_AUDIO);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                        != PackageManager.PERMISSION_GRANTED) {
+            needed.add(android.Manifest.permission.BLUETOOTH_CONNECT);
+        }
         if (!needed.isEmpty()) permissionsLauncher.launch(needed.toArray(new String[0]));
     }
 

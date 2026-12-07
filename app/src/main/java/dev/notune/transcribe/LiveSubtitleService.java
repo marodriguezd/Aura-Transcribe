@@ -74,10 +74,13 @@ public class LiveSubtitleService extends Service {
                 return START_NOT_STICKY;
             }
 
+            // Android 14+ requires the mediaProjection foreground service to be
+            // running before the projection is obtained from the consent token.
             try {
                 Notification notification = createNotification();
                 if (Build.VERSION.SDK_INT >= 29) {
-                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+                    startForeground(NOTIFICATION_ID, notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
                 } else {
                     startForeground(NOTIFICATION_ID, notification);
                 }
@@ -460,7 +463,9 @@ public class LiveSubtitleService extends Service {
                 }
                 if (read > 0) {
                     totalRead += read;
-                    if (BuildConfig.DEBUG && totalRead % (16000 * 5) < read) Log.d(TAG, "Reading audio... Total samples: " + totalRead);
+                    if (BuildConfig.DEBUG && totalRead % (16000 * 5) < read) {
+            Log.d(TAG, "Reading audio... Total samples: " + totalRead);
+        }
 
                     SubtitleAudioLoop.toNormalizedFloats(buffer, read, floatBuffer);
                     pushAudio(floatBuffer, read);
@@ -756,7 +761,9 @@ public class LiveSubtitleService extends Service {
         String extracted = (mSubtitleContextWindow != null)
                 ? mSubtitleContextWindow.extractTranslated(translated)
                 : (translated == null ? "" : translated.trim());
-        if (mSubtitleContextWindow != null) mSubtitleContextWindow.putCached(sourceCode, targetCode, contextPrefix, text, extracted);
+        if (mSubtitleContextWindow != null) {
+            mSubtitleContextWindow.putCached(sourceCode, targetCode, contextPrefix, text, extracted);
+        }
         return extracted;
     }
 
@@ -861,7 +868,8 @@ public class LiveSubtitleService extends Service {
             return;
         }
 
-        int rel = CaptionWindow.skipSpaces(full, CaptionWindow.clamp(mWindowStartAbs - mCommitted.base(), full.length()));
+        int from = CaptionWindow.clamp(mWindowStartAbs - mCommitted.base(), full.length());
+        int rel = CaptionWindow.skipSpaces(full, from);
         String visible = full.substring(rel);
 
         int width = mSubtitleText.getWidth()

@@ -291,7 +291,9 @@ public class PostProcessor {
     public static void cancelAllFor(Object owner) {
         CallRegistry.cancelAllForOwner(owner);
         if (owner == null) return;
-        for (Map.Entry<LocalRequestHandle, Object> entry : LOCAL_REQUESTS.entrySet()) if (entry.getValue() == owner) entry.getKey().cancel();
+        for (Map.Entry<LocalRequestHandle, Object> entry : LOCAL_REQUESTS.entrySet()) {
+            if (entry.getValue() == owner) entry.getKey().cancel();
+        }
     }
 
     public void process(final String rawText, final PostProcessCallback callback) {
@@ -681,7 +683,9 @@ public class PostProcessor {
         int read;
         while ((read = in.read(buffer)) != -1) {
             total += read;
-            if (total > MAX_RESPONSE_BODY_BYTES) throw new IOException("Response body exceeds " + MAX_RESPONSE_BODY_BYTES + " bytes");
+            if (total > MAX_RESPONSE_BODY_BYTES) {
+            throw new IOException("Response body exceeds " + MAX_RESPONSE_BODY_BYTES + " bytes");
+        }
             out.write(buffer, 0, read);
         }
         java.nio.charset.Charset charset = java.nio.charset.StandardCharsets.UTF_8;
@@ -865,7 +869,9 @@ public class PostProcessor {
 
         static void cancelAllForOwner(Object owner) {
             if (owner == null) return;
-            for (Map.Entry<Call, Object> entry : OWNERS.entrySet()) if (entry.getValue() == owner) cancelQuietly(entry.getKey());
+            for (Map.Entry<Call, Object> entry : OWNERS.entrySet()) {
+            if (entry.getValue() == owner) cancelQuietly(entry.getKey());
+        }
         }
 
         private static void cancelQuietly(Call call) {

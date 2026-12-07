@@ -17,7 +17,9 @@ final class CredentialOperations {
     private final Consumer<String> failureReporter;
 
     CredentialOperations(Executor lane, Consumer<String> failureReporter) {
-        if (lane == null || failureReporter == null) throw new IllegalArgumentException("lane and failureReporter are required");
+        if (lane == null || failureReporter == null) {
+            throw new IllegalArgumentException("lane and failureReporter are required");
+        }
         this.lane = lane;
         this.failureReporter = failureReporter;
     }

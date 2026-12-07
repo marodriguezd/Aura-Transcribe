@@ -48,7 +48,14 @@ public class AudioRecordBridge {
             audioRecord = AudioDeviceManager.createAudioRecord(context, micPreference);
             if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "Failed to initialize AudioRecord");
-                if (audioRecord != null) { try { audioRecord.release(); } catch (RuntimeException ignored) {} audioRecord = null; }
+                if (audioRecord != null) {
+            try {
+                audioRecord.release();
+            } catch (RuntimeException ignored) {
+                // The record was already released on the capture path.
+            }
+            audioRecord = null;
+        }
                 if (callback != null) callback.onError("Failed to initialize AudioRecord");
                 AudioDeviceManager.releaseMicrophone(context);
                 return false;
@@ -65,7 +72,9 @@ public class AudioRecordBridge {
             isRecording.set(true);
             final ByteBuffer nativeBuffer = directBuffer;
             final ShortBuffer nativeShortBuffer = nativeBuffer.asShortBuffer();
-            captureThread = new Thread(() -> captureLoop(nativeBuffer, nativeShortBuffer, callback), "AudioRecordCaptureThread");
+            captureThread = new Thread(
+                () -> captureLoop(nativeBuffer, nativeShortBuffer, callback),
+                "AudioRecordCaptureThread");
             captureThread.start();
             return true;
         } catch (Exception t) {
@@ -105,7 +114,9 @@ public class AudioRecordBridge {
                     }
                 } else if (samplesRead < 0) {
                     Log.w(TAG, "AudioRecord read error: " + samplesRead);
-                    if (callback != null && isRecording.get()) callback.onError("AudioRecord read error: " + samplesRead);
+                    if (callback != null && isRecording.get()) {
+            callback.onError("AudioRecord read error: " + samplesRead);
+        }
                     break;
                 }
             }

@@ -158,6 +158,8 @@ public class RustInputMethodService extends InputMethodService {
         Context themed = DynamicColors.wrapContextIfAvailable(
                 new ContextThemeWrapper(night, R.style.AppTheme));
 
+        // Root must stay null: the input view is attached by the IME system,
+        // not to a parent that exists at inflation time.
         View view = LayoutInflater.from(themed).inflate(R.layout.ime_layout, null);
         inputView = view;
 
@@ -210,7 +212,9 @@ public class RustInputMethodService extends InputMethodService {
                             && getString(R.string.ime_refining).equals(statusView.getText().toString())) {
                         currentSessionId++;
                         PostProcessor.cancelAllFor(RustInputMethodService.this);
-                        if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) commitFinalText(lastRawTranscript);
+                        if (lastRawTranscript != null && !lastRawTranscript.trim().isEmpty()) {
+                            commitFinalText(lastRawTranscript);
+                        }
                     }
                     return;
                 }

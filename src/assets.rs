@@ -358,6 +358,8 @@ fn copy_asset_file(
                     }
 
                     let bytes_read_usize = bytes_read as usize;
+                    // SAFETY: buffer is a CHUNK_SIZE allocation and bytes_read is
+                    // validated above to be 0..=CHUNK_SIZE, so the slice stays in bounds.
                     let buffer_slice = unsafe {
                         std::slice::from_raw_parts_mut(
                             buffer.as_mut_ptr() as *mut i8,

@@ -11,7 +11,9 @@ public final class OverlaySessionController {
 
     private State state = State.IDLE;
     private boolean holdRecording;
-    private int sessionId;
+    // Read from JNI/cpal callback threads while the UI thread starts or
+    // invalidates a session, so the id made visible here must never be cached.
+    private volatile int sessionId;
 
     public State state() { return state; }
     public boolean isRecording() { return state == State.RECORDING; }
@@ -42,6 +44,7 @@ public final class OverlaySessionController {
     /** Advances the id without changing state, so callbacks of an older session are dropped. */
     public void invalidate() { sessionId++; }
 
+    /** Starts a push-to-talk hold; only the main looper owns the hold flag. */
     public void beginHold() { holdRecording = true; }
     public void endHold() { holdRecording = false; }
 

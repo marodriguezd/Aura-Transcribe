@@ -168,6 +168,9 @@ impl Engine {
     }
 
     fn effective_language(&mut self) -> Option<String> {
+        // model_language is re-read on every run on purpose: the settings UI can
+        // change it while the engine is already loaded, and caching it here made
+        // the new language only apply after a restart.
         let new_lang = std::fs::read_to_string(&self.lang_file)
             .ok()
             .and_then(|raw| {
@@ -312,6 +315,8 @@ impl Engine {
                     );
                 }
 
+                // A model whose Parakeet stream rejects att_context_right must be
+                // retried once with the model default, never fail the whole run.
                 Err(transcribe_cpp::Error::InvalidArgument(e)) if !ctx_retried => {
                     ctx_retried = true;
                     effective_ctx = None;
@@ -509,6 +514,8 @@ fn transcribe_shared_with_task(
     let _busy = AsrBusyGuard::acquire();
     let audio_secs = samples.len() as f64 / 16_000.0;
     let started = std::time::Instant::now();
+    // A panic in the native engine must become an error result, and a poisoned
+    // mutex is recovered instead of poisoning every later transcription.
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut guard = engine
             .lock()
@@ -567,6 +574,8 @@ fn stream_shared(
     on_partial: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
     let _busy = AsrBusyGuard::acquire();
+    // A panic in the native engine must become an error result, and a poisoned
+    // mutex is recovered instead of poisoning every later transcription.
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut guard = engine
             .lock()
@@ -806,6 +815,8 @@ fn check_cpu_features() -> Result<(), String> {
 
     const HWCAP_ASIMDDP: libc::c_ulong = 1 << 20;
 
+    // SAFETY: getauxval is a pure read of the process auxiliary vector and
+    // AT_HWCAP is always present, so it cannot fault or mutate anything.
     let hwcap = unsafe { libc::getauxval(libc::AT_HWCAP) };
     if hwcap & HWCAP_ASIMDDP == 0 || hwcap & HWCAP_ASIMHP == 0 {
         return Err(

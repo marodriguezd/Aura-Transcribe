@@ -21,14 +21,19 @@ public final class SubtitleDisplayStabilizer {
         if (!lcp.isEmpty() && lcp.length() > lockedPrefix.length()) {
             agreementCount = lcp.equals(lastAgreedPrefix) ? agreementCount + 1 : 1;
             lastAgreedPrefix = lcp;
-            if (agreementCount >= 2) { lockedPrefix = lcp; agreementCount = 0; }
+            if (agreementCount >= 2) {
+                lockedPrefix = lcp;
+                agreementCount = 0;
+            }
         } else if (lcp.equals(lockedPrefix) && !lockedPrefix.isEmpty()) {
             lastAgreedPrefix = lcp;
         }
         String result = candidate;
         if (!lockedPrefix.isEmpty()) {
             int common = commonPrefixLength(candidate, lockedPrefix);
-            if (candidate.startsWith(lockedPrefix) || common * 5 >= lockedPrefix.length() * 3) result = mergeLockedPrefixWithCandidate(lockedPrefix, candidate);
+            boolean keepsLockedPrefix = candidate.startsWith(lockedPrefix)
+                    || common * 5 >= lockedPrefix.length() * 3;
+            if (keepsLockedPrefix) result = mergeLockedPrefixWithCandidate(lockedPrefix, candidate);
         }
         previousPartialHypothesis = candidate;
         return result;

@@ -32,6 +32,9 @@ public class App extends Application {
         LocalePrefs.apply(this);
         DynamicColors.applyToActivitiesIfAvailable(this);
 
+        // Runs synchronously in onCreate: every component reads these markers
+        // through Rust or SettingsManager, so the migrated values must already
+        // be on disk before any of them starts.
         try {
             SettingsManager.migrateIfNeeded(this);
         } catch (Exception t) {
