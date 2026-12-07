@@ -29,9 +29,9 @@
 |---|---|
 | Fase actual | **Fase 3 (métodos-dios Java)** — todos los métodos > 60 partidos; **costuras de `plan.md` §13 cerradas** |
 | Rama de trabajo | `refactor/1.0.8-slim` (creada, baseline en `06c9f35`) |
-| Producción (Java main + Rust) | **24 335** líneas (Java 16 835 + Rust 7 500) |
+| Producción (Java main + Rust) | **24 324** líneas (Java 16 824 + Rust 7 500) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %) |
-| Avance de reducción | **24,7 %** (−7 973 líneas; Java −6 947, Rust −1 026) |
+| Avance de reducción | **24,7 %** (−7 984 líneas; Java −6 958, Rust −1 026) |
 | Hito alcanzado | — (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200) |
 | Bucket K (verde obligatorio) | **576 `@Test`** en 62 archivos (recuento por anotación; ejecución en Gradle/CI) |
 | Bucket T (objetivo, rojo) | **0 archivos** |
@@ -427,7 +427,7 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 ## 8. Siguiente acción exacta
 
 1. **Fase 3 cerrada** (todos los métodos > 60 partidos) y fase 5 en curso. Cola priorizada por hueco medido contra el objetivo de cada archivo (`progress.md` §4):
-   - `FloatingOverlayService` 2294 → 1750 (−544): seguir extrayendo colaboradores cohesivos (apariencia de la píldora, anclaje al caret, animación); cada uno con su `Host` y typecheck del host.
+   - `FloatingOverlayService` 2283 → 1750 (−533): seguir extrayendo colaboradores cohesivos (apariencia de la píldora, anclaje al caret, animación); cada uno con su `Host` y typecheck del host.
    - `PostProcessSettingsActivity` 1073 → 630; `MainActivity` 964 → 550 (el subsistema de descarga de modelo debug es el bloque más aislable); `RustInputMethodService` 999 → 600.
    - `LiveSubtitleService` 925 → 604; `FloatingDictationAccessibilityService` 772 → 500; `PostProcessor` 877 → 654; `ModelsActivity` 598 → 353; `TranscribeFileActivity` 588 → 349; `AudioDeviceManager` 541 → 329.
    - Rust (fase 4, −2 550): solo se puede verificar `cargo fmt` en local; agrupar los cambios y validar en CI.
@@ -560,3 +560,4 @@ Formato de cada fila nueva: `check_jni_parity` (37), `check_translations`,
 | 2026-12-06 | en curso | Fase 5 S7: `OverlayScopeController` sale de `FloatingOverlayService` | La visibilidad de la píldora según el campo enfocado mezclaba nueve campos y runnables con el resto del servicio. El controlador posee el estado (`hidden`, `fieldFocused`, `stateKnown`, `seedRetried`, `holdUntil`) y sus transiciones (`apply` con la política `OverlayScopePolicy` intacta, `scheduleHide`/`cancelHide`, retención táctil de 2,5 s con rechequeo, `show` forzado para `ACTION_SHOW`, fundido de 160 ms y `finishHide`). Un `Host` le da la vista, el handler, el estado de sesión/snooze/ajustes/accesibilidad, la altura del IME y los tres efectos (temporizador de inactividad, cancelación de animadores). Servicio 2385 → 2298 (−87); typecheck del host 0 errores (91 fuentes) |
 | 2026-12-06 | en curso | Fase 2 S12: `SystemBars` unifica el padding de barras del sistema | Ocho actividades repetían el mismo listener de insets (`systemBars | displayCutout`) y los mismos imports. La clase nueva (33) expone `pad` (reemplaza padding) y `padKeepingBasePadding` (captura el padding base una vez, como las dos variantes aditivas), y cada actividad queda en una llamada; además se retiran los imports que quedaron sin uso. 8 archivos 116 → 8 líneas (−108), clase +33, neto −70; typecheck del host 0 errores (92 fuentes) |
 | 2026-12-06 | en curso | Limpieza: imports sin uso | 24 imports muertos en 12 archivos (algunos quedaron tras las extracciones de esta sesión, p. ej. `SystemClock`/`AccelerateInterpolator` en el overlay); eliminados sin tocar código, −24 líneas; typecheck del host 0 errores |
+| 2026-12-06 | en curso | Fase 5 S7: dedup de la apariencia de la píldora | `setBubbleIconSize`, `setBubbleRootSize` y `syncBubbleWindowWrap` unifican los bloques idénticos de `applyRestingAppearance`/`applyPillAppearance` (tamaño de icono, layout params de la raíz con alfa 1, y el `WRAP_CONTENT` + `updatePillGlyph` final); servicio 2294 → 2283 (−11); typecheck del host 0 errores |

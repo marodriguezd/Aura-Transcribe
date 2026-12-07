@@ -1807,30 +1807,9 @@ public class FloatingOverlayService extends Service {
         if (mBubbleWaveform != null) mBubbleWaveform.setVisibility(View.GONE);
 
         if (mBubbleContent != null) mBubbleContent.setPadding(0, 0, 0, 0);
-        if (mBubbleIcon != null) {
-            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
-            if (iconLp != null) {
-                iconLp.width = iconSize;
-                iconLp.height = iconSize;
-                mBubbleIcon.setLayoutParams(iconLp);
-            }
-        }
-        if (mBubbleRoot != null) {
-            ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
-            if (rootLp != null) {
-                rootLp.width = restingWidth;
-                rootLp.height = restingHeight;
-                mBubbleRoot.setLayoutParams(rootLp);
-            }
-            mBubbleRoot.setAlpha(1.0f);
-        }
-        if (mParams != null && mWindowManager != null && mOverlayView != null) {
-            mParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
-            mParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            updateWindowLayout();
-        }
-
-        updatePillGlyph();
+        setBubbleIconSize(iconSize);
+        setBubbleRootSize(restingWidth, restingHeight);
+        syncBubbleWindowWrap();
     }
 
     private void applyPillAppearance() {
@@ -1846,28 +1825,38 @@ public class FloatingOverlayService extends Service {
             mBubbleIcon.setTranslationX(0f);
             mBubbleIcon.setScaleX(1f);
             mBubbleIcon.setScaleY(1f);
-            ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
-            if (iconLp != null) {
-                iconLp.width = normalIconSize;
-                iconLp.height = normalIconSize;
-                mBubbleIcon.setLayoutParams(iconLp);
-            }
         }
-        if (mBubbleRoot != null) {
-            ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
-            if (rootLp != null) {
-                rootLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-                rootLp.height = normalRootHeight;
-                mBubbleRoot.setLayoutParams(rootLp);
-            }
-            mBubbleRoot.setAlpha(1.0f);
+        setBubbleIconSize(normalIconSize);
+        setBubbleRootSize(ViewGroup.LayoutParams.WRAP_CONTENT, normalRootHeight);
+        syncBubbleWindowWrap();
+    }
+
+    private void setBubbleIconSize(int size) {
+        if (mBubbleIcon == null) return;
+        ViewGroup.LayoutParams iconLp = mBubbleIcon.getLayoutParams();
+        if (iconLp == null) return;
+        iconLp.width = size;
+        iconLp.height = size;
+        mBubbleIcon.setLayoutParams(iconLp);
+    }
+
+    private void setBubbleRootSize(int width, int height) {
+        if (mBubbleRoot == null) return;
+        ViewGroup.LayoutParams rootLp = mBubbleRoot.getLayoutParams();
+        if (rootLp != null) {
+            rootLp.width = width;
+            rootLp.height = height;
+            mBubbleRoot.setLayoutParams(rootLp);
         }
+        mBubbleRoot.setAlpha(1.0f);
+    }
+
+    private void syncBubbleWindowWrap() {
         if (mParams != null && mWindowManager != null && mOverlayView != null) {
             mParams.width = WindowManager.LayoutParams.WRAP_CONTENT;
             mParams.height = WindowManager.LayoutParams.WRAP_CONTENT;
             updateWindowLayout();
         }
-
         updatePillGlyph();
     }
 
