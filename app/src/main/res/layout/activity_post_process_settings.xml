@@ -18,8 +18,6 @@
             app:title="@string/pp_card_title" />
     </com.google.android.material.appbar.AppBarLayout>
 
-    <!-- Adaptive content width: content_horizontal_margin grows with the window
-         size class (16dp compact / 48dp at w600dp / 140dp at w840dp). -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -50,15 +48,6 @@
                 android:text="@string/pp_voice_edit_enable"
                 android:layout_marginBottom="16dp"/>
 
-            <!-- The label lives on the editable, not on the TextInputLayout.
-                 TextInputLayout.setEditText() hoists the child's hint onto
-                 itself (and clears the child) whenever the layout has no hint
-                 of its own, so this renders identically to putting
-                 android:hint on the TextInputLayout — while also giving the
-                 editable the label that accessibility services announce and
-                 that lint's LabelFor check looks for. Putting it on the
-                 TextInputLayout alone labels the field visually but leaves the
-                 editable itself unlabelled to lint. -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layout_provider"
                 android:layout_width="match_parent"
@@ -74,10 +63,6 @@
                     android:inputType="none"/>
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Prompt selector: the built-in default, the Formal / Casual /
-                 Very casual presets and the prompts the user created. The active
-                 prompt IS what the model receives, so there is one list, one editor
-                 and explicit New / Delete (Restore for a shipped prompt) actions. -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layout_prompt_profile"
                 android:layout_width="match_parent"
