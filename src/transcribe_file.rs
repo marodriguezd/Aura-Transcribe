@@ -73,9 +73,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         cancel_flag(&previous_state.current_cancel);
     }
 
-    std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref);
-    });
+    engine::preload_in_background(&target_ref);
 }
 
 #[no_mangle]

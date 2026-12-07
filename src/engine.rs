@@ -695,6 +695,13 @@ fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
     crate::jni_util::notify_status(env, obj, msg);
 }
 
+pub fn preload_in_background(target_ref: &JvmGlobalRef) {
+    let target_ref = target_ref.clone();
+    std::thread::spawn(move || {
+        let _ = ensure_loaded_from_thread(&target_ref);
+    });
+}
+
 pub fn ensure_loaded(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
     let context_ref = JvmGlobalRef::new(env, context).map_err(|e| e.to_string())?;
     ensure_loaded_from_thread(&context_ref)

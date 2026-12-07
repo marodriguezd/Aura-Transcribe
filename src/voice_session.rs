@@ -125,8 +125,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
             return None;
         }
     };
-    let vm_arc = vm;
-    let target_ref = match JvmGlobalRef::with_jvm(vm_arc.clone(), &env, &target) {
+    let target_ref = match JvmGlobalRef::with_jvm(vm.clone(), &env, &target) {
         Ok(r) => r,
         Err(e) => {
             log::error!("init_session: failed to ref target: {:?}", e);
@@ -137,7 +136,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     let state = VoiceSessionState {
         stream: None,
         audio_buffer: Arc::new(Mutex::new(Vec::new())),
-        jvm: vm_arc.clone(),
+        jvm: vm,
         target_ref: target_ref.clone(),
         session_id: 0,
         last_level_sent_ms: Arc::new(AtomicU64::new(0)),
@@ -150,11 +149,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         busy_guard: None,
     };
 
-    let target_ref_clone = target_ref.clone();
-
-    std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
-    });
+    engine::preload_in_background(&target_ref);
 
     Some(state)
 }
@@ -188,6 +183,11 @@ fn terminate_session(state: &mut VoiceSessionState) {
     crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
 }
 
+fn abort_start(env: &mut JNIEnv, state: &mut VoiceSessionState, message: &str) {
+    terminate_session(state);
+    notify_status_with_session(env, state.target_ref.as_obj(), message, state.session_id);
+}
+
 pub fn start_recording(
     mut env: JNIEnv,
     state: &mut VoiceSessionState,
@@ -217,10 +217,7 @@ pub fn start_recording(
     state.busy_guard = Some(engine::AsrBusyGuard::acquire());
     state.last_level_sent_ms.store(0, Ordering::Relaxed);
     if !engine::is_engine_loaded() {
-        let preload_ref = state.target_ref.clone();
-        std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_ref);
-        });
+        engine::preload_in_background(&state.target_ref);
     }
     let buffer_clone = state.audio_buffer.clone();
 
@@ -326,12 +323,10 @@ pub fn start_recording(
     let device = match host.default_input_device() {
         Some(d) => d,
         None => {
-            terminate_session(state);
-            notify_status_with_session(
+            abort_start(
                 &mut env,
-                state.target_ref.as_obj(),
+                state,
                 "Error: no microphone available. Check permissions.",
-                state.session_id,
             );
             return;
         }
@@ -375,20 +370,7 @@ pub fn start_recording(
                     if !ep.speech_started.load(Ordering::SeqCst) {
                         ep.speech_run_samples.store(0, Ordering::SeqCst);
                     }
-                    let mut current_bits = ep.noise_floor_bits.load(Ordering::Relaxed);
-                    loop {
-                        let current_val = f32::from_bits(current_bits);
-                        let new_val = (current_val * 0.95 + level * 0.05).clamp(0.0, 1.0);
-                        match ep.noise_floor_bits.compare_exchange_weak(
-                            current_bits,
-                            new_val.to_bits(),
-                            Ordering::Relaxed,
-                            Ordering::Relaxed,
-                        ) {
-                            Ok(_) => break,
-                            Err(b) => current_bits = b,
-                        }
-                    }
+                    crate::audio::update_noise_floor(&ep.noise_floor_bits, level);
                 }
             }
 
@@ -409,24 +391,20 @@ pub fn start_recording(
     match stream {
         Ok(s) => {
             if let Err(e) = s.play() {
-                terminate_session(state);
-                notify_status_with_session(
+                abort_start(
                     &mut env,
-                    state.target_ref.as_obj(),
+                    state,
                     &format!("Error: failed to start microphone: {}", e),
-                    state.session_id,
                 );
                 return;
             }
             state.stream = Some(SendStream(s));
         }
         Err(e) => {
-            terminate_session(state);
-            notify_status_with_session(
+            abort_start(
                 &mut env,
-                state.target_ref.as_obj(),
+                state,
                 &format!("Error: failed to open microphone: {}", e),
-                state.session_id,
             );
         }
     }
@@ -480,10 +458,9 @@ fn streaming_pump(
     let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
 
     let result = {
-        let buffer_ref = &buffer;
         let mut drain = |chunk: &mut Vec<f32>| {
             {
-                let mut b = buffer_ref.lock().unwrap_or_else(|p| p.into_inner());
+                let mut b = buffer.lock().unwrap_or_else(|p| p.into_inner());
                 chunk.extend(b.drain(..));
             }
             local.extend_from_slice(chunk);
