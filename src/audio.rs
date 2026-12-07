@@ -1,4 +1,13 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use jni::objects::JObject;
+use jni::JNIEnv;
+
+use crate::engine;
+use crate::jni_util::JvmGlobalRef;
 
 pub fn update_noise_floor(noise_floor_bits: &AtomicU32, level: f32) {
     let mut current_bits = noise_floor_bits.load(Ordering::Relaxed);
@@ -141,6 +150,244 @@ pub fn find_quietest_split(samples: &[f32], from: usize, to: usize) -> usize {
         i += step;
     }
     best_pos
+}
+
+pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
+// SAFETY: SendStream is only stored inside Mutex-protected session state.
+unsafe impl Send for SendStream {}
+
+pub enum MicError {
+    NoDevice,
+    Open(String),
+    Play(String),
+}
+
+impl std::fmt::Display for MicError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MicError::NoDevice => write!(f, "no microphone available. Check permissions."),
+            MicError::Open(e) => write!(f, "failed to open microphone: {}", e),
+            MicError::Play(e) => write!(f, "failed to start microphone: {}", e),
+        }
+    }
+}
+
+pub fn open_mic_16k_mono<D, E>(on_data: D, on_error: E) -> Result<SendStream, MicError>
+where
+    D: FnMut(&[f32], &cpal::InputCallbackInfo) + Send + 'static,
+    E: FnMut(cpal::StreamError) + Send + 'static,
+{
+    let host = cpal::default_host();
+    let device = host.default_input_device().ok_or(MicError::NoDevice)?;
+    let config = cpal::StreamConfig {
+        channels: 1,
+        sample_rate: cpal::SampleRate(16_000),
+        buffer_size: cpal::BufferSize::Default,
+    };
+    let stream = device
+        .build_input_stream(&config, on_data, on_error, None)
+        .map_err(|e| MicError::Open(e.to_string()))?;
+    stream.play().map_err(|e| MicError::Play(e.to_string()))?;
+    Ok(SendStream(stream))
+}
+
+pub struct EndpointVad {
+    started_at: Instant,
+    min_level: f32,
+    margin: f32,
+    min_run_samples: usize,
+    last_voice_ms: AtomicU64,
+    noise_floor_bits: AtomicU32,
+    speech_started: AtomicBool,
+    speech_run_samples: AtomicUsize,
+}
+
+impl EndpointVad {
+    pub fn new(min_level: f32, margin: f32, min_run_samples: usize) -> Self {
+        Self {
+            started_at: Instant::now(),
+            min_level,
+            margin,
+            min_run_samples,
+            last_voice_ms: AtomicU64::new(0),
+            noise_floor_bits: AtomicU32::new(0.0f32.to_bits()),
+            speech_started: AtomicBool::new(false),
+            speech_run_samples: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn observe(&self, data_len: usize, level: f32) -> bool {
+        let floor = f32::from_bits(self.noise_floor_bits.load(Ordering::Relaxed));
+        if level > self.min_level && level > floor + self.margin {
+            if self.speech_started.load(Ordering::Acquire) {
+                self.last_voice_ms
+                    .store(self.elapsed_ms(), Ordering::Release);
+            } else {
+                let run = self
+                    .speech_run_samples
+                    .fetch_add(data_len, Ordering::SeqCst)
+                    + data_len;
+                if run >= self.min_run_samples {
+                    self.last_voice_ms
+                        .store(self.elapsed_ms(), Ordering::Release);
+                    return !self.speech_started.swap(true, Ordering::AcqRel);
+                }
+            }
+            return false;
+        }
+        if !self.speech_started.load(Ordering::SeqCst) {
+            self.speech_run_samples.store(0, Ordering::SeqCst);
+        }
+        update_noise_floor(&self.noise_floor_bits, level);
+        false
+    }
+
+    pub fn started_talking(&self) -> bool {
+        self.speech_started.load(Ordering::Acquire)
+    }
+
+    pub fn elapsed_ms(&self) -> u64 {
+        self.started_at.elapsed().as_millis() as u64
+    }
+
+    pub fn expired(&self, silence_ms: u64, no_speech_ms: u64, max_ms: u64) -> bool {
+        let elapsed_ms = self.elapsed_ms();
+        if elapsed_ms >= max_ms {
+            return true;
+        }
+        if self.started_talking() {
+            elapsed_ms.saturating_sub(self.last_voice_ms.load(Ordering::Acquire)) >= silence_ms
+        } else {
+            elapsed_ms >= no_speech_ms
+        }
+    }
+
+    pub fn samples_run(&self) -> usize {
+        self.speech_run_samples.load(Ordering::SeqCst)
+    }
+
+    pub fn noise_floor(&self) -> f32 {
+        f32::from_bits(self.noise_floor_bits.load(Ordering::Relaxed))
+    }
+}
+
+pub enum StreamOutcome {
+    Completed {
+        text: String,
+        captured: bool,
+    },
+    Canceled,
+    Skipped,
+    Failed {
+        message: String,
+        handed_off: bool,
+        fallback: Option<Result<String, String>>,
+    },
+}
+
+pub fn stop_streaming(stream_lock: &Mutex<()>, streaming_active: &AtomicBool) {
+    let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+    streaming_active.store(false, Ordering::SeqCst);
+}
+
+fn restore_audio(buffer: &Mutex<Vec<f32>>, local: &[f32]) {
+    if local.is_empty() {
+        return;
+    }
+    let mut pending = buffer.lock().unwrap_or_else(|p| p.into_inner());
+    let tail = std::mem::take(&mut *pending);
+    pending.extend_from_slice(local);
+    pending.extend_from_slice(&tail);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_streaming_pump<F, C, P>(
+    env: &mut JNIEnv,
+    live: F,
+    cancelled: C,
+    target: &JvmGlobalRef,
+    buffer: &Mutex<Vec<f32>>,
+    rx: &crossbeam_channel::Receiver<engine::StreamCmd>,
+    stream_lock: &Mutex<()>,
+    streaming_active: &AtomicBool,
+    mut on_partial: P,
+) -> StreamOutcome
+where
+    F: Fn() -> bool,
+    C: Fn() -> bool,
+    P: FnMut(&mut JNIEnv, &JObject, &str),
+{
+    let engine_arc = loop {
+        if let Some(e) = engine::get_engine() {
+            break e;
+        }
+        if !live() {
+            return StreamOutcome::Skipped;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+
+    {
+        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+        if !live() || !engine::is_streaming_capable() {
+            return StreamOutcome::Skipped;
+        }
+        streaming_active.store(true, Ordering::SeqCst);
+    }
+
+    let obj = target.as_obj();
+    let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
+    let result = {
+        let mut drain = |chunk: &mut Vec<f32>| {
+            {
+                let mut pending = buffer.lock().unwrap_or_else(|p| p.into_inner());
+                chunk.extend(pending.drain(..));
+            }
+            local.extend_from_slice(chunk);
+        };
+        let mut partial = |text: &str| {
+            let _ = env.with_local_frame(16, |local_env| {
+                on_partial(local_env, obj, text);
+                Ok::<(), jni::errors::Error>(())
+            });
+        };
+        engine::transcribe_stream_shared(&engine_arc, rx, &mut drain, &mut partial)
+    };
+
+    match result {
+        Ok(text) => {
+            stop_streaming(stream_lock, streaming_active);
+            StreamOutcome::Completed {
+                text,
+                captured: !local.is_empty(),
+            }
+        }
+        Err(message) if message == "Canceled" => {
+            stop_streaming(stream_lock, streaming_active);
+            StreamOutcome::Canceled
+        }
+        Err(message) => {
+            let handed_off = {
+                let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+                streaming_active.store(false, Ordering::SeqCst);
+                let handed_off = live();
+                if handed_off {
+                    restore_audio(buffer, &local);
+                }
+                handed_off
+            };
+            let fallback = if handed_off || cancelled() || local.is_empty() {
+                None
+            } else {
+                Some(engine::transcribe_shared(&engine_arc, local))
+            };
+            StreamOutcome::Failed {
+                message,
+                handed_off,
+                fallback,
+            }
+        }
+    }
 }
 
 #[cfg(test)]

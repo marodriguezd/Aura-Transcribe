@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases S, T, 2 cerradas con CI verde (`47881655241` en `66d5e25`). Fases 4 (Rust `src/`) y 5 (Java + Layouts) REABIERTAS para refactorización estructural (`D50` revoca `D48`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último código CI verde: 2026-12-07 (`66d5e25`, run `47881655241`) · `HEAD` actual: `5aa6fc3` (solo `progress.md`, run `47884811019` rojo por infra GitHub cache egress / Maven `429`).
+> **Estado: en ejecución — Fases S, T, 2 cerradas con CI verde (`47881655241` en `66d5e25`). Fase 4 Ola A1 ejecutada (captura/VAD/pump compartidos, `D52`); Fase 5 (Java + Layouts) REABIERTA para refactorización estructural (`D50` revoca `D48`).**
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último código CI verde confirmado: 2026-12-07 (`66d5e25`, run `47881655241`) · Ola A1: producción **24 340**, gates locales verdes.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -30,9 +30,9 @@ Medición reproducible con el script de §1.3 en `HEAD` (código `66d5e25`, run 
 | Ámbito | Baseline (`06c9f35`) | Actual (`66d5e25`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
 | Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 179** (90 arch.: 15 575 base + 1 604 nuevas) | −6 603 (−27,76 %) | 5 682 → **67** | 16 103 → **15 045** | 518 624 → **517 149** |
-| Rust `src/` | 6 059 (15 arch.) | **5 120** (15 arch.) | −939 (−15,50 %) | 976 → **57** | 4 628 → **4 464** | 117 576 → **113 505** |
+| Rust `src/` | 6 059 (15 arch.) | **5 084** (15 arch.) | −975 (−16,09 %) | 976 → **52** | 4 628 → **4 439** | 117 576 → **112 103** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,81 %) | 227 → **7** | 1 992 → **1 826** | 51 026 → **48 452** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 376 (116)** | **−7 932 (−24,55 %)** | **6 885 → 131** | **22 723 → 21 335** | **687 226 → 679 106** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 340 (116)** | **−7 968 (−24,66 %)** | **6 885 → 126** | **22 723 → 21 310** | **687 226 → 677 704** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — Ola C | 2 662 (14 arch.) | 2 662 (14 arch.) | 0 | **212** | 2 353 | pendiente de Ola C |
@@ -49,7 +49,7 @@ Medición reproducible con el script de §1.3 en `HEAD` (código `66d5e25`, run 
 |---|---:|---:|---|---|---:|---:|
 | `FloatingOverlayService` | 3 729 | 2 298 | | `src/subtitle.rs` | 1 467 | 1 201 |
 | `RustInputMethodService` | 1 226 | 975 | | `src/engine.rs` | 1 217 | 958 |
-| `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 792 |
+| `MainActivity` | 1 187 | 972 | | `src/voice_session.rs` | 845 | 639 |
 | `LiveSubtitleService` | 1 280 | 929 | | `src/recog_service.rs` | 773 | 619 |
 | `PostProcessor` | 1 382 | 881 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
 | `PostProcessSettingsActivity` | 1 335 | 870 | | `src/assets.rs` | 426 | 392 |
@@ -127,7 +127,7 @@ EOF
 | C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 716 | 2 639 + 270 = **2 909** | 1 750 | `overflowCut` hecho; quitar Javadoc/`@SuppressLint` sin nota + Ola B4. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 353 | 2 593 + 64 = **2 657** | 2 100 | `VoiceRecognitionService` `dispatch` hecho; `CorrectionLearner`/`AppProfileRules` en `SUELO`. |
 | | **Java subtotal** | **23 782** | **17 179** *(15 575 + 1 604)* | **11 200** | |
-| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 120) | **8 526** | **7 197** | **4 950** | `crates/` hecho (`47835428153`); `src/` **reabierto Ola A** (`D50`). |
+| C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 5 084) | **8 526** | **7 161** | **4 950** | `crates/` hecho (`47835428153`); `src/` Ola A1 hecha (`D52`), Ola A2 pendiente. |
 | | **TOTAL** | **32 308** | **24 376** | **16 154** | |
 
 ---
