@@ -418,7 +418,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     };
     let target = shared.target.as_obj();
 
-    let speech = shared.speech_started.load(Ordering::SeqCst);
+    let speech = shared.vad.started_talking();
     if speech {
         jni_util::call_and_clear(
             &mut env,
