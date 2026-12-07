@@ -290,15 +290,41 @@ fn deliver(env: &mut JNIEnv, service: &JObject, text: &str, is_final: bool) {
     });
 }
 
+fn send_stream_input(state: &LiveSubtitleState, input: StreamInput) {
+    if let Some(tx) = &state.stream_tx {
+        let _ = tx.send(input);
+    }
+}
+
 fn forward_stream_audio(state: &LiveSubtitleState, samples: &[f32]) {
     if state.pipeline.is_streaming() && !samples.is_empty() {
-        if let Some(tx) = &state.stream_tx {
-            let _ = tx.send(StreamInput::Audio {
+        send_stream_input(
+            state,
+            StreamInput::Audio {
                 samples: samples.to_vec(),
                 utterance_id: state.utterance_id,
-            });
-        }
+            },
+        );
     }
+}
+
+fn clear_partial_text(slot: &Mutex<String>) {
+    slot.lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+
+fn store_partial_text(slot: &Mutex<String>, text: &str) {
+    let mut slot = slot.lock().unwrap_or_else(|p| p.into_inner());
+    slot.clear();
+    slot.push_str(text);
+}
+
+fn queue_job(state: &mut LiveSubtitleState, samples: Vec<f32>, is_final: bool, end_sample: u64) {
+    let _ = state.worker_tx.send(Job {
+        samples,
+        is_final,
+        end_sample,
+        generation: state.generation,
+    });
 }
 
 fn clear_stream_on_failure(
@@ -407,9 +433,7 @@ fn run_stream_worker(
                     return;
                 }
                 if first_utt_id == current_utterance_id.load(Ordering::SeqCst) {
-                    let mut slot = partial_text.lock().unwrap_or_else(|p| p.into_inner());
-                    slot.clear();
-                    slot.push_str(text);
+                    store_partial_text(&partial_text, text);
                 }
                 deliver(&mut env, service_obj, text, false);
             };
@@ -421,10 +445,7 @@ fn run_stream_worker(
             )
         };
 
-        partial_text
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clear();
+        clear_partial_text(&partial_text);
         if !generation_is_current(generation, GENERATION.load(Ordering::SeqCst)) {
             break;
         }
@@ -472,10 +493,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
     };
 
     if !engine::is_engine_loaded() {
-        let preload_service_ref = service_ref.clone();
-        std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_service_ref);
-        });
+        engine::preload_in_background(&service_ref);
     }
 
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
@@ -658,16 +676,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
                     let text = r.trim();
 
                     if job.is_final {
-                        worker_partial_text
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner())
-                            .clear();
+                        clear_partial_text(&worker_partial_text);
                     } else if job.end_sample >= worker_segment_epoch.load(Ordering::SeqCst) {
-                        let mut slot = worker_partial_text
-                            .lock()
-                            .unwrap_or_else(|p| p.into_inner());
-                        slot.clear();
-                        slot.push_str(text);
+                        store_partial_text(&worker_partial_text, text);
                     }
                     if !text.is_empty() && gap_pending {
                         deliver(&mut env, service_obj, "…", true);
@@ -745,12 +756,13 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pus
                 state.samples_since_tick = state.segment.len();
 
                 if state.pipeline.is_streaming() && !state.segment.is_empty() {
-                    if let Some(tx) = &state.stream_tx {
-                        let _ = tx.send(StreamInput::Audio {
+                    send_stream_input(
+                        state,
+                        StreamInput::Audio {
                             samples: state.segment.clone(),
                             utterance_id: state.utterance_id,
-                        });
-                    }
+                        },
+                    );
                 }
             } else {
                 state.preroll.extend_from_slice(slice);
@@ -796,11 +808,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pus
             state.silence_run = 0;
             state.samples_since_tick = state.segment.len();
 
-            state
-                .last_partial_text
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .clear();
+            clear_partial_text(&state.last_partial_text);
             state.segment_epoch.store(stream_pos, Ordering::SeqCst);
             state.utterance_id += 1;
             state
@@ -808,25 +816,12 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pus
                 .store(state.utterance_id, Ordering::SeqCst);
 
             match boundary_action(state.pipeline.pipeline(), samples.len()) {
-                BoundaryAction::FinalizeStream => {
-                    if let Some(tx) = &state.stream_tx {
-                        let _ = tx.send(StreamInput::Stop);
-                    }
-                }
-                BoundaryAction::CancelStream => {
-                    if let Some(tx) = &state.stream_tx {
-                        let _ = tx.send(StreamInput::Reset);
-                    }
-                }
+                BoundaryAction::FinalizeStream => send_stream_input(state, StreamInput::Stop),
+                BoundaryAction::CancelStream => send_stream_input(state, StreamInput::Reset),
                 BoundaryAction::QueueFinal => {
                     state.worker_busy.store(true, Ordering::SeqCst);
                     state.pending_finals.fetch_add(1, Ordering::SeqCst);
-                    let _ = state.worker_tx.send(Job {
-                        samples,
-                        is_final: true,
-                        end_sample: stream_pos,
-                        generation: state.generation,
-                    });
+                    queue_job(state, samples, true, stream_pos);
                 }
                 BoundaryAction::DropNoise => {}
             }
@@ -838,12 +833,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pus
         {
             state.worker_busy.store(true, Ordering::SeqCst);
             state.samples_since_tick = 0;
-            let _ = state.worker_tx.send(Job {
-                samples: state.segment.clone(),
-                is_final: false,
-                end_sample: stream_pos,
-                generation: state.generation,
-            });
+            let samples = state.segment.clone();
+            queue_job(state, samples, false, stream_pos);
         }
     });
 }
