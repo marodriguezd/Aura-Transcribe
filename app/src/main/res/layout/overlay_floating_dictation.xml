@@ -33,7 +33,7 @@
                 android:padding="14dp"
                 android:src="@drawable/ic_close"
                 android:visibility="gone"
-                app:tint="?attr/colorInverseOnSurface" />
+                app:tint="?attr/colorOnSurfaceInverse" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/floating_bubble_icon"
@@ -41,7 +41,7 @@
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mic"
-                app:tint="?attr/colorInverseOnSurface" />
+                app:tint="?attr/colorOnSurfaceInverse" />
 
             <ProgressBar
                 android:id="@+id/floating_bubble_progress"
@@ -49,7 +49,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
-                android:indeterminateTint="?attr/colorInverseOnSurface"
+                android:indeterminateTint="?attr/colorOnSurfaceInverse"
                 android:visibility="gone" />
 
             <dev.notune.transcribe.WaveformView
@@ -67,7 +67,7 @@
                 android:padding="14dp"
                 android:src="@drawable/ic_check"
                 android:visibility="gone"
-                app:tint="?attr/colorInverseOnSurface" />
+                app:tint="?attr/colorOnSurfaceInverse" />
         </LinearLayout>
     </FrameLayout>
 

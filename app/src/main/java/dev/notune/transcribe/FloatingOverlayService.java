@@ -1373,7 +1373,7 @@ public class FloatingOverlayService extends Service {
         mBubbleIcon.setImageResource(R.drawable.ic_check_circle);
         ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
                 MaterialColors.getColor(mBubbleIcon,
-                        com.google.android.material.R.attr.colorInverseOnSurface)));
+                        com.google.android.material.R.attr.colorOnSurfaceInverse)));
         if (mBubbleRoot != null) {
             tickBubble(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? HapticFeedbackConstants.CONFIRM
@@ -1530,10 +1530,10 @@ public class FloatingOverlayService extends Service {
 
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
-                    com.google.android.material.R.attr.colorInverseOnSurface));
+                    com.google.android.material.R.attr.colorOnSurfaceInverse));
         }
         int pillContentColor = MaterialColors.getColor(mBubbleRoot != null ? mBubbleRoot : mOverlayView,
-                com.google.android.material.R.attr.colorInverseOnSurface);
+                com.google.android.material.R.attr.colorOnSurfaceInverse);
         for (ImageView action : new ImageView[]{mPillCancel, mPillConfirm}) {
             if (action != null) {
                 ImageViewCompat.setImageTintList(action, ColorStateList.valueOf(pillContentColor));
@@ -1589,7 +1589,7 @@ public class FloatingOverlayService extends Service {
             switch (glyph) {
                 case PASTE:
                     iconRes = R.drawable.ic_content_paste;
-                    tintAttr = com.google.android.material.R.attr.colorInverseOnSurface;
+                    tintAttr = com.google.android.material.R.attr.colorOnSurfaceInverse;
                     break;
                 case WARNING:
                     iconRes = R.drawable.ic_error;
@@ -1599,7 +1599,7 @@ public class FloatingOverlayService extends Service {
                 default:
                     iconRes = AudioDeviceManager.shouldShowHeadsetIcon(this)
                             ? R.drawable.ic_headset : R.drawable.ic_mic;
-                    tintAttr = com.google.android.material.R.attr.colorInverseOnSurface;
+                    tintAttr = com.google.android.material.R.attr.colorOnSurfaceInverse;
                     break;
             }
             mBubbleIcon.setImageResource(iconRes);
