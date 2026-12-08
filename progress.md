@@ -26,13 +26,13 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada (A1+A2 verdes); Ola B1 CERRADA (`47943493650`); Ola B2 cerrada sin cambio neto (`D55`); Ola C1 CERRADA (`47948254851`). Siguiente: Ola B3 (o C2).** |
+| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 parcial (dedup de animadores + S8 evaluado, `D56`) — pendiente CI. Siguiente: B4 o C2.** |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `39f0950` / run `47948254851`) |
-| Producción (Java main + Rust) | **24 147** líneas (Java **17 075** = 15 535 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
-| `code_chars` Java main / Rust | Java **514 082** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
+| Producción (Java main + Rust) | **24 138** líneas (Java **17 066** = 15 526 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
+| `code_chars` Java main / Rust | Java **513 967** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (1 Javadoc no-whitelist en `ReasoningOutput.java:3`; falta nota en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado tras refactor estructural real sin minificación) |
-| Avance neto en líneas | **−25,26 %** (−8 161 líneas vs 32 308: Java −6 707, Rust −1 454) |
+| Avance neto en líneas | **−25,29 %** (−8 170 líneas vs 32 308: Java −6 716, Rust −1 454) |
 | Hito alcanzado | **Hito S superado; Ola A1 verde (`47909705650`), en ruta estructural hacia B/C** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
 | Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`39f0950`):** run **`47948254851`** (Ola C1; ambos jobs `success`; antes `bec475d` `47943493650` Ola B1 verde). Detalle histórico: `47943493650` (ambos jobs `success`: `Verification & Gauntlet` + `Build & Deploy APK`; antes `2423977` `47935916475` Ola A2 verde; `f147a19` `47940871628` rojo por `context` en `OverlayDismissTarget`, corregido en `bec475d`). Verificable con `gh run view <id> --json conclusion,jobs` o vía API pública REST. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
@@ -114,7 +114,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 
 | Clúster | Archivo | Base | Objetivo | Δ | Actual | Estado |
 |---|---|---:|---:|---:|---:|---|
-| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2265 | R (Ola B1: `Host` eliminados) |
+| C1 | `FloatingOverlayService.java` | 3729 | 1750 | −1979 | 2256 | R (B1 `Host`; B3 dedup animadores, `S8` evaluado) |
 | C2 | `FloatingDictationAccessibilityService.java` | 1158 | 500 | −658 | 776 | R |
 | C3 | `RustInputMethodService.java` | 1226 | 600 | −626 | 975 | R (`abandonPauseAudio`, 11 sitios) |
 | C4 | `SettingsManager.java` | 1324 | 623 | −701 | 755 | R (alias privados de `MarkerStore` eliminados) |
@@ -174,7 +174,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `SubtitleAudioLoop.java` | 44 | 60 | +16 | 15 | OK |
 | C8 | `DictationSessionLimit.java` | 38 | 60 | +22 | 18 | OK |
 | C8 | `NativeSessionPolicy.java` | 32 | 60 | +28 | 12 | OK |
-| | **Subtotal Java baseline (60)** | **23782** | **11200** | **−12582** | **15535** | |
+| | **Subtotal Java baseline (60)** | **23782** | **11200** | **−12582** | **15526** | |
 | C9 | `src/subtitle.rs` | 1467 | 738 | −729 | 1171 | R (helpers de stream/Job/partial, `attach_thread`) |
 | C9 | `src/engine.rs` | 1217 | 707 | −510 | 946 | R (retry/corrector/guard/install compartidos, `run_stream` sin duplicar feed) |
 | C9 | `src/voice_session.rs` | 845 | 491 | −354 | 633 | R (Ola A1: captura/VAD/pump en `audio.rs`; A2: `attach_thread`) |
@@ -239,7 +239,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `RecognitionSessionPolicy.java` | 15 | Extraído en `49d7bc7` (+13 netas). |
 | | **Subtotal nuevas (30)** | **1540** | |
 
-**Reconciliación exacta (Ola B1):** `15 535` (Java baseline) + `1 540` (Java nuevas, 30 arch.) + `7 072` (Rust: `4 995` `src` + `2 077` `crates`) = **`24 147`** líneas totales (`17 075` Java + `7 072` Rust) — `0` desajustes contra disco.
+**Reconciliación exacta (Ola B3):** `15 526` (Java baseline) + `1 540` (Java nuevas, 30 arch.) + `7 072` (Rust: `4 995` `src` + `2 077` `crates`) = **`24 138`** líneas totales (`17 066` Java + `7 072` Rust) — `0` desajustes contra disco.
 
 ---
 
@@ -382,6 +382,7 @@ Legacy intactos:  __/47
 | **D53** | **Ola A2 — dedup real medido, abstracciones net-negativas descartadas.** | `src/` **5 084 → 4 995** (−89): `attach_thread` compartido en `jni_util` y aplicado a 7 sitios de adjunción JNI (`subtitle` ×2, `recog_service` ×2, `voice_session` ×2, `transcribe_file`), `call_with_string`/`notify_str_session`, `run_stream` con un único bloque de feed, `should_finalize_segment`/`merge_fits`/`ends_with_sentence_punct` simplificados y `list_assets` compartido en `assets`. La dedup de las dos `Engine::load` y el helper `call_obj` se **descartaron**: rustfmt los expande y añaden líneas netas (regla "calidad > número"). `code_chars` Rust `160 539 → 159 879`; `gt120` Rust `2 → 1`. |
 | **D54** | **Ola B1 — eliminado el boilerplate `interface Host`.** | `OverlayScopeController` y `OverlayDismissTarget` reciben `FloatingOverlayService` package-private y `LocalModelSettings` recibe `PostProcessSettingsActivity`; los adaptadores anónimos y sus interfaces desaparecen. `OverlayDismissTarget.isOverTarget` se conserva `static` para el test congelado. La visibilidad de miembros internos del overlay pasa a package-private (misma clase contenedora), sin tocar `volatile int sessionId`, guardas `catch (Throwable)` ni FGS. Java main **17 179 → 17 075** (−104); se retiran además el Javadoc no-whitelist de `ReasoningOutput` y se justifica el `@SuppressLint` de `LiveSubtitleService`. |
 | **D55** | **Ola B2 cerrada sin cambio neto.** | `S11`: de las 5 copias de `wrapForNight`, solo `RustInputMethodService.buildInputView` aplica además `DynamicColors`, así que un único `themedContext`/`themedInflater` cambiaría el tema de los otros 4 sitios; y `nightContext` es un wrapper de una línea que suma 3 líneas netas. Multi-caller UI: solo 5 de los `ArrayAdapter` comparten el patrón `simple_spinner_item` + dropdown, con ahorro neto ≈ 4 líneas tras el helper (no compensa el riesgo en 5 Activities). FQNs: reemplazar 100+ nombres cualificados por `import` añade ~56 líneas netas (cada import es una línea y rara vez desenvuelve otra), prohibido por la regla de ahorro neto. `code_chars` bajaría pero `total` subiría: se descarta. |
+| **D56** | **Ola B3 parcial + S8 evaluado.** | Dedup real de animadores: `cancelAnimator(ValueAnimator)` compartido en `stopPulseAnimation`, `cancelAnimators` (`snap`/`dock`) y `cancelMoveAnimator`, más reutilización de `canMoveWindow()` en `animateMoveTo`; `FloatingOverlayService` **2 265 → 2 256** (−9). **S8 (tabla de verdad):** no hay colapso exacto de flags — `mIsResting` (modo reposo, 15 lecturas), `mIsRestingLeft` (restaura el lado en `reapplyTheme`/origen de arrastre, 4), `mIsRestingInPlace` (reposo ancorado al caret, 5), `mHoldArmed` (ventana push-to-talk, 6) y `mPillConfirmShowing` (ventana de glifo de entrega, 6) son independientes y se leen en rutas distintas; fusionarlos cambiaría comportamiento. El resto del objetivo de B3 (≤1 850) exigiría reestructurar `FloatingOverlayService` con riesgo conductual no verificable sin dispositivo: se documenta como suelo limpio local y el déficit se redistribuye. |
 
 ---
 
