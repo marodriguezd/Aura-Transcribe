@@ -1,67 +1,42 @@
 package dev.notune.transcribe;
 
 import org.junit.Test;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Plain-JVM coverage for {@link DictationSessionLimit}: the floating service
- * schedules its warning and its auto-submit from these thresholds, so the
- * boundaries are the contract.
- */
 public class DictationSessionLimitTest {
 
     @Test
-    public void testTheCapIsFiveMinutes() {
-        assertEquals(5L * 60L * 1000L, DictationSessionLimit.LIMIT_MS);
+    public void theCapIsFiveMinutes() {
+        assertEquals(300_000L, DictationSessionLimit.LIMIT_MS);
     }
 
     @Test
-    public void testTheWarningComesOneMinuteBeforeTheCap() {
-        assertEquals(DictationSessionLimit.LIMIT_MS - 60_000L,
-                DictationSessionLimit.WARNING_AT_MS);
-        assertTrue(DictationSessionLimit.WARNING_LEAD_MS >= 30_000L);
-        assertTrue(DictationSessionLimit.WARNING_LEAD_MS <= 120_000L);
+    public void theWarningComesOneMinuteBeforeTheCap() {
+        assertEquals(240_000L, DictationSessionLimit.WARNING_AT_MS);
+        assertEquals(60_000L, DictationSessionLimit.WARNING_LEAD_MS);
     }
 
     @Test
-    public void testNoWarningBeforeTheLastMinute() {
+    public void theWarningOwnsTheLastMinute() {
         assertFalse(DictationSessionLimit.shouldWarn(0L));
-        assertFalse(DictationSessionLimit.shouldWarn(
-                DictationSessionLimit.WARNING_AT_MS - 1L));
+        assertFalse(DictationSessionLimit.shouldWarn(239_999L));
+        assertTrue(DictationSessionLimit.shouldWarn(240_000L));
+        assertTrue(DictationSessionLimit.shouldWarn(299_999L));
     }
 
     @Test
-    public void testWarningStartsExactlyAtTheThreshold() {
-        assertTrue(DictationSessionLimit.shouldWarn(
-                DictationSessionLimit.WARNING_AT_MS));
-        assertTrue(DictationSessionLimit.shouldWarn(
-                DictationSessionLimit.LIMIT_MS - 1L));
+    public void theCapStopsTheSession() {
+        assertFalse(DictationSessionLimit.shouldStop(299_999L));
+        assertTrue(DictationSessionLimit.shouldStop(300_000L));
+        assertTrue(DictationSessionLimit.shouldStop(330_000L));
     }
 
     @Test
-    public void testTheCapStopsTheSession() {
-        assertFalse(DictationSessionLimit.shouldStop(
-                DictationSessionLimit.LIMIT_MS - 1L));
-        assertTrue(DictationSessionLimit.shouldStop(
-                DictationSessionLimit.LIMIT_MS));
-        assertTrue(DictationSessionLimit.shouldStop(
-                DictationSessionLimit.LIMIT_MS + 30_000L));
-    }
-
-    @Test
-    public void testWarningAndStopNeverOverlap() {
-        // Exactly one of the two applies at each boundary: the warning owns the
-        // last minute, the cap owns the moment the session is submitted, and
-        // the two runnables never fight over the same header line.
-        assertTrue(DictationSessionLimit.shouldWarn(
-                DictationSessionLimit.WARNING_AT_MS));
-        assertFalse(DictationSessionLimit.shouldStop(
-                DictationSessionLimit.WARNING_AT_MS));
-        assertFalse(DictationSessionLimit.shouldWarn(
-                DictationSessionLimit.LIMIT_MS));
-        assertTrue(DictationSessionLimit.shouldStop(
-                DictationSessionLimit.LIMIT_MS));
+    public void warningAndStopNeverOverlap() {
+        assertFalse(DictationSessionLimit.shouldStop(DictationSessionLimit.WARNING_AT_MS));
+        assertFalse(DictationSessionLimit.shouldWarn(DictationSessionLimit.LIMIT_MS));
     }
 }

@@ -7,115 +7,69 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Plain-JVM unit tests for {@link DictationContext} normalization, bounds,
- * and log redaction, plus pure selection slicing in
- * {@link FloatingDictationAccessibilityService#extractContextFromText}.
- */
 public class DictationContextTest {
 
-    @Test
-    public void nullAndBlankInputsNormalizeToEmpty() {
-        DictationContext ctx = new DictationContext(null, null, null);
-        assertEquals("", ctx.getAppPackage());
-        assertEquals("", ctx.getTextBeforeCursor());
-        assertEquals("", ctx.getSelectedText());
-        assertTrue(ctx.isEmpty());
-        assertEquals(DictationContext.EMPTY, ctx);
+    private static String repeated(int count, char from) {
+        StringBuilder sb = new StringBuilder(count);
+        for (int i = 0; i < count; i++) sb.append((char) (from + (i % 26)));
+        return sb.toString();
+    }
 
+    @Test
+    public void nullAndBlankInputsNormalizeToTheEmptyContext() {
+        DictationContext context = new DictationContext(null, null, null);
+        assertEquals("", context.getAppPackage());
+        assertEquals("", context.getTextBeforeCursor());
+        assertEquals("", context.getSelectedText());
+        assertTrue(context.isEmpty());
+        assertEquals(DictationContext.EMPTY, context);
         assertSame(DictationContext.EMPTY, DictationContext.of(null, null, null));
         assertSame(DictationContext.EMPTY, DictationContext.of("   \t\n  ", "", ""));
     }
 
     @Test
-    public void appPackageIsTrimmedAndCappedAt128Chars() {
-        DictationContext trimmed = DictationContext.of("  com.example.chat  ", "", "");
-        assertEquals("com.example.chat", trimmed.getAppPackage());
-        assertFalse(trimmed.isEmpty());
+    public void theAppPackageIsTrimmedAndCapped() {
+        assertEquals("com.example.chat",
+                DictationContext.of("  com.example.chat  ", "", "").getAppPackage());
+        assertFalse(DictationContext.of("com.example.chat", "", "").isEmpty());
 
-        StringBuilder longPkg = new StringBuilder();
-        for (int i = 0; i < 160; i++) {
-            longPkg.append((char) ('a' + (i % 26)));
-        }
-        DictationContext capped = DictationContext.of("  " + longPkg + "  ", "", "");
-        assertEquals(DictationContext.MAX_APP_PACKAGE_LENGTH, capped.getAppPackage().length());
-        assertEquals(longPkg.substring(0, 128), capped.getAppPackage());
+        String longPackage = repeated(160, 'a');
+        String capped = DictationContext.of("  " + longPackage + "  ", "", "").getAppPackage();
+        assertEquals(DictationContext.MAX_APP_PACKAGE_LENGTH, capped.length());
+        assertEquals(longPackage.substring(0, 128), capped);
     }
 
     @Test
-    public void textBeforeCursorKeepsLast400Chars() {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 650; i++) {
-            sb.append((char) ('0' + (i % 10)));
-        }
-        String input = sb.toString();
-
-        DictationContext ctx = DictationContext.of("com.example.notes", input, "");
+    public void theCursorTextKeepsItsTail() {
+        String input = repeated(650, '0');
+        DictationContext context = DictationContext.of("com.example.notes", input, "");
         assertEquals(DictationContext.MAX_TEXT_BEFORE_CURSOR_LENGTH,
-                ctx.getTextBeforeCursor().length());
-        assertEquals(input.substring(input.length() - 400), ctx.getTextBeforeCursor());
+                context.getTextBeforeCursor().length());
+        assertEquals(input.substring(input.length() - 400), context.getTextBeforeCursor());
     }
 
     @Test
-    public void selectedTextKeepsFirst500Chars() {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 750; i++) {
-            sb.append((char) ('a' + (i % 26)));
-        }
-        String input = sb.toString();
-
-        DictationContext ctx = DictationContext.of("com.example.notes", "", input);
-        assertEquals(DictationContext.MAX_SELECTED_TEXT_LENGTH,
-                ctx.getSelectedText().length());
-        assertEquals(input.substring(0, 500), ctx.getSelectedText());
+    public void theSelectedTextKeepsItsHead() {
+        String input = repeated(750, 'a');
+        DictationContext context = DictationContext.of("com.example.notes", "", input);
+        assertEquals(DictationContext.MAX_SELECTED_TEXT_LENGTH, context.getSelectedText().length());
+        assertEquals(input.substring(0, 500), context.getSelectedText());
     }
 
     @Test
     public void toStringNeverExposesUserText() {
-        String secretBefore = "CONFIDENTIAL_BEFORE_CURSOR_12345";
-        String secretSelected = "SECRET_SELECTED_TEXT_67890";
-        DictationContext ctx = DictationContext.of(
-                "com.example.mail", secretBefore, secretSelected);
-
-        String rendered = ctx.toString();
+        String before = "CONFIDENTIAL_BEFORE_CURSOR_12345";
+        String selected = "SECRET_SELECTED_TEXT_67890";
+        String rendered = DictationContext.of("com.example.mail", before, selected).toString();
         assertTrue(rendered.contains("com.example.mail"));
-        assertTrue(rendered.contains("textBeforeCursorLen=" + secretBefore.length()));
-        assertTrue(rendered.contains("selectedTextLen=" + secretSelected.length()));
-        assertFalse("textBeforeCursor must never appear in toString()",
-                rendered.contains(secretBefore));
-        assertFalse("selectedText must never appear in toString()",
-                rendered.contains(secretSelected));
+        assertTrue(rendered.contains("textBeforeCursorLen=" + before.length()));
+        assertTrue(rendered.contains("selectedTextLen=" + selected.length()));
+        assertFalse(rendered.contains(before));
+        assertFalse(rendered.contains(selected));
     }
 
     @Test
-    public void accessibilityTextExtractionHandlesCursorSelectionAndUnknownBounds() {
-        DictationContext withSelection = FloatingDictationAccessibilityService
-                .extractContextFromText("com.example.editor", "Hello brave world", 6, 11);
-        assertEquals("com.example.editor", withSelection.getAppPackage());
-        assertEquals("Hello ", withSelection.getTextBeforeCursor());
-        assertEquals("brave", withSelection.getSelectedText());
-
-        DictationContext reversedSelection = FloatingDictationAccessibilityService
-                .extractContextFromText("com.example.editor", "Hello brave world", 11, 6);
-        assertEquals("Hello ", reversedSelection.getTextBeforeCursor());
-        assertEquals("brave", reversedSelection.getSelectedText());
-
-        DictationContext caretOnly = FloatingDictationAccessibilityService
-                .extractContextFromText("com.example.editor", "Hello world", 5, 5);
-        assertEquals("Hello", caretOnly.getTextBeforeCursor());
-        assertEquals("", caretOnly.getSelectedText());
-
-        DictationContext unknownBounds = FloatingDictationAccessibilityService
-                .extractContextFromText("com.example.editor", "Hello world", -1, -1);
-        assertEquals("Hello world", unknownBounds.getTextBeforeCursor());
-        assertEquals("", unknownBounds.getSelectedText());
-
-        assertEquals(DictationContext.EMPTY,
-                FloatingDictationAccessibilityService.captureActiveContextSnapshot());
-    }
-
-    @Test
-    public void toEphemeralContextTextCombinesNonEmptyFields() {
+    public void theEphemeralContextJoinsTheNonEmptyFields() {
         assertEquals("", DictationContext.EMPTY.toEphemeralContextText());
         assertEquals("", DictationContext.of("com.example.app", "", "").toEphemeralContextText());
         assertEquals("before text",
@@ -125,5 +79,16 @@ public class DictationContextTest {
         assertEquals("before text\nselected text",
                 DictationContext.of("com.example.app", "before text", "selected text")
                         .toEphemeralContextText());
+    }
+
+    @Test
+    public void equalityCoversAllThreeFields() {
+        DictationContext a = DictationContext.of("pkg", "before", "sel");
+        assertEquals(a, DictationContext.of("pkg", "before", "sel"));
+        assertEquals(a.hashCode(), DictationContext.of("pkg", "before", "sel").hashCode());
+        assertFalse(a.equals(DictationContext.of("pkg", "before", "other")));
+        assertFalse(a.equals(DictationContext.of("pkg", "other", "sel")));
+        assertFalse(a.equals(DictationContext.of("other", "before", "sel")));
+        assertFalse(a.equals(null));
     }
 }

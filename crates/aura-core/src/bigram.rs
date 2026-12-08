@@ -1,8 +1,5 @@
-//! Character-bigram extraction and cosine similarity for orthographic tiebreaking.
-
 use std::collections::HashMap;
 
-/// Computes character-bigram frequencies and the L2 norm for a string.
 pub fn compute_bigrams(s: &str) -> (HashMap<(char, char), u32>, f64) {
     let mut m = HashMap::new();
     let mut chars = s.chars();
@@ -16,16 +13,12 @@ pub fn compute_bigrams(s: &str) -> (HashMap<(char, char), u32>, f64) {
     (m, norm)
 }
 
-/// Computes character-bigram cosine similarity between two strings.
-///
-/// Returns a value in [0.0, 1.0] where 1.0 indicates identical bigram distribution.
 pub fn bigram_cosine(a: &str, b: &str) -> f64 {
     let (ca, na) = compute_bigrams(a);
     let (cb, nb) = compute_bigrams(b);
     cosine_similarity_precomputed(&ca, na, &cb, nb)
 }
 
-/// Fast cosine similarity using precomputed bigram count maps and L2 norms.
 #[inline]
 pub fn cosine_similarity_precomputed(
     counts_a: &HashMap<(char, char), u32>,

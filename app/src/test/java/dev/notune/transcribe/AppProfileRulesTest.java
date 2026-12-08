@@ -8,9 +8,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,9 +15,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Plain-JVM unit tests for {@link AppProfileRules}.
- */
 public class AppProfileRulesTest {
 
     private File filesDir;
@@ -37,8 +31,19 @@ public class AppProfileRulesTest {
         deleteRecursively(filesDir);
     }
 
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursively(child);
+        file.delete();
+    }
+
+    private File markerFile() {
+        return new File(filesDir, AppProfileRules.FILE_NAME);
+    }
+
     @Test
-    public void saveAndLoadRoundTrip() {
+    public void rulesRoundTripAndUpdateInPlace() {
         assertTrue(rules.loadAll().isEmpty());
         assertTrue(rules.putRule("com.whatsapp", "Casual"));
         assertTrue(rules.putRule("com.google.android.gm", "Work email"));
@@ -50,13 +55,12 @@ public class AppProfileRulesTest {
         assertEquals("Work email", loaded.get("com.google.android.gm"));
         assertEquals(PromptProfiles.DEFAULT_ID, loaded.get("com.termux"));
 
-        // Updating an existing package replaces the mapping cleanly.
         assertTrue(rules.putRule("com.whatsapp", "Formal"));
         assertEquals("Formal", rules.loadAll().get("com.whatsapp"));
     }
 
     @Test
-    public void ignoresBlankAndMalformedLines() throws IOException {
+    public void blankAndMalformedLinesAreIgnored() throws IOException {
         String raw = "\n"
                 + "   \n"
                 + "no_equals_sign\n"
@@ -66,8 +70,7 @@ public class AppProfileRulesTest {
                 + "com.bad.profile=../escape\n"
                 + "com.valid.one=Work notes\r\n"
                 + "  com.valid.two = Casual  \n";
-        Files.write(new File(filesDir, AppProfileRules.FILE_NAME).toPath(),
-                raw.getBytes(StandardCharsets.UTF_8));
+        Files.write(markerFile().toPath(), raw.getBytes(StandardCharsets.UTF_8));
 
         Map<String, String> loaded = rules.loadAll();
         assertEquals(2, loaded.size());
@@ -76,7 +79,7 @@ public class AppProfileRulesTest {
     }
 
     @Test
-    public void rejectsInvalidPackageNamesAndProfileIds() {
+    public void invalidPackageNamesAndProfileIdsAreRefused() {
         assertFalse(rules.putRule(null, "Work"));
         assertFalse(rules.putRule("", "Work"));
         assertFalse(rules.putRule("   ", "Work"));
@@ -89,12 +92,9 @@ public class AppProfileRulesTest {
         assertFalse(rules.putRule("..", "Work"));
 
         StringBuilder tooLong = new StringBuilder();
-        for (int i = 0; i < AppProfileRules.MAX_PACKAGE_LENGTH + 1; i++) {
-            tooLong.append('a');
-        }
+        for (int i = 0; i <= AppProfileRules.MAX_PACKAGE_LENGTH; i++) tooLong.append('a');
         assertFalse(rules.putRule(tooLong.toString(), "Work"));
 
-        // Invalid profile IDs
         assertFalse(rules.putRule("com.example.app", null));
         assertFalse(rules.putRule("com.example.app", ""));
         assertFalse(rules.putRule("com.example.app", "../escape"));
@@ -107,65 +107,55 @@ public class AppProfileRulesTest {
     }
 
     @Test
-    public void removeRuleDeletesMarkerFileWhenLastRuleRemoved() {
+    public void removingTheLastRuleRemovesTheMarkerFile() {
         assertTrue(rules.putRule("com.whatsapp", "Casual"));
-        assertTrue(new File(filesDir, AppProfileRules.FILE_NAME).exists());
+        assertTrue(markerFile().exists());
 
         assertTrue(rules.removeRule("com.whatsapp"));
         assertTrue(rules.loadAll().isEmpty());
-        assertFalse(new File(filesDir, AppProfileRules.FILE_NAME).exists());
+        assertFalse(markerFile().exists());
 
-        // Removing an absent valid package is idempotent; invalid package returns false.
         assertTrue(rules.removeRule("com.whatsapp"));
         assertFalse(rules.removeRule("bad pkg"));
     }
 
     @Test
-    public void resolveProfileIdAppliesRulesAndFallsBackCleanly() {
+    public void resolutionAppliesRulesAndFallsBackCleanly() {
         assertTrue(rules.putRule("com.whatsapp", "Casual"));
         assertTrue(rules.putRule("com.google.android.gm", "DeletedProfile"));
         assertTrue(rules.putRule("com.termux", PromptProfiles.DEFAULT_ID));
 
-        Set<String> available = new HashSet<>(Arrays.asList("Casual", "Work"));
-
-        assertEquals("Casual",
-                rules.resolveProfileId("com.whatsapp", "Work", available));
-        assertEquals("Work",
-                rules.resolveProfileId("com.unmapped.app", "Work", available));
-        assertEquals("Work",
-                rules.resolveProfileId("", "Work", available));
-        assertEquals("Work",
-                rules.resolveProfileId(null, "Work", available));
-        // Mapped profile no longer exists -> fall back to global active profile.
-        assertEquals("Work",
-                rules.resolveProfileId("com.google.android.gm", "Work", available));
-        // Built-in default is always valid even if omitted from custom set.
+        Set<String> available = Set.of("Casual", "Work");
+        assertEquals("Casual", rules.resolveProfileId("com.whatsapp", "Work", available));
+        assertEquals("Work", rules.resolveProfileId("com.unmapped.app", "Work", available));
+        assertEquals("Work", rules.resolveProfileId("", "Work", available));
+        assertEquals("Work", rules.resolveProfileId(null, "Work", available));
+        assertEquals("Work", rules.resolveProfileId("com.google.android.gm", "Work", available));
         assertEquals(PromptProfiles.DEFAULT_ID,
                 rules.resolveProfileId("com.termux", "Work", available));
+
+        assertEquals("Work", AppProfileRules.resolveProfileId(null, "com.whatsapp", "Work", available));
+        assertEquals("Work", AppProfileRules.resolveProfileId(Map.of(), "com.whatsapp", "Work", available));
+        assertEquals("Work",
+                AppProfileRules.resolveProfileId(Map.of("com.whatsapp", "Casual"),
+                        "com.whatsapp", "Work", null));
+        assertEquals("Casual",
+                AppProfileRules.resolveProfileId(Map.of("com.whatsapp", "Casual"),
+                        "com.whatsapp", "Work", Set.of("Casual")));
     }
 
     @Test
-    public void pruneMissingProfilesRemovesDanglingRulesAndKeepsValidAndDefault() {
+    public void pruningRemovesDanglingRulesAndKeepsValidOnes() {
         assertTrue(rules.putRule("com.whatsapp", "Casual"));
         assertTrue(rules.putRule("com.google.android.gm", "DeletedProfile"));
         assertTrue(rules.putRule("com.slack", "AlsoDeleted"));
         assertTrue(rules.putRule("com.termux", PromptProfiles.DEFAULT_ID));
 
-        int pruned = rules.pruneMissingProfiles(Collections.singleton("Casual"));
-        assertEquals(2, pruned);
-
+        assertEquals(2, rules.pruneMissingProfiles(Set.of("Casual")));
         Map<String, String> remaining = rules.loadAll();
         assertEquals(2, remaining.size());
         assertEquals("Casual", remaining.get("com.whatsapp"));
         assertEquals(PromptProfiles.DEFAULT_ID, remaining.get("com.termux"));
-    }
-
-    private static void deleteRecursively(File file) {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) {
-            for (File child : children) deleteRecursively(child);
-        }
-        file.delete();
+        assertEquals(0, rules.pruneMissingProfiles(Set.of("Casual")));
     }
 }

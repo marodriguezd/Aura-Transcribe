@@ -7,39 +7,22 @@ import org.junit.Test;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/**
- * JVM unit tests for {@link AsrEngineBridge}: verifies that {@code unloadIfIdle()}
- * is a strict no-op when the native ASR library has never been marked loaded, and
- * fails closed (returns {@code false}) on the host JVM when JNI symbols are absent.
- */
 public class AsrEngineBridgeTest {
 
     @Before
-    public void setUp() {
-        AsrEngineBridge.resetForTest(false);
-    }
-
     @After
-    public void tearDown() {
+    public void resetNativeFlag() {
         AsrEngineBridge.resetForTest(false);
     }
 
     @Test
-    public void unloadIfIdleIsStrictNoOpBeforeNativeLoaded() {
+    public void unloadIsANoOpUntilTheNativeLibraryIsMarkedLoaded() {
         assertFalse(AsrEngineBridge.wasNativeLoadedForTest());
         assertFalse(AsrEngineBridge.unloadIfIdle());
         assertFalse(AsrEngineBridge.wasNativeLoadedForTest());
-    }
 
-    @Test
-    public void markNativeLoadedUpdatesFlagAndHandlesMissingJniGracefully() {
         AsrEngineBridge.markNativeLoaded();
         assertTrue(AsrEngineBridge.wasNativeLoadedForTest());
-        // On plain JVM there is no libandroid_transcribe_app.so loaded:
-        // UnsatisfiedLinkError must be caught and return false.
-        assertFalse(AsrEngineBridge.unloadIfIdle());
-
-        AsrEngineBridge.resetForTest(false);
-        assertFalse(AsrEngineBridge.wasNativeLoadedForTest());
+        assertFalse("no native library exists on the host JVM", AsrEngineBridge.unloadIfIdle());
     }
 }

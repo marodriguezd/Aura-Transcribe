@@ -3,9 +3,6 @@ use crate::jni_util::JvmGlobalRef;
 use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
 
-/// Called after the user changes the model selection (or language hint):
-/// drops the current engine and reloads with the new selection, reporting
-/// progress via the activity's `onStatusUpdate` callback.
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_ModelsActivity_reloadModelNative(
     env: JNIEnv,

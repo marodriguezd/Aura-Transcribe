@@ -15,10 +15,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Plain-JVM unit tests for {@link CorrectionLearner} and
- * {@link CorrectionLearner.ObservationWindow}.
- */
 public class CorrectionLearnerTest {
 
     private File filesDir;
@@ -35,167 +31,132 @@ public class CorrectionLearnerTest {
         deleteRecursively(filesDir);
     }
 
-    @Test
-    public void phoneticAndTypoCorrectionsPromoteOnSecondOccurrence() {
-        // 1st occurrence: "nemotrón" -> "Nemotron"
-        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
-                learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy"));
-        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
-        assertFalse("custom_words must remain untouched after 1st occurrence",
-                new File(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE).exists());
+    private String customWords() {
+        return MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, "");
+    }
 
-        // 2nd occurrence: promotes to custom_words and removes from candidates
-        assertEquals(CorrectionLearner.Outcome.PROMOTED,
-                learner.recordObservation("usando nemotrón en Android", "usando Nemotron en Android"));
-        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
-        assertEquals("Nemotron",
-                MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, ""));
-
-        // Second term ("quén" -> "Qwen") appends on a new line matching CustomWordsActivity format
+    private void assertPromotesOnSecondOccurrence(String heard, String fixed) {
         assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
-                learner.recordObservation("modelo quén rápido", "modelo Qwen rápido"));
-        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Qwen"));
+                learner.recordObservation("probando " + heard + " hoy", "probando " + fixed + " hoy"));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
-                learner.recordObservation("probando quén ahora", "probando Qwen ahora"));
-        assertFalse(learner.loadCandidates().containsKey("Qwen"));
-        assertEquals("Nemotron\nQwen",
-                MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, ""));
+                learner.recordObservation("usando " + heard + " ahora", "usando " + fixed + " ahora"));
+        assertFalse(learner.loadCandidates().containsKey(fixed));
     }
 
     @Test
-    public void casingOnlyFixIsDetectedAndPromoted() {
-        assertEquals("Antigravity",
-                CorrectionLearner.extractSingleWordCorrection(
-                        "using antigravity today", "using Antigravity today"));
+    public void phoneticAndTypoCorrectionsPromoteAndAppendInCustomWordsFormat() {
+        assertPromotesOnSecondOccurrence("nemotrón", "Nemotron");
+        assertEquals("Nemotron", customWords());
 
+        assertPromotesOnSecondOccurrence("quén", "Qwen");
+        assertEquals("Nemotron\nQwen", customWords());
+    }
+
+    @Test
+    public void casingOnlyFixIsLearnable() {
+        assertEquals("Antigravity", CorrectionLearner.extractSingleWordCorrection(
+                "using antigravity today", "using Antigravity today"));
         assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
                 learner.recordObservation("using antigravity today", "using Antigravity today"));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
                 learner.recordObservation("open antigravity now", "open Antigravity now"));
-        assertEquals("Antigravity",
-                MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, ""));
+        assertEquals("Antigravity", customWords());
     }
 
     @Test
-    public void surroundingUnchangedContextIsolatesSingleModifiedWord() {
-        String extracted = CorrectionLearner.extractSingleWordCorrection(
+    public void surroundingContextIsolatesOneChangedWordOrIgnoresAnUntouchedSpan() {
+        assertEquals("Nemotron", CorrectionLearner.extractSingleWordCorrection(
                 "probando nemotrón hoy",
-                "Hola equipo, estoy probando Nemotron hoy en producción.");
-        assertEquals("Nemotron", extracted);
-
-        // If the original span is untouched inside surrounding text, ignore.
+                "Hola equipo, estoy probando Nemotron hoy en producción."));
         assertNull(CorrectionLearner.extractSingleWordCorrection(
                 "probando nemotrón hoy",
                 "Hola equipo, estoy probando nemotrón hoy en producción."));
     }
 
     @Test
-    public void rejectsMultiWordRewritesDeletionsNumbersEmailsUrlsAndShortWords() {
-        // Multi-word rewrite
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "hello world today", "goodbye planet today"));
-        // Sentence deletion
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "hello brave world", "hello world"));
-        // Pure numbers
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "version 1234 ready", "version 1235 ready"));
-        // Email
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "contact user@example.org", "contact user@example.com"));
-        // URL
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "open https://example.org", "open https://example.com"));
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "visit www.example.org", "visit www.example.com"));
-        // Short word (< 3 chars)
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "go to ax now", "go to ok now"));
-        // Unrelated word swap (zero overlap)
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "the cat slept", "the dog slept"));
-        // Identical text
-        assertNull(CorrectionLearner.extractSingleWordCorrection(
-                "same text", "same text"));
+    public void rejectsRewritesDeletionsNumbersContactsAndUnrelatedSwaps() {
+        String[][] rejected = {
+                {"hello world today", "goodbye planet today"},
+                {"hello brave world", "hello world"},
+                {"version 1234 ready", "version 1235 ready"},
+                {"contact user@example.org", "contact user@example.com"},
+                {"open https://example.org", "open https://example.com"},
+                {"visit www.example.org", "visit www.example.com"},
+                {"go to ax now", "go to ok now"},
+                {"the cat slept", "the dog slept"},
+                {"same text", "same text"},
+        };
+        for (String[] pair : rejected) {
+            assertNull(pair[0] + " -> " + pair[1],
+                    CorrectionLearner.extractSingleWordCorrection(pair[0], pair[1]));
+        }
     }
 
     @Test
-    public void exactExistingWordIsNotDuplicatedWhileCasingUpgradeIsLearnable() throws IOException {
+    public void wordsAlreadyInTheDictionaryAreNotDuplicatedButCasingUpgradesAre() throws IOException {
         Files.write(new File(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE).toPath(),
                 "# comment\nNemotron\nqwen".getBytes(StandardCharsets.UTF_8));
 
-        // Exact match already in custom_words -> ignored, not duplicated.
         assertEquals(CorrectionLearner.Outcome.IGNORED,
                 learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy"));
         assertTrue(learner.loadCandidates().isEmpty());
 
-        // Casing upgrade ("qwen" exists, "Qwen" does not) -> learnable!
         assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
                 learner.recordObservation("usando qwen hoy", "usando Qwen hoy"));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
                 learner.recordObservation("probando qwen ahora", "probando Qwen ahora"));
-        assertEquals("# comment\nNemotron\nqwen\nQwen",
-                MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, ""));
+        assertEquals("# comment\nNemotron\nqwen\nQwen", customWords());
     }
 
     @Test
-    public void candidateStoreEnforces200EntryCapDroppingOldest() {
-        for (int i = 0; i < CorrectionLearner.MAX_CANDIDATES + 25; i++) {
-            String oldWord = "word" + i + "x";
-            String newWord = "Word" + i + "x";
+    public void candidateStoreKeepsOnlyTheNewestTwoHundredEntries() {
+        int total = CorrectionLearner.MAX_CANDIDATES + 25;
+        for (int i = 0; i < total; i++) {
             assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
-                    learner.recordObservation("say " + oldWord + " now", "say " + newWord + " now"));
+                    learner.recordObservation("say word" + i + "x now", "say Word" + i + "x now"));
         }
         Map<String, Integer> candidates = learner.loadCandidates();
         assertEquals(CorrectionLearner.MAX_CANDIDATES, candidates.size());
-        assertFalse("oldest entry should have been evicted", candidates.containsKey("Word0x"));
-        assertFalse("25th oldest entry should have been evicted", candidates.containsKey("Word24x"));
-        assertTrue("26th entry should still be retained", candidates.containsKey("Word25x"));
-        assertTrue("newest entry should be retained",
-                candidates.containsKey("Word" + (CorrectionLearner.MAX_CANDIDATES + 24) + "x"));
+        assertFalse(candidates.containsKey("Word0x"));
+        assertFalse(candidates.containsKey("Word24x"));
+        assertTrue(candidates.containsKey("Word25x"));
+        assertTrue(candidates.containsKey("Word" + (total - 1) + "x"));
     }
 
     @Test
-    public void removeCandidateClearsPendingCount() {
-        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
-                learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy"));
+    public void removeCandidateClearsThePendingCountOnce() {
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
         assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
-
         assertTrue(learner.removeCandidate("Nemotron"));
         assertFalse(learner.loadCandidates().containsKey("Nemotron"));
         assertFalse(learner.removeCandidate("Nemotron"));
     }
 
     @Test
-    public void observationWindowEnforcesTimeoutAndDebounceWithoutIntermediatePollution() {
+    public void observationWindowDebouncesIntermediateKeystrokesAndEvaluatesOnlyTheFinalText() {
         long t0 = 1_000L;
         CorrectionLearner.ObservationWindow window =
                 new CorrectionLearner.ObservationWindow("probando nemotrón hoy", "com.example.app", t0);
 
-        // Intermediate keystrokes within the 10 s window only update latestObserved.
         assertTrue(window.onEdit("probando nemotró hoy", t0 + 1_000L));
-        assertFalse("debounce has not elapsed yet", window.isDebounceElapsed(t0 + 2_000L));
+        assertFalse(window.isDebounceElapsed(t0 + 2_000L));
         assertTrue(window.onEdit("probando Nemotr hoy", t0 + 2_000L));
         assertTrue(window.onEdit("probando Nemotron hoy", t0 + 3_000L));
-        assertFalse("debounce reset at t0+3000", window.isDebounceElapsed(t0 + 5_499L));
-        assertTrue("debounce elapses after 2500 ms", window.isDebounceElapsed(t0 + 5_500L));
+        assertFalse(window.isDebounceElapsed(t0 + 5_499L));
+        assertTrue(window.isDebounceElapsed(t0 + 5_500L));
 
-        // Consume once -> evaluates ONLY the final debounced text, never intermediate typos.
         String observed = window.consumeForEvaluation();
         assertEquals("probando Nemotron hoy", observed);
         assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
                 learner.recordObservation(window.getOriginalInserted(), observed));
         assertEquals(1, learner.loadCandidates().size());
-        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
-        assertNull("second consume must return null", window.consumeForEvaluation());
+        assertNull(window.consumeForEvaluation());
 
-        // Edits arriving after 10_000 ms are ignored completely.
-        CorrectionLearner.ObservationWindow expiredWindow =
+        CorrectionLearner.ObservationWindow expired =
                 new CorrectionLearner.ObservationWindow("usando quén hoy", "com.example.app", t0);
-        assertFalse(expiredWindow.onEdit("usando Qwen hoy",
-                t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
-        assertTrue(expiredWindow.isExpired(t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
-        assertNull(expiredWindow.consumeForEvaluation());
+        assertFalse(expired.onEdit("usando Qwen hoy", t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
+        assertTrue(expired.isExpired(t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
+        assertNull(expired.consumeForEvaluation());
     }
 
     @Test

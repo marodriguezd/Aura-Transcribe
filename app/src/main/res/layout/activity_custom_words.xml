@@ -18,8 +18,6 @@
             app:title="@string/cw_title" />
     </com.google.android.material.appbar.AppBarLayout>
 
-    <!-- Adaptive content width: content_horizontal_margin grows with the window
-         size class (16dp compact / 48dp at w600dp / 140dp at w840dp). -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
