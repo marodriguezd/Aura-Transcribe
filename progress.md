@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases 0, S, T, 1, 2, 3 cerradas; Fase 4 Ola A1 CERRADA con CI verde (`47909705650` en `b543aab`, ambos jobs `success`). Fase 5 (Java + Layouts) REABIERTA (`D50`). Siguiente: Ola A2 (`jni_util` + `engine` + `subtitle` + `assets`).**
+> **Estado: Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Pendientes: Ola B4 (10 clases grandes Java) y Ola D / Fase 6.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,21 +26,21 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`). Siguiente: B4.** |
-| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `0baea35` / run `48049549860`) |
+| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`); docs `cddbb77` (`48052133636`). Siguiente: B4.** |
+| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde `0baea35` / run `48049549860`, docs `cddbb77` / run `48052133636`) |
 | Producción (Java main + Rust) | **24 138** líneas (Java **17 066** = 15 526 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **513 967** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
-| Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (1 Javadoc no-whitelist en `ReasoningOutput.java:3`; falta nota en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
+| Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (whitelist y notas técnicas; `ReasoningOutput` sin Javadoc no-whitelist; nota `@SuppressLint` presente en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado tras refactor estructural real sin minificación) |
 | Avance neto en líneas | **−25,29 %** (−8 170 líneas vs 32 308: Java −6 716, Rust −1 454) |
-| Hito alcanzado | **Hito S superado; Ola A1 verde (`47909705650`), en ruta estructural hacia B/C** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
-| Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`39f0950`):** run **`47948254851`** (Ola C1; ambos jobs `success`; antes `bec475d` `47943493650` Ola B1 verde). Detalle histórico: `47943493650` (ambos jobs `success`: `Verification & Gauntlet` + `Build & Deploy APK`; antes `2423977` `47935916475` Ola A2 verde; `f147a19` `47940871628` rojo por `context` en `OverlayDismissTarget`, corregido en `bec475d`). Verificable con `gh run view <id> --json conclusion,jobs` o vía API pública REST. |
+| Hito alcanzado | **Fases S, T, 2, 4 y Olas B1–B3 + C1–C2 cerradas; en ruta hacia B4 → Ola D** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
+| Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`cddbb77`, run `48052133636`) y último código (`0baea35`, run `48049549860`, Ola C2):** ambos jobs `success`. Historial reciente: `dea99cd` `48023136721` (B3), `39f0950` `47948254851` (C1), `bec475d` `47943493650` (B1), `2423977` `47935916475` (A2). En Ola D falta re-validar `android_release.yml` (`validation_only=true`, último en `f118d07` / `47546325102`). Verificable con `gh run view <id>` o vía API pública REST. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
 | Regresiones confirmadas (S18) | **Todas cerradas en Fase S/T** (`volatile int sessionId` + `SessionIdVisibilityTest`, `FloatingOverlayTest` verde, minificación revertida, `mSnooze.clear()` en `onDestroy`, `@SuppressWarnings`/`@SuppressLint` y `// SAFETY:` restaurados) |
-| Gates locales (`2026-12-07`, tras Ola A2) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 251`) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
+| Gates locales (`2026-12-08`, en `cddbb77` / `0baea35`) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 138`) · layouts **2 408** (`styles.xml` **41**) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
 | Device smoke | **No hecho** |
 
 ---
@@ -76,12 +76,12 @@
 - [x] `bindOverlayViews()` y `MainActivity.postToUi()`
 - [x] `SettingsManager` S9: los 12 alias privados de `MarkerStore` eliminados (llamadas directas); una tabla-enum adicional no da ahorro neto (D47)
 - [x] `safely()` evaluado: los 70 `catch (Throwable)` son heterogéneos y mayormente guardas FGS/`addView`; sin ahorro neto (D47)
-- [ ] Evaluar `ThemePrefs.themedInflater()` si produce ahorro neto real
+- [x] Evaluar `ThemePrefs.themedInflater()` (`D55` — descartado en B2 sin ahorro neto)
 
 ### Fase 3 — Métodos-dios Java
 - [x] Todos los métodos top-level > 60 líneas divididos (`0` restantes en Java main en `faac2e2`)
 
-### Fase 4 — Rust (**REABIERTA `D50`: `crates/` cerrado; `src/` pasa a Olas A1–A2 estructurales**)
+### Fase 4 — Rust (**CERRADA: `crates/` + Olas A1–A2 cerradas con CI verde**)
 - [x] **Clúster 1 (`crates/aura-core` + `crates/aura-llm`):** `corrector.rs` 440, `phonetic.rs` 156, `context.rs` 213, `engine.rs` 384, `sanitize.rs` 201, `lib.rs` 198 (−206 líneas, −2 076 `code_chars`, **CI verde `47835428153`**)
 - [x] **Micro-dedup Clústeres 2–4 en `src/`:** `VoiceSessionSlot` (`floating`/`ime`/`recognize`), `send_cmd`/`call_text`/`preload_in_background`, `retry_primary_language`/`correct_or_raw`/`guarded_transcription`/`install_engine`, `overflow`/`queue_job` (`5 237 → 5 120`, −117 lín.; verificado completo en `93780f8` / `47863003018` tras `Build` cancelled en `47857546501`).
 - [x] **Ola A1 (estructural, `D52`):** `SendStream`, `open_mic_16k_mono`, `EndpointVad` y `run_streaming_pump` consolidados en `src/audio.rs` (466); `voice_session.rs` (792 → 639) y `recog_service.rs` (619 → 489) sólo mapean `StreamOutcome` a sus callbacks (`6` `call_and_clear`, `0` `env.call_method`). `src/` 5 120 → **5 084**. **CI VERDE `47909705650` en `b543aab` (ambos jobs `success`).**
@@ -93,10 +93,10 @@
 - [x] **Incrementos 1–2 (`93780f8` `47863003018` y `66d5e25` `47881655241`):** `VoiceRecognitionService` (`dispatch` + `hypothesisBundle`, 231 → 223), `ReasoningOutput` (`LocalLlmBridge` 204 → 169, `NeuroSymbolicHarness` 628 → 593, +44 = −26 netas), `abandonPauseAudio` (`RustInputMethodService` 1 001 → 975), `overflowCut` (`LiveSubtitleService` 936 → 929).
 - [x] **Ola B1 (`D54`):** eliminado `interface Host` en `OverlayScopeController`, `OverlayDismissTarget` y `LocalModelSettings`; Javadoc no-whitelist de `ReasoningOutput` retirado y `@SuppressLint` de `LiveSubtitleService` justificado. Java 17 179 → **17 075** (−104). **CI VERDE `47943493650` en `bec475d`.**
 - [x] **Ola B2 (`D55`):** evaluada y cerrada **sin cambio neto**. Los helpers `S11` y la extracción de adapters/diálogos no dan ahorro neto (solo 1 de los 5 sitios aplica `DynamicColors`; rustfmt expande las firmas de los helpers), y el reemplazo masivo de FQNs por `import` **sube** ~56 líneas netas (cada `import` cuesta una línea y casi nunca desenvuelve otra), así que se descarta por la regla "si añade líneas netas, descártalo".
-- [ ] **Ola B3:** consolidación interna en `FloatingOverlayService` (2 298 → ≤ 1 850) + evaluación con tabla de verdad de **S8** (flags paralelos del overlay).
-- [ ] **Ola B4:** reducción estructural neta real en `MainActivity`, `RustInputMethodService`, `LiveSubtitleService`, `PostProcessor`, `PostProcessSettingsActivity`, `FloatingDictationAccessibilityService`, `SettingsManager`, `ModelsActivity`, `TranscribeFileActivity`, `AudioDeviceManager`.
+- [x] **Ola B3:** consolidación interna en `FloatingOverlayService` (`2 298 → 2 256`: `cancelAnimator` y `canMoveWindow()`) + evaluación con tabla de verdad de **S8** (`D56`). **CI VERDE `48023136721` en `dea99cd`.**
+- [ ] **Ola B4:** reducción estructural neta real en `RustInputMethodService` (975), `MainActivity` (972), `LiveSubtitleService` (930), `PostProcessor` (881), `PostProcessSettingsActivity` (862), `FloatingDictationAccessibilityService` (776), `SettingsManager` (755), `ModelsActivity` (584), `TranscribeFileActivity` (570), `AudioDeviceManager` (547).
 - [x] **Ola C1:** eliminadas las **212** líneas de comentarios XML de los 12 layouts (`res/layout` 2 662 → **2 450**); árbol XML (tags/atributos/hijos) verificado idéntico por canonicación. **CI VERDE `47948254851` en `39f0950`.**
-- [x] **Ola C2:** `AuraCard` extraído a `styles.xml` y aplicado a las **14** `MaterialCardView` con bloque idéntico; equivalencia de atributos resueltos verificada elemento a elemento. `res/layout` 2 450 → **2 407**, `styles.xml` 32 → 41 (neto **−34**). Sin tocar `strings.xml` ni IDs.
+- [x] **Ola C2:** `AuraCard` extraído a `styles.xml` y aplicado a las **14** `MaterialCardView` con bloque idéntico; equivalencia de atributos resueltos verificada elemento a elemento. `res/layout` 2 450 → **2 408**, `styles.xml` 32 → 41 (neto **−33**). Sin tocar `strings.xml` ni IDs. **CI VERDE `48049549860` en `0baea35`.**
 
 ### Fase 6 — Cierre
 - [ ] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120`
@@ -201,9 +201,9 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C9 | `src/main_activity.rs` | 27 | 40 | +13 | 27 | FIJO |
 | C9 | `src/models.rs` | 26 | 40 | +14 | 23 | FIJO |
 | C9 | `src/lib.rs` | 14 | 40 | +26 | 14 | FIJO |
-| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7072** | `crates/` hecho; `src/` Ola A1 + A2 hechas, pendiente CI |
+| | **Subtotal Rust (26)** | **8526** | **4950** | **−3576** | **7072** | Fase 4 cerrada (`crates/` `47835428153`; `src/` A1 `47909705650` + A2 `47935916475`) |
 
-### 3.2 Costuras y colaboradores nuevos fuera del baseline (30 archivos Java = 1 604 líneas)
+### 3.2 Costuras y colaboradores nuevos fuera del baseline (30 archivos Java = 1 540 líneas)
 
 | Clúster | Archivo nuevo | Actual | Origen / Nota |
 |---|---|---:|---|
@@ -239,7 +239,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 | C8 | `RecognitionSessionPolicy.java` | 15 | Extraído en `49d7bc7` (+13 netas). |
 | | **Subtotal nuevas (30)** | **1540** | |
 
-**Reconciliación exacta (Ola B3):** `15 526` (Java baseline) + `1 540` (Java nuevas, 30 arch.) + `7 072` (Rust: `4 995` `src` + `2 077` `crates`) = **`24 138`** líneas totales (`17 066` Java + `7 072` Rust) — `0` desajustes contra disco.
+**Reconciliación exacta (`cddbb77` / `0baea35`):** `15 526` (Java baseline) + `1 540` (Java nuevas, 30 arch.) + `7 072` (Rust: `4 995` `src` + `2 077` `crates`) = **`24 138`** líneas totales (`17 066` Java + `7 072` Rust) — `0` desajustes contra disco.
 
 ---
 
@@ -249,7 +249,7 @@ Leyenda de estado: `—` sin empezar · `C` solo comentarios/blancos limpios · 
 
 | Bucket | Ubicación | Estado real | Gate |
 |---|---|---|---|
-| **K — contrato vivo** | `app/src/test/java/dev/notune/transcribe/` | 67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones. **VERDE en CI (`47831749542`).** | 100 % verde en Gradle CI |
+| **K — contrato vivo** | `app/src/test/java/dev/notune/transcribe/` | 67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones. **VERDE en CI (`48049549860` / `48052133636`).** | 100 % verde en Gradle CI |
 | **T — objetivo** | `tests/pending/java/dev/notune/transcribe/` | **0 archivos** (`TARGET PASS 0/0`). | `PASS x/y` |
 | **G — proceso** | `scripts/` | 6 `check_*.py` + 10 `test_*.py` | 100 % verde |
 
@@ -353,7 +353,7 @@ Legacy intactos:  __/47
 
 ---
 
-## 5. Registro de decisiones (D1–D52)
+## 5. Registro de decisiones (D1–D57)
 
 | # | Decisión | Estado / Razón |
 |---|---|---|
@@ -425,28 +425,28 @@ Legacy intactos:  __/47
 | **2026-12-07** | `2423977` (run `47935916475`) | Ola A2 (`D53`): `jni_util`/`engine`/`subtitle`/`assets` + `attach_thread` compartido | **CI VERDE** (ambos jobs `success`: `cargo test --workspace`, `cargo-ndk`, `testDebugUnitTest`, `lintDebug`, 16 KB). `src/` 5 084 → **4 995** (−89, `code_chars` 112 087 → **111 427**), producción **24 251** (−24,91 %); `6/6` `check_*.py` (JNI 37), `10/10` `test_*.py`, `cargo fmt --check`, `0` tests congelados editados. |
 | **2026-12-07** | `bec475d` (run `47943493650`) | Ola B1 (`D54`): `Host` eliminados + whitelist | **CI VERDE** (ambos jobs `success`). Java 17 179 → **17 075** (−104), producción **24 147** (−25,26 %); `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`, reconciliación `24 147`, `0` tests congelados editados. (Primer push `f147a19` rojo: `context` eliminado en `OverlayDismissTarget.setup`, corregido en `bec475d`.) |
 | **2026-12-07** | `39f0950` (run `47948254851`) | Ola C1: 212 comentarios XML eliminados (Ola B2 cerrada sin cambio neto, `D55`) | **CI VERDE** (ambos jobs `success`). `res/layout` 2 662 → **2 450**, árbol XML idéntico; producción **24 147** sin cambios; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`. |
-| **2026-12-08** | `dea99cd` (run `48023136721`) | Ola B3 parcial: `cancelAnimator` compartido + `canMoveWindow()` reutilizado; S8 evaluado (`D56`); C2 `AuraCard` (`D57`) | **CI VERDE** B3 (ambos jobs `success`); producción **24 138**; layouts **2 407**; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`, reconciliación `15 526+1 540+7 072=24 138`. C2 pendiente de CI. |
+| **2026-12-08** | `dea99cd` (run `48023136721`) | Ola B3 parcial: `cancelAnimator` compartido + `canMoveWindow()` reutilizado; S8 evaluado (`D56`) | **CI VERDE** (ambos jobs `success`). `FloatingOverlayService` `2 265 → 2 256`; producción **24 138** (Java **17 066** + Rust **7 072**); `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`. |
+| **2026-12-08** | `0baea35` (run `48049549860`) | Ola C2 (`D57`): estilo `AuraCard` en `styles.xml` aplicado a 14 `MaterialCardView` | **CI VERDE** (ambos jobs `success`). `res/layout` `2 450 → 2 408`, `styles.xml` `32 → 41` (neto `−33`), árbol resuelto idéntico en las 14 tarjetas; producción **24 138**; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`. |
+| **2026-12-08** | `cddbb77` (run `48052133636`) | Checkpoint docs: actualización inicial de métricas hacia Ola B4 | **CI VERDE** (ambos jobs `success`). `0` cambios en código; reconciliación en disco `15 526 + 1 540 + 7 072 = 24 138`. |
 
 ---
 
 ## 7. Bloqueos y "no verificado"
 
 - **Host Termux arm64 sin KVM:** prohibido ejecutar `cargo build`, `cargo check`, `cargo ndk` y `cargo test` en local (`AGENTS.md` §3). La compilación nativa arm64 y la suite Rust corren en GitHub Actions.
-- **Lint y tests JVM:** último código validado 100 % en GitHub Actions es **`b543aab` (`47909705650`)**. Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress de caché GitHub / Maven `429`.
+- **Lint y tests JVM:** último código validado 100 % en GitHub Actions es **`0baea35` (`48049549860`, Ola C2)** y último commit docs **`cddbb77` (`48052133636`)** (`Debug APK → Telegram`). El último run de `android_release.yml` (`validation_only=true`) fue **`47546325102`** sobre `f118d07` (2026-12-05), por lo que en **Ola D** debe lanzarse un nuevo `workflow_dispatch` con `validation_only=true`. Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
 - **Verificación de CI según arnés:** según el arnés o subshell, `gh` puede estar autenticado o no; el repo es público, por lo que si `gh` no responde autenticado basta consultar `https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs`. Un run sólo cuenta como verde si `Verification & Gauntlet Tests` y `Build & Deploy APK` terminan ambos en `success`.
-- **Estado estructural pendiente (`D50`):** `crates/` está hecho (`c945c14`) y la **Ola A1** unificó captura/VAD/pump (`b543aab` / `47909705650`), pero en `src/` siguen **71 `.clone()`**, `jni_util.rs` engordó `+10`, y `engine.rs`/`subtitle.rs`/`assets.rs` esperan **Ola A2**; en Java quedan 3 `Host` (+229 netas), S8/S11, ~250 FQNs y duplicación UI (**Ola B**); `res/layout/` conserva 2 662 lín. y 212 comentarios XML (**Ola C**).
+- **Estado estructural pendiente (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.) y **Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`)** ya están cerradas con CI verde (`0baea35` / `48049549860`). Sólo queda pendiente **Ola B4** (consolidación real en las 10 clases grandes Java + posible bonus C2 idéntico si aporta ahorro neto) y **Ola D / Fase 6**.
 - **Device arm64:** **nada visual, de audio, overlay, IME, subtítulos o LLM local está verificado en hardware real.**
 
 ---
 
 ## 8. Siguiente acción exacta
 
-Ejecutar en estricto orden el plan estructural (`D50` / `D51`, detalle exacto en `plan.md` §6 y `prompt.txt`), actualizando `progress.md` en el **mismo commit** que el código y confirmando **ambos jobs `success`** (con `gh run view` o la API pública REST de GitHub) tras cada sub-ola:
+Ejecutar el tramo final del plan estructural (`D50` / `D51`, detalle exacto en `plan.md` §6 y `prompt.txt`), actualizando `progress.md` en el **mismo commit** que el código y confirmando **ambos jobs `success`** (con `gh run view` o la API pública REST de GitHub) tras cada paso:
 
-1. **Ola A1 (Rust audio/voz) — CERRADA Y VERDE (`b543aab`, run `47909705650`):** `open_mic_16k_mono`, `EndpointVad` y `run_streaming_pump` consolidados en `src/audio.rs` (466); `voice_session.rs` (639) y `recog_service.rs` (489); `src/` `5 120 → 5 084`.
-2. **Ola A2 (Rust JNI y motores) — CERRADA Y VERDE (`2423977`, run `47935916475`):** `jni_util` 196, `engine` 946, `subtitle` 1 171, `assets` 376, `attach_thread` compartido; `src/` `5 084 → 4 995`.
-3. **Ola B1 (`D54`) — CERRADA Y VERDE (`bec475d`, run `47943493650`):** `Host` eliminados en `OverlayScopeController`, `OverlayDismissTarget` y `LocalModelSettings`, Javadoc de `ReasoningOutput` limpiado y `@SuppressLint` justificado; Java `17 179 → 17 075`.
-4. **Ola B2 (`D55`) — CERRADA SIN CAMBIO NETO:** `S11`, adapters/diálogos y FQNs evaluados; ningún sub-cambio da ahorro neto en líneas (los FQNs subirían `total`).
-5. **Ola B3 (`FloatingOverlayService` + S8)** y **Ola B4 (resto de grandes clases Java)**: consolidación neta real respetando tests congelados y `minSdk = 26`.
-6. **Ola C1 HECHA** (`39f0950`, CI verde `47948254851`): 212 comentarios XML (`res/layout` 2 662 → 2 450). **Ola C2 VERDE (`0baea35`, run `48049549860`, `D57`):** `AuraCard` en `styles.xml` para 14 tarjetas idénticas; layouts 2 407. **Ola B4** siguiente.
-7. **Ola D (Fase 6 cierre §14):** auditoría final, gates locales + CI (`debug_telegram` + `android_release` `validation_only=true`) y checklist device arm64.
+1. **Olas A1–A2 (Rust) — CERRADAS Y VERDES (`b543aab` / `47909705650` y `2423977` / `47935916475`):** `src/` `5 120 → 4 995` (`7 072` total Rust con `crates/`).
+2. **Olas B1–B3 (`D54`–`D56`) — CERRADAS Y VERDES (`bec475d` / `47943493650`, B2 `D55` sin cambio neto, `dea99cd` / `48023136721`):** `Host` eliminados, S11/UI/FQNs evaluados sin cambio forzado, `FloatingOverlayService` consolidado (`2 298 → 2 256`) y S8 cerrado.
+3. **Olas C1–C2 (`D57`) — CERRADAS Y VERDES (`39f0950` / `47948254851` y `0baea35` / `48049549860`):** 212 comentarios XML eliminados y `AuraCard` en `styles.xml` (`41` lín.); `res/layout` `2 662 → 2 408` (neto total XML+styles `−245`).
+4. **Siguiente — Ola B4 (10 grandes clases Java, respetar tests congelados y `minSdk = 26`):** consolidación estructural neta real (debe bajar `total` y `code_chars` sin minificar, `gt120 <= 10`, `multi_stmt == 0`) en `RustInputMethodService` (975), `MainActivity` (972), `LiveSubtitleService` (930), `PostProcessor` (881), `PostProcessSettingsActivity` (862), `FloatingDictationAccessibilityService` (776), `SettingsManager` (755), `ModelsActivity` (584), `TranscribeFileActivity` (570) y `AudioDeviceManager` (547), más posible bonus C2 solo para estilos 100 % idénticos. Commit único con `progress.md`/`plan.md` + push + CI verde.
+5. **Final — Ola D (Fase 6 cierre §14):** auditoría final (§3/§4/§12), 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3, CI verde en `debug_telegram.yml` y `android_release.yml` (`workflow_dispatch` `validation_only=true`), y checklist de humo en device arm64 en §7.
