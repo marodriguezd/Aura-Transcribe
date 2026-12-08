@@ -6,6 +6,6 @@
      used instead of a separate edge handle. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="?attr/colorInverseSurface" />
+    <solid android:color="?attr/colorSurfaceInverse" />
     <corners android:radius="24dp" />
 </shape>
