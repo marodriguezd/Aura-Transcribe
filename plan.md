@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 implementada en local (8 clases, CI pendiente de push) y pendiente Ola D / Fase 6 (cierre contractual §14 + `android_release.yml` con `validation_only=true`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **push/CI de Ola B4 y Ola D**.
+> **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 CERRADA (8 clases, CI verde `48079364383` en `9e7b677`) y pendiente Ola D / Fase 6 (cierre contractual §14 + `android_release.yml` con `validation_only=true`).**
+> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **Ola D / Fase 6**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -66,7 +66,7 @@ Medición reproducible con el script de §1.3 en `HEAD` (`cddbb77`, último cód
 
 No hay features huérfanas (`NeuroSymbolicHarness` lo usa `PostProcessor`; `CorrectionLearner` lo usan IME, overlay y `CustomWordsActivity`). Estado real del ahorro ejecutado y pendiente:
 - **Rust (`7 072` lín. = `4 995` `src/` + `2 077` `crates/`):** **Fase 4 cerrada** (`crates/` en `c945c14`, **Ola A1** en `b543aab`, **Ola A2** en `2423977` / `47935916475`).
-- **Java estructural (`16 992` lín. / 90 arch.):** cerradas **B1** (`bec475d`, 3 `Host` eliminados), **B2** (`D55` cerrada tras auditoría), **B3** (`dea99cd`, `FloatingOverlayService` `2 298 → 2 256` + S8 cerrado en `D56`) y **B4** en local (`D58`, 8 clases consolidadas, `17 066 → 16 992`; CI pendiente).
+- **Java estructural (`16 992` lín. / 90 arch.):** cerradas **B1** (`bec475d`, 3 `Host` eliminados), **B2** (`D55` cerrada tras auditoría), **B3** (`dea99cd`, `FloatingOverlayService` `2 298 → 2 256` + S8 cerrado en `D56`) y **B4** (`D58`, 8 clases consolidadas, `17 066 → 16 992`, CI verde `48079364383` en `9e7b677`).
 - **XML (`res/layout/*.xml`, `2 408` lín.):** cerradas **C1** (`39f0950`, 212 comentarios XML eliminados) y **C2** (`0baea35` / `48049549860`, `AuraCard` en `styles.xml` `41` lín., `D57`). Queda opcionalmente extraer conjuntos de texto/botón 100 % idénticos en C2 solo si hay equivalencia total.
 
 ### 1.3 Script de medición (usar en cada checkpoint)
@@ -183,7 +183,7 @@ EOF
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en Olas A1–A2)** | **Cerrada** | **Ola A1** (`b543aab`, `47909705650`) y **Ola A2** (`2423977`, `47935916475`), ambas con CI verde (ambos jobs `success`). `src/` 5 084 → **4 995**. |
-| **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **`B1`–`B3`, `C1`–`C2` CERRADAS (`D54`–`D57`); `B4` implementada en local (`D58`), CI pendiente** | Subir B4, confirmar CI verde y avanzar a **Ola D / Fase 6**. |
+| **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **CERRADA: `B1`–`B4` y `C1`–`C2` (`D54`–`D58`), CI verde `48079364383` en `9e7b677`** | Avanzar a **Ola D / Fase 6**. |
 | **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Final** | Definition of Done §14 completo. |
 
 ---
@@ -205,7 +205,7 @@ EOF
 1. **Ola B1 — CERRADA (`bec475d`, CI verde `47943493650`):** eliminadas las 3 interfaces `interface Host` (`OverlayScopeController`, `OverlayDismissTarget`, `LocalModelSettings` + stubs en padres) manteniendo `OverlayDismissTarget.isOverTarget(...)` intacto, y limpiado Javadoc de `ReasoningOutput`.
 2. **Ola B2 — CERRADA (`D55`):** auditados `S11` (`ThemePrefs.wrapForNight`), adapters y diálogos entre Activities; se cerró sin cambio estructural neto por divergencias reales entre superficies y para evitar wrappers artificiales.
 3. **Ola B3 — CERRADA (`dea99cd`, CI verde `48023136721`, `D56`):** `FloatingOverlayService` consolidado (`2 298 → 2 256`: `cancelAnimator` y `canMoveWindow()` compartidos) y S8 evaluado/cerrado con tabla de verdad conservando `volatile int sessionId`, guardas de FGS/`WindowManager` y `mSnooze.clear()`.
-4. **Ola B4 — IMPLEMENTADA EN LOCAL (`D58`), pendiente push + CI:** consolidación estructural neta real en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528). `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java `16 992`, producción `24 064`. Push único + verificar CI ambos jobs `success`.
+4. **Ola B4 — CERRADA Y VERDE (`48079364383` en `9e7b677`, `D58`):** consolidación estructural neta real en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528). `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java `16 992`, producción `24 064`.
 
 ### Ola C — Layouts XML (`app/src/main/res/layout/*.xml`, `2 662 → 2 408`, −254 líneas; C1 + C2 CERRADAS)
 
