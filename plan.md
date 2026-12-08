@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 CERRADA (8 clases, CI verde `48079364383` en `9e7b677`) y pendiente Ola D / Fase 6 (cierre contractual §14 + `android_release.yml` con `validation_only=true`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **Ola D / Fase 6**.
+> **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 CERRADA (8 clases, CI verde `48079364383` en `9e7b677`) y Ola D ejecutada (release `validation_only=true` VERDE `48089000462` en `b532b28`). Pendiente solo el smoke en dispositivo físico arm64.**
+> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **smoke manual en dispositivo arm64**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -42,7 +42,7 @@ Medición reproducible con el script de §1.3 en `HEAD` (`cddbb77`, último cód
 - Fases **S** y **T** cerradas (`volatile int sessionId`, `OverlaySnoozeController.clear()`, `FloatingOverlayTest` migrado sin perder aserciones, minificación tóxica revertida con `gt120 = 10` solo URLs/regex, `// SAFETY:` y comentarios whitelist restaurados, guardas de visibilidad/migración/JNI restauradas, `OverlayDismissTargetTest` añadido).
 - Fase **4** (**Rust**) cerrada (`crates/` −206 lín. en `c945c14`; **Ola A1** en `b543aab` `47909705650`; **Ola A2** en `2423977` `47935916475`: `src/` `4 995`, `crates/` `2 077`, total Rust **7 072**).
 - Fase **5** (**Olas B1, B2, B3, C1, C2**) cerradas con CI verde: **B1** (`bec475d` `47943493650`, eliminados 3 `Host`, `OverlayDismissTarget`), **C1** (`39f0950` `47948254851`, 212 comentarios XML eliminados), **B2** (`D55` cerrada tras auditoría sin ahorro estructural), **B3** (`dea99cd` `48023136721`, `FloatingOverlayService` consolidado a **2 256** lín. + **S8** evaluado/cerrado en `D56`), **C2** (`0baea35` `48049549860`, `AuraCard` en `styles.xml` **41** lín., layouts **2 408** lín., `D57`).
-- **Pendiente para cerrar el programa:** subir y verificar en CI la **Ola B4** ya implementada en local (`D58`) y ejecutar **Ola D / Fase 6** (cierre §14 + `android_release.yml` con `validation_only=true`).
+- **Pendiente para cerrar el programa:** únicamente el **smoke manual en dispositivo físico arm64** (`progress.md` §7); la auditoría final de Ola D y `android_release.yml` (`validation_only=true`, run `48089000462`) ya están verdes.
 
 ### 1.1 Archivos que concentran la masa actual (`cddbb77` / `0baea35`)
 
@@ -184,7 +184,7 @@ EOF
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en Olas A1–A2)** | **Cerrada** | **Ola A1** (`b543aab`, `47909705650`) y **Ola A2** (`2423977`, `47935916475`), ambas con CI verde (ambos jobs `success`). `src/` 5 084 → **4 995**. |
 | **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **CERRADA: `B1`–`B4` y `C1`–`C2` (`D54`–`D58`), CI verde `48079364383` en `9e7b677`** | Avanzar a **Ola D / Fase 6**. |
-| **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Final** | Definition of Done §14 completo. |
+| **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Auditoría y release validation VERDES (`48089000462`); smoke de dispositivo pendiente** | Definition of Done §14 completo (solo falta el smoke físico, `progress.md` §7). |
 
 ---
 

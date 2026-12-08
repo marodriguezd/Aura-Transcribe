@@ -26,7 +26,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`); docs `cddbb77` (`48052133636`). B4 CERRADA (`48079364383` en `9e7b677`, ambos jobs `success`); siguiente: Ola D.** |
+| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`); docs `cddbb77` (`48052133636`). B4 CERRADA (`48079364383` en `9e7b677`) y Ola D ejecutada (release `validation_only=true` VERDE `48089000462` en `b532b28`). Pendiente solo el smoke en dispositivo físico arm64.** |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde `0baea35` / run `48049549860`, docs `cddbb77` / run `48052133636`) |
 | Producción (Java main + Rust) | **24 064** líneas (Java **16 992** = 15 452 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **512 051** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
@@ -99,9 +99,9 @@
 - [x] **Ola C2:** `AuraCard` extraído a `styles.xml` y aplicado a las **14** `MaterialCardView` con bloque idéntico; equivalencia de atributos resueltos verificada elemento a elemento. `res/layout` 2 450 → **2 408**, `styles.xml` 32 → 41 (neto **−33**). Sin tocar `strings.xml` ni IDs. **CI VERDE `48049549860` en `0baea35`.**
 
 ### Fase 6 — Cierre
-- [ ] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120`
-- [ ] Flota de tests coherente y 0 ediciones ilegales (`git log --follow --name-status`)
-- [ ] Gates Python + self-tests + CI (`debug_telegram` + `android_release` `validation_only=true`) verdes
+- [x] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120` (2026-12-08)
+- [x] Flota de tests coherente y 0 ediciones ilegales (`git log --follow --name-status`)
+- [x] Gates Python + self-tests + CI (`debug_telegram` `48082821521` + `android_release` `validation_only=true` `48089000462`) verdes
 - [ ] Device smoke arm64 completo en hardware real
 
 ---
@@ -431,16 +431,23 @@ Legacy intactos:  __/47
 | **2026-12-08** | `cddbb77` (run `48052133636`) | Checkpoint docs: actualización inicial de métricas hacia Ola B4 | **CI VERDE** (ambos jobs `success`). `0` cambios en código; reconciliación en disco `15 526 + 1 540 + 7 072 = 24 138`. |
 | **2026-12-08** | `295c713` (run `48077569860`) | Ola B4, primer push | **CI ROJO** en `Verification & Gauntlet Tests`: `PostProcessor.java:828: error: unreported exception IOException` — `describeHttpError` declara `IOException` y el nuevo `successfulBody` no la declaraba. Corregido en `9e7b677`.
 | **2026-12-08** | `9e7b677` (run `48079364383`) | Ola B4 (`D58`): 8 clases grandes consolidadas | **CI VERDE** (ambos jobs `success`: `cargo test`, `cargo-ndk` arm64, `testDebugUnitTest`, `lintDebug`, 16 KB). Java `17 066 → 16 992` (`code_chars` `513 967 → 512 051`), producción **24 064** (−25,52 %); `gt120` = 10, `multi_stmt` = 0; reconciliación §3 exacta (`24 064`); 0 tests congelados editados. |
+| **2026-12-08** | `48089000462` (en `b532b28`) | Ola D: `android_release.yml` con `workflow_dispatch` `validation_only=true` | **CI VERDE** (ambos jobs `success`: `🛡️ Release Quality & Verification` + `🚀 Build Signed Release Artifacts`). Sin tag/release/asset creado (guard de `refs/tags/v*`). Cierra la validación de §14 salvo el smoke en dispositivo. |
 
 ---
 
 ## 7. Bloqueos y "no verificado"
 
 - **Host Termux arm64 sin KVM:** prohibido ejecutar `cargo build`, `cargo check`, `cargo ndk` y `cargo test` en local (`AGENTS.md` §3). La compilación nativa arm64 y la suite Rust corren en GitHub Actions.
-- **Lint y tests JVM:** último código validado 100 % en GitHub Actions es **`0baea35` (`48049549860`, Ola C2)** y último commit docs **`cddbb77` (`48052133636`)** (`Debug APK → Telegram`). El último run de `android_release.yml` (`validation_only=true`) fue **`47546325102`** sobre `f118d07` (2026-12-05), por lo que en **Ola D** debe lanzarse un nuevo `workflow_dispatch` con `validation_only=true`. Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
+- **Lint y tests JVM:** validados 100 % en GitHub Actions: código `9e7b677` (`48079364383`, Ola B4) y docs `b532b28` (`48082821521`) en `Debug APK → Telegram`; release firmado `b532b28` (`48089000462`, `android_release.yml` con `validation_only=true`, ambos jobs `success`). Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
 - **Verificación de CI según arnés:** según el arnés o subshell, `gh` puede estar autenticado o no; el repo es público, por lo que si `gh` no responde autenticado basta consultar `https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs`. Un run sólo cuenta como verde si `Verification & Gauntlet Tests` y `Build & Deploy APK` terminan ambos en `success`.
-- **Estado estructural pendiente (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.) y **Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`)** ya están cerradas con CI verde (`0baea35` / `48049549860`). Sólo queda pendiente **Ola B4** (consolidación real en las 10 clases grandes Java + posible bonus C2 idéntico si aporta ahorro neto) y **Ola D / Fase 6**.
-- **Device arm64:** **nada visual, de audio, overlay, IME, subtítulos o LLM local está verificado en hardware real.**
+- **Estado estructural (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.), **Olas B1–B4 (`D54`–`D58`)** y **C1–C2 (`D57`)** cerradas con CI verde. **Ola D** ejecutada: auditoría final y release `validation_only=true` verdes; solo queda el smoke manual en dispositivo.
+- **Device arm64 (checklist de humo pendiente, físico `arm64-v8a`):**
+  - [ ] Popup de voz (`RecognizeActivity`), servicio `SpeechRecognizer` y IME dictan y pegan texto.
+  - [ ] Overlay: pill, tarjeta, push-to-talk, snooze de 10 min, anclaje al caret y confirmación de entrega con la tarjeta cerrada.
+  - [ ] Subtítulos en vivo: consentimiento `MediaProjection`, orden FGS, traducción on-device y degradación a batch.
+  - [ ] Enrutado de audio: auricular, Bluetooth (si hay hardware), BLE speaker excluido, permiso de micrófono.
+  - [ ] Importación de modelo GGUF, descarga verificada y post-proceso local/remoto con fallback al texto crudo.
+  - [ ] Transcripción de archivos: abrir audio por `ACTION_SEND`/`ACTION_VIEW` y cancelar a mitad.
 
 ---
 
@@ -452,4 +459,4 @@ Ejecutar el tramo final del plan estructural (`D50` / `D51`, detalle exacto en `
 2. **Olas B1–B3 (`D54`–`D56`) — CERRADAS Y VERDES (`bec475d` / `47943493650`, B2 `D55` sin cambio neto, `dea99cd` / `48023136721`):** `Host` eliminados, S11/UI/FQNs evaluados sin cambio forzado, `FloatingOverlayService` consolidado (`2 298 → 2 256`) y S8 cerrado.
 3. **Olas C1–C2 (`D57`) — CERRADAS Y VERDES (`39f0950` / `47948254851` y `0baea35` / `48049549860`):** 212 comentarios XML eliminados y `AuraCard` en `styles.xml` (`41` lín.); `res/layout` `2 662 → 2 408` (neto total XML+styles `−245`).
 4. **Ola B4 — CERRADA Y VERDE (`48079364383` en `9e7b677`):** consolidación neta real (`D58`) en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528); `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java **16 992**, producción **24 064** (`gt120` = 10, `multi_stmt` = 0).
-5. **Final — Ola D (Fase 6 cierre §14):** auditoría final (§3/§4/§12), 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3, CI verde en `debug_telegram.yml` y `android_release.yml` (`workflow_dispatch` `validation_only=true`), y checklist de humo en device arm64 en §7.
+5. **Final — Ola D (Fase 6 cierre §14) EJECUTADA:** auditoría final (§3/§4/§12) con 14 `// SAFETY:`, `volatile int sessionId`, 0 `android:process` y 0 tests congelados editados; 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3 (`24 064`) verdes; `debug_telegram.yml` verde (`48082821521`) y `android_release.yml` `validation_only=true` verde (`48089000462`). Pendiente: checklist de humo en device arm64 (§7).
