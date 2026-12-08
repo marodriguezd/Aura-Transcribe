@@ -206,13 +206,7 @@ public class LiveSubtitleService extends Service {
             }
             releaseRecord(toRelease);
         }
-        if (mMediaProjection != null) {
-            try {
-                mMediaProjection.stop();
-            } catch (Exception ignored) {
-            }
-            mMediaProjection = null;
-        }
+        releaseProjection();
     }
 
     /** Clears every in-flight translation and the text built from it. */

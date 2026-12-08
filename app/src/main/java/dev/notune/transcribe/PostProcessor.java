@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 public class PostProcessor {
     private static final String TAG = "PostProcessor";
@@ -420,20 +421,12 @@ public class PostProcessor {
                             return;
                         }
 
-                        if (!responseResource.isSuccessful()) {
-                            String error = describeHttpError(responseResource);
-                            debugLog(error);
-                            dispatchToUi(() -> callback.onError(error));
-                            return;
-                        }
+                        ResponseBody body = successfulBody(responseResource, callback::onError);
+                        if (body == null) return;
 
                         try {
-                            if (responseResource.body() == null) {
-                                dispatchToUi(() -> callback.onError("Empty response body"));
-                                return;
-                            }
                             JSONArray choices = new JSONObject(
-                                    readBoundedResponseBody(responseResource.body()))
+                                    readBoundedResponseBody(body))
                                     .getJSONArray("choices");
                             JSONObject message = choices.length() == 0
                                     ? null : choices.getJSONObject(0).optJSONObject("message");
@@ -811,18 +804,10 @@ public class PostProcessor {
             public void onResponse(Call call, Response response) throws IOException {
                 CallRegistry.unregister(call);
                 try (Response responseResource = response) {
-                    if (!responseResource.isSuccessful()) {
-                        String error = describeHttpError(responseResource);
-                        debugLog(error);
-                        dispatchToUi(() -> callback.onError(error));
-                        return;
-                    }
+                    ResponseBody body = successfulBody(responseResource, callback::onError);
+                    if (body == null) return;
                     try {
-                        if (responseResource.body() == null) {
-                            dispatchToUi(() -> callback.onError("Empty response body"));
-                            return;
-                        }
-                        String data = readBoundedResponseBody(responseResource.body());
+                        String data = readBoundedResponseBody(body);
                         JSONObject json = new JSONObject(data);
                         JSONArray array = json.getJSONArray("data");
                         java.util.List<String> models = new java.util.ArrayList<>();
@@ -836,6 +821,18 @@ public class PostProcessor {
                 }
             }
         });
+    }
+
+    private ResponseBody successfulBody(Response response, java.util.function.Consumer<String> onError) {
+        if (!response.isSuccessful()) {
+            String error = describeHttpError(response);
+            debugLog(error);
+            dispatchToUi(() -> onError.accept(error));
+            return null;
+        }
+        ResponseBody body = response.body();
+        if (body == null) dispatchToUi(() -> onError.accept("Empty response body"));
+        return body;
     }
 
     public interface PostProcessCallback {

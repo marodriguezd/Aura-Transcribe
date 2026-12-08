@@ -712,19 +712,20 @@ public class MainActivity extends AppCompatActivity {
                 if (ready) {
                     initNative(this);
                 } else {
-                    showDebugModelDownloadDialog();
+                    showDownloadDialog(
+                            getString(R.string.debug_model_body, getString(R.string.debug_model_size)),
+                            R.string.debug_model_download);
                 }
             });
         }, "model-probe").start();
     }
 
-    private void showDebugModelDownloadDialog() {
+    private void showDownloadDialog(CharSequence message, int positiveText) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.debug_model_title)
-                .setMessage(getString(R.string.debug_model_body,
-                        getString(R.string.debug_model_size)))
+                .setMessage(message)
                 .setCancelable(false)
-                .setPositiveButton(R.string.debug_model_download,
+                .setPositiveButton(positiveText,
                         (d, w) -> requestNotificationPermissionThenStartDownload())
                 .setNegativeButton(R.string.debug_model_cancel,
                         (d, w) -> statusText.setText(R.string.debug_model_cancelled))
@@ -953,19 +954,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void onModelDownloadFailed(String reason) {
         statusText.setText(getString(R.string.debug_model_error, reason));
-        showRetryDownloadDialog(reason);
-    }
-
-    private void showRetryDownloadDialog(String reason) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.debug_model_title)
-                .setMessage(getString(R.string.debug_model_error, reason))
-                .setCancelable(false)
-                .setPositiveButton(R.string.debug_model_retry,
-                        (d, w) -> requestNotificationPermissionThenStartDownload())
-                .setNegativeButton(R.string.debug_model_cancel,
-                        (d, w) -> statusText.setText(R.string.debug_model_cancelled))
-                .show();
+        showDownloadDialog(getString(R.string.debug_model_error, reason), R.string.debug_model_retry);
     }
 
     private native void initNative(MainActivity activity);
