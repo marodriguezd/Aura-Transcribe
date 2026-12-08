@@ -25,12 +25,23 @@
             android:paddingEnd="14dp">
 
             <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/floating_pill_cancel"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_cancel"
+                android:padding="14dp"
+                android:src="@drawable/ic_close"
+                android:visibility="gone"
+                app:tint="?attr/colorInverseOnSurface" />
+
+            <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/floating_bubble_icon"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mic"
-                app:tint="?attr/colorOnPrimary" />
+                app:tint="?attr/colorInverseOnSurface" />
 
             <ProgressBar
                 android:id="@+id/floating_bubble_progress"
@@ -38,15 +49,25 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:importantForAccessibility="no"
-                android:indeterminateTint="?attr/colorOnPrimary"
+                android:indeterminateTint="?attr/colorInverseOnSurface"
                 android:visibility="gone" />
 
             <dev.notune.transcribe.WaveformView
                 android:id="@+id/floating_bubble_waveform"
-                android:layout_width="40dp"
+                android:layout_width="56dp"
                 android:layout_height="24dp"
-                android:layout_marginStart="8dp"
                 android:importantForAccessibility="no" />
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/floating_pill_confirm"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_stop"
+                android:padding="14dp"
+                android:src="@drawable/ic_check"
+                android:visibility="gone"
+                app:tint="?attr/colorInverseOnSurface" />
         </LinearLayout>
     </FrameLayout>
 
