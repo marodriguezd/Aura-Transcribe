@@ -120,10 +120,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:contentPadding="16dp">
+                style="@style/AuraCard">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -187,10 +184,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:contentPadding="16dp">
+                style="@style/AuraCard">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -221,10 +215,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:contentPadding="16dp">
+                style="@style/AuraCard">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -255,10 +246,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:contentPadding="16dp">
+                style="@style/AuraCard">
 
                 <LinearLayout
                     android:layout_width="match_parent"
