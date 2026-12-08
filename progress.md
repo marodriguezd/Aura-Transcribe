@@ -26,8 +26,8 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 ejecutada (`AuraCard`) — pendiente CI. Siguiente: B4.** |
-| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `39f0950` / run `47948254851`) |
+| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`). Siguiente: B4.** |
+| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `0baea35` / run `48049549860`) |
 | Producción (Java main + Rust) | **24 138** líneas (Java **17 066** = 15 526 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **513 967** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (1 Javadoc no-whitelist en `ReasoningOutput.java:3`; falta nota en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
@@ -448,5 +448,5 @@ Ejecutar en estricto orden el plan estructural (`D50` / `D51`, detalle exacto en
 3. **Ola B1 (`D54`) — CERRADA Y VERDE (`bec475d`, run `47943493650`):** `Host` eliminados en `OverlayScopeController`, `OverlayDismissTarget` y `LocalModelSettings`, Javadoc de `ReasoningOutput` limpiado y `@SuppressLint` justificado; Java `17 179 → 17 075`.
 4. **Ola B2 (`D55`) — CERRADA SIN CAMBIO NETO:** `S11`, adapters/diálogos y FQNs evaluados; ningún sub-cambio da ahorro neto en líneas (los FQNs subirían `total`).
 5. **Ola B3 (`FloatingOverlayService` + S8)** y **Ola B4 (resto de grandes clases Java)**: consolidación neta real respetando tests congelados y `minSdk = 26`.
-6. **Ola C1 HECHA** (`39f0950`, CI verde `47948254851`): 212 comentarios XML (`res/layout` 2 662 → 2 450). **Ola C2 HECHA (`D57`, pendiente CI):** `AuraCard` en `styles.xml` para 14 tarjetas idénticas; layouts 2 407. **Ola B4** siguiente.
+6. **Ola C1 HECHA** (`39f0950`, CI verde `47948254851`): 212 comentarios XML (`res/layout` 2 662 → 2 450). **Ola C2 VERDE (`0baea35`, run `48049549860`, `D57`):** `AuraCard` en `styles.xml` para 14 tarjetas idénticas; layouts 2 407. **Ola B4** siguiente.
 7. **Ola D (Fase 6 cierre §14):** auditoría final, gates locales + CI (`debug_telegram` + `android_release` `validation_only=true`) y checklist device arm64.
