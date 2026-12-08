@@ -163,36 +163,35 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public void readPostProcessEnabled(Executor callbackExecutor, Consumer<Boolean> callback) {
-        if (callback == null) return;
-        CREDENTIAL_OPS.submitValue(
-                () -> {
-                    String providerId = getProviderId();
-                    boolean switchedOn = isPostProcessSwitchedOn();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
-            return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
-        }
-                    return resolvePostProcessEnabled(switchedOn, providerId, null,
-                            getLocalLlmModelStore().hasValidActiveModel(),
-                            LocalLlmBridge.isNativeAvailable());
-                },
-                callbackExecutor,
-                enabled -> callback.accept(Boolean.TRUE.equals(enabled)));
+        submitResolved(callbackExecutor, callback, providerId -> {
+            boolean switchedOn = isPostProcessSwitchedOn();
+            if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
+                return resolvePostProcessEnabled(switchedOn, providerId, readApiKeyOnLane());
+            }
+            return resolvePostProcessEnabled(switchedOn, providerId, null,
+                    getLocalLlmModelStore().hasValidActiveModel(),
+                    LocalLlmBridge.isNativeAvailable());
+        });
     }
 
     public void readPostProcessConfigured(Executor callbackExecutor, Consumer<Boolean> callback) {
+        submitResolved(callbackExecutor, callback, providerId -> {
+            if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
+                return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
+            }
+            return resolvePostProcessConfigured(providerId, null,
+                    getLocalLlmModelStore().hasValidActiveModel(),
+                    LocalLlmBridge.isNativeAvailable());
+        });
+    }
+
+    private void submitResolved(Executor callbackExecutor, Consumer<Boolean> callback,
+                                java.util.function.Function<String, Boolean> resolve) {
         if (callback == null) return;
         CREDENTIAL_OPS.submitValue(
-                () -> {
-                    String providerId = getProviderId();
-                    if (!PROVIDER_LOCAL_LLM.equals(providerId)) {
-            return resolvePostProcessConfigured(providerId, readApiKeyOnLane());
-        }
-                    return resolvePostProcessConfigured(providerId, null,
-                            getLocalLlmModelStore().hasValidActiveModel(),
-                            LocalLlmBridge.isNativeAvailable());
-                },
+                () -> resolve.apply(getProviderId()),
                 callbackExecutor,
-                configured -> callback.accept(Boolean.TRUE.equals(configured)));
+                result -> callback.accept(Boolean.TRUE.equals(result)));
     }
 
     private ApiKeyRead readApiKeyOnLane() {

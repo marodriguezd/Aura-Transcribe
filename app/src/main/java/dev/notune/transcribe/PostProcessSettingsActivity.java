@@ -384,31 +384,13 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     String body = editPrompt.getText().toString();
                     if (body.trim().isEmpty()) body = settings.getDefaultPrompt();
                     final String finalBody = body;
-                    btnPromptNew.setEnabled(false);
-                    localModelExecutor.execute(() -> {
-                        final String created = settings.createPromptProfile(name, finalBody);
-                        final List<String> refreshedIds;
-                        final Map<String, String> refreshedBodies;
-                        if (created != null) {
-                            settings.setActivePromptProfileId(created);
-                            refreshedIds = settings.getPromptProfileIds();
-                            refreshedBodies = readPromptBodies(refreshedIds);
-                        } else {
-                            refreshedIds = null;
-                            refreshedBodies = null;
-                        }
-                        mainHandler.post(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            btnPromptNew.setEnabled(true);
-                            if (created == null) {
-                                UiNotify.longToast(this, R.string.pp_prompt_create_failed);
-                                return;
-                            }
-                            draftPromptBodies.remove(created);
-                            applyLoadedPrompts(refreshedIds, refreshedBodies, created);
-                            UiNotify.shortToast(this, R.string.pp_prompt_created);
-                        });
-                    });
+                    runPromptMutation(btnPromptNew, null,
+                            R.string.pp_prompt_create_failed, R.string.pp_prompt_created,
+                            () -> {
+                                final String created = settings.createPromptProfile(name, finalBody);
+                                if (created != null) settings.setActivePromptProfileId(created);
+                                return created;
+                            });
                 })
                 .show();
     }
@@ -430,19 +412,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.pp_prompt_reset, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
 
-                    btnPromptDelete.setEnabled(false);
-                    localModelExecutor.execute(() -> {
+                    runPromptMutation(btnPromptDelete, id, 0, R.string.pp_prompt_reset_done, () -> {
                         settings.savePromptBody(id, "");
                         settings.setActivePromptProfileId(id);
-                        final List<String> refreshedIds = settings.getPromptProfileIds();
-                        final Map<String, String> refreshedBodies = readPromptBodies(refreshedIds);
-                        mainHandler.post(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            btnPromptDelete.setEnabled(true);
-                            draftPromptBodies.remove(id);
-                            applyLoadedPrompts(refreshedIds, refreshedBodies, id);
-                            UiNotify.shortToast(this, R.string.pp_prompt_reset_done);
-                        });
+                        return id;
                     });
                 })
                 .show();
@@ -455,34 +428,42 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.pp_prompt_delete, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
-                    btnPromptDelete.setEnabled(false);
-                    localModelExecutor.execute(() -> {
-                        final boolean deleted = settings.deletePromptProfile(id);
-                        final List<String> refreshedIds;
-                        final Map<String, String> refreshedBodies;
-                        if (deleted) {
-                            settings.setActivePromptProfileId(SettingsManager.PROMPT_DEFAULT_ID);
-                            refreshedIds = settings.getPromptProfileIds();
-                            refreshedBodies = readPromptBodies(refreshedIds);
-                        } else {
-                            refreshedIds = null;
-                            refreshedBodies = null;
-                        }
-                        mainHandler.post(() -> {
-                            if (isFinishing() || isDestroyed()) return;
-                            btnPromptDelete.setEnabled(true);
-                            if (!deleted) {
-                                UiNotify.longToast(this, R.string.pp_prompt_delete_failed);
-                                return;
-                            }
-                            draftPromptBodies.remove(id);
-                            applyLoadedPrompts(refreshedIds, refreshedBodies,
-                                    SettingsManager.PROMPT_DEFAULT_ID);
-                            UiNotify.shortToast(this, R.string.pp_prompt_deleted);
-                        });
-                    });
+                    runPromptMutation(btnPromptDelete, id,
+                            R.string.pp_prompt_delete_failed, R.string.pp_prompt_deleted, () -> {
+                                if (!settings.deletePromptProfile(id)) return null;
+                                settings.setActivePromptProfileId(SettingsManager.PROMPT_DEFAULT_ID);
+                                return SettingsManager.PROMPT_DEFAULT_ID;
+                            });
                 })
                 .show();
+    }
+
+    private void runPromptMutation(Button button, String removeDraftId, int failMsg, int successMsg,
+                                   java.util.function.Supplier<String> mutation) {
+        button.setEnabled(false);
+        localModelExecutor.execute(() -> {
+            final String selected = mutation.get();
+            final List<String> refreshedIds;
+            final Map<String, String> refreshedBodies;
+            if (selected != null) {
+                refreshedIds = settings.getPromptProfileIds();
+                refreshedBodies = readPromptBodies(refreshedIds);
+            } else {
+                refreshedIds = null;
+                refreshedBodies = null;
+            }
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                button.setEnabled(true);
+                if (selected == null) {
+                    if (failMsg != 0) UiNotify.longToast(this, failMsg);
+                    return;
+                }
+                if (removeDraftId != null) draftPromptBodies.remove(removeDraftId);
+                applyLoadedPrompts(refreshedIds, refreshedBodies, selected);
+                UiNotify.shortToast(this, successMsg);
+            });
+        });
     }
 
     private void showAppRulesDialog() {

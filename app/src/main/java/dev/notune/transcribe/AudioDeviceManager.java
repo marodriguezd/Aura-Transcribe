@@ -50,11 +50,7 @@ public final class AudioDeviceManager {
             if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return;
 
             if (isBluetoothConnected(context)) {
-                rememberAudioMode(am);
-                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                try {
-                    am.setSpeakerphoneOn(false);
-                } catch (Exception ignored) {}
+                enterCommunicationMode(am);
 
                 boolean routed;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -125,16 +121,7 @@ public final class AudioDeviceManager {
 
     private static void releaseRoutingState(AudioManager am) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clearCommunicationDeviceApi31(am);
-            try {
-                am.stopBluetoothSco();
-            } catch (Exception ignored) {}
-            try {
-                am.setBluetoothScoOn(false);
-            } catch (Exception ignored) {}
-            try {
-                am.setSpeakerphoneOn(false);
-            } catch (Exception ignored) {}
+            clearBluetoothRouting(am);
             restoreAudioMode(am);
         } catch (Exception t) {
             Log.e(TAG, "Error releasing microphone routing", t);
@@ -143,6 +130,14 @@ public final class AudioDeviceManager {
             isPrewarmed = false;
             savedAudioMode = null;
         }
+    }
+
+    private static void enterCommunicationMode(AudioManager am) {
+        rememberAudioMode(am);
+        am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        try {
+            am.setSpeakerphoneOn(false);
+        } catch (Exception ignored) {}
     }
 
     private static void rememberAudioMode(AudioManager am) {
@@ -186,28 +181,20 @@ public final class AudioDeviceManager {
 
     @RequiresApi(Build.VERSION_CODES.S)
     private static AudioDeviceInfo findCommunicationDevice(AudioManager am, String micPreference) {
-        boolean auto = MIC_MODE_AUTO.equals(micPreference);
-        AudioRoutingPolicy.Candidate selected = AudioRoutingPolicy.selectCommunicationCandidate(
-                toCandidates(am.getAvailableCommunicationDevices()),
-
- true,
-
- auto);
-        if (selected == null) return null;
-        return findCommunicationDeviceById(am, selected.id);
-    }
-
-    private static List<AudioRoutingPolicy.Candidate> toCandidates(AudioDeviceInfo[] devices) {
-        List<AudioRoutingPolicy.Candidate> result = new ArrayList<>();
-        if (devices == null) return result;
-        for (AudioDeviceInfo d : devices) {
-            if (d == null) continue;
-            result.add(new AudioRoutingPolicy.Candidate(d.getType(), d.isSource(), d.getId()));
-        }
-        return result;
+        return selectCommunicationTarget(am, MIC_MODE_AUTO.equals(micPreference));
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
+    private static AudioDeviceInfo selectCommunicationTarget(AudioManager am, boolean auto) {
+        AudioRoutingPolicy.Candidate selected = AudioRoutingPolicy.selectCommunicationCandidate(
+                toCandidates(am.getAvailableCommunicationDevices()), true, auto);
+        return selected == null ? null : findCommunicationDeviceById(am, selected.id);
+    }
+
+    private static List<AudioRoutingPolicy.Candidate> toCandidates(AudioDeviceInfo[] devices) {
+        return toCandidates(devices == null ? null : java.util.Arrays.asList(devices));
+    }
+
     private static List<AudioRoutingPolicy.Candidate> toCandidates(List<AudioDeviceInfo> devices) {
         List<AudioRoutingPolicy.Candidate> result = new ArrayList<>();
         if (devices == null) return result;
@@ -403,11 +390,7 @@ public final class AudioDeviceManager {
             Log.w(TAG, "Bluetooth-only mode requested but no Bluetooth input device is connected");
             return false;
         }
-        rememberAudioMode(am);
-        am.setMode(AudioManager.MODE_IN_COMMUNICATION);
-        try {
-            am.setSpeakerphoneOn(false);
-        } catch (Exception ignored) {}
+        enterCommunicationMode(am);
 
         boolean routed;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -422,13 +405,7 @@ public final class AudioDeviceManager {
     @RequiresApi(Build.VERSION_CODES.S)
     private static boolean routeToBluetoothMicApi31(AudioManager am) {
         try {
-            AudioRoutingPolicy.Candidate selected = AudioRoutingPolicy.selectCommunicationCandidate(
-                    toCandidates(am.getAvailableCommunicationDevices()),
-
- true,
- false);
-            if (selected == null) return false;
-            AudioDeviceInfo target = findCommunicationDeviceById(am, selected.id);
+            AudioDeviceInfo target = selectCommunicationTarget(am, false);
             return target != null && setCommunicationDeviceVerified(am, target);
         } catch (Exception t) {
             Log.e(TAG, "Error in routeToBluetoothMicApi31", t);
@@ -439,20 +416,24 @@ public final class AudioDeviceManager {
     private static void routeToBuiltinMic(AudioManager am) {
         if (am == null) return;
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clearCommunicationDeviceApi31(am);
-            try {
-                am.stopBluetoothSco();
-            } catch (Exception ignored) {}
-            try {
-                am.setBluetoothScoOn(false);
-            } catch (Exception ignored) {}
-            try {
-                am.setSpeakerphoneOn(false);
-            } catch (Exception ignored) {}
+            clearBluetoothRouting(am);
             am.setMode(AudioManager.MODE_NORMAL);
         } catch (Exception t) {
             Log.w(TAG, "Error routing to built-in mic", t);
         }
+    }
+
+    private static void clearBluetoothRouting(AudioManager am) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clearCommunicationDeviceApi31(am);
+        try {
+            am.stopBluetoothSco();
+        } catch (Exception ignored) {}
+        try {
+            am.setBluetoothScoOn(false);
+        } catch (Exception ignored) {}
+        try {
+            am.setSpeakerphoneOn(false);
+        } catch (Exception ignored) {}
     }
 
     public static boolean isBluetoothConnected(Context context) {

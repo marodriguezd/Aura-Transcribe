@@ -297,24 +297,28 @@ public class RustInputMethodService extends InputMethodService {
             return;
         }
 
-        if (isPauseAudioEnabled()) {
+        beginRecordingSession(isAutoStopEnabled(), isPauseAudioEnabled());
+    }
+
+    private boolean beginRecordingSession(boolean autoStop, boolean pause) {
+        if (pause) {
             audioPauser.request(this);
             pauseAudioActive = true;
         }
-        SettingsManager sm = new SettingsManager(this);
-        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
+        if (!AudioDeviceManager.acquireMicrophone(this, new SettingsManager(this).getMicMode())) {
             abandonPauseAudio();
             AudioDeviceManager.releaseMicrophone(this);
             if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
-            return;
+            return false;
         }
         cancelEditObservation();
         sessionDictationContext = captureDictationContext();
         try {
             setEphemeralContext(sessionDictationContext.toEphemeralContextText());
         } catch (Throwable ignored) { }
-        startRecording(isAutoStopEnabled(), ++currentSessionId);
+        startRecording(autoStop, ++currentSessionId);
         updateRecordButtonUI(true);
+        return true;
     }
 
     private Runnable newRepeatRunnable(Runnable keyAction) {
@@ -394,7 +398,6 @@ public class RustInputMethodService extends InputMethodService {
             return;
         }
         if (wasVisible) return;
-        final SettingsManager smFinal = sm;
         new Thread(() -> {
             final boolean autoRecord = new File(getFilesDir(), "auto_record").exists();
             final boolean pause = autoRecord && isPauseAudioEnabled();
@@ -404,23 +407,7 @@ public class RustInputMethodService extends InputMethodService {
                 if (!autoRecord) return;
                 if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                         != PackageManager.PERMISSION_GRANTED) return;
-                if (pause) {
-                    audioPauser.request(this);
-                    pauseAudioActive = true;
-                }
-                if (!AudioDeviceManager.acquireMicrophone(this, smFinal.getMicMode())) {
-                    abandonPauseAudio();
-                    AudioDeviceManager.releaseMicrophone(this);
-                    if (statusView != null) statusView.setText(getString(R.string.mic_bluetooth_unavailable));
-                    return;
-                }
-                cancelEditObservation();
-                sessionDictationContext = captureDictationContext();
-                try {
-                    setEphemeralContext(sessionDictationContext.toEphemeralContextText());
-                } catch (Throwable ignored) { }
-                startRecording(autoStop, ++currentSessionId);
-                updateRecordButtonUI(true);
+                beginRecordingSession(autoStop, pause);
             });
         }, "marker-read").start();
     }

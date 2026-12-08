@@ -134,11 +134,15 @@ public class TranscribeFileActivity extends AppCompatActivity {
         progressBar.setVisibility(View.GONE);
     }
 
-    private void cancelCurrentOperation() {
+    private void invalidateCurrentOperation() {
         cancelRequested.set(true);
         currentOpId = NEXT_OP.incrementAndGet();
         try { cancelTranscription(); } catch (Throwable ignored) { }
         PostProcessor.cancelAllFor(this);
+    }
+
+    private void cancelCurrentOperation() {
+        invalidateCurrentOperation();
         progressArea.setVisibility(View.VISIBLE);
         resultArea.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
@@ -154,11 +158,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        cancelRequested.set(true);
-        currentOpId = NEXT_OP.incrementAndGet();
-        try { cancelTranscription(); } catch (Throwable ignored) { }
-
-        PostProcessor.cancelAllFor(this);
+        invalidateCurrentOperation();
         super.onDestroy();
         try { cleanupNative(); } catch (Throwable ignored) { }
     }
@@ -186,10 +186,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
             progressBar.setVisibility(View.GONE);
             return;
         }
-        cancelRequested.set(true);
-        currentOpId = NEXT_OP.incrementAndGet();
-        try { cancelTranscription(); } catch (Throwable ignored) { }
-        PostProcessor.cancelAllFor(this);
+        invalidateCurrentOperation();
         CountDownLatch latch = pendingChunk;
         if (latch != null) latch.countDown();
         decodeStarted = true;
