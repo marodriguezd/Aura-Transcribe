@@ -7,7 +7,6 @@
     android:background="?attr/colorSurface"
     android:padding="24dp">
 
-    <!-- Close button -->
     <ImageButton
         android:id="@+id/btn_close"
         android:layout_width="@dimen/min_touch_target"
@@ -26,7 +25,6 @@
         android:paddingTop="48dp"
         android:paddingBottom="16dp">
 
-        <!-- Progress area (shown during processing) -->
         <LinearLayout
             android:id="@+id/progress_area"
             android:layout_width="match_parent"
@@ -61,7 +59,6 @@
                 android:text="@string/action_cancel" />
         </LinearLayout>
 
-        <!-- Result area (shown after transcription) -->
         <ScrollView
             android:id="@+id/result_area"
             android:layout_width="match_parent"
@@ -82,7 +79,6 @@
                 android:textIsSelectable="true" />
         </ScrollView>
 
-        <!-- Copy button (shown after transcription) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_copy"
             style="@style/Widget.Material3.Button.TonalButton"

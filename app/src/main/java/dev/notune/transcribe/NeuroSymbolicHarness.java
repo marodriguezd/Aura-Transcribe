@@ -9,38 +9,9 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Deterministic Neuro-Symbolic Harness wrapping compact on-device LLMs
- * (~0.5B–1B {@code Q4_K_M}) for dictation post-processing.
- *
- * <p>Instead of synthetic placeholder masking (which tiny models frequently
- * corrupt), this harness uses three deterministic stages:
- * <ol>
- *   <li><strong>Stage A ({@link #preProcess}):</strong> whitespace normalization,
- *       conservative adjacent ASR stutter collapse, invariant extraction
- *       (digit skeletons, technical tokens, URLs/emails, ES+EN negations,
- *       quotes/fences), and cursor-aligned deterministic fallback generation.</li>
- *   <li><strong>Stage B ({@link #buildLocalPrompt}):</strong> caps
- *       {@code ${text_before}} to the last {@value #LOCAL_TEXT_BEFORE_MAX_CHARS}
- *       characters and selects a low-token system prompt for default dictation
- *       while honoring custom {@link PromptProfiles}, {@link AppProfileRules},
- *       and Voice Edit Mode.</li>
- *   <li><strong>Stage C ({@link #postVerify}):</strong> strips reasoning tags,
- *       accidental fences, conversational preambles, and spurious quotes;
- *       rejects repetition loops; verifies length ratio, numbers, negations,
- *       and URLs/emails in dictation mode; restores protected technical casing;
- *       and aligns leading case for mid-sentence cursor continuation.</li>
- * </ol>
- *
- * <p>Pure Java (zero {@code android.*} imports). {@code toString()} on all
- * result types intentionally omits user text.</p>
- */
 public final class NeuroSymbolicHarness {
-
-    /** Maximum trailing characters of {@code textBeforeCursor} injected into local prompts. */
     public static final int LOCAL_TEXT_BEFORE_MAX_CHARS = 160;
 
-    /** Compact, low-token default system prompt tuned for 0.5B–1B local LLMs. */
     static final String COMPACT_LOCAL_SYSTEM_PROMPT =
             "Clean the dictated transcript: fix punctuation, capitalization, grammar, "
                     + "filler words, and spoken self-corrections. Keep the exact language, "
@@ -48,11 +19,9 @@ public final class NeuroSymbolicHarness {
                     + "unchanged. Output ONLY the cleaned text with no preamble, quotes, "
                     + "or explanation.";
 
-    // Adjacent case-insensitive word stutter of length >= 2 (letters only; digits untouched).
     private static final Pattern STUTTER_PATTERN = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}_])([\\p{L}]{2,})(?:[ \\t]+\\1)+(?![\\p{L}\\p{N}_])");
 
-    // Standalone numeric tokens (digits with optional separators or trailing %).
     private static final Pattern NUMBER_TOKEN_PATTERN = Pattern.compile(
             "(?<![\\p{L}_])\\d+(?:[.,:/-]\\d+)*%?(?![\\p{L}_])");
 
@@ -62,7 +31,6 @@ public final class NeuroSymbolicHarness {
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
             "(?<![\\p{L}\\p{N}._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(?![\\p{L}\\p{N}._%+-])");
 
-    // ES+EN explicit negation words and English negative contractions (don't, can't, etc.).
     private static final Pattern NEGATION_PATTERN = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}_])(?:"
                     + "no|nunca|jamás|jamas|tampoco|ningún|ningun|ninguno|ninguna|sin|"
@@ -82,7 +50,6 @@ public final class NeuroSymbolicHarness {
     private static final Pattern WORD_TOKEN_PATTERN = Pattern.compile(
             "[\\p{L}\\p{N}]+");
 
-    // Common small-model conversational preambles in EN and ES.
     private static final Pattern PREAMBLE_PATTERN = Pattern.compile(
             "(?iu)^\\s*(?:"
                     + "here(?:'s|’s| is) the (?:corrected|cleaned|refined|edited|revised|updated|final) (?:text|transcript|output|version)|"
@@ -189,13 +156,8 @@ public final class NeuroSymbolicHarness {
             this.verdict = verdict != null ? verdict : Verdict.ACCEPTED;
         }
 
-        public String finalText() {
-            return finalText;
-        }
-
-        public Verdict verdict() {
-            return verdict;
-        }
+        public String finalText() { return finalText; }
+        public Verdict verdict() { return verdict; }
 
         @Override
         public String toString() {
@@ -204,17 +166,8 @@ public final class NeuroSymbolicHarness {
         }
     }
 
-    private NeuroSymbolicHarness() {
-    }
+    private NeuroSymbolicHarness() {}
 
-    // ------------------------------------------------------------------
-    // Stage A — Symbolic Pre-Processor
-    // ------------------------------------------------------------------
-
-    /**
-     * Normalizes whitespace, collapses obvious adjacent ASR stutter duplicates,
-     * extracts invariants, and computes a cursor-aligned deterministic fallback.
-     */
     public static PreResult preProcess(String rawTranscript,
                                        DictationContext ctx,
                                        boolean isVoiceEditMode) {
@@ -244,19 +197,6 @@ public final class NeuroSymbolicHarness {
         return new PreResult(safeRaw, cleaned, fallback, invariants);
     }
 
-    // ------------------------------------------------------------------
-    // Stage B — Compact Local Prompt Builder
-    // ------------------------------------------------------------------
-
-    /**
-     * Builds the {@code (systemPrompt, userPrompt)} pair for {@code local_llm}.
-     *
-     * <p>Caps {@code ${text_before}} to the last {@value #LOCAL_TEXT_BEFORE_MAX_CHARS}
-     * characters so small models stay comfortably within the 1024-token baseline
-     * budget. Uses a compact default prompt when the active profile is the
-     * unmodified built-in default in dictation mode, and honors custom profiles,
-     * per-app rules, and Voice Edit Mode otherwise.</p>
-     */
     public static LocalPrompt buildLocalPrompt(String resolvedPrompt,
                                                boolean isDefaultBuiltInPrompt,
                                                String preparedText,
@@ -276,7 +216,7 @@ public final class NeuroSymbolicHarness {
         }
 
         boolean injected = resolvedPrompt != null && resolvedPrompt.contains("${output}");
-        String renderedSystem = PostProcessor.renderPromptTemplate(
+        String renderedSystem = PromptTemplate.render(
                 resolvedPrompt, safePrepared, localCtx);
         String cleanSystem = renderedSystem != null ? renderedSystem.trim() : "";
         String userPrompt = injected
@@ -285,16 +225,6 @@ public final class NeuroSymbolicHarness {
         return new LocalPrompt(cleanSystem, userPrompt);
     }
 
-    // ------------------------------------------------------------------
-    // Stage C — Symbolic Post-LLM Verifier & Repair Gate
-    // ------------------------------------------------------------------
-
-    /**
-     * Sanitizes, audits, repairs, and aligns raw local LLM output. Always
-     * returns a non-null {@link VerificationResult} whose {@code finalText} is
-     * guaranteed clean (falling back to {@code pre.deterministicFallbackText}
-     * on any violation).
-     */
     public static VerificationResult postVerify(String llmOutput,
                                                 PreResult pre,
                                                 DictationContext ctx,
@@ -307,29 +237,18 @@ public final class NeuroSymbolicHarness {
                         Collections.emptySet(), 0, false, false);
         String cleanedInput = pre != null ? pre.cleanedText : "";
 
-        if (llmOutput == null) {
-            return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
-        }
+        if (llmOutput == null) return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
 
-        // 1. Deterministic sanitization (both modes).
-        String candidate = stripThinkBlocks(llmOutput).trim();
-        if (!inv.originallyFenced) {
-            candidate = stripOuterCodeFences(candidate).trim();
-        }
+        String candidate = ReasoningOutput.stripThinkBlocks(llmOutput).trim();
+        if (!inv.originallyFenced) candidate = stripOuterCodeFences(candidate).trim();
         candidate = stripConversationalPreamble(candidate).trim();
-        if (!inv.originallyQuoted) {
-            candidate = stripSpuriousWrappingQuotes(candidate).trim();
-        }
-        if (candidate.isEmpty()) {
-            return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
-        }
+        if (!inv.originallyQuoted) candidate = stripSpuriousWrappingQuotes(candidate).trim();
+        if (candidate.isEmpty()) return new VerificationResult(fallback, Verdict.FALLBACK_EMPTY);
 
-        // 2. Repetition-loop guard (both modes).
         if (hasDegenerateRepetitionLoop(candidate, cleanedInput)) {
             return new VerificationResult(fallback, Verdict.FALLBACK_LOOP);
         }
 
-        // 3. Faithfulness & invariant audits (dictation mode ONLY).
         if (!isVoiceEditMode) {
             int inLen = cleanedInput.length();
             if (inLen >= 20) {
@@ -360,10 +279,8 @@ public final class NeuroSymbolicHarness {
                 }
             }
 
-            // 4. Deterministic technical casing restoration (dictation mode).
             candidate = restoreProtectedTokenCasing(candidate, inv.protectedTokens);
 
-            // 5. Cursor-continuation alignment (dictation mode).
             candidate = applyCursorContinuationAlignment(
                     candidate, cleanedInput, ctx, inv.protectedTokens);
         }
@@ -371,14 +288,8 @@ public final class NeuroSymbolicHarness {
         return new VerificationResult(candidate, Verdict.ACCEPTED);
     }
 
-    // ------------------------------------------------------------------
-    // Internal Helpers
-    // ------------------------------------------------------------------
-
     static String normalizeWhitespace(String input) {
-        if (input == null || input.isEmpty()) {
-            return "";
-        }
+        if (input == null || input.isEmpty()) return "";
         String unified = input.replace("\r\n", "\n").replace('\r', '\n');
         String[] lines = unified.split("\n", -1);
         StringBuilder out = new StringBuilder(unified.length());
@@ -391,9 +302,7 @@ public final class NeuroSymbolicHarness {
                     consecutiveBlanks++;
                 }
             } else {
-                if (out.length() > 0) {
-                    out.append('\n');
-                }
+                if (out.length() > 0) out.append('\n');
                 out.append(line);
                 consecutiveBlanks = 0;
             }
@@ -402,74 +311,48 @@ public final class NeuroSymbolicHarness {
     }
 
     static String collapseAdjacentStutters(String input) {
-        if (input == null || input.isEmpty()) {
-            return "";
-        }
+        if (input == null || input.isEmpty()) return "";
         return STUTTER_PATTERN.matcher(input).replaceAll("$1");
     }
 
     static Set<String> extractNumberSkeletons(String text) {
-        if (text == null || text.isEmpty()) {
-            return Collections.emptySet();
-        }
+        if (text == null || text.isEmpty()) return Collections.emptySet();
         Set<String> skeletons = new LinkedHashSet<>();
         Matcher matcher = NUMBER_TOKEN_PATTERN.matcher(text);
         while (matcher.find()) {
             String digits = matcher.group().replaceAll("[^0-9]", "");
-            if (!digits.isEmpty()) {
-                skeletons.add(digits);
-            }
+            if (!digits.isEmpty()) skeletons.add(digits);
         }
         return skeletons;
     }
 
     static Set<String> extractUrlsAndEmails(String text) {
-        if (text == null || text.isEmpty()) {
-            return Collections.emptySet();
-        }
+        if (text == null || text.isEmpty()) return Collections.emptySet();
         Set<String> tokens = new LinkedHashSet<>();
         Matcher urlMatcher = URL_PATTERN.matcher(text);
         while (urlMatcher.find()) {
             String cleaned = trimTrailingUrlPunctuation(urlMatcher.group());
-            if (!cleaned.isEmpty()) {
-                tokens.add(cleaned);
-            }
+            if (!cleaned.isEmpty()) tokens.add(cleaned);
         }
         Matcher emailMatcher = EMAIL_PATTERN.matcher(text);
-        while (emailMatcher.find()) {
-            tokens.add(emailMatcher.group());
-        }
+        while (emailMatcher.find()) tokens.add(emailMatcher.group());
         return tokens;
     }
 
     private static String trimTrailingUrlPunctuation(String raw) {
         int end = raw.length();
-        while (end > 0) {
-            char c = raw.charAt(end - 1);
-            if (c == '.' || c == ',' || c == ';' || c == ':' || c == '!' || c == '?'
-                    || c == ')' || c == ']' || c == '}') {
-                end--;
-            } else {
-                break;
-            }
-        }
+        while (end > 0 && ".,;:!?)]}".indexOf(raw.charAt(end - 1)) >= 0) end--;
         return raw.substring(0, end);
     }
 
     static List<String> extractProtectedTokens(String text, Set<String> urlOrEmailTokens) {
-        if (text == null || text.isEmpty()) {
-            return Collections.emptyList();
-        }
+        if (text == null || text.isEmpty()) return Collections.emptyList();
         LinkedHashSet<String> result = new LinkedHashSet<>(urlOrEmailTokens);
         String[] parts = text.split("\\s+");
         for (String rawPart : parts) {
             String token = stripOuterTokenPunctuation(rawPart);
-            if (token.length() < 2) {
-                continue;
-            }
-            if (isProtectedTechnicalToken(token)) {
-                result.add(token);
-            }
+            if (token.length() < 2) continue;
+            if (isProtectedTechnicalToken(token)) result.add(token);
         }
         return new ArrayList<>(result);
     }
@@ -479,62 +362,35 @@ public final class NeuroSymbolicHarness {
         int end = raw.length();
         while (start < end) {
             char c = raw.charAt(start);
-            // Preserve leading "--" for CLI flags and leading "/" for paths.
-            if (c == '-' && start + 1 < end && raw.charAt(start + 1) == '-') {
-                break;
-            }
-            if (c == '/' && start + 1 < end && Character.isLetterOrDigit(raw.charAt(start + 1))) {
-                break;
-            }
+
+            if (c == '-' && start + 1 < end && raw.charAt(start + 1) == '-') break;
+            if (c == '/' && start + 1 < end && Character.isLetterOrDigit(raw.charAt(start + 1))) break;
             if (isOuterPunctuation(c)) {
                 start++;
             } else {
                 break;
             }
         }
-        while (end > start && isOuterPunctuation(raw.charAt(end - 1))) {
-            end--;
-        }
+        while (end > start && isOuterPunctuation(raw.charAt(end - 1))) end--;
         return raw.substring(start, end);
     }
 
     private static boolean isOuterPunctuation(char c) {
-        return c == '.' || c == ',' || c == ';' || c == ':' || c == '!' || c == '?'
-                || c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}'
-                || c == '"' || c == '\'' || c == '«' || c == '»' || c == '`';
+        return ".,;:!?()[]{}\"'«»`".indexOf(c) >= 0;
     }
 
     private static boolean isProtectedTechnicalToken(String token) {
-        if (CLI_FLAG_PATTERN.matcher(token).matches()) {
-            return true;
-        }
-        if (VERSION_TAG_PATTERN.matcher(token).matches()) {
-            return true;
-        }
-        if (token.contains("_") && containsLetter(token)) {
-            return true;
-        }
-        if ((token.contains("/") || token.contains("\\")) && containsLetter(token)) {
-            return true;
-        }
-        if (KEBAB_CASE_PATTERN.matcher(token).matches() && containsLetter(token)) {
-            return true;
-        }
-        if (isCamelOrPascalCase(token)) {
-            return true;
-        }
-        if (isAllCapsAcronym(token)) {
-            return true;
-        }
-        return false;
+        return CLI_FLAG_PATTERN.matcher(token).matches()
+                || VERSION_TAG_PATTERN.matcher(token).matches()
+                || (token.contains("_") && containsLetter(token))
+                || ((token.contains("/") || token.contains("\\")) && containsLetter(token))
+                || (KEBAB_CASE_PATTERN.matcher(token).matches() && containsLetter(token))
+                || isCamelOrPascalCase(token)
+                || isAllCapsAcronym(token);
     }
 
     private static boolean containsLetter(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            if (Character.isLetter(s.charAt(i))) {
-                return true;
-            }
-        }
+        for (int i = 0; i < s.length(); i++) if (Character.isLetter(s.charAt(i))) return true;
         return false;
     }
 
@@ -553,16 +409,12 @@ public final class NeuroSymbolicHarness {
     }
 
     private static boolean isAllCapsAcronym(String token) {
-        if (token.length() < 2) {
-            return false;
-        }
+        if (token.length() < 2) return false;
         int letters = 0;
         for (int i = 0; i < token.length(); i++) {
             char c = token.charAt(i);
             if (Character.isLetter(c)) {
-                if (!Character.isUpperCase(c)) {
-                    return false;
-                }
+                if (!Character.isUpperCase(c)) return false;
                 letters++;
             } else if (!Character.isDigit(c)) {
                 return false;
@@ -572,88 +424,31 @@ public final class NeuroSymbolicHarness {
     }
 
     static int countNegations(String text) {
-        if (text == null || text.isEmpty()) {
-            return 0;
-        }
+        if (text == null || text.isEmpty()) return 0;
         int count = 0;
         Matcher matcher = NEGATION_PATTERN.matcher(text);
-        while (matcher.find()) {
-            count++;
-        }
+        while (matcher.find()) count++;
         return count;
     }
 
     private static boolean isWrappedInQuotes(String trimmed) {
-        if (trimmed.length() < 2) {
-            return false;
-        }
-        char first = trimmed.charAt(0);
-        char last = trimmed.charAt(trimmed.length() - 1);
-        return (first == '"' && last == '"')
-                || (first == '\'' && last == '\'')
-                || (first == '«' && last == '»');
+        if (trimmed.length() < 2) return false;
+        char first = trimmed.charAt(0), last = trimmed.charAt(trimmed.length() - 1);
+        return (first == '"' && last == '"') || (first == '\'' && last == '\'') || (first == '«' && last == '»');
     }
 
     private static String capTail(String text, int maxChars) {
-        if (text == null || text.isEmpty()) {
-            return "";
-        }
-        if (text.length() <= maxChars) {
-            return text;
-        }
-        return text.substring(text.length() - maxChars);
-    }
-
-    private static String stripThinkBlocks(String input) {
-        String lower = input.toLowerCase(Locale.ROOT);
-        final String openTag = "<think>";
-        final String closeTag = "</think>";
-
-        if (!lower.contains(openTag) && !lower.contains(closeTag)) {
-            return input;
-        }
-
-        StringBuilder out = new StringBuilder(input.length());
-        int cursor = 0;
-
-        int firstClose = lower.indexOf(closeTag);
-        if (firstClose >= 0) {
-            int firstOpen = lower.indexOf(openTag);
-            if (firstOpen < 0 || firstClose < firstOpen) {
-                cursor = firstClose + closeTag.length();
-            }
-        }
-
-        while (cursor < input.length()) {
-            int openIdx = lower.indexOf(openTag, cursor);
-            if (openIdx >= 0) {
-                out.append(input, cursor, openIdx);
-                int afterOpen = openIdx + openTag.length();
-                int closeIdx = lower.indexOf(closeTag, afterOpen);
-                if (closeIdx >= 0) {
-                    cursor = closeIdx + closeTag.length();
-                } else {
-                    break;
-                }
-            } else {
-                out.append(input, cursor, input.length());
-                break;
-            }
-        }
-        return out.toString();
+        if (text == null) return "";
+        return text.length() <= maxChars ? text : text.substring(text.length() - maxChars);
     }
 
     private static String stripOuterCodeFences(String trimmed) {
-        if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length() < 6) {
-            return trimmed;
-        }
+        if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length() < 6) return trimmed;
         String inner = trimmed.substring(3, trimmed.length() - 3);
         int newlineIdx = inner.indexOf('\n');
         if (newlineIdx >= 0) {
             String langLine = inner.substring(0, newlineIdx).trim();
-            if (!langLine.contains(" ")) {
-                return inner.substring(newlineIdx + 1);
-            }
+            if (!langLine.contains(" ")) return inner.substring(newlineIdx + 1);
         }
         return inner;
     }
@@ -672,65 +467,40 @@ public final class NeuroSymbolicHarness {
     }
 
     private static String stripSpuriousWrappingQuotes(String trimmed) {
-        if (trimmed.length() < 2) {
-            return trimmed;
-        }
-        char first = trimmed.charAt(0);
-        char last = trimmed.charAt(trimmed.length() - 1);
-        if (first == '"' && last == '"') {
-            String inner = trimmed.substring(1, trimmed.length() - 1);
-            if (!inner.contains("\"")) {
-                return inner;
-            }
-        } else if (first == '«' && last == '»') {
-            String inner = trimmed.substring(1, trimmed.length() - 1);
-            if (!inner.contains("«") && !inner.contains("»")) {
-                return inner;
-            }
-        }
+        if (trimmed.length() < 2) return trimmed;
+        char first = trimmed.charAt(0), last = trimmed.charAt(trimmed.length() - 1);
+        String inner = trimmed.substring(1, trimmed.length() - 1);
+        if (first == '"' && last == '"' && !inner.contains("\"")) return inner;
+        if (first == '«' && last == '»' && !inner.contains("«") && !inner.contains("»")) return inner;
         return trimmed;
     }
 
     static boolean hasDegenerateRepetitionLoop(String candidate, String input) {
         List<String> outWords = extractLowerWords(candidate);
-        if (outWords.size() < 9) {
-            return false;
-        }
+        if (outWords.size() < 9) return false;
         List<String> inWords = extractLowerWords(input);
         int maxN = Math.min(8, outWords.size() / 3);
         for (int n = 3; n <= maxN; n++) {
             for (int start = 0; start <= outWords.size() - 3 * n; start++) {
-                if (matchesConsecutive(outWords, start, n, 3)) {
-                    if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) {
-                        return true;
-                    }
-                }
+                if (!matchesConsecutive(outWords, start, n, 3)) continue;
+                if (!containsConsecutiveRepeat(inWords, outWords, start, n, 3)) return true;
             }
         }
         return false;
     }
 
     private static List<String> extractLowerWords(String text) {
-        if (text == null || text.isEmpty()) {
-            return Collections.emptyList();
-        }
+        if (text == null || text.isEmpty()) return Collections.emptyList();
         List<String> words = new ArrayList<>();
         Matcher m = WORD_TOKEN_PATTERN.matcher(text);
-        while (m.find()) {
-            words.add(m.group().toLowerCase(Locale.ROOT));
-        }
+        while (m.find()) words.add(m.group().toLowerCase(Locale.ROOT));
         return words;
     }
 
     private static boolean matchesConsecutive(List<String> words, int start, int n, int repeats) {
-        for (int r = 1; r < repeats; r++) {
-            int offset = start + r * n;
-            for (int i = 0; i < n; i++) {
-                if (!words.get(start + i).equals(words.get(offset + i))) {
-                    return false;
-                }
-            }
-        }
+        for (int r = 1; r < repeats; r++)
+            for (int i = 0; i < n; i++)
+                if (!words.get(start + i).equals(words.get(start + r * n + i))) return false;
         return true;
     }
 
@@ -739,9 +509,7 @@ public final class NeuroSymbolicHarness {
                                                      int needleStart,
                                                      int n,
                                                      int repeats) {
-        if (haystack.size() < n * repeats) {
-            return false;
-        }
+        if (haystack.size() < n * repeats) return false;
         for (int start = 0; start <= haystack.size() - n * repeats; start++) {
             boolean match = true;
             for (int r = 0; r < repeats && match; r++) {
@@ -753,9 +521,7 @@ public final class NeuroSymbolicHarness {
                     }
                 }
             }
-            if (match) {
-                return true;
-            }
+            if (match) return true;
         }
         return false;
     }
@@ -767,15 +533,11 @@ public final class NeuroSymbolicHarness {
         }
         String current = candidate;
         for (String token : protectedTokens) {
-            if (token == null || token.length() < 2) {
-                continue;
-            }
+            if (token == null || token.length() < 2) continue;
             Pattern p = Pattern.compile(
                     "(?iu)(?<![\\p{L}\\p{N}_])" + Pattern.quote(token) + "(?![\\p{L}\\p{N}_])");
             Matcher m = p.matcher(current);
-            if (m.find()) {
-                current = m.replaceAll(Matcher.quoteReplacement(token));
-            }
+            if (m.find()) current = m.replaceAll(Matcher.quoteReplacement(token));
         }
         return current;
     }
@@ -784,73 +546,47 @@ public final class NeuroSymbolicHarness {
                                                    String rawCleaned,
                                                    DictationContext ctx,
                                                    List<String> protectedTokens) {
-        if (text == null || text.isEmpty() || ctx == null) {
-            return text != null ? text : "";
-        }
+        if (text == null || text.isEmpty() || ctx == null) return text != null ? text : "";
         String before = ctx.getTextBeforeCursor();
-        if (before == null || before.isEmpty()) {
-            return text;
-        }
-        // A trailing newline begins a new line/paragraph, not mid-sentence continuation.
-        if (before.endsWith("\n") || before.endsWith("\r")) {
-            return text;
-        }
+        if (before == null || before.isEmpty()) return text;
+
+        if (before.endsWith("\n") || before.endsWith("\r")) return text;
         String trimmedBefore = before.trim();
-        if (trimmedBefore.isEmpty()) {
-            return text;
-        }
+        if (trimmedBefore.isEmpty()) return text;
         char lastBefore = trimmedBefore.charAt(trimmedBefore.length() - 1);
-        if (isSentenceBoundaryChar(lastBefore)) {
-            return text;
-        }
+        if (isSentenceBoundaryChar(lastBefore)) return text;
 
         char firstChar = text.charAt(0);
-        if (!Character.isUpperCase(firstChar)) {
-            return text;
-        }
+        if (!Character.isUpperCase(firstChar)) return text;
 
         String firstWord = extractLeadingWord(text);
-        if (firstWord.isEmpty()) {
-            return text;
-        }
-        // Keep English pronoun "I" and its contractions capitalized.
-        if (firstWord.equals("I") || firstWord.startsWith("I'") || firstWord.startsWith("I’")) {
-            return text;
-        }
-        // Keep acronyms, camelCase/PascalCase, and protected technical tokens intact.
-        if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) {
-            return text;
-        }
+        if (firstWord.isEmpty()) return text;
+
+        if (firstWord.equals("I") || firstWord.startsWith("I'") || firstWord.startsWith("I’")) return text;
+
+        if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) return text;
         if (protectedTokens != null) {
             for (String prot : protectedTokens) {
-                if (prot.equalsIgnoreCase(firstWord)) {
-                    return text;
-                }
+                if (prot.equalsIgnoreCase(firstWord)) return text;
             }
         }
-        // If the raw transcript's first word was all-caps, keep it intact.
+
         String rawFirstWord = extractLeadingWord(rawCleaned != null ? rawCleaned : "");
-        if (isAllCapsAcronym(rawFirstWord)) {
-            return text;
-        }
+        if (isAllCapsAcronym(rawFirstWord)) return text;
 
         return Character.toLowerCase(firstChar) + text.substring(1);
     }
 
     private static boolean isSentenceBoundaryChar(char c) {
-        return c == '.' || c == '!' || c == '?' || c == ':' || c == ';'
-                || c == '\n' || c == '¿' || c == '¡' || c == '-' || c == '•';
+        return ".!?:;\n¿¡-•".indexOf(c) >= 0;
     }
 
     private static String extractLeadingWord(String text) {
         int end = 0;
         while (end < text.length()) {
             char c = text.charAt(end);
-            if (Character.isLetterOrDigit(c) || c == '\'' || c == '’' || c == '_' || c == '-') {
-                end++;
-            } else {
-                break;
-            }
+            if (!Character.isLetterOrDigit(c) && c != '\'' && c != '’' && c != '_' && c != '-') break;
+            end++;
         }
         return text.substring(0, end);
     }

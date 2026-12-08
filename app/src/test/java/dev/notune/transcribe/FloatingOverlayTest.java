@@ -10,11 +10,11 @@ public class FloatingOverlayTest {
         // Nothing can be delivered without text or without a context to write
         // the clipboard: the overlay must learn that, instead of announcing
         // an insertion that never happened.
-        assertEquals(FloatingDictationAccessibilityService.Delivery.FAILED,
+        assertEquals(OverlayDelivery.Kind.FAILED,
                 FloatingDictationAccessibilityService.deliverText(null, "hello"));
-        assertEquals(FloatingDictationAccessibilityService.Delivery.FAILED,
+        assertEquals(OverlayDelivery.Kind.FAILED,
                 FloatingDictationAccessibilityService.deliverText(null, null));
-        assertEquals(FloatingDictationAccessibilityService.Delivery.FAILED,
+        assertEquals(OverlayDelivery.Kind.FAILED,
                 FloatingDictationAccessibilityService.deliverText(null, ""));
     }
 

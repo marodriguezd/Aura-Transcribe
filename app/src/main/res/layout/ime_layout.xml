@@ -7,7 +7,6 @@
     android:background="?attr/colorSurface"
     android:padding="12dp">
 
-    <!-- Status row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -45,14 +44,6 @@
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
-        <!-- Borderless button keeps a 48dp hit target while tightening horizontal
-             padding so the row stays compact.
-
-             Its position after the AI-fix switch is deliberate, so lint's
-             [ButtonOrder] "cancel should be on the left" does not apply: that
-             check assumes a dialog's Cancel/OK pair, and this row is an IME tool
-             strip whose other controls are a status line, a progress spinner and
-             a switch. -->
         <Button
             android:id="@+id/ime_cancel"
             style="?attr/borderlessButtonStyle"
@@ -67,16 +58,6 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Live streaming partial transcription (Nemotron etc.): a two-line
-         window that always shows the LATEST words. The ScrollView is
-         auto-scrolled to the bottom on every partial, so the tail of the
-         hypothesis never scrolls out of view. Hidden until the first partial arrives.
-
-         Surface: this is the same dictation surface as the floating card, so it
-         uses the same drawable instead of the generic result box. The keyboard
-         keeps its structure and its fixed 56 dp window (only the floating card
-         grows line by line); sharing the drawable is what keeps the two surfaces
-         from drifting apart. -->
     <ScrollView
         android:id="@+id/ime_partial_scroll"
         android:layout_width="match_parent"
@@ -99,13 +80,6 @@
             android:textAppearance="?attr/textAppearanceBodyLarge"/>
     </ScrollView>
 
-    <!-- Record area: pulsing mic-level glow behind a circular record button.
-         The layout is deliberately compact (a keyboard surface, not a full
-         Activity). The whole container is the 132dp tap target; the icon and
-         circle are decoration. TalkBack semantics come from ime_hint, which the
-         service keeps in sync with the live state (tap to record / tap to
-         stop), so it is exposed as a polite live region instead of freezing a
-         description here. -->
     <FrameLayout
         android:id="@+id/ime_record_container"
         android:layout_width="match_parent"
@@ -126,10 +100,6 @@
             android:layout_gravity="center"
             android:background="@drawable/bg_ime_record"/>
 
-        <!-- Decorative: a state indicator (mic vs. headset) drawn inside the
-             clickable container above. It performs no action, so it is hidden
-             from accessibility services rather than announced with a
-             misleading label. -->
         <ImageView
             android:id="@+id/ime_mic_icon"
             android:layout_width="44dp"
@@ -150,7 +120,6 @@
             android:textAppearance="?attr/textAppearanceBodySmall"/>
     </FrameLayout>
 
-    <!-- Bottom key row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

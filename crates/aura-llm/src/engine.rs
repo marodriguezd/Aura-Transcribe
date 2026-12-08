@@ -1,15 +1,3 @@
-//! Isolated `llama.cpp` CPU-only inference engine singleton.
-//!
-//! Lifecycle & memory invariants:
-//! - `LlamaBackend` is initialized lazily on first model load and logs are
-//!   silenced via `void_logs()` to avoid verbose stderr spam.
-//! - `LoadedModel` owns the loaded `LlamaModel` and its `(model_path, threads,
-//!   context_size)` config. `LlamaContext` is created per `generate()` call and
-//!   dropped immediately when generation finishes so KV-cache RAM is not held
-//!   idle between dictations.
-//! - `unload()` drops `LoadedModel` immediately so OS pages are reclaimed.
-//! - `CANCEL_FLAG` is checked before every prefill chunk and every decoded token.
-
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,7 +42,6 @@ fn purge_native_allocator() {
         fn mallopt(param: c_int, value: c_int) -> c_int;
     }
     // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
-    // when an option is unsupported on older Android API levels.
     unsafe {
         if mallopt(M_PURGE_ALL, 0) == 0 {
             let _ = mallopt(M_PURGE, 0);
@@ -103,23 +90,19 @@ fn build_context_params(threads: u32, context_size: u32, quantize_kv: bool) -> L
     }
 }
 
-/// Signals any in-flight generation to stop at the next prefill chunk or token.
 pub fn cancel() {
     CANCEL_FLAG.store(true, Ordering::SeqCst);
 }
 
-/// Returns whether cancellation has been requested.
 pub fn is_cancelled() -> bool {
     CANCEL_FLAG.load(Ordering::SeqCst)
 }
 
-/// Returns `true` if a GGUF model is currently loaded in memory.
 pub fn is_model_loaded() -> bool {
     let guard = lock_state();
     guard.is_some()
 }
 
-/// Unloads the currently loaded model immediately so resident memory is reclaimed.
 pub fn unload() {
     CANCEL_FLAG.store(true, Ordering::SeqCst);
     let dropped = {
@@ -133,11 +116,6 @@ pub fn unload() {
     }
 }
 
-/// Loads a GGUF model from `model_path` with clamped `(threads, context_size)`.
-///
-/// If the exact same `(model_path, threads, context_size)` is already loaded,
-/// returns `Ok(())` immediately without reloading. Loading a different path or
-/// configuration unloads the previous model first.
 pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<()> {
     let trimmed_path = model_path.trim();
     if trimmed_path.is_empty() {
@@ -161,7 +139,6 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
         }
     }
 
-    // Drop any previously loaded model before allocating the new one.
     if let Some(prev) = guard.take() {
         drop(prev);
         purge_native_allocator();
@@ -191,35 +168,22 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
 }
 
 fn render_prompt(model: &LlamaModel, system_prompt: &str, user_prompt: &str) -> String {
-    if let Ok(template) = model.chat_template(None) {
+    (|| -> Option<String> {
+        let template = model.chat_template(None).ok()?;
         let mut messages = Vec::with_capacity(2);
-        let mut valid = true;
         if !system_prompt.trim().is_empty() {
-            match LlamaChatMessage::new("system".to_string(), system_prompt.trim().to_string()) {
-                Ok(msg) => messages.push(msg),
-                Err(_) => valid = false,
-            }
+            messages.push(
+                LlamaChatMessage::new("system".to_string(), system_prompt.trim().to_string())
+                    .ok()?,
+            );
         }
-        if valid {
-            match LlamaChatMessage::new("user".to_string(), user_prompt.to_string()) {
-                Ok(msg) => messages.push(msg),
-                Err(_) => valid = false,
-            }
-        }
-        if valid {
-            if let Ok(formatted) = model.apply_chat_template(&template, &messages, true) {
-                if !formatted.trim().is_empty() {
-                    return formatted;
-                }
-            }
-        }
-    }
-    format_chatml_prompt(system_prompt, user_prompt)
+        messages.push(LlamaChatMessage::new("user".to_string(), user_prompt.to_string()).ok()?);
+        let formatted = model.apply_chat_template(&template, &messages, true).ok()?;
+        (!formatted.trim().is_empty()).then_some(formatted)
+    })()
+    .unwrap_or_else(|| format_chatml_prompt(system_prompt, user_prompt))
 }
 
-/// Runs synchronous text generation using the currently loaded model.
-///
-/// Returns `Ok(None)` when cancelled, or `Ok(Some(sanitized_output))` on completion.
 pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Result<Option<String>> {
     CANCEL_FLAG.store(false, Ordering::SeqCst);
     let max_tokens = clamp_max_tokens(max_tokens);
@@ -257,17 +221,14 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         ));
     }
 
-    // Prefer Q8_0 KV cache quantization to minimize RAM on 4 GB devices,
-    // probing lazily on first generation with automatic fallback to F16.
-    let (mut ctx, used_q8) = if let Some(q8) = *quantize_kv {
-        let params = build_context_params(threads, context_size, q8);
-        let ctx = model
-            .new_context(backend, params)
-            .context("failed to create llama context")?;
-        (ctx, q8)
-    } else {
-        let q8_params = build_context_params(threads, context_size, true);
-        match model.new_context(backend, q8_params) {
+    let make_ctx = |q8| {
+        model
+            .new_context(backend, build_context_params(threads, context_size, q8))
+            .context("failed to create llama context")
+    };
+    let (mut ctx, used_q8) = match *quantize_kv {
+        Some(q8) => (make_ctx(q8)?, q8),
+        None => match make_ctx(true) {
             Ok(ctx) => {
                 *quantize_kv = Some(true);
                 (ctx, true)
@@ -276,21 +237,17 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 log::info!(
                     "aura-llm: Q8_0 KV cache unavailable ({err}); falling back to default KV cache"
                 );
-                let params = build_context_params(threads, context_size, false);
-                let ctx = model
-                    .new_context(backend, params)
-                    .context("failed to create llama context")?;
+                let ctx = make_ctx(false)?;
                 *quantize_kv = Some(false);
                 (ctx, false)
             }
-        }
+        },
     };
 
     let batch_cap = MAX_PREFILL_BATCH.min(ctx_limit);
     let mut batch = LlamaBatch::new(batch_cap, 1);
 
     let generation_res: Result<Option<(Vec<u8>, usize)>> = (|| {
-        // Prefill prompt in chunks, checking cancellation before every chunk.
         let mut pos: i32 = 0;
         for chunk in prompt_tokens.chunks(batch_cap) {
             if is_cancelled() {

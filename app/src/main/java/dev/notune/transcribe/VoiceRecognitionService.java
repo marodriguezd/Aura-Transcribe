@@ -13,44 +13,18 @@ import android.util.Log;
 import dev.notune.transcribe.BuildConfig;
 
 import java.util.ArrayList;
+import java.util.function.Consumer;
 
-/**
- * Exposes the offline transcriber as a system speech-to-text provider via
- * {@link android.speech.RecognitionService}. This is the API that keyboards
- * (Microsoft SwiftKey, Gboard, …) use through {@link SpeechRecognizer} to find
- * and drive an on-device recognizer.
- *
- * <p>Because the service is declared in the manifest, it is discoverable at all
- * times — even when the app process is not running or has been force-stopped by
- * the OS — so {@code SpeechRecognizer.isRecognitionAvailable()} stays true and
- * keyboards no longer report that "Google Speech Services aren't installed".
- *
- * <p>The heavy lifting (capture, silence endpointing, model inference) happens in
- * native code ({@code src/recog_service.rs}); this class only bridges the
- * {@link RecognitionService.Callback} to it.
- */
 public class VoiceRecognitionService extends RecognitionService {
-
     private static final String TAG = "OfflineVoiceInput";
 
     static {
-        try {
-            System.loadLibrary("c++_shared");
-            System.loadLibrary("android_transcribe_app");
-            AsrEngineBridge.markNativeLoaded();
-        } catch (Throwable t) {
-            try {
-                Log.e(TAG, "Failed to load native libraries", t);
-            } catch (Throwable ignored) {}
-        }
+        NativeLibraries.ensureAsrLoaded(TAG, false);
     }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Callback mCallback;
-    // Incremented whenever a recognition session starts, is cancelled, or the
-    // service is destroyed. Late post-processing callbacks compare against the
-    // captured id so they cannot deliver results to a stale or new session.
-    private volatile int currentSessionId = 0;
+    private final RecognitionSessionPolicy session = new RecognitionSessionPolicy();
 
     @Override
     public void onCreate() {
@@ -64,7 +38,7 @@ public class VoiceRecognitionService extends RecognitionService {
 
     @Override
     protected void onStartListening(Intent recognizerIntent, Callback callback) {
-        currentSessionId++;
+        int sessionId = session.begin();
         mCallback = callback;
 
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -77,16 +51,12 @@ public class VoiceRecognitionService extends RecognitionService {
         try {
             SettingsManager sm = new SettingsManager(this);
             if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
-                // Explicit "Bluetooth only" mode but no Bluetooth microphone
-                // could be routed: report a recogniser error instead of
-                // silently capturing from the built-in mic against the user's
-                // explicit choice.
                 Log.w(TAG, "Bluetooth-only routing failed; aborting recognition start");
                 AudioDeviceManager.releaseMicrophone(this);
                 safeError(SpeechRecognizer.ERROR_CLIENT);
                 return;
             }
-            startListening(this, currentSessionId);
+            startListening(this, sessionId);
         } catch (Throwable t) {
             Log.e(TAG, "startListening failed", t);
             AudioDeviceManager.releaseMicrophone(this);
@@ -106,13 +76,9 @@ public class VoiceRecognitionService extends RecognitionService {
 
     @Override
     protected void onCancel(Callback callback) {
-        // Cancel this service's in-flight post-processing call when the
-        // recognition session is cancelled — never another surface's (P0.1).
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
-        // Invalidate any post-processor callback that is still pending for
-        // this session so it cannot deliver results after cancellation.
-        currentSessionId++;
+        session.cancel();
         try {
             cancelNative();
         } catch (Throwable t) {
@@ -122,13 +88,9 @@ public class VoiceRecognitionService extends RecognitionService {
 
     @Override
     public void onDestroy() {
-        // Cancel this service's in-flight post-processing call when the
-        // recognition service is destroyed (owner-scoped, P0.1).
         AudioDeviceManager.releaseMicrophone(this);
         PostProcessor.cancelAllFor(this);
-        // Invalidate any post-processor callback that is still pending so it
-        // cannot deliver results to a released binder.
-        currentSessionId++;
+        session.cancel();
         try {
             destroyNative();
         } catch (Throwable t) {
@@ -137,78 +99,63 @@ public class VoiceRecognitionService extends RecognitionService {
         super.onDestroy();
     }
 
-    // --- Callbacks invoked from native code (any thread) ---------------------
-
-    public void onReadyForSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
+    private void dispatch(int sessionId, Consumer<Callback> action) {
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             Callback cb = mCallback;
             if (cb == null) return;
+            action.accept(cb);
+        });
+    }
+
+    private static Bundle hypothesisBundle(String text) {
+        ArrayList<String> hypotheses = new ArrayList<>();
+        hypotheses.add(text);
+        Bundle bundle = new Bundle();
+        bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
+        return bundle;
+    }
+
+    public void onReadyForSpeech(int sessionId) {
+        dispatch(sessionId, cb -> {
             try { cb.readyForSpeech(new Bundle()); } catch (RemoteException ignored) {}
         });
     }
 
     public void onBeginningOfSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
-        mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.beginningOfSpeech(); } catch (RemoteException ignored) {}
         });
     }
 
     public void onRmsChanged(float rmsdB, int sessionId) {
-        if (sessionId != currentSessionId) return;
-        mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.rmsChanged(rmsdB); } catch (RemoteException ignored) {}
         });
     }
 
     public void onEndOfSpeech(int sessionId) {
-        if (sessionId != currentSessionId) return;
-        mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
-            Callback cb = mCallback;
-            if (cb == null) return;
+        dispatch(sessionId, cb -> {
             try { cb.endOfSpeech(); } catch (RemoteException ignored) {}
         });
     }
 
-    /**
-     * Live partial hypotheses from a streaming model while the user is
-     * speaking, surfaced to the calling keyboard via
-     * {@link Callback#partialResults}. Only the final text goes through the
-     * AI post-processor (see onResults).
-     */
     public void onPartialText(String text, int sessionId) {
-        if (sessionId != currentSessionId) return;
-        mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
-            Callback cb = mCallback;
-            if (cb == null || text == null || text.trim().isEmpty()) return;
-            ArrayList<String> hypotheses = new ArrayList<>();
-            hypotheses.add(text);
-            Bundle bundle = new Bundle();
-            bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
-            try { cb.partialResults(bundle); } catch (RemoteException ignored) {}
+        dispatch(sessionId, cb -> {
+            if (!RecognitionSessionPolicy.isUsablePartial(text)) return;
+            try { cb.partialResults(hypothesisBundle(text)); } catch (RemoteException ignored) {}
         });
     }
 
     public void onResults(String text, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             AudioDeviceManager.releaseMicrophone(VoiceRecognitionService.this);
             Callback cb = mCallback;
             if (cb == null) return;
-            // Capture the id of the current recognition session so the async
-            // post-processor callback can verify it is still valid before it
-            // tries to deliver results to the framework.
+
             deliverResults(cb, text, sessionId);
             mCallback = null;
         });
@@ -216,35 +163,23 @@ public class VoiceRecognitionService extends RecognitionService {
 
     private void deliverResults(Callback cb, String text, int sessionId) {
         SettingsManager settings = new SettingsManager(this);
-        // Cheap switch check (no credential I/O on this thread). PostProcessor does
-        // the ordered credential read on the credential lane — queued behind any
-        // pending legacy import — and hands back the raw transcript when there is
-        // no usable credential, so nothing is dropped and no unauthenticated
-        // request is sent.
+
         if (settings.isPostProcessSwitchedOn()) {
-            // Owned by this service so a cancelled/destroyed session only
-            // cancels its own call, never another surface's (P0.1).
             new PostProcessor(settings, mainHandler,
-                    () -> sessionId == currentSessionId,
+                    () -> session.accepts(sessionId),
                     this)
                     .process(text, new PostProcessor.PostProcessCallback() {
                 @Override
                 public void onSuccess(String refinedText) {
-                    if (sessionId != currentSessionId) return;
-                    String out = (refinedText != null && !refinedText.trim().isEmpty())
-                            ? refinedText : text;
-                    postResults(cb, out);
+                    if (!session.accepts(sessionId)) return;
+                    postResults(cb, RecognitionSessionPolicy.preferredText(refinedText, text));
                 }
 
                 @Override
                 public void onError(String error) {
-                    if (sessionId != currentSessionId) return;
-                    // Privacy (v0.1.24): the error string can carry provider
-                    // details; the raw transcript itself is never logged in
-                    // release builds.
-                    if (BuildConfig.DEBUG) {
-                        Log.w(TAG, "Post-process failed, delivering raw text: " + error);
-                    }
+                    if (!session.accepts(sessionId)) return;
+
+                    if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, delivering raw text: " + error);
                     postResults(cb, text);
                 }
             });
@@ -254,17 +189,13 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     private void postResults(Callback cb, String text) {
-        ArrayList<String> hypotheses = new ArrayList<>();
-        hypotheses.add(text);
-        Bundle bundle = new Bundle();
-        bundle.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, hypotheses);
-        try { cb.results(bundle); } catch (RemoteException ignored) {}
+        try { cb.results(hypothesisBundle(text)); } catch (RemoteException ignored) {}
     }
 
     public void onError(int errorCode, int sessionId) {
-        if (sessionId != currentSessionId) return;
+        if (!session.accepts(sessionId)) return;
         mainHandler.post(() -> {
-            if (sessionId != currentSessionId) return;
+            if (!session.accepts(sessionId)) return;
             AudioDeviceManager.releaseMicrophone(VoiceRecognitionService.this);
             Callback cb = mCallback;
             if (cb == null) return;
@@ -273,7 +204,6 @@ public class VoiceRecognitionService extends RecognitionService {
         });
     }
 
-    /** Invoked by the shared engine loader during model warm-up; UI-less here. */
     public void onStatusUpdate(String status) {
         Log.d(TAG, "engine: " + status);
     }
@@ -284,8 +214,6 @@ public class VoiceRecognitionService extends RecognitionService {
         try { cb.error(errorCode); } catch (RemoteException ignored) {}
         mCallback = null;
     }
-
-    // --- Native methods (implemented in src/recog_service.rs) ----------------
 
     private native void initNative(VoiceRecognitionService service);
     private native void startListening(VoiceRecognitionService service, int sessionId);

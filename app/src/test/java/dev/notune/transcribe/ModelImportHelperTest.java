@@ -32,157 +32,128 @@ public class ModelImportHelperTest {
 
     @After
     public void tearDown() {
-        if (tempDir != null && tempDir.exists()) {
-            File[] files = tempDir.listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    if (f.isDirectory()) {
-                        File[] sub = f.listFiles();
-                        if (sub != null) {
-                            for (File s : sub) s.delete();
-                        }
-                    }
-                    f.delete();
+        File[] children = tempDir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                File[] sub = child.listFiles();
+                if (sub != null) {
+                    for (File s : sub) s.delete();
                 }
+                child.delete();
             }
-            tempDir.delete();
         }
+        tempDir.delete();
+    }
+
+    private static InputStream stream(byte[] data) {
+        return new ByteArrayInputStream(data);
+    }
+
+    private static byte[] bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private byte[] destinationContent() throws IOException {
+        return Files.readAllBytes(destFile.toPath());
     }
 
     @Test
-    public void nullInputStreamFailsCleanlyAndLeavesNoArtifacts() {
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
+    public void nullAndEmptyStreamsFailWithoutLeavingArtifacts() {
+        ModelImportHelper.ImportResult nullStream = ModelImportHelper.copyAndPromote(
                 null, destFile, tempFile, 1024L, null);
-        assertFalse(result.success);
+        assertFalse(nullStream.success);
+        assertFalse(destFile.exists());
+        assertFalse(tempFile.exists());
+
+        ModelImportHelper.ImportResult empty = ModelImportHelper.copyAndPromote(
+                stream(new byte[0]), destFile, tempFile, 0L, null);
+        assertFalse(empty.success);
+        assertEquals("Imported model file is empty (0 bytes)", empty.errorMessage);
         assertFalse(destFile.exists());
         assertFalse(tempFile.exists());
     }
 
     @Test
-    public void emptyInputStreamFailsAndLeavesNoArtifacts() {
-        ByteArrayInputStream empty = new ByteArrayInputStream(new byte[0]);
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                empty, destFile, tempFile, 0L, null);
-        assertFalse(result.success);
-        assertEquals("Imported model file is empty (0 bytes)", result.errorMessage);
-        assertFalse(destFile.exists());
-        assertFalse(tempFile.exists());
-    }
+    public void streamFailureMidwayCleansUpTempAndPreservesTheDestination() throws IOException {
+        Files.write(destFile.toPath(), bytes("existing_valid_model"));
+        InputStream failing = new InputStream() {
+            private int count;
 
-    @Test
-    public void streamFailureMidwayCleansUpTempAndPreservesDestination() throws IOException {
-        Files.write(destFile.toPath(), "existing_valid_model".getBytes(StandardCharsets.UTF_8));
-        assertTrue(destFile.exists());
-
-        InputStream failingStream = new InputStream() {
-            private int count = 0;
             @Override
             public int read() throws IOException {
-                if (++count > 256) {
-                    throw new IOException("Simulated network/stream failure midway");
-                }
+                if (++count > 256) throw new IOException("Simulated network/stream failure midway");
                 return 'A';
             }
         };
 
         ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                failingStream, destFile, tempFile, 1024L, null);
+                failing, destFile, tempFile, 1024L, null);
         assertFalse(result.success);
         assertFalse(tempFile.exists());
-        assertTrue(destFile.exists());
-        assertEquals("existing_valid_model", new String(Files.readAllBytes(destFile.toPath()), StandardCharsets.UTF_8));
+        assertArrayEquals(bytes("existing_valid_model"), destinationContent());
     }
 
     @Test
-    public void exceedingByteLimitAbortsAndDeletesTemp() {
-        byte[] data = new byte[2048];
-        ByteArrayInputStream in = new ByteArrayInputStream(data);
+    public void bothTheReadCapAndTheDeclaredSizeCapReject() {
+        ModelImportHelper.ImportResult oversized = ModelImportHelper.copyAndPromote(
+                stream(new byte[2048]), destFile, tempFile, -1L, 512L, null);
+        assertFalse(oversized.success);
+        assertTrue(oversized.errorMessage.contains("exceeds maximum allowed size"));
+        assertFalse(tempFile.exists());
+        assertFalse(destFile.exists());
 
-        // Enforce a small limit of 512 bytes
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                in, destFile, tempFile, -1L, 512L, null);
-        assertFalse(result.success);
-        assertTrue(result.errorMessage.contains("exceeds maximum allowed size"));
+        ModelImportHelper.ImportResult declared = ModelImportHelper.copyAndPromote(
+                stream(new byte[100]), destFile, tempFile, 1000L, 500L, null);
+        assertFalse(declared.success);
+        assertTrue(declared.errorMessage.contains("exceeds maximum limit"));
         assertFalse(tempFile.exists());
         assertFalse(destFile.exists());
     }
 
     @Test
-    public void declaredSizeExceedingLimitRejectsImmediately() {
-        ByteArrayInputStream in = new ByteArrayInputStream(new byte[100]);
+    public void successfulCopyPromotesAtomicallyAndReportsProgress() throws IOException {
+        byte[] expected = bytes("GGUF_VALID_MODEL_HEADER_AND_WEIGHTS");
+        AtomicLong reported = new AtomicLong();
         ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                in, destFile, tempFile, 1000L, 500L, null);
-        assertFalse(result.success);
-        assertTrue(result.errorMessage.contains("exceeds maximum limit"));
-        assertFalse(tempFile.exists());
-        assertFalse(destFile.exists());
-    }
-
-    @Test
-    public void successfulCopyingAndAtomicPromotion() throws IOException {
-        byte[] expected = "GGUF_VALID_MODEL_HEADER_AND_WEIGHTS".getBytes(StandardCharsets.UTF_8);
-        ByteArrayInputStream in = new ByteArrayInputStream(expected);
-
-        AtomicLong reportedCopied = new AtomicLong(0);
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                in, destFile, tempFile, expected.length,
-                (copied, declared) -> reportedCopied.set(copied));
+                stream(expected), destFile, tempFile, expected.length,
+                (copied, declared) -> reported.set(copied));
 
         assertTrue(result.success);
         assertEquals(expected.length, result.bytesCopied);
-        assertEquals(expected.length, reportedCopied.get());
-        assertTrue(destFile.exists());
+        assertEquals(expected.length, reported.get());
         assertFalse(tempFile.exists());
-        assertArrayEquals(expected, Files.readAllBytes(destFile.toPath()));
+        assertArrayEquals(expected, destinationContent());
     }
 
     @Test
-    public void misleadingDeclaredSizeHandledSafely() throws IOException {
-        byte[] expected = "TEST_MODEL_DATA".getBytes(StandardCharsets.UTF_8);
-
-        // Case 1: declaredSize = -1 (unknown)
-        ByteArrayInputStream in1 = new ByteArrayInputStream(expected);
-        ModelImportHelper.ImportResult res1 = ModelImportHelper.copyAndPromote(
-                in1, destFile, tempFile, -1L, null);
-        assertTrue(res1.success);
-        assertArrayEquals(expected, Files.readAllBytes(destFile.toPath()));
-
-        // Case 2: declaredSize much larger than actual
-        ByteArrayInputStream in2 = new ByteArrayInputStream(expected);
-        ModelImportHelper.ImportResult res2 = ModelImportHelper.copyAndPromote(
-                in2, destFile, tempFile, 1000000L, null);
-        assertTrue(res2.success);
-        assertArrayEquals(expected, Files.readAllBytes(destFile.toPath()));
+    public void misleadingDeclaredSizeNeverBlocksAValidCopy() throws IOException {
+        byte[] expected = bytes("TEST_MODEL_DATA");
+        assertTrue(ModelImportHelper.copyAndPromote(
+                stream(expected), destFile, tempFile, -1L, null).success);
+        assertArrayEquals(expected, destinationContent());
+        assertTrue(ModelImportHelper.copyAndPromote(
+                stream(expected), destFile, tempFile, 1_000_000L, null).success);
+        assertArrayEquals(expected, destinationContent());
     }
 
     @Test
-    public void destinationAlreadyExistsReplacedAtomicallyOnSuccess() throws IOException {
-        Files.write(destFile.toPath(), "old_model_data".getBytes(StandardCharsets.UTF_8));
-        byte[] newModel = "new_model_data_version_2".getBytes(StandardCharsets.UTF_8);
-        ByteArrayInputStream in = new ByteArrayInputStream(newModel);
-
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                in, destFile, tempFile, newModel.length, null);
-        assertTrue(result.success);
-        assertArrayEquals(newModel, Files.readAllBytes(destFile.toPath()));
+    public void anExistingDestinationIsReplacedOnlyOnSuccess() throws IOException {
+        Files.write(destFile.toPath(), bytes("old_model_data"));
+        byte[] newModel = bytes("new_model_data_version_2");
+        assertTrue(ModelImportHelper.copyAndPromote(
+                stream(newModel), destFile, tempFile, newModel.length, null).success);
+        assertArrayEquals(newModel, destinationContent());
         assertFalse(tempFile.exists());
-    }
 
-    @Test
-    public void failedPromotionPreservesExistingDestination() throws IOException {
-        // Create destination as a non-empty directory so promotion of a regular file onto it fails
+        assertTrue(destFile.delete());
         assertTrue(destFile.mkdir());
         File child = new File(destFile, "locked.bin");
         assertTrue(child.createNewFile());
-
-        byte[] imported = "some_model_data".getBytes(StandardCharsets.UTF_8);
-        ByteArrayInputStream in = new ByteArrayInputStream(imported);
-
-        ModelImportHelper.ImportResult result = ModelImportHelper.copyAndPromote(
-                in, destFile, tempFile, imported.length, null);
-
-        assertFalse(result.success);
-        assertTrue(result.errorMessage.contains("Failed to promote"));
+        byte[] imported = bytes("some_model_data");
+        ModelImportHelper.ImportResult blocked = ModelImportHelper.copyAndPromote(
+                stream(imported), destFile, tempFile, imported.length, null);
+        assertFalse(blocked.success);
+        assertTrue(blocked.errorMessage.contains("Failed to promote"));
         assertTrue(destFile.isDirectory());
         assertTrue(child.exists());
         assertFalse(tempFile.exists());
