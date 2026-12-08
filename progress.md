@@ -41,7 +41,7 @@
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
 | Regresiones confirmadas (S18) | **Todas cerradas en Fase S/T** (`volatile int sessionId` + `SessionIdVisibilityTest`, `FloatingOverlayTest` verde, minificación revertida, `mSnooze.clear()` en `onDestroy`, `@SuppressWarnings`/`@SuppressLint` y `// SAFETY:` restaurados) |
 | Gates locales (`2026-12-08`, Ola B4) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 064`) · `gt120` = 10 · `multi_stmt` = 0 · layouts **2 408** (`styles.xml` **41**) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
-| Device smoke | **No hecho** |
+| Device smoke | **Parcial en emulador `arm64-v8a` API 37 (2026-12-08):** lanzamiento de UI, overlay FGS + accesibilidad + burbuja, dictado por IME y por overlay con inferencia nativa real, y subtítulos en vivo con `MediaProjection` + bucle de audio, todo sin crash. **Falta hardware físico** (mic real, Bluetooth, audio con voz, LLM local, traducción, archivos). |
 
 ---
 
@@ -441,6 +441,13 @@ Legacy intactos:  __/47
 - **Lint y tests JVM:** validados 100 % en GitHub Actions: código `9e7b677` (`48079364383`, Ola B4) y docs `b532b28` (`48082821521`) en `Debug APK → Telegram`; release firmado `b532b28` (`48089000462`, `android_release.yml` con `validation_only=true`, ambos jobs `success`). Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
 - **Verificación de CI según arnés:** según el arnés o subshell, `gh` puede estar autenticado o no; el repo es público, por lo que si `gh` no responde autenticado basta consultar `https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs`. Un run sólo cuenta como verde si `Verification & Gauntlet Tests` y `Build & Deploy APK` terminan ambos en `success`.
 - **Estado estructural (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.), **Olas B1–B4 (`D54`–`D58`)** y **C1–C2 (`D57`)** cerradas con CI verde. **Ola D** ejecutada: auditoría final y release `validation_only=true` verdes; solo queda el smoke manual en dispositivo.
+- **Smoke ejecutado en emulador `arm64-v8a` API 37 (2026-12-08, APK debug de `48093179524`):**
+  - [x] `MainActivity` arranca y renderiza la UI (locale ES) sin crash.
+  - [x] Permiso de superposición + servicio de accesibilidad + interruptor flotante: `FloatingOverlayService` en primer plano, ventana `SYSTEM_ALERT_WINDOW` adjunta y notificación del canal `floating_dictation_channel`.
+  - [x] Dictado por overlay: toque en la burbuja abre el micrófono, 52,7 s en streaming, inferencia nativa (rtf 1,01, `att_context_right=13`) y vuelta a `Ready`.
+  - [x] IME: vista de entrada inflada (ventana 1080×742), toque en el botón de grabación, 27,4 s en streaming e inferencia nativa sin crash.
+  - [x] Subtítulos en vivo: consentimiento `MediaProjection`, `AudioRecord` de captura de reproducción, pipeline streaming y bucle de audio leyendo muestras.
+  - [ ] No verificados aún: calidad del texto con voz real, post-proceso remoto/local, traducción, transcripción de archivos, Bluetooth, foldables y hardware físico `arm64-v8a`.
 - **Device arm64 (checklist de humo pendiente, físico `arm64-v8a`):**
   - [ ] Popup de voz (`RecognizeActivity`), servicio `SpeechRecognizer` y IME dictan y pegan texto.
   - [ ] Overlay: pill, tarjeta, push-to-talk, snooze de 10 min, anclaje al caret y confirmación de entrega con la tarjeta cerrada.
