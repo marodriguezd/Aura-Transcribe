@@ -224,6 +224,8 @@ budget (86 baseline rows + new files) and the test-fleet map (47 rows) are only 
   will fail), and ensure production Java stays compatible with `minSdk = 26`
   (never introduce un-desugared JDK 11+ APIs such as `List.of()`/`Set.of()`, which
   fail `lintDebug`).
+- **Physical device smoke protocol (Termux + local ADB):** always pass an explicit device serial (e.g., `adb -s 127.0.0.1:5555` when both `127.0.0.1:5555` and `localhost:5555` appear), compare the installed APK SHA-256 against the latest CI artifact before testing, never change device audio volumes, never bypass Android permissions or `appops` (`PROJECT_MEDIA`, Accessibility, `voice_recognition_service` — trigger genuine system dialogs instead), and clean up temporary test GGUFs/markers/overlays when finished.
+- **Branch discipline for post-1.0.8 UX/feature work:** visual or behavioral redesigns (such as the deferred Wispr Flow-style floating dictation widget redesign tracked in `progress.md` §5 `D59`) MUST be implemented on a separate `feat/` branch after `refactor/1.0.8-slim` merges; never mix UX redesigns into the functionally-equivalent refactor branch.
 - **Branch and scope:** work on `refactor/1.0.8-slim`; touch only `app/src/main`,
   `src/`, `crates/`, `res/layout` and the test fleet. `scripts/**`,
   `.github/**`, `res/values*/strings.xml`, model packaging and version pins are
