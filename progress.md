@@ -449,8 +449,8 @@ Legacy intactos:  __/47
   - [x] Subtítulos en vivo: consentimiento `MediaProjection`, `AudioRecord` de captura de reproducción, pipeline streaming y bucle de audio leyendo muestras.
   - [x] Transcripción de archivo con voz real: URI `content://` de MediaStore vía `ACTION_VIEW`, texto casi idéntico a las frases Harvard de origen y botón de copiar. (El `ACTION_SEND` solo trajo la tarea al frente, no re-decodificó: sin prueba independiente.)
   - [x] Cancelación a mitad de una decodificación larga: «Transcripción cancelada», sin crash y con el proceso vivo.
-  - [x] Subtítulos (pantalla completa): captura de reproducción segmentando y transcribiendo sin crash; el texto del overlay no es legible por adb, así que no se pudo confirmar su contenido ni la traducción.
-  - [ ] No verificados aún: post-proceso remoto/local, traducción de subtítulos, Bluetooth, foldables y hardware físico `arm64-v8a`; tampoco la confirmación visual de los subtítulos.
+  - [x] Subtítulos (pantalla completa) con texto real confirmado en logs de diagnóstico: ejemplo TTS de Google («Este es un ejemplo de síntesis de voz en español.») y WAV reproducido en Brave («The birch canoe slid on the smooth planks…»). Con el volumen multimedia bajo (6/16) el modelo devolvía texto vacío y el overlay se quedaba en «Esperando el audio…»; a 16/16 transcribe correctamente. El overlay de subtítulos no aparece en `screencap` en este dispositivo, aunque en pantalla sí se ve.
+  - [ ] No verificados aún: post-proceso remoto/local, traducción de subtítulos, Bluetooth, foldables y hardware físico `arm64-v8a`.
 - **Device arm64 (checklist de humo pendiente, físico `arm64-v8a`):**
   - [ ] Popup de voz (`RecognizeActivity`), servicio `SpeechRecognizer` y IME dictan y pegan texto.
   - [ ] Overlay: pill, tarjeta, push-to-talk, snooze de 10 min, anclaje al caret y confirmación de entrega con la tarjeta cerrada.
