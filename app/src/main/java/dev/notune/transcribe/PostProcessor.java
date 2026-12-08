@@ -823,7 +823,8 @@ public class PostProcessor {
         });
     }
 
-    private ResponseBody successfulBody(Response response, java.util.function.Consumer<String> onError) {
+    private ResponseBody successfulBody(Response response, java.util.function.Consumer<String> onError)
+            throws IOException {
         if (!response.isSuccessful()) {
             String error = describeHttpError(response);
             debugLog(error);
