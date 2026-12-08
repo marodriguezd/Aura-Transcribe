@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
 > **Estado: en ejecución — Fases S, T, 2 cerradas, Fase 4 Ola A1 CERRADA con CI verde (`47909705650` en `b543aab`) y Ola A2 ejecutada (pendiente de confirmar CI). Pendientes: cierre de A2 y Fase 5 (Olas B1–B4 Java + Olas C1–C2 Layouts).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último checkpoint CI verde: 2026-12-07 (`b543aab`, run `47909705650`, producción **24 340**) · Estado en disco tras Ola C2: producción **24 138**, `−25,29 %`; layouts **2 407**. Siguiente: **Ola B4**.
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último checkpoint CI verde: 2026-12-07 (`b543aab`, run `47909705650`, producción **24 340**) · Estado en disco tras Ola C2 (CI verde `48049549860` en `0baea35`): producción **24 138**, `−25,29 %`; layouts **2 407**. Siguiente: **Ola B4**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
