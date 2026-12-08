@@ -28,6 +28,14 @@ final class OverlayPillPolicy {
         return Glyph.MIC;
     }
 
+    static boolean showsCancel(boolean recording, boolean resultPending) {
+        return recording || resultPending;
+    }
+
+    static boolean showsConfirm(boolean recording, boolean resultPending) {
+        return recording && !resultPending;
+    }
+
     static String snoozeMarker(long nowMs) {
         return Long.toString(nowMs + SNOOZE_MS);
     }
