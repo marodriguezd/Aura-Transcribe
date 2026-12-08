@@ -26,7 +26,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 parcial (dedup de animadores + S8 evaluado, `D56`) — pendiente CI. Siguiente: B4 o C2.** |
+| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 ejecutada (`AuraCard`) — pendiente CI. Siguiente: B4.** |
 | Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `39f0950` / run `47948254851`) |
 | Producción (Java main + Rust) | **24 138** líneas (Java **17 066** = 15 526 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **513 967** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
@@ -96,7 +96,7 @@
 - [ ] **Ola B3:** consolidación interna en `FloatingOverlayService` (2 298 → ≤ 1 850) + evaluación con tabla de verdad de **S8** (flags paralelos del overlay).
 - [ ] **Ola B4:** reducción estructural neta real en `MainActivity`, `RustInputMethodService`, `LiveSubtitleService`, `PostProcessor`, `PostProcessSettingsActivity`, `FloatingDictationAccessibilityService`, `SettingsManager`, `ModelsActivity`, `TranscribeFileActivity`, `AudioDeviceManager`.
 - [x] **Ola C1:** eliminadas las **212** líneas de comentarios XML de los 12 layouts (`res/layout` 2 662 → **2 450**); árbol XML (tags/atributos/hijos) verificado idéntico por canonicación. **CI VERDE `47948254851` en `39f0950`.**
-- [ ] **Ola C2:** extraer estilos M3 idénticos a `app/src/main/res/values/styles.xml` sin tocar `strings.xml` ni IDs.
+- [x] **Ola C2:** `AuraCard` extraído a `styles.xml` y aplicado a las **14** `MaterialCardView` con bloque idéntico; equivalencia de atributos resueltos verificada elemento a elemento. `res/layout` 2 450 → **2 407**, `styles.xml` 32 → 41 (neto **−34**). Sin tocar `strings.xml` ni IDs.
 
 ### Fase 6 — Cierre
 - [ ] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120`
@@ -383,6 +383,7 @@ Legacy intactos:  __/47
 | **D54** | **Ola B1 — eliminado el boilerplate `interface Host`.** | `OverlayScopeController` y `OverlayDismissTarget` reciben `FloatingOverlayService` package-private y `LocalModelSettings` recibe `PostProcessSettingsActivity`; los adaptadores anónimos y sus interfaces desaparecen. `OverlayDismissTarget.isOverTarget` se conserva `static` para el test congelado. La visibilidad de miembros internos del overlay pasa a package-private (misma clase contenedora), sin tocar `volatile int sessionId`, guardas `catch (Throwable)` ni FGS. Java main **17 179 → 17 075** (−104); se retiran además el Javadoc no-whitelist de `ReasoningOutput` y se justifica el `@SuppressLint` de `LiveSubtitleService`. |
 | **D55** | **Ola B2 cerrada sin cambio neto.** | `S11`: de las 5 copias de `wrapForNight`, solo `RustInputMethodService.buildInputView` aplica además `DynamicColors`, así que un único `themedContext`/`themedInflater` cambiaría el tema de los otros 4 sitios; y `nightContext` es un wrapper de una línea que suma 3 líneas netas. Multi-caller UI: solo 5 de los `ArrayAdapter` comparten el patrón `simple_spinner_item` + dropdown, con ahorro neto ≈ 4 líneas tras el helper (no compensa el riesgo en 5 Activities). FQNs: reemplazar 100+ nombres cualificados por `import` añade ~56 líneas netas (cada import es una línea y rara vez desenvuelve otra), prohibido por la regla de ahorro neto. `code_chars` bajaría pero `total` subiría: se descarta. |
 | **D56** | **Ola B3 parcial + S8 evaluado.** | Dedup real de animadores: `cancelAnimator(ValueAnimator)` compartido en `stopPulseAnimation`, `cancelAnimators` (`snap`/`dock`) y `cancelMoveAnimator`, más reutilización de `canMoveWindow()` en `animateMoveTo`; `FloatingOverlayService` **2 265 → 2 256** (−9). **S8 (tabla de verdad):** no hay colapso exacto de flags — `mIsResting` (modo reposo, 15 lecturas), `mIsRestingLeft` (restaura el lado en `reapplyTheme`/origen de arrastre, 4), `mIsRestingInPlace` (reposo ancorado al caret, 5), `mHoldArmed` (ventana push-to-talk, 6) y `mPillConfirmShowing` (ventana de glifo de entrega, 6) son independientes y se leen en rutas distintas; fusionarlos cambiaría comportamiento. El resto del objetivo de B3 (≤1 850) exigiría reestructurar `FloatingOverlayService` con riesgo conductual no verificable sin dispositivo: se documenta como suelo limpio local y el déficit se redistribuye. |
+| **D57** | **Ola C2: `AuraCard`.** | Extraído el bloque 100 % idéntico de 14 `MaterialCardView` (`layout_width=match_parent`, `layout_height=wrap_content`, `layout_marginBottom=16dp`, `app:contentPadding=16dp`) a `styles.xml`; cada tarjeta queda con `style="@style/AuraCard"`. Verificado por script que los atributos resueltos (estilo + elemento) son idénticos a los originales en los 14 casos y que ningún otro elemento cambió. No se tocan `@+id`, `?attr/color*`, touch targets ni `strings.xml`. |
 
 ---
 
@@ -424,6 +425,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | `2423977` (run `47935916475`) | Ola A2 (`D53`): `jni_util`/`engine`/`subtitle`/`assets` + `attach_thread` compartido | **CI VERDE** (ambos jobs `success`: `cargo test --workspace`, `cargo-ndk`, `testDebugUnitTest`, `lintDebug`, 16 KB). `src/` 5 084 → **4 995** (−89, `code_chars` 112 087 → **111 427**), producción **24 251** (−24,91 %); `6/6` `check_*.py` (JNI 37), `10/10` `test_*.py`, `cargo fmt --check`, `0` tests congelados editados. |
 | **2026-12-07** | `bec475d` (run `47943493650`) | Ola B1 (`D54`): `Host` eliminados + whitelist | **CI VERDE** (ambos jobs `success`). Java 17 179 → **17 075** (−104), producción **24 147** (−25,26 %); `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`, reconciliación `24 147`, `0` tests congelados editados. (Primer push `f147a19` rojo: `context` eliminado en `OverlayDismissTarget.setup`, corregido en `bec475d`.) |
 | **2026-12-07** | `39f0950` (run `47948254851`) | Ola C1: 212 comentarios XML eliminados (Ola B2 cerrada sin cambio neto, `D55`) | **CI VERDE** (ambos jobs `success`). `res/layout` 2 662 → **2 450**, árbol XML idéntico; producción **24 147** sin cambios; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`. |
+| **2026-12-08** | `dea99cd` (run `48023136721`) | Ola B3 parcial: `cancelAnimator` compartido + `canMoveWindow()` reutilizado; S8 evaluado (`D56`); C2 `AuraCard` (`D57`) | **CI VERDE** B3 (ambos jobs `success`); producción **24 138**; layouts **2 407**; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`, reconciliación `15 526+1 540+7 072=24 138`. C2 pendiente de CI. |
 
 ---
 
@@ -446,5 +448,5 @@ Ejecutar en estricto orden el plan estructural (`D50` / `D51`, detalle exacto en
 3. **Ola B1 (`D54`) — CERRADA Y VERDE (`bec475d`, run `47943493650`):** `Host` eliminados en `OverlayScopeController`, `OverlayDismissTarget` y `LocalModelSettings`, Javadoc de `ReasoningOutput` limpiado y `@SuppressLint` justificado; Java `17 179 → 17 075`.
 4. **Ola B2 (`D55`) — CERRADA SIN CAMBIO NETO:** `S11`, adapters/diálogos y FQNs evaluados; ningún sub-cambio da ahorro neto en líneas (los FQNs subirían `total`).
 5. **Ola B3 (`FloatingOverlayService` + S8)** y **Ola B4 (resto de grandes clases Java)**: consolidación neta real respetando tests congelados y `minSdk = 26`.
-6. **Ola C1 *(HECHA, pendiente CI)*:** eliminadas 212 líneas de comentarios XML (`res/layout` 2 662 → 2 450, árbol idéntico). **Ola C2** siguiente: extraer estilos M3 idénticos a `values/styles.xml` sin tocar `strings.xml` ni IDs.
+6. **Ola C1 HECHA** (`39f0950`, CI verde `47948254851`): 212 comentarios XML (`res/layout` 2 662 → 2 450). **Ola C2 HECHA (`D57`, pendiente CI):** `AuraCard` en `styles.xml` para 14 tarjetas idénticas; layouts 2 407. **Ola B4** siguiente.
 7. **Ola D (Fase 6 cierre §14):** auditoría final, gates locales + CI (`debug_telegram` + `android_release` `validation_only=true`) y checklist device arm64.
