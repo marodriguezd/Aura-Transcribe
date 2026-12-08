@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
 > **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 implementada en local (8 clases, CI pendiente de push) y pendiente Ola D / Fase 6 (cierre contractual §14 + `android_release.yml` con `validation_only=true`).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 063** (`−25,52 %`; Java **16 991** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **push/CI de Ola B4 y Ola D**.
+> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **push/CI de Ola B4 y Ola D**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -29,10 +29,10 @@ Medición reproducible con el script de §1.3 en `HEAD` (`cddbb77`, último cód
 
 | Ámbito | Baseline (`06c9f35`) | Actual (`cddbb77`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **16 991** (90 arch.: 15 451 base + 1 540 nuevas) | −6 791 (−28,56 %) | 5 682 → **67** | 16 103 → **14 878** | 518 624 → **512 033** |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **16 992** (90 arch.: 15 452 base + 1 540 nuevas) | −6 791 (−28,56 %) | 5 682 → **67** | 16 103 → **14 878** | 518 624 → **512 051** |
 | Rust `src/` | 6 059 (15 arch.) | **4 995** (15 arch.) | −1 064 (−17,56 %) | 976 → **52** | 4 628 → **4 348** | 117 576 → **111 427** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,81 %) | 227 → **7** | 1 992 → **1 826** | 51 026 → **48 452** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 063 (116)** | **−8 245 (−25,52 %)** | **6 885 → 126** | **22 723 → 21 052** | **687 226 → 671 912** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 064 (116)** | **−8 245 (−25,52 %)** | **6 885 → 126** | **22 723 → 21 052** | **687 226 → 671 912** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — Ola C | 2 662 (14 arch.) | **2 408** (14 arch.) | −254 | **212 → 0** | — | C1 + C2 (`AuraCard`, `styles.xml` 41) |
@@ -66,7 +66,7 @@ Medición reproducible con el script de §1.3 en `HEAD` (`cddbb77`, último cód
 
 No hay features huérfanas (`NeuroSymbolicHarness` lo usa `PostProcessor`; `CorrectionLearner` lo usan IME, overlay y `CustomWordsActivity`). Estado real del ahorro ejecutado y pendiente:
 - **Rust (`7 072` lín. = `4 995` `src/` + `2 077` `crates/`):** **Fase 4 cerrada** (`crates/` en `c945c14`, **Ola A1** en `b543aab`, **Ola A2** en `2423977` / `47935916475`).
-- **Java estructural (`16 991` lín. / 90 arch.):** cerradas **B1** (`bec475d`, 3 `Host` eliminados), **B2** (`D55` cerrada tras auditoría), **B3** (`dea99cd`, `FloatingOverlayService` `2 298 → 2 256` + S8 cerrado en `D56`) y **B4** en local (`D58`, 8 clases consolidadas, `17 066 → 16 991`; CI pendiente).
+- **Java estructural (`16 992` lín. / 90 arch.):** cerradas **B1** (`bec475d`, 3 `Host` eliminados), **B2** (`D55` cerrada tras auditoría), **B3** (`dea99cd`, `FloatingOverlayService` `2 298 → 2 256` + S8 cerrado en `D56`) y **B4** en local (`D58`, 8 clases consolidadas, `17 066 → 16 992`; CI pendiente).
 - **XML (`res/layout/*.xml`, `2 408` lín.):** cerradas **C1** (`39f0950`, 212 comentarios XML eliminados) y **C2** (`0baea35` / `48049549860`, `AuraCard` en `styles.xml` `41` lín., `D57`). Queda opcionalmente extraer conjuntos de texto/botón 100 % idénticos en C2 solo si hay equivalencia total.
 
 ### 1.3 Script de medición (usar en cada checkpoint)
@@ -127,9 +127,9 @@ EOF
 | C6 | Activities (5 + `ModelDownloadProgress`, `SystemBars`) | 3 344 | 2 620 + 64 = **2 684** | 1 550 | `MainActivity` (961) y `TranscribeFileActivity` (567) en B4; `ModelsActivity` (584) sin ahorro neto (`D58`). |
 | C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 716 | 2 615 + 270 = **2 885** | 1 750 | `overflowCut` hecho; B4: `LiveSubtitleService` 924 y `AudioDeviceManager` 528. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 353 | 2 593 + 64 = **2 657** | 2 100 | `VoiceRecognitionService` `dispatch` hecho; `CorrectionLearner`/`AppProfileRules` en `SUELO`. |
-| | **Java subtotal** | **23 782** | **16 991** *(15 451 + 1 540)* | **11 200** | |
+| | **Java subtotal** | **23 782** | **16 992** *(15 452 + 1 540)* | **11 200** | |
 | C9 | **Rust** (26 archivos: `crates/` 2 077 + `src/` 4 995) | **8 526** | **7 072** | **4 950** | Fase 4 cerrada (`crates/` `47835428153`; `src/` A1 `47909705650` + A2 `47935916475`). |
-| | **TOTAL** | **32 308** | **24 063** | **16 154** | |
+| | **TOTAL** | **32 308** | **24 064** | **16 154** | |
 
 ---
 
@@ -205,7 +205,7 @@ EOF
 1. **Ola B1 — CERRADA (`bec475d`, CI verde `47943493650`):** eliminadas las 3 interfaces `interface Host` (`OverlayScopeController`, `OverlayDismissTarget`, `LocalModelSettings` + stubs en padres) manteniendo `OverlayDismissTarget.isOverTarget(...)` intacto, y limpiado Javadoc de `ReasoningOutput`.
 2. **Ola B2 — CERRADA (`D55`):** auditados `S11` (`ThemePrefs.wrapForNight`), adapters y diálogos entre Activities; se cerró sin cambio estructural neto por divergencias reales entre superficies y para evitar wrappers artificiales.
 3. **Ola B3 — CERRADA (`dea99cd`, CI verde `48023136721`, `D56`):** `FloatingOverlayService` consolidado (`2 298 → 2 256`: `cancelAnimator` y `canMoveWindow()` compartidos) y S8 evaluado/cerrado con tabla de verdad conservando `volatile int sessionId`, guardas de FGS/`WindowManager` y `mSnooze.clear()`.
-4. **Ola B4 — IMPLEMENTADA EN LOCAL (`D58`), pendiente push + CI:** consolidación estructural neta real en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (878), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528). `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java `16 991`, producción `24 063`. Push único + verificar CI ambos jobs `success`.
+4. **Ola B4 — IMPLEMENTADA EN LOCAL (`D58`), pendiente push + CI:** consolidación estructural neta real en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528). `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java `16 992`, producción `24 064`. Push único + verificar CI ambos jobs `success`.
 
 ### Ola C — Layouts XML (`app/src/main/res/layout/*.xml`, `2 662 → 2 408`, −254 líneas; C1 + C2 CERRADAS)
 
