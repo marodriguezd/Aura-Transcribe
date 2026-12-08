@@ -26,15 +26,15 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada (A1+A2 verdes); Ola B1 CERRADA (`47943493650`); Ola B2 cerrada sin cambio neto (`D55`); Ola C1 ejecutada (212 comentarios XML eliminados) — pendiente CI. B3/B4 abiertas.** |
-| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `bec475d` / run `47943493650`) |
+| Fase actual | **Fase 4 cerrada (A1+A2 verdes); Ola B1 CERRADA (`47943493650`); Ola B2 cerrada sin cambio neto (`D55`); Ola C1 CERRADA (`47948254851`). Siguiente: Ola B3 (o C2).** |
+| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde confirmado `39f0950` / run `47948254851`) |
 | Producción (Java main + Rust) | **24 147** líneas (Java **17 075** = 15 535 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **514 082** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (1 Javadoc no-whitelist en `ReasoningOutput.java:3`; falta nota en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado tras refactor estructural real sin minificación) |
 | Avance neto en líneas | **−25,26 %** (−8 161 líneas vs 32 308: Java −6 707, Rust −1 454) |
 | Hito alcanzado | **Hito S superado; Ola A1 verde (`47909705650`), en ruta estructural hacia B/C** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
-| Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`bec475d`):** run **`47943493650`** (ambos jobs `success`: `Verification & Gauntlet` + `Build & Deploy APK`; antes `2423977` `47935916475` Ola A2 verde; `f147a19` `47940871628` rojo por `context` en `OverlayDismissTarget`, corregido en `bec475d`). Verificable con `gh run view <id> --json conclusion,jobs` o vía API pública REST. |
+| Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`39f0950`):** run **`47948254851`** (Ola C1; ambos jobs `success`; antes `bec475d` `47943493650` Ola B1 verde). Detalle histórico: `47943493650` (ambos jobs `success`: `Verification & Gauntlet` + `Build & Deploy APK`; antes `2423977` `47935916475` Ola A2 verde; `f147a19` `47940871628` rojo por `context` en `OverlayDismissTarget`, corregido en `bec475d`). Verificable con `gh run view <id> --json conclusion,jobs` o vía API pública REST. |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
@@ -95,7 +95,7 @@
 - [x] **Ola B2 (`D55`):** evaluada y cerrada **sin cambio neto**. Los helpers `S11` y la extracción de adapters/diálogos no dan ahorro neto (solo 1 de los 5 sitios aplica `DynamicColors`; rustfmt expande las firmas de los helpers), y el reemplazo masivo de FQNs por `import` **sube** ~56 líneas netas (cada `import` cuesta una línea y casi nunca desenvuelve otra), así que se descarta por la regla "si añade líneas netas, descártalo".
 - [ ] **Ola B3:** consolidación interna en `FloatingOverlayService` (2 298 → ≤ 1 850) + evaluación con tabla de verdad de **S8** (flags paralelos del overlay).
 - [ ] **Ola B4:** reducción estructural neta real en `MainActivity`, `RustInputMethodService`, `LiveSubtitleService`, `PostProcessor`, `PostProcessSettingsActivity`, `FloatingDictationAccessibilityService`, `SettingsManager`, `ModelsActivity`, `TranscribeFileActivity`, `AudioDeviceManager`.
-- [x] **Ola C1:** eliminadas las **212** líneas de comentarios XML de los 12 layouts (`res/layout` 2 662 → **2 450**); árbol XML (tags/atributos/hijos) verificado idéntico por canonicación. Pendiente CI.
+- [x] **Ola C1:** eliminadas las **212** líneas de comentarios XML de los 12 layouts (`res/layout` 2 662 → **2 450**); árbol XML (tags/atributos/hijos) verificado idéntico por canonicación. **CI VERDE `47948254851` en `39f0950`.**
 - [ ] **Ola C2:** extraer estilos M3 idénticos a `app/src/main/res/values/styles.xml` sin tocar `strings.xml` ni IDs.
 
 ### Fase 6 — Cierre
@@ -422,6 +422,7 @@ Legacy intactos:  __/47
 | **2026-12-07** | `b543aab` (run `47909705650`) | Ola A1 + fix `recog_service.rs` (`D52`) | **CI VERDE** (ambos jobs `success`: `cargo test --workspace`, `cargo-ndk`, `testDebugUnitTest`, `lintDebug`, 16 KB). `src/` 5 120 → **5 084** (−36 lín., `code_chars` 113 505 → **112 087**, −1 418), producción **24 340** (−24,66 %); `6/6` `check_*.py` (JNI 37), `cargo fmt --check`, `0` tests congelados editados. |
 | **2026-12-07** | `2423977` (run `47935916475`) | Ola A2 (`D53`): `jni_util`/`engine`/`subtitle`/`assets` + `attach_thread` compartido | **CI VERDE** (ambos jobs `success`: `cargo test --workspace`, `cargo-ndk`, `testDebugUnitTest`, `lintDebug`, 16 KB). `src/` 5 084 → **4 995** (−89, `code_chars` 112 087 → **111 427**), producción **24 251** (−24,91 %); `6/6` `check_*.py` (JNI 37), `10/10` `test_*.py`, `cargo fmt --check`, `0` tests congelados editados. |
 | **2026-12-07** | `bec475d` (run `47943493650`) | Ola B1 (`D54`): `Host` eliminados + whitelist | **CI VERDE** (ambos jobs `success`). Java 17 179 → **17 075** (−104), producción **24 147** (−25,26 %); `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`, reconciliación `24 147`, `0` tests congelados editados. (Primer push `f147a19` rojo: `context` eliminado en `OverlayDismissTarget.setup`, corregido en `bec475d`.) |
+| **2026-12-07** | `39f0950` (run `47948254851`) | Ola C1: 212 comentarios XML eliminados (Ola B2 cerrada sin cambio neto, `D55`) | **CI VERDE** (ambos jobs `success`). `res/layout` 2 662 → **2 450**, árbol XML idéntico; producción **24 147** sin cambios; `6/6` `check_*.py`, `10/10` `test_*.py`, `cargo fmt --check`. |
 
 ---
 
