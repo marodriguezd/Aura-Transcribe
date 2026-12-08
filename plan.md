@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: en ejecución — Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Ola B4 CERRADA (8 clases, CI verde `48079364383` en `9e7b677`) y Ola D ejecutada (release `validation_only=true` VERDE `48089000462` en `b532b28`). Pendiente solo el smoke en dispositivo físico arm64.**
-> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` · Último código CI verde: `0baea35` (run `48049549860`, docs `cddbb77` / `48052133636`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **smoke manual en dispositivo arm64**.
+> **Estado: cerradas Fases 0, S, T, 1–6 (Olas A1–A2, B1–B4, C1–C2 y Ola D) con CI verde (`9e7b677` / `48079364383`, `android_release.yml` `validation_only=true` `48089000462`, `ab355e5` / `48135779045`) y smoke en hardware real `arm64-v8a` A059 validado con OK del usuario.**
+> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` (PR `#26` draft) · Último código CI verde: `9e7b677` (`48079364383`, docs `ab355e5` / `48135779045`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **cierre de PR `#26` o nuevas iteraciones bajo `prompt.txt` (rediseño de burbuja flotante diferido a rama `feat/` post-merge)**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -23,36 +23,36 @@ Reglas duras que gobiernan todo el programa:
 
 ---
 
-## 1. Línea base y estado verificado (`06c9f35` → `0baea35` / `cddbb77`)
+## 1. Línea base y estado verificado (`06c9f35` → `9e7b677` / `ab355e5`)
 
-Medición reproducible con el script de §1.3 en `HEAD` (`cddbb77`, último código `0baea35`; ambos runs CI verdes `48049549860` y `48052133636` en ambos jobs):
+Medición reproducible con el script de §1.3 en `HEAD` (`ab355e5`, último código `9e7b677`; runs CI verdes `48079364383`, `48089000462` y `48135779045` en ambos jobs):
 
-| Ámbito | Baseline (`06c9f35`) | Actual (`cddbb77`) | Δ | Comentarios | Código (líneas) | `code_chars` |
+| Ámbito | Baseline (`06c9f35`) | Actual (`9e7b677`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **16 992** (90 arch.: 15 452 base + 1 540 nuevas) | −6 791 (−28,56 %) | 5 682 → **67** | 16 103 → **14 878** | 518 624 → **512 051** |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **16 992** (90 arch.: 15 452 base + 1 540 nuevas) | −6 790 (−28,55 %) | 5 682 → **67** | 16 103 → **14 879** | 518 624 → **512 051** |
 | Rust `src/` | 6 059 (15 arch.) | **4 995** (15 arch.) | −1 064 (−17,56 %) | 976 → **52** | 4 628 → **4 348** | 117 576 → **111 427** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,81 %) | 227 → **7** | 1 992 → **1 826** | 51 026 → **48 452** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 064 (116)** | **−8 245 (−25,52 %)** | **6 885 → 126** | **22 723 → 21 052** | **687 226 → 671 912** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 064 (116)** | **−8 244 (−25,52 %)** | **6 885 → 126** | **22 723 → 21 053** | **687 226 → 671 930** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — Ola C | 2 662 (14 arch.) | **2 408** (14 arch.) | −254 | **212 → 0** | — | C1 + C2 (`AuraCard`, `styles.xml` 41) |
 | `res/values*/strings.xml` | 6 407 | 6 407 | intocable | — | — | — |
 
-**Lo ya completado y verificado en CI (hasta `0baea35` / `48049549860` y `cddbb77` / `48052133636`):**
+**Lo ya completado y verificado en CI y hardware real (hasta `9e7b677` / `ab355e5`):**
 - Fases **S** y **T** cerradas (`volatile int sessionId`, `OverlaySnoozeController.clear()`, `FloatingOverlayTest` migrado sin perder aserciones, minificación tóxica revertida con `gt120 = 10` solo URLs/regex, `// SAFETY:` y comentarios whitelist restaurados, guardas de visibilidad/migración/JNI restauradas, `OverlayDismissTargetTest` añadido).
 - Fase **4** (**Rust**) cerrada (`crates/` −206 lín. en `c945c14`; **Ola A1** en `b543aab` `47909705650`; **Ola A2** en `2423977` `47935916475`: `src/` `4 995`, `crates/` `2 077`, total Rust **7 072**).
-- Fase **5** (**Olas B1, B2, B3, C1, C2**) cerradas con CI verde: **B1** (`bec475d` `47943493650`, eliminados 3 `Host`, `OverlayDismissTarget`), **C1** (`39f0950` `47948254851`, 212 comentarios XML eliminados), **B2** (`D55` cerrada tras auditoría sin ahorro estructural), **B3** (`dea99cd` `48023136721`, `FloatingOverlayService` consolidado a **2 256** lín. + **S8** evaluado/cerrado en `D56`), **C2** (`0baea35` `48049549860`, `AuraCard` en `styles.xml` **41** lín., layouts **2 408** lín., `D57`).
-- **Pendiente para cerrar el programa:** únicamente el **smoke manual en dispositivo físico arm64** (`progress.md` §7); la auditoría final de Ola D y `android_release.yml` (`validation_only=true`, run `48089000462`) ya están verdes.
+- Fase **5** (**Olas B1–B4, C1–C2**) cerradas con CI verde: **B1** (`bec475d` `47943493650`, eliminados 3 `Host`, `OverlayDismissTarget`), **C1** (`39f0950` `47948254851`, 212 comentarios XML eliminados), **B2** (`D55` cerrada tras auditoría sin ahorro estructural), **B3** (`dea99cd` `48023136721`, `FloatingOverlayService` consolidado a **2 256** lín. + **S8** evaluado/cerrado en `D56`), **C2** (`0baea35` `48049549860`, `AuraCard` en `styles.xml` **41** lín., layouts **2 408** lín., `D57`), **B4** (`9e7b677` `48079364383`, 8 clases consolidadas, Java **16 992**, `D58`).
+- **Ola D / Fase 6 cerrada y validada con OK del usuario (`D59`):** auditoría final, `android_release.yml` (`validation_only=true`, run `48089000462`), `debug_telegram.yml` (`48135779045`) y smoke en hardware real `arm64-v8a` A059 (paridad APK `a96a6d82…`, `ACTION_SEND`, `ModelsActivity` + SHA-256 Nemotron, posprocesado remoto y local `libaura_llm.so` + fallbacks, enrutado audio + *fail-closed* Bluetooth, `RecognizeActivity`, `VoiceRecognitionService`, overlay pill/tarjeta) verificados en verde. El rediseño visual de la burbuja flotante estilo Wispr Flow queda diferido a una **rama `feat/` nueva** tras cerrar el PR `#26`.
 
-### 1.1 Archivos que concentran la masa actual (`cddbb77` / `0baea35`)
+### 1.1 Archivos que concentran la masa actual (`9e7b677`)
 
-| Java (`17 066` total) | Base | Actual | | Rust (`7 072` total) | Base | Actual |
+| Java (`16 992` total) | Base | Actual | | Rust (`7 072` total) | Base | Actual |
 |---|---:|---:|---|---|---:|---:|
 | `FloatingOverlayService` | 3 729 | 2 256 | | `src/subtitle.rs` *(hecho)* | 1 467 | 1 171 |
 | `RustInputMethodService` | 1 226 | 962 | | `src/engine.rs` *(hecho)* | 1 217 | 946 |
 | `MainActivity` | 1 187 | 961 | | `src/voice_session.rs` *(hecho)* | 845 | 633 |
 | `LiveSubtitleService` | 1 280 | 924 | | `src/recog_service.rs` *(hecho)* | 773 | 483 |
-| `PostProcessor` | 1 382 | 878 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
+| `PostProcessor` | 1 382 | 879 | | `crates/aura-core/src/corrector.rs` *(hecho)* | 567 | 440 |
 | `PostProcessSettingsActivity` | 1 335 | 843 | | `src/assets.rs` *(hecho)* | 426 | 376 |
 | `FloatingDictationAccessibilityService` | 1 158 | 776 | | `crates/aura-llm/src/engine.rs` *(hecho)* | 427 | 384 |
 | `SettingsManager` | 1 324 | 754 | | `src/corrector.rs` *(hecho)* | 322 | 282 |
@@ -117,13 +117,13 @@ EOF
 
 **Regla de contabilidad:** todo archivo nuevo en `app/src/main/java` tributa al presupuesto de su clúster padre (`progress.md` §3.2):
 
-| # | Clúster | Baseline | Actual (`cddbb77`, incl. nuevos) | Objetivo ideal | Estado real |
+| # | Clúster | Baseline | Actual (`9e7b677`, incl. nuevos) | Objetivo ideal | Estado real |
 |---|---|---:|---:|---:|---|
 | C1 | Overlay flotante (`FloatingOverlayService` + 10 nuevos) | 3 729 | 2 256 + 606 = **2 862** | 1 750 | S1/S2/S18/B1 (`Host` quitado)/B3 (`2 298 → 2 256`) y S8 (`D56`) cerrados. |
 | C2 | Accessibility (`FloatingDictationAccessibilityService` + `TextFieldSelection`) | 1 158 | 776 + 43 = **819** | 500 | Auditada en B4 sin ahorro neto seguro (`D58`). |
 | C3 | IME (`RustInputMethodService`) | 1 226 | **962** | 600 | `abandonPauseAudio()` y `beginRecordingSession()` compartidos; S11 cerrado (`D55`); B4 local (`D58`). |
 | C4 | Ajustes y credenciales (`SettingsManager` + 3 + `MarkerStore`) | 2 444 | 1 321 + 42 = **1 363** | 1 150 | Aliases eliminados (`2da59b0`, D47); `submitResolved` en B4 (`D58`). |
-| C5 | Post-proceso (`PostProcessor` + 5 + 6 nuevos incl. `LocalModelSettings`, `ReasoningOutput`) | 3 812 | 2 308 + 451 = **2 759** | 1 800 | `ReasoningOutput` y B1 (`LocalModelSettings.Host` quitado) hechos; B4 (`PostProcessor`, `PostProcessSettingsActivity`) pendiente. |
+| C5 | Post-proceso (`PostProcessor` + 5 + 6 nuevos incl. `LocalModelSettings`, `ReasoningOutput`) | 3 812 | 2 309 + 451 = **2 760** | 1 800 | `ReasoningOutput`, B1 (`LocalModelSettings.Host` quitado) y B4 (`PostProcessor` 879, `PostProcessSettingsActivity` 843) cerrados (`D58`). |
 | C6 | Activities (5 + `ModelDownloadProgress`, `SystemBars`) | 3 344 | 2 620 + 64 = **2 684** | 1 550 | `MainActivity` (961) y `TranscribeFileActivity` (567) en B4; `ModelsActivity` (584) sin ahorro neto (`D58`). |
 | C7 | Subtítulos y audio (9 + 6 nuevos + `Notifications`) | 3 716 | 2 615 + 270 = **2 885** | 1 750 | `overflowCut` hecho; B4: `LiveSubtitleService` 924 y `AudioDeviceManager` 528. |
 | C8 | Cola Java (resto + `NativeLibraries`, `UiNotify`, `RecognitionSessionPolicy`) | 4 353 | 2 593 + 64 = **2 657** | 2 100 | `VoiceRecognitionService` `dispatch` hecho; `CorrectionLearner`/`AppProfileRules` en `SUELO`. |
@@ -147,9 +147,9 @@ EOF
 
 ---
 
-## 4. Catálogo de smells con evidencia y estado real (`cddbb77`)
+## 4. Catálogo de smells con evidencia y estado real (`9e7b677` / `ab355e5`)
 
-| # | Smell | Estado en `cddbb77` | Evidencia / Trabajo pendiente |
+| # | Smell | Estado en `9e7b677` | Evidencia / Trabajo pendiente |
 |---|---|---|---|
 | S1 | Bloque `findViewById` duplicado en overlay | **Cerrado** | `bindOverlayViews()` en `FloatingOverlayService`. |
 | S2 | Método-dios `reapplyTheme()` (242 líneas) | **Cerrado** | `copyChrome()` + `inflateThemedOverlay()`. |
@@ -167,8 +167,8 @@ EOF
 | S14 | Rust: `.clone()` defensivo y plumbing JNI | **Cerrado (`crates/` + A1 + A2)** | `crates/` (`c945c14`), Ola A1 (`b543aab`) y Ola A2 (`2423977` / `47935916475`) completadas (`src/` en `4 995` lín.). |
 | S15 | Rust: bloques `match`, funciones largas y captura/streaming gemelos | **Cerrado (`Olas A1–A2`)** | Captura `cpal`/VAD/`streaming_pump` en `src/audio.rs` (`b543aab`) + `attach_thread` y refactor en `jni_util` (196), `engine` (946), `subtitle` (1 171) y `assets` (376) (`2423977`). |
 | S16 | Métodos Java > 60 líneas | **Cerrado** | 0 métodos top-level > 60 líneas en Java main. |
-| S17 | Idiomas Java 17, FQNs, comentarios/supresiones y limpieza | **B1/C1/B4 hechos; cierre en Ola D** | Javadoc no-whitelist en `ReasoningOutput` limpiado en B1; nota `@SuppressLint` presente en `LiveSubtitleService`; 212 comentarios XML eliminados en C1 (`39f0950`); B4 consolidó duplicación interna real (`D58`). Los FQN→import siguen descartados por coste neto (`D55`). |
-| S18 | Regresiones de auditoría 2026-12-07 (`volatile`, CI, snooze, whitelist) | **Cerrado (`304df64`..`0baea35`)** | `volatile int sessionId`, CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`), `mSnooze.clear()`, `// SAFETY:` saneados. |
+| S17 | Idiomas Java 17, FQNs, comentarios/supresiones y limpieza | **Cerrado (B1/C1/B4/Ola D)** | Javadoc no-whitelist en `ReasoningOutput` limpiado en B1; nota `@SuppressLint` presente en `LiveSubtitleService`; 212 comentarios XML eliminados en C1 (`39f0950`); B4 consolidó duplicación interna real (`D58`). Los FQN→import siguen descartados por coste neto (`D55`). |
+| S18 | Regresiones de auditoría 2026-12-07 (`volatile`, CI, snooze, whitelist) | **Cerrado (`304df64`..`ab355e5`)** | `volatile int sessionId`, CI verde (`48079364383` en `9e7b677`, `48089000462` en `b532b28`, `48135779045` en `ab355e5`), `mSnooze.clear()`, `// SAFETY:` saneados. |
 
 ---
 
@@ -183,8 +183,8 @@ EOF
 | **2** | Helpers Java | **Cerrada (`2da59b0`, `f80ef68`)** | `NativeLibraries`, `UiNotify`, `SystemBars`, `Notifications`, D47 (`S9`/`S3`). |
 | **3** | Métodos-dios Java | **Cerrada** | 0 métodos top-level > 60 líneas. |
 | **4** | **Rust (`crates/` → `src/` en Olas A1–A2)** | **Cerrada** | **Ola A1** (`b543aab`, `47909705650`) y **Ola A2** (`2423977`, `47935916475`), ambas con CI verde (ambos jobs `success`). `src/` 5 084 → **4 995**. |
-| **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **CERRADA: `B1`–`B4` y `C1`–`C2` (`D54`–`D58`), CI verde `48079364383` en `9e7b677`** | Avanzar a **Ola D / Fase 6**. |
-| **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Auditoría y release validation VERDES (`48089000462`); smoke de dispositivo pendiente** | Definition of Done §14 completo (solo falta el smoke físico, `progress.md` §7). |
+| **5** | **Consolidación estructural Java (`B1`–`B4`) + `res/layout` (`C1`–`C2`)** | **Cerrada (`B1`–`B4` y `C1`–`C2`, `D54`–`D58`, CI verde `48079364383` en `9e7b677`)** | Completa. |
+| **6** | **Cierre, auditoría final y device smoke (`Ola D`)** | **Cerrada (auditoría + `48089000462` + smoke A059 con OK de usuario)** | Definition of Done §14 satisfecho (`progress.md` §7 y `D59`; rediseño burbuja diferido a `feat/`). |
 
 ---
 
@@ -198,7 +198,7 @@ EOF
 
 2. **Ola A2 — CERRADA (`2423977`, CI verde `47935916475`, `D53`):** `jni_util` (196), `engine` (946), `subtitle` (1 171), `assets` (376), `attach_thread` compartido en `jni_util` y aplicado a 7 sitios; `src/` `5 084 → 4 995` (`code_chars` −660).
 
-### Ola B — Java estructural (en curso: `17 066`, `B1`–`B3` cerradas; pendiente únicamente `B4`)
+### Ola B — Java estructural (**CERRADA:** `16 992`, `B1`–`B4` cerradas con CI verde `48079364383`)
 
 - **Regla de hierro de tests en toda Ola B:** `app/src/test/` (67 archivos) es **INTOCABLE**; nunca cambiar firmas públicas o package-private usadas por esos tests. Prohibido `List.of()`/`Set.of()`/`Map.of()` (`minSdk 26`). Prohibida minificación (`gt120 <= 10`, `multi_stmt == 0`); debe bajar tanto `total` como `code_chars`.
 
@@ -212,12 +212,12 @@ EOF
 1. **Ola C1 — CERRADA (`39f0950`, CI verde `47948254851`):** eliminadas las **212** líneas de comentarios XML no-whitelist en 12 layouts (`2 662 → 2 450`) con árbol XML canónico 100 % idéntico.
 2. **Ola C2 — CERRADA (`0baea35`, CI verde `48049549860`, `D57`):** extraído `AuraCard` en `app/src/main/res/values/styles.xml` (`32 → 41` lín.) y aplicado a las **14** `MaterialCardView` idénticas (`res/layout` `2 450 → 2 408`). *(Opcional en B4/cierre: extraer conjuntos de texto/botón 100 % idénticos solo si mantienen equivalencia total sin tocar `@+id/...`, touch targets ≥ 48 dp ni `res/values*/strings.xml`.)*
 
-### Ola D — Fase 6: Cierre y verificación final
+### Ola D — Fase 6: Cierre y verificación final (**CERRADA Y VERIFICADA**)
 
-1. Re-auditar §3 (comentarios whitelist + `// SAFETY:`), §4 (S1–S18 cerrados o documentados), §12 (`--follow` `^(A|M) > 1` vacío), `code_chars`, `gt120 <= 10` y `multi_stmt == 0`.
-2. En Termux ARM64 (`AGENTS.md` §3), correr localmente solo los **6** gates `scripts/check_*.py` + **10** `scripts/test_*.py` + `cargo fmt --all -- --check` + reconciliación §3.1/§3.2; verificar Gradle/Cargo/lint/signing en GitHub Actions (`debug_telegram.yml` y `android_release.yml` vía `workflow_dispatch` `validation_only=true`), confirmando verde total.
-3. Registrar en `progress.md` §7 las pruebas manuales pendientes en dispositivo arm64 físico.
-4. Añadir entrada de resumen en `CHANGELOG.md` solo si procede cerrar el PR.
+1. Re-auditar §3 (comentarios whitelist + `// SAFETY:`), §4 (S1–S18 cerrados o documentados), §12 (`--follow` `^(A|M) > 1` vacío), `code_chars`, `gt120 <= 10` y `multi_stmt == 0` — **HECHO**.
+2. En Termux ARM64 (`AGENTS.md` §3), correr localmente solo los **6** gates `scripts/check_*.py` + **10** `scripts/test_*.py` + `cargo fmt --all -- --check` + reconciliación §3.1/§3.2; verificar Gradle/Cargo/lint/signing en GitHub Actions (`debug_telegram.yml` y `android_release.yml` vía `workflow_dispatch` `validation_only=true` `48089000462`) — **HECHO y VERDE**.
+3. Registrar en `progress.md` §7 las pruebas en dispositivo `arm64-v8a` real A059 (OK del usuario, `D59`), manteniendo cualquier rediseño visual de la burbuja flotante fuera de `refactor/1.0.8-slim` (en nueva rama `feat/` post-merge).
+4. Añadir entrada de resumen en `CHANGELOG.md` únicamente al preparar el merge final del PR `#26`.
 
 ---
 

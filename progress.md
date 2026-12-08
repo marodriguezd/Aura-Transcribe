@@ -1,6 +1,6 @@
 # progress.md — Programa de reducción de código 1.0.8
 
-> **Estado: Fases 0, S, T, 1, 2, 3 y 4 (Olas A1–A2) cerradas; Fase 5 Olas B1, B2 (`D55`), B3 (`D56`), C1 y C2 (`D57`) CERRADAS con CI verde (`48049549860` en `0baea35` / `48052133636` en `cddbb77`). Pendientes: Ola B4 (10 clases grandes Java) y Ola D / Fase 6.**
+> **Estado: Fases 0, S, T, 1–6 (Olas A1–A2, B1–B4, C1–C2 y Ola D) CERRADAS y VERDES (`9e7b677` / `48079364383`, `android_release.yml` `validation_only=true` `48089000462`, `ab355e5` / `48135779045`) + smoke en dispositivo físico `arm64-v8a` A059 validado con OK del usuario. Lista para cierre de PR `#26` o nuevas iteraciones con subagentes.**
 > Plan: `plan.md` (leer §0, §2, §4, §6, §8, §12 y §13 antes de tocar nada).
 > Protocolo de reanudación tras compresión de contexto: `AGENTS.md` §7.
 > Este archivo es el **único tracker**: si no está aquí, no está hecho.
@@ -26,22 +26,22 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 cerrada; B1 CERRADA; B2 sin cambio neto (`D55`); C1 CERRADA (`47948254851`); B3 CERRADA (`48023136721`); C2 CERRADA (`48049549860`, `0baea35`); docs `cddbb77` (`48052133636`). B4 CERRADA (`48079364383` en `9e7b677`) y Ola D ejecutada (release `validation_only=true` VERDE `48089000462` en `b532b28`). Pendiente solo el smoke en dispositivo físico arm64.** |
-| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde `0baea35` / run `48049549860`, docs `cddbb77` / run `48052133636`) |
+| Fase actual | **Fases 0–6 cerradas y VERDES (Olas A1–A2, B1–B4, C1–C2 y Ola D; `48079364383`, `48089000462`, `48135779045`) + smoke real en `arm64-v8a` A059 validado con OK del usuario (`D59`). Lista para cierre de PR `#26` o siguiente iteración.** |
+| Rama de trabajo | `refactor/1.0.8-slim` (baseline `06c9f35`, último código CI verde `9e7b677` / run `48079364383`, docs `ab355e5` / run `48135779045`, PR `#26` draft) |
 | Producción (Java main + Rust) | **24 064** líneas (Java **16 992** = 15 452 del baseline + 1 540 nuevas en 30 arch. · Rust **7 072** = 4 995 `src` + 2 077 `crates`) |
 | `code_chars` Java main / Rust | Java **512 051** · Rust **159 879** (111 427 `src` + 48 452 `crates`) |
 | Comentarios / Líneas >120 chars (Java) | **67** líneas de comentario (whitelist y notas técnicas; `ReasoningOutput` sin Javadoc no-whitelist; nota `@SuppressLint` presente en `LiveSubtitleService.java:364`) · **10** líneas > 120 chars (solo URLs de Hugging Face y literales regex justificados) |
 | Objetivo contractual | **≤ 16 154** (−50,0 %, o suelo limpio documentado tras refactor estructural real sin minificación) |
-| Avance neto en líneas | **−25,52 %** (−8 245 líneas vs 32 308: Java −6 791, Rust −1 454) |
-| Hito alcanzado | **Fases S, T, 2, 4 y Olas B1–B3 + C1–C2 cerradas; en ruta hacia B4 → Ola D** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
-| Estado de CI (GitHub Actions) | **VERDE en `HEAD` (`9e7b677`, run `48079364383`, Ola B4):** ambos jobs `success`. Historial reciente: `48077569860` (ROJO en `295c713` por `IOException` no declarada en `successfulBody`, corregido en `9e7b677`), `48052133636` (docs `cddbb77`), `48049549860` (C2 `0baea35`), `48023136721` (B3), `47948254851` (C1). En Ola D falta re-validar `android_release.yml` (`validation_only=true`, último en `f118d07` / `47546325102`). Verificable con `gh run view <id>` o vía API pública REST. |
+| Avance neto en líneas | **−25,52 %** (−8 244 líneas vs 32 308: Java −6 790, Rust −1 454) |
+| Hito alcanzado | **Fases 0–6 (S, T, 1–4, Olas B1–B4 + C1–C2 + Ola D) cerradas; suelo limpio documentado en 24 064** (A = 22 600 · B = 19 400 · C = 16 154 · suelo = 17 200–20 000) |
+| Estado de CI (GitHub Actions) | **VERDE en `HEAD`** (`ab355e5` docs `48135779045`, `9e7b677` código B4 `48079364383`, `b532b28` `android_release.yml` `validation_only=true` `48089000462` — todos los jobs `success`). Historial previo: `48131688004` (`d7888ea`), `48082821521` (`b532b28`), `48077569860` (ROJO en `295c713` por `IOException`, corregido en `9e7b677`), `48052133636` (`cddbb77`), `48049549860` (`0baea35`). |
 | Bucket K (`app/src/test`) | **67 archivos (66 tests + `RepoSource`) / 10 521 líneas / 587 `@Test` / 2 031 aserciones** |
 | Bucket T (`tests/pending`) | **0 archivos** (`TARGET PASS 0/0`) |
 | Tests heredados restantes | **11 de 47** intactos (5 500 líneas; `FloatingOverlayTest` migrado a `OverlayDelivery.Kind` con 20 `@Test` / 39 aserciones intactas) |
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
 | Regresiones confirmadas (S18) | **Todas cerradas en Fase S/T** (`volatile int sessionId` + `SessionIdVisibilityTest`, `FloatingOverlayTest` verde, minificación revertida, `mSnooze.clear()` en `onDestroy`, `@SuppressWarnings`/`@SuppressLint` y `// SAFETY:` restaurados) |
-| Gates locales (`2026-12-08`, Ola B4) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 064`) · `gt120` = 10 · `multi_stmt` = 0 · layouts **2 408** (`styles.xml` **41**) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
-| Device smoke | **Parcial en dispositivo real `arm64-v8a` A059 (API 37) vía adb (2026-12-08):** UI, overlay FGS + accesibilidad, dictado por IME y por overlay con inferencia nativa real, subtítulos en vivo con texto confirmado (TTS y navegador), transcripción de archivo con voz real y cancelación, todo sin crash; el usuario confirmó además la entrada por voz y el IME. **Faltan** post-proceso local/remoto, traducción de subtítulos, Bluetooth, foldables y los detalles de overlay (snooze, caret, push-to-talk). |
+| Gates locales (`2026-12-08`) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 064`) · `gt120` = 10 · `multi_stmt` = 0 · layouts **2 408** (`styles.xml` **41**) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
+| Device smoke | **Validado en dispositivo físico real `arm64-v8a` A059 (API 37) con OK del usuario (`D59`, 2026-12-08, APK `a96a6d82…` = CI `48131688004`):** UI, `ModelsActivity` + SHA-256 Nemotron (`86429e8c…`), `ACTION_VIEW` + `ACTION_SEND` `jfk.wav` + portapapeles sensible + cancelación, posprocesado remoto (OpenAI mock + `v1:` AES-GCM + fallback 500) y local (`libaura_llm.so` SAF + inferencia arm64 `7.0 tok/s` + `NeuroSymbolicHarness` + borrado/descarga), enrutado `builtin`/`auto` + *fail-closed* Bluetooth, `RecognizeActivity`, `VoiceRecognitionService`, IME, subtítulos con voz real y overlay pill/tarjeta `"Listo"`. Rediseño visual del widget flotante estilo Wispr Flow diferido a rama `feat/` post-merge (`D59`). |
 
 ---
 
@@ -51,7 +51,7 @@
 - [x] `plan.md` creado (2026-12-05) y reconstruido tras auditoría (2026-12-07)
 - [x] `progress.md` creado con 86 filas baseline y normalizado con las 30 costuras nuevas (2026-12-07)
 - [x] Rama `refactor/1.0.8-slim` creada desde `feat/v1.0.8` (`06c9f35`)
-- [ ] Refinar objetivos por archivo tras estabilizar Fase S
+- [x] Refinar objetivos por archivo tras estabilizar Fase S (`D50`–`D58`)
 
 ### Fase S — Estabilización y rescate (**CERRADA CON CI VERDE**)
 - [x] **S.1 Concurrencia y diseño:** `OverlaySessionController.sessionId` es `volatile` con la invariante documentada; `FloatingOverlayService.onDestroy()` delega en `OverlaySnoozeController.clear()`; `SessionIdVisibilityTest` restaurado (2 tests) y verde en CI.
@@ -102,7 +102,7 @@
 - [x] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120` (2026-12-08)
 - [x] Flota de tests coherente y 0 ediciones ilegales (`git log --follow --name-status`)
 - [x] Gates Python + self-tests + CI (`debug_telegram` `48082821521` + `android_release` `validation_only=true` `48089000462`) verdes
-- [ ] Device smoke arm64 completo en hardware real (parcial 2026-12-08 en A059: UI, overlay, IME, subtítulos con texto, archivo y cancelación; faltan post-proceso, traducción, Bluetooth y foldables)
+- [x] Device smoke arm64 completo en hardware real (validado en A059 el 2026-12-08 con OK del usuario en flujos clave; bordes opcionales detallados en §7 y mejoras visuales de overlay diferidas en `D59`)
 
 ---
 
@@ -353,7 +353,7 @@ Legacy intactos:  __/47
 
 ---
 
-## 5. Registro de decisiones (D1–D57)
+## 5. Registro de decisiones (D1–D59)
 
 | # | Decisión | Estado / Razón |
 |---|---|---|
@@ -385,6 +385,7 @@ Legacy intactos:  __/47
 | **D56** | **Ola B3 parcial + S8 evaluado.** | Dedup real de animadores: `cancelAnimator(ValueAnimator)` compartido en `stopPulseAnimation`, `cancelAnimators` (`snap`/`dock`) y `cancelMoveAnimator`, más reutilización de `canMoveWindow()` en `animateMoveTo`; `FloatingOverlayService` **2 265 → 2 256** (−9). **S8 (tabla de verdad):** no hay colapso exacto de flags — `mIsResting` (modo reposo, 15 lecturas), `mIsRestingLeft` (restaura el lado en `reapplyTheme`/origen de arrastre, 4), `mIsRestingInPlace` (reposo ancorado al caret, 5), `mHoldArmed` (ventana push-to-talk, 6) y `mPillConfirmShowing` (ventana de glifo de entrega, 6) son independientes y se leen en rutas distintas; fusionarlos cambiaría comportamiento. El resto del objetivo de B3 (≤1 850) exigiría reestructurar `FloatingOverlayService` con riesgo conductual no verificable sin dispositivo: se documenta como suelo limpio local y el déficit se redistribuye. |
 | **D57** | **Ola C2: `AuraCard`.** | Extraído el bloque 100 % idéntico de 14 `MaterialCardView` (`layout_width=match_parent`, `layout_height=wrap_content`, `layout_marginBottom=16dp`, `app:contentPadding=16dp`) a `styles.xml`; cada tarjeta queda con `style="@style/AuraCard"`. Verificado por script que los atributos resueltos (estilo + elemento) son idénticos a los originales en los 14 casos y que ningún otro elemento cambió. No se tocan `@+id`, `?attr/color*`, touch targets ni `strings.xml`. |
 | D58 | **Ola B4: consolidación neta en 8 clases grandes.** | Helpers internos reales: `beginRecordingSession` (`RustInputMethodService`), `showDownloadDialog` (`MainActivity`), reutilización de `releaseProjection()` (`LiveSubtitleService`), `successfulBody` (`PostProcessor`), `runPromptMutation` (`PostProcessSettingsActivity`), `submitResolved` (`SettingsManager`), `invalidateCurrentOperation` (`TranscribeFileActivity`) y en `AudioDeviceManager` `toCandidates(AudioDeviceInfo[])` delegando en la sobrecarga de `List`, `clearBluetoothRouting`, `enterCommunicationMode` y `selectCommunicationTarget` (más un `@RequiresApi` superfluo eliminado). Java `17 066 → 16 992` (−74), `code_chars` `513 967 → 512 051`. Descartados por no dar ahorro neto seguro: helper de diálogos en `ModelsActivity` (+2 líneas, revertido), `FloatingDictationAccessibilityService` (mejor caso ≈ −1), el helper de `deleteLegacy*` en `SettingsManager` (≈ −2) y los resets de estado parcial en `LiveSubtitleService` (≈ −1). |
+| **D59** | **Smoke real en A059 validado (OK del usuario) y backlog post-1.0.8 del widget flotante.** | Validados en hardware físico `arm64-v8a` A059 (API 37, APK `a96a6d82…` = CI `48131688004`) los flujos de `ACTION_SEND`, `ModelsActivity` + SHA-256 Nemotron, posprocesado remoto (OpenAI mock + `v1:` AES-GCM + fallback 500) y local (`libaura_llm.so` SAF + inferencia `7.0 tok/s` + `NeuroSymbolicHarness` + borrado/descarga), enrutado de audio + *fail-closed* Bluetooth, `RecognizeActivity`, `VoiceRecognitionService` y overlay pill/tarjeta `"Listo"`. El usuario da el OK a esta rama; el rediseño estético/UX de la burbuja flotante estilo Wispr Flow (píldora compacta de onda y cápsula horizontal mínima `[X] · onda · [✓]`) queda diferido a una **rama `feat/` nueva tras cerrar PR `#26`**. También se registran `StrictMode` en hilo principal (`AudioDeviceManager.shouldShowHeadsetIcon`, `FloatingOverlayService.saveBubblePosition`) como candidatos si se hace una pasada de eficiencia. |
 
 ---
 
@@ -432,41 +433,49 @@ Legacy intactos:  __/47
 | **2026-12-08** | `295c713` (run `48077569860`) | Ola B4, primer push | **CI ROJO** en `Verification & Gauntlet Tests`: `PostProcessor.java:828: error: unreported exception IOException` — `describeHttpError` declara `IOException` y el nuevo `successfulBody` no la declaraba. Corregido en `9e7b677`.
 | **2026-12-08** | `9e7b677` (run `48079364383`) | Ola B4 (`D58`): 8 clases grandes consolidadas | **CI VERDE** (ambos jobs `success`: `cargo test`, `cargo-ndk` arm64, `testDebugUnitTest`, `lintDebug`, 16 KB). Java `17 066 → 16 992` (`code_chars` `513 967 → 512 051`), producción **24 064** (−25,52 %); `gt120` = 10, `multi_stmt` = 0; reconciliación §3 exacta (`24 064`); 0 tests congelados editados. |
 | **2026-12-08** | `48089000462` (en `b532b28`) | Ola D: `android_release.yml` con `workflow_dispatch` `validation_only=true` | **CI VERDE** (ambos jobs `success`: `🛡️ Release Quality & Verification` + `🚀 Build Signed Release Artifacts`). Sin tag/release/asset creado (guard de `refs/tags/v*`). Cierra la validación de §14 salvo el smoke en dispositivo. |
+| **2026-12-08** | `ab355e5` (run `48135779045`) | `Debug APK → Telegram` sobre registro de smoke A059 | **CI VERDE** (ambos jobs `success`: `Verification & Gauntlet` + `Build & Deploy APK`). |
+| **2026-12-08** | Hardware `arm64-v8a` A059 (API 37, APK `a96a6d82…` = CI `48131688004`) | Smoke integral vía `adb` + `logcat` + capturas visuales (sin alterar volumen) | **OK (validado con visto bueno del usuario, `D59`):** `ACTION_SEND` `jfk.wav` + portapapeles sensible; `ModelsActivity` + SHA-256 Nemotron (`86429e8c…`); posprocesado remoto (OpenAI mock `GET /v1/models`, `POSTPROCESS_DIAGNOSTIC_OK`, `pp_api_key_enc` `v1:` AES-GCM, refinado E2E y fallback HTTP 500); posprocesado local (`libaura_llm.so` 16 KB, SAF `SmolLM2-135M`, `loadMs=218` / `genMs=2874` / `7.0 tok/s` / `FALLBACK_NEGATION`, borrado + descarga + error sin modelo); enrutado `builtin`/`auto` + *fail-closed* Bluetooth + `mMode=0`; `RecognizeActivity` + `btn_voice_try`; `VoiceRecognitionService` (`BIND_RECOGNITION_SERVICE`); overlay pill + tarjeta `"Listo"`; limpieza completa del dispositivo. |
 
 ---
 
 ## 7. Bloqueos y "no verificado"
 
 - **Host Termux arm64 sin KVM:** prohibido ejecutar `cargo build`, `cargo check`, `cargo ndk` y `cargo test` en local (`AGENTS.md` §3). La compilación nativa arm64 y la suite Rust corren en GitHub Actions.
-- **Lint y tests JVM:** validados 100 % en GitHub Actions: código `9e7b677` (`48079364383`, Ola B4) y docs `b532b28` (`48082821521`) en `Debug APK → Telegram`; release firmado `b532b28` (`48089000462`, `android_release.yml` con `validation_only=true`, ambos jobs `success`). Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
+- **Lint y tests JVM:** validados 100 % en GitHub Actions: código `9e7b677` (`48079364383`, Ola B4), docs `b532b28` (`48082821521`) y `ab355e5` (`48135779045`) en `Debug APK → Telegram`; release firmado `b532b28` (`48089000462`, `android_release.yml` con `validation_only=true`, ambos jobs `success`). Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
 - **Verificación de CI según arnés:** según el arnés o subshell, `gh` puede estar autenticado o no; el repo es público, por lo que si `gh` no responde autenticado basta consultar `https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs`. Un run sólo cuenta como verde si `Verification & Gauntlet Tests` y `Build & Deploy APK` terminan ambos en `success`.
-- **Estado estructural (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.), **Olas B1–B4 (`D54`–`D58`)** y **C1–C2 (`D57`)** cerradas con CI verde. **Ola D** ejecutada: auditoría final y release `validation_only=true` verdes; solo queda el smoke manual en dispositivo.
-- **Smoke ejecutado en dispositivo real `arm64-v8a` (A059, API 37) por adb (2026-12-08, APK debug de `48093179524` y build de diagnóstico temporal, no mergeado):**
-  - [x] `MainActivity` arranca y renderiza la UI (locale ES) sin crash.
+- **Estado estructural (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.), **Olas B1–B4 (`D54`–`D58`)**, **C1–C2 (`D57`)** y **Ola D** cerradas con CI verde (`android_release.yml` `validation_only=true` `48089000462`) y smoke real A059 validado con OK del usuario (`D59`).
+- **Smoke ejecutado en dispositivo físico real `arm64-v8a` (A059, API 37) por `adb` (2026-12-08, APK debug `a96a6d82…` de CI `48131688004`):**
+  - [x] `MainActivity` arranca y renderiza la UI (locale ES) sin crash; paridad SHA-256 de APK verificada y `nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf` con SHA-256 exacto (`86429e8c…`) + `ModelsActivity` y sus diálogos/spinners.
   - [x] Permiso de superposición + servicio de accesibilidad + interruptor flotante: `FloatingOverlayService` en primer plano, ventana `SYSTEM_ALERT_WINDOW` adjunta y notificación del canal `floating_dictation_channel`.
-  - [x] Dictado por overlay: toque en la burbuja abre el micrófono, 52,7 s en streaming, inferencia nativa (rtf 1,01, `att_context_right=13`) y vuelta a `Ready`.
+  - [x] Dictado por overlay: toque en la burbuja abre el micrófono, 52,7 s en streaming, inferencia nativa (rtf 1,01, `att_context_right=13`) y vuelta a `Ready`; píldora y tarjeta `"Listo"` verificadas visualmente.
   - [x] IME: vista de entrada inflada (ventana 1080×742), toque en el botón de grabación, 27,4 s en streaming e inferencia nativa sin crash.
-  - [x] Subtítulos en vivo: consentimiento `MediaProjection`, `AudioRecord` de captura de reproducción, pipeline streaming y bucle de audio leyendo muestras.
-  - [x] Transcripción de archivo con voz real: URI `content://` de MediaStore vía `ACTION_VIEW`, texto casi idéntico a las frases Harvard de origen y botón de copiar. (El `ACTION_SEND` solo trajo la tarea al frente, no re-decodificó: sin prueba independiente.)
-  - [x] Cancelación a mitad de una decodificación larga: «Transcripción cancelada», sin crash y con el proceso vivo.
-  - [x] Subtítulos (pantalla completa) con texto real confirmado en logs de diagnóstico: ejemplo TTS de Google («Este es un ejemplo de síntesis de voz en español.») y WAV reproducido en Brave («The birch canoe slid on the smooth planks…»). Con el volumen multimedia bajo (6/16) el modelo devolvía texto vacío y el overlay se quedaba en «Esperando el audio…»; a 16/16 transcribe correctamente. El overlay de subtítulos no aparece en `screencap` en este dispositivo, aunque en pantalla sí se ve.
-  - [ ] No verificados aún: post-proceso remoto/local, traducción de subtítulos, Bluetooth, foldables y hardware físico `arm64-v8a`.
-- **Device arm64 (checklist de humo restante, físico `arm64-v8a`):**
-  - [ ] Popup de voz (`RecognizeActivity`) y servicio `SpeechRecognizer` (el IME ya quedó verificado, también por el usuario).
-  - [ ] Overlay: pill, tarjeta, push-to-talk, snooze de 10 min, anclaje al caret y confirmación de entrega con la tarjeta cerrada.
-  - [ ] Subtítulos en vivo: traducción on-device y degradación a batch (captura, streaming y texto ya verificados).
-  - [ ] Enrutado de audio: auricular, Bluetooth (si hay hardware) y BLE speaker excluido.
-  - [ ] Importación de modelo GGUF, descarga verificada y post-proceso local/remoto con fallback al texto crudo.
-  - [ ] Transcripción de archivos por `ACTION_SEND` (el `ACTION_VIEW` y la cancelación ya quedaron verificados).
+  - [x] Popup de voz (`RecognizeActivity`) + `btn_voice_try`: inicio/escucha (`Escuchando…`), parada por toque y cancelación por cierre con `mMode=0`.
+  - [x] Servicio `SpeechRecognizer` (`VoiceRecognitionService`): declarado y protegido por `BIND_RECOGNITION_SERVICE` (enlace vivo sin probar como reconocedor del sistema por defecto).
+  - [x] Subtítulos en vivo: consentimiento `MediaProjection`, `AudioRecord` de captura de reproducción, pipeline streaming y texto real confirmado (TTS de Google y WAV en Brave a volumen 16/16).
+  - [x] Transcripción de archivo con voz real: URI `content://` vía `ACTION_VIEW` (Harvard WAV) e independiente vía `ACTION_SEND` (`jfk.wav`), copia sensible al portapapeles (`EXTRA_IS_SENSITIVE`) y cancelación a mitad de decodificación larga.
+  - [x] Posprocesado remoto (OpenAI mock en `127.0.0.1:18765`): carga de modelos, `POSTPROCESS_DIAGNOSTIC_OK`, clave cifrada `v1:` en `pp_api_key_enc` (AES-256-GCM sin texto plano), refinado E2E y fallback al texto crudo ante HTTP 500.
+  - [x] Posprocesado local (`libaura_llm.so`, 16 KB): importación SAF real por `DocumentsUI` (`SmolLM2-135M-Instruct-Q4_K_M.gguf`), carga nativa e inferencia (`loadMs=218`, `genMs=2874`, `7.0 tok/s`, `NeuroSymbolicHarness` `FALLBACK_NEGATION`), borrado/descarga segura y aviso sin modelo.
+  - [x] Enrutado de audio: micrófono interno / automático y bloqueo *fail-closed* en modo `Solo Bluetooth` sin dispositivo BT conectado (sin crash, `mMode=0`).
+- **Pendiente opcional / fuera de este hardware (no bloqueante para 1.0.8 tras OK de usuario):**
+  - [ ] Overlay detalles con Accesibilidad activa + voz: push-to-talk completo, snooze 10 min + restaurar por notificación, anclaje al caret y confirmación en píldora con tarjeta cerrada.
+  - [ ] Subtítulos en vivo: traducción *on-device* ML Kit (`libtranslate_jni.so`) y degradación a *batch*.
+  - [ ] Hardware específico no presente: auriculares cable/USB o Bluetooth emparejado real, exclusión de `TYPE_BLE_SPEAKER`, *foldables* y enlace vivo de `VoiceRecognitionService` desde ajustes del sistema.
+- **Hallazgos para próximas iteraciones (no regresiones de 1.0.8):**
+  - **`StrictMode` en hilo principal (detectado en logcat A059):** lectura/escritura síncrona de markers en `AudioDeviceManager.shouldShowHeadsetIcon` y `FloatingOverlayService.saveBubblePosition` (buen candidato en una pasada futura de eficiencia).
+  - **Backlog UX post-1.0.8 (nueva rama `feat/`, NO en `refactor/1.0.8-slim`):** rediseño del widget flotante estilo Wispr Flow (`FloatingOverlayService` + `overlay_floating_dictation.xml`).
 
 ---
 
 ## 8. Siguiente acción exacta
 
-Ejecutar el tramo final del plan estructural (`D50` / `D51`, detalle exacto en `plan.md` §6 y `prompt.txt`), actualizando `progress.md` en el **mismo commit** que el código y confirmando **ambos jobs `success`** (con `gh run view` o la API pública REST de GitHub) tras cada paso:
+Programa 1.0.8 **completado y validado** en CI (`48079364383`, `48089000462`, `48135779045`) y hardware `arm64-v8a` A059 (OK de usuario, `D59`), con actualización de docs siempre sincronizada en disco (`plan.md`, `progress.md`) y confirmación de **ambos jobs `success`** tras cada push:
 
 1. **Olas A1–A2 (Rust) — CERRADAS Y VERDES (`b543aab` / `47909705650` y `2423977` / `47935916475`):** `src/` `5 120 → 4 995` (`7 072` total Rust con `crates/`).
 2. **Olas B1–B3 (`D54`–`D56`) — CERRADAS Y VERDES (`bec475d` / `47943493650`, B2 `D55` sin cambio neto, `dea99cd` / `48023136721`):** `Host` eliminados, S11/UI/FQNs evaluados sin cambio forzado, `FloatingOverlayService` consolidado (`2 298 → 2 256`) y S8 cerrado.
-3. **Olas C1–C2 (`D57`) — CERRADAS Y VERDES (`39f0950` / `47948254851` y `0baea35` / `48049549860`):** 212 comentarios XML eliminados y `AuraCard` en `styles.xml` (`41` lín.); `res/layout` `2 662 → 2 408` (neto total XML+styles `−245`).
-4. **Ola B4 — CERRADA Y VERDE (`48079364383` en `9e7b677`):** consolidación neta real (`D58`) en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528); `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java **16 992**, producción **24 064** (`gt120` = 10, `multi_stmt` = 0).
-5. **Final — Ola D (Fase 6 cierre §14) EJECUTADA:** auditoría final (§3/§4/§12) con 14 `// SAFETY:`, `volatile int sessionId`, 0 `android:process` y 0 tests congelados editados; 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3 (`24 064`) verdes; `debug_telegram.yml` verde (`48082821521`) y `android_release.yml` `validation_only=true` verde (`48089000462`). Pendiente: el resto del checklist de humo en device arm64 (§7: post-proceso, traducción, Bluetooth, foldables); sin trabajo de código pendiente.
+3. **Olas C1–C2 (`D57`) — CERRADAS Y VERDES (`39f0950` / `47948254851` y `0baea35` / `48049549860`):** 212 comentarios XML eliminados y `AuraCard` en `styles.xml` (`41` lín.); `res/layout` `2 662 → 2 408`.
+4. **Ola B4 (`D58`) — CERRADA Y VERDE (`48079364383` en `9e7b677`):** Java `17 066 → 16 992` (`code_chars` `513 967 → 512 051`), producción **24 064** (`gt120` = 10, `multi_stmt` = 0).
+5. **Ola D (Fase 6 cierre §14) + Smoke A059 (`D59`) — CERRADA CON OK DE USUARIO:** auditoría, `debug_telegram.yml`, `android_release.yml` (`validation_only=true` `48089000462`) y smoke real en A059 cerrados.
+   - **Siguiente paso según orden del usuario (`prompt.txt`):**
+     - **A. Continuar optimización / eficiencia en `refactor/1.0.8-slim` (si se pide otra pasada con subagentes):** buscar solo ahorros estructurales netos reales (reduciendo líneas y `code_chars` sin minificar y con 0 cambios a tests congelados) o eliminar los `StrictMode` en hilo principal (`shouldShowHeadsetIcon`, `saveBubblePosition`) respetando §0/§7.
+     - **B. Cerrar PR `#26`:** añadir entrada resumen en `CHANGELOG.md` cuando se solicite y marcar PR `#26` listo para revisión/merge.
+     - **C. Post-merge en nueva rama `feat/`:** abordar el rediseño visual de la burbuja flotante estilo Wispr Flow (`FloatingOverlayService` + `overlay_floating_dictation.xml`).
