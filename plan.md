@@ -1,7 +1,7 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
 > **Estado: en ejecución — Fases S, T, 2 cerradas, Fase 4 Ola A1 CERRADA con CI verde (`47909705650` en `b543aab`) y Ola A2 ejecutada (pendiente de confirmar CI). Pendientes: cierre de A2 y Fase 5 (Olas B1–B4 Java + Olas C1–C2 Layouts).**
-> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último checkpoint CI verde: 2026-12-07 (`b543aab`, run `47909705650`, producción **24 340**) · Estado en disco tras Ola B1: producción **24 147**, `−25,26 %`. Siguiente: **Ola B2**.
+> Fecha de línea base: 2026-12-05 (`06c9f35`, rama `feat/v1.0.8`) · Último checkpoint CI verde: 2026-12-07 (`b543aab`, run `47909705650`, producción **24 340**) · Estado en disco tras Ola B3 (parcial): producción **24 138**, `−25,29 %`. Siguiente: **Ola B4** o **Ola C2**.
 > Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
 > Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
@@ -29,10 +29,10 @@ Medición reproducible con el script de §1.3 en `HEAD` (`b543aab`, run `4790970
 
 | Ámbito | Baseline (`06c9f35`) | Actual (`b543aab`) | Δ | Comentarios | Código (líneas) | `code_chars` |
 |---|---:|---:|---:|---:|---:|---:|
-| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 075** (90 arch.: 15 535 base + 1 540 nuevas) | −6 707 (−28,20 %) | 5 682 → **67** | 16 103 → **14 966** | 518 624 → **514 082** |
+| Java main (`app/src/main/java`) | 23 782 (60 arch.) | **17 066** (90 arch.: 15 526 base + 1 540 nuevas) | −6 716 (−28,24 %) | 5 682 → **67** | 16 103 → **14 957** | 518 624 → **513 967** |
 | Rust `src/` | 6 059 (15 arch.) | **4 995** (15 arch.) | −1 064 (−17,56 %) | 976 → **52** | 4 628 → **4 348** | 117 576 → **111 427** |
 | Rust `crates/` | 2 467 (11 arch.) | **2 077** (11 arch.) | −390 (−15,81 %) | 227 → **7** | 1 992 → **1 826** | 51 026 → **48 452** |
-| **Producción (objetivo)** | **32 308 (86)** | **24 147 (116)** | **−8 161 (−25,26 %)** | **6 885 → 126** | **22 723 → 21 140** | **687 226 → 673 961** |
+| **Producción (objetivo)** | **32 308 (86)** | **24 138 (116)** | **−8 170 (−25,29 %)** | **6 885 → 126** | **22 723 → 21 131** | **687 226 → 673 846** |
 | Java test (`app/src/test`) | 11 176 (47 arch.) | 10 521 (67 arch.) | −655 | 1 216 → 617 | 8 345 → 8 322 | `587 @Test` / `2 031` asserts |
 | Pending test (`tests/pending`) | 0 (0 arch.) | **0** (0 arch.) | 0 | 0 | 0 | — |
 | `res/layout` — Ola C | 2 662 (14 arch.) | **2 450** (14 arch.) | −212 | **212 → 0** | 2 353 | C1 hecha; C2 pendiente |

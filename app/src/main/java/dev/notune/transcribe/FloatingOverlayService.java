@@ -1153,10 +1153,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void stopPulseAnimation() {
-        if (mPulseAnimator != null) {
-            mPulseAnimator.cancel();
-            mPulseAnimator = null;
-        }
+        mPulseAnimator = cancelAnimator(mPulseAnimator);
         if (mRecordCircle != null) {
             mRecordCircle.setScaleX(1f);
             mRecordCircle.setScaleY(1f);
@@ -1906,8 +1903,7 @@ public class FloatingOverlayService extends Service {
     }
 
     private void animateMoveTo(int targetX, int targetY, Runnable onEnd) {
-        if (mIsDestroyed || mParams == null || mWindowManager == null
-                || mOverlayView == null) return;
+        if (!canMoveWindow()) return;
         if (targetX == currentMoveTargetX() && targetY == currentMoveTargetY()) {
             if (onEnd != null) onEnd.run();
             return;
@@ -1922,8 +1918,7 @@ public class FloatingOverlayService extends Service {
         mMoveAnimator.setDuration(ANCHOR_MOVE_MS);
         mMoveAnimator.setInterpolator(new DecelerateInterpolator());
         mMoveAnimator.addUpdateListener(anim -> {
-            if (mIsDestroyed || mWindowManager == null || mOverlayView == null
-                    || mParams == null) return;
+            if (!canMoveWindow()) return;
             float progress = (float) anim.getAnimatedValue();
             int x = Math.round(startX + (targetX - startX) * progress);
             int y = Math.round(startY + (targetY - startY) * progress);
@@ -1974,22 +1969,18 @@ public class FloatingOverlayService extends Service {
     }
 
     void cancelAnimators() {
-        if (mSnapAnimator != null) {
-            mSnapAnimator.cancel();
-            mSnapAnimator = null;
-        }
-        if (mDockAnimator != null) {
-            mDockAnimator.cancel();
-            mDockAnimator = null;
-        }
+        mSnapAnimator = cancelAnimator(mSnapAnimator);
+        mDockAnimator = cancelAnimator(mDockAnimator);
         cancelMoveAnimator();
     }
 
+    private static ValueAnimator cancelAnimator(ValueAnimator animator) {
+        if (animator != null) animator.cancel();
+        return null;
+    }
+
     private void cancelMoveAnimator() {
-        if (mMoveAnimator != null) {
-            mMoveAnimator.cancel();
-            mMoveAnimator = null;
-        }
+        mMoveAnimator = cancelAnimator(mMoveAnimator);
         mMoveTargetValid = false;
     }
 
