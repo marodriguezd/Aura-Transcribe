@@ -41,7 +41,7 @@
 | Tests editados tras congelar | **0** (verificado con `git log --follow --name-status`: solo `R100` en tests; `tests/pending/run.sh` editado 1 vez en `16eb25c`) |
 | Regresiones confirmadas (S18) | **Todas cerradas en Fase S/T** (`volatile int sessionId` + `SessionIdVisibilityTest`, `FloatingOverlayTest` verde, minificación revertida, `mSnooze.clear()` en `onDestroy`, `@SuppressWarnings`/`@SuppressLint` y `// SAFETY:` restaurados) |
 | Gates locales (`2026-12-08`, Ola B4) | **6/6** `check_*.py` PASS (JNI parity = 37) · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · reconciliación §3 exacta (`24 064`) · `gt120` = 10 · `multi_stmt` = 0 · layouts **2 408** (`styles.xml` **41**) · 0 tests congelados editados · `verify_artifact_notices`/`verify_signing_identity` solo CI |
-| Device smoke | **Parcial en emulador `arm64-v8a` API 37 (2026-12-08):** lanzamiento de UI, overlay FGS + accesibilidad + burbuja, dictado por IME y por overlay con inferencia nativa real, y subtítulos en vivo con `MediaProjection` + bucle de audio, todo sin crash. **Falta hardware físico** (mic real, Bluetooth, audio con voz, LLM local, traducción, archivos). |
+| Device smoke | **Parcial en dispositivo real `arm64-v8a` A059 (API 37) vía adb (2026-12-08):** UI, overlay FGS + accesibilidad, dictado por IME y por overlay con inferencia nativa real, subtítulos en vivo con texto confirmado (TTS y navegador), transcripción de archivo con voz real y cancelación, todo sin crash; el usuario confirmó además la entrada por voz y el IME. **Faltan** post-proceso local/remoto, traducción de subtítulos, Bluetooth, foldables y los detalles de overlay (snooze, caret, push-to-talk). |
 
 ---
 
@@ -102,7 +102,7 @@
 - [x] Auditoría de smells S1–S18, comentarios whitelist, `code_chars` y `gt120` (2026-12-08)
 - [x] Flota de tests coherente y 0 ediciones ilegales (`git log --follow --name-status`)
 - [x] Gates Python + self-tests + CI (`debug_telegram` `48082821521` + `android_release` `validation_only=true` `48089000462`) verdes
-- [ ] Device smoke arm64 completo en hardware real
+- [ ] Device smoke arm64 completo en hardware real (parcial 2026-12-08 en A059: UI, overlay, IME, subtítulos con texto, archivo y cancelación; faltan post-proceso, traducción, Bluetooth y foldables)
 
 ---
 
@@ -441,7 +441,7 @@ Legacy intactos:  __/47
 - **Lint y tests JVM:** validados 100 % en GitHub Actions: código `9e7b677` (`48079364383`, Ola B4) y docs `b532b28` (`48082821521`) en `Debug APK → Telegram`; release firmado `b532b28` (`48089000462`, `android_release.yml` con `validation_only=true`, ambos jobs `success`). Agrupar cada sub-ola en un único commit (`D51`) evita quemar cuota de egress / Maven `429`.
 - **Verificación de CI según arnés:** según el arnés o subshell, `gh` puede estar autenticado o no; el repo es público, por lo que si `gh` no responde autenticado basta consultar `https://api.github.com/repos/marodriguezd/Aura-Transcribe/actions/runs`. Un run sólo cuenta como verde si `Verification & Gauntlet Tests` y `Build & Deploy APK` terminan ambos en `success`.
 - **Estado estructural (`D50` → cierre):** **Fase 4** (`crates/` + Olas A1–A2, `7 072` lín.), **Olas B1–B4 (`D54`–`D58`)** y **C1–C2 (`D57`)** cerradas con CI verde. **Ola D** ejecutada: auditoría final y release `validation_only=true` verdes; solo queda el smoke manual en dispositivo.
-- **Smoke ejecutado en emulador `arm64-v8a` API 37 (2026-12-08, APK debug de `48093179524`):**
+- **Smoke ejecutado en dispositivo real `arm64-v8a` (A059, API 37) por adb (2026-12-08, APK debug de `48093179524` y build de diagnóstico temporal, no mergeado):**
   - [x] `MainActivity` arranca y renderiza la UI (locale ES) sin crash.
   - [x] Permiso de superposición + servicio de accesibilidad + interruptor flotante: `FloatingOverlayService` en primer plano, ventana `SYSTEM_ALERT_WINDOW` adjunta y notificación del canal `floating_dictation_channel`.
   - [x] Dictado por overlay: toque en la burbuja abre el micrófono, 52,7 s en streaming, inferencia nativa (rtf 1,01, `att_context_right=13`) y vuelta a `Ready`.
@@ -451,13 +451,13 @@ Legacy intactos:  __/47
   - [x] Cancelación a mitad de una decodificación larga: «Transcripción cancelada», sin crash y con el proceso vivo.
   - [x] Subtítulos (pantalla completa) con texto real confirmado en logs de diagnóstico: ejemplo TTS de Google («Este es un ejemplo de síntesis de voz en español.») y WAV reproducido en Brave («The birch canoe slid on the smooth planks…»). Con el volumen multimedia bajo (6/16) el modelo devolvía texto vacío y el overlay se quedaba en «Esperando el audio…»; a 16/16 transcribe correctamente. El overlay de subtítulos no aparece en `screencap` en este dispositivo, aunque en pantalla sí se ve.
   - [ ] No verificados aún: post-proceso remoto/local, traducción de subtítulos, Bluetooth, foldables y hardware físico `arm64-v8a`.
-- **Device arm64 (checklist de humo pendiente, físico `arm64-v8a`):**
-  - [ ] Popup de voz (`RecognizeActivity`), servicio `SpeechRecognizer` y IME dictan y pegan texto.
+- **Device arm64 (checklist de humo restante, físico `arm64-v8a`):**
+  - [ ] Popup de voz (`RecognizeActivity`) y servicio `SpeechRecognizer` (el IME ya quedó verificado, también por el usuario).
   - [ ] Overlay: pill, tarjeta, push-to-talk, snooze de 10 min, anclaje al caret y confirmación de entrega con la tarjeta cerrada.
-  - [ ] Subtítulos en vivo: consentimiento `MediaProjection`, orden FGS, traducción on-device y degradación a batch.
-  - [ ] Enrutado de audio: auricular, Bluetooth (si hay hardware), BLE speaker excluido, permiso de micrófono.
+  - [ ] Subtítulos en vivo: traducción on-device y degradación a batch (captura, streaming y texto ya verificados).
+  - [ ] Enrutado de audio: auricular, Bluetooth (si hay hardware) y BLE speaker excluido.
   - [ ] Importación de modelo GGUF, descarga verificada y post-proceso local/remoto con fallback al texto crudo.
-  - [ ] Transcripción de archivos: abrir audio por `ACTION_SEND`/`ACTION_VIEW` y cancelar a mitad.
+  - [ ] Transcripción de archivos por `ACTION_SEND` (el `ACTION_VIEW` y la cancelación ya quedaron verificados).
 
 ---
 
@@ -469,4 +469,4 @@ Ejecutar el tramo final del plan estructural (`D50` / `D51`, detalle exacto en `
 2. **Olas B1–B3 (`D54`–`D56`) — CERRADAS Y VERDES (`bec475d` / `47943493650`, B2 `D55` sin cambio neto, `dea99cd` / `48023136721`):** `Host` eliminados, S11/UI/FQNs evaluados sin cambio forzado, `FloatingOverlayService` consolidado (`2 298 → 2 256`) y S8 cerrado.
 3. **Olas C1–C2 (`D57`) — CERRADAS Y VERDES (`39f0950` / `47948254851` y `0baea35` / `48049549860`):** 212 comentarios XML eliminados y `AuraCard` en `styles.xml` (`41` lín.); `res/layout` `2 662 → 2 408` (neto total XML+styles `−245`).
 4. **Ola B4 — CERRADA Y VERDE (`48079364383` en `9e7b677`):** consolidación neta real (`D58`) en `RustInputMethodService` (962), `MainActivity` (961), `LiveSubtitleService` (924), `PostProcessor` (879), `PostProcessSettingsActivity` (843), `SettingsManager` (754), `TranscribeFileActivity` (567) y `AudioDeviceManager` (528); `FloatingDictationAccessibilityService` (776) y `ModelsActivity` (584) auditadas sin ahorro neto seguro. Java **16 992**, producción **24 064** (`gt120` = 10, `multi_stmt` = 0).
-5. **Final — Ola D (Fase 6 cierre §14) EJECUTADA:** auditoría final (§3/§4/§12) con 14 `// SAFETY:`, `volatile int sessionId`, 0 `android:process` y 0 tests congelados editados; 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3 (`24 064`) verdes; `debug_telegram.yml` verde (`48082821521`) y `android_release.yml` `validation_only=true` verde (`48089000462`). Pendiente: checklist de humo en device arm64 (§7).
+5. **Final — Ola D (Fase 6 cierre §14) EJECUTADA:** auditoría final (§3/§4/§12) con 14 `// SAFETY:`, `volatile int sessionId`, 0 `android:process` y 0 tests congelados editados; 6 `check_*.py` + 10 `test_*.py` + `cargo fmt --check` + reconciliación §3 (`24 064`) verdes; `debug_telegram.yml` verde (`48082821521`) y `android_release.yml` `validation_only=true` verde (`48089000462`). Pendiente: el resto del checklist de humo en device arm64 (§7: post-proceso, traducción, Bluetooth, foldables); sin trabajo de código pendiente.
