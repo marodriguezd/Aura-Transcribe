@@ -22,7 +22,9 @@ each obligation is satisfied in the distributed application.
   under the [MIT License](LICENSE). This file does not change that.
 - **The model weights are not MIT-licensed.** They are not relicensed by this
   repository and remain governed by their own terms: OpenMDW-1.1 for the
-  Nemotron GGUF and CC-BY-4.0 for the Parakeet GGUF. No MIT terms are asserted
+  Nemotron GGUF, CC-BY-4.0 for the Parakeet GGUF, and the terms recorded in
+  [Other models linked from the model list](#other-models-linked-from-the-model-list)
+  for each model that list links to. No MIT terms are asserted
   over either GGUF, and neither model license is asserted over the application
   code.
 - **Third-party libraries** (AndroidX, Material, OkHttp, Google Play Services,
@@ -73,6 +75,95 @@ restrictions. Attribution and the indicated change (GGUF conversion and
 `Q4_K_M` quantization) are recorded in [`MODEL_NOTICE.md`](MODEL_NOTICE.md);
 the license text ships at the path above. The same no-bundling and
 separately-licensed-data-asset scope described for Nemotron applies here.
+
+---
+
+## Other models linked from the model list
+
+The model list (`ModelsActivity`) also links seven further GGUF conversions
+that the app itself never downloads: the user follows the link, downloads the
+file in the browser and imports it. Each link is pinned to a Hugging Face
+revision (see `ModelsActivity.java`), and the revision, artifact SHA-256 and
+license below were verified against the Hugging Face API on 2026-12-09. The
+same no-bundling and separately-licensed-data-asset scope described for
+Nemotron applies to each of them: the weights are not MIT-licensed and are not
+relicensed by this repository.
+
+### Parakeet TDT CTC 110M (CC-BY-4.0)
+
+**Artifact:** `parakeet-tdt_ctc-110m-Q8_0.gguf` (135,373,280 bytes)
+**SHA-256:** `7dd44c74a331d788a4e5f8b16913b3feb29ced22cf5613aad0e0f6cd30516296`
+**Base model:** [nvidia/parakeet-tdt_ctc-110m](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) by NVIDIA Corporation
+**GGUF conversion:** [handy-computer/parakeet-tdt_ctc-110m-gguf](https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf), pinned at revision `1c3f0d5378fdd358905cc410a93ed9e64f52d170`
+**Model license:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
+**License text:** https://creativecommons.org/licenses/by/4.0/
+
+### Canary 180M Flash (CC-BY-4.0)
+
+**Artifact:** `canary-180m-flash-q8_0.gguf` (218,447,552 bytes)
+**SHA-256:** `e13c7f5d0952b056a027cfffec13e3a3a134d1608babed24f983568f141e297c`
+**Base model:** [nvidia/canary-180m-flash](https://huggingface.co/nvidia/canary-180m-flash) by NVIDIA Corporation
+**GGUF conversion:** [epapanita/canary-180m-flash-gguf](https://huggingface.co/epapanita/canary-180m-flash-gguf), pinned at revision `df29a9b3faef9844a68571c8ba201787aa38bee8`
+**Model license:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
+**License text:** https://creativecommons.org/licenses/by/4.0/
+
+Note: the conversion repository carries no `LICENSE` file; the CC-BY-4.0
+terms rest on the model card's license metadata only.
+
+### SenseVoice Small (FunASR model license)
+
+**Artifact:** `SenseVoiceSmall-Q8_0.gguf` (252,684,608 bytes)
+**SHA-256:** `6c759ee4c9748c9b3f7a5a60ca74f0f7e685fb9d45d1378fce7cfd62f59adf29`
+**Base model:** [FunAudioLLM/SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)
+**GGUF conversion:** [handy-computer/SenseVoiceSmall-gguf](https://huggingface.co/handy-computer/SenseVoiceSmall-gguf), pinned at revision `ff8f085a8fa2e5ccae0e849ef19ebc6dc18e608b`
+**Model license:** FunASR model license (non-standard; `license: other`, `license_name: model-license`)
+**License text:** https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+
+Note: this is not a standard OSI license. Review its text before relying on
+it for distribution; the link above is recorded here rather than reproduced.
+
+### Whisper Small (Apache-2.0)
+
+**Artifact:** `whisper-small-Q8_0.gguf` (269,751,136 bytes)
+**SHA-256:** `9b9c8811bbcc82a7766f0fb0925614bdacb0923b2cc630daeac17108b655b860`
+**Base model:** [openai/whisper-small](https://huggingface.co/openai/whisper-small) by OpenAI
+**GGUF conversion:** [handy-computer/whisper-small-gguf](https://huggingface.co/handy-computer/whisper-small-gguf), pinned at revision `4afdc7942ecf1997f359deae48a63506b062eac4`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+### Whisper Large-v3-Turbo (MIT)
+
+**Artifact:** `whisper-large-v3-turbo-Q8_0.gguf` (886,381,728 bytes)
+**SHA-256:** `257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220`
+**Base model:** [openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) by OpenAI
+**GGUF conversion:** [handy-computer/whisper-large-v3-turbo-gguf](https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf), pinned at revision `18ada752005f5fddef499256f9a458d0b37a203a`
+**Model license:** MIT License (as declared on the conversion repository's model card)
+**License text:** https://opensource.org/licenses/MIT
+
+Note: this MIT grant covers the Whisper model weights as declared by the
+conversion repository; it is separate from the MIT license of the application
+source code and says nothing about the other models in this file.
+
+### Qwen3-ASR 0.6B (Apache-2.0)
+
+**Artifact:** `Qwen3-ASR-0.6B-Q8_0.gguf` (850,423,456 bytes)
+**SHA-256:** `f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8`
+**Base model:** [Qwen/Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) by Alibaba Group
+**GGUF conversion:** [handy-computer/Qwen3-ASR-0.6B-gguf](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf), pinned at revision `7e7c69a577fa2725dfedbe34b5e999336e30a19b`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+### Cohere Transcribe 03-2026 (Apache-2.0)
+
+**Artifact:** `cohere-transcribe-03-2026-Q4_K_M.gguf` (1,558,162,944 bytes)
+**SHA-256:** `0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb`
+**Base model:** [CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) by Cohere Labs
+**GGUF conversion:** [handy-computer/cohere-transcribe-03-2026-gguf](https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf), pinned at revision `7353b6040bdc1be9e5a3823d99d5fe12afe88264`
+**Model license:** Apache License 2.0 (Apache-2.0), as declared on the conversion repository's model card
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
 
 ---
 
