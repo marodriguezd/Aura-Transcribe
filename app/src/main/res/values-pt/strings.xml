@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">Excluir \"%1$s\" do armazenamento LLM local?</string>
     <string name="pp_local_model_deleted">Modelo local excluído</string>
     <string name="pp_local_model_use">Usar modelo</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s palavras</string>
+    <string name="home_stats_spoken_so_far">ditadas até agora</string>
+    <string name="home_stats_detail">%1$d ditados · %2$d hoje</string>
+    <string name="home_start_title">Comece a ditar!</string>
+    <string name="home_start_steps">Abra qualquer app → toque num campo de texto → toque na bolha → fale</string>
+    <string name="home_start_button">Mostrar a bolha</string>
+    <string name="home_today_title">Hoje</string>
+    <string name="home_history_empty">Ainda não há ditados. Toque na bolha e fale — as suas palavras vão aparecer aqui.</string>
+    <string name="home_history_clear">Limpar histórico</string>
 </resources>

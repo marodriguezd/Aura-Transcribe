@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">Eliminare \"%1$s\" dall\'archivio LLM locale?</string>
     <string name="pp_local_model_deleted">Modello locale eliminato</string>
     <string name="pp_local_model_use">Usa modello</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s parole</string>
+    <string name="home_stats_spoken_so_far">pronunciate finora</string>
+    <string name="home_stats_detail">%1$d dettati · %2$d oggi</string>
+    <string name="home_start_title">Inizia a dettare!</string>
+    <string name="home_start_steps">Apri un’app → tocca un campo di testo → tocca la bolla → parla</string>
+    <string name="home_start_button">Mostra la bolla</string>
+    <string name="home_today_title">Oggi</string>
+    <string name="home_history_empty">Ancora nessun dettato. Tocca la bolla e parla: le tue parole appariranno qui.</string>
+    <string name="home_history_clear">Cancella cronologia</string>
 </resources>

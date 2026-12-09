@@ -17,10 +17,12 @@ import android.speech.RecognizerIntent;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
@@ -40,6 +42,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -169,6 +172,12 @@ public class MainActivity extends AppCompatActivity {
     private Button voiceTryButton;
     private Button startSubsButton;
 
+    // Wispr-style home (feat/wispr-home): stats card + Today list.
+    private TextView homeStatsWordsText;
+    private TextView homeStatsDetailText;
+    private LinearLayout homeHistoryList;
+    private TextView homeHistoryEmptyText;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -177,6 +186,7 @@ public class MainActivity extends AppCompatActivity {
 
         applyEdgeToEdgeInsets();
         bindHeaderActions();
+        bindHomeHistory();
         bindMarkerSwitches();
         setupSubtitleLines();
         setupLanguageSpinner();
@@ -356,6 +366,7 @@ public class MainActivity extends AppCompatActivity {
         updateVoiceInputStatus();
         setupFloatingModeControls();
         setupMicModeControls();
+        refreshHistory();
 
         maybeDownloadDebugModel();
     }
@@ -687,6 +698,86 @@ public class MainActivity extends AppCompatActivity {
 
     private void snackbar(String message) {
         Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG).show();
+    }
+
+    /**
+     * Wispr-style home (feat/wispr-home): the stats card, the "Start
+     * dictating!" card and the Today list live above the settings cards.
+     * The start button only flips the floating-bubble switch, so the existing
+     * overlay/mic permission flow runs unchanged.
+     */
+    private void bindHomeHistory() {
+        homeStatsWordsText = findViewById(R.id.text_home_stats_words);
+        homeStatsDetailText = findViewById(R.id.text_home_stats_detail);
+        homeHistoryList = findViewById(R.id.layout_home_history);
+        homeHistoryEmptyText = findViewById(R.id.text_home_history_empty);
+
+        Button startButton = findViewById(R.id.btn_home_start_dictating);
+        if (startButton != null) {
+            startButton.setOnClickListener(v -> {
+                MaterialSwitch floatingSwitch = findViewById(R.id.switch_floating_mode);
+                if (floatingSwitch != null) floatingSwitch.setChecked(true);
+            });
+        }
+        View clearButton = findViewById(R.id.btn_home_history_clear);
+        if (clearButton != null) clearButton.setOnClickListener(v -> clearHistory());
+
+        // Honest zero state until the first load lands.
+        renderHistory(new ArrayList<>());
+        refreshHistory();
+    }
+
+    /** Loads the history off the UI thread; the file is small but disk I/O
+     *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
+    private void refreshHistory() {
+        if (homeStatsWordsText == null) return;
+        new Thread(() -> {
+            final List<DictationHistory.Entry> entries =
+                    DictationHistory.load(getFilesDir());
+            runOnUiThread(() -> renderHistory(entries));
+        }, "dictation-history-load").start();
+    }
+
+    private void renderHistory(List<DictationHistory.Entry> entries) {
+        if (homeStatsWordsText == null || homeHistoryList == null) return;
+        long totalWords = DictationHistory.totalWords(entries);
+        homeStatsWordsText.setText(getString(R.string.home_stats_words,
+                NumberFormat.getIntegerInstance().format(totalWords)));
+        List<DictationHistory.Entry> todayEntries =
+                DictationHistory.today(entries, System.currentTimeMillis());
+        homeStatsDetailText.setText(getString(R.string.home_stats_detail,
+                entries.size(), todayEntries.size()));
+
+        homeHistoryList.removeAllViews();
+        homeHistoryEmptyText.setVisibility(
+                todayEntries.isEmpty() ? View.VISIBLE : View.GONE);
+        LayoutInflater inflater = getLayoutInflater();
+        for (DictationHistory.Entry entry : todayEntries) {
+            View row = inflater.inflate(R.layout.item_dictation, homeHistoryList, false);
+            ((TextView) row.findViewById(R.id.text_dictation_text)).setText(entry.text);
+            ((TextView) row.findViewById(R.id.text_dictation_time)).setText(
+                    android.text.format.DateFormat.getTimeFormat(this)
+                            .format(new java.util.Date(entry.timestampMillis)));
+            row.setOnClickListener(v -> copyDictation(entry.text));
+            homeHistoryList.addView(row);
+        }
+    }
+
+    private void copyDictation(String text) {
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(
+                    android.content.ClipData.newPlainText("dictation", text));
+        }
+        snackbar(getString(R.string.a11y_copied_to_clipboard));
+    }
+
+    private void clearHistory() {
+        new Thread(() -> {
+            MarkerFileHelper.delete(this, DictationHistory.FILE_NAME);
+            runOnUiThread(this::refreshHistory);
+        }, "dictation-history-clear").start();
     }
 
     private void bindMarkerSwitch(int switchId, String fileName, boolean inverted) {

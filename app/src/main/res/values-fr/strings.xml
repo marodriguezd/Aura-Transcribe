@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">Supprimer « %1$s » du stockage LLM local ?</string>
     <string name="pp_local_model_deleted">Modèle local supprimé</string>
     <string name="pp_local_model_use">Utiliser le modèle</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s mots</string>
+    <string name="home_stats_spoken_so_far">prononcés jusqu’à présent</string>
+    <string name="home_stats_detail">%1$d dictées · %2$d aujourd’hui</string>
+    <string name="home_start_title">Commencez à dicter !</string>
+    <string name="home_start_steps">Ouvrez une app → touchez un champ de texte → touchez la bulle → parlez</string>
+    <string name="home_start_button">Afficher la bulle</string>
+    <string name="home_today_title">Aujourd’hui</string>
+    <string name="home_history_empty">Aucune dictée pour l’instant. Touchez la bulle et parlez : vos mots apparaîtront ici.</string>
+    <string name="home_history_clear">Effacer l’historique</string>
 </resources>
