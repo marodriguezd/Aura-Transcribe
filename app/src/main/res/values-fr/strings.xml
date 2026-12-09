@@ -417,4 +417,8 @@
     <string name="settings_tab_subtitles">Sous-titres</string>
     <string name="settings_tab_ai">IA</string>
     <string name="settings_tab_general">Général</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_dictionary">Dictionnaire</string>
+    <string name="nav_style">Style</string>
+    <string name="nav_settings">Paramètres</string>
 </resources>

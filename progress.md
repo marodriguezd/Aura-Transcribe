@@ -31,6 +31,7 @@
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
+| Trabajo actual | Barra inferior de navegación en `feat/bottom-nav` (desde `main` `8835f86`): 4 destinos, estilo movido a su destino propio; ver §2.H y `docs/ui/bottom-nav.md`. |
 
 ---
 
@@ -73,6 +74,15 @@
 - [x] Strings en las 8 locales; enlaces del catálogo y `pack_pro_desc` alineados a Q4
 - [x] CI `48302387156` verde
 - [x] **BUG (A059):** el diálogo mostraba título, mensaje y "Cancelar" con **los dos ítems de modelo en blanco** (`uiautomator` no los exponía). Corregido con `dialog_model_choice.xml` (dos tarjetas clicables en vez de `setItems`) y validado en `A059`: ambas opciones se leen y son accesibles
+
+### H. Barra inferior de navegación
+- [x] Sustituir las 5 pestañas superiores por una barra inferior M3 con 4 destinos (Inicio / Diccionario / Estilo / Ajustes), un `ScrollView` por destino
+- [x] Mover la sección de estilo (contextos + tarjeta + preset cards) de `PostProcessSettingsActivity` al destino Estilo, con aplicación inmediata al tocar una preset
+- [x] Agrupar el resto de tarjetas en Ajustes con encabezados de sección en texto plano
+- [x] `MainDestinations` + test JUnit nuevo; `SettingsTabs` eliminado; strings `nav_*` en 8 locales; iconos `ic_home`/`ic_style`
+- [x] `check_*.py` + `test_*.py` locales
+- [ ] PR y CI
+- [ ] Comprobación visual en `A059` (ver `docs/ui/bottom-nav.md`)
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
@@ -129,6 +139,7 @@
 | 2026-12-09 | Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (211 palabras) en `feat/version-1.0.10` desde `main` `4e3091c` | `check_release_notes.py` PASS; `check_*.py` + `test_*.py` locales | **PASS** local; PR a `main` y CI pendientes. |
 | 2026-12-09 | Picker con notas por idioma + recomendación según el móvil (`feat/model-picker-grades`, desde `main` `e5fe7b7`) | `ModelLanguageGrades` (notas A–F verificadas contra las model cards) + `ModelRecommendation` (tier RAM + núcleos de rendimiento) + 2 tests JUnit nuevos; `check_*.py` + `test_*.py` locales | **PASS** local; PR y CI pendientes; umbrales de recomendación por validar en `A059` y gama baja. |
 | 2026-12-09 | Pulido M3 de la pantalla principal (`feat/m3-home-polish`, desde `main` `f750065`) | Tap en una pestaña desplaza suavemente a su primera tarjeta (antes `showSettingsTab` forzaba `scrollTo(0,0)` y las 3 tarjetas de inicio volvían siempre arriba); sin scroll en el arranque ni en rotación; número de estadísticas a `HeadlineMedium`; edge-to-edge ya cableado y verificado | **PASS** local (`check_*.py` + `test_*.py`); comprobación visual en `A059` pendiente (scroll, pestañas fijas, rotación, barra de gestos). |
+| 2026-12-09 | Barra inferior de navegación (`feat/bottom-nav`, desde `main` `8835f86`) | Las 5 pestañas superiores (`TabLayout`) se sustituyen por una barra inferior M3 con 4 destinos (Inicio / Diccionario / Estilo / Ajustes), un `ScrollView` por destino que conserva su scroll; la sección de estilo (contextos + tarjeta + preset cards) se mueve de `PostProcessSettingsActivity` al destino Estilo, con aplicación inmediata de la preset tocada; Ajustes agrupa el resto de tarjetas con encabezados de sección en texto plano; 4 strings nuevas en 8 locales, iconos `ic_home`/`ic_style`; `SettingsTabs` eliminado, `MainDestinations` + test nuevo | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bottom-nav.md`). |
 
 ---
 

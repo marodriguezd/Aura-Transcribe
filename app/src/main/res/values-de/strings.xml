@@ -417,4 +417,8 @@
     <string name="settings_tab_subtitles">Untertitel</string>
     <string name="settings_tab_ai">KI</string>
     <string name="settings_tab_general">Allgemein</string>
+    <string name="nav_home">Start</string>
+    <string name="nav_dictionary">Wörterbuch</string>
+    <string name="nav_style">Stil</string>
+    <string name="nav_settings">Einstellungen</string>
 </resources>
