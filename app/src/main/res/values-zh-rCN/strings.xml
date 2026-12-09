@@ -428,4 +428,9 @@
     <string name="home_today_title">今天</string>
     <string name="home_history_empty">还没有听写记录。点击浮动球开始说话，你的话会显示在这里。</string>
     <string name="home_history_clear">清除记录</string>
+    <string name="settings_tab_appearance">外观</string>
+    <string name="settings_tab_voice">语音</string>
+    <string name="settings_tab_subtitles">字幕</string>
+    <string name="settings_tab_ai">AI</string>
+    <string name="settings_tab_general">通用</string>
 </resources>
