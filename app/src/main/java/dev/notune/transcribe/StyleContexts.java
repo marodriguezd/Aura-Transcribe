@@ -2,6 +2,7 @@ package dev.notune.transcribe;
 
 import java.io.File;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -14,13 +15,18 @@ import java.util.TreeMap;
  * <p>Stored as {@code context=profileId} lines in the {@code pp_style_contexts}
  * marker file, mirroring {@link AppProfileRules}. A context with no rule falls
  * back to the global active profile, so existing behaviour is unchanged until
- * the user picks a style for a context. The runtime prompt resolution
- * ({@code SettingsManager}) does not consult this map yet; that one-line
- * wiring is the documented integration follow-up in
- * {@code docs/ui/wispr-dictionary-style.md}.
+ * the user picks a style for a context.
+ *
+ * <p>Which context is active at dictation time is the user's explicit choice,
+ * stored as a single context id in the {@code pp_active_style_context}
+ * marker. No context active means the global profile applies (unless a
+ * per-app rule wins, see {@code SettingsManager.resolvePromptId}).
+ * Browsing the Style tabs never changes the active context: the user turns
+ * a context on from the Style screen.
  */
 public final class StyleContexts {
     public static final String FILE_NAME = "pp_style_contexts";
+    public static final String ACTIVE_FILE_NAME = "pp_active_style_context";
 
     public static final String PERSONAL = "personal";
     public static final String WORK = "work";
@@ -80,6 +86,55 @@ public final class StyleContexts {
     public String resolveProfileId(String context, String fallbackProfileId,
                                    Set<String> availableProfileIds) {
         return resolveProfileId(loadAll(), context, fallbackProfileId, availableProfileIds);
+    }
+
+    /** The context whose style applies while dictating, or null for none. */
+    public String getActiveContext() {
+        if (filesDir == null) return null;
+        String raw = MarkerFileHelper.readStringFromFile(filesDir, ACTIVE_FILE_NAME, null);
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        return isValidContext(trimmed) ? trimmed : null;
+    }
+
+    /**
+     * Makes {@code context} the active dictation context. Passing null or a
+     * blank string clears the active context (the global profile applies
+     * again). Returns false for an unknown context or an I/O failure.
+     */
+    public boolean setActiveContext(String context) {
+        if (filesDir == null) return false;
+        if (context == null || context.trim().isEmpty()) {
+            return MarkerFileHelper.writeStringToFile(filesDir, ACTIVE_FILE_NAME, "");
+        }
+        String trimmed = context.trim();
+        if (!isValidContext(trimmed)) return false;
+        return MarkerFileHelper.writeStringToFile(filesDir, ACTIVE_FILE_NAME, trimmed);
+    }
+
+    /**
+     * Drops every rule whose profile no longer exists (a custom prompt the
+     * user deleted), mirroring {@link AppProfileRules#pruneMissingProfiles}.
+     * The built-in default profile is never pruned. Returns how many rules
+     * were removed.
+     */
+    public int pruneMissingProfiles(Set<String> validIds) {
+        if (filesDir == null) return 0;
+        synchronized (IO_LOCK) {
+            Map<String, String> rules = loadAll();
+            int removed = 0;
+            Iterator<Map.Entry<String, String>> it = rules.entrySet().iterator();
+            while (it.hasNext()) {
+                String profileId = it.next().getValue();
+                if (!PromptProfiles.DEFAULT_ID.equals(profileId)
+                        && (validIds == null || !validIds.contains(profileId))) {
+                    it.remove();
+                    removed++;
+                }
+            }
+            if (removed > 0) saveAllLocked(rules);
+            return removed;
+        }
     }
 
     static String resolveProfileId(Map<String, String> rules, String context,

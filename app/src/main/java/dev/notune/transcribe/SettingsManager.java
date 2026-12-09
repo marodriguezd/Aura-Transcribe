@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -422,16 +424,46 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return new AppProfileRules(appContext.getFilesDir());
     }
 
+    public StyleContexts getStyleContexts() {
+        return new StyleContexts(appContext.getFilesDir());
+    }
+
+    /** The dictation context whose style applies, or null when none is active. */
+    public String getActiveStyleContext() {
+        return getStyleContexts().getActiveContext();
+    }
+
+    /** Makes {@code context} the active dictation context; null clears it. */
+    public boolean setActiveStyleContext(String context) {
+        return getStyleContexts().setActiveContext(context);
+    }
+
     @Override
     public String getPromptBodyForApp(String appPackage) {
         return getPromptBody(resolvePromptId(appPackage));
     }
 
     private String resolvePromptId(String appPackage) {
-        String fallbackId = getActivePromptProfileId();
-        if (appPackage == null || appPackage.trim().isEmpty()) return fallbackId;
-        return getAppProfileRules().resolveProfileId(
-                appPackage, fallbackId, new HashSet<>(getPromptProfileIds()));
+        return resolvePromptId(getAppProfileRules().loadAll(),
+                getStyleContexts().loadAll(), getActiveStyleContext(),
+                appPackage, getActivePromptProfileId(),
+                new HashSet<>(getPromptProfileIds()));
+    }
+
+    /**
+     * Pure prompt resolution, most specific first: a per-app rule wins over
+     * the active dictation context, which wins over the global profile.
+     * With no app package and no active context the global profile applies,
+     * exactly as before this wiring existed.
+     */
+    static String resolvePromptId(Map<String, String> appRules, Map<String, String> styleRules,
+                                  String activeContext, String appPackage,
+                                  String fallbackProfileId, Set<String> availableProfileIds) {
+        String contextResolved = StyleContexts.resolveProfileId(
+                styleRules, activeContext, fallbackProfileId, availableProfileIds);
+        if (appPackage == null || appPackage.trim().isEmpty()) return contextResolved;
+        return AppProfileRules.resolveProfileId(
+                appRules, appPackage, contextResolved, availableProfileIds);
     }
 
     @Override
@@ -476,6 +508,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         if (deleted) {
             if (id.equals(getActivePromptProfileId())) setActivePromptProfileId(PROMPT_DEFAULT_ID);
             getAppProfileRules().pruneMissingProfiles(new HashSet<>(getPromptProfileIds()));
+            getStyleContexts().pruneMissingProfiles(new HashSet<>(getPromptProfileIds()));
         }
         return deleted;
     }

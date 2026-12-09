@@ -166,6 +166,13 @@
     <string name="pp_style_desc_casual">轻标点</string>
     <string name="pp_style_desc_very_casual">聊天风格，不用大写</string>
     <string name="pp_style_desc_custom">您自己的提示词</string>
+    <string name="pp_preset_cards_title">预设风格</string>
+    <string name="pp_style_use_context">使用此风格</string>
+    <string name="pp_style_stop_using_context">停止使用此风格</string>
+    <string name="pp_style_active_for">听写时启用：%1$s</string>
+    <string name="pp_style_active_none">未启用任何情境——使用全局风格</string>
+    <string name="pp_style_activated_for">已为%1$s启用风格</string>
+    <string name="pp_style_deactivated">已关闭情境风格——使用全局风格</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
     <string name="pp_prompt_reset">恢复</string>
