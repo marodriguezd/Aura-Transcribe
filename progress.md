@@ -22,10 +22,12 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Documentación hecha y backlog StrictMode corregido; pendiente gates locales, CI, hardware `A059` y cierre.** |
+| Fase actual | **Documentación, backlog StrictMode y bump del motor ASR a `transcribe-cpp 0.6.0`; pendiente CI, smoke, catálogo de modelos, hardware `A059` y cierre.** |
 | Rama activa | `feat/v1.0.10` (creada desde `main` `9a5c5e7`) |
 | Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`); el bump a `1.0.10` (`versionCode 61`) se hace al cerrar |
 | Baseline | `main` `9a5c5e7` (merge del PR `#29`); CI de `main` `48280507304` verde |
+| Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
+| Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.146` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
 
@@ -51,7 +53,13 @@
 - [ ] Traducción ML Kit / batch en subtítulos
 - [ ] Auriculares cableados / BT
 
-### D. Cierre
+### D. Motor ASR (`transcribe-cpp`)
+- [x] Bump `Cargo.toml` de `0.1.3` a `0.6.0` y actualizar `Cargo.lock`
+- [x] Adaptar `src/engine.rs` al cambio de API: `Model::capabilities()` ahora devuelve `Result<Capabilities>`
+- [ ] CI verde compilando `transcribe-cpp-sys 0.6.0` con NDK y smoke en `A059`
+- [ ] Revisar el catálogo de modelos (Cohere 2.0 / 2.0-nano, Qwen3-ASR 1.7B, Parakeet Unified EN, etc.) una vez validado el motor
+
+### E. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
 - [ ] Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md`
@@ -69,6 +77,7 @@
 | Overlay / píldora | `FloatingOverlayService.java`, `OverlayPillPolicy.java`, `OverlaySnoozeController.java` | Snooze y notificación |
 | Subtítulos | `LiveSubtitleService.java`, `OnDeviceSubtitleTranslator.java` | Traducción ML Kit / batch |
 | Docs | `progress.md`, `AGENTS.md`, `CHANGELOG.md`, `RELEASE_NOTES.md` | Mantener sincronizados |
+| Motor ASR | `Cargo.toml`, `Cargo.lock`, `src/engine.rs` | `transcribe-cpp 0.6.0`; API `capabilities() -> Result` adaptada |
 
 ---
 
@@ -86,6 +95,7 @@
 | **D64** | **`1.0.10` = documentación + backlog técnico, sin nuevas features de producto.** | Petición explícita del usuario: centrarse en lo que quedó pendiente. |
 | **D65** | **La escritura en disco de `AudioManager.setMode` no se persigue.** | Ocurre en `system_server` (`NtBoostAdjusterImpl`) vía Binder; no es E/S de la app. |
 | **D66** | **El bump a `1.0.10` (`versionCode 61`) se hace al cerrar la rama.** | `check_release_notes.py` exige que `RELEASE_NOTES.md` y `app/build.gradle.kts` coincidan. |
+| **D67** | **Actualizar `transcribe-cpp` `0.1.3 → 0.6.0` (pedido explícito del usuario).** | Handy `v0.10.3` usa `0.6.0`; el salto permite los GGUF nuevos. Validación solo por CI + smoke en `A059`. |
 
 ---
 
@@ -94,7 +104,8 @@
 | Fecha | Commit / Run | Comprobación | Resultado |
 |---|---|---|---|
 | 2026-12-09 | `feat/v1.0.10` creada | `git checkout -b feat/v1.0.10 main` | **OK** (solo `main` y `feat/v1.0.10`). |
-| 2026-12-09 | Backlog StrictMode (código) | `cargo fmt --all -- --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + revisión de diff | **PASS** local; pendiente CI y smoke; sin nuevas APIs JDK 11+. |
+| 2026-12-09 | Backlog StrictMode (`bf11141`, run `48287523236`) | `cargo fmt --all -- --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`). |
+| 2026-12-09 | Motor ASR `transcribe-cpp 0.6.0` | `cargo update -p transcribe-cpp --precise 0.6.0` + `cargo fmt --check` + `6/6` `check_*.py` + revisión de API upstream | **PASS** local; pendiente CI (compilación NDK) y smoke. |
 
 ---
 
@@ -108,6 +119,7 @@
 
 ## 8. Siguiente acción exacta
 
-1. Ejecutar los gates locales (`cargo fmt --all -- --check`, `scripts/check_*.py`, `scripts/test_*.py`), commitear y pushear la ola StrictMode para validarla en CI.
-2. Con el APK de CI, hacer smoke en `A059` del backlog de hardware (§2.C) y anotar resultados.
-3. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.
+1. Commitear y pushear el bump del motor (`transcribe-cpp 0.6.0`) y validar que CI compila el `transcribe-cpp-sys` con NDK.
+2. Con el APK de CI, hacer smoke en `A059`: carga del modelo actual, dictado y subtítulos.
+3. Si el motor queda verde, revisar el catálogo de modelos (§2.D) y el backlog de hardware (§2.C).
+4. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.
