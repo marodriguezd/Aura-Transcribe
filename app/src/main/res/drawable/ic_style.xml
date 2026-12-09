@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Material "style" icon (Apache 2.0), same style as the other ic_* icons. -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M2.5,4v3h5v12h3V6.5h3.5v-2.5h-11z" />
+</vector>
