@@ -1,0 +1,163 @@
+package dev.notune.transcribe;
+
+import android.os.Handler;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+
+final class OverlayScopeController {
+    private static final long FADE_MS = 160L;
+    private static final long TOUCH_HOLD_MS = 2500L;
+
+    private final FloatingOverlayService service;
+    private final Runnable hideRunnable = this::apply;
+    private final Runnable holdRecheckRunnable = () -> apply(true);
+    private boolean hidden;
+    private boolean fieldFocused;
+    private boolean stateKnown;
+    private boolean seedRetried;
+    private long holdUntil;
+
+    OverlayScopeController(FloatingOverlayService service) {
+        this.service = service;
+    }
+
+    boolean isFieldFocused() {
+        return fieldFocused;
+    }
+
+    void setFieldFocused(boolean focused) {
+        fieldFocused = focused;
+    }
+
+    void markStateKnown() {
+        stateKnown = true;
+    }
+
+    boolean isSeedRetried() {
+        return seedRetried;
+    }
+
+    void markSeedRetried() {
+        seedRetried = true;
+    }
+
+    boolean isHidden() {
+        return hidden;
+    }
+
+    void setHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
+
+    void clearHold() {
+        holdUntil = 0L;
+    }
+
+    void scheduleHide() {
+        Handler handler = service.mMainHandler;
+        if (handler == null) return;
+        handler.removeCallbacks(hideRunnable);
+        handler.postDelayed(hideRunnable, OverlayScopePolicy.HIDE_DELAY_MS);
+    }
+
+    void cancelHide() {
+        Handler handler = service.mMainHandler;
+        if (handler != null) handler.removeCallbacks(hideRunnable);
+    }
+
+    void noteTouch() {
+        holdUntil = SystemClock.elapsedRealtime() + TOUCH_HOLD_MS;
+        cancelHide();
+    }
+
+    private boolean isHoldActive() {
+        return SystemClock.elapsedRealtime() < holdUntil;
+    }
+
+    private void scheduleHoldRecheck() {
+        Handler handler = service.mMainHandler;
+        if (handler == null) return;
+        long delay = Math.max(0L, holdUntil - SystemClock.elapsedRealtime());
+        handler.removeCallbacks(holdRecheckRunnable);
+        handler.postDelayed(holdRecheckRunnable, delay + 50L);
+    }
+
+    void show(boolean animate) {
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
+        setVisible(overlay, true, animate);
+    }
+
+    void apply() {
+        apply(true);
+    }
+
+    void apply(boolean animate) {
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
+        boolean show = !OverlayScopePolicy.shouldHideForSnooze(service.mSnooze.isSnoozed(), service.isSessionActive())
+                && OverlayScopePolicy.shouldShow(
+                service.isFieldScopeEnabled(),
+                FloatingDictationAccessibilityService.isEnabled(),
+                stateKnown,
+                service.isSessionActive(),
+                fieldFocused || service.mLastImeHeight > 0);
+        if (!show && isHoldActive()) {
+            scheduleHoldRecheck();
+            return;
+        }
+        setVisible(overlay, show, animate);
+    }
+
+    private void setVisible(View overlay, boolean visible, boolean animate) {
+        if (visible == !hidden) return;
+        overlay.animate().cancel();
+        if (visible) show(overlay, animate);
+        else hide(overlay, animate);
+    }
+
+    private void show(View overlay, boolean animate) {
+        hidden = false;
+        overlay.setVisibility(View.VISIBLE);
+        overlay.setAlpha(animate ? 0f : 1f);
+        if (animate) {
+            overlay.animate()
+                    .alpha(1f)
+                    .setDuration(FADE_MS)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }
+        service.scheduleInactivityTimer();
+    }
+
+    private void hide(View overlay, boolean animate) {
+        cancelHide();
+        service.cancelInactivityTimer();
+        service.cancelAnimators();
+        hidden = true;
+        if (!animate) {
+            overlay.setVisibility(View.GONE);
+            overlay.setAlpha(1f);
+            return;
+        }
+        overlay.animate()
+                .alpha(0f)
+                .setDuration(FADE_MS)
+                .setInterpolator(new AccelerateInterpolator())
+                .withEndAction(this::finishHide)
+                .start();
+    }
+
+    private void finishHide() {
+        View overlay = service.mOverlayView;
+        if (service.mIsDestroyed || overlay == null) return;
+        if (!hidden) {
+            overlay.setAlpha(1f);
+            return;
+        }
+        overlay.setVisibility(View.GONE);
+        overlay.setAlpha(1f);
+    }
+}

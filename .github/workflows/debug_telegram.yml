@@ -66,10 +66,10 @@ jobs:
       with:
         python-version: '3.11'
 
-    # License-scope gate: MIT application code, OpenMDW-1.1 model, notices
-    # packaged byte-identically, model download pinned to a verified revision.
-    # Runs on every pull request, so a stale badge or a false CC-BY attribution
-    # cannot land again.
+    # License-scope gate: MIT application code, OpenMDW-1.1 model, model
+    # documents packaged byte-identically, runtime download pinned to a
+    # verified revision. Runs on every pull request, so a stale badge or a false
+    # CC-BY attribution cannot land again.
     - name: License scope and notice consistency (hard gate)
       run: |
         python3 scripts/test_check_license_docs.py
@@ -93,14 +93,12 @@ jobs:
     - name: Test Telegram helper
       run: python3 scripts/test_send_telegram.py
 
-    # Pure Python, no Android SDK: proves the release-artifact verifier still
-    # rejects a missing, duplicated, misplaced, truncated or corrupted bundled
-    # model. Same gate the release workflow runs, so a regression is caught on
-    # the pull request instead of on the release tag.
-    - name: Test the release-artifact verifier (hard gate)
-      run: |
-        python3 scripts/test_verify_release_artifact.py
-        python3 scripts/test_verify_artifact_notices.py
+    # Pure Python, no Android SDK: proves the notice-set verifier still
+    # rejects a missing, misplaced, truncated or stale document. Same gate the
+    # release workflow runs, so a regression is caught on the pull request
+    # instead of on the release tag.
+    - name: Test the artifact notice verifier (hard gate)
+      run: python3 scripts/test_verify_artifact_notices.py
 
     # JNI integrity gate: every Java `native` declaration must have its Rust
     # export and vice versa. This is the drift that silently killed the overlay
@@ -186,13 +184,12 @@ jobs:
         set -e -o pipefail
         ./gradlew :app:verifyNativeAlignmentGate 2>&1 | tee gradle_native_gate.log
 
-    # Drives the real APK-vs-AAB packaging decision (production
-    # `packagingTaskSets`/`packagingDecision`/`needsNativeBuild`) against
-    # synthetic task-name sets: no native build, no SDK, no model download.
-    - name: Verify packaging-decision gate logic (hard gate)
+    # Drives the real native task-selection predicate (`needsNativeBuild`)
+    # against synthetic task-name sets: no native build, no SDK.
+    - name: Verify native task selection gate logic (hard gate)
       run: |
         set -e -o pipefail
-        ./gradlew :app:verifyPackagingDecision :app:verifyModelDownloadDecision 2>&1 | tee gradle_packaging_gate.log
+        ./gradlew :app:verifyNativeBuildDecision 2>&1 | tee gradle_native_build_gate.log
 
     - name: Alert Validation Failure to Telegram
       if: failure() && github.event_name != 'pull_request'
@@ -206,7 +203,7 @@ jobs:
           --chat-id "$TELEGRAM_CHAT_ID" \
           --mode alert \
           --sha "$COMMIT_SHA" \
-          --logs "cargo_test.log,gradle_test.log,gradle_native_gate.log,gradle_packaging_gate.log"
+          --logs "cargo_test.log,gradle_test.log,gradle_native_gate.log,gradle_native_build_gate.log"
 
   build:
     name: 🚀 Build & Deploy APK

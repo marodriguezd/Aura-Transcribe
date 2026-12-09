@@ -1,9 +1,3 @@
-//! Isolated JNI bridge for `dev.notune.transcribe.LocalLlmBridge`.
-//!
-//! All non-JNI symbols in `libaura_llm.so` are hidden via `exports.map` so
-//! `llama.cpp`'s embedded `ggml` never collides with `transcribe-cpp`'s `ggml`
-//! in `libandroid_transcribe_app.so`.
-
 pub mod engine;
 pub mod sanitize;
 
@@ -95,6 +89,20 @@ fn read_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
     }
 }
 
+fn jni_guard<'local, T>(
+    env: &mut JNIEnv<'local>,
+    name: &str,
+    fallback: T,
+    f: impl FnOnce(&mut JNIEnv<'local>) -> T,
+) -> T {
+    let result = catch_unwind(AssertUnwindSafe(|| f(env)));
+    clear_pending_exception(env);
+    result.unwrap_or_else(|_| {
+        log::error!("LocalLlmBridge.{name} panicked");
+        fallback
+    })
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLoadModel(
     mut env: JNIEnv,
@@ -103,9 +111,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLo
     threads: jint,
     context_size: jint,
 ) -> jboolean {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    jni_guard(&mut env, "nativeLoadModel", JNI_FALSE, |env| {
         android_log::init();
-        let Some(path) = read_jstring(&mut env, &model_path) else {
+        let Some(path) = read_jstring(env, &model_path) else {
             return JNI_FALSE;
         };
         match engine::load_model(&path, threads, context_size) {
@@ -115,15 +123,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLo
                 JNI_FALSE
             }
         }
-    }));
-    clear_pending_exception(&mut env);
-    match result {
-        Ok(ok) => ok,
-        Err(_) => {
-            log::error!("LocalLlmBridge.nativeLoadModel panicked");
-            JNI_FALSE
-        }
-    }
+    })
 }
 
 #[no_mangle]
@@ -134,37 +134,34 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeGe
     user_prompt: JString,
     max_tokens: jint,
 ) -> jstring {
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        android_log::init();
-        let Some(sys) = read_jstring(&mut env, &system_prompt) else {
-            return JObject::null().into_raw();
-        };
-        let Some(usr) = read_jstring(&mut env, &user_prompt) else {
-            return JObject::null().into_raw();
-        };
-        match engine::generate(&sys, &usr, max_tokens) {
-            Ok(Some(text)) => match env.new_string(text) {
-                Ok(jstr) => jstr.into_raw(),
-                Err(_) => {
-                    clear_pending_exception(&mut env);
+    jni_guard(
+        &mut env,
+        "nativeGenerate",
+        JObject::null().into_raw(),
+        |env| {
+            android_log::init();
+            let Some(sys) = read_jstring(env, &system_prompt) else {
+                return JObject::null().into_raw();
+            };
+            let Some(usr) = read_jstring(env, &user_prompt) else {
+                return JObject::null().into_raw();
+            };
+            match engine::generate(&sys, &usr, max_tokens) {
+                Ok(Some(text)) => env
+                    .new_string(text)
+                    .map(|s| s.into_raw())
+                    .unwrap_or_else(|_| {
+                        clear_pending_exception(env);
+                        JObject::null().into_raw()
+                    }),
+                Ok(None) => JObject::null().into_raw(),
+                Err(err) => {
+                    log::warn!("LocalLlmBridge.nativeGenerate failed: {err:#}");
                     JObject::null().into_raw()
                 }
-            },
-            Ok(None) => JObject::null().into_raw(),
-            Err(err) => {
-                log::warn!("LocalLlmBridge.nativeGenerate failed: {err:#}");
-                JObject::null().into_raw()
             }
-        }
-    }));
-    clear_pending_exception(&mut env);
-    match result {
-        Ok(ptr) => ptr,
-        Err(_) => {
-            log::error!("LocalLlmBridge.nativeGenerate panicked");
-            JObject::null().into_raw()
-        }
-    }
+        },
+    )
 }
 
 #[no_mangle]
@@ -172,10 +169,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeCa
     mut env: JNIEnv,
     _class: JClass,
 ) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        engine::cancel();
-    }));
-    clear_pending_exception(&mut env);
+    jni_guard(&mut env, "nativeCancel", (), |_| engine::cancel());
 }
 
 #[no_mangle]
@@ -183,11 +177,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeUn
     mut env: JNIEnv,
     _class: JClass,
 ) {
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    jni_guard(&mut env, "nativeUnload", (), |_| {
         android_log::init();
         engine::unload();
-    }));
-    clear_pending_exception(&mut env);
+    });
 }
 
 #[no_mangle]
@@ -195,19 +188,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeIs
     mut env: JNIEnv,
     _class: JClass,
 ) -> jboolean {
-    let result = catch_unwind(AssertUnwindSafe(|| {
+    jni_guard(&mut env, "nativeIsModelLoaded", JNI_FALSE, |_| {
         if engine::is_model_loaded() {
             JNI_TRUE
         } else {
             JNI_FALSE
         }
-    }));
-    clear_pending_exception(&mut env);
-    match result {
-        Ok(loaded) => loaded,
-        Err(_) => {
-            log::error!("LocalLlmBridge.nativeIsModelLoaded panicked");
-            JNI_FALSE
-        }
-    }
+    })
 }

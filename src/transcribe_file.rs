@@ -18,6 +18,16 @@ struct TranscribeFileState {
 
 static STATE: Lazy<Mutex<Option<TranscribeFileState>>> = Lazy::new(|| Mutex::new(None));
 
+fn cancel_flag(cancel_slot: &Mutex<Option<Arc<AtomicBool>>>) {
+    if let Some(cancelled) = cancel_slot
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+    {
+        cancelled.store(true, Ordering::SeqCst);
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_initNative(
     env: JNIEnv,
@@ -50,7 +60,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     };
 
     let state = TranscribeFileState {
-        jvm: vm.clone(),
+        jvm: vm,
         target_ref: target_ref.clone(),
         current_cancel: Mutex::new(None),
         _busy: engine::AsrBusyGuard::acquire(),
@@ -60,22 +70,10 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         .unwrap_or_else(|p| p.into_inner())
         .replace(state)
     {
-        if let Some(prev_cancel) = previous_state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            prev_cancel.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&previous_state.current_cancel);
     }
 
-    // Load engine in background: decode setup must not wait for model I/O
-    let target_ref_clone = target_ref.clone();
-
-    std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
-    });
+    engine::preload_in_background(&target_ref);
 }
 
 #[no_mangle]
@@ -84,14 +82,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     _class: JClass,
 ) {
     if let Some(previous_state) = STATE.lock().unwrap_or_else(|p| p.into_inner()).take() {
-        if let Some(prev_cancel) = previous_state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            prev_cancel.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&previous_state.current_cancel);
     }
 }
 
@@ -132,8 +123,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
         return;
     }
 
-    // Allocate and copy the PCM array outside `STATE` so `cancelNative`/`cleanupNative`
-    // cannot stall behind a large JNI transfer.
     let mut buffer = vec![0.0f32; len];
     if env
         .get_float_array_region(&samples_array, 0, &mut buffer)
@@ -165,13 +154,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     let worker_busy = engine::AsrBusyGuard::acquire();
     std::thread::spawn(move || {
         let _busy = worker_busy;
-        let mut env = match jvm.attach_current_thread() {
-            Ok(e) => e,
-            Err(_) => return,
+        let Some(mut env) = jni_util::attach_thread(&jvm, "transcribe file") else {
+            return;
         };
         let obj = target_ref.as_obj();
 
-        // Ensure engine is loaded (waits if another thread is loading)
         if engine::get_engine().is_none() {
             if cancelled.load(Ordering::SeqCst) {
                 return;
@@ -221,13 +208,6 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
     _class: JClass,
 ) {
     if let Some(state) = STATE.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
-        if let Some(cancelled) = state
-            .current_cancel
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .as_ref()
-        {
-            cancelled.store(true, Ordering::SeqCst);
-        }
+        cancel_flag(&state.current_cancel);
     }
 }

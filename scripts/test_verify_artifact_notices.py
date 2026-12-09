@@ -3,8 +3,8 @@
 
 Runs with the standard library only (no pytest), like the other ``test_*``
 suites in this directory. The point is the *rejection* behaviour: the published
-v1.0.0 artifacts shipped the bundled model without a single license text, so
-every way the notice set can go missing, move, go stale or be unreadable has to
+v1.0.0 artifacts shipped the model without a single license text, so every way
+the notice set can go missing, move, go stale or be unreadable has to
 demonstrably fail — not just the happy path.
 
 Each case builds a throw-away source root and synthetic archives; nothing here
@@ -82,19 +82,17 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
         }
         for name in verifier.LICENSE_TEXTS:
             entries["base/assets/licenses/" + name] = self.read("licenses/" + name)
-        entries["model_assets/assets/MODEL_LICENSE.md"] = self.read("MODEL_LICENSE.md")
-        entries["model_assets/assets/MODEL_NOTICE.md"] = self.read("MODEL_NOTICE.md")
+        entries["base/assets/MODEL_LICENSE.md"] = self.read("MODEL_LICENSE.md")
+        entries["base/assets/MODEL_NOTICE.md"] = self.read("MODEL_NOTICE.md")
         entries.update(overrides)
         return entries
 
-    def run_verifier(
-        self, kind: str, archive: str, require_model_docs: bool = False
-    ) -> int:
+    def run_verifier(self, kind: str, archive: str) -> int:
         stdout, stderr = sys.stdout, sys.stderr
         captured_out, captured_err = io.StringIO(), io.StringIO()
         sys.stdout, sys.stderr = captured_out, captured_err
         try:
-            code = verifier.verify(kind, archive, self.root, require_model_docs)
+            code = verifier.verify(kind, archive, self.root)
         except SystemExit as exit_:
             # fail() reports through SystemExit(1); the CLI exits non-zero all
             # the same, so the test harness counts it as a failed verification.
@@ -107,59 +105,52 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
     # -- happy paths ----------------------------------------------------
     def test_apk_with_full_notice_set_passes(self) -> None:
         archive = self.archive("ok.apk", self.apk_entries())
-        self.assertEqual(0, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(0, self.run_verifier("apk", archive))
 
     def test_aab_with_full_notice_set_passes(self) -> None:
         archive = self.archive("ok.aab", self.aab_entries())
-        self.assertEqual(0, self.run_verifier("aab", archive, require_model_docs=True))
+        self.assertEqual(0, self.run_verifier("aab", archive))
 
-    def test_debug_apk_without_model_documents_passes(self) -> None:
+    def test_apk_without_model_documents_fails(self) -> None:
+        # The GGUF is no longer packaged, but the licence and NOTICE that
+        # describe it still have to travel with the app that downloads it.
         entries = {
             key: value
             for key, value in self.apk_entries().items()
             if key not in ("assets/MODEL_LICENSE.md", "assets/MODEL_NOTICE.md")
         }
-        archive = self.archive("debug.apk", entries)
-        self.assertEqual(0, self.run_verifier("apk", archive))
+        archive = self.archive("no-model-docs.apk", entries)
+        self.assertEqual(1, self.run_verifier("apk", archive))
+        self.assertIn("assets/MODEL_LICENSE.md", self.last_stderr)
 
     # -- missing documents ---------------------------------------------
     def test_apk_without_mit_license_fails(self) -> None:
         entries = self.apk_entries()
         del entries["assets/LICENSE"]
         archive = self.archive("no-license.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("assets/LICENSE", self.last_stderr)
 
     def test_apk_without_third_party_notices_fails(self) -> None:
         entries = self.apk_entries()
         del entries["assets/THIRD_PARTY_NOTICES.md"]
         archive = self.archive("no-notices.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("assets/THIRD_PARTY_NOTICES.md", self.last_stderr)
 
     def test_apk_without_openmdw_text_fails(self) -> None:
         entries = self.apk_entries()
         del entries["assets/licenses/OpenMDW-1.1.txt"]
         archive = self.archive("no-openmdw.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("assets/licenses/OpenMDW-1.1.txt", self.last_stderr)
 
-    def test_aab_without_model_notice_fails_when_model_docs_required(self) -> None:
+    def test_aab_without_model_notice_fails(self) -> None:
         entries = self.aab_entries()
-        del entries["model_assets/assets/MODEL_NOTICE.md"]
+        del entries["base/assets/MODEL_NOTICE.md"]
         archive = self.archive("no-model-notice.aab", entries)
-        self.assertEqual(1, self.run_verifier("aab", archive, require_model_docs=True))
-        self.assertIn("model_assets/assets/MODEL_NOTICE.md", self.last_stderr)
-
-    def test_model_documents_may_be_absent_only_without_the_flag(self) -> None:
-        entries = {
-            key: value
-            for key, value in self.aab_entries().items()
-            if not key.endswith(("MODEL_LICENSE.md", "MODEL_NOTICE.md"))
-        }
-        archive = self.archive("debug.aab", entries)
-        self.assertEqual(1, self.run_verifier("aab", archive, require_model_docs=True))
-        self.assertEqual(0, self.run_verifier("aab", archive))
+        self.assertEqual(1, self.run_verifier("aab", archive))
+        self.assertIn("base/assets/MODEL_NOTICE.md", self.last_stderr)
 
     # -- misplaced copies ----------------------------------------------
     def test_misplaced_license_copy_fails(self) -> None:
@@ -167,16 +158,20 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
         del entries["assets/LICENSE"]
         entries["assets/legal/LICENSE"] = self.read("LICENSE")
         archive = self.archive("misplaced.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("the only valid delivery path is assets/LICENSE", self.last_stderr)
 
-    def test_aab_model_doc_in_base_module_fails(self) -> None:
+    def test_aab_model_doc_outside_base_module_fails(self) -> None:
+        # A copy in an asset-pack directory is a misplaced copy, not a valid
+        # delivery: the app reads the model documents from the base module.
         entries = self.aab_entries()
-        del entries["model_assets/assets/MODEL_LICENSE.md"]
-        entries["base/assets/MODEL_LICENSE.md"] = self.read("MODEL_LICENSE.md")
+        del entries["base/assets/MODEL_LICENSE.md"]
+        entries["model_assets/assets/MODEL_LICENSE.md"] = self.read(
+            "MODEL_LICENSE.md"
+        )
         archive = self.archive("wrong-module.aab", entries)
-        self.assertEqual(1, self.run_verifier("aab", archive, require_model_docs=True))
-        self.assertIn("model_assets/assets/MODEL_LICENSE.md", self.last_stderr)
+        self.assertEqual(1, self.run_verifier("aab", archive))
+        self.assertIn("base/assets/MODEL_LICENSE.md", self.last_stderr)
 
     # -- stale or unreadable content ------------------------------------
     def test_stale_license_copy_fails(self) -> None:
@@ -187,14 +182,14 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
         self.assertEqual(len(stale), len(LICENSE_BYTES))
         entries["assets/LICENSE"] = stale
         archive = self.archive("stale.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("not byte-identical", self.last_stderr)
 
     def test_truncated_notices_copy_fails(self) -> None:
         entries = self.apk_entries()
         entries["assets/THIRD_PARTY_NOTICES.md"] = NOTICES_BYTES[:5]
         archive = self.archive("truncated.apk", entries)
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("truncated or stale", self.last_stderr)
 
     @staticmethod
@@ -215,7 +210,7 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
         entry = "assets/LICENSE"
         archive = self.archive("corrupt.apk", self.apk_entries())
         self.corrupt_entry_data(archive, entry)
-        code = self.run_verifier("apk", archive, require_model_docs=True)
+        code = self.run_verifier("apk", archive)
         self.assertEqual(1, code)
         self.assertIn("could not be read to completion", self.last_stderr)
 
@@ -238,14 +233,14 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
         # copy disappears.
         archive = self.archive("ok.apk", self.apk_entries())
         os.remove(os.path.join(self.root, "MODEL_NOTICE.md"))
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
 
     def test_unlisted_license_text_in_source_fails(self) -> None:
         # A new text under licenses/ must be added to LICENSE_TEXTS in the same
         # change, or it would silently never be verified inside the artifact.
         self.write("licenses/NEW-LICENSE.txt", b"new license\n")
         archive = self.archive("ok.apk", self.apk_entries())
-        self.assertEqual(1, self.run_verifier("apk", archive, require_model_docs=True))
+        self.assertEqual(1, self.run_verifier("apk", archive))
         self.assertIn("NEW-LICENSE.txt", self.last_stderr)
 
     def test_all_license_texts_are_required(self) -> None:
@@ -255,7 +250,7 @@ class VerifyArtifactNoticesTest(unittest.TestCase):
                 del entries["assets/licenses/" + name]
                 archive = self.archive("missing-one.apk", entries)
                 self.assertEqual(
-                    1, self.run_verifier("apk", archive, require_model_docs=True)
+                    1, self.run_verifier("apk", archive)
                 )
 
 

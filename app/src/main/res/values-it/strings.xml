@@ -65,6 +65,8 @@
     <string name="model_desc_nemotron">40 lingue incl. cinese, giapponese, coreano, arabo, hindi; con punteggiatura</string>
     <string name="model_desc_parakeet_v3_q8">25 lingue europee, alta precisione</string>
     <string name="model_desc_whisper_turbo">99 lingue, il più accurato di questa lista; non traduce</string>
+    <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
+    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~1,6 GB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_ultralight_title">⚡ Pacchetto Ultraleggero Offline (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per trascrizione 100% offline, ultra-veloce e a basso consumo.</string>
@@ -141,6 +143,9 @@
     <string name="pp_prompt">Prompt di sistema</string>
     <string name="pp_prompt_profile">Profilo prompt</string>
     <string name="pp_prompt_default_name">Predefinito</string>
+    <string name="pp_prompt_formal_name">Formale</string>
+    <string name="pp_prompt_casual_name">Informale</string>
+    <string name="pp_prompt_very_casual_name">Molto informale</string>
     <string name="pp_prompt_new">Nuovo</string>
     <string name="pp_prompt_delete">Elimina</string>
     <string name="pp_prompt_reset">Ripristina</string>
@@ -153,9 +158,9 @@
     <string name="pp_prompt_delete_message">«%1$s» verrà rimosso definitivamente.</string>
     <string name="pp_prompt_deleted">Prompt eliminato</string>
     <string name="pp_prompt_delete_failed">Impossibile eliminare il prompt</string>
-    <string name="pp_prompt_reset_title">Ripristinare il prompt predefinito?</string>
-    <string name="pp_prompt_reset_message">Le modifiche al prompt predefinito andranno perse.</string>
-    <string name="pp_prompt_reset_done">Prompt predefinito ripristinato</string>
+    <string name="pp_prompt_reset_title">Ripristinare questo prompt?</string>
+    <string name="pp_prompt_reset_message">Le modifiche a «%1$s» andranno perse.</string>
+    <string name="pp_prompt_reset_done">Prompt ripristinato</string>
     <string name="pp_prompt_save_failed">Impossibile salvare il prompt</string>
     <string name="pp_save">Salva</string>
     <string name="pp_saved">Impostazioni salvate</string>
@@ -243,6 +248,7 @@
     <string name="subs_notification_stop">Ferma</string>
     <string name="action_close">Chiudi</string>
     <string name="action_cancel">Annulla</string>
+    <string name="action_stop">Ferma</string>
     <string name="ime_cancelled">Trascrizione annullata</string>
     <string name="file_cancelled">Trascrizione annullata</string>
     <string name="debug_model_cannot_create_dir">Impossibile creare la cartella dei modelli</string>
@@ -255,18 +261,27 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Bolla fluttuante per dettatura vocale</string>
+    <string name="floating_bubble_processing">Trascrizione… tocca la bolla per vederla</string>
+    <string name="floating_bubble_paste">Incolla la trascrizione dagli appunti</string>
+    <string name="floating_bubble_no_accessibility">L\'accesso Accessibilità è disattivato: i risultati vengono copiati negli appunti</string>
+    <string name="floating_hint_no_accessibility">Accessibilità disattivata: i risultati vanno negli appunti</string>
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
     <string name="floating_status_inserted">✓ Inserito</string>
+    <string name="floating_status_copied">✓ Copiato: tieni premuto per incollare</string>
+    <string name="floating_dismiss_description">Nascondi la bolla per ora</string>
+    <string name="floating_notification_show">Mostra bolla</string>
+    <string name="floating_notification_hidden_body">Bolla nascosta: tocca per mostrarla</string>
     <string name="floating_action_insert">Inserisci</string>
+    <string name="floating_hint_tap_or_hold">Tocca per dettare · tieni premuta la bolla per parlare</string>
+    <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_overlay_permission_title">Autorizzazione sovrapposizione richiesta</string>
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="floating_service_name">Sovrapposizione di dettatura mobile</string>
     <string name="floating_service_description">Bolla mobile per la dettatura vocale rapida e pannello sovrapposto.</string>
     <string name="floating_notification_stop">Ferma</string>
-    <string name="floating_stopped">Dettatura mobile fermata</string>
     <string name="floating_need_mic_body">Concedi l\'autorizzazione al microfono per usare la bolla di dettatura fluttuante.</string>
     <string name="floating_start_failed_body">Impossibile avviare la bolla fluttuante. Controlla le autorizzazioni di sovrapposizione e microfono.</string>
     <string name="accessibility_service_name">Inserimento dettatura di Aura Transcribe</string>
@@ -323,9 +338,9 @@
     <string name="pp_local_models_import">Importa GGUF</string>
     <string name="pp_local_models_recommended">Consigliati</string>
     <string name="pp_local_models_recommended_title">Modelli LLM locali consigliati</string>
-    <string name="pp_local_model_desc_qwen05b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida insieme a Nemotron ASR</string>
-    <string name="pp_local_model_desc_qwen15b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura e pulizia più accurate</string>
-    <string name="pp_local_model_desc_qwen3b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,0 GB) — ideale per modifiche vocali e multilingua</string>
+    <string name="pp_local_model_desc_qwen3_06b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida e i preset Formale/Informale sui telefoni piccoli</string>
+    <string name="pp_local_model_desc_qwen3_17b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura, elenchi e autocorrezioni migliori</string>
+    <string name="pp_local_model_desc_qwen3_4b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,5 GB) — ideale per le modifiche vocali e la dettatura in altre lingue</string>
     <string name="pp_local_model_fit_tight">RAM limitata — potrebbe essere più lento o scaricarsi prima</string>
     <string name="pp_local_model_fit_too_large">Troppo grande per la RAM di questo dispositivo — ignorato per evitare crash</string>
     <string name="pp_local_model_too_large_error">Il modello GGUF selezionato è troppo grande per la RAM di questo dispositivo</string>

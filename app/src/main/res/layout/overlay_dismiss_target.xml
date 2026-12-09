@@ -4,16 +4,13 @@
     android:layout_width="72dp"
     android:layout_height="72dp">
 
-    <!-- The circle carries the action's accessible label; the glyph inside is
-         purely decorative and is therefore hidden from the accessibility tree
-         so TalkBack does not announce the same target twice. -->
     <View
         android:id="@+id/dismiss_target_circle"
         android:layout_width="60dp"
         android:layout_height="60dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_dismiss_circle"
-        android:contentDescription="@string/action_cancel" />
+        android:contentDescription="@string/floating_dismiss_description" />
 
     <ImageView
         android:id="@+id/dismiss_target_icon"

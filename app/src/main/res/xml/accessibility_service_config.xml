@@ -10,11 +10,15 @@
   package name leaves the service.
 
   Compared with the previous configuration:
-    * typeViewClicked and typeViewTextSelectionChanged were removed. The service
-      only needs to know which editable node has input focus
-      (typeViewFocused) and to drop a remembered node when the window changes
-      (typeWindowStateChanged). Selection changes are read from the focused node
-      at insert time, not subscribed to.
+    * typeViewClicked was removed. The service needs to know which editable node
+      has input focus (typeViewFocused), to drop a remembered node when the
+      window changes (typeWindowStateChanged), and — since 1.0.7 — to notice that
+      the caret moved inside that focused field (typeViewTextSelectionChanged),
+      so the floating pill can follow the cursor while the user types. A
+      selection event is used as a signal only: the service checks that its
+      package and window are the remembered field's, then never reads the
+      selection indices or the text. Selection is read from the focused node at
+      insert time, as before.
     * flagRetrieveInteractiveWindows was removed. The service never enumerates
       windows — it reads getRootInActiveWindow() for the single focused field —
       so requesting visibility of every interactive window was more access than
@@ -44,7 +48,7 @@
   Accessibility settings are opened.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged"
+    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeViewTextSelectionChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="true"

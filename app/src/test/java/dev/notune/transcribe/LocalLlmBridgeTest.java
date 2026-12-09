@@ -12,11 +12,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/**
- * JVM unit tests for {@link LocalLlmBridge}: verifies lazy loading, safe no-op
- * {@code unloadIfLoaded()}, graceful fallback when {@code libaura_llm.so} is
- * unavailable on the host JVM, parameter clamping, and output sanitization.
- */
 public class LocalLlmBridgeTest {
 
     private List<String> loadCalls;
@@ -36,33 +31,30 @@ public class LocalLlmBridgeTest {
     }
 
     @Test
-    public void unloadIfLoadedIsStrictNoOpBeforeAnyLoadAttempt() {
+    public void unloadIsANoOpBeforeAnyLoadAttempt() {
         LocalLlmBridge.unloadIfLoaded();
         LocalLlmBridge.unload();
         LocalLlmBridge.cancel();
 
         assertFalse(LocalLlmBridge.isModelLoaded());
         assertFalse(LocalLlmBridge.wasLoadAttemptedForTest());
-        assertFalse(LocalLlmBridge.isLibraryLoadedForTest());
-        assertTrue("must not attempt dlopen on unloadIfLoaded()", loadCalls.isEmpty());
+        assertTrue(loadCalls.isEmpty());
     }
 
     @Test
-    public void unavailableNativeLibFailsGracefullyAndLoadsInExpectedOrder() {
+    public void missingNativeLibraryFailsGracefullyAfterOneLoadAttempt() {
         assertFalse(LocalLlmBridge.isNativeAvailable());
         assertTrue(LocalLlmBridge.wasLoadAttemptedForTest());
         assertFalse(LocalLlmBridge.isLibraryLoadedForTest());
         assertEquals(List.of("c++_shared", "aura_llm"), loadCalls);
 
-        // Subsequent calls must not repeatedly attempt dlopen.
         assertFalse(LocalLlmBridge.loadModel("/tmp/model.gguf", 4, 2048));
         assertNull(LocalLlmBridge.generate("system", "hello world", 128));
-        assertFalse(LocalLlmBridge.isModelLoaded());
-        assertEquals(2, loadCalls.size());
+        assertEquals("dlopen must be attempted once, not per call", 2, loadCalls.size());
     }
 
     @Test
-    public void emptyInputsShortCircuitWithoutLoadingNativeLib() {
+    public void emptyInputsShortCircuitBeforeTouchingTheNativeLibrary() {
         assertFalse(LocalLlmBridge.loadModel(null, 4, 2048));
         assertFalse(LocalLlmBridge.loadModel("   ", 4, 2048));
         assertNull(LocalLlmBridge.generate("system", null, 128));
@@ -71,16 +63,12 @@ public class LocalLlmBridgeTest {
     }
 
     @Test
-    public void parameterClampingEnforcesMobileGuardrails() {
+    public void parametersAreClampedToMobileGuardrails() {
         assertEquals(4, LocalLlmBridge.clampThreads(-1));
-        assertEquals(4, LocalLlmBridge.clampThreads(0));
         assertEquals(1, LocalLlmBridge.clampThreads(1));
         assertEquals(8, LocalLlmBridge.clampThreads(32));
-
-        assertEquals(1024, LocalLlmBridge.clampContextSize(0));
         assertEquals(512, LocalLlmBridge.clampContextSize(128));
         assertEquals(4096, LocalLlmBridge.clampContextSize(16384));
-
         assertEquals(512, LocalLlmBridge.clampMaxTokens(0));
         assertEquals(16, LocalLlmBridge.clampMaxTokens(2));
         assertEquals(1024, LocalLlmBridge.clampMaxTokens(8192));

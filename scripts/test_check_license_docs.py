@@ -36,8 +36,8 @@ FILES = [
     "app/src/main/java/dev/notune/transcribe/MainActivity.java",
     "app/src/main/assets/LICENSE",
     "app/src/main/assets/THIRD_PARTY_NOTICES.md",
-    "model_assets/src/main/assets/MODEL_LICENSE.md",
-    "model_assets/src/main/assets/MODEL_NOTICE.md",
+    "app/src/main/assets/MODEL_LICENSE.md",
+    "app/src/main/assets/MODEL_NOTICE.md",
 ]
 DIRS = ["licenses", "app/src/main/assets/licenses"]
 PIN = "53ce288f69326b415aeef030cfcb02a08a8096dd"
@@ -91,8 +91,8 @@ class GateTest(unittest.TestCase):
         source = {
             "app/src/main/assets/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
             "app/src/main/assets/LICENSE": "LICENSE",
-            "model_assets/src/main/assets/MODEL_LICENSE.md": "MODEL_LICENSE.md",
-            "model_assets/src/main/assets/MODEL_NOTICE.md": "MODEL_NOTICE.md",
+            "app/src/main/assets/MODEL_LICENSE.md": "MODEL_LICENSE.md",
+            "app/src/main/assets/MODEL_NOTICE.md": "MODEL_NOTICE.md",
         }[rel]
         shutil.copyfile(self.root / source, self.root / rel)
 
@@ -154,12 +154,12 @@ class GateTest(unittest.TestCase):
             "The model weights are not MIT-licensed.",
             "The model weights are MIT-licensed.",
         )
-        self.sync_copy("model_assets/src/main/assets/MODEL_LICENSE.md")
+        self.sync_copy("app/src/main/assets/MODEL_LICENSE.md")
         self.assert_rejected("The model weights are not MIT-licensed")
 
     def test_model_license_without_pinned_revision_rejected(self) -> None:
         self.rewrite("MODEL_LICENSE.md", PIN, "main")
-        self.sync_copy("model_assets/src/main/assets/MODEL_LICENSE.md")
+        self.sync_copy("app/src/main/assets/MODEL_LICENSE.md")
         self.assert_rejected("MODEL_LICENSE.md is missing '53ce288f")
 
     def test_model_notice_without_upstream_text_rejected(self) -> None:
@@ -168,11 +168,11 @@ class GateTest(unittest.TestCase):
             "Modifications: handy-computer converted",
             "Modified by somebody",
         )
-        self.sync_copy("model_assets/src/main/assets/MODEL_NOTICE.md")
+        self.sync_copy("app/src/main/assets/MODEL_NOTICE.md")
         self.assert_rejected("MODEL_NOTICE.md is missing 'Modifications: handy-computer")
 
     def test_drifted_model_notice_copy_rejected(self) -> None:
-        with (self.root / "model_assets/src/main/assets/MODEL_NOTICE.md").open(
+        with (self.root / "app/src/main/assets/MODEL_NOTICE.md").open(
             "a", encoding="utf-8"
         ) as handle:
             handle.write("\nlocal edit\n")
@@ -219,7 +219,7 @@ class GateTest(unittest.TestCase):
             "renaming and re-laying-out tensors",
             "renaming and rearranging the tensors",
         )
-        self.sync_copy("model_assets/src/main/assets/MODEL_NOTICE.md")
+        self.sync_copy("app/src/main/assets/MODEL_NOTICE.md")
         self.assert_rejected("is not the verbatim upstream file")
 
     def test_altered_transcribe_cpp_license_rejected(self) -> None:
@@ -286,13 +286,13 @@ class GateTest(unittest.TestCase):
         self.assert_rejected("licenses/UPSTREAM-MIT.txt is missing")
 
     # -- supply chain ----------------------------------------------------
-    def test_unpinned_build_url_rejected(self) -> None:
-        self.rewrite(
-            "app/build.gradle.kts",
-            f"/resolve/{PIN}",
-            "/resolve/main",
-        )
-        self.assert_rejected("still downloads the bundled model from resolve/main")
+    def test_rebundled_model_in_build_rejected(self) -> None:
+        # Reintroducing the install-time model pack would put the GGUF back
+        # inside the artifact, which is exactly what the license rework
+        # removed.
+        with (self.root / "app/build.gradle.kts").open("a", encoding="utf-8") as fh:
+            fh.write('\n    assetPacks += listOf(":model_assets")\n')
+        self.assert_rejected("packages a bundled model again")
 
     def test_unpinned_runtime_url_rejected(self) -> None:
         self.rewrite(
@@ -304,11 +304,11 @@ class GateTest(unittest.TestCase):
 
     def test_model_hash_change_rejected(self) -> None:
         self.rewrite(
-            "app/build.gradle.kts",
+            "app/src/main/java/dev/notune/transcribe/MainActivity.java",
             "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65",
             "0" * 64,
         )
-        self.assert_rejected("app/build.gradle.kts is missing '86429e8c")
+        self.assert_rejected("MainActivity.java is missing '86429e8c")
 
     # -- removed material ------------------------------------------------
     def test_bundled_audio_fixture_rejected(self) -> None:

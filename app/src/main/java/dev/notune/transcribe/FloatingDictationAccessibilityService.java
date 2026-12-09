@@ -7,17 +7,18 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Toast;
 import androidx.annotation.StringRes;
 
 import java.util.HashSet;
@@ -26,45 +27,10 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Optional Accessibility service that inserts already-recognised dictation into
- * whichever text field the user was last editing in another app.
- *
- * <h3>Scope (deliberately minimal)</h3>
- * The service does exactly one thing: it remembers which <em>editable</em> node
- * currently holds input focus, and later writes the finished transcript into it.
- * It reads no other content, stores nothing (the node reference lives only for
- * the duration of the current session and is released on window change, unbind
- * and destroy), and never performs an action the user did not initiate through
- * the floating bubble. The narrow behaviour is reflected in
- * {@code res/xml/accessibility_service_config.xml}: only
- * {@code typeViewFocused} and {@code typeWindowStateChanged} events are
- * subscribed to, and interactive-window enumeration is not requested.
- *
- * <p>The service also reports whether <em>some</em> editable field in another
- * app currently holds input focus. That single boolean is what lets the
- * floating bubble appear only next to a text field (see
- * {@link OverlayScopePolicy}); no window content, package names or text ever
- * leave this service, and the flag lives only in the overlay service's memory.
- *
- * <p>Users are told all of this before they are sent to Android's Accessibility
- * settings — see {@link AccessibilityDisclosureActivity}. Accessibility access is
- * never required: when it is unavailable, {@link #pasteText} falls back to
- * copying the transcript to the clipboard so the user can paste it themselves.
- */
 public class FloatingDictationAccessibilityService extends AccessibilityService {
-
     private static final String TAG = "FloatingAccessibility";
     private static final String CLIP_LABEL = "transcribed_text";
-
     private static volatile FloatingDictationAccessibilityService sInstance = null;
-
-    /**
-     * The editable node that most recently held input focus in a window that is
-     * not ours. Needed because once the floating panel takes focus,
-     * {@code getRootInActiveWindow()} resolves to the overlay rather than the
-     * user's field, so the target has to be remembered from before that.
-     */
     private AccessibilityNodeInfo mLastFocusedNode = null;
 
     private final Object mEditLock = new Object();
@@ -76,20 +42,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     });
     private CorrectionLearner.ObservationWindow mEditObservation = null;
     private final Runnable mEditDebounceRunnable = this::flushEditObservation;
-
-    /**
-     * How long to wait before reading the real input focus after a focus
-     * event that was not a text field, so the field the keyboard is attached
-     * to has settled.
-     */
     private static final long FOCUS_VERIFY_DELAY_MS = 150L;
-
-    /**
-     * Window of the focus event that was not a text field, or -1 when the
-     * event carried no window. The verification pass only accepts a field in
-     * that same window, so a field behind a dialog cannot keep the bubble
-     * on screen.
-     */
     private volatile int mPendingFocusWindowId = -1;
     private final Runnable mFocusVerifyRunnable = this::verifyInputFocus;
 
@@ -103,6 +56,31 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         sFocusListener = listener;
     }
 
+    public interface AvailabilityListener {
+        void onAvailabilityChanged(boolean available);
+    }
+
+    private static volatile AvailabilityListener sAvailabilityListener = null;
+
+    public static void setAvailabilityListener(AvailabilityListener listener) {
+        sAvailabilityListener = listener;
+    }
+
+    private static void notifyAvailabilityListener() {
+        AvailabilityListener l = sAvailabilityListener;
+        if (l != null) l.onAvailabilityChanged(isEnabled());
+    }
+
+    public interface CaretMoveListener {
+        void onCaretMoved();
+    }
+
+    private static volatile CaretMoveListener sCaretMoveListener = null;
+
+    public static void setCaretMoveListener(CaretMoveListener listener) {
+        sCaretMoveListener = listener;
+    }
+
     public static FloatingDictationAccessibilityService getInstance() {
         return sInstance;
     }
@@ -111,13 +89,6 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return sInstance != null;
     }
 
-    /**
-     * Enabled keyboard packages, read once when the service connects and
-     * cached: {@code getEnabledInputMethodList()} is a binder call, and this
-     * runs for every accessibility event. A freshly enabled keyboard shows up
-     * on the next service reconnect, which is also when Android restarts this
-     * service after an IME change.
-     */
     private volatile Set<String> mInputMethodPackages = null;
 
     @Override
@@ -125,15 +96,12 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         super.onServiceConnected();
         sInstance = this;
         refreshInputMethodPackages();
+        notifyAvailabilityListener();
         Log.i(TAG, "FloatingDictationAccessibilityService connected");
-        // An overlay that is already up was waiting for this service to know
-        // the focus state: report the field that is focused right now, so it
-        // does not keep showing or hiding until the next focus change.
+
         try {
             Boolean fieldFocused = probeInputFieldFocus();
-            if (fieldFocused != null) {
-                notifyFocusListener(fieldFocused);
-            }
+            if (fieldFocused != null) notifyFocusListener(fieldFocused);
         } catch (RuntimeException e) {
             Log.w(TAG, "Could not report the focus state on connect", e);
         }
@@ -155,50 +123,30 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * Whether {@code pkg} is one of the installed on-screen keyboards. The
-     * keyboard is a separate window over the field, so its window changes and
-     * key focus must never be read as the user leaving the text field.
-     */
     private boolean isInputMethodPackage(CharSequence pkg) {
         if (pkg == null) return false;
         Set<String> packages = mInputMethodPackages;
-        // Unreadable list: rather keep the bubble than hide it on a window
-        // this service could not classify.
+
         return packages != null && packages.contains(pkg.toString());
     }
 
-    /**
-     * True when the changed window is one of our own activities. Our overlay's
-     * window reports its root view class, so it is never mistaken for this.
-     */
     private boolean isOwnActivityWindow(CharSequence className) {
         if (className == null) return false;
         String name = className.toString();
         return name.startsWith(getPackageName() + ".") && name.endsWith("Activity");
     }
 
-    /**
-     * Schedules a short verification pass after a focus event that was not a
-     * text field, replacing any pass already queued.
-     */
     private void scheduleInputFocusVerification(int windowId) {
         mPendingFocusWindowId = windowId;
         mMainHandler.removeCallbacks(mFocusVerifyRunnable);
         mMainHandler.postDelayed(mFocusVerifyRunnable, FOCUS_VERIFY_DELAY_MS);
     }
 
-    /** Drops a queued verification pass, e.g. when the field itself reported focus. */
     private void cancelInputFocusVerification() {
         mMainHandler.removeCallbacks(mFocusVerifyRunnable);
         mPendingFocusWindowId = -1;
     }
 
-    /**
-     * Reads the node that actually holds input focus and reports it to the
-     * overlay when it is a usable text field. Only runs after a focus event
-     * that was not a field, so the common path costs no extra binder calls.
-     */
     private void verifyInputFocus() {
         final int expectedWindowId = mPendingFocusWindowId;
         mPendingFocusWindowId = -1;
@@ -207,9 +155,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             field = findUsableInputField(expectedWindowId);
             if (field == null) return;
             Log.i(TAG, "input focus verified on a text field");
-            // setLastFocusedNode keeps the node for a later insert and tells
-            // the overlay a field is focused; the node is no longer ours to
-            // release once it is remembered.
+
             setLastFocusedNode(field);
             field = null;
         } catch (RuntimeException e) {
@@ -219,14 +165,6 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * The node that holds input focus and is a field the user can type into,
-     * or {@code null} when the focused node is anything else. The caller owns
-     * the returned node.
-     *
-     * @param expectedWindowId only accept a field in this window, or -1 to
-     *                         accept any window
-     */
     private AccessibilityNodeInfo findUsableInputField(int expectedWindowId) {
         AccessibilityNodeInfo rootNode = null;
         AccessibilityNodeInfo focusedNode = null;
@@ -252,10 +190,13 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             } catch (RuntimeException ignored) {
             }
             boolean sameWindow = expectedWindowId < 0 || windowId == expectedWindowId;
+
             if (!sameWindow || !InputFieldHeuristic.isUsableTextField(
                     ownPackage,
                     focusedNode.isEditable(),
                     focusedNode.isEnabled(),
+                    focusedNode.isPassword(),
+                    focusedNode.getInputType(),
                     widthPx,
                     heightPx)) {
                 return null;
@@ -272,18 +213,13 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * Whether a usable text field holds input focus right now, or
-     * {@code null} when that cannot be read (there is no active window).
-     */
     private Boolean probeInputFieldFocus() {
         AccessibilityNodeInfo rootNode = null;
         AccessibilityNodeInfo field = null;
         try {
             rootNode = getRootInActiveWindow();
             if (rootNode == null) return null;
-            // A window with nothing focused means no field, which is a state
-            // this service can report; only an unreadable window is unknown.
+
             field = findUsableInputField(-1);
             return field != null;
         } finally {
@@ -292,16 +228,87 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * Snapshot for the overlay's start-up: whether a field the user can type
-     * into holds input focus right now, or {@code null} when the service is
-     * not connected or cannot read the focus. Lets the pill start hidden over
-     * the home screen instead of waiting for the first focus event.
-     */
     public static Boolean probeInputFieldFocused() {
         FloatingDictationAccessibilityService service = sInstance;
         if (service == null) return null;
         return service.probeInputFieldFocus();
+    }
+
+    public static final class CaretAnchor {
+        public final float x;
+        public final float top;
+        public final float bottom;
+        public final boolean exact;
+
+        CaretAnchor(float x, float top, float bottom, boolean exact) {
+            this.x = x;
+            this.top = top;
+            this.bottom = bottom;
+            this.exact = exact;
+        }
+    }
+
+    public static CaretAnchor probeCaretAnchor() {
+        FloatingDictationAccessibilityService service = sInstance;
+        if (service == null) return null;
+        return service.readCaretAnchor();
+    }
+
+    private CaretAnchor readCaretAnchor() {
+        AccessibilityNodeInfo field = null;
+        try {
+            field = findUsableInputField(-1);
+            if (field == null) return null;
+            Rect bounds = new Rect();
+            field.getBoundsInScreen(bounds);
+            if (bounds.isEmpty()) return null;
+            RectF caret = caretRect(field);
+            if (caret != null) return new CaretAnchor(caret.left, caret.top, caret.bottom, true);
+
+            return new CaretAnchor(bounds.left, bounds.top, bounds.bottom, false);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not read the caret position", e);
+            return null;
+        } finally {
+            release(field);
+        }
+    }
+
+    private RectF caretRect(AccessibilityNodeInfo field) {
+        CharSequence textSeq = field.getText();
+        if (textSeq == null) return null;
+        int length = textSeq.length();
+        if (length == 0) return null;
+        int selStart = field.getTextSelectionStart();
+        if (selStart < 0 || selStart > length) return null;
+        int index = selStart > 0 ? selStart - 1 : 0;
+        Bundle args = new Bundle();
+        args.putInt(
+                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, index);
+        args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 1);
+        boolean refreshed = field.refreshWithExtraData(
+                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
+        if (!refreshed) return null;
+        Bundle extras = field.getExtras();
+        if (extras == null) return null;
+        Parcelable[] locations = characterLocations(extras);
+        if (locations == null || locations.length == 0) return null;
+        Parcelable location = locations[0];
+        if (!(location instanceof RectF)) return null;
+        RectF rect = new RectF((RectF) location);
+        if (rect.isEmpty()) return null;
+        return rect;
+    }
+
+    // The untyped getParcelableArray(String) overload is the only one available
+    // before API 33, and lint cannot see that guarded branch.
+    @SuppressWarnings("deprecation")
+    private static Parcelable[] characterLocations(Bundle extras) {
+        String key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return extras.getParcelableArray(key, Parcelable.class);
+        }
+        return extras.getParcelableArray(key);
     }
 
     private static void notifyFocusListener(boolean isEditableFocused) {
@@ -309,117 +316,113 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (l != null) l.onFocusChanged(isEditableFocused);
     }
 
+    private static void notifyCaretMoveListener() {
+        CaretMoveListener l = sCaretMoveListener;
+        if (l != null) l.onCaretMoved();
+    }
+
+    private void handleSelectionChangedEvent(AccessibilityEvent event, CharSequence eventPkg) {
+        if (eventPkg == null) return;
+        AccessibilityNodeInfo field;
+        synchronized (this) {
+            field = mLastFocusedNode;
+        }
+        if (field == null) return;
+        CharSequence fieldPkg = field.getPackageName();
+        if (fieldPkg == null || !fieldPkg.toString().contentEquals(eventPkg)) return;
+        int eventWindowId = event.getWindowId();
+        if (eventWindowId >= 0) {
+            int fieldWindowId = field.getWindowId();
+            if (fieldWindowId >= 0 && fieldWindowId != eventWindowId) return;
+        }
+        notifyCaretMoveListener();
+    }
+
     @Override
     public boolean onUnbind(Intent intent) {
-        if (sInstance == this) {
-            sInstance = null;
-        }
+        if (sInstance == this) sInstance = null;
         cancelEditObservation();
         clearLastFocusedNode();
+        notifyAvailabilityListener();
         Log.i(TAG, "FloatingDictationAccessibilityService unbound");
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        if (sInstance == this) {
-            sInstance = null;
-        }
+        if (sInstance == this) sInstance = null;
         cancelEditObservation();
         mLearningExecutor.shutdown();
         clearLastFocusedNode();
+        notifyAvailabilityListener();
         super.onDestroy();
         Log.i(TAG, "FloatingDictationAccessibilityService destroyed");
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // The event stream comes from every window on screen and can race with
-        // windows closing. A single uncaught exception here crashes the whole
-        // accessibility service, which the system then shows as "keeps stopping"
-        // and repeatedly restarts — perceived as constant app crashes. Never let
-        // an event take the service down.
         try {
-            if (event == null) {
-                return;
-            }
+            if (event == null) return;
             CharSequence eventPkg = event.getPackageName();
             int eventType = event.getEventType();
-            if (eventPkg != null && getPackageName().contentEquals(eventPkg)) {
-                // Our own windows are the overlay and the voice keyboard.
-                // The overlay's own window changes must not look like the user
-                // leaving a text field, but opening one of our activities is a
-                // real change: the field in the other app is gone.
-                if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                        && isOwnActivityWindow(event.getClassName())) {
-                    notifyFocusListener(false);
-                }
-                return;
-            }
-            // The on-screen keyboard is another app's window: opening it or
-            // tapping its keys must not read as the text field losing focus,
-            // or the bubble would disappear exactly when the user types.
-            if (isInputMethodPackage(eventPkg)) {
-                return;
-            }
+            if (handleOwnPackageEvent(eventPkg, eventType, event.getClassName())) return;
+            if (isInputMethodPackage(eventPkg)) return;
 
-            // The focused window changed: the previously remembered node belongs
-            // to a window that may already be gone. Release it so a later
-            // performInsert() cannot target a stale/destroyed node.
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 flushEditObservation();
                 clearLastFocusedNode();
                 return;
             }
-
             if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
                 handleTextChangedEvent(event, eventPkg);
                 return;
             }
-
-            if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-                AccessibilityNodeInfo source = event.getSource();
-                if (source == null) {
-                    // Some fields report focus without an event source. Ask
-                    // the active window afterwards which node holds focus
-                    // instead of guessing from an event with no node.
-                    scheduleInputFocusVerification(-1);
-                    return;
-                }
-                CharSequence sourcePkg = source.getPackageName();
-                if (sourcePkg != null && getPackageName().contentEquals(sourcePkg)) {
-                    release(source);
-                    return;
-                }
-                if (source.isEditable() && source.isEnabled()) {
-                    cancelInputFocusVerification();
-                    setLastFocusedNode(source);
-                } else {
-                    // A button, a list row or a menu took focus: as far as
-                    // this event says, the field lost the cursor. The
-                    // remembered node stays (a later insert may still target
-                    // it), but the overlay is told so a bubble scoped to text
-                    // fields can step aside.
-                    int sourceWindowId = -1;
-                    try {
-                        sourceWindowId = source.getWindowId();
-                        Log.i(TAG, "focus left the field: " + source.getClassName());
-                    } catch (RuntimeException ignored) {
-                    }
-                    release(source);
-                    notifyFocusListener(false);
-                    // Custom toolbars (Chrome's URL bar, for one) report the
-                    // toolbar as accessible focus and never send a second
-                    // event for the field itself, even though the field
-                    // still holds input focus. Verify what the window's real
-                    // input focus is before leaving the bubble hidden.
-                    scheduleInputFocusVerification(sourceWindowId);
-                }
+            if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+                handleSelectionChangedEvent(event, eventPkg);
+                return;
             }
+            if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) handleViewFocusedEvent(event);
         } catch (RuntimeException t) {
-            // Never crash the accessibility service from a single bad event.
             Log.w(TAG, "Error handling accessibility event", t);
         }
+    }
+
+    private boolean handleOwnPackageEvent(CharSequence eventPkg, int eventType,
+                                          CharSequence className) {
+        if (eventPkg == null || !getPackageName().contentEquals(eventPkg)) return false;
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && isOwnActivityWindow(className)) {
+            notifyFocusListener(false);
+        }
+        return true;
+    }
+
+    private void handleViewFocusedEvent(AccessibilityEvent event) {
+        AccessibilityNodeInfo source = event.getSource();
+        if (source == null) {
+            scheduleInputFocusVerification(-1);
+            return;
+        }
+        CharSequence sourcePkg = source.getPackageName();
+        if (sourcePkg != null && getPackageName().contentEquals(sourcePkg)) {
+            release(source);
+            return;
+        }
+        if (source.isEditable() && source.isEnabled() && !source.isPassword()
+                && !InputFieldHeuristic.isDigitalField(source.getInputType())) {
+            cancelInputFocusVerification();
+            setLastFocusedNode(source);
+            return;
+        }
+        int sourceWindowId = -1;
+        try {
+            sourceWindowId = source.getWindowId();
+            Log.i(TAG, "focus left the field: " + source.getClassName());
+        } catch (RuntimeException ignored) {
+        }
+        release(source);
+        notifyFocusListener(false);
+        scheduleInputFocusVerification(sourceWindowId);
     }
 
     @Override
@@ -429,14 +432,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     private void setLastFocusedNode(AccessibilityNodeInfo node) {
         synchronized (this) {
-            if (mLastFocusedNode != null) {
-                release(mLastFocusedNode);
-            }
+            if (mLastFocusedNode != null) release(mLastFocusedNode);
             mLastFocusedNode = node;
         }
-        if (node != null) {
-            notifyFocusListener(true);
-        }
+        if (node != null) notifyFocusListener(true);
     }
 
     private void clearLastFocusedNode() {
@@ -448,33 +447,19 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 cleared = true;
             }
         }
-        if (cleared) {
-            notifyFocusListener(false);
-        }
+        if (cleared) notifyFocusListener(false);
     }
 
-    /**
-     * Releases a node reference. {@code AccessibilityNodeInfo.recycle()} is a
-     * no-op (and deprecated) from API 33, where these objects are ordinary
-     * garbage-collected references; below that it is required to return the
-     * pooled instance.
-     */
     private static void release(AccessibilityNodeInfo node) {
         if (node == null) return;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             try {
                 node.recycle();
             } catch (RuntimeException e) {
-                // Already recycled — nothing to do.
             }
         }
     }
 
-    /**
-     * Copies a node reference so the cached node can be handed to the insertion
-     * path without either side recycling the other's instance. Below API 33 this
-     * must be a real {@code obtain()}; from API 33 the reference is simply shared.
-     */
     private static AccessibilityNodeInfo copyOf(AccessibilityNodeInfo node) {
         if (node == null) return null;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -487,24 +472,11 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return node;
     }
 
-    /**
-     * Thread-safe convenience wrapper that captures a bounded
-     * {@link DictationContext} from the active accessibility service instance,
-     * or returns {@link DictationContext#EMPTY} when the service is disabled.
-     */
     public static DictationContext captureActiveContextSnapshot() {
         FloatingDictationAccessibilityService service = sInstance;
         return service != null ? service.captureContextSnapshot() : DictationContext.EMPTY;
     }
 
-    /**
-     * Thread-safe snapshot of the currently focused editable field in another
-     * app (package name, text before cursor, and selected text).
-     *
-     * <p>Synchronized consistently with {@link #mLastFocusedNode} and never
-     * retains any {@link AccessibilityNodeInfo} reference beyond this call.
-     * Stale or recycled nodes degrade cleanly to {@link DictationContext#EMPTY}.</p>
-     */
     public DictationContext captureContextSnapshot() {
         String ownPackage = null;
         try {
@@ -518,14 +490,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             rootNode = getRootInActiveWindow();
             if (rootNode != null) {
                 focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (focusedNode == null) {
-                    focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-                }
+                if (focusedNode == null) focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
                 if (focusedNode != null) {
                     DictationContext fromActive = extractContextFromNode(focusedNode, ownPackage);
-                    if (!fromActive.isEmpty()) {
-                        return fromActive;
-                    }
+                    if (!fromActive.isEmpty()) return fromActive;
                 }
             }
         } catch (RuntimeException ignored) {
@@ -535,9 +503,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
 
         synchronized (this) {
-            if (mLastFocusedNode == null) {
-                return DictationContext.EMPTY;
-            }
+            if (mLastFocusedNode == null) return DictationContext.EMPTY;
             try {
                 mLastFocusedNode.refresh();
                 return extractContextFromNode(mLastFocusedNode, ownPackage);
@@ -552,15 +518,9 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         if (node == null) return DictationContext.EMPTY;
         CharSequence pkgSeq = node.getPackageName();
         String pkg = pkgSeq != null ? pkgSeq.toString() : "";
-        if (ownPackage != null && ownPackage.equals(pkg)) {
-            return DictationContext.EMPTY;
-        }
-        if (!node.isEditable() || !node.isEnabled()) {
-            return DictationContext.EMPTY;
-        }
-        if (node.isPassword()) {
-            return DictationContext.of(pkg, "", "");
-        }
+        if (ownPackage != null && ownPackage.equals(pkg)) return DictationContext.EMPTY;
+        if (!node.isEditable() || !node.isEnabled()) return DictationContext.EMPTY;
+        if (node.isPassword()) return DictationContext.of(pkg, "", "");
         CharSequence textSeq = node.getText();
         String fullText = textSeq != null ? textSeq.toString() : "";
         int selStart = node.getTextSelectionStart();
@@ -568,158 +528,116 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return extractContextFromText(pkg, fullText, selStart, selEnd);
     }
 
-    /**
-     * Pure helper that slices {@code fullText} into {@code textBeforeCursor}
-     * and {@code selectedText} using the reported selection offsets.
-     *
-     * <p>Unknown or out-of-range offsets (some fields report {@code -1})
-     * degrade to treating the full text as preceding context with no selection,
-     * matching {@link #insertAtSelection}.</p>
-     */
     static DictationContext extractContextFromText(
             String appPackage, String fullText, int selStart, int selEnd) {
-        String text = fullText != null ? fullText : "";
-        int len = text.length();
-        if (selStart >= 0 && selEnd >= 0 && selStart <= len && selEnd <= len) {
-            int start = Math.min(selStart, selEnd);
-            int end = Math.max(selStart, selEnd);
-            String before = text.substring(0, start);
-            String selected = end > start ? text.substring(start, end) : "";
-            return DictationContext.of(appPackage, before, selected);
-        }
-        return DictationContext.of(appPackage, text, "");
+        return TextFieldSelection.extract(appPackage, fullText, selStart, selEnd);
     }
 
-    /**
-     * Inserts {@code text} into the active focused text field, falling back to
-     * the clipboard when that is not possible.
-     *
-     * @return true if the text was inserted <em>or</em> copied to the clipboard.
-     */
-    public static boolean pasteText(Context context, CharSequence text) {
+    public static OverlayDelivery.Kind deliverText(Context context, CharSequence text) {
+        if (text == null || text.length() == 0) return OverlayDelivery.Kind.FAILED;
         FloatingDictationAccessibilityService service = sInstance;
-        if (service != null && service.performInsert(text)) {
-            return true;
-        }
-        return copyToClipboardFallback(context, text);
+        if (service != null) return service.performInsert(text);
+
+        return copyToClipboardFallback(context, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
     }
 
-    /**
-     * Tiered text insertion into the currently focused window node:
-     * <ol>
-     *   <li>{@code ACTION_PASTE} via the clipboard (respects the cursor and the
-     *       current selection, and notifies the field's own text watchers), then</li>
-     *   <li>{@code ACTION_SET_TEXT} with an explicit inserted-at-cursor string and
-     *       an explicit resulting selection, then</li>
-     *   <li>clipboard write + toast.</li>
-     * </ol>
-     */
-    public boolean performInsert(CharSequence text) {
-        if (text == null || text.length() == 0) {
-            return false;
+    public OverlayDelivery.Kind performInsert(CharSequence text) {
+        if (text == null || text.length() == 0) return OverlayDelivery.Kind.FAILED;
+        AccessibilityNodeInfo targetNode = findInsertTarget();
+        try {
+            if (tryInsertText(targetNode, text)) return OverlayDelivery.Kind.INSERTED;
+        } finally {
+            if (targetNode != null) release(targetNode);
         }
+        return copyToClipboardFallback(this, text) ? OverlayDelivery.Kind.COPIED : OverlayDelivery.Kind.FAILED;
+    }
 
+    private AccessibilityNodeInfo findInsertTarget() {
         AccessibilityNodeInfo rootNode = null;
-        AccessibilityNodeInfo targetNode = null;
-        boolean targetIsOwned = false;
-
         try {
             rootNode = getRootInActiveWindow();
             if (rootNode != null) {
-                // findFocus() hands back a new instance that we own and must
-                // release; the cached node is only borrowed.
-                targetNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (targetNode == null) {
-                    targetNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-                }
-                targetIsOwned = targetNode != null;
+                AccessibilityNodeInfo target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (target == null) target = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+                if (target != null) return target;
             }
         } catch (RuntimeException e) {
             Log.e(TAG, "Error finding focus node in active window", e);
         } finally {
             release(rootNode);
         }
-
-        if (targetNode == null) {
-            synchronized (this) {
-                if (mLastFocusedNode != null) {
-                    targetNode = copyOf(mLastFocusedNode);
-                    targetIsOwned = targetNode != null;
-                }
-            }
+        synchronized (this) {
+            return mLastFocusedNode != null ? copyOf(mLastFocusedNode) : null;
         }
+    }
 
+    private boolean tryInsertText(AccessibilityNodeInfo targetNode, CharSequence text) {
         try {
             if (targetNode != null && targetNode.isEditable() && targetNode.isEnabled()) {
                 boolean isPassword = targetNode.isPassword();
-                CharSequence targetPkgSeq = targetNode.getPackageName();
-                String targetPkg = targetPkgSeq != null ? targetPkgSeq.toString() : "";
-                String ownPkg = "";
-                try {
-                    ownPkg = getPackageName();
-                } catch (RuntimeException ignored) {
-                }
+                String targetPkg = packageOf(targetNode);
+                String ownPkg = ownPackageName();
                 cancelEditObservation();
-
-                // Priority 1: ACTION_PASTE inserts at the cursor and replaces the
-                // selection, exactly like a user pressing Paste.
-                if (setClipboardSafely(this, text) && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                if (setClipboardSafely(this, text)
+                        && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
-                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
-                        startEditObservation(text.toString(), targetPkg);
-                    }
+                    observeInsertion(isPassword, targetPkg, ownPkg, text);
                     return true;
                 }
-
-                // Priority 2: ACTION_SET_TEXT. The previous implementation
-                // concatenated `existing + " " + text`, which ignored the cursor
-                // and the selection entirely: dictating into the middle of a
-                // sentence appended to the end, and dictating over a selection
-                // destroyed the field's content order. Insert at the real
-                // selection instead, and leave the caret after the inserted text.
-                targetNode.refresh();
-                int selStart = targetNode.getTextSelectionStart();
-                int selEnd = targetNode.getTextSelectionEnd();
-                CharSequence existing = targetNode.getText();
-                String base = existing == null ? "" : existing.toString();
-
-                CharSequence combined = insertAtSelection(base, selStart, selEnd, text.toString());
-                int caret = caretAfterInsert(base, selStart, selEnd, text.length());
-
-                Bundle args = new Bundle();
-                args.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined);
-                if (targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                    Bundle selArgs = new Bundle();
-                    selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret);
-                    selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret);
-                    targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
+                if (insertWithSetText(targetNode, text)) {
                     Log.i(TAG, "Inserted text via ACTION_SET_TEXT at cursor");
-                    if (!isPassword && !targetPkg.isEmpty() && !targetPkg.equals(ownPkg)) {
-                        startEditObservation(text.toString(), targetPkg);
-                    }
+                    observeInsertion(isPassword, targetPkg, ownPkg, text);
                     return true;
                 }
             }
         } catch (RuntimeException e) {
             Log.e(TAG, "Error performing accessibility action", e);
-        } finally {
-            if (targetIsOwned) {
-                release(targetNode);
-            }
         }
+        return false;
+    }
 
-        // Priority 3: fallback clipboard write.
-        return copyToClipboardFallback(this, text);
+    private static String packageOf(AccessibilityNodeInfo node) {
+        CharSequence pkg = node.getPackageName();
+        return pkg != null ? pkg.toString() : "";
+    }
+
+    private String ownPackageName() {
+        try {
+            return getPackageName();
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private void observeInsertion(boolean isPassword, String targetPkg, String ownPkg,
+                                  CharSequence text) {
+        if (isPassword || targetPkg.isEmpty() || targetPkg.equals(ownPkg)) return;
+        startEditObservation(text.toString(), targetPkg);
+    }
+
+    private static boolean insertWithSetText(AccessibilityNodeInfo node, CharSequence text) {
+        node.refresh();
+        int selStart = node.getTextSelectionStart();
+        int selEnd = node.getTextSelectionEnd();
+        CharSequence existing = node.getText();
+        String base = existing == null ? "" : existing.toString();
+        CharSequence combined = insertAtSelection(base, selStart, selEnd, text.toString());
+        int caret = caretAfterInsert(base, selStart, selEnd, text.length());
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, combined);
+        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false;
+        Bundle selArgs = new Bundle();
+        selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret);
+        selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret);
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
+        return true;
     }
 
     private void startEditObservation(String insertedText, String targetPackage) {
         if (insertedText == null || insertedText.trim().isEmpty()) return;
         synchronized (mEditLock) {
             mMainHandler.removeCallbacks(mEditDebounceRunnable);
-            if (mEditObservation != null) {
-                mEditObservation.cancel();
-            }
+            if (mEditObservation != null) mEditObservation.cancel();
             mEditObservation = new CorrectionLearner.ObservationWindow(
                     insertedText, targetPackage, SystemClock.elapsedRealtime());
         }
@@ -749,9 +667,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     return;
                 }
                 CharSequence t = source.getText();
-                if (t != null) {
-                    updatedText = t.toString();
-                }
+                if (t != null) updatedText = t.toString();
             }
         } catch (RuntimeException ignored) {
         } finally {
@@ -762,9 +678,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             List<CharSequence> texts = event.getText();
             if (texts != null && !texts.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
-                for (CharSequence cs : texts) {
-                    if (cs != null) sb.append(cs);
-                }
+                for (CharSequence cs : texts) if (cs != null) sb.append(cs);
                 updatedText = sb.toString();
             }
         }
@@ -811,50 +725,14 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * Splices {@code insert} into {@code existing} at the current selection,
-     * replacing only the selected range. Reversed selection bounds
-     * ({@code selStart > selEnd}, e.g. from right-to-left handle drags) are
-     * normalized to {@code [min, max]} to match {@link #extractContextFromText}.
-     * Pure and side-effect free so the insertion contract is unit-testable
-     * without a device.
-     *
-     * <p>An unknown or out-of-range selection (some fields report -1) degrades to
-     * appending at the end, which is the previous behaviour for the cases where
-     * the selection genuinely is not knowable.
-     */
     static String insertAtSelection(String existing, int selStart, int selEnd, String insert) {
-        String base = existing == null ? "" : existing;
-        String addition = insert == null ? "" : insert;
-        int start;
-        int end;
-        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
-            start = Math.min(selStart, selEnd);
-            end = Math.max(selStart, selEnd);
-        } else {
-            start = base.length();
-            end = base.length();
-        }
-        return base.substring(0, start) + addition + base.substring(end);
+        return TextFieldSelection.insertAtSelection(existing, selStart, selEnd, insert);
     }
 
-    /** Caret offset after {@link #insertAtSelection} has been applied. */
     static int caretAfterInsert(String existing, int selStart, int selEnd, int insertLength) {
-        String base = existing == null ? "" : existing;
-        int start;
-        if (selStart >= 0 && selEnd >= 0 && selStart <= base.length() && selEnd <= base.length()) {
-            start = Math.min(selStart, selEnd);
-        } else {
-            start = base.length();
-        }
-        return start + Math.max(insertLength, 0);
+        return TextFieldSelection.caretAfterInsert(existing, selStart, selEnd, insertLength);
     }
 
-    /**
-     * Writes to the clipboard without ever throwing. On Android 10+ a background
-     * app cannot read the clipboard, but writing it is permitted, which is all
-     * the paste path needs.
-     */
     private static boolean setClipboardSafely(Context context, CharSequence text) {
         try {
             ClipboardManager cm =
@@ -874,22 +752,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         }
     }
 
-    /**
-     * Last-resort fallback: copy the transcript and tell the user, so the text is
-     * never lost when direct insertion is impossible (no focused field, a field
-     * that refuses the action, or a locked-down app).
-     */
     public static boolean copyToClipboardFallback(Context context, CharSequence text) {
-        if (context == null || text == null || text.length() == 0) {
-            return false;
-        }
+        if (context == null || text == null || text.length() == 0) return false;
         Context appContext = context.getApplicationContext();
         if (!setClipboardSafely(appContext, text)) {
-            // Both targets failed: direct insertion was refused and the clipboard
-            // write threw. There is no third mechanism, and returning false
-            // silently dropped the transcript — the caller only learns that
-            // nothing happened. Say so, so the user can read it off the overlay
-            // panel and copy it by hand.
             Log.e(TAG, "Neither accessibility insertion nor the clipboard write succeeded");
             toast(appContext, R.string.accessibility_paste_failed);
             return false;
@@ -898,12 +764,10 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return true;
     }
 
-    /** Shows a toast from the main looper, never throwing (a background app can be
-     *  refused the right to show it, which must not break the caller). */
     private static void toast(Context appContext, @StringRes int resId) {
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
-                Toast.makeText(appContext, resId, Toast.LENGTH_SHORT).show();
+                UiNotify.shortToast(appContext, resId);
             } catch (RuntimeException e) {
                 Log.w(TAG, "Could not show the toast", e);
             }

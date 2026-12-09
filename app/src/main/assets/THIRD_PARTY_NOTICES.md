@@ -37,8 +37,8 @@ The model weights are a **separately licensed data asset**. They are not MIT
 and are not relicensed by this repository; conversely, MIT is not asserted over
 the GGUF. OpenMDW-1.1 requires a distributor to retain (1) a copy of the
 agreement and (2) the notices of origin supplied with the model materials; both
-travel next to the GGUF in the APK (`assets/`) and in the AAB
-(`model_assets/assets/`), and the release gates reject an artifact without them.
+ship in the APK (`assets/`) and in the AAB's base module (`base/assets/`), and
+`scripts/verify_artifact_notices.py` rejects an artifact without them.
 
 OpenMDW-1.1 is identified by NVIDIA's own model-card metadata as
 `license_name: openmdw-1.1` under `license: other`. It is **not** claimed here to

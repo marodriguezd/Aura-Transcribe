@@ -1,83 +1,104 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use jni::objects::JObject;
 use jni::JNIEnv;
 
+use crate::audio::{EndpointVad, SendStream, StreamOutcome};
 use crate::engine;
 use crate::jni_util::JvmGlobalRef;
 
-// Optional auto-stop endpointing (same level heuristics as recog_service)
-/// Absolute smoothed level (0..1) that must be exceeded to count as speech.
 const MIN_SPEECH_LEVEL: f32 = 0.05;
-/// How far above the running noise floor a level must be to count as speech.
+
 const SPEECH_MARGIN: f32 = 0.04;
-/// Trailing silence after confirmed speech that triggers auto-stop.
+
 const AUTO_STOP_SILENCE_MS: u64 = 2000;
-/// Require a short continuous speech run before arming trailing-silence
-/// endpointing. This filters microphone pops/initial noise without dropping
-/// samples: the complete audio buffer is still retained for transcription.
-const MIN_SPEECH_SAMPLES: usize = 1_600; // 100 ms at 16 kHz
-/// If no speech is ever detected, auto-stop after this long.
+
+const MIN_SPEECH_SAMPLES: usize = 1_600;
+
 const AUTO_STOP_NO_SPEECH_MS: u64 = 8000;
-/// Hard cap on one recording (~5 min): bounds the audio buffer (~19 MB at
-/// 16 kHz f32) even when auto-stop is off, so a forgotten recording can never
-/// grow until OOM. On expiry the Java surface receives `onAutoStop()` and
-/// commits whatever was captured, so no text is lost.
+
 const MAX_SESSION_MS: u64 = 300_000;
-
-pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
-// SAFETY: SendStream is only stored inside Mutex-protected VoiceSessionState/Session
-// and dropped when stopping/cleaning up capture; it is never shared unsynchronized.
-unsafe impl Send for SendStream {}
-
-/// Speech/silence tracking shared between the audio callback and the
-/// auto-stop monitor thread. Fully lock-free atomic structures to avoid
-/// lock contention and priority inversion on the real-time CPAL thread.
-pub struct Endpointing {
-    started_at: Instant,
-    last_voice_ms: AtomicU64,
-    noise_floor_bits: AtomicU32,
-    speech_started: AtomicBool,
-    speech_run_samples: AtomicUsize,
-}
 
 pub struct VoiceSessionState {
     pub stream: Option<SendStream>,
     pub audio_buffer: Arc<Mutex<Vec<f32>>>,
     pub jvm: Arc<jni::JavaVM>,
     pub target_ref: JvmGlobalRef,
-    /// Generation supplied by the Java surface for the current recording.
+
     pub session_id: i32,
     pub last_level_sent_ms: Arc<AtomicU64>,
-    /// True while the current recording runs; flipped off on stop/cancel so
-    /// the auto-stop monitor (if any) exits.
+
     pub session_active: Arc<AtomicBool>,
-    /// Per-recording invalidation flag. A normal stop leaves this false so the
-    /// pump may deliver its final result; replacement/cancel sets it before
-    /// waking the pump, preventing stale callbacks.
+
     pub session_cancelled: Arc<AtomicBool>,
-    /// Command channel to the streaming pump (created per recording).
+
     pub stream_cmd_tx: Mutex<Option<crossbeam_channel::Sender<crate::engine::StreamCmd>>>,
-    /// True while the streaming pump is actively streaming (so stop/cancel
-    /// route to the pump instead of the whole-buffer path).
+
     pub streaming_active: Arc<AtomicBool>,
-    /// Serializes the stop-vs-pump-start decision so exactly one path
-    /// (streaming pump or whole-buffer) delivers the transcription.
+
     pub stream_lock: Arc<Mutex<()>>,
-    /// Generation of the ephemeral corrector context captured for this session,
-    /// used to clear it deterministically without clobbering a newer session.
+
     pub ephemeral_gen: u64,
-    /// Held while recording so background memory trim cannot unload the ASR engine.
+
     pub busy_guard: Option<engine::AsrBusyGuard>,
 }
 
 use crate::jni_util::{
-    notify_level_with_session, notify_partial_with_session, notify_status_with_session,
-    notify_text_with_session,
+    attach_thread, notify_level_with_session, notify_partial_with_session,
+    notify_status_with_session, notify_text_with_session,
 };
+
+pub struct VoiceSessionSlot {
+    state: Mutex<Option<VoiceSessionState>>,
+}
+
+impl VoiceSessionSlot {
+    pub const fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<VoiceSessionState>> {
+        self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub fn init(&self, env: JNIEnv, target: JObject) {
+        if let Some(state) = init_session(env, target) {
+            *self.lock() = Some(state);
+        }
+    }
+
+    pub fn cleanup(&self, clear_context: bool) {
+        if clear_context {
+            crate::corrector::clear_ephemeral_context();
+        }
+        *self.lock() = None;
+    }
+
+    pub fn start(&self, env: JNIEnv, auto_stop: bool, session_id: i32, clear_context: bool) {
+        if let Some(state) = self.lock().as_mut() {
+            if clear_context {
+                crate::corrector::clear_ephemeral_context();
+            }
+            start_recording(env, state, auto_stop, session_id);
+        }
+    }
+
+    pub fn stop(&self, env: JNIEnv) {
+        if let Some(state) = self.lock().as_mut() {
+            stop_recording(env, state);
+        }
+    }
+
+    pub fn cancel(&self, env: JNIEnv) {
+        if let Some(state) = self.lock().as_mut() {
+            cancel_recording(env, state);
+        }
+    }
+}
 
 pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     android_logger::init_once(
@@ -91,8 +112,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
             return None;
         }
     };
-    let vm_arc = vm;
-    let target_ref = match JvmGlobalRef::with_jvm(vm_arc.clone(), &env, &target) {
+    let target_ref = match JvmGlobalRef::with_jvm(vm.clone(), &env, &target) {
         Ok(r) => r,
         Err(e) => {
             log::error!("init_session: failed to ref target: {:?}", e);
@@ -103,7 +123,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     let state = VoiceSessionState {
         stream: None,
         audio_buffer: Arc::new(Mutex::new(Vec::new())),
-        jvm: vm_arc.clone(),
+        jvm: vm,
         target_ref: target_ref.clone(),
         session_id: 0,
         last_level_sent_ms: Arc::new(AtomicU64::new(0)),
@@ -116,12 +136,7 @@ pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
         busy_guard: None,
     };
 
-    // Load engine in background: never block the caller on model I/O
-    let target_ref_clone = target_ref.clone();
-
-    std::thread::spawn(move || {
-        let _ = engine::ensure_loaded_from_thread(&target_ref_clone);
-    });
+    engine::preload_in_background(&target_ref);
 
     Some(state)
 }
@@ -132,14 +147,6 @@ impl Drop for VoiceSessionState {
     }
 }
 
-/// Deterministically ends the session after a capture failure (no input
-/// device, stream build error, stream did not start): deactivates it so the
-/// auto-stop monitor and a pump still waiting for the engine exit, and marks
-/// it cancelled so a pump already streaming drops any late result.
-/// `session_active` alone cannot wake a pump blocked inside the native
-/// streaming loop, so the pump is sent Cancel; taking the sender also makes a
-/// repeated termination a no-op. Split from [`terminate_session`] so the
-/// contract is unit-testable without a device or a JNI env.
 fn terminate_session_latches(
     active: &AtomicBool,
     cancelled: &AtomicBool,
@@ -152,8 +159,6 @@ fn terminate_session_latches(
     }
 }
 
-/// Applies the capture-failure termination to a full session state, also
-/// dropping the capture stream if one exists.
 fn terminate_session(state: &mut VoiceSessionState) {
     state.stream = None;
     state.busy_guard = None;
@@ -165,37 +170,54 @@ fn terminate_session(state: &mut VoiceSessionState) {
     crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
 }
 
-/// Begin microphone capture. With `auto_stop` set, a monitor thread watches
-/// for trailing silence after speech (or a no-speech timeout) and invokes the
-/// Java-side `onAutoStop()` callback, which is expected to stop the recording
-/// the same way a manual tap would.
+fn abort_start(env: &mut JNIEnv, state: &mut VoiceSessionState, message: &str) {
+    terminate_session(state);
+    notify_status_with_session(env, state.target_ref.as_obj(), message, state.session_id);
+}
+
+fn deliver_transcript(
+    env: &mut JNIEnv,
+    obj: &JObject,
+    text: &str,
+    session_id: i32,
+    cancelled: &AtomicBool,
+) {
+    if cancelled.load(Ordering::SeqCst) {
+        return;
+    }
+    notify_status_with_session(env, obj, "Ready", session_id);
+    if cancelled.load(Ordering::SeqCst) {
+        return;
+    }
+    notify_text_with_session(env, obj, text, session_id);
+}
+
+fn notify_error(
+    env: &mut JNIEnv,
+    obj: &JObject,
+    message: &str,
+    session_id: i32,
+    cancelled: &AtomicBool,
+) {
+    if !cancelled.load(Ordering::SeqCst) {
+        notify_status_with_session(env, obj, message, session_id);
+    }
+}
+
 pub fn start_recording(
     mut env: JNIEnv,
     state: &mut VoiceSessionState,
     auto_stop: bool,
     session_id: i32,
 ) {
-    // End any previous recording before replacing its per-recording state.
-    // The cancellation command is essential: session_active alone cannot wake
-    // a pump already blocked inside the native streaming loop.
     {
         let _guard = state.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        state.session_active.store(false, Ordering::SeqCst);
-        state.session_cancelled.store(true, Ordering::SeqCst);
-        // Drop the old cpal stream before opening a replacement. Otherwise a
-        // failed new device/configuration can leave the old callback alive.
+        terminate_session_latches(
+            &state.session_active,
+            &state.session_cancelled,
+            &state.stream_cmd_tx,
+        );
         state.stream = None;
-        if let Some(tx) = state
-            .stream_cmd_tx
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .take()
-        {
-            let _ = tx.send(crate::engine::StreamCmd::Cancel);
-        }
-        // Keep old pumps isolated from the next recording. They retain the
-        // previous Arcs and can finish draining/cancelling without consuming
-        // new audio or changing the new session's streaming flag.
         state.audio_buffer = Arc::new(Mutex::new(Vec::new()));
         state.streaming_active = Arc::new(AtomicBool::new(false));
     }
@@ -204,27 +226,21 @@ pub fn start_recording(
     state.busy_guard = Some(engine::AsrBusyGuard::acquire());
     state.last_level_sent_ms.store(0, Ordering::Relaxed);
     if !engine::is_engine_loaded() {
-        let preload_ref = state.target_ref.clone();
-        std::thread::spawn(move || {
-            let _ = engine::ensure_loaded_from_thread(&preload_ref);
-        });
+        engine::preload_in_background(&state.target_ref);
     }
     let buffer_clone = state.audio_buffer.clone();
 
-    // End any previous session's monitor, then arm a fresh flag.
     let session_active = Arc::new(AtomicBool::new(true));
     state.session_active = session_active.clone();
     let session_cancelled = Arc::new(AtomicBool::new(false));
     state.session_cancelled = session_cancelled.clone();
 
     let endpoint = if auto_stop {
-        Some(Arc::new(Endpointing {
-            started_at: Instant::now(),
-            last_voice_ms: AtomicU64::new(0),
-            noise_floor_bits: AtomicU32::new(0.0f32.to_bits()),
-            speech_started: AtomicBool::new(false),
-            speech_run_samples: AtomicUsize::new(0),
-        }))
+        Some(Arc::new(EndpointVad::new(
+            MIN_SPEECH_LEVEL,
+            SPEECH_MARGIN,
+            MIN_SPEECH_SAMPLES,
+        )))
     } else {
         None
     };
@@ -235,9 +251,6 @@ pub fn start_recording(
     let endpoint_cb = endpoint.clone();
     let session_start = Instant::now();
 
-    // Streaming pump (Nemotron-family models): drains the audio
-    // buffer into a cache-aware transcribe.cpp stream and reports
-    // partial hypotheses live.
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<crate::engine::StreamCmd>();
     *state
         .stream_cmd_tx
@@ -271,8 +284,6 @@ pub fn start_recording(
         )
     });
 
-    // Always arm a session monitor (V3): with auto_stop the silence
-    // heuristics run; without it only the hard session cap applies.
     {
         let jvm_mon = state.jvm.clone();
         let target_ref_mon = state.target_ref.clone();
@@ -283,16 +294,12 @@ pub fn start_recording(
             if !session_active_monitor.load(Ordering::SeqCst) {
                 return;
             }
-            let mut done = started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS);
-            if let Some(ep) = &ep_monitor {
-                let speech = ep.speech_started.load(Ordering::Acquire);
-                let elapsed_ms = ep.started_at.elapsed().as_millis() as u64;
-                let last_voice_ms = ep.last_voice_ms.load(Ordering::Acquire);
-                let silence_ms = elapsed_ms.saturating_sub(last_voice_ms);
-                done = done
-                    || (speech && silence_ms >= AUTO_STOP_SILENCE_MS)
-                    || (!speech && elapsed_ms >= AUTO_STOP_NO_SPEECH_MS);
-            }
+            let done = match &ep_monitor {
+                Some(vad) => {
+                    vad.expired(AUTO_STOP_SILENCE_MS, AUTO_STOP_NO_SPEECH_MS, MAX_SESSION_MS)
+                }
+                None => started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS),
+            };
             if done {
                 if session_active_monitor.swap(false, Ordering::SeqCst) {
                     if let Ok(mut env) = jvm_mon.attach_current_thread_permanently() {
@@ -315,32 +322,8 @@ pub fn start_recording(
         state.session_id,
     );
 
-    let host = cpal::default_host();
-    let device = match host.default_input_device() {
-        Some(d) => d,
-        None => {
-            // End the session before reporting: the failed capture must not
-            // leave the monitor or a pump alive next to an error UI.
-            terminate_session(state);
-            notify_status_with_session(
-                &mut env,
-                state.target_ref.as_obj(),
-                "Error: no microphone available. Check permissions.",
-                state.session_id,
-            );
-            return;
-        }
-    };
-
-    let config = cpal::StreamConfig {
-        channels: 1,
-        sample_rate: cpal::SampleRate(16000),
-        buffer_size: cpal::BufferSize::Default,
-    };
-
-    let stream = device.build_input_stream(
-        &config,
-        move |data: &[f32], _: &_| {
+    let stream = match crate::audio::open_mic_16k_mono(
+        move |data: &[f32], _: &cpal::InputCallbackInfo| {
             buffer_clone
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
@@ -349,42 +332,8 @@ pub fn start_recording(
             let rms = crate::audio::fast_rms(data);
             let level = (rms * 6.0).clamp(0.0, 1.0);
 
-            if let Some(ep) = &endpoint_cb {
-                let floor = f32::from_bits(ep.noise_floor_bits.load(Ordering::Relaxed));
-                let is_speech = level > MIN_SPEECH_LEVEL && level > floor + SPEECH_MARGIN;
-                if is_speech {
-                    let elapsed_ms = ep.started_at.elapsed().as_millis() as u64;
-                    if ep.speech_started.load(Ordering::Acquire) {
-                        ep.last_voice_ms.store(elapsed_ms, Ordering::Release);
-                    } else {
-                        let run = ep
-                            .speech_run_samples
-                            .fetch_add(data.len(), Ordering::SeqCst)
-                            + data.len();
-                        if run >= MIN_SPEECH_SAMPLES {
-                            ep.last_voice_ms.store(elapsed_ms, Ordering::Release);
-                            ep.speech_started.store(true, Ordering::Release);
-                        }
-                    }
-                } else {
-                    if !ep.speech_started.load(Ordering::SeqCst) {
-                        ep.speech_run_samples.store(0, Ordering::SeqCst);
-                    }
-                    let mut current_bits = ep.noise_floor_bits.load(Ordering::Relaxed);
-                    loop {
-                        let current_val = f32::from_bits(current_bits);
-                        let new_val = (current_val * 0.95 + level * 0.05).clamp(0.0, 1.0);
-                        match ep.noise_floor_bits.compare_exchange_weak(
-                            current_bits,
-                            new_val.to_bits(),
-                            Ordering::Relaxed,
-                            Ordering::Relaxed,
-                        ) {
-                            Ok(_) => break,
-                            Err(b) => current_bits = b,
-                        }
-                    }
-                }
+            if let Some(vad) = &endpoint_cb {
+                vad.observe(data.len(), level);
             }
 
             let now_ms = session_start.elapsed().as_millis() as u64;
@@ -398,43 +347,16 @@ pub fn start_recording(
             }
         },
         |e| log::error!("Stream err: {}", e),
-        None,
-    );
-
-    match stream {
-        Ok(s) => {
-            if let Err(e) = s.play() {
-                terminate_session(state);
-                notify_status_with_session(
-                    &mut env,
-                    state.target_ref.as_obj(),
-                    &format!("Error: failed to start microphone: {}", e),
-                    state.session_id,
-                );
-                return;
-            }
-            state.stream = Some(SendStream(s));
-        }
+    ) {
+        Ok(stream) => stream,
         Err(e) => {
-            terminate_session(state);
-            notify_status_with_session(
-                &mut env,
-                state.target_ref.as_obj(),
-                &format!("Error: failed to open microphone: {}", e),
-                state.session_id,
-            );
+            abort_start(&mut env, state, &format!("Error: {}", e));
+            return;
         }
-    }
+    };
+    state.stream = Some(stream);
 }
 
-/// Runs the cache-aware streaming transcription for one recording. Waits for
-/// the engine, then streams the captured audio through the shared engine,
-/// reporting partial hypotheses live. The final text is delivered with the
-/// same callbacks as the whole-buffer path (`onStatusUpdate("Ready")` +
-/// `onTextTranscribed`), so the Java surfaces are unchanged. When the model
-/// has no native streaming (or the stream cannot start) the pump exits
-/// without delivering anything and `stop_recording` falls back to the
-/// whole-buffer path.
 #[allow(clippy::too_many_arguments)]
 fn streaming_pump(
     jvm: Arc<jni::JavaVM>,
@@ -449,180 +371,87 @@ fn streaming_pump(
     ephemeral_gen: u64,
     _busy: engine::AsrBusyGuard,
 ) {
-    // Wait for the engine (a recording can start while it is still loading).
-    let engine_arc = loop {
-        if let Some(e) = engine::get_engine() {
-            break e;
-        }
-        if !session_active.load(Ordering::SeqCst) {
-            return; // session ended before the model was ready
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    };
-
-    // Serialize the start decision with stop/cancel so exactly one path
-    // delivers the transcription (see stop_recording). Use the lock-free
-    // capability mirror so stop_recording on the UI thread cannot block behind
-    // another surface holding engine_arc.lock().
-    {
-        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        if !session_active.load(Ordering::SeqCst) {
-            return; // stop/cancel already ran the whole-buffer path
-        }
-        if !engine::is_streaming_capable() {
-            return; // whole-buffer path handles transcription
-        }
-        streaming_active.store(true, Ordering::SeqCst);
-    }
-
-    let mut env = match jvm.attach_current_thread() {
-        Ok(e) => e,
-        Err(_) => {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
-            return;
-        }
+    let Some(mut env) = attach_thread(&jvm, "voice session pump") else {
+        crate::audio::stop_streaming(&stream_lock, &streaming_active);
+        return;
     };
     let obj = target_ref.as_obj();
+    let outcome = crate::audio::run_streaming_pump(
+        &mut env,
+        || session_active.load(Ordering::SeqCst),
+        || session_cancelled.load(Ordering::SeqCst),
+        &target_ref,
+        &buffer,
+        &rx,
+        &stream_lock,
+        &streaming_active,
+        |local_env, local_target, text| {
+            notify_partial_with_session(local_env, local_target, text, session_id);
+        },
+    );
 
-    // Everything drained stays here so a failed/mid-stream fallback can
-    // re-transcribe the whole recording offline (no text lost).
-    // Pre-allocate 30 seconds to prevent dynamic reallocation during streaming.
-    let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
-
-    let result = {
-        let buffer_ref = &buffer;
-        let mut drain = |chunk: &mut Vec<f32>| {
-            {
-                let mut b = buffer_ref.lock().unwrap_or_else(|p| p.into_inner());
-                chunk.extend(b.drain(..));
-            }
-            local.extend_from_slice(chunk);
-        };
-        let mut partial = |text: &str| {
-            let _ = env.with_local_frame(16, |local_env| {
-                notify_partial_with_session(local_env, &obj, text, session_id);
-                Ok::<(), jni::errors::Error>(())
-            });
-        };
-        engine::transcribe_stream_shared(&engine_arc, &rx, &mut drain, &mut partial)
-    };
-
-    // Keep streaming_active transitions serialized with stop_recording on Err
-    // so mid-stream failure never triggers both an early pump callback and a
-    // second whole-buffer callback from stop_recording.
-    if let Err(msg) = result {
-        if msg == "Canceled" {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
+    match outcome {
+        StreamOutcome::Completed { text, captured } => {
             crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            return;
-        }
-        let still_active = {
-            let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-            streaming_active.store(false, Ordering::SeqCst);
-            if session_active.load(Ordering::SeqCst) {
-                let mut b = buffer.lock().unwrap_or_else(|p| p.into_inner());
-                if b.is_empty() {
-                    *b = std::mem::take(&mut local);
-                } else if !local.is_empty() {
-                    local.extend_from_slice(&b);
-                    *b = std::mem::take(&mut local);
-                }
-                true
+            if session_cancelled.load(Ordering::SeqCst) {
+                return;
+            }
+            if captured {
+                deliver_transcript(&mut env, obj, &text, session_id, &session_cancelled);
             } else {
-                false
-            }
-        };
-        if still_active {
-            return;
-        }
-        if session_cancelled.load(Ordering::SeqCst) {
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            return;
-        }
-        if local.is_empty() {
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            notify_status_with_session(&mut env, obj, &format!("Error: {}", msg), session_id);
-        } else {
-            let fallback = engine::transcribe_shared(&engine_arc, local);
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            match fallback {
-                Ok(t) => {
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_status_with_session(&mut env, obj, "Ready", session_id);
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_text_with_session(&mut env, obj, &t, session_id);
-                }
-                Err(e) => {
-                    if !session_cancelled.load(Ordering::SeqCst) {
-                        notify_status_with_session(
-                            &mut env,
-                            obj,
-                            &format!("Error: {}", e),
-                            session_id,
-                        );
-                    }
-                }
-            }
-        }
-        return;
-    }
-
-    crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-
-    {
-        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        streaming_active.store(false, Ordering::SeqCst);
-    }
-
-    // A normal stop sets session_active=false but still permits this pump to
-    // deliver its final text. Replacement/cancel sets session_cancelled=true;
-    // reject that stale result before every delivery path below.
-    if session_cancelled.load(Ordering::SeqCst) {
-        return;
-    }
-
-    match result {
-        Ok(text) if !local.is_empty() => {
-            if session_cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            notify_status_with_session(&mut env, obj, "Ready", session_id);
-            if session_cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            notify_text_with_session(&mut env, obj, &text, session_id);
-        }
-        // Nothing was ever captured (instant stop).
-        Ok(_) => {
-            if !session_cancelled.load(Ordering::SeqCst) {
-                notify_status_with_session(
+                notify_error(
                     &mut env,
                     obj,
                     "Error: no audio recorded. Check microphone permissions.",
                     session_id,
+                    &session_cancelled,
                 );
             }
         }
-        Err(_) => unreachable!(),
+        StreamOutcome::Canceled => {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+        }
+        StreamOutcome::Skipped => {}
+        StreamOutcome::Failed {
+            message,
+            handed_off,
+            fallback,
+        } => {
+            if handed_off {
+                return;
+            }
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            if session_cancelled.load(Ordering::SeqCst) {
+                return;
+            }
+            match fallback {
+                None => notify_status_with_session(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", message),
+                    session_id,
+                ),
+                Some(Ok(text)) => {
+                    deliver_transcript(&mut env, obj, &text, session_id, &session_cancelled);
+                }
+                Some(Err(error)) => notify_error(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", error),
+                    session_id,
+                    &session_cancelled,
+                ),
+            }
+        }
     }
 }
 
 pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     let state_session_id = state.session_id;
-    // Drop the stream to stop recording; end the auto-stop monitor if running.
+
     state.session_active.store(false, Ordering::SeqCst);
     state.stream = None;
 
-    // If the streaming pump is (or is about to be) in charge, signal end of
-    // input and let it finalize + deliver the text. The stream_lock makes
-    // this decision atomic with the pump's start, so exactly one path
-    // delivers.
     {
         let _guard = state.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
         if state.streaming_active.load(Ordering::SeqCst) {
@@ -652,7 +481,6 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         .lock()
         .unwrap_or_else(|p| p.into_inner()) = None;
 
-    // Guard against empty buffer (mic permission denied, instant stop, etc.)
     if buffer.is_empty() {
         state.busy_guard = None;
         crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
@@ -681,16 +509,12 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     state.busy_guard = None;
     std::thread::spawn(move || {
         let _busy = worker_busy;
-        let mut env = match jvm.attach_current_thread() {
-            Ok(e) => e,
-            Err(_) => {
-                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-                return;
-            }
+        let Some(mut env) = attach_thread(&jvm, "voice session worker") else {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            return;
         };
         let obj = target_ref.as_obj();
 
-        // Wait for engine if somehow still loading
         if engine::get_engine().is_none() {
             if let Err(_) = engine::ensure_loaded(&mut env, obj) {
                 crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
@@ -707,61 +531,38 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
             }
             match res {
                 Ok(text) => {
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_status_with_session(&mut env, obj, "Ready", state_session_id);
-                    if session_cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    notify_text_with_session(&mut env, obj, &text, state_session_id);
+                    deliver_transcript(&mut env, obj, &text, state_session_id, &session_cancelled);
                 }
-                Err(e) => {
-                    if !session_cancelled.load(Ordering::SeqCst) {
-                        notify_status_with_session(
-                            &mut env,
-                            obj,
-                            &format!("Error: {}", e),
-                            state_session_id,
-                        );
-                    }
-                }
+                Err(e) => notify_error(
+                    &mut env,
+                    obj,
+                    &format!("Error: {}", e),
+                    state_session_id,
+                    &session_cancelled,
+                ),
             }
         } else {
             crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            if !session_cancelled.load(Ordering::SeqCst) {
-                notify_status_with_session(
-                    &mut env,
-                    obj,
-                    "Error: model not loaded",
-                    state_session_id,
-                );
-            }
+            notify_error(
+                &mut env,
+                obj,
+                "Error: model not loaded",
+                state_session_id,
+                &session_cancelled,
+            );
         }
     });
 }
 
 pub fn cancel_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
-    state.session_active.store(false, Ordering::SeqCst);
-    state.session_cancelled.store(true, Ordering::SeqCst);
     state.stream = None;
     state.busy_guard = None;
+    terminate_session_latches(
+        &state.session_active,
+        &state.session_cancelled,
+        &state.stream_cmd_tx,
+    );
     *state.audio_buffer.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
-    // Abort the streaming pump (if any); it delivers nothing on cancel.
-    if let Some(tx) = state
-        .stream_cmd_tx
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .clone()
-    {
-        let _ = tx.send(crate::engine::StreamCmd::Cancel);
-    }
-    // Clear the sender so a later recording cannot accidentally signal this
-    // session's channel.
-    *state
-        .stream_cmd_tx
-        .lock()
-        .unwrap_or_else(|p| p.into_inner()) = None;
     crate::corrector::clear_ephemeral_context_if_gen(state.ephemeral_gen);
     notify_status_with_session(
         &mut env,
@@ -794,24 +595,17 @@ mod tests {
     }
 
     #[test]
-    fn test_endpointing_state_transitions() {
-        let ep = Endpointing {
-            started_at: Instant::now(),
-            last_voice_ms: AtomicU64::new(0),
-            noise_floor_bits: AtomicU32::new(0.05f32.to_bits()),
-            speech_started: AtomicBool::new(false),
-            speech_run_samples: AtomicUsize::new(0),
-        };
+    fn endpointing_state_transitions() {
+        let ep = EndpointVad::new(0.05, 0.0, 1_600);
 
-        assert_eq!(ep.speech_started.load(Ordering::SeqCst), false);
-        assert_eq!(ep.speech_run_samples.load(Ordering::SeqCst), 0);
-        let floor = f32::from_bits(ep.noise_floor_bits.load(Ordering::Relaxed));
-        assert!((floor - 0.05).abs() < 1e-6);
+        assert!(!ep.started_talking());
+        assert_eq!(ep.samples_run(), 0);
+        assert!((ep.noise_floor() - 0.0).abs() < 1e-6);
 
-        ep.speech_run_samples.fetch_add(1600, Ordering::SeqCst);
-        assert_eq!(ep.speech_run_samples.load(Ordering::SeqCst), 1600);
-        ep.speech_started.store(true, Ordering::SeqCst);
-        assert_eq!(ep.speech_started.load(Ordering::SeqCst), true);
+        assert!(ep.observe(1_600, 1.0));
+        assert!(ep.started_talking());
+        assert!(!ep.observe(1_600, 1.0));
+        assert_eq!(ep.samples_run(), 1_600);
     }
 
     #[test]
@@ -823,22 +617,16 @@ mod tests {
 
         terminate_session_latches(&active, &cancelled, &cmd_tx);
 
-        // The auto-stop monitor and a pump still waiting for the engine observe
-        // the ended session (pump wait loop checks session_active each tick) and
-        // exit instead of re-arming.
         assert!(!active.load(Ordering::SeqCst));
-        // A pump already streaming must drop any late result: the delivery
-        // checks reject a terminated session.
+
         assert!(cancelled.load(Ordering::SeqCst));
-        // A pump blocked inside the native streaming loop cannot see the flag;
-        // it must be woken with the Cancel command.
+
         assert!(matches!(
             rx.try_recv(),
             Ok(crate::engine::StreamCmd::Cancel)
         ));
         assert!(cmd_tx.lock().unwrap_or_else(|p| p.into_inner()).is_none());
 
-        // Repeated termination is idempotent: no second command, no panic.
         terminate_session_latches(&active, &cancelled, &cmd_tx);
         assert!(rx.try_recv().is_err());
     }

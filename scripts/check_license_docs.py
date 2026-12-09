@@ -5,8 +5,8 @@ Policy encoded here:
 
 * the application source code is **MIT** (root ``LICENSE``), unchanged from
   upstream, and every publication surface says so;
-* the bundled Nemotron GGUF is **OpenMDW-1.1**, never described as MIT, and its
-  agreement plus the upstream ``NOTICE`` travel with the model;
+* the Nemotron GGUF the app downloads is **OpenMDW-1.1**, never described as
+  MIT, and its agreement plus the upstream ``NOTICE`` ship with the app;
 * the GGUF download is pinned to the verified immutable Hugging Face revision
   and to the reviewed SHA-256 rather than ``resolve/main``;
 * no CC-BY-4.0 claim survives anywhere (the model was never CC-BY-4.0);
@@ -277,22 +277,23 @@ def check_packaged_copies(root: Path) -> None:
     same_file(root, "THIRD_PARTY_NOTICES.md", "app/src/main/assets/THIRD_PARTY_NOTICES.md")
     for name in LICENSE_TEXTS:
         same_file(root, f"licenses/{name}", f"app/src/main/assets/licenses/{name}")
-    same_file(root, "MODEL_LICENSE.md", "model_assets/src/main/assets/MODEL_LICENSE.md")
-    same_file(root, "MODEL_NOTICE.md", "model_assets/src/main/assets/MODEL_NOTICE.md")
+    same_file(root, "MODEL_LICENSE.md", "app/src/main/assets/MODEL_LICENSE.md")
+    same_file(root, "MODEL_NOTICE.md", "app/src/main/assets/MODEL_NOTICE.md")
 
 
 def check_model_pin(root: Path) -> None:
-    """The bundled model must come from an immutable revision, by hash."""
+    """The runtime download must come from an immutable revision, by hash."""
+    # The GGUF is a separately licensed data asset, never part of the app:
+    # v1.0.6 and earlier packaged it in the base module and in a
+    # :model_assets install-time asset pack. Re-adding either one would put
+    # 560 MB of model inside the artifact again.
     gradle = read(root, "app/build.gradle.kts")
-    # Report the unpinned URL before the missing pin: the actionable defect is
-    # "follows a moving branch", not "the constant changed".
-    if f"{MODEL_REPO}/resolve/main" in gradle:
-        fail(
-            "app/build.gradle.kts still downloads the bundled model from "
-            "resolve/main; pin it to a verified commit"
-        )
-    require_phrase("app/build.gradle.kts", gradle, MODEL_SHA256)
-    require_phrase("app/build.gradle.kts", gradle, "/resolve/" + PINNED_GGUF_REVISION)
+    for bundled in ("model_assets", "builtin-model"):
+        if bundled in gradle:
+            fail(
+                f"app/build.gradle.kts packages a bundled model again ({bundled}); "
+                "the GGUF is a separately licensed download, not part of the artifact"
+            )
 
     main_activity = read(root, "app/src/main/java/dev/notune/transcribe/MainActivity.java")
     if f"{MODEL_REPO}/resolve/main" in main_activity:
@@ -303,6 +304,7 @@ def check_model_pin(root: Path) -> None:
     require_phrase(
         "MainActivity.java", main_activity, "/resolve/" + PINNED_GGUF_REVISION
     )
+    require_phrase("MainActivity.java", main_activity, MODEL_SHA256)
 
 
 def check_absent_audio(root: Path) -> None:

@@ -31,10 +31,10 @@ not retrained or fine-tuned.
 - The conversion is attributed to `handy-computer` and to the
   `transcribe.cpp` toolchain, not to this repository. Aura Transcribe does not
   claim authorship of the model or of the conversion.
-- This notice must travel with the model. It is packaged at
-  `assets/MODEL_NOTICE.md` (APK) and
-  `model_assets/assets/MODEL_NOTICE.md` (AAB), next to the GGUF itself, and the
-  build/CI gates reject an artifact without it.
+- This notice must travel with the model. It ships in the app's own assets at
+  `assets/MODEL_NOTICE.md` (APK) and `base/assets/MODEL_NOTICE.md` (AAB), next
+  to the agreement, and `scripts/verify_artifact_notices.py` rejects an
+  artifact without it.
 
 The model is governed by OpenMDW-1.1, not MIT. The full agreement is reproduced
 in [`MODEL_LICENSE.md`](MODEL_LICENSE.md).
