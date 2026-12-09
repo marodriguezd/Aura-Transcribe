@@ -71,7 +71,7 @@
     <string name="pack_ultralight_title">⚡ Ultraleichtes Offline-Paket (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M für ultraschnelle, speicherschonende 100% Offline-Transkription.</string>
     <string name="pack_pro_title">🏆 Pro Integriertes Paket (Empfohlen)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B (integriert) + AI Fix Cloud für maximale Präzision, technische Begriffe und intelligente Formatierung.</string>
+    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud für maximale Präzision, technische Begriffe und intelligente Formatierung.</string>
     <string name="pack_multilingual_title">🚀 Whisper Erweitertes Paket</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo für lautes Audio, starke Akzente und Transkription in 99 Sprachen.</string>
     <string name="models_desc">Das integrierte Modell funktioniert sofort. Du kannst auch jedes heruntergeladene transcribe.cpp-GGUF-Modell importieren. Die App bleibt vollständig offline; Downloads laufen über deinen Browser. Die Sprach-Tastatur übernimmt einen Modellwechsel nach ihrem Neustart.</string>
@@ -195,6 +195,10 @@
     <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
+    <string name="model_choice_title">Sprachmodell wählen</string>
+    <string name="model_choice_body">Es ist kein Modell enthalten. Beide Empfehlungen wiegen ähnlich viel; wähle die passende für deine Nutzung.</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
     <string name="debug_model_title">Debug-Modell erforderlich</string>
     <string name="debug_model_body">Dieser Debug-Build enthält nicht das Sprachmodell. Jetzt herunterladen (~%1$s)? Eine WLAN-Verbindung wird empfohlen.</string>
     <string name="debug_model_download">Herunterladen</string>

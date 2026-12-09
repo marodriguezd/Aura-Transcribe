@@ -71,7 +71,7 @@
     <string name="pack_ultralight_title">⚡ Pack Ultraligero Offline (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para transcripción 100% offline, ultrarrápida y de bajo consumo.</string>
     <string name="pack_pro_title">🏆 Pack Pro Integrado (Recomendado)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B (embebido) + AI Fix Cloud para máxima precisión, términos técnicos y formato inteligente.</string>
+    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud para máxima precisión, términos técnicos y formato inteligente.</string>
     <string name="pack_multilingual_title">🚀 Pack Whisper Extendido</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
     <string name="models_desc">El modelo integrado funciona al instante. También puedes importar cualquier modelo GGUF de transcribe.cpp que hayas descargado. La app permanece totalmente sin conexión; las descargas se hacen en tu navegador. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
@@ -195,6 +195,10 @@
     <string name="cw_auto_learn_enable">Aprender palabras corregidas automáticamente</string>
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
+    <string name="model_choice_title">Elige tu modelo de voz</string>
+    <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones pesan parecido; elige la que encaje con cómo usas la app.</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
     <string name="debug_model_title">Modelo de depuración requerido</string>
     <string name="debug_model_body">Esta compilación de depuración no incluye el modelo de voz. ¿Descargarlo ahora (~%1$s)? Se recomienda conexión Wi-Fi.</string>
     <string name="debug_model_download">Descargar</string>

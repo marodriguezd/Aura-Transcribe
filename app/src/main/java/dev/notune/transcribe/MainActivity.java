@@ -27,6 +27,7 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.NotificationCompat;
@@ -113,10 +114,38 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
 
-    private static final String DEBUG_MODEL_NAME =
-            "nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf";
-    private static final String DEBUG_MODEL_SHA256 =
-            "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65";
+    private static final class ModelChoice {
+        final String name;
+        final String sha256;
+        final String url;
+        final long sizeBytes;
+        final int labelRes;
+
+        ModelChoice(String name, String sha256, String url, long sizeBytes, int labelRes) {
+            this.name = name;
+            this.sha256 = sha256;
+            this.url = url;
+            this.sizeBytes = sizeBytes;
+            this.labelRes = labelRes;
+        }
+    }
+
+    private static final ModelChoice PARAKEET_V3 = new ModelChoice(
+            "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
+            "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181",
+            "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf?download=true",
+            485425504L,
+            R.string.model_choice_parakeet);
+
+    private static final ModelChoice NEMOTRON = new ModelChoice(
+            "nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf",
+            "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd",
+            "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf?download=true",
+            495831520L,
+            R.string.model_choice_nemotron);
+
+    private static final ModelChoice[] RECOMMENDED_DOWNLOADS = { PARAKEET_V3, NEMOTRON };
+    private static volatile ModelChoice selectedModel;
 
     private static final AtomicBoolean isDownloadingDebugModel = new AtomicBoolean(false);
     private static final AtomicBoolean cancelDebugModelDownload = new AtomicBoolean(false);
@@ -411,16 +440,7 @@ public class MainActivity extends AppCompatActivity {
         if (rgMic == null) return;
 
         SettingsManager sm = new SettingsManager(this);
-        String currentMode = sm.getMicMode();
-        if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY.equals(currentMode)) {
-            rgMic.check(R.id.rb_mic_bluetooth);
-        } else if (AudioDeviceManager.MIC_MODE_AUTO.equals(currentMode)) {
-            rgMic.check(R.id.rb_mic_auto);
-        } else {
-            rgMic.check(R.id.rb_mic_builtin);
-        }
-
-        rgMic.setOnCheckedChangeListener((group, checkedId) -> {
+        RadioGroup.OnCheckedChangeListener listener = (group, checkedId) -> {
             String newMode;
             if (checkedId == R.id.rb_mic_bluetooth) {
                 newMode = AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY;
@@ -436,6 +456,19 @@ public class MainActivity extends AppCompatActivity {
             }
             sm.setMicMode(newMode);
             updateConnectedMicsList();
+        };
+        rgMic.setOnCheckedChangeListener(listener);
+        AudioDeviceManager.withMicMode(this, currentMode -> {
+            if (isFinishing() || isDestroyed()) return;
+            rgMic.setOnCheckedChangeListener(null);
+            if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY.equals(currentMode)) {
+                rgMic.check(R.id.rb_mic_bluetooth);
+            } else if (AudioDeviceManager.MIC_MODE_AUTO.equals(currentMode)) {
+                rgMic.check(R.id.rb_mic_auto);
+            } else {
+                rgMic.check(R.id.rb_mic_builtin);
+            }
+            rgMic.setOnCheckedChangeListener(listener);
         });
 
         updateConnectedMicsList();
@@ -484,13 +517,16 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        AudioDeviceManager.withMicMode(this, this::startMicTestWithMode);
+    }
+
+    private void startMicTestWithMode(String micMode) {
+        if (isFinishing() || isDestroyed()) return;
+
         com.google.android.material.button.MaterialButton btnTest = findViewById(R.id.btn_mic_test);
         MicLevelView levelView = findViewById(R.id.mic_test_level_view);
         ImageView micIcon = findViewById(R.id.mic_test_icon);
         TextView txtDevice = findViewById(R.id.text_active_mic_device);
-
-        SettingsManager sm = new SettingsManager(this);
-        String micMode = sm.getMicMode();
 
         boolean started = micTestBridge.start(this, micMode, new AudioRecordBridge.Callback() {
             @Override
@@ -699,10 +735,9 @@ public class MainActivity extends AppCompatActivity {
 
         final int generation = modelProbeGeneration.incrementAndGet();
         final AssetManager assets = getAssets();
-        final File filesDir = getFilesDir();
 
         new Thread(() -> {
-            final boolean ready = ModelAvailability.isModelReady(assets, filesDir);
+            final boolean ready = ModelAvailability.isModelReady(assets, getFilesDir());
             runOnUiThread(() -> {
                 modelProbeInFlight = false;
 
@@ -712,24 +747,43 @@ public class MainActivity extends AppCompatActivity {
                 if (ready) {
                     initNative(this);
                 } else {
-                    showDownloadDialog(
-                            getString(R.string.debug_model_body, getString(R.string.debug_model_size)),
-                            R.string.debug_model_download);
+                    showModelChooser(null);
                 }
             });
         }, "model-probe").start();
     }
 
-    private void showDownloadDialog(CharSequence message, int positiveText) {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.debug_model_title)
-                .setMessage(message)
-                .setCancelable(false)
-                .setPositiveButton(positiveText,
-                        (d, w) -> requestNotificationPermissionThenStartDownload())
+    private void showModelChooser(String error) {
+        String body = getString(R.string.model_choice_body);
+        if (error != null && !error.isEmpty()) body = error + "\n\n" + body;
+        View content = getLayoutInflater().inflate(R.layout.dialog_model_choice, null);
+        int[] optionIds = { R.id.model_option_parakeet, R.id.model_option_nemotron };
+        int[] labelIds = {
+                R.id.model_option_parakeet_label, R.id.model_option_nemotron_label
+        };
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.model_choice_title)
+                .setMessage(body)
+                .setView(content)
                 .setNegativeButton(R.string.debug_model_cancel,
                         (d, w) -> statusText.setText(R.string.debug_model_cancelled))
-                .show();
+                .setCancelable(false)
+                .create();
+        for (int i = 0; i < RECOMMENDED_DOWNLOADS.length; i++) {
+            ModelChoice choice = RECOMMENDED_DOWNLOADS[i];
+            ((TextView) content.findViewById(labelIds[i]))
+                    .setText(getString(choice.labelRes, formatModelSize(choice.sizeBytes)));
+            content.findViewById(optionIds[i]).setOnClickListener(v -> {
+                selectedModel = choice;
+                dialog.dismiss();
+                requestNotificationPermissionThenStartDownload();
+            });
+        }
+        dialog.show();
+    }
+
+    private static String formatModelSize(long bytes) {
+        return Math.round(bytes / 1_000_000.0) + " MB";
     }
 
     private void requestNotificationPermissionThenStartDownload() {
@@ -745,6 +799,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startDebugModelDownload() {
+        if (selectedModel == null) return;
         boolean started = isDownloadingDebugModel.compareAndSet(false, true);
         statusText.setText(R.string.debug_model_downloading);
         if (!started) return;
@@ -755,17 +810,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void runDebugModelDownload(Context appContext) {
+        ModelChoice choice = selectedModel;
+        if (choice == null) return;
         File tmp = null;
         try {
             File modelsDir = prepareModelDirectory(appContext);
             if (modelsDir == null) return;
 
-            File dest = new File(modelsDir, DEBUG_MODEL_NAME);
-            tmp = new File(modelsDir, DEBUG_MODEL_NAME + ".tmp");
+            File dest = new File(modelsDir, choice.name);
+            tmp = new File(modelsDir, choice.name + ".tmp");
             if (tmp.exists()) tmp.delete();
 
-            downloadToTemp(appContext, tmp);
-            installDownloadedModel(appContext, tmp, dest);
+            downloadToTemp(appContext, tmp, choice);
+            installDownloadedModel(appContext, tmp, dest, choice);
 
             postToUi(ui -> {
                 ui.statusText.setText(R.string.debug_model_downloaded);
@@ -807,9 +864,8 @@ public class MainActivity extends AppCompatActivity {
         return modelsDir;
     }
 
-    private void downloadToTemp(Context appContext, File tmp) throws IOException {
-        String url = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/"
-                + DEBUG_MODEL_NAME + "?download=true";
+    private void downloadToTemp(Context appContext, File tmp, ModelChoice choice) throws IOException {
+        String url = choice.url;
 
         OkHttpClient client = new OkHttpClient.Builder()
                 .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
@@ -846,29 +902,30 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Verifies the downloaded file and promotes it to the active model. */
-    private void installDownloadedModel(Context appContext, File tmp, File dest) throws IOException {
+    private void installDownloadedModel(Context appContext, File tmp, File dest, ModelChoice choice)
+            throws IOException {
         String actualHash = FileSha256.sha256Hex(tmp);
         if (cancelDebugModelDownload.get()) {
             tmp.delete();
             throw new CancellationException();
         }
-        if (!DEBUG_MODEL_SHA256.equalsIgnoreCase(actualHash)) {
+        if (!choice.sha256.equalsIgnoreCase(actualHash)) {
             tmp.delete();
             throw new IOException(appContext.getString(R.string.debug_model_checksum_mismatch,
-                    DEBUG_MODEL_SHA256, actualHash));
+                    choice.sha256, actualHash));
         }
 
         synchronized (debugModelFinalizationLock) {
             if (cancelDebugModelDownload.get()) throw new CancellationException();
             if (!tmp.renameTo(dest)) throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
 
-            MarkerFileHelper.writeString(appContext, "active_model", DEBUG_MODEL_NAME);
+            MarkerFileHelper.writeString(appContext, "active_model", choice.name);
             if (cancelDebugModelDownload.get()) {
                 MarkerFileHelper.delete(appContext, "active_model");
                 dest.delete();
                 throw new CancellationException();
             }
-            if (!DEBUG_MODEL_NAME.equals(
+            if (!choice.name.equals(
                     MarkerFileHelper.readString(appContext, "active_model", ""))) {
                 dest.delete();
                 throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
@@ -953,8 +1010,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onModelDownloadFailed(String reason) {
-        statusText.setText(getString(R.string.debug_model_error, reason));
-        showDownloadDialog(getString(R.string.debug_model_error, reason), R.string.debug_model_retry);
+        String message = getString(R.string.debug_model_error, reason);
+        statusText.setText(message);
+        showModelChooser(message);
     }
 
     private native void initNative(MainActivity activity);

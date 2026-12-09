@@ -1,7 +1,7 @@
 # Model NOTICE of Modifications
 
-**Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf`
-**SHA-256:** `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65`
+**Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf`
+**SHA-256:** `41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd`
 **Base model:** [nvidia/nemotron-3.5-asr-streaming-0.6b](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA Corporation
 **GGUF distribution:** [handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) at revision `53ce288f69326b415aeef030cfcb02a08a8096dd`
 
@@ -36,5 +36,26 @@ not retrained or fine-tuned.
   to the agreement, and `scripts/verify_artifact_notices.py` rejects an
   artifact without it.
 
-The model is governed by OpenMDW-1.1, not MIT. The full agreement is reproduced
-in [`MODEL_LICENSE.md`](MODEL_LICENSE.md).
+The Nemotron model is governed by OpenMDW-1.1, not MIT. The full agreement is
+reproduced in [`MODEL_LICENSE.md`](MODEL_LICENSE.md).
+
+---
+
+## Parakeet TDT 0.6B v3
+
+**Artifact:** `parakeet-tdt-0.6b-v3-Q4_K_M.gguf`
+**SHA-256:** `b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181`
+**Base model:** [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA Corporation
+**GGUF distribution:** [handy-computer/parakeet-tdt-0.6b-v3-gguf](https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf) at revision `d8d8c32cb2017c57e5307767343e97870f8a7f53`
+
+The GGUF is a quantized repackaging of the NVIDIA weights by `handy-computer`
+for `transcribe.cpp`: tensors were renamed and re-laid-out, and the `Q4_K_M`
+file stores them at reduced numeric precision. The weights were not retrained
+or fine-tuned.
+
+**Attribution:** "Parakeet TDT 0.6B v3" by NVIDIA Corporation, converted to GGUF
+by `handy-computer`, licensed under Creative Commons Attribution 4.0
+International (CC-BY-4.0). Aura Transcribe is not affiliated with NVIDIA or
+`handy-computer`. The full license text ships at
+[`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt) and the obligations are
+summarized in [`MODEL_LICENSE.md`](MODEL_LICENSE.md).

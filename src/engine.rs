@@ -80,8 +80,9 @@ impl Engine {
             return Err(format!("model file not found: {}", model_path.display()));
         }
         let model = transcribe_cpp::Model::load(model_path).map_err(|e| e.to_string())?;
+        let caps = model.capabilities().map_err(|e| e.to_string())?;
 
-        let task = if translate && model.capabilities().supports_translate {
+        let task = if translate && caps.supports_translate {
             transcribe_cpp::Task::Translate
         } else {
             if translate {
@@ -112,7 +113,6 @@ impl Engine {
             None
         };
 
-        let caps = model.capabilities();
         let supports_streaming = caps.supports_streaming;
         let native_lang_detect = caps.supports_language_detect;
         let stream_ext = if supports_streaming

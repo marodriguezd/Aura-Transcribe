@@ -535,6 +535,33 @@ public final class AudioDeviceManager {
         }
     }
 
+    /**
+     * Delivers the microphone preference without touching disk on the caller's
+     * thread: synchronously from the in-memory cache when it is known, or on the
+     * main thread once the background read lands.
+     */
+    public static void withMicMode(Context context, Consumer<String> callback) {
+        if (callback == null) return;
+        String cached = sMicMode;
+        if (cached != null) {
+            callback.accept(cached);
+            return;
+        }
+        if (context == null) {
+            callback.accept(MIC_MODE_BUILTIN_ONLY);
+            return;
+        }
+        primeMicMode(context);
+        synchronized (MIC_MODE_LOCK) {
+            cached = sMicMode;
+            if (cached == null) {
+                MIC_MODE_WAITERS.add(callback);
+                return;
+            }
+        }
+        callback.accept(cached);
+    }
+
     public static boolean shouldShowHeadsetIcon(Context context) {
         if (context == null) return false;
         primeMicMode(context);
