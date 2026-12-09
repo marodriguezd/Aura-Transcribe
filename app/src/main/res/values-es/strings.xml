@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">¿Eliminar \"%1$s\" del almacenamiento LLM local?</string>
     <string name="pp_local_model_deleted">Modelo local eliminado</string>
     <string name="pp_local_model_use">Usar modelo</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s palabras</string>
+    <string name="home_stats_spoken_so_far">dictadas hasta ahora</string>
+    <string name="home_stats_detail">%1$d dictados · %2$d hoy</string>
+    <string name="home_start_title">¡Empieza a dictar!</string>
+    <string name="home_start_steps">Abre cualquier app → toca un campo de texto → toca la burbuja → habla</string>
+    <string name="home_start_button">Mostrar la burbuja</string>
+    <string name="home_today_title">Hoy</string>
+    <string name="home_history_empty">Aún no hay dictados. Toca la burbuja y habla: tus palabras aparecerán aquí.</string>
+    <string name="home_history_clear">Borrar historial</string>
 </resources>
