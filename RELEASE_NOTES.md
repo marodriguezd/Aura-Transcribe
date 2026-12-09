@@ -1,9 +1,9 @@
-# Aura Transcribe v1.0.7
+# Aura Transcribe v1.0.8
 
-1.0.7 turns the pill into a push-to-talk control that follows the caret. Press and hold the bubble to dictate, release to submit; a quick tap opens the card for a hands-free session. The hold arms after a short delay and drops on a drag.
+1.0.8 turns the collapsed floating dictation pill into a high-contrast capsule inspired by desktop dictation overlays, expands post-processing with built-in style presets, removes the bundled speech model from the app package, and delivers the 1.0.8 code-size programme.
 
-The pill slides to the focused field's caret and follows it while you type: it glides above the cursor's line, moves under it when the field sits at the top of the screen, and stays inside the system bars. It works with the text-field scope on and off — that switch only decides whether the pill is visible — and slides back to your spot when no field is focused. TextView fields report the caret's rectangle; WebView and Compose fields fall back to the field's edge. Closing the card takes the pill back to the caret, not to an edge.
+The collapsed pill now sits on `colorSurfaceInverse` / `colorOnSurfaceInverse` for legibility across light and dark wallpapers, shows the live waveform while idle, keeps the 56 dp microphone glyph at rest, and widens during recording into a `[X] · waveform · [✓]` capsule (or a progress spinner between cancel and stop while transcribing). Both 48 dp actions derive from the session state and clamp inside the screen edges; the expanded card keeps its previous layout.
 
-The pill steps out of password fields, dictation is capped at five minutes with a warning one minute before, and dragging it onto the hide target snoozes it — remembered across a restart, so a kill does not bring it back. Delivery stays honest: ✓ Inserted only when the text landed, ✓ Copied when it went to the clipboard, and a delivery that never opened the card confirms on the pill itself. While words stream into the card, a stop control stays in its header, because the live transcript replaces the record row.
+Post-processing adds three reserved style presets (`formal`, `casual`, and `very casual`) alongside the built-in default, adjusting capitalization, spacing, and punctuation only without rewriting wording. Presets support overrides, restore to shipped text, per-app routing, and translations across all eight UI locales.
 
-The single-process architecture, JNI surface and permissions stay unchanged.
+The release APK and AAB no longer package a GGUF model or `:model_assets` pack: the app offers a verified Nemotron download on first run, imports local `.gguf` models, links alternative models, and ships OpenMDW notices. Production code drops by a quarter with unchanged single-process behaviour, JNI surface, and permissions.
