@@ -48,6 +48,8 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.widget.ImageViewCompat;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class FloatingOverlayService extends Service {
     private static final String TAG = "FloatingOverlayService";
@@ -145,6 +147,17 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSnoozeReturnRunnable = this::leaveSnooze;
     private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
+    private final LatestValue mPendingBubblePosition = new LatestValue();
+    private ExecutorService mPositionWriter;
+    private final Runnable mWriteBubblePosition = () -> {
+        String value = mPendingBubblePosition.take();
+        if (value == null) return;
+        try {
+            MarkerFileHelper.writeString(getApplicationContext(), BUBBLE_POS_MARKER, value);
+        } catch (RuntimeException t) {
+            Log.w(TAG, "Could not save the bubble position", t);
+        }
+    };
     Handler mMainHandler;
     private final OverlaySessionController mSession = new OverlaySessionController();
     private String mLastStatus = "Ready";
@@ -157,6 +170,11 @@ public class FloatingOverlayService extends Service {
     public void onCreate() {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
+        mPositionWriter = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "overlay-position");
+            t.setDaemon(true);
+            return t;
+        });
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         mDismiss = new OverlayDismissTarget(this);
         mScope = new OverlayScopeController(this);
@@ -757,6 +775,7 @@ public class FloatingOverlayService extends Service {
             mStatusText.setText(R.string.floating_status_ready);
         }
 
+        boolean wasVisible = isPanelVisible();
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
         if (mMoreButton != null) mMoreButton.setRotation(0f);
         mBubbleRoot.setVisibility(View.GONE);
@@ -764,11 +783,17 @@ public class FloatingOverlayService extends Service {
         if (mPpToggle != null) syncPostProcessToggle();
 
         resizeWindow(true);
+        if (!wasVisible) animatePanelIn();
 
         updatePillGlyph();
     }
 
     private void collapsePanel() {
+        if (mPanelRoot != null) {
+            mPanelRoot.animate().cancel();
+            mPanelRoot.setAlpha(1f);
+            mPanelRoot.setTranslationY(0f);
+        }
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
 
@@ -786,6 +811,43 @@ public class FloatingOverlayService extends Service {
         mScope.apply();
 
         updatePillGlyph();
+        animatePillIn();
+    }
+
+    /** Fades the card in from just below its resting place; geometry is already final. */
+    private void animatePanelIn() {
+        if (mPanelRoot == null) return;
+        mPanelRoot.animate().cancel();
+        if (!motionAllowed()) {
+            mPanelRoot.setAlpha(1f);
+            mPanelRoot.setTranslationY(0f);
+            return;
+        }
+        float offset = 10 * getResources().getDisplayMetrics().density;
+        mPanelRoot.setAlpha(0f);
+        mPanelRoot.setTranslationY(offset);
+        mPanelRoot.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(200)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    /** Fades the pill back in after the card closes, without touching its geometry. */
+    private void animatePillIn() {
+        if (mBubbleRoot == null) return;
+        mBubbleRoot.animate().cancel();
+        if (!motionAllowed()) {
+            mBubbleRoot.setAlpha(1f);
+            return;
+        }
+        mBubbleRoot.setAlpha(0f);
+        mBubbleRoot.animate()
+                .alpha(1f)
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private void setActionStripExpanded(boolean expanded) {
@@ -944,7 +1006,10 @@ public class FloatingOverlayService extends Service {
     }
 
     private void saveBubblePosition() {
-        MarkerFileHelper.writeString(this, BUBBLE_POS_MARKER, mBubbleX + "," + mBubbleY);
+        mPendingBubblePosition.set(mBubbleX + "," + mBubbleY);
+        if (mPositionWriter != null && !mPositionWriter.isShutdown()) {
+            mPositionWriter.execute(mWriteBubblePosition);
+        }
     }
 
     int[] systemBarInsets() {
@@ -1156,7 +1221,7 @@ public class FloatingOverlayService extends Service {
     private void startPulseAnimation() {
         stopPulseAnimation();
 
-        if (isTouchExplorationEnabled()) return;
+        if (!motionAllowed()) return;
         mPulseAnimator = ValueAnimator.ofFloat(1f, 1.08f);
         mPulseAnimator.setDuration(600);
         mPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -1532,12 +1597,17 @@ public class FloatingOverlayService extends Service {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
                     com.google.android.material.R.attr.colorOnSurfaceInverse));
         }
-        int pillContentColor = MaterialColors.getColor(mBubbleRoot != null ? mBubbleRoot : mOverlayView,
+        View pillHost = mBubbleRoot != null ? mBubbleRoot : mOverlayView;
+        int pillContentColor = MaterialColors.getColor(pillHost,
                 com.google.android.material.R.attr.colorOnSurfaceInverse);
-        for (ImageView action : new ImageView[]{mPillCancel, mPillConfirm}) {
-            if (action != null) {
-                ImageViewCompat.setImageTintList(action, ColorStateList.valueOf(pillContentColor));
-            }
+        if (mPillCancel != null) {
+            ImageViewCompat.setImageTintList(mPillCancel,
+                    ColorStateList.valueOf(pillContentColor));
+        }
+        if (mPillConfirm != null) {
+            ImageViewCompat.setImageTintList(mPillConfirm, ColorStateList.valueOf(
+                    MaterialColors.getColor(mPillConfirm,
+                            com.google.android.material.R.attr.colorOnPrimary)));
         }
         int waveAttr = OverlayTheming.waveColorAttr(mSession.isRecording());
         if (mPanelWaveform != null) mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
@@ -1565,6 +1635,70 @@ public class FloatingOverlayService extends Service {
         updatePillGlyph();
     }
 
+    private boolean motionAllowed() {
+        return !isTouchExplorationEnabled() && ValueAnimator.areAnimatorsEnabled();
+    }
+
+    private void revealPillAction(ImageView action, boolean show) {
+        if (action == null) return;
+        boolean visible = action.getVisibility() == View.VISIBLE;
+        if (show == visible) return;
+        if (!show) {
+            action.animate().cancel();
+            action.setVisibility(View.GONE);
+            action.setAlpha(1f);
+            action.setScaleX(1f);
+            action.setScaleY(1f);
+            return;
+        }
+        action.setVisibility(View.VISIBLE);
+        if (!motionAllowed()) {
+            action.setAlpha(1f);
+            action.setScaleX(1f);
+            action.setScaleY(1f);
+            return;
+        }
+        action.setAlpha(0f);
+        action.setScaleX(0.6f);
+        action.setScaleY(0.6f);
+        action.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    private void revealBubbleWaveform(boolean show) {
+        if (mBubbleWaveform == null) return;
+        if (!show) {
+            mBubbleWaveform.animate().cancel();
+            mBubbleWaveform.setVisibility(View.GONE);
+            mBubbleWaveform.setAlpha(1f);
+            mBubbleWaveform.setScaleY(1f);
+            return;
+        }
+        if (mBubbleWaveform.getVisibility() == View.VISIBLE
+                && mBubbleWaveform.getAlpha() > 0.99f) {
+            return;
+        }
+        mBubbleWaveform.setVisibility(View.VISIBLE);
+        if (!motionAllowed()) {
+            mBubbleWaveform.setAlpha(1f);
+            mBubbleWaveform.setScaleY(1f);
+            return;
+        }
+        mBubbleWaveform.setAlpha(0f);
+        mBubbleWaveform.setScaleY(0.6f);
+        mBubbleWaveform.animate()
+                .alpha(1f)
+                .scaleY(1f)
+                .setDuration(180)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
     private void updatePillGlyph() {
         if (mIsDestroyed || mBubbleIcon == null) return;
 
@@ -1580,9 +1714,7 @@ public class FloatingOverlayService extends Service {
         if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
         boolean wave = !busy && !mIsResting && glyph == OverlayPillPolicy.Glyph.MIC;
         mBubbleIcon.setVisibility(busy || wave ? View.GONE : View.VISIBLE);
-        if (mBubbleWaveform != null) {
-            mBubbleWaveform.setVisibility(wave ? View.VISIBLE : View.GONE);
-        }
+        revealBubbleWaveform(wave);
         if (!busy) {
             int iconRes;
             int tintAttr;
@@ -1615,8 +1747,8 @@ public class FloatingOverlayService extends Service {
                 mSession.isRecording(), mSession.isResultPending());
         boolean confirm = OverlayPillPolicy.showsConfirm(
                 mSession.isRecording(), mSession.isResultPending());
-        if (mPillCancel != null) mPillCancel.setVisibility(cancel ? View.VISIBLE : View.GONE);
-        if (mPillConfirm != null) mPillConfirm.setVisibility(confirm ? View.VISIBLE : View.GONE);
+        revealPillAction(mPillCancel, cancel);
+        revealPillAction(mPillConfirm, confirm);
         if (mBubbleContent != null && !mIsResting) {
             int pad = (int) ((cancel || confirm ? 4 : 14)
                     * getResources().getDisplayMetrics().density);
@@ -1770,6 +1902,7 @@ public class FloatingOverlayService extends Service {
         mMainHandler.removeCallbacksAndMessages(null);
 
         if (mOverlayView != null && !isAnchoredToField()) saveBubblePosition();
+        if (mPositionWriter != null) mPositionWriter.shutdown();
         if (mSession.isActive()) {
             mSession.reset();
             try { cancelRecording(); } catch (Throwable ignored) { }

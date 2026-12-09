@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Floating overlay card, owned exclusively by overlay_floating_dictation.xml.
+     It is deliberately a separate drawable from bg_dictation_card.xml, which the
+     voice keyboard still uses: the IME must not change when the overlay evolves.
+
+     The fill is one tonal step above the IME card (highest container) because
+     this card floats over arbitrary third-party content, and the hairline keeps
+     a crisp edge where the translucent surface meets a busy background. The 24 dp
+     radius matches the collapsed capsule so the pill reads as the same object
+     expanded. FloatingOverlayService applies Drawable#setAlpha on its own copy
+     (OverlayTheming.cardSurfaceAlpha), so the opacity decision stays in one
+     place for every API level. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/colorSurfaceContainerHighest" />
+    <corners android:radius="24dp" />
+    <stroke
+        android:width="1dp"
+        android:color="?attr/colorOutlineVariant" />
+</shape>

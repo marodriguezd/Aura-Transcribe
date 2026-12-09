@@ -30,12 +30,25 @@
         <item name="android:windowSoftInputMode">stateUnchanged</item>
     </style>
 
+    <!-- Shared toolbar chrome: flat surface, no elevation band, and a
+         consistent title scale across every screen. -->
+    <style name="AuraToolbar">
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
+    </style>
+
     <!-- Shared card chrome: every settings card is a full-width MaterialCardView
-         with 16 dp inner padding and 16 dp between cards. -->
+         with a hairline outline and no shadow, so grouping comes from the
+         surface tone and spacing instead of stacked drop shadows. -->
     <style name="AuraCard">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginBottom">16dp</item>
-        <item name="contentPadding">16dp</item>
+        <item name="android:layout_marginBottom">@dimen/section_spacing</item>
+        <item name="contentPadding">@dimen/card_content_padding</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
+        <item name="cardCornerRadius">@dimen/m3_shape_corner_large</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
     </style>
 </resources>
