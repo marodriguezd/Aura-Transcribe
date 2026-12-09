@@ -83,6 +83,21 @@
                         android:layout_height="24dp"
                         android:importantForAccessibility="no" />
                 </LinearLayout>
+
+                <!-- Resting warning badge: a missing accessibility service
+                     is a small error dot in the corner of the resting
+                     square, never a glyph replacing the Aura mark. Driven
+                     by OverlayPillPolicy.showsRestingBadge; gone outside
+                     the resting state. -->
+                <View
+                    android:id="@+id/floating_resting_badge"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_gravity="top|end"
+                    android:layout_margin="6dp"
+                    android:background="@drawable/bg_resting_badge"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
             </FrameLayout>
 
             <Space

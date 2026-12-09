@@ -31,7 +31,7 @@
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
-| Trabajo actual | Cápsula de dictado en tres piezas en `feat/bubble-three-piece` (desde `main` `ea5a13c`): círculo [X] tonal, píldora central con la onda, círculo [✓] primario, con huecos y sombra; spinner de procesado en el círculo derecho; ver §2.I y `docs/ui/bubble-three-piece.md`. |
+| Trabajo actual | Burbuja cápsula-primero y marca Aura en reposo en `feat/bubble-capsule-first` (desde `main` `e2286f5`): al grabar manda la cápsula de tres piezas (la tarjeta solo al expandir o si el texto final necesita revisión), defecto nuevo también en instalaciones existentes sin tocar el marcador, y en reposo cuadrado 56×56 con la marca Aura (una «A» de barras de voz) y el aviso de accesibilidad como insignia en la esquina; ver §2.J y `docs/ui/bubble-capsule-first.md`. |
 
 ---
 
@@ -93,6 +93,16 @@
 - [ ] PR y CI
 - [ ] Comprobación visual en `A059` (ver `docs/ui/bubble-three-piece.md` §6)
 
+### J. Burbuja cápsula-primero y marca Aura en reposo
+- [x] Al grabar, la superficie es la cápsula de tres piezas: la tarjeta solo aparece si el usuario expande la cápsula o si el texto final necesita revisión (portapapeles sin accesibilidad o entrega fallida); el procesado ya no abre la tarjeta (spinner en el círculo derecho, [X] cancela)
+- [x] Defecto nuevo sin migración: el marcador `floating_bubble_mode` solo lo escribe el botón de modo, así que un `expanded` guardado es siempre elección explícita y se respeta; la ausencia (instalaciones que nunca tocaron el botón) pasa a significar cápsula-primero
+- [x] En reposo, la burbuja muestra la marca de Aura: `ic_aura_mark.xml`, una «A» estilizada construida con barras de voz verticales (no es la onda ni copia la «W» de Wispr); la onda en vivo queda solo donde es funcional (grabando y procesando)
+- [x] El aviso de accesibilidad en reposo pasa a insignia pequeña en la esquina (`floating_resting_badge`); el aviso completo sigue en la tarjeta al tocar la burbuja y en la descripción de accesibilidad; precedencia de glifos en estados activos sin tocar
+- [x] Reposo casi cuadrado: 56×56 dp con superficie propia de esquinas redondeadas (`bg_resting_pill`); ventana de reposo 72×72 y `pillWindowHeightPx()` para las reservas de altura de la cápsula activa
+- [x] Tests JUnit nuevos/actualizados (`OverlayBubbleModeTest`, `OverlayPillPolicyTest`); `check_*.py` + `test_*.py` locales
+- [ ] PR y CI
+- [ ] Comprobación visual en `A059` (ver `docs/ui/bubble-capsule-first.md` §6)
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -150,6 +160,7 @@
 | 2026-12-09 | Pulido M3 de la pantalla principal (`feat/m3-home-polish`, desde `main` `f750065`) | Tap en una pestaña desplaza suavemente a su primera tarjeta (antes `showSettingsTab` forzaba `scrollTo(0,0)` y las 3 tarjetas de inicio volvían siempre arriba); sin scroll en el arranque ni en rotación; número de estadísticas a `HeadlineMedium`; edge-to-edge ya cableado y verificado | **PASS** local (`check_*.py` + `test_*.py`); comprobación visual en `A059` pendiente (scroll, pestañas fijas, rotación, barra de gestos). |
 | 2026-12-09 | Barra inferior de navegación (`feat/bottom-nav`, desde `main` `8835f86`) | Las 5 pestañas superiores (`TabLayout`) se sustituyen por una barra inferior M3 con 4 destinos (Inicio / Diccionario / Estilo / Ajustes), un `ScrollView` por destino que conserva su scroll; la sección de estilo (contextos + tarjeta + preset cards) se mueve de `PostProcessSettingsActivity` al destino Estilo, con aplicación inmediata de la preset tocada; Ajustes agrupa el resto de tarjetas con encabezados de sección en texto plano; 4 strings nuevas en 8 locales, iconos `ic_home`/`ic_style`; `SettingsTabs` eliminado, `MainDestinations` + test nuevo | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bottom-nav.md`). |
 | 2026-12-09 | Cápsula de dictado en tres piezas (`feat/bubble-three-piece`, desde `main` `ea5a13c`) | La cápsula única pasa a tres piezas separadas con huecos y sombra: [X] tonal, píldora central con la onda, [✓] primaria, cada pieza con 6 dp de elevación y 8 dp de margen de sombra en la ventana; el spinner de procesado ocupa el círculo derecho en el hueco de la [✓]; la geometría de la ventana (anclaje en reposo, posiciones guardadas) usa el ancho de ventana; burbuja en reposo, tarjeta expandida y modos sin tocar; `OverlayPillPolicy.rightCircle` + geometría pura nueva, 6 tests JUnit nuevos | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-three-piece.md` §6). |
+| 2026-12-09 | Burbuja cápsula-primero y marca Aura en reposo (`feat/bubble-capsule-first`, desde `main` `e2286f5`) | Al grabar manda la cápsula de tres piezas: el defecto pasa a compacto sin migración (el marcador solo lo escribe el botón de modo; un `expanded` guardado es elección explícita y se respeta), el procesado ya no abre la tarjeta y esta solo aparece al expandir o si el texto final necesita revisión (`opensCardOnFinalText`); en reposo, cuadrado 56×56 con la marca Aura (`ic_aura_mark`, una «A» de barras de voz), aviso de accesibilidad como insignia en la esquina y onda solo en estados activos; tests JUnit nuevos/actualizados en `OverlayBubbleModeTest` y `OverlayPillPolicyTest` | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-capsule-first.md` §6). |
 
 ---
 

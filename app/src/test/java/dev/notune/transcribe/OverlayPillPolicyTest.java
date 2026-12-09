@@ -45,6 +45,24 @@ public class OverlayPillPolicyTest {
     }
 
     @Test
+    public void theRestingPillShowsTheAuraMark() {
+        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph(false));
+    }
+
+    @Test
+    public void theRestingPillKeepsPasteForATranscriptWaiting() {
+        assertEquals(OverlayPillPolicy.Glyph.PASTE, OverlayPillPolicy.restingGlyph(true));
+    }
+
+    @Test
+    public void theRestingBadgeShowsOnlyWithTheMarkAndMissingAccessibility() {
+        assertTrue(OverlayPillPolicy.showsRestingBadge(true, false));
+        assertFalse(OverlayPillPolicy.showsRestingBadge(false, false));
+        assertFalse(OverlayPillPolicy.showsRestingBadge(true, true));
+        assertFalse(OverlayPillPolicy.showsRestingBadge(false, true));
+    }
+
+    @Test
     public void theCapsuleOffersCancelWhileRecordingOrTranscribing() {
         assertTrue(OverlayPillPolicy.showsCancel(true, false));
         assertTrue(OverlayPillPolicy.showsCancel(false, true));
