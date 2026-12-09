@@ -312,6 +312,8 @@
     <string name="floating_hint_tap_or_hold">Коснитесь для диктовки · удерживайте пузырь для речи</string>
     <string name="floating_session_limit_warning">Осталась 1 минута диктовки</string>
     <string name="floating_action_more">Другие действия</string>
+    <string name="floating_bubble_mode_compact">Компактный пузырь</string>
+    <string name="floating_bubble_mode_expanded">Развёрнутая карточка</string>
     <string name="floating_overlay_permission_title">Требуется разрешение на наложение</string>
     <string name="floating_overlay_permission_msg">Предоставьте разрешение на отображение поверх других приложений для использования плавающего пузыря диктовки.</string>
     <string name="floating_service_name">Плавающий оверлей диктовки</string>
