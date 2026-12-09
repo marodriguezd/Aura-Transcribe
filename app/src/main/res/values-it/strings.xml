@@ -71,7 +71,7 @@
     <string name="pack_ultralight_title">⚡ Pacchetto Ultraleggero Offline (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per trascrizione 100% offline, ultra-veloce e a basso consumo.</string>
     <string name="pack_pro_title">🏆 Pacchetto Pro Integrato (Consigliato)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B (incluso) + AI Fix Cloud per massima precisione, termini tecnici e formattazione intelligente.</string>
+    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud per massima precisione, termini tecnici e formattazione intelligente.</string>
     <string name="pack_multilingual_title">🚀 Pacchetto Whisper Esteso</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo per audio rumoroso, accenti marcati e trascrizione in 99 lingue.</string>
     <string name="models_desc">Il modello integrato funziona subito. Puoi anche importare qualsiasi modello GGUF di transcribe.cpp che hai scaricato. L\'app resta completamente offline; i download avvengono nel browser. La tastiera vocale applica un cambio di modello dopo il riavvio.</string>
@@ -195,6 +195,10 @@
     <string name="cw_auto_learn_enable">Impara automaticamente le parole corrette</string>
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
+    <string name="model_choice_title">Scegli il modello vocale</string>
+    <string name="model_choice_body">Nessun modello è incluso. I due consigli pesano più o meno uguale; scegli in base a come usi l\'app.</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming dal vivo · ideale per la bolla flottante</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming dal vivo · ideale per IME e dettatura dal vivo</string>
     <string name="debug_model_title">Modello di debug richiesto</string>
     <string name="debug_model_body">Questa build di debug non include il modello vocale. Scaricarlo ora (~%1$s)? È consigliata una connessione Wi-Fi.</string>
     <string name="debug_model_download">Scarica</string>

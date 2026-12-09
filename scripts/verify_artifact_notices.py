@@ -47,6 +47,7 @@ LICENSE_TEXTS = (
     "LLVM-exception.txt",
     "libc++-NOTICE.txt",
     "OpenMDW-1.1.txt",
+    "CC-BY-4.0.txt",
 )
 
 APP_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.md")

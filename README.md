@@ -4,7 +4,7 @@
 [![Architecture](https://img.shields.io/badge/ABI-arm64--v8a-orange.svg)](#requirements--compatibility)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-The application source code is licensed under MIT. Third-party components keep their own terms, and the Nemotron speech model the app downloads is **not** MIT: it is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
+The application source code is licensed under MIT. Third-party components keep their own terms, and the speech models the app downloads are **not** MIT: Nemotron is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1) and Parakeet under its own Creative Commons terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
 
 Aura Transcribe is an on-device speech-to-text application and voice input service for Android. Powered by Rust, ARM NEON SIMD optimizations, and GGML inference kernels, it performs speech recognition locally on the device CPU without requiring an active network connection.
 
@@ -20,7 +20,7 @@ The application functions across multiple Android integration points, providing 
 
 ## Key Features
 
-- **On-Device Speech Recognition:** Transcription runs 100% locally using a quantized [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) model (Q5_K_M GGUF). Audio recordings never leave your device.
+- **On-Device Speech Recognition:** Transcription runs 100% locally using a quantized [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) model (Q4_K_M GGUF), with a Parakeet V3 option for the floating bubble. Audio recordings never leave your device.
 - **System-Wide Voice Typing:** Responds to Android's `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` to supply a bottom-sheet dictation panel in compatible keyboards (such as Microsoft SwiftKey) and browser voice fields.
 - **Dedicated Input Method Editor (IME):** Includes a standalone voice keyboard for one-tap dictation across apps using standard input method switching.
 - **Voice Recognition Service:** Implements the system `SpeechRecognizer` service API for third-party keyboard and app integrations.
@@ -30,7 +30,7 @@ The application functions across multiple Android integration points, providing 
 - **Multi-Device Audio Routing:** Dynamically detects and routes audio from internal microphones, USB audio interfaces, and Bluetooth headsets (SCO and BLE Audio) with automatic switching and manual overrides.
 - **Language Coverage:**
   - **User Interface:** Available in 8 languages (English base, German, Spanish, French, Italian, Portuguese, Russian, and Simplified Chinese).
-  - **Speech Recognition:** The built-in Nemotron model supports 40 language-locales natively with streaming auto-detection; 33 regional locales are directly selectable from the language picker. Additional user-imported GGUF models (e.g., Whisper) can support up to 99 languages.
+  - **Speech Recognition:** The default Nemotron model supports 40 language-locales natively with streaming auto-detection; 33 regional locales are directly selectable from the language picker. Additional user-imported GGUF models (e.g., Whisper) can support up to 99 languages.
 - **Optional Text Post-Processing:** Configurable formatting and cleanup using external OpenAI-compatible API providers (OpenAI, Groq, Cerebras, OpenRouter, Mistral, Together, Ollama), driven by a built-in prompt plus your own named prompts, which you can create and delete.
 
 ---
@@ -177,7 +177,7 @@ Neither artifact carries the speech model. The GGUF is an OpenMDW-1.1 data asset
 so packaging it would tie the app's download size and its licence surface to one
 model; v1.0.6 and earlier shipped it in the APK base module and in a
 `:model_assets` install-time asset pack. The app now imports a `.gguf` from its
-model list, or downloads the verified Nemotron 3.5 GGUF on first run, and the
+model list, or downloads one of the two verified GGUFs offered on first run, and the
 catalog offers the alternative ASR models (Qwen3-ASR, Cohere Transcribe) by link.
 
 The `MODEL_LICENSE.md` and `MODEL_NOTICE.md` documents still ship inside both
@@ -229,7 +229,7 @@ The speech model is a separately licensed data asset, so it is never packaged:
 
 - neither the **Release APK** nor the **Release AAB** carries a GGUF, and there is
   no Play Asset Delivery asset pack either;
-- the app offers the verified Nemotron 3.5 GGUF as a download on first run, and
+- the app offers two verified GGUF downloads on first run (Nemotron 3.5 or Parakeet V3), and
   the model list imports any other `.gguf` the user brings;
 - the model list links the alternative ASR models (Qwen3-ASR 0.6B, Cohere
   Transcribe) straight to their Hugging Face repositories, so a different
@@ -258,6 +258,6 @@ Subsequent additions and architectural changes in this fork—including multi-de
 
 ### Third-Party Credits
 
-- **Speech Model Architecture:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA, quantized to GGUF (Q5_K_M) by [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (model terms: OpenMDW-1.1; see [MODEL_LICENSE.md](MODEL_LICENSE.md)).
+- **Speech Model Architecture:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA, quantized to GGUF (Q4_K_M) by [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (model terms: OpenMDW-1.1; see [MODEL_LICENSE.md](MODEL_LICENSE.md)). An optional [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) model is also offered for the floating bubble.
 - **Inference Kernels:** [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) and [ggml](https://github.com/ggerganov/ggml) by CJ Pais and Georgi Gerganov.
 - **Audio Capture:** [cpal](https://github.com/RustAudio/cpal) (Cross-Platform Audio Library).
