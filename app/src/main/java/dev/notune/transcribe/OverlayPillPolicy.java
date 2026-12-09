@@ -54,6 +54,24 @@ final class OverlayPillPolicy {
         return accessibilityMissing && !transcriptWaiting;
     }
 
+    /**
+     * Which of the pill's two surfaces is on screen. The pill has exactly
+     * two looks: the active capsule row while a session runs (recording
+     * or a result in flight) or while the card is open, and the resting
+     * square at every other time. Idleness — not the docked/resting flag
+     * — decides, because the resting flag only arrives seconds after the
+     * pill goes idle (inactivity timer) or never on some paths (service
+     * start, theme re-inflation, snooze return): while it was missing,
+     * the idle pill wore the active row, which is pixel-for-pixel the
+     * pre-capsule-first resting bubble, and the bubble flipped between
+     * the two looks. With this rule the idle pill is always the square,
+     * from the first frame and on every return path.
+     */
+    static boolean restingSurface(boolean recording, boolean resultPending,
+                                  boolean panelOpen) {
+        return !recording && !resultPending && !panelOpen;
+    }
+
     static boolean showsCancel(boolean recording, boolean resultPending) {
         return recording || resultPending;
     }

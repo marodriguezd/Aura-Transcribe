@@ -120,6 +120,9 @@ final class OverlayScopeController {
 
     private void show(View overlay, boolean animate) {
         hidden = false;
+        // A reappearing pill re-derives its surface from the state, so it
+        // never comes back wearing the look it was hidden in.
+        service.updatePillGlyph();
         overlay.setVisibility(View.VISIBLE);
         overlay.setAlpha(animate ? 0f : 1f);
         if (animate) {

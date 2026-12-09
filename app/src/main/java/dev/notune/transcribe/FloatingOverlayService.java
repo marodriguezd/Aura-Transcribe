@@ -151,6 +151,14 @@ public class FloatingOverlayService extends Service {
     private boolean mIsResting = false;
     private boolean mIsRestingLeft = false;
     private boolean mIsRestingInPlace = false;
+    /** Which surface the centre piece is currently painted with: the
+     * resting square ({@code true}) or the active capsule row
+     * ({@code false}). The layout inflates the capsule row, so this
+     * starts false and is reset on every (re)inflation in
+     * {@link #bindOverlayViews()}; {@link #updatePillGlyph()} repaints
+     * whenever {@link OverlayPillPolicy#restingSurface} disagrees, so
+     * the idle pill can never be left wearing the active row. */
+    private boolean mSurfaceResting = false;
     private int mPreImeY = -1;
     int mLastImeHeight = 0;
     private boolean mHoldArmed = false;
@@ -390,6 +398,9 @@ public class FloatingOverlayService extends Service {
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
         mStopButton = mOverlayView.findViewById(R.id.floating_stop_button);
         mBubbleProgress = mOverlayView.findViewById(R.id.floating_bubble_progress);
+        // A freshly inflated view wears the layout's capsule row; the next
+        // updatePillGlyph() paints whichever surface the state demands.
+        mSurfaceResting = false;
     }
 
     private void setupOverlayView() {
@@ -527,6 +538,10 @@ public class FloatingOverlayService extends Service {
                 pillWidth, pillHeight,
                 getRealScreenWidth(), getRealScreenHeight(),
                 bars[0], bars[1], (int) (OverlayAnchorPolicy.GAP_DP * density));
+        // Anchoring an idle pill parks the resting square at the caret
+        // (the resting-in-place look), not the capsule row it left the
+        // dock with; mid-session this is a no-op re-derivation.
+        updatePillGlyph();
         if (offsets[0] == currentMoveTargetX() && offsets[1] == currentMoveTargetY()) return true;
         mPreImeY = -1;
 
@@ -553,6 +568,9 @@ public class FloatingOverlayService extends Service {
                     || mWindowManager == null || !canMoveWindow()) return;
             if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
             if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+            // Heading home idle: the square is what travels back, not the
+            // capsule row the pill may have worn while anchored.
+            updatePillGlyph();
             int[] spot = parseSavedSpot(saved);
             if (spot == null) return;
             if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
@@ -1437,6 +1455,10 @@ public class FloatingOverlayService extends Service {
         refreshNotification();
 
         mScope.apply();
+        // The returning pill re-derives its surface like every other
+        // return path: hidden while idle, it comes back as the resting
+        // square, never as the capsule row it may have been left in.
+        updatePillGlyph();
     }
 
     private void scheduleSnoozeReturn(long delayMs) {
@@ -1573,6 +1595,11 @@ public class FloatingOverlayService extends Service {
             if (cardVisible) {
                 showDeliveryConfirmation(R.string.floating_status_inserted);
             } else {
+                // The pill confirms on the resting square, not on the
+                // capsule row the session just left: derive the idle
+                // surface first (updatePillGlyph repaints it), then swap
+                // the check onto it.
+                updatePillGlyph();
                 showPillDeliveryConfirmation();
             }
 
@@ -1704,6 +1731,7 @@ public class FloatingOverlayService extends Service {
                 FloatingDictationAccessibilityService.deliverText(this, text);
         if (delivery == OverlayDelivery.Kind.INSERTED) {
             mTranscribedResult = null;
+            updatePillGlyph();
             showPillDeliveryConfirmation();
             scheduleInactivityTimer();
             mScope.apply();
@@ -1893,7 +1921,7 @@ public class FloatingOverlayService extends Service {
                 .start();
     }
 
-    private void updatePillGlyph() {
+    void updatePillGlyph() {
         if (mIsDestroyed || mBubbleIcon == null) return;
 
         if (mPillConfirmShowing) return;
@@ -1901,19 +1929,40 @@ public class FloatingOverlayService extends Service {
                 && mPanelRoot.getVisibility() == View.VISIBLE;
         boolean transcriptWaiting = !cardOpen && mTranscribedResult != null;
         boolean accessibilityMissing = !FloatingDictationAccessibilityService.isEnabled();
-        // At rest the pill is a brand surface, not a state surface: the
-        // Aura mark owns it and a missing accessibility service is only a
+        // The idle pill is a brand surface, not a state surface: the Aura
+        // mark owns it and a missing accessibility service is only a
         // corner badge (OverlayPillPolicy.restingGlyph / showsRestingBadge).
-        // Active states keep the 1.0.7 precedence BUSY > MIC > PASTE >
-        // WARNING untouched.
-        OverlayPillPolicy.Glyph glyph = mIsResting
+        // Idleness (OverlayPillPolicy.restingSurface), not the docked
+        // mIsResting flag, picks the surface and the glyph: the flag only
+        // arrives with the inactivity timer, and while it was missing the
+        // idle pill wore the active capsule row — the old bubble — and
+        // flipped between the two looks. Active states keep the 1.0.7
+        // precedence BUSY > MIC > PASTE > WARNING untouched.
+        boolean restSurface = OverlayPillPolicy.restingSurface(
+                mSession.isRecording(), mSession.isResultPending(), cardOpen);
+        if (restSurface != mSurfaceResting && !cardOpen) {
+            // The painted surface disagrees with the state (service start,
+            // a session just ended, a theme re-inflation, a snooze/scope
+            // return): repaint through the single painters and push the
+            // window layout. The sync re-enters this method, which then
+            // finds the surface already matching and does not repaint.
+            // Before the view is attached (setup, theme re-inflation) the
+            // paint alone is enough: the window params are already
+            // WRAP_CONTENT and the layout lands when the view is added.
+            if (restSurface) paintRestingSurface();
+            else paintCapsuleSurface();
+            if (mOverlayView != null && mOverlayView.isAttachedToWindow()) {
+                syncBubbleWindowWrap();
+            }
+        }
+        OverlayPillPolicy.Glyph glyph = restSurface
                 ? OverlayPillPolicy.restingGlyph(transcriptWaiting)
                 : OverlayPillPolicy.glyph(
                         mSession.isRecording(),
                         mSession.isResultPending(),
                         transcriptWaiting,
                         accessibilityMissing);
-        boolean restingBadge = mIsResting && OverlayPillPolicy.showsRestingBadge(
+        boolean restingBadge = restSurface && OverlayPillPolicy.showsRestingBadge(
                 accessibilityMissing, transcriptWaiting);
         if (mRestingBadge != null) {
             mRestingBadge.setVisibility(restingBadge ? View.VISIBLE : View.GONE);
@@ -2209,6 +2258,24 @@ public class FloatingOverlayService extends Service {
     private void applyRestingAppearance(boolean isLeft) {
         mIsResting = true;
         mIsRestingLeft = isLeft;
+        paintRestingSurface();
+        syncBubbleWindowWrap();
+    }
+
+    private void applyPillAppearance() {
+        mIsResting = false;
+        paintCapsuleSurface();
+        syncBubbleWindowWrap();
+    }
+
+    /** Paints only the resting square's visuals (surface, size, padding,
+     * icon size, root size) and records it in {@link #mSurfaceResting}.
+     * The single painter of the resting look: {@link
+     * #applyRestingAppearance} calls it for the docked rest, and {@link
+     * #updatePillGlyph()} calls it the moment the pill goes idle on any
+     * other path, so background, glyph and size always change together
+     * and the idle pill is the same bubble everywhere. */
+    private void paintRestingSurface() {
         float density = getResources().getDisplayMetrics().density;
         int iconSize = (int) (26 * density);
 
@@ -2227,11 +2294,14 @@ public class FloatingOverlayService extends Service {
         // shadow margin on both sides keeps the centre piece's elevation
         // shadow visible instead of clipped at the window edge.
         setBubbleRootSize(restingWindowWidthPx(), restingWindowHeightPx());
-        syncBubbleWindowWrap();
+        mSurfaceResting = true;
     }
 
-    private void applyPillAppearance() {
-        mIsResting = false;
+    /** Paints only the active capsule row's visuals and records it in
+     * {@link #mSurfaceResting}. Counterpart of {@link
+     * #paintRestingSurface()}: the row is a session surface, never an
+     * idle one. */
+    private void paintCapsuleSurface() {
         float density = getResources().getDisplayMetrics().density;
         int pillPadding = (int) (14 * density);
         int normalIconSize = (int) (18 * density);
@@ -2255,7 +2325,7 @@ public class FloatingOverlayService extends Service {
         // every side), so the root wraps it instead of forcing a height.
         setBubbleRootSize(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        syncBubbleWindowWrap();
+        mSurfaceResting = false;
     }
 
     /** Window width of the resting pill in pixels: the 56 dp pill plus the
@@ -2536,6 +2606,9 @@ public class FloatingOverlayService extends Service {
             mBubbleX = targetX;
             saveBubblePosition();
             updateWindowLayout();
+            // A released pill is idle: it lands wearing the resting
+            // square immediately, not 2.5 s later with the timer.
+            updatePillGlyph();
             if (onEnd != null) onEnd.run();
             scheduleInactivityTimer();
             return;
@@ -2544,6 +2617,7 @@ public class FloatingOverlayService extends Service {
                 new android.view.animation.OvershootInterpolator(0.8f), () -> {
                     tickBubble();
                     saveBubblePosition();
+                    updatePillGlyph();
                     if (onEnd != null) onEnd.run();
                     scheduleInactivityTimer();
                 });
