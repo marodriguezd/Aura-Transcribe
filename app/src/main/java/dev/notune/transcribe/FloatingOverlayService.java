@@ -66,6 +66,10 @@ public class FloatingOverlayService extends Service {
             "dev.notune.transcribe.action.SHOW_FLOATING";
     private static final String BUBBLE_POS_MARKER = "floating_bubble_pos";
     private static final String SNOOZE_MARKER = "floating_snoozed";
+    /** Waveform alpha while the pill processes audio (Wispr photo _8: the wave
+     * stays visible but faded next to the spinner, so the pill keeps its width
+     * and reads as working, not idle). */
+    private static final float BUBBLE_WAVEFORM_PROCESSING_ALPHA = 0.35f;
 
     static {
         NativeLibraries.ensureAsrLoaded(TAG, false);
@@ -89,6 +93,7 @@ public class FloatingOverlayService extends Service {
     private ProgressBar mProgress;
     private MaterialSwitch mPpToggle;
     private Button mCancelButton;
+    private Button mModeButton;
     private ImageView mCloseButton;
     private ScrollView mPartialScroll;
     private TextView mPartialText;
@@ -160,6 +165,16 @@ public class FloatingOverlayService extends Service {
     };
     Handler mMainHandler;
     private final OverlaySessionController mSession = new OverlaySessionController();
+    /** Expanded card or compact pill while streaming (OverlayBubbleMode).
+     * Default EXPANDED until the marker is read; the marker is loaded off
+     * the main thread, like the bubble position. */
+    private OverlayBubbleMode.Mode mBubbleMode = OverlayBubbleMode.Mode.EXPANDED;
+    /** Latest real partial of the running session, or null. Kept while the
+     * card is closed in compact mode, so expanding mid-session shows the
+     * partials received so far instead of an empty record row. Never
+     * synthesised: only onPartialText writes it, so a non-streaming model
+     * (Parakeet V3) leaves it null and the card honestly shows no live text. */
+    private String mLastPartial = null;
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
     private DictationContext mSessionDictationContext = DictationContext.EMPTY;
@@ -178,6 +193,7 @@ public class FloatingOverlayService extends Service {
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         mDismiss = new OverlayDismissTarget(this);
         mScope = new OverlayScopeController(this);
+        loadBubbleMode();
         initSnooze();
         if (!hasStartPermissions() || !startNativeForeground()) return;
         attachOverlayView();
@@ -331,6 +347,7 @@ public class FloatingOverlayService extends Service {
         mProgress = mOverlayView.findViewById(R.id.floating_progress);
         mPpToggle = mOverlayView.findViewById(R.id.floating_pp_toggle);
         mCancelButton = mOverlayView.findViewById(R.id.floating_cancel_button);
+        mModeButton = mOverlayView.findViewById(R.id.floating_mode_button);
         mCloseButton = mOverlayView.findViewById(R.id.floating_close_button);
         mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
         mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
@@ -644,6 +661,11 @@ public class FloatingOverlayService extends Service {
 
         mCancelButton.setOnClickListener(v -> cancelCurrentTranscription());
 
+        if (mModeButton != null) {
+            mModeButton.setOnClickListener(v -> toggleBubbleMode());
+            updateModeButton();
+        }
+
         if (mPillCancel != null) {
             mPillCancel.setOnClickListener(v -> {
                 if (mSession.isRecording() || mSession.isResultPending()) {
@@ -729,8 +751,76 @@ public class FloatingOverlayService extends Service {
 
     private void onRestingPillTap() {
         if (handlePendingResult()) return;
-        expandPanel();
+        // Compact pill: the session stays on the pill for fluency; the card
+        // opens on stop, and a tap on the pill body expands it mid-session.
+        if (OverlayBubbleMode.opensCardAtSessionStart(mBubbleMode)) expandPanel();
         startRecordingSession();
+    }
+
+    /** Loads the persisted bubble mode off the main thread; EXPANDED until then. */
+    private void loadBubbleMode() {
+        ExecutorService reader = mPositionWriter;
+        if (reader == null || reader.isShutdown()) return;
+        reader.execute(() -> {
+            String saved = null;
+            try {
+                saved = MarkerFileHelper.readString(
+                        getApplicationContext(), OverlayBubbleMode.MARKER, null);
+            } catch (RuntimeException t) {
+                Log.w(TAG, "Could not read the bubble mode", t);
+            }
+            String value = saved;
+            if (mMainHandler == null) return;
+            mMainHandler.post(() -> {
+                if (!mIsDestroyed) {
+                    mBubbleMode = OverlayBubbleMode.parse(value);
+                    updateModeButton();
+                }
+            });
+        });
+    }
+
+    private void saveBubbleMode() {
+        ExecutorService writer = mPositionWriter;
+        if (writer == null || writer.isShutdown()) return;
+        String value = OverlayBubbleMode.serialize(mBubbleMode);
+        writer.execute(() -> {
+            try {
+                MarkerFileHelper.writeString(
+                        getApplicationContext(), OverlayBubbleMode.MARKER, value);
+            } catch (RuntimeException t) {
+                Log.w(TAG, "Could not save the bubble mode", t);
+            }
+        });
+    }
+
+    /**
+     * Quick switch between the expanded card and the compact pill, from the
+     * card's action strip. The choice persists for the next session and
+     * applies immediately to a running one: switching to compact collapses
+     * the card back to the pill without stopping, switching to expanded
+     * opens the card on the partials received so far.
+     */
+    private void toggleBubbleMode() {
+        mBubbleMode = OverlayBubbleMode.toggle(mBubbleMode);
+        saveBubbleMode();
+        updateModeButton();
+        if (mSession.isRecording() || mSession.isResultPending()) {
+            if (mBubbleMode == OverlayBubbleMode.Mode.COMPACT && isPanelVisible()) {
+                collapsePanel();
+            } else if (mBubbleMode == OverlayBubbleMode.Mode.EXPANDED
+                    && !isPanelVisible()) {
+                expandPanel();
+            }
+        }
+    }
+
+    /** The button offers the mode it switches to, so its label is the action. */
+    private void updateModeButton() {
+        if (mModeButton == null) return;
+        mModeButton.setText(mBubbleMode == OverlayBubbleMode.Mode.EXPANDED
+                ? R.string.floating_bubble_mode_compact
+                : R.string.floating_bubble_mode_expanded);
     }
 
     private void onPillTap() {
@@ -778,6 +868,13 @@ public class FloatingOverlayService extends Service {
 
         resizeWindow(true);
         if (!wasVisible) animatePanelIn();
+
+        // Expanding mid-session restores the live text received so far (compact
+        // mode retains it while the card is closed); never invents it — a
+        // non-streaming session has no partial and keeps the record row.
+        if (mSession.isRecording() && mTranscribedResult == null && mLastPartial != null) {
+            showBodyText(mLastPartial, true);
+        }
 
         updatePillGlyph();
     }
@@ -1184,6 +1281,7 @@ public class FloatingOverlayService extends Service {
 
         tickBubble();
         mLastRawTranscript = null;
+        mLastPartial = null;
         mTranscribedResult = null;
 
         mSessionDictationContext =
@@ -1221,6 +1319,12 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         AudioDeviceManager.releaseMicrophone(this);
         stopRecording();
+        // The result is in flight: the card opens on the spinner (and its
+        // Cancel) in both modes, so the compact pill never hides a session
+        // that is still processing. No-op when the card is already open.
+        if (OverlayBubbleMode.opensCardOnProcessing(mBubbleMode) && !isPanelVisible()) {
+            expandPanel();
+        }
     }
 
     private void cancelCurrentTranscription() {
@@ -1241,6 +1345,7 @@ public class FloatingOverlayService extends Service {
     private void resetTranscriptionState() {
         mSession.reset();
         mLastRawTranscript = null;
+        mLastPartial = null;
         mSessionDictationContext = DictationContext.EMPTY;
     }
 
@@ -1752,9 +1857,18 @@ public class FloatingOverlayService extends Service {
                 !FloatingDictationAccessibilityService.isEnabled());
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
         if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        boolean wave = !busy && glyph == OverlayPillPolicy.Glyph.MIC;
+        // The waveform stays visible while processing, dimmed next to the
+        // spinner (Wispr photo _8): the pill keeps its width and the faded
+        // wave says "working" instead of the pill going quiet mid-session.
+        boolean wave = busy || glyph == OverlayPillPolicy.Glyph.MIC;
         mBubbleIcon.setVisibility(busy || wave ? View.GONE : View.VISIBLE);
         revealBubbleWaveform(wave);
+        if (mBubbleWaveform != null) {
+            // Cancel the reveal fade-in first: otherwise it keeps animating
+            // the alpha back to 1f after this line sets the dimmed value.
+            if (busy) mBubbleWaveform.animate().cancel();
+            mBubbleWaveform.setAlpha(busy ? BUBBLE_WAVEFORM_PROCESSING_ALPHA : 1f);
+        }
         if (!busy) {
             int iconRes;
             int tintAttr;
@@ -1897,7 +2011,7 @@ public class FloatingOverlayService extends Service {
             R.id.floating_pp_toggle, R.id.floating_cancel_button, R.id.floating_hint,
             R.id.floating_partial_text, R.id.floating_partial_scroll, R.id.floating_record_row,
             R.id.floating_record_circle, R.id.floating_insert_button, R.id.floating_action_strip,
-            R.id.floating_more_button,
+            R.id.floating_more_button, R.id.floating_mode_button,
     };
 
     /** Carries the transient chrome of the overlay across a theme re-inflation. */
@@ -2414,7 +2528,15 @@ public class FloatingOverlayService extends Service {
 
     public void onPartialText(String text, int sessionId) {
         postForSession(sessionId, () -> {
-            if (mSession.isRecording() && text != null && !text.trim().isEmpty()) showBodyText(text, true);
+            if (!mSession.isRecording() || text == null || text.trim().isEmpty()) return;
+            // Only the engine ever produces a partial, and only a streaming
+            // model (Nemotron 3.5) does — a non-streaming model (Parakeet V3)
+            // never reaches this callback, so nothing here can fake live text.
+            mLastPartial = text;
+            // In compact mode the card is closed on purpose: retain the
+            // partial and show it when the user expands, instead of writing
+            // into a hidden panel.
+            if (isPanelVisible()) showBodyText(text, true);
         });
     }
 
