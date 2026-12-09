@@ -64,6 +64,10 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_DOWNLOAD_NOTIFICATIONS = 303;
     private static final String KEY_SETTINGS_TAB = "settings_tab";
     private SettingsTabs.Tab selectedSettingsTab = SettingsTabs.DEFAULT;
+    // M3 home polish: true while setupSettingsTabs applies the restored tab,
+    // so a rotation never scrolls away from the position the ScrollView
+    // restores itself; only the user's own taps scroll to the tab content.
+    private boolean suppressTabScroll;
     private boolean pendingFloatingStart = false;
     private boolean pendingDebugModelDownload = false;
     private volatile boolean debugDownloadChannelCreated = false;
@@ -235,7 +239,11 @@ public class MainActivity extends AppCompatActivity {
         tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                showSettingsTab(SettingsTabs.fromOrdinal(tab.getPosition()));
+                SettingsTabs.Tab selected = SettingsTabs.fromOrdinal(tab.getPosition());
+                showSettingsTab(selected);
+                if (!suppressTabScroll) {
+                    scrollToTabContent(selected);
+                }
             }
 
             @Override
@@ -244,13 +252,18 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onTabReselected(TabLayout.Tab tab) {
-                showSettingsTab(SettingsTabs.fromOrdinal(tab.getPosition()));
+                SettingsTabs.Tab selected = SettingsTabs.fromOrdinal(tab.getPosition());
+                showSettingsTab(selected);
+                if (!suppressTabScroll) {
+                    scrollToTabContent(selected);
+                }
             }
         });
         int selected = SettingsTabs.DEFAULT.ordinal();
         if (savedInstanceState != null) {
             selected = savedInstanceState.getInt(KEY_SETTINGS_TAB, selected);
         }
+        suppressTabScroll = true;
         TabLayout.Tab initialTab = tabs.getTabAt(SettingsTabs.fromOrdinal(selected).ordinal());
         if (initialTab != null) {
             initialTab.select();
@@ -258,6 +271,7 @@ public class MainActivity extends AppCompatActivity {
         // Apply explicitly: select() is a no-op (and fires no listener) when
         // the tab is already selected, e.g. the first tab after addTab.
         showSettingsTab(SettingsTabs.fromOrdinal(selected));
+        suppressTabScroll = false;
     }
 
     private void showSettingsTab(SettingsTabs.Tab tab) {
@@ -270,10 +284,27 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         }
-        ScrollView scroll = findViewById(R.id.scroll_main);
-        if (scroll != null) {
-            scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    /**
+     * M3 home polish: tapping a tab brings that tab's settings into view.
+     * The home cards (stats, start, Today) stay at the top of the single
+     * scroll column and scroll away above; the tab bar stays fixed. The
+     * scroll position is never forced back to the top, so the home cards
+     * cannot snap back over the settings on every tab switch, and rotation
+     * keeps the position the ScrollView restores itself. The first launch
+     * does not scroll: the home is the landing screen.
+     */
+    private void scrollToTabContent(SettingsTabs.Tab tab) {
+        if (tab.cardIds.length == 0) {
+            return;
         }
+        ScrollView scroll = findViewById(R.id.scroll_main);
+        View firstCard = findViewById(tab.cardIds[0]);
+        if (scroll == null || firstCard == null) {
+            return;
+        }
+        scroll.post(() -> scroll.smoothScrollTo(0, firstCard.getTop()));
     }
 
     private void bindHeaderActions() {
