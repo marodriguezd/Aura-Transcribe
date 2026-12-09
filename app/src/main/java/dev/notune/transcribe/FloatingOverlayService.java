@@ -801,9 +801,12 @@ public class FloatingOverlayService extends Service {
 
     private void onRestingPillTap() {
         if (handlePendingResult()) return;
-        // Compact pill: the session stays on the pill for fluency; the card
-        // opens on stop, and a tap on the pill body expands it mid-session.
-        if (OverlayBubbleMode.opensCardAtSessionStart(mBubbleMode)) expandPanel();
+        // A tap on the resting bubble starts dictating at once, on the
+        // three-piece capsule — in both modes. The stored mode never
+        // opens the card at session start (OverlayBubbleMode
+        // .opensCardAtSessionStart is always false); the card appears
+        // only on a mid-session expand or when the final text needs
+        // review.
         startRecordingSession();
     }
 
@@ -846,10 +849,12 @@ public class FloatingOverlayService extends Service {
 
     /**
      * Quick switch between the expanded card and the compact pill, from the
-     * card's action strip. The choice persists for the next session and
-     * applies immediately to a running one: switching to compact collapses
-     * the card back to the pill without stopping, switching to expanded
-     * opens the card on the partials received so far.
+     * card's action strip. The choice persists (it drives this button's
+     * label and the next mid-session switch) and applies immediately to a
+     * running session: switching to compact collapses the card back to
+     * the pill without stopping, switching to expanded opens the card on
+     * the partials received so far. It no longer decides where the next
+     * session starts — every session starts on the capsule.
      */
     private void toggleBubbleMode() {
         mBubbleMode = OverlayBubbleMode.toggle(mBubbleMode);
@@ -875,7 +880,20 @@ public class FloatingOverlayService extends Service {
 
     private void onPillTap() {
         if (handlePendingResult()) return;
-        togglePanel();
+        if (mSession.isRecording()) {
+            // Mid-session tap on the capsule body: expand the card on the
+            // partials received so far (or collapse it back), as before.
+            togglePanel();
+            return;
+        }
+        // Idle pill, shown but not docked at rest: the tap means the
+        // same as a tap on the resting bubble — start dictating on the
+        // capsule. It used to toggle the card open on its "Listo" state
+        // without recording, which is the old shape Miguel kept hitting:
+        // since the single-appearance change the idle pill always looks
+        // resting, but the docked flag only turns true once the
+        // inactivity timer docks it, so most idle taps landed here.
+        startRecordingSession();
     }
 
     private boolean handlePendingResult() {
