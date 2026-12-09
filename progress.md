@@ -28,7 +28,7 @@
 | Baseline | `main` `4e3091c` (merge del PR `#31`; rediseño Wispr completo: Reference `#32`, Home `#34`, Dictionary + Style `#33`, Burbuja `#31`) |
 | Estado de CI (GitHub Actions) | **PR de cierre pendiente de crear** (la CI de `main` `4e3091c` está verde: run `48341876220`, ambos jobs `success`, APK debug enviado a Telegram). |
 | Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
-| Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.146` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
+| Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
 

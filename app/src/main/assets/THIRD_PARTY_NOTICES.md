@@ -58,9 +58,29 @@ a short identifier.
 - **Artifact:** `parakeet-tdt-0.6b-v3-Q4_K_M.gguf`,
   SHA-256 `b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181`.
 
+### Other models linked from the model list
+
+The model list also links seven further GGUF conversions that the app itself
+never downloads; the user downloads and imports them. Each link is pinned to
+a Hugging Face revision (see `ModelsActivity.java`) and the full record —
+revision, artifact SHA-256 and terms — is in
+[`MODEL_LICENSE.md`](MODEL_LICENSE.md) ("Other models linked from the model
+list"), verified against the Hugging Face API on 2026-12-09. Summary:
+
+- **Parakeet TDT CTC 110M** ([nvidia/parakeet-tdt_ctc-110m](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m), via [handy-computer/parakeet-tdt_ctc-110m-gguf](https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf)) — CC-BY-4.0.
+- **Canary 180M Flash** ([nvidia/canary-180m-flash](https://huggingface.co/nvidia/canary-180m-flash), via [epapanita/canary-180m-flash-gguf](https://huggingface.co/epapanita/canary-180m-flash-gguf)) — CC-BY-4.0 (license rests on the model card's metadata; the conversion repository carries no `LICENSE` file).
+- **SenseVoice Small** ([FunAudioLLM/SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall), via [handy-computer/SenseVoiceSmall-gguf](https://huggingface.co/handy-computer/SenseVoiceSmall-gguf)) — FunASR model license (non-standard; review before relying on it for distribution).
+- **Whisper Small** ([openai/whisper-small](https://huggingface.co/openai/whisper-small), via [handy-computer/whisper-small-gguf](https://huggingface.co/handy-computer/whisper-small-gguf)) — Apache-2.0.
+- **Whisper Large-v3-Turbo** ([openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo), via [handy-computer/whisper-large-v3-turbo-gguf](https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf)) — MIT (as declared on the conversion repository's model card; separate from the MIT license of the application source code).
+- **Qwen3-ASR 0.6B** ([Qwen/Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), via [handy-computer/Qwen3-ASR-0.6B-gguf](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf)) — Apache-2.0.
+- **Cohere Transcribe 03-2026** ([CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026), via [handy-computer/cohere-transcribe-03-2026-gguf](https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf)) — Apache-2.0 (as declared on the conversion repository's model card).
+
+Like Nemotron and Parakeet, these weights are separately licensed data assets:
+not MIT, and not relicensed by this repository.
+
 ## 3. Native runtime dependencies
 
-- `transcribe-cpp` 0.1.3 — MIT; see [`licenses/transcribe-cpp-MIT.txt`](licenses/transcribe-cpp-MIT.txt).
+- `transcribe-cpp` 0.6.0 — MIT; see [`licenses/transcribe-cpp-MIT.txt`](licenses/transcribe-cpp-MIT.txt).
 - `ggml`, supplied by `transcribe-cpp` — MIT; see [`licenses/ggml-MIT.txt`](licenses/ggml-MIT.txt). Individual ggml sources also carry their merged
   contributors' copyright notices (including Intel Corporation, Arm Limited,
   the Mozilla Foundation, and the YaRN authors Jeffrey Quesnelle and Bowen
@@ -73,7 +93,7 @@ a short identifier.
   ships in the APK/AAB; its license text is preserved as
   [`licenses/miniz-MIT.txt`](licenses/miniz-MIT.txt), byte-identical to the
   license traveling with the vendored snapshot.
-- `llama-cpp-2` 0.1.146 (`llama-cpp-sys-2`) — MIT OR Apache-2.0, wrapping
+- `llama-cpp-2` 0.1.161 (`llama-cpp-sys-2`) — MIT OR Apache-2.0, wrapping
   `llama.cpp` (MIT, Copyright The ggml authors) compiled CPU-only into the
   isolated native library `libaura_llm.so` (with non-JNI symbols hidden via
   linker version script). See [`licenses/ggml-MIT.txt`](licenses/ggml-MIT.txt)

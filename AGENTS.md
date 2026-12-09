@@ -31,8 +31,8 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 | Layer | Technology | Pinned Version / Contract |
 |---|---|---|
 | Native language | **Rust** (edition `2021`, `crate-type = ["cdylib"]`) | Workspace root + `crates/aura-core` + `crates/aura-llm` (separate `libaura_llm.so`) |
-| ASR backend | `transcribe-cpp` (ggml + whisper/nemotron fork) | `0.1.3` |
-| Local LLM backend | `llama-cpp-2` / `llama-cpp-sys-2` (own library, lazily loaded) | Pinned `=0.1.146`; GGUF imported into `filesDir()/llm_models/`, never bundled |
+| ASR backend | `transcribe-cpp` (ggml + whisper/nemotron fork) | `0.6.0` |
+| Local LLM backend | `llama-cpp-2` / `llama-cpp-sys-2` (own library, lazily loaded) | Pinned `=0.1.161`; GGUF imported into `filesDir()/llm_models/`, never bundled |
 | Audio capture | `cpal` (native) + `AudioRecordBridge` (`VOICE_COMMUNICATION`) | `0.15` |
 | JNI / Concurrency | `jni` `0.21`, `crossbeam-channel`, `once_cell`, `anyhow`, `log` + `android_logger` (`Info`) | No `.unwrap()`/`.expect()` across JNI |
 | Android UI / HTTP | **Java 17** (no Kotlin), Material Components `1.14.0`, OkHttp `4.12.0` | Non-transitive R classes (`androidx.appcompat.R.attr.*` vs `com.google.android.material.R.attr.*`) |
@@ -139,8 +139,8 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 ## 5. Legal & Packaging Verification Rules
 
-- **Dual licensing:** App source is **MIT** (`LICENSE`, `UPSTREAM-MIT.txt`, `Cargo.toml`, `crates/aura-core/Cargo.toml`, `crates/aura-llm/Cargo.toml`, `README.md`, `ABOUT.md`). The Nemotron GGUF the app downloads (`nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf`) is **OpenMDW-1.1** (`MODEL_LICENSE.md`, `MODEL_NOTICE.md`, `licenses/OpenMDW-1.1.txt`) — **never describe the model as MIT or CC-BY-4.0**, and **never distribute audio fixtures**.
-- **Pinned download integrity:** Keep Hugging Face commit `53ce288f69326b415aeef030cfcb02a08a8096dd` and SHA-256 `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65` synchronized across `app/build.gradle.kts`, `MainActivity.java`, `MODEL_LICENSE.md`, and `MODEL_NOTICE.md`.
+- **Dual licensing:** App source is **MIT** (`LICENSE`, `UPSTREAM-MIT.txt`, `Cargo.toml`, `crates/aura-core/Cargo.toml`, `crates/aura-llm/Cargo.toml`, `README.md`, `ABOUT.md`). The Nemotron GGUF the app downloads (`nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf`) is **OpenMDW-1.1** (`MODEL_LICENSE.md`, `MODEL_NOTICE.md`, `licenses/OpenMDW-1.1.txt`) — **never describe the model as MIT or CC-BY-4.0**, and **never distribute audio fixtures**.
+- **Pinned download integrity:** Keep Hugging Face commit `53ce288f69326b415aeef030cfcb02a08a8096dd` and SHA-256 `41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd` synchronized across `MainActivity.java`, `MODEL_LICENSE.md`, `MODEL_NOTICE.md`, and `THIRD_PARTY_NOTICES.md` (enforced by `scripts/check_license_docs.py`; `app/build.gradle.kts` carries neither the commit nor the SHA).
 - **Immutable/synced notices:** Never rewrite the legal text of `LICENSE`, `MODEL_NOTICE.md` or `licenses/*`: the OpenMDW agreement and the fenced upstream `NOTICE` are pinned by SHA-256 in `scripts/check_license_docs.py`. Keep `THIRD_PARTY_NOTICES.md`, `MODEL_LICENSE.md` and `MODEL_NOTICE.md` byte-identical to their packaged copies in `app/src/main/assets/`. Enforced by `scripts/check_license_docs.py` and `scripts/verify_artifact_notices.py`.
 
 ---

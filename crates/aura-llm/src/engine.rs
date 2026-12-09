@@ -8,7 +8,7 @@ use llama_cpp_2::context::params::{KvCacheType, LlamaContextParams};
 use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
-use llama_cpp_2::model::{AddBos, LlamaChatMessage, LlamaModel, Special};
+use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
 use once_cell::sync::{Lazy, OnceCell};
 
@@ -203,9 +203,10 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     let backend = get_backend()?;
 
     let prompt = render_prompt(model, system_prompt, user_prompt);
-    let prompt_tokens = model
-        .str_to_token(&prompt, AddBos::Always)
-        .context("failed to tokenize prompt")?;
+    // llama-cpp-2 0.1.158 moved tokenization from LlamaModel to LlamaVocab;
+    // tokenize() is infallible and (add_special=true, parse_special=true)
+    // matches the old str_to_token(prompt, AddBos::Always) call.
+    let prompt_tokens = model.vocab().tokenize(prompt.as_bytes(), true, true);
 
     if prompt_tokens.is_empty() {
         return Err(anyhow!("tokenized prompt is empty"));
@@ -282,13 +283,15 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 return Ok(None);
             }
             let token = sampler.sample(&ctx, batch.n_tokens() - 1);
-            if model.is_eog_token(token) {
+            if model.vocab().is_eog(token) {
                 break;
             }
             generated_tokens += 1;
-            if let Ok(bytes) = model.token_to_bytes(token, Special::Plaintext) {
-                output_bytes.extend_from_slice(&bytes);
-            }
+            // token_to_bytes() is gone in 0.1.158; token_to_piece() with
+            // special=false matches the old Special::Plaintext call (it
+            // returns an empty Vec instead of an error for undecodable
+            // tokens, which the old `if let Ok(...)` skipped the same way).
+            output_bytes.extend_from_slice(&model.vocab().token_to_piece(token, false, None));
 
             if is_cancelled() {
                 return Ok(None);
