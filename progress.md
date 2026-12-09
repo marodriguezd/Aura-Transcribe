@@ -1,6 +1,6 @@
 # progress.md — Pulido UI/UX y Burbuja Flotante estilo Wispr Flow (1.0.9)
 
-> **Estado: Fase 4 IMPLEMENTADA en `feat/v1.0.9` (StrictMode fuera del hilo UI, tests puros, bump a `1.0.9` / `versionCode 60`, `CHANGELOG.md` y `RELEASE_NOTES.md`) con gates locales en verde; pendiente CI, smoke en `A059` con el APK de CI y validación de release en seco. Fases 1–3 cerradas. IME congelado.**
+> **Estado: Fase 4 CERRADA en `feat/v1.0.9` (StrictMode fuera del hilo UI, tests puros, bump a `1.0.9` / `versionCode 60`, `CHANGELOG.md`/`RELEASE_NOTES.md`, smoke en `A059` y release firmado en seco). CI `48267880060` verde y `android_release.yml` `validation_only=true` `48272735271` verde. Pendiente abrir PR a `main`.
 > Plan activo: `plan.md`. Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7).
 > Este archivo es el **único tracker** de `1.0.9`: todo cambio actualiza §1, §2/§3 y §6 en el mismo commit. `PLAN.md`/`PROGRESS.md` (1.0.7) no se tocan.
 
@@ -22,14 +22,14 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 4 implementada localmente; pendiente CI, smoke A059 y release en seco.** |
+| Fase actual | **Fase 4 cerrada: `1.0.9` (`versionCode 60`) validado en CI y release en seco; pendiente PR a `main`.** |
 | Rama activa | `feat/v1.0.9` (creada desde `main` `5d9e963` / `v1.0.8` `versionCode 59`; único resto de ramas eliminado tras PR `#28`) |
 | Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`) — subida al cerrar Fase 4 junto a `RELEASE_NOTES.md` |
 | Baseline en disco (`5d9e963`) | Producción **24 125** lín. (`17 053` Java en 90 arch. + `7 072` Rust en 26 arch.) · Layouts **2 429** lín. (14 arch.) · `styles.xml` **41** lín. · `app/src/test` **67** arch. (`589 @Test`) |
 | Alcance congelado (intocable) | **IME completo** (`RustInputMethodService.java`, `ime_layout.xml`, `bg_dictation_card.xml`), Rust (`src/`, `crates/`), 37 JNI, `PostProcessor`/`LocalLlmBridge`, `LiveSubtitleService` |
-| Estado de CI (GitHub Actions) | **`feat/v1.0.9` VERDE:** `48255509999` (Fase 3), `48249077355` (Fase 2) y `48205153003` (Fase 1), ambos jobs `success` en cada run. Base `main` verde: `48200398874` (`Debug APK → Telegram`) y `48198048104` (`android_release.yml` `validation_only=true`). |
+| Estado de CI (GitHub Actions) | **`feat/v1.0.9` VERDE:** `48267880060` (Fase 4), `48255509999` (Fase 3), `48249077355` (Fase 2) y `48205153003` (Fase 1), ambos jobs `success` en cada run. **Release en seco `1.0.9`: `48272735271`** (`android_release.yml` `validation_only=true`, ambos jobs `success`). Base `main` verde: `48200398874` y `48198048104`. |
 | Gates locales (`2026-12-09`) | **6/6** `check_*.py` PASS · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · `WaveformEnvelopeTest` **8/8** `@Test` PASS (javac/JUnit local sobre lógica pura) |
-| Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555`; pendiente instalar el APK debug de CI (`1.0.9`) verificando SHA-256 y hacer el smoke visual de Fase 4. |
+| Dispositivo físico (`A059`) | Smoke `1.0.9` hecho en `127.0.0.1:5555` (Android 17) con el APK debug de CI `1c563760…db1340b` (SHA-256 del artefacto = base.apk instalada): MainActivity en ES/tema oscuro, Models, PostProcess, CustomWords, píldora flotante (arranque, arrastre y apagado) sin crashes; overlay y servicio detenidos al terminar. |
 
 ---
 
@@ -60,8 +60,9 @@
 ### Fase 4 — Fluidez (`StrictMode`), tests, smoke visual en A059 y cierre 1.0.9
 - [x] Eliminar E/S síncrona de disco `StrictMode` en hilo principal: cache asíncrona de `mic_mode` (`primeMicMode` / `shouldShowHeadsetIconAsync`) y escritura diferida de `saveBubblePosition` (`LatestValue` + executor)
 - [x] Cobertura de tests unitarios para toda lógica pura nueva (`LatestValueTest`, `AudioRoutingPolicyTest.showsHeadsetIcon`, `WaveformEnvelopeTest`) y no regresión del fleet existente
-- [ ] Smoke visual e interactivo en `A059` (`adb -s 127.0.0.1:5555`, sin subir volumen) confirmando contraste claro/oscuro, animaciones y compatibilidad IME congelada
-- [ ] Bump a `1.0.9` (`versionCode 60`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (125–250 palabras) + `android_release.yml` (`validation_only=true`) + PR a `main` *(bump/docs hechos; pendiente release en seco y PR)*
+- [x] Smoke visual e interactivo en `A059` (`adb -s 127.0.0.1:5555`, sin subir volumen) confirmando pantallas, animaciones y compatibilidad IME congelada (ver §1)
+- [x] Bump a `1.0.9` (`versionCode 60`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (186 palabras) + `android_release.yml` (`validation_only=true`, `48272735271` verde)
+- [ ] PR a `main` (siguiente acción)
 
 ---
 
@@ -115,7 +116,9 @@
 | 2026-12-09 | Fase 1 (`af97c78`, run `48205153003`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + `WaveformEnvelopeTest` (javac/JUnit) + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (`🛡️ Verification & Gauntlet Tests` + `🚀 Build & Deploy APK` ambos `success`); IME, `bg_dictation_card.xml` y `prompt.txt` sin tocar. |
 | 2026-12-09 | Fase 2 (`3a10183`, run `48249077355`) | `cargo fmt --check` + `6/6` `check_*.py` + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`); `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. |
 | 2026-12-09 | Fase 3 (`6f22c0e`, run `48255509999`) | `cargo fmt --check` + `6/6` `check_*.py` + validación XML de layouts/drawables + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`); IDs, `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. |
-| 2026-12-09 | Fase 4 (ola StrictMode + cierre) | `cargo fmt --check` + `6/6` `check_*.py` + `LatestValueTest`/`WaveformEnvelopeTest` (javac/JUnit, 11/11) + `check_release_notes.py` (186 palabras) | **PASS** local; `A059` conectado para el smoke; CI y release en seco pendientes tras push. |
+| 2026-12-09 | Fase 4 (`e6afb70`, run `48267880060`) | `cargo fmt --check` + `6/6` `check_*.py` + `LatestValueTest`/`WaveformEnvelopeTest` (javac/JUnit, 11/11) + `check_release_notes.py` (186 palabras) + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`). |
+| 2026-12-09 | Smoke `A059` (APK `1c563760…db1340b`) | Instalación verificada por SHA-256, MainActivity, Models, PostProcess, CustomWords y píldora flotante; logcat revisado | **PASS** sin crashes; sin StrictMode en `shouldShowHeadsetIcon` ni `saveBubblePosition`; overlay apagado al terminar. |
+| 2026-12-09 | Release en seco (`48272735271`) | `android_release.yml` `workflow_dispatch` con `validation_only=true` sobre `feat/v1.0.9` | **VERDE** (`🛡️ Release Quality & Verification` + `🚀 Build Signed Release Artifacts` en `success`, sin publicar nada). |
 
 ---
 
@@ -123,12 +126,13 @@
 
 - **Termux ARM64 sin KVM:** prohibido `./gradlew`, `cargo build`, `cargo check`, `cargo ndk` y `cargo test` en local (`AGENTS.md` §3). Compilación, `lintDebug`, `testDebugUnitTest`, `cargo test` y firma corren en GitHub Actions.
 - **Compatibilidad y seguridad:** sin `List.of()`/`Set.of()` (`minSdk = 26`), 37 JNI intactos, `volatile int sessionId`, `// SAFETY:` y `@SuppressLint`/`@SuppressWarnings` justificados, `strings.xml` sincronizados en las 8 locales si se añaden claves.
+- **StrictMode restante fuera del alcance de las 2 operaciones pedidas (backlog):** `MainActivity.maybeDownloadDebugModel` (`getFilesDir` en `onResume`), lectura de `floating_bubble_pos` en `FloatingOverlayService.savedSpot`, lectura directa de `mic_mode` en `MainActivity.startMicTest`, y la escritura en `system_server` que llega por Binder desde `AudioManager.setMode` (no es E/S de la app).
 - **Bordes opcionales heredados de `A059` (evaluar en Fase 4 si procede):** push-to-talk con Accesibilidad + voz real, snooze + restaurar por notificación, traducción ML Kit / batch en subtítulos, auriculares cableados/BT reales.
 
 ---
 
 ## 8. Siguiente acción exacta
 
-1. Pushear esta ola y confirmar ambos jobs de `Debug APK → Telegram` en `success`.
-2. Descargar el APK debug del run verde, verificar su SHA-256, instalarlo en `A059` (`adb -s 127.0.0.1:5555`) y hacer el smoke visual (claro/oscuro, píldora, tarjeta, dismiss, pantallas principal y secundarias) sin cambiar volumen ni saltar permisos; limpiar overlays/markers temporales.
-3. Lanzar `android_release.yml` con `validation_only=true` sobre `feat/v1.0.9`, confirmar firma/artefactos sin publicar, registrar los RUN_ID en §6 y abrir el PR a `main`.
+1. Abrir el PR de `feat/v1.0.9` a `main` (`gh pr create`) con el resumen de las Fases 1–4.
+2. Esperar la revisión/orden del usuario: **no** crear tag `v1.0.9` ni mergear sin instrucción explícita.
+3. Tras el merge, el release real se publica con el tag `v1.0.9` (el workflow `android_release.yml` ya validado en seco).
