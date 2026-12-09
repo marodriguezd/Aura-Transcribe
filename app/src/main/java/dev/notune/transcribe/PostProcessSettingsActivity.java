@@ -23,12 +23,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -90,6 +92,16 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private final List<String> promptProfileIds = new ArrayList<>();
     private String selectedPromptId;
 
+    private StyleContexts styleContexts;
+    private Map<String, String> styleRules = new HashMap<>();
+    private String selectedStyleContext = StyleContexts.PERSONAL;
+    private MaterialButtonToggleGroup toggleStyleContext;
+    private TextView txtStyleTitle;
+    private TextView txtStyleDesc;
+    private TextView txtStyleApplies;
+    private TextView txtStyleExample;
+    private AutoCompleteTextView dropdownStyleProfile;
+
     private final Map<String, String> storedPromptBodies = new HashMap<>();
 
     private final Map<String, String> draftPromptBodies = new HashMap<>();
@@ -120,12 +132,14 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         applyInsets();
 
         settings = new SettingsManager(this);
+        styleContexts = new StyleContexts(getFilesDir());
         localModels = new LocalModelSettings(settings, this);
         mainHandler = new Handler(Looper.getMainLooper());
 
         bindViews();
         setupProviderDropdown();
         setupPromptDropdown();
+        setupStyleSection();
         setupEnableSwitch();
         setupActions();
     }
@@ -151,6 +165,12 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         layoutLocalModel = findViewById(R.id.layout_local_model);
         txtLocalModelSummary = findViewById(R.id.txt_local_model_summary);
         btnManageLocalModels = findViewById(R.id.btn_manage_local_models);
+        toggleStyleContext = findViewById(R.id.toggle_style_context);
+        txtStyleTitle = findViewById(R.id.txt_style_title);
+        txtStyleDesc = findViewById(R.id.txt_style_desc);
+        txtStyleApplies = findViewById(R.id.txt_style_applies);
+        txtStyleExample = findViewById(R.id.txt_style_example);
+        dropdownStyleProfile = findViewById(R.id.dropdown_style_profile);
         editApiUrl = findViewById(R.id.edit_api_url);
         editApiKey = findViewById(R.id.edit_api_key);
         editModel = findViewById(R.id.edit_model);
@@ -181,6 +201,101 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         btnPromptNew.setOnClickListener(v -> createPromptProfile());
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());
+    }
+
+    private void setupStyleSection() {
+        dropdownStyleProfile.setEnabled(false);
+        toggleStyleContext.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            String context = contextForButtonId(checkedId);
+            if (context == null || context.equals(selectedStyleContext)) return;
+            selectedStyleContext = context;
+            refreshStyleCard();
+        });
+        dropdownStyleProfile.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= promptProfileIds.size()) return;
+            final String profileId = promptProfileIds.get(position);
+            final String context = selectedStyleContext;
+            localModelExecutor.execute(() -> {
+                final boolean saved = styleContexts.putRule(context, profileId);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (saved) {
+                        styleRules.put(context, profileId);
+                        refreshStyleCard();
+                        UiNotify.shortToast(this, getString(
+                                R.string.pp_style_saved_for, styleContextLabel(context)));
+                    } else {
+                        UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                        refreshStyleCard();
+                    }
+                });
+            });
+        });
+    }
+
+    private String contextForButtonId(int checkedId) {
+        if (checkedId == R.id.btn_style_personal) return StyleContexts.PERSONAL;
+        if (checkedId == R.id.btn_style_work) return StyleContexts.WORK;
+        if (checkedId == R.id.btn_style_email) return StyleContexts.EMAIL;
+        if (checkedId == R.id.btn_style_other) return StyleContexts.OTHER;
+        return null;
+    }
+
+    private String styleContextLabel(String context) {
+        if (StyleContexts.WORK.equals(context)) return getString(R.string.pp_style_context_work);
+        if (StyleContexts.EMAIL.equals(context)) return getString(R.string.pp_style_context_email);
+        if (StyleContexts.OTHER.equals(context)) return getString(R.string.pp_style_context_other);
+        return getString(R.string.pp_style_context_personal);
+    }
+
+    private int styleAppliesRes(String context) {
+        if (StyleContexts.WORK.equals(context)) return R.string.pp_style_applies_work;
+        if (StyleContexts.EMAIL.equals(context)) return R.string.pp_style_applies_email;
+        if (StyleContexts.OTHER.equals(context)) return R.string.pp_style_applies_other;
+        return R.string.pp_style_applies_personal;
+    }
+
+    private int styleDescRes(String profileId) {
+        if (SettingsManager.PROMPT_FORMAL_ID.equals(profileId)) return R.string.pp_style_desc_formal;
+        if (SettingsManager.PROMPT_CASUAL_ID.equals(profileId)) return R.string.pp_style_desc_casual;
+        if (SettingsManager.PROMPT_VERY_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_desc_very_casual;
+        }
+        if (SettingsManager.PROMPT_DEFAULT_ID.equals(profileId)) return R.string.pp_style_desc_default;
+        return R.string.pp_style_desc_custom;
+    }
+
+    private int styleExampleRes(String profileId) {
+        if (SettingsManager.PROMPT_FORMAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_formal;
+        }
+        if (SettingsManager.PROMPT_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_casual;
+        }
+        if (SettingsManager.PROMPT_VERY_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_very_casual;
+        }
+        return R.string.pp_style_example_default;
+    }
+
+    private void refreshStyleCard() {
+        if (txtStyleTitle == null || promptProfileIds.isEmpty()) return;
+        String resolvedId = StyleContexts.resolveProfileId(styleRules, selectedStyleContext,
+                selectedPromptId, new HashSet<>(promptProfileIds));
+        txtStyleTitle.setText(promptLabel(resolvedId));
+        txtStyleDesc.setText(styleDescRes(resolvedId));
+        txtStyleApplies.setText(styleAppliesRes(selectedStyleContext));
+        txtStyleExample.setText(styleExampleRes(resolvedId));
+        dropdownStyleProfile.setText(promptLabel(resolvedId), false);
+        dropdownStyleProfile.setEnabled(true);
+    }
+
+    private void rebuildStyleDropdown() {
+        String[] labels = new String[promptProfileIds.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = promptLabel(promptProfileIds.get(i));
+        dropdownStyleProfile.setAdapter(new ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, labels));
     }
 
     private void setupEnableSwitch() {
@@ -225,6 +340,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             final String activeProfileId = settings.getActivePromptProfileId();
             final List<String> profileIds = settings.getPromptProfileIds();
             final Map<String, String> bodies = readPromptBodies(profileIds);
+            final Map<String, String> rules = styleContexts.loadAll();
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 SettingsManager.Provider current = SettingsManager.isProviderAvailable(storedProviderId)
@@ -238,6 +354,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 editApiUrl.setText(apiUrl);
                 editModel.setText(modelName);
                 applyLoadedPrompts(profileIds, bodies, activeProfileId);
+                styleRules.clear();
+                if (rules != null) styleRules.putAll(rules);
+                rebuildStyleDropdown();
+                refreshStyleCard();
                 dropdownPromptProfile.setEnabled(true);
                 btnPromptNew.setEnabled(true);
                 btnPromptDelete.setEnabled(true);
@@ -318,6 +438,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         dropdownPromptProfile.setText(promptLabel(selectedPromptId), false);
         editPrompt.setText(promptBodyFor(selectedPromptId));
         updatePromptActions();
+        rebuildStyleDropdown();
+        refreshStyleCard();
     }
 
     private void selectPrompt(String id) {
@@ -327,6 +449,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         dropdownPromptProfile.setText(promptLabel(id), false);
         editPrompt.setText(promptBodyFor(id));
         updatePromptActions();
+        refreshStyleCard();
     }
 
     private String promptBodyFor(String id) {
