@@ -22,7 +22,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Selector de modelos implementado con un fallo en dispositivo (ítems en blanco); pendiente corregirlo, hardware `A059` y cierre.** |
+| Fase actual | **Selector de modelos corregido y validado en `A059`; pendiente smoke de burbuja, hardware `A059` y cierre.** |
 | Rama activa | `feat/v1.0.10` (creada desde `main` `9a5c5e7`) |
 | Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`); el bump a `1.0.10` (`versionCode 61`) se hace al cerrar |
 | Baseline | `main` `9a5c5e7` (merge del PR `#29`); CI de `main` `48280507304` verde |
@@ -72,7 +72,7 @@
 - [x] Avisos legales para ambos modelos (OpenMDW-1.1 + CC-BY-4.0), `licenses/CC-BY-4.0.txt` y gates `check_license_docs.py`/`verify_artifact_notices.py` actualizados
 - [x] Strings en las 8 locales; enlaces del catálogo y `pack_pro_desc` alineados a Q4
 - [x] CI `48302387156` verde
-- [ ] **BUG (A059):** el diálogo muestra título, mensaje y "Cancelar", pero **los dos ítems de modelo salen en blanco** (`uiautomator` no los expone). Corregido con `dialog_model_choice.xml` (dos tarjetas clicables en vez de `setItems`); pendiente validar en dispositivo
+- [x] **BUG (A059):** el diálogo mostraba título, mensaje y "Cancelar" con **los dos ítems de modelo en blanco** (`uiautomator` no los exponía). Corregido con `dialog_model_choice.xml` (dos tarjetas clicables en vez de `setItems`) y validado en `A059`: ambas opciones se leen y son accesibles
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
@@ -125,6 +125,7 @@
 | 2026-12-09 | Burbuja minimalista (`89e4450`, run `48298004270`) | `WaveformEnvelopeTest` (javac/JUnit local, 9/9) + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`). |
 | 2026-12-09 | Selector de modelos + licencias (`64d05db`, run `48302387156`) | `6/6` `check_*.py` + `10/10` `test_*.py` + CI completa | **VERDE** en CI; **FALLO en `A059`**: ítems del selector en blanco. |
 | 2026-12-09 | Burbuja minimalista (`89e4450`, run `48298004270`) | CI completa | **VERDE** en CI; smoke visual pendiente. |
+| 2026-12-09 | Selector en tarjetas (`c5c715d`, run `48310832590`) | CI completa + `uiautomator`/captura en `A059` | **PASS**: Parakeet V3 (485 MB) y Nemotron 3.5 (496 MB) visibles y accesibles; `active_model` restaurado. |
 
 ---
 
@@ -138,7 +139,6 @@
 
 ## 8. Siguiente acción exacta
 
-1. Corregir el selector de modelos (§2.F): sustituir `setItems` por un layout propio con las dos opciones (Parakeet V3 Q4_K_M y Nemotron 3.5 Q4_K_M), pushear y validar en `A059` que se leen y descargan.
-2. Smoke en `A059` de la burbuja minimalista y del motor `0.6.0`.
+1. Smoke en `A059` de la burbuja minimalista y del motor `0.6.0`.
 3. Probar el backlog de hardware (§2.C) en `A059`.
 4. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.
