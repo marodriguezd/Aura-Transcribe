@@ -36,6 +36,26 @@ final class OverlayPillPolicy {
         return recording && !resultPending;
     }
 
+    /** What the right-hand circle of the three-piece capsule shows. */
+    enum RightCircle {
+        HIDDEN,
+
+        CONFIRM,
+
+        SPINNER
+    }
+
+    /** The right circle is the confirm [✓] while recording, and the
+     * processing spinner in the same spot while the result is in flight
+     * (Wispr photo _8: the spinner takes the confirm's place, so the
+     * capsule keeps its symmetry); otherwise the circle is hidden and the
+     * capsule is just the centre pill. */
+    static RightCircle rightCircle(boolean recording, boolean resultPending) {
+        if (resultPending) return RightCircle.SPINNER;
+        if (recording) return RightCircle.CONFIRM;
+        return RightCircle.HIDDEN;
+    }
+
     static String snoozeMarker(long nowMs) {
         return Long.toString(nowMs + SNOOZE_MS);
     }

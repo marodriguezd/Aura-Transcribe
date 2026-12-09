@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Collapsed dictation capsule: inverse surface for high contrast on any
-     wallpaper, 24 dp radius so the 48 dp pill reads as one capsule. The
-     hairline stroke gives the capsule an edge against same-toned app content
-     without a drop shadow (the overlay window wraps the pill exactly, so an
-     elevation shadow would be clipped). The compact resting state keeps this
-     surface: it only hides the waveform and narrows the pill, so resting still
-     looks like the control the user just used instead of a separate edge
-     handle. -->
+<!-- Centre piece of the three-piece floating capsule (Wispr photo _7):
+     inverse surface for high contrast on any wallpaper, 24 dp radius so
+     the 48 dp row reads as a pill. The hairline stroke gives the piece an
+     edge against same-toned app content. The piece carries 6 dp elevation
+     and the overlay window keeps an 8 dp shadow margin around the row, so
+     the shadow is drawn instead of clipped at the window edge. The compact
+     resting state keeps this surface: it only hides the waveform and
+     narrows the piece to 56 dp, so resting still looks like the control
+     the user just used instead of a separate edge handle. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?attr/colorSurfaceInverse" />
