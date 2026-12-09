@@ -237,6 +237,11 @@
     <string name="model_choice_body">Nessun modello è incluso. I due consigli pesano più o meno uguale; scegli in base a come usi l\'app.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming dal vivo · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming dal vivo · ideale per IME e dettatura dal vivo</string>
+    <string name="model_grade_for">Voto per %1$s: %2$s</string>
+    <string name="model_grade_unsupported">Non supportato in %1$s</string>
+    <string name="model_badge_recommended">Consigliato</string>
+    <string name="model_badge_fastest">Il più veloce</string>
+    <string name="model_badge_most_accurate">Il più preciso</string>
     <string name="debug_model_title">Modello di debug richiesto</string>
     <string name="debug_model_body">Questa build di debug non include il modello vocale. Scaricarlo ora (~%1$s)? È consigliata una connessione Wi-Fi.</string>
     <string name="debug_model_download">Scarica</string>

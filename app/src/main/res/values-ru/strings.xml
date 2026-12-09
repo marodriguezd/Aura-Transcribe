@@ -237,6 +237,11 @@
     <string name="model_choice_body">Модель не входит в приложение. Обе рекомендуемые весят примерно одинаково; выберите подходящую под ваш сценарий.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · без потоковой передачи в реальном времени · лучше для плавающего пузыря</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · потоковая передача в реальном времени · лучше для клавиатуры IME и живого диктанта</string>
+    <string name="model_grade_for">Оценка для %1$s: %2$s</string>
+    <string name="model_grade_unsupported">Не поддерживается: %1$s</string>
+    <string name="model_badge_recommended">Рекомендуется</string>
+    <string name="model_badge_fastest">Самый быстрый</string>
+    <string name="model_badge_most_accurate">Самый точный</string>
     <string name="debug_model_title">Требуется отладочная модель</string>
     <string name="debug_model_body">Эта отладочная сборка не включает речевую модель. Скачать сейчас (~%1$s)? Рекомендуется подключение к Wi-Fi.</string>
     <string name="debug_model_download">Скачать</string>

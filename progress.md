@@ -127,6 +127,7 @@
 | 2026-12-09 | Burbuja minimalista (`89e4450`, run `48298004270`) | CI completa | **VERDE** en CI; smoke visual pendiente. |
 | 2026-12-09 | Selector en tarjetas (`c5c715d`, run `48310832590`) | CI completa + `uiautomator`/captura en `A059` | **PASS**: Parakeet V3 (485 MB) y Nemotron 3.5 (496 MB) visibles y accesibles; `active_model` restaurado. |
 | 2026-12-09 | Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (211 palabras) en `feat/version-1.0.10` desde `main` `4e3091c` | `check_release_notes.py` PASS; `check_*.py` + `test_*.py` locales | **PASS** local; PR a `main` y CI pendientes. |
+| 2026-12-09 | Picker con notas por idioma + recomendación según el móvil (`feat/model-picker-grades`, desde `main` `e5fe7b7`) | `ModelLanguageGrades` (notas A–F verificadas contra las model cards) + `ModelRecommendation` (tier RAM + núcleos de rendimiento) + 2 tests JUnit nuevos; `check_*.py` + `test_*.py` locales | **PASS** local; PR y CI pendientes; umbrales de recomendación por validar en `A059` y gama baja. |
 
 ---
 
