@@ -42,6 +42,11 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 59 = v1.0.8 (2026-12-09): Wispr-style collapsed dictation
+        // pill capsule ([X] · waveform · [✓] on inverse surface), Formal/Casual/
+        // Very casual post-processing presets, model-free APK/AAB delivery, and
+        // the 1.0.8 code-size programme (-25.5% production lines, unchanged
+        // runtime behaviour).
         // versionCode 58 = v1.0.7 (2026-12-04): push-to-talk on the floating
         // pill (hold to record, release to submit), the pill steps out of
         // password fields, and a single dictation is capped at five minutes
@@ -66,8 +71,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 58
-        versionName = "1.0.7"
+        versionCode = 59
+        versionName = "1.0.8"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is

@@ -1,9 +1,9 @@
 # plan.md — Reducción de código 1.0.8 (comentarios, code smells, optimización)
 
-> **Estado: cerradas Fases 0, S, T, 1–6 (Olas A1–A2, B1–B4, C1–C2 y Ola D) con CI verde (`9e7b677` / `48079364383`, `android_release.yml` `validation_only=true` `48089000462`, `ab355e5` / `48135779045`) y smoke en hardware real `arm64-v8a` A059 validado con OK del usuario.**
-> Fecha de línea base: 2026-12-05 (`06c9f35`) · Rama: `refactor/1.0.8-slim` (PR `#26` draft) · Último código CI verde: `9e7b677` (`48079364383`, docs `ab355e5` / `48135779045`) · Producción en disco: **24 064** (`−25,52 %`; Java **16 992** + Rust **7 072**) · Layouts: **2 408** (`styles.xml` **41**) · Siguiente: **cierre de PR `#26` o nuevas iteraciones bajo `prompt.txt` (rediseño de burbuja flotante diferido a rama `feat/` post-merge)**.
-> Seguimiento vivo: **`progress.md`** (único tracker). Protocolo de reanudación tras compresión de contexto: **`AGENTS.md` §7**.
-> Este archivo es el plan de la 1.0.8. `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
+> **Estado: CERRADO E INTEGRADO (`v1.0.8` / `versionCode 59`) — PR `#26` (`refactor/1.0.8-slim`, `a2605eb`) fusionado en `feat/v1.0.8` (`132a2de`, CI `48163844325`) en 24 064 líneas de producción (`−25,52 %`), seguido de PR `#27` (`feat/flow-bubble-redesign`, `d2683d6` / `b7f04b8`, cápsula colapsada estilo Wispr, `+61` Java / `+21` XML → `24 125` prod / `2 429` layouts), versión elevada a `1.0.8` (`versionCode 59`), release firmado validado en seco (`android_release.yml` `validation_only=true`) e integrado en `main`.**
+> Fecha de línea base: 2026-12-05 (`06c9f35`) · Cierre de código refactor: `9e7b677` (`48079364383`), docs `a2605eb` (`PR #26` → `132a2de`) · Post-merge PR `#27`: producción **24 125** (Java **17 053** + Rust **7 072**) · Layouts: **2 429** (`styles.xml` **41**) · Registro histórico cerrado.
+> Seguimiento del cierre: **`progress.md`**. Reglas permanentes del repositorio: **`AGENTS.md`**.
+> Este archivo es el registro del programa 1.0.8 (cerrado). `PLAN.md` y `PROGRESS.md` (mayúsculas) son el registro histórico de la 1.0.7 y **no se tocan ni se renombran**.
 
 ---
 
