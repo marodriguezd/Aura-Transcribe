@@ -4,6 +4,20 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-09 (versionCode 60)
+
+### Added
+- **A living waveform.** The floating pill and card wave is now nine bars driven by `WaveformEnvelope`: a symmetric weight envelope, a slow per-bar sine and a one-pole follower with a fast attack and a slower decay. `WaveformView` owns no animator, makes no allocation in `onDraw()`, asks for another frame only while the bars are unsettled, falls back to silence when level updates stop, and renders a static envelope when animators are disabled or touch exploration is on.
+- **A clearer capsule action language.** Cancel is a quiet hairline ring and confirm is a filled primary circle with an on-primary check, both inside 48 dp targets (`bg_pill_action_cancel` / `bg_pill_action_confirm`). The chips and the waveform fade/scale in through `revealPillAction` / `revealBubbleWaveform`, and the pill gained a theme-aware hairline (`overlay_pill_hairline`) so it keeps an edge against same-toned app content without a clipped drop shadow.
+- **A floating card of its own.** `bg_floating_card.xml` (24 dp, `colorSurfaceContainerHighest`, hairline outline) is now used only by the overlay, while the voice keyboard keeps `bg_dictation_card.xml` unchanged.
+
+### Changed
+- **One chrome across the app.** `AuraCard` now carries the tonal surface, 16 dp radius, zero elevation and hairline outline; `AuraToolbar` gives every screen the same flat bar and title scale. The main screen harmonises card titles and subtitles, stacks the floating permissions at full width, differentiates start actions (filled) from configuration actions (tonal/outlined) and uses Material radio buttons. Models, post-processing, custom words, live subtitles, the disclosure screen and the file-transcribe result follow the same rhythm.
+- **Softer overlay motion.** The card fades in from just below its final position (`animatePanelIn`) and the pill fades back after it closes (`animatePillIn`), both skipped under reduced motion or touch exploration. The no-blur card scrim is raised to near-opaque (`OverlayTheming`), the header is tighter, and the hint can wrap to two lines instead of truncating.
+
+### Fixed
+- **Marker I/O off the main thread.** `AudioDeviceManager.shouldShowHeadsetIcon` no longer reads the microphone preference from disk synchronously: `primeMicMode` loads it once on a background executor, `onMicModeChanged` keeps the cache fresh, and `shouldShowHeadsetIconAsync` delivers the decision to UI that needs the real value. `FloatingOverlayService.saveBubblePosition` now hands the newest position to a single background writer through `LatestValue` instead of writing the marker on the UI thread (StrictMode-clean, last write wins).
+
 ## [1.0.8] - 2026-12-09 (versionCode 59)
 
 ### Added

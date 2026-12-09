@@ -47,8 +47,11 @@ public class RecognizeActivity extends AppCompatActivity {
         status = findViewById(R.id.txt_status);
 
         ImageView micIcon = findViewById(R.id.mic_icon);
-        boolean isBt = AudioDeviceManager.shouldShowHeadsetIcon(this);
-        if (micIcon != null) micIcon.setImageResource(isBt ? R.drawable.ic_headset : R.drawable.ic_mic);
+        AudioDeviceManager.shouldShowHeadsetIconAsync(this, isBt -> {
+            if (micIcon != null && !isFinishing() && !isDestroyed()) {
+                micIcon.setImageResource(isBt ? R.drawable.ic_headset : R.drawable.ic_mic);
+            }
+        });
 
         findViewById(R.id.btn_close).setOnClickListener(v -> cancelAndClose());
 

@@ -48,6 +48,8 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.widget.ImageViewCompat;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class FloatingOverlayService extends Service {
     private static final String TAG = "FloatingOverlayService";
@@ -145,6 +147,17 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSnoozeReturnRunnable = this::leaveSnooze;
     private final Runnable mDeliveryConfirmRunnable = this::fadeOutDeliveryConfirmation;
     private int mLastScreenWidth = 0;
+    private final LatestValue mPendingBubblePosition = new LatestValue();
+    private ExecutorService mPositionWriter;
+    private final Runnable mWriteBubblePosition = () -> {
+        String value = mPendingBubblePosition.take();
+        if (value == null) return;
+        try {
+            MarkerFileHelper.writeString(getApplicationContext(), BUBBLE_POS_MARKER, value);
+        } catch (RuntimeException t) {
+            Log.w(TAG, "Could not save the bubble position", t);
+        }
+    };
     Handler mMainHandler;
     private final OverlaySessionController mSession = new OverlaySessionController();
     private String mLastStatus = "Ready";
@@ -157,6 +170,11 @@ public class FloatingOverlayService extends Service {
     public void onCreate() {
         super.onCreate();
         mMainHandler = new Handler(Looper.getMainLooper());
+        mPositionWriter = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "overlay-position");
+            t.setDaemon(true);
+            return t;
+        });
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         mDismiss = new OverlayDismissTarget(this);
         mScope = new OverlayScopeController(this);
@@ -988,7 +1006,10 @@ public class FloatingOverlayService extends Service {
     }
 
     private void saveBubblePosition() {
-        MarkerFileHelper.writeString(this, BUBBLE_POS_MARKER, mBubbleX + "," + mBubbleY);
+        mPendingBubblePosition.set(mBubbleX + "," + mBubbleY);
+        if (mPositionWriter != null && !mPositionWriter.isShutdown()) {
+            mPositionWriter.execute(mWriteBubblePosition);
+        }
     }
 
     int[] systemBarInsets() {
@@ -1881,6 +1902,7 @@ public class FloatingOverlayService extends Service {
         mMainHandler.removeCallbacksAndMessages(null);
 
         if (mOverlayView != null && !isAnchoredToField()) saveBubblePosition();
+        if (mPositionWriter != null) mPositionWriter.shutdown();
         if (mSession.isActive()) {
             mSession.reset();
             try { cancelRecording(); } catch (Throwable ignored) { }

@@ -31,6 +31,7 @@ public class App extends Application {
         ThemePrefs.apply(this);
         LocalePrefs.apply(this);
         DynamicColors.applyToActivitiesIfAvailable(this);
+        AudioDeviceManager.primeMicMode(this);
 
         // Runs synchronously in onCreate: every component reads these markers
         // through Rust or SettingsManager, so the migrated values must already
