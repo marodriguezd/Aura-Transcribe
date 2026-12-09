@@ -163,6 +163,13 @@
     <string name="pp_style_desc_casual">Leichte Zeichensetzung</string>
     <string name="pp_style_desc_very_casual">Chat-Stil, keine Großbuchstaben</string>
     <string name="pp_style_desc_custom">Eigener Prompt</string>
+    <string name="pp_preset_cards_title">Stil-Vorlagen</string>
+    <string name="pp_style_use_context">Diesen Stil verwenden</string>
+    <string name="pp_style_stop_using_context">Diesen Stil nicht mehr verwenden</string>
+    <string name="pp_style_active_for">Beim Diktieren aktiv: %1$s</string>
+    <string name="pp_style_active_none">Kein Kontext aktiv – globaler Stil wird verwendet</string>
+    <string name="pp_style_activated_for">Stil aktiviert für %1$s</string>
+    <string name="pp_style_deactivated">Kontext-Stil deaktiviert – globaler Stil wird verwendet</string>
     <string name="pp_prompt_new">Neu</string>
     <string name="pp_prompt_delete">Löschen</string>
     <string name="pp_prompt_reset">Zurücksetzen</string>
