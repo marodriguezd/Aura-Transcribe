@@ -75,7 +75,7 @@ public class StyleContextsTest {
                 + "work=\n"
                 + "home=Formal\n"
                 + "work=../escape\r\n"
-                + "  email = Formal  \n";
+                + "  email = formal  \n";
         Files.write(new File(filesDir, StyleContexts.FILE_NAME).toPath(),
                 raw.getBytes(StandardCharsets.UTF_8));
 
