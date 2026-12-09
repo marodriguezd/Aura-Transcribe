@@ -163,6 +163,13 @@
     <string name="pp_style_desc_casual">Лёгкая пунктуация</string>
     <string name="pp_style_desc_very_casual">Стиль чата, без заглавных</string>
     <string name="pp_style_desc_custom">Ваш собственный промпт</string>
+    <string name="pp_preset_cards_title">Готовые стили</string>
+    <string name="pp_style_use_context">Использовать этот стиль</string>
+    <string name="pp_style_stop_using_context">Не использовать этот стиль</string>
+    <string name="pp_style_active_for">Активно при диктовке: %1$s</string>
+    <string name="pp_style_active_none">Контекст не выбран — используется глобальный стиль</string>
+    <string name="pp_style_activated_for">Стиль включён для: %1$s</string>
+    <string name="pp_style_deactivated">Стиль контекста выключен — используется глобальный стиль</string>
     <string name="pp_prompt_new">Создать</string>
     <string name="pp_prompt_delete">Удалить</string>
     <string name="pp_prompt_reset">Восстановить</string>

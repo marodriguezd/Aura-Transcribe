@@ -163,6 +163,13 @@
     <string name="pp_style_desc_casual">Ponctuation légère</string>
     <string name="pp_style_desc_very_casual">Style conversation, sans majuscules</string>
     <string name="pp_style_desc_custom">Votre propre prompt</string>
+    <string name="pp_preset_cards_title">Styles prédéfinis</string>
+    <string name="pp_style_use_context">Utiliser ce style</string>
+    <string name="pp_style_stop_using_context">Ne plus utiliser ce style</string>
+    <string name="pp_style_active_for">Actif pour la dictée : %1$s</string>
+    <string name="pp_style_active_none">Aucun contexte actif : votre style global est utilisé</string>
+    <string name="pp_style_activated_for">Style activé pour %1$s</string>
+    <string name="pp_style_deactivated">Style de contexte désactivé : votre style global est utilisé</string>
     <string name="pp_prompt_new">Nouveau</string>
     <string name="pp_prompt_delete">Supprimer</string>
     <string name="pp_prompt_reset">Restaurer</string>

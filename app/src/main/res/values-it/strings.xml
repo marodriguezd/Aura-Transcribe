@@ -163,6 +163,13 @@
     <string name="pp_style_desc_casual">Punteggiatura leggera</string>
     <string name="pp_style_desc_very_casual">Stile chat, senza maiuscole</string>
     <string name="pp_style_desc_custom">Il tuo prompt</string>
+    <string name="pp_preset_cards_title">Stili predefiniti</string>
+    <string name="pp_style_use_context">Usa questo stile</string>
+    <string name="pp_style_stop_using_context">Smetti di usare questo stile</string>
+    <string name="pp_style_active_for">Attivo per la dettatura: %1$s</string>
+    <string name="pp_style_active_none">Nessun contesto attivo: viene usato lo stile globale</string>
+    <string name="pp_style_activated_for">Stile attivato per %1$s</string>
+    <string name="pp_style_deactivated">Stile di contesto disattivato: viene usato lo stile globale</string>
     <string name="pp_prompt_new">Nuovo</string>
     <string name="pp_prompt_delete">Elimina</string>
     <string name="pp_prompt_reset">Ripristina</string>

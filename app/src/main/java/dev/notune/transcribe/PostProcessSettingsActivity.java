@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -14,6 +15,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -24,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
@@ -95,12 +98,16 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private StyleContexts styleContexts;
     private Map<String, String> styleRules = new HashMap<>();
     private String selectedStyleContext = StyleContexts.PERSONAL;
+    private String activeStyleContext;
     private MaterialButtonToggleGroup toggleStyleContext;
     private TextView txtStyleTitle;
     private TextView txtStyleDesc;
     private TextView txtStyleApplies;
     private TextView txtStyleExample;
+    private TextView txtStyleActive;
+    private Button btnStyleUse;
     private AutoCompleteTextView dropdownStyleProfile;
+    private LinearLayout layoutPresetCards;
 
     private final Map<String, String> storedPromptBodies = new HashMap<>();
 
@@ -170,7 +177,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         txtStyleDesc = findViewById(R.id.txt_style_desc);
         txtStyleApplies = findViewById(R.id.txt_style_applies);
         txtStyleExample = findViewById(R.id.txt_style_example);
+        txtStyleActive = findViewById(R.id.txt_style_active);
+        btnStyleUse = findViewById(R.id.btn_style_use);
         dropdownStyleProfile = findViewById(R.id.dropdown_style_profile);
+        layoutPresetCards = findViewById(R.id.layout_preset_cards);
         editApiUrl = findViewById(R.id.edit_api_url);
         editApiKey = findViewById(R.id.edit_api_key);
         editModel = findViewById(R.id.edit_model);
@@ -212,6 +222,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             selectedStyleContext = context;
             refreshStyleCard();
         });
+        btnStyleUse.setOnClickListener(v -> toggleActiveStyleContext());
         dropdownStyleProfile.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= promptProfileIds.size()) return;
             final String profileId = promptProfileIds.get(position);
@@ -240,6 +251,44 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         if (checkedId == R.id.btn_style_email) return StyleContexts.EMAIL;
         if (checkedId == R.id.btn_style_other) return StyleContexts.OTHER;
         return null;
+    }
+
+    private int buttonIdForContext(String context) {
+        if (StyleContexts.WORK.equals(context)) return R.id.btn_style_work;
+        if (StyleContexts.EMAIL.equals(context)) return R.id.btn_style_email;
+        if (StyleContexts.OTHER.equals(context)) return R.id.btn_style_other;
+        return R.id.btn_style_personal;
+    }
+
+    /**
+     * Turns the selected tab's context on as the active dictation context,
+     or off again when it is already active. Browsing tabs never changes
+     the active context on its own; only this explicit action does.
+     */
+    private void toggleActiveStyleContext() {
+        final String context = selectedStyleContext;
+        final boolean turningOff = context.equals(activeStyleContext);
+        btnStyleUse.setEnabled(false);
+        localModelExecutor.execute(() -> {
+            final boolean saved = turningOff
+                    ? styleContexts.setActiveContext(null)
+                    : styleContexts.setActiveContext(context);
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnStyleUse.setEnabled(true);
+                if (saved) {
+                    activeStyleContext = turningOff ? null : context;
+                    refreshStyleCard();
+                    UiNotify.shortToast(this, turningOff
+                            ? R.string.pp_style_deactivated
+                            : getString(R.string.pp_style_activated_for,
+                                    styleContextLabel(context)));
+                } else {
+                    UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                    refreshStyleCard();
+                }
+            });
+        });
     }
 
     private String styleContextLabel(String context) {
@@ -287,8 +336,51 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         txtStyleDesc.setText(styleDescRes(resolvedId));
         txtStyleApplies.setText(styleAppliesRes(selectedStyleContext));
         txtStyleExample.setText(styleExampleRes(resolvedId));
+        if (activeStyleContext == null) {
+            txtStyleActive.setText(R.string.pp_style_active_none);
+            btnStyleUse.setText(R.string.pp_style_use_context);
+        } else {
+            txtStyleActive.setText(getString(R.string.pp_style_active_for,
+                    styleContextLabel(activeStyleContext)));
+            btnStyleUse.setText(activeStyleContext.equals(selectedStyleContext)
+                    ? R.string.pp_style_stop_using_context
+                    : R.string.pp_style_use_context);
+        }
         dropdownStyleProfile.setText(promptLabel(resolvedId), false);
         dropdownStyleProfile.setEnabled(true);
+    }
+
+    /**
+     * One radio card per prompt profile (built-ins first, then the user's
+     * own prompts), each with its name, short description and the same
+     * example sentence formatted in that style — the Wispr Flow Personal
+     * Style screen, adapted. Tapping a card selects that profile exactly
+     * like the dropdown does; saving still happens with the Save button.
+     */
+    private void rebuildPresetCards() {
+        if (layoutPresetCards == null) return;
+        layoutPresetCards.removeAllViews();
+        if (promptProfileIds.isEmpty()) return;
+        LayoutInflater inflater = LayoutInflater.from(this);
+        float density = getResources().getDisplayMetrics().density;
+        for (String id : promptProfileIds) {
+            final String profileId = id;
+            View cardView = inflater.inflate(R.layout.item_preset_card, layoutPresetCards, false);
+            MaterialCardView card = (MaterialCardView) cardView;
+            boolean selected = profileId.equals(selectedPromptId);
+            card.setStrokeWidth((int) (density * (selected ? 2 : 1) + 0.5f));
+            card.setContentDescription(promptLabel(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_title))
+                    .setText(promptLabel(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_desc))
+                    .setText(styleDescRes(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_example))
+                    .setText(styleExampleRes(profileId));
+            ((RadioButton) cardView.findViewById(R.id.radio_preset_selected))
+                    .setChecked(selected);
+            cardView.setOnClickListener(v -> selectPrompt(profileId));
+            layoutPresetCards.addView(cardView);
+        }
     }
 
     private void rebuildStyleDropdown() {
@@ -341,6 +433,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
             final List<String> profileIds = settings.getPromptProfileIds();
             final Map<String, String> bodies = readPromptBodies(profileIds);
             final Map<String, String> rules = styleContexts.loadAll();
+            final String activeContext = styleContexts.getActiveContext();
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 SettingsManager.Provider current = SettingsManager.isProviderAvailable(storedProviderId)
@@ -356,6 +449,11 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                 applyLoadedPrompts(profileIds, bodies, activeProfileId);
                 styleRules.clear();
                 if (rules != null) styleRules.putAll(rules);
+                activeStyleContext = activeContext;
+                if (activeContext != null && StyleContexts.isValidContext(activeContext)) {
+                    selectedStyleContext = activeContext;
+                    toggleStyleContext.check(buttonIdForContext(activeContext));
+                }
                 rebuildStyleDropdown();
                 refreshStyleCard();
                 dropdownPromptProfile.setEnabled(true);
@@ -439,6 +537,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         editPrompt.setText(promptBodyFor(selectedPromptId));
         updatePromptActions();
         rebuildStyleDropdown();
+        rebuildPresetCards();
         refreshStyleCard();
     }
 
@@ -449,6 +548,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         dropdownPromptProfile.setText(promptLabel(id), false);
         editPrompt.setText(promptBodyFor(id));
         updatePromptActions();
+        rebuildPresetCards();
         refreshStyleCard();
     }
 
