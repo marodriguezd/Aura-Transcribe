@@ -11,65 +11,49 @@ import java.nio.file.Files;
 import static org.junit.Assert.assertEquals;
 
 public class SubtitlePrefsTest {
-    private File tempDirectory;
+
+    private File dir;
 
     @Before
     public void setUp() throws IOException {
-        tempDirectory = Files.createTempDirectory("transcribe-subtitle-test").toFile();
+        dir = Files.createTempDirectory("subtitle-prefs").toFile();
     }
 
     @After
     public void tearDown() {
-        if (tempDirectory != null && tempDirectory.exists()) {
-            for (File file : tempDirectory.listFiles()) {
-                file.delete();
-            }
-            tempDirectory.delete();
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File file : files) file.delete();
         }
+        dir.delete();
     }
 
     @Test
-    public void testDefaultSubtitleMaxLines() {
-        int maxLines = MarkerFileHelper.readIntFromFile(tempDirectory, "subtitle_lines", SubtitlePrefs.DEFAULT_MAX_LINES);
-        assertEquals(4, maxLines);
+    public void defaultsApplyWhenNothingWasStored() {
+        assertEquals(4, SubtitlePrefs.DEFAULT_MAX_LINES);
+        assertEquals(4, MarkerFileHelper.readIntFromFile(dir, "subtitle_lines",
+                SubtitlePrefs.DEFAULT_MAX_LINES));
+        assertEquals(SubtitlePrefs.DEFAULT_OVERLAY_Y, MarkerFileHelper.readIntFromFile(
+                dir, "subtitle_overlay_y", SubtitlePrefs.DEFAULT_OVERLAY_Y));
+        assertEquals(SubtitleTranslationTargets.AUTO, MarkerFileHelper.readStringFromFile(
+                dir, "subtitle_translation_target", SubtitleTranslationTargets.AUTO));
     }
 
     @Test
-    public void testCustomSubtitleMaxLines() {
-        MarkerFileHelper.writeIntToFile(tempDirectory, "subtitle_lines", 4);
-        int maxLines = MarkerFileHelper.readIntFromFile(tempDirectory, "subtitle_lines", SubtitlePrefs.DEFAULT_MAX_LINES);
-        assertEquals(4, maxLines);
-    }
+    public void storedValuesWinAndClearingTheTargetRestoresAuto() {
+        MarkerFileHelper.writeIntToFile(dir, "subtitle_lines", 2);
+        assertEquals(2, MarkerFileHelper.readIntFromFile(dir, "subtitle_lines",
+                SubtitlePrefs.DEFAULT_MAX_LINES));
 
-    @Test
-    public void testOverlayYPosition() {
-        MarkerFileHelper.writeIntToFile(tempDirectory, "subtitle_overlay_y", 150);
-        int y = MarkerFileHelper.readIntFromFile(tempDirectory, "subtitle_overlay_y", SubtitlePrefs.DEFAULT_OVERLAY_Y);
-        assertEquals(150, y);
-    }
+        MarkerFileHelper.writeIntToFile(dir, "subtitle_overlay_y", 150);
+        assertEquals(150, MarkerFileHelper.readIntFromFile(dir, "subtitle_overlay_y",
+                SubtitlePrefs.DEFAULT_OVERLAY_Y));
 
-    @Test
-    public void testTranslationTargetDefaultsToAuto() {
-        // Absent marker = "auto" (keep the original language; no translation).
-        String target = MarkerFileHelper.readStringFromFile(
-                tempDirectory, "subtitle_translation_target", SubtitleTranslationTargets.AUTO);
-        assertEquals("auto", target);
-    }
-
-    @Test
-    public void testTranslationTargetRoundTrip() {
-        MarkerFileHelper.writeStringToFile(tempDirectory, "subtitle_translation_target", "es-ES");
-        String target = MarkerFileHelper.readStringFromFile(
-                tempDirectory, "subtitle_translation_target", SubtitleTranslationTargets.AUTO);
-        assertEquals("es-ES", target);
-    }
-
-    @Test
-    public void testTranslationTargetBackToAutoDeletesFile() {
-        MarkerFileHelper.writeStringToFile(tempDirectory, "subtitle_translation_target", "es-ES");
-        MarkerFileHelper.writeStringToFile(tempDirectory, "subtitle_translation_target", "");
-        String target = MarkerFileHelper.readStringFromFile(
-                tempDirectory, "subtitle_translation_target", SubtitleTranslationTargets.AUTO);
-        assertEquals("auto", target);
+        MarkerFileHelper.writeStringToFile(dir, "subtitle_translation_target", "es-ES");
+        assertEquals("es-ES", MarkerFileHelper.readStringFromFile(
+                dir, "subtitle_translation_target", SubtitleTranslationTargets.AUTO));
+        MarkerFileHelper.writeStringToFile(dir, "subtitle_translation_target", "");
+        assertEquals("auto", MarkerFileHelper.readStringFromFile(
+                dir, "subtitle_translation_target", SubtitleTranslationTargets.AUTO));
     }
 }

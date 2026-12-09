@@ -1,7 +1,31 @@
-//! Small audio helpers shared between the engine and the subtitle pipeline.
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
-/// Fast sum of squares with ARM NEON vectorization on aarch64 and an unrolled
-/// multi-accumulator fallback on other architectures. Saturates CPU FMA pipelines.
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use jni::objects::JObject;
+use jni::JNIEnv;
+
+use crate::engine;
+use crate::jni_util::JvmGlobalRef;
+
+pub fn update_noise_floor(noise_floor_bits: &AtomicU32, level: f32) {
+    let mut current_bits = noise_floor_bits.load(Ordering::Relaxed);
+    loop {
+        let current_val = f32::from_bits(current_bits);
+        let new_val = (current_val * 0.95 + level * 0.05).clamp(0.0, 1.0);
+        match noise_floor_bits.compare_exchange_weak(
+            current_bits,
+            new_val.to_bits(),
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => break,
+            Err(b) => current_bits = b,
+        }
+    }
+}
+
 #[inline]
 pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     #[cfg(target_arch = "aarch64")]
@@ -11,13 +35,15 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
         let ptr = samples.as_ptr();
         let mut i = 0;
 
-        // Process in 16-float (64-byte) blocks across 4 independent NEON accumulators
+        // SAFETY: NEON is baseline on the arm64 target this app ships (+neon is
+        // pinned in .cargo/config.toml), so these intrinsics always have a CPU.
         let mut acc0 = unsafe { vdupq_n_f32(0.0) };
         let mut acc1 = unsafe { vdupq_n_f32(0.0) };
         let mut acc2 = unsafe { vdupq_n_f32(0.0) };
         let mut acc3 = unsafe { vdupq_n_f32(0.0) };
 
         while i + 16 <= len {
+            // SAFETY: i + 16 <= len keeps all four 4-lane loads inside the slice.
             unsafe {
                 let v0 = vld1q_f32(ptr.add(i));
                 let v1 = vld1q_f32(ptr.add(i + 4));
@@ -32,14 +58,15 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
             i += 16;
         }
 
+        // SAFETY: the accumulators are live NEON registers from the same function.
         let mut acc = unsafe {
             let sum01 = vaddq_f32(acc0, acc1);
             let sum23 = vaddq_f32(acc2, acc3);
             vaddq_f32(sum01, sum23)
         };
 
-        // Process remaining 4-float blocks
         while i + 4 <= len {
+            // SAFETY: i + 4 <= len keeps this 4-lane load inside the slice.
             unsafe {
                 let v = vld1q_f32(ptr.add(i));
                 acc = vfmaq_f32(acc, v, v);
@@ -47,10 +74,11 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
             i += 4;
         }
 
+        // SAFETY: the accumulator is a live NEON register from the same function.
         let mut total = unsafe { vaddvq_f32(acc) };
 
-        // Scalar tail for last 1..3 elements
         while i < len {
+            // SAFETY: the loop condition bounds i by len, so ptr.add(i) is in range.
             let x = unsafe { *ptr.add(i) };
             total += x * x;
             i += 1;
@@ -63,27 +91,16 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     {
         let chunks = samples.chunks_exact(8);
         let remainder = chunks.remainder();
-        let mut sum0 = 0.0f32;
-        let mut sum1 = 0.0f32;
-        let mut sum2 = 0.0f32;
-        let mut sum3 = 0.0f32;
-        let mut sum4 = 0.0f32;
-        let mut sum5 = 0.0f32;
-        let mut sum6 = 0.0f32;
-        let mut sum7 = 0.0f32;
+        let mut sums = [0.0f32; 8];
 
         for chunk in chunks {
-            sum0 += chunk[0] * chunk[0];
-            sum1 += chunk[1] * chunk[1];
-            sum2 += chunk[2] * chunk[2];
-            sum3 += chunk[3] * chunk[3];
-            sum4 += chunk[4] * chunk[4];
-            sum5 += chunk[5] * chunk[5];
-            sum6 += chunk[6] * chunk[6];
-            sum7 += chunk[7] * chunk[7];
+            for (sum, &x) in sums.iter_mut().zip(chunk) {
+                *sum += x * x;
+            }
         }
 
-        let mut total = (sum0 + sum1) + (sum2 + sum3) + (sum4 + sum5) + (sum6 + sum7);
+        let mut total =
+            (sums[0] + sums[1]) + (sums[2] + sums[3]) + (sums[4] + sums[5]) + (sums[6] + sums[7]);
         for &x in remainder {
             total += x * x;
         }
@@ -91,8 +108,6 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
     }
 }
 
-/// Computes Root-Mean-Square (RMS) energy using vectorized SIMD sum of squares
-/// with NaN/Infinity sanitization (returns unclipped RMS >= 0.0).
 #[inline]
 pub fn fast_rms(samples: &[f32]) -> f32 {
     if samples.is_empty() {
@@ -105,18 +120,13 @@ pub fn fast_rms(samples: &[f32]) -> f32 {
     (sum / samples.len() as f32).sqrt()
 }
 
-/// Centre of the quietest 100 ms window in `samples[from..to]`; used to pick a
-/// natural split point when audio must be cut mid-speech.
 pub fn find_quietest_split(samples: &[f32], from: usize, to: usize) -> usize {
-    const WIN: usize = 1_600; // 100 ms
+    const WIN: usize = 1_600;
+
     if from + WIN > to {
         return to;
     }
-    // Sliding-window energy (O3 + SIMD): compute initial window energy and
-    // stepping window energies using fast_sum_squares SIMD blocks.
-    // The accumulator is f64: repeated subtract/add of f32 squares would
-    // otherwise accumulate rounding drift (catastrophic cancellation on
-    // long, quiet recordings can even push the energy slightly negative).
+
     let mut energy: f64 = fast_sum_squares(&samples[from..from + WIN]) as f64;
     let mut best_pos = to;
     let mut best_energy = f64::MAX;
@@ -142,13 +152,250 @@ pub fn find_quietest_split(samples: &[f32], from: usize, to: usize) -> usize {
     best_pos
 }
 
+pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
+// SAFETY: SendStream is only stored inside Mutex-protected session state.
+unsafe impl Send for SendStream {}
+
+pub enum MicError {
+    NoDevice,
+    Open(String),
+    Play(String),
+}
+
+impl std::fmt::Display for MicError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MicError::NoDevice => write!(f, "no microphone available. Check permissions."),
+            MicError::Open(e) => write!(f, "failed to open microphone: {}", e),
+            MicError::Play(e) => write!(f, "failed to start microphone: {}", e),
+        }
+    }
+}
+
+pub fn open_mic_16k_mono<D, E>(on_data: D, on_error: E) -> Result<SendStream, MicError>
+where
+    D: FnMut(&[f32], &cpal::InputCallbackInfo) + Send + 'static,
+    E: FnMut(cpal::StreamError) + Send + 'static,
+{
+    let host = cpal::default_host();
+    let device = host.default_input_device().ok_or(MicError::NoDevice)?;
+    let config = cpal::StreamConfig {
+        channels: 1,
+        sample_rate: cpal::SampleRate(16_000),
+        buffer_size: cpal::BufferSize::Default,
+    };
+    let stream = device
+        .build_input_stream(&config, on_data, on_error, None)
+        .map_err(|e| MicError::Open(e.to_string()))?;
+    stream.play().map_err(|e| MicError::Play(e.to_string()))?;
+    Ok(SendStream(stream))
+}
+
+pub struct EndpointVad {
+    started_at: Instant,
+    min_level: f32,
+    margin: f32,
+    min_run_samples: usize,
+    last_voice_ms: AtomicU64,
+    noise_floor_bits: AtomicU32,
+    speech_started: AtomicBool,
+    speech_run_samples: AtomicUsize,
+}
+
+impl EndpointVad {
+    pub fn new(min_level: f32, margin: f32, min_run_samples: usize) -> Self {
+        Self {
+            started_at: Instant::now(),
+            min_level,
+            margin,
+            min_run_samples,
+            last_voice_ms: AtomicU64::new(0),
+            noise_floor_bits: AtomicU32::new(0.0f32.to_bits()),
+            speech_started: AtomicBool::new(false),
+            speech_run_samples: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn observe(&self, data_len: usize, level: f32) -> bool {
+        let floor = f32::from_bits(self.noise_floor_bits.load(Ordering::Relaxed));
+        if level > self.min_level && level > floor + self.margin {
+            if self.speech_started.load(Ordering::Acquire) {
+                self.last_voice_ms
+                    .store(self.elapsed_ms(), Ordering::Release);
+            } else {
+                let run = self
+                    .speech_run_samples
+                    .fetch_add(data_len, Ordering::SeqCst)
+                    + data_len;
+                if run >= self.min_run_samples {
+                    self.last_voice_ms
+                        .store(self.elapsed_ms(), Ordering::Release);
+                    return !self.speech_started.swap(true, Ordering::AcqRel);
+                }
+            }
+            return false;
+        }
+        if !self.speech_started.load(Ordering::SeqCst) {
+            self.speech_run_samples.store(0, Ordering::SeqCst);
+        }
+        update_noise_floor(&self.noise_floor_bits, level);
+        false
+    }
+
+    pub fn started_talking(&self) -> bool {
+        self.speech_started.load(Ordering::Acquire)
+    }
+
+    pub fn elapsed_ms(&self) -> u64 {
+        self.started_at.elapsed().as_millis() as u64
+    }
+
+    pub fn expired(&self, silence_ms: u64, no_speech_ms: u64, max_ms: u64) -> bool {
+        let elapsed_ms = self.elapsed_ms();
+        if elapsed_ms >= max_ms {
+            return true;
+        }
+        if self.started_talking() {
+            elapsed_ms.saturating_sub(self.last_voice_ms.load(Ordering::Acquire)) >= silence_ms
+        } else {
+            elapsed_ms >= no_speech_ms
+        }
+    }
+
+    pub fn samples_run(&self) -> usize {
+        self.speech_run_samples.load(Ordering::SeqCst)
+    }
+
+    pub fn noise_floor(&self) -> f32 {
+        f32::from_bits(self.noise_floor_bits.load(Ordering::Relaxed))
+    }
+}
+
+pub enum StreamOutcome {
+    Completed {
+        text: String,
+        captured: bool,
+    },
+    Canceled,
+    Skipped,
+    Failed {
+        message: String,
+        handed_off: bool,
+        fallback: Option<Result<String, String>>,
+    },
+}
+
+pub fn stop_streaming(stream_lock: &Mutex<()>, streaming_active: &AtomicBool) {
+    let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+    streaming_active.store(false, Ordering::SeqCst);
+}
+
+fn restore_audio(buffer: &Mutex<Vec<f32>>, local: &[f32]) {
+    if local.is_empty() {
+        return;
+    }
+    let mut pending = buffer.lock().unwrap_or_else(|p| p.into_inner());
+    let tail = std::mem::take(&mut *pending);
+    pending.extend_from_slice(local);
+    pending.extend_from_slice(&tail);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_streaming_pump<F, C, P>(
+    env: &mut JNIEnv,
+    live: F,
+    cancelled: C,
+    target: &JvmGlobalRef,
+    buffer: &Mutex<Vec<f32>>,
+    rx: &crossbeam_channel::Receiver<engine::StreamCmd>,
+    stream_lock: &Mutex<()>,
+    streaming_active: &AtomicBool,
+    mut on_partial: P,
+) -> StreamOutcome
+where
+    F: Fn() -> bool,
+    C: Fn() -> bool,
+    P: FnMut(&mut JNIEnv, &JObject, &str),
+{
+    let engine_arc = loop {
+        if let Some(e) = engine::get_engine() {
+            break e;
+        }
+        if !live() {
+            return StreamOutcome::Skipped;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+
+    {
+        let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+        if !live() || !engine::is_streaming_capable() {
+            return StreamOutcome::Skipped;
+        }
+        streaming_active.store(true, Ordering::SeqCst);
+    }
+
+    let obj = target.as_obj();
+    let mut local: Vec<f32> = Vec::with_capacity(30 * 16_000);
+    let result = {
+        let mut drain = |chunk: &mut Vec<f32>| {
+            {
+                let mut pending = buffer.lock().unwrap_or_else(|p| p.into_inner());
+                chunk.extend(pending.drain(..));
+            }
+            local.extend_from_slice(chunk);
+        };
+        let mut partial = |text: &str| {
+            let _ = env.with_local_frame(16, |local_env| {
+                on_partial(local_env, obj, text);
+                Ok::<(), jni::errors::Error>(())
+            });
+        };
+        engine::transcribe_stream_shared(&engine_arc, rx, &mut drain, &mut partial)
+    };
+
+    match result {
+        Ok(text) => {
+            stop_streaming(stream_lock, streaming_active);
+            StreamOutcome::Completed {
+                text,
+                captured: !local.is_empty(),
+            }
+        }
+        Err(message) if message == "Canceled" => {
+            stop_streaming(stream_lock, streaming_active);
+            StreamOutcome::Canceled
+        }
+        Err(message) => {
+            let handed_off = {
+                let _guard = stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+                streaming_active.store(false, Ordering::SeqCst);
+                let handed_off = live();
+                if handed_off {
+                    restore_audio(buffer, &local);
+                }
+                handed_off
+            };
+            let fallback = if handed_off || cancelled() || local.is_empty() {
+                None
+            } else {
+                Some(engine::transcribe_shared(&engine_arc, local))
+            };
+            StreamOutcome::Failed {
+                message,
+                handed_off,
+                fallback,
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn returns_to_when_window_does_not_fit() {
-        // from + WIN > to → no full window fits; contract is to return `to`.
         let samples = vec![0.0; 100];
         assert_eq!(find_quietest_split(&samples, 0, 100), 100);
     }
@@ -161,17 +408,12 @@ mod tests {
 
     #[test]
     fn flat_signal_returns_first_window_center() {
-        // Uniform signal: every window ties, so the first (leftmost) wins and
-        // its center is `from + WIN/2`.
         let samples = vec![1.0f32; 3200];
         assert_eq!(find_quietest_split(&samples, 0, 3200), 800);
     }
 
     #[test]
     fn quietest_window_center_selected() {
-        // 16 kHz mono, 4800 samples. Quietest full 100 ms window is the span
-        // [1600..3200] (all zeros); its centre is 2400 and must be chosen over
-        // the louder neighbours.
         let mut samples = vec![1.0f32; 4800];
         for s in &mut samples[1600..3200] {
             *s = 0.0;
@@ -181,13 +423,11 @@ mod tests {
 
     #[test]
     fn scan_is_bounded_to_from_to_window() {
-        // A quiet region outside [from, to] must NOT influence the result.
         let mut samples = vec![1.0f32; 6400];
         for s in &mut samples[4000..6400] {
             *s = 0.0;
         }
-        // Scan the loud [0..3200] range only; the quiet tail is irrelevant, so
-        // the result equals the flat-signal centre for that sub-range.
+
         assert_eq!(find_quietest_split(&samples, 0, 3200), 800);
     }
 
@@ -198,7 +438,6 @@ mod tests {
         assert_eq!(fast_sum_squares(&[2.0]), 4.0);
         assert_eq!(fast_sum_squares(&[1.0, 2.0, 3.0]), 14.0);
 
-        // Test unaligned sizes: 7, 15, 17, 33, 65 elements
         for len in [7, 15, 17, 33, 65, 1024] {
             let data: Vec<f32> = (0..len).map(|i| (i as f32) * 0.1).collect();
             let expected: f32 = data.iter().map(|&x| x * x).sum();

@@ -41,7 +41,7 @@ FORBIDDEN_PREFIXES = (
     "target/",
     "app/build/",
     "app/src/main/jniLibs/",
-    "model_assets/src/main/assets/builtin-model/",
+    "app/src/main/assets/builtin-model/",
 )
 
 FORBIDDEN_EXACT = (

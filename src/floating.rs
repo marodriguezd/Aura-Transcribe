@@ -1,22 +1,9 @@
-use std::sync::Mutex;
-
 use jni::objects::{JClass, JObject, JString};
 use jni::JNIEnv;
-use once_cell::sync::Lazy;
 
-use crate::voice_session::{self, VoiceSessionState};
+use crate::voice_session::VoiceSessionSlot;
 
-static FLOATING_STATE: Lazy<Mutex<Option<VoiceSessionState>>> = Lazy::new(|| Mutex::new(None));
-
-/// Poison-tolerant lock on the shared floating session state. If a prior call
-/// panicked while holding the lock, a plain `.unwrap()` here would panic on
-/// the next JNI entry and take the whole process down with it (crash loop on
-/// a restarting START_STICKY service). Recover the poisoned guard instead,
-/// matching the engine/session resilience pattern elsewhere in the crate.
-fn with_floating_state<T>(f: impl FnOnce(&mut Option<VoiceSessionState>) -> T) -> T {
-    let mut guard = FLOATING_STATE.lock().unwrap_or_else(|p| p.into_inner());
-    f(&mut guard)
-}
+static FLOATING_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_initNative(
@@ -24,9 +11,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     _class: JClass,
     service: JObject,
 ) {
-    if let Some(state) = voice_session::init_session(env, service) {
-        *FLOATING_STATE.lock().unwrap_or_else(|p| p.into_inner()) = Some(state);
-    }
+    FLOATING_STATE.init(env, service);
 }
 
 #[no_mangle]
@@ -34,8 +19,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     _env: JNIEnv,
     _class: JClass,
 ) {
-    crate::corrector::clear_ephemeral_context();
-    *FLOATING_STATE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    FLOATING_STATE.cleanup(true);
 }
 
 #[no_mangle]
@@ -54,11 +38,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     auto_stop: jni::sys::jboolean,
     session_id: jni::sys::jint,
 ) {
-    with_floating_state(|state| {
-        if let Some(state) = state.as_mut() {
-            voice_session::start_recording(env, state, auto_stop != 0, session_id as i32);
-        }
-    });
+    FLOATING_STATE.start(env, auto_stop != 0, session_id as i32, false);
 }
 
 #[no_mangle]
@@ -66,11 +46,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     env: JNIEnv,
     _class: JClass,
 ) {
-    with_floating_state(|state| {
-        if let Some(state) = state.as_mut() {
-            voice_session::stop_recording(env, state);
-        }
-    });
+    FLOATING_STATE.stop(env);
 }
 
 #[no_mangle]
@@ -78,9 +54,5 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
     env: JNIEnv,
     _class: JClass,
 ) {
-    with_floating_state(|state| {
-        if let Some(state) = state.as_mut() {
-            voice_session::cancel_recording(env, state);
-        }
-    });
+    FLOATING_STATE.cancel(env);
 }

@@ -4,56 +4,28 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Supported targets for live-subtitle translation (fork addition).
- *
- * <p>Values are BCP-47 tags stored in the {@code subtitle_translation_target}
- * marker file (see {@link SubtitlePrefs}). {@link #AUTO} means <em>no
- * translation</em>: the subtitles keep the original language the ASR
- * detected — this is the product decision recorded for the feature
- * (Automatic = original language). An explicit tag enables on-device text
- * translation of the finalized transcript.
- */
 public final class SubtitleTranslationTargets {
-    /** Marker value meaning "no translation" (the historical behavior). */
     public static final String AUTO = "auto";
 
-    /**
-     * BCP-47 tags offered in the subtitles card. The first entry (AUTO) keeps
-     * the original language; the rest are the UI locales this app ships, which
-     * are also the languages a user is most likely to want subtitles in.
-     */
     public static final List<String> TAGS = Arrays.asList(
             AUTO,
             "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU");
 
-    /**
-     * BCP-47 tags offered for the <em>source</em> (audio) language of the
-     * subtitles. Includes the languages the ASR models can detect so the
-     * user can pin an explicit origin instead of relying on auto-detection.
-     */
     public static final List<String> SOURCE_TAGS = Arrays.asList(
             AUTO,
             "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU",
             "zh-CN", "ja-JP", "ko-KR");
 
-    /** Whether a stored source-language tag is one of the supported values. */
     public static boolean isValidSource(String tag) {
         return tag != null && (tag.equals(AUTO) || SOURCE_TAGS.contains(tag));
     }
 
     private SubtitleTranslationTargets() {}
 
-    /** Whether a stored tag is one of the supported values (auto included). */
     public static boolean isValid(String tag) {
         return tag != null && (tag.equals(AUTO) || TAGS.contains(tag));
     }
 
-    /**
-     * The ML Kit language code for a BCP-47 target tag, or {@code null} when
-     * the tag is auto/unknown. Only codes the on-device translator actually
-     * supports are returned.
-     */
     public static String mlKitCode(String tag) {
         String primary = primaryTag(tag);
         if (primary == null) return null;
@@ -66,10 +38,6 @@ public final class SubtitleTranslationTargets {
         }
     }
 
-    /**
-     * Primary subtag of a BCP-47 tag, lowercased; {@code null} for
-     * auto/empty/blank input.
-     */
     public static String primaryTag(String tag) {
         if (tag == null) return null;
         String t = tag.trim();

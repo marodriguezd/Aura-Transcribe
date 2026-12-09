@@ -51,10 +51,10 @@ jobs:
       with:
         python-version: '3.11'
 
-    # License-scope gate: MIT application code, OpenMDW-1.1 model, notices
-    # packaged byte-identically, model download pinned to a verified revision.
-    # Its own test suite proves it fails on each specific defect instead of
-    # merely always passing.
+    # License-scope gate: MIT application code, OpenMDW-1.1 model, model
+    # documents packaged byte-identically, runtime download pinned to a
+    # verified revision. Its own test suite proves it fails on each specific
+    # defect instead of merely always passing.
     - name: License scope and notice consistency (hard gate)
       run: |
         python3 scripts/test_check_license_docs.py
@@ -76,13 +76,11 @@ jobs:
     - name: Check translations (i18n parity gate)
       run: python3 scripts/check_translations.py
 
-    # Pure Python, no Android SDK involved: proves the release-artifact verifier
-    # still rejects a missing, duplicated, misplaced, truncated or corrupted
-    # bundled model. This is the check that runs before any artifact exists.
-    - name: Test the release-artifact verifier (hard gate)
-      run: |
-        python3 scripts/test_verify_release_artifact.py
-        python3 scripts/test_verify_artifact_notices.py
+    # Pure Python, no Android SDK involved: proves the notice-set verifier
+    # still rejects a missing, misplaced, truncated or stale document. This
+    # is the check that runs before any artifact exists.
+    - name: Test the artifact notice verifier (hard gate)
+      run: python3 scripts/test_verify_artifact_notices.py
 
     # JNI integrity gate: every Java `native` declaration must have its Rust
     # export and vice versa (same gate as the debug workflow).
@@ -144,12 +142,12 @@ jobs:
         set -e -o pipefail
         ./gradlew testDebugUnitTest 2>&1 | tee gradle_test.log
 
-    # Drives the real packaging decision and the real model verifier with a table
-    # of invocations and synthetic archives — no model download, no native build.
-    - name: Verify packaging decision and model gates (hard gate)
+    # Drives the real native task-selection predicate with a table of
+    # invocations — no native build, no SDK.
+    - name: Verify native task selection (hard gate)
       run: |
         set -e -o pipefail
-        ./gradlew :app:verifyPackagingDecision :app:verifyModelDownloadDecision 2>&1 | tee gradle_packaging_gate.log
+        ./gradlew :app:verifyNativeBuildDecision 2>&1 | tee gradle_native_build_gate.log
 
     # Drives the real native-alignment logic (the required project-library set
     # and the per-library verdict) against synthetic inputs — no native build,
@@ -163,7 +161,7 @@ jobs:
       if: failure()
       run: |
         cat gradle_test.log || true
-        cat gradle_packaging_gate.log || true
+        cat gradle_native_build_gate.log || true
         cat gradle_native_gate.log || true
 
   build-release:
@@ -304,26 +302,6 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.4.1
 
-    # The build can only produce a model-less release APK when the documented
-    # escape-hatch property is passed. It exists for local experiments; a release
-    # published from CI must never ship without the bundled model, so refuse to
-    # build when it appears in a workflow file or in the environment. The needle
-    # is assembled from two halves on purpose: written as one literal it would
-    # make this guard match its own line.
-    - name: Reject the model-less release escape hatch
-      run: |
-        set -euo pipefail
-        NEEDLE="allowModelLess""ReleaseApk=true"
-        if grep -rFn -- "$NEEDLE" .github/workflows; then
-          echo "::error::the model-less escape hatch is enabled in a workflow; a release must always carry the bundled model"
-          exit 1
-        fi
-        if env | grep -E '^ORG_GRADLE_PROJECT_' | grep -qiE 'allowmodel'; then
-          echo "::error::an ORG_GRADLE_PROJECT_ environment variable enables the model-less escape hatch"
-          exit 1
-        fi
-        echo "OK: no model-less escape hatch in this run."
-
     # Fail before the expensive build rather than letting AGP stop halfway, and
     # never fall back to a debug or default key. Secret values are checked for
     # presence only and are never printed.
@@ -384,12 +362,8 @@ jobs:
         export PATH="$HOME/.cargo/bin:$PATH"
         ./gradlew :app:lintDebug --stacktrace 2>&1 | tee gradle_lint.log
 
-    # One artifact per invocation, always. Asking for the APK and the AAB in the
-    # same Gradle call fails at configuration time, because an APK must carry the
-    # bundled GGUF in its base module while an AAB must carry it only in the
-    # :model_assets install-time asset pack. `assembleRelease` also runs the
-    # `verifyReleaseApkModel` gate, which opens the produced APK and refuses to
-    # let the build succeed without the model inside it.
+    # The APK and the AAB are built in separate invocations, which is what the
+    # Gradle task-selection gate pins.
     - name: Build Release APK
       env:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -412,7 +386,7 @@ jobs:
         export PATH="$HOME/.cargo/bin:$PATH"
         ./gradlew :app:checkNativeAlignment 2>&1 | tee gradle_alignment.log
 
-    - name: Verify release APK (alignment, signature, bundled model)
+    - name: Verify release APK (alignment, signature, notices)
       run: |
         set -euo pipefail
         APK_DIR=app/build/outputs/apk/release
@@ -469,32 +443,32 @@ jobs:
         # checkNativeAlignment proves the .so files on disk are aligned and
         # complete, but a packaging regression could still drop one from the
         # archive, and the JNI load would then only fail on a user's device.
+        # Written to a file instead of piped into grep. With `set -o pipefail`
+        # a `printf | grep -q` pipeline reports FAILURE when it succeeds:
+        # grep -q exits at the first match, printf then gets EPIPE, and the
+        # pipeline inherits that status. Verified on a real release APK: the
+        # step reported a missing library while printing "printf: write error:
+        # Broken pipe", which is only possible after grep found the match.
         mapfile -t APK_ENTRIES < <(unzip -Z1 "$APK")
+        printf '%s\n' "${APK_ENTRIES[@]}" > apk-entries.txt
         for LIB in lib/arm64-v8a/libandroid_transcribe_app.so \
                    lib/arm64-v8a/libaura_llm.so \
                    lib/arm64-v8a/libc++_shared.so; do
-          if ! printf '%s\n' "${APK_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+          if ! grep -Fqx "$LIB" apk-entries.txt; then
             echo "::error::$APK is missing $LIB"
             exit 1
           fi
         done
-        printf '%s\n' "${APK_ENTRIES[@]}" | grep '^lib/arm64-v8a/.*\.so$' \
+        grep '^lib/arm64-v8a/.*\.so$' apk-entries.txt \
           | sed 's/^/  native: /' || true
 
-        # Independent, content-hash based verification of the packaged model: the
-        # bytes in the artifact must equal the verified source asset.
-        python3 scripts/verify_release_artifact.py --kind apk --archive "$APK"
-
         # Full notice-set verification: MIT LICENSE, THIRD_PARTY_NOTICES.md,
-        # every licenses/* text and the model documents must be in the APK,
+        # every licenses/* text and the model license/NOTICE must be in the APK,
         # exactly once, byte-identical to the repository sources (v1.0.0 shipped
         # the model without any of them; this gate is what closes that gap).
-        python3 scripts/verify_artifact_notices.py --kind apk --archive "$APK" --require-model-docs
+        python3 scripts/verify_artifact_notices.py --kind apk --archive "$APK"
 
         echo "RELEASE_APK=$APK" >> "$GITHUB_ENV"
-
-    - name: Verify bundled model hash (checkModels gate)
-      run: ./gradlew checkModels
 
     - name: Build Release AAB (separate invocation)
       env:
@@ -505,7 +479,7 @@ jobs:
         set -euo pipefail
         ./gradlew bundleRelease
 
-    - name: Verify release AAB (bundle signature and asset-pack delivery)
+    - name: Verify release AAB (bundle signature and notices)
       run: |
         set -euo pipefail
         AAB_DIR=app/build/outputs/bundle/release
@@ -560,25 +534,24 @@ jobs:
 
         # Same native-library presence gate as the APK, at the bundle's path: an
         # AAB stores each module's native libraries under `<module>/lib/`.
+        # Same file-based check as the APK: `printf | grep -q` under
+        # `pipefail` fails on a match (see the comment in the APK step).
         mapfile -t AAB_ENTRIES < <(unzip -Z1 "$AAB")
+        printf '%s\n' "${AAB_ENTRIES[@]}" > aab-entries.txt
         for LIB in base/lib/arm64-v8a/libandroid_transcribe_app.so \
                    base/lib/arm64-v8a/libaura_llm.so \
                    base/lib/arm64-v8a/libc++_shared.so; do
-          if ! printf '%s\n' "${AAB_ENTRIES[@]}" | grep -Fqx "$LIB"; then
+          if ! grep -Fqx "$LIB" aab-entries.txt; then
             echo "::error::$AAB is missing $LIB"
             exit 1
           fi
         done
-        printf '%s\n' "${AAB_ENTRIES[@]}" | grep '^base/lib/arm64-v8a/.*\.so$' \
+        grep '^base/lib/arm64-v8a/.*\.so$' aab-entries.txt \
           | sed 's/^/  native: /' || true
-
-        # Proves the model is inside the :model_assets pack, exactly once, and not
-        # duplicated into the base module (which would deliver ~750 MB twice).
-        python3 scripts/verify_release_artifact.py --kind aab --archive "$AAB"
 
         # Full notice-set verification, same contract as the APK: every required
         # license and notice text in the bundle, byte-identical to the sources.
-        python3 scripts/verify_artifact_notices.py --kind aab --archive "$AAB" --require-model-docs
+        python3 scripts/verify_artifact_notices.py --kind aab --archive "$AAB"
 
         echo "RELEASE_AAB=$AAB" >> "$GITHUB_ENV"
 
@@ -628,9 +601,7 @@ jobs:
         # Content inspection of the real artifacts: the notice-set inventory
         # with per-document digests compared against the repository sources, and
         # the entry listing of every asset tree. This is what makes a
-        # validation-only run inspectable without retaining the ~560 MB
-        # artifacts; the model bytes themselves are covered by
-        # verify_release_artifact.py, which runs earlier in this job.
+        # validation-only run inspectable without retaining the large artifacts.
         AAB="Aura_Transcribe_v${VERSION_NAME:-unknown}.aab"
         doc_check() {  # $1=archive $2=entry $3=source
           [ -f "$1" ] || return 0
@@ -651,10 +622,8 @@ jobs:
           echo "notice-set inventory (packed vs repository source):"
         } >> "$REPORT"
         for doc in LICENSE THIRD_PARTY_NOTICES.md MODEL_LICENSE.md MODEL_NOTICE.md; do
-          case "$doc" in
-            MODEL_*) apk_entry="assets/$doc"; aab_entry="model_assets/assets/$doc" ;;
-            *)       apk_entry="assets/$doc"; aab_entry="base/assets/$doc" ;;
-          esac
+          apk_entry="assets/$doc"
+          aab_entry="base/assets/$doc"
           doc_check "$APK" "$apk_entry" "$doc"
           doc_check "$AAB" "$aab_entry" "$doc"
         done
@@ -687,7 +656,7 @@ jobs:
         cat apk-cert.txt || true
         cat aab-verify.txt || true
 
-    # The 560 MB artifacts are only retained for a real release run. A
+    # The release artifacts are only retained for a real release run. A
     # validation-only run stores the report below instead, so it leaves no
     # distributable artifact behind anywhere.
     - name: Upload APK Artifact

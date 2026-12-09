@@ -77,6 +77,8 @@
     <string name="model_desc_nemotron">40 种语言（含中文、日文、韩文、阿拉伯文、印地文）；带标点</string>
     <string name="model_desc_parakeet_v3_q8">25 种欧洲语言，高精度</string>
     <string name="model_desc_whisper_turbo">99 种语言，本列表中最准确；不可翻译</string>
+    <string name="model_desc_qwen3_asr">这里最精确的选项：30 种语言自动识别（英语和西班牙语最佳）。没有实时中间结果：停下后才会出现文字。</string>
+    <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 1.6 GB，且没有实时中间结果。</string>
     <string name="model_desc_browse">浏览全部 transcribe.cpp 模型</string>
     <string name="pack_ultralight_title">⚡ 超轻离线包 (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M，超快、低内存、100% 离线转写。</string>
@@ -144,9 +146,12 @@
     <string name="pp_prompt">系统提示词</string>
     <string name="pp_prompt_profile">提示词</string>
     <string name="pp_prompt_default_name">默认</string>
+    <string name="pp_prompt_formal_name">正式</string>
+    <string name="pp_prompt_casual_name">随意</string>
+    <string name="pp_prompt_very_casual_name">非常随意</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
-    <string name="pp_prompt_reset">恢复默认</string>
+    <string name="pp_prompt_reset">恢复</string>
     <string name="pp_prompt_new_title">新建提示词</string>
     <string name="pp_prompt_name_hint">名称</string>
     <string name="pp_prompt_name_required">请输入提示词名称</string>
@@ -156,9 +161,9 @@
     <string name="pp_prompt_delete_message">“%1$s”将被永久删除。</string>
     <string name="pp_prompt_deleted">提示词已删除</string>
     <string name="pp_prompt_delete_failed">无法删除提示词</string>
-    <string name="pp_prompt_reset_title">恢复默认提示词？</string>
-    <string name="pp_prompt_reset_message">对默认提示词的修改将被丢弃。</string>
-    <string name="pp_prompt_reset_done">已恢复默认提示词</string>
+    <string name="pp_prompt_reset_title">恢复此提示词？</string>
+    <string name="pp_prompt_reset_message">对「%1$s」的修改将被丢弃。</string>
+    <string name="pp_prompt_reset_done">提示词已恢复</string>
     <string name="pp_prompt_save_failed">无法保存提示词</string>
     <string name="pp_save">保存</string>
     <string name="pp_saved">设置已保存</string>
@@ -256,6 +261,7 @@
     <!-- Shared -->
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
+    <string name="action_stop">停止</string>
     <string name="ime_cancelled">转写已取消</string>
     <string name="file_cancelled">转写已取消</string>
 
@@ -270,18 +276,27 @@
 
     <!-- Floating overlay &amp; accessibility auto-paste (feature/floating-bubble-dictation) -->
     <string name="floating_bubble_description">悬浮语音听写气泡</string>
+    <string name="floating_bubble_processing">正在转写：轻触气泡查看</string>
+    <string name="floating_bubble_paste">从剪贴板粘贴转写文本</string>
+    <string name="floating_bubble_no_accessibility">无障碍权限已关闭：结果会复制到剪贴板</string>
+    <string name="floating_hint_no_accessibility">无障碍已关闭：结果会复制到剪贴板</string>
     <string name="floating_status_idle">点击气泡说话</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
     <string name="floating_status_inserted">✓ 已插入</string>
+    <string name="floating_status_copied">✓ 已复制——长按即可粘贴</string>
+    <string name="floating_dismiss_description">暂时隐藏悬浮按钮</string>
+    <string name="floating_notification_show">显示悬浮按钮</string>
+    <string name="floating_notification_hidden_body">悬浮按钮已隐藏——点按即可恢复</string>
     <string name="floating_action_insert">插入</string>
+    <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="floating_service_name">悬浮听写覆盖层</string>
     <string name="floating_service_description">用于快速语音听写和悬浮面板的气泡。</string>
     <string name="floating_notification_stop">停止</string>
-    <string name="floating_stopped">悬浮听写已停止</string>
     <string name="floating_need_mic_body">请授予麦克风权限以使用悬浮听写气泡。</string>
     <string name="floating_start_failed_body">悬浮气泡启动失败，请检查悬浮窗和麦克风权限。</string>
     <string name="accessibility_service_name">Aura Transcribe 听写插入</string>
@@ -344,9 +359,9 @@
     <string name="pp_local_models_import">导入 GGUF</string>
     <string name="pp_local_models_recommended">推荐模型</string>
     <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
-    <string name="pp_local_model_desc_qwen05b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 搭配 Nemotron ASR 快速润色</string>
-    <string name="pp_local_model_desc_qwen15b">6 GB+ 内存可选 · Q4_K_M（约 1.0 GB）— 更强的标点与文本润色</string>
-    <string name="pp_local_model_desc_qwen3b">8 GB+ 内存可选 · Q4_K_M（约 2.0 GB）— 更适合语音编辑与多语言</string>
+    <string name="pp_local_model_desc_qwen3_06b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 快速润色，小内存手机也能用正式/随意预设</string>
+    <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · Q4_K_M（约 1.0 GB）— 标点、列表与自我纠正更好</string>
+    <string name="pp_local_model_desc_qwen3_4b">8 GB+ 内存可选 · Q4_K_M（约 2.5 GB）— 更适合语音编辑和其他语言听写</string>
     <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>
     <string name="pp_local_model_fit_too_large">超出本设备内存上限 — 已跳过以防止崩溃</string>
     <string name="pp_local_model_too_large_error">所选 GGUF 模型超出本设备内存上限</string>

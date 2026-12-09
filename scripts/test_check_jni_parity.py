@@ -2,7 +2,7 @@
 """Self-test for scripts/check_jni_parity.py.
 
 Runs with the standard library only (no pytest), matching
-`scripts/test_verify_release_artifact.py`, so CI can run it with plain
+`scripts/test_check_license_docs.py`, so CI can run it with plain
 `python3`.
 
 Cases are synthetic temp trees for the happy path plus every way the gate has

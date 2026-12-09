@@ -1,7 +1,9 @@
-# Aura Transcribe v1.0.6
+# Aura Transcribe v1.0.8
 
-Aura Transcribe 1.0.6 makes the floating bubble follow your text fields the way desktop dictation tools do. The pill now appears when you focus a text field in another app and steps aside when that field goes away, instead of hovering over every screen. A short grace period absorbs apps that rebuild their field as the keyboard opens, so it does not flicker; a running session, an open card or a transcript waiting for Insert always keep the control in place. The new "Show only in text fields" switch returns the always-visible pill, and without Accessibility access the bubble stays visible because focus cannot be observed at all.
+1.0.8 turns the collapsed floating dictation pill into a high-contrast capsule inspired by desktop dictation overlays, expands post-processing with built-in style presets, removes the bundled speech model from the app package, and delivers the 1.0.8 code-size programme.
 
-The accessibility service also tells keyboard windows apart from text fields, so opening or typing on the keyboard no longer looks like leaving the field. Previously that also dropped the remembered insert target, which cost the paste path its fallback the moment the user started typing.
+The collapsed pill now sits on `colorSurfaceInverse` / `colorOnSurfaceInverse` for legibility across light and dark wallpapers, shows the live waveform while idle, keeps the 56 dp microphone glyph at rest, and widens during recording into a `[X] · waveform · [✓]` capsule (or a progress spinner between cancel and stop while transcribing). Both 48 dp actions derive from the session state and clamp inside the screen edges; the expanded card keeps its previous layout.
 
-On the build side, the unit-test gate now reports the failing test and its assertion as a CI annotation and a job summary instead of a bare exit code, and the scope rules ship with JVM tests of their own. The 1.0.6 tree keeps the same single-process architecture, the same JNI surface and no new permissions.
+Post-processing adds three reserved style presets (`formal`, `casual`, and `very casual`) alongside the built-in default, adjusting capitalization, spacing, and punctuation only without rewriting wording. Presets support overrides, restore to shipped text, per-app routing, and translations across all eight UI locales.
+
+The release APK and AAB no longer package a GGUF model or `:model_assets` pack: the app offers a verified Nemotron download on first run, imports local `.gguf` models, links alternative models, and ships OpenMDW notices. Production code drops by a quarter with unchanged single-process behaviour, JNI surface, and permissions.

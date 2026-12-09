@@ -2,33 +2,23 @@
 """Verify that a packaged APK or AAB carries the complete license & notice set.
 
 Why this exists (2026-10 licensing audit): the published v1.0.0 artifacts
-(Aura_Transcribe_v1.0.0.apk/.aab) shipped the bundled GGUF and its
+(Aura_Transcribe_v1.0.0.apk/.aab) shipped the GGUF and its
 ``MODEL_LICENSE.md`` but **no** ``MODEL_NOTICE.md``, no MIT ``LICENSE``, no
-``THIRD_PARTY_NOTICES.md`` and none of the ``licenses/`` texts. The
-model-focused gates (``verify_release_artifact.py`` and the Gradle
-``verifyRelease*Model`` gates) would not have caught that: the model was there.
-This script is the notice-set counterpart — it opens the produced archive and
-requires every license/notice document at its exact delivery path, byte-identical
-to the repository source.
+``THIRD_PARTY_NOTICES.md`` and none of the ``licenses/`` texts. This script
+opens the produced archive and requires every license/notice document at its
+exact delivery path, byte-identical to the repository source.
 
 Delivery paths:
 
-* APK: base-module assets, i.e. ``assets/…`` (release builds fold
-  ``model_assets/src/main/assets/`` into the same root, so the model documents
-  are ``assets/MODEL_LICENSE.md`` and ``assets/MODEL_NOTICE.md``).
-* AAB: the base module's assets live under ``base/assets/…`` and the
-  ``:model_assets`` asset pack under ``model_assets/assets/…``.
+* APK: base-module assets, i.e. ``assets/…``.
+* AAB: the base module's assets live under ``base/assets/…``.
 
-Required set:
-
-* always — ``LICENSE`` (MIT), ``THIRD_PARTY_NOTICES.md`` and every text in
-  ``licenses/`` (the verbatim upstream agreements and notices);
-* with ``--require-model-docs`` (release artifacts) — ``MODEL_LICENSE.md`` and
-  ``MODEL_NOTICE.md`` next to the model at the artifact's model-documents path.
-
-Debug APKs are checked without ``--require-model-docs``: they deliberately ship
-without the bundled model, so no Model Materials are distributed with them and
-the OpenMDW-1.1 retention duties attach to the release artifacts instead.
+Required set (identical for both artifacts): ``LICENSE`` (MIT),
+``THIRD_PARTY_NOTICES.md``, every text in ``licenses/`` (the verbatim
+upstream agreements and notices) and the model documents
+(``MODEL_LICENSE.md`` and ``MODEL_NOTICE.md``) that describe the separately
+licensed model the app downloads or imports at runtime. The GGUF itself is
+never packaged into the app.
 
 Exit codes: 0 = verified, 1 = verification failed, 2 = usage error.
 """
@@ -87,23 +77,15 @@ def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def expected_entries(kind: str, root: str, require_model_docs: bool) -> list[tuple[str, str]]:
+def expected_entries(kind: str) -> list[tuple[str, str]]:
     """`(archive path, source path)` pairs the artifact must carry."""
-    if kind == "apk":
-        app_prefix = "assets/"
-        model_prefix = "assets/"
-    else:
-        app_prefix = "base/assets/"
-        model_prefix = "model_assets/assets/"
+    prefix = "assets/" if kind == "apk" else "base/assets/"
 
     pairs: list[tuple[str, str]] = []
-    for rel in APP_DOCUMENTS:
-        pairs.append((app_prefix + rel, rel))
+    for rel in APP_DOCUMENTS + MODEL_DOCUMENTS:
+        pairs.append((prefix + rel, rel))
     for name in LICENSE_TEXTS:
-        pairs.append((app_prefix + "licenses/" + name, "licenses/" + name))
-    if require_model_docs:
-        for rel in MODEL_DOCUMENTS:
-            pairs.append((model_prefix + rel, rel))
+        pairs.append((prefix + "licenses/" + name, "licenses/" + name))
     return pairs
 
 
@@ -128,7 +110,7 @@ def check_license_dir_is_fully_listed(root: str) -> None:
         fail(f"LICENSE_TEXTS lists {absent} but licenses/ does not contain them")
 
 
-def verify(kind: str, archive_path: str, root: str, require_model_docs: bool) -> int:
+def verify(kind: str, archive_path: str, root: str) -> int:
     if kind not in ("apk", "aab"):
         fail(f"unknown artifact kind {kind!r}")
     if not os.path.isfile(archive_path):
@@ -136,7 +118,7 @@ def verify(kind: str, archive_path: str, root: str, require_model_docs: bool) ->
         return 1
 
     check_license_dir_is_fully_listed(root)
-    expected = expected_entries(kind, root, require_model_docs)
+    expected = expected_entries(kind)
 
     try:
         archive = zipfile.ZipFile(archive_path)
@@ -234,16 +216,8 @@ def main() -> int:
         default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         help="repository root holding LICENSE, THIRD_PARTY_NOTICES.md, licenses/",
     )
-    parser.add_argument(
-        "--require-model-docs",
-        action="store_true",
-        help=(
-            "also require MODEL_LICENSE.md and MODEL_NOTICE.md next to the model "
-            "(release artifacts; a debug APK ships without Model Materials)"
-        ),
-    )
     args = parser.parse_args()
-    return verify(args.kind, args.archive, args.root, args.require_model_docs)
+    return verify(args.kind, args.archive, args.root)
 
 
 if __name__ == "__main__":

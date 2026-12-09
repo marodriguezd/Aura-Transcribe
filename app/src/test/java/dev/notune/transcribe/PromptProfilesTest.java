@@ -16,17 +16,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/**
- * Plain-JVM coverage for the prompt-profile store that replaced the style
- * preset dropdown: the built-in default is reserved, user prompts are one file
- * per profile, and every mutation either happens durably or reports failure.
- *
- * <p>The cases that matter in practice: a name must never escape
- * {@code pp_prompts/} or collide with the default, a multi-paragraph prompt
- * must survive a round trip unchanged, a half-written atomic temporary must not
- * appear as a prompt, and deleting a profile must be a single {@code delete()}
- * that reports whether the file is really gone.
- */
 public class PromptProfilesTest {
 
     private File filesDir;
@@ -41,49 +30,53 @@ public class PromptProfilesTest {
         deleteRecursively(filesDir);
     }
 
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursively(child);
+        file.delete();
+    }
+
+    private static String repeated(char c, int count) {
+        StringBuilder sb = new StringBuilder(count);
+        for (int i = 0; i < count; i++) sb.append(c);
+        return sb.toString();
+    }
+
     @Test
-    public void writesAndReadsAMultiParagraphPromptUnchanged() {
+    public void aMultiParagraphPromptSurvivesARoundTrip() {
         String body = "Clean the transcript.\n\n- Keep names.\n- Keep numbers: 42.";
         assertTrue(PromptProfiles.write(filesDir, "Work", body));
         assertEquals(body, PromptProfiles.read(filesDir, "Work"));
     }
 
     @Test
-    public void createsTheDirectoryOnFirstWrite() {
+    public void theDirectoryIsCreatedOnFirstWrite() {
         assertFalse(PromptProfiles.dir(filesDir).exists());
         assertTrue(PromptProfiles.write(filesDir, "First", "body"));
         assertTrue(PromptProfiles.dir(filesDir).isDirectory());
     }
 
     @Test
-    public void listsUserPromptsSortedAndExcludesTheReservedDefault() {
+    public void userPromptsAreListedSortedAndExcludeReservedIds() {
         assertTrue(PromptProfiles.write(filesDir, "zeta", "z"));
         assertTrue(PromptProfiles.write(filesDir, "Alpha", "a"));
-        // A file named after the built-in prompt is never a user prompt.
         assertTrue(PromptProfiles.write(filesDir, PromptProfiles.DEFAULT_ID, "not-a-profile"));
-
-        List<String> ids = PromptProfiles.customIds(filesDir);
-        assertEquals(2, ids.size());
-        assertEquals("Alpha", ids.get(0));
-        assertEquals("zeta", ids.get(1));
+        assertEquals(List.of("Alpha", "zeta"), PromptProfiles.customIds(filesDir));
     }
 
     @Test
-    public void skipsLeftoverAtomicTemporariesAndDirectories() throws IOException {
+    public void leftoverTemporariesAndDirectoriesAreNotPrompts() throws IOException {
         assertTrue(PromptProfiles.write(filesDir, "Real", "r"));
-        // What a crash mid-write can leave behind (see MarkerFileHelper).
         Files.write(new File(PromptProfiles.dir(filesDir),
-                "Broken" + MarkerFileHelper.TEMP_MARKER + "7-123").toPath(),
+                        "Broken" + MarkerFileHelper.TEMP_MARKER + "7-123").toPath(),
                 "partial".getBytes(StandardCharsets.UTF_8));
         assertTrue(new File(PromptProfiles.dir(filesDir), "aDir").mkdirs());
-
-        List<String> ids = PromptProfiles.customIds(filesDir);
-        assertEquals(1, ids.size());
-        assertEquals("Real", ids.get(0));
+        assertEquals(List.of("Real"), PromptProfiles.customIds(filesDir));
     }
 
     @Test
-    public void returnsNullForMissingOrUnsafeIds() {
+    public void missingAndUnsafeIdsReadAsNull() {
         assertNull(PromptProfiles.read(filesDir, "nope"));
         assertNull(PromptProfiles.read(filesDir, "../escape"));
         assertNull(PromptProfiles.read(filesDir, "a/b"));
@@ -93,7 +86,7 @@ public class PromptProfilesTest {
     }
 
     @Test
-    public void refusesToWriteOutsideTheDirectory() {
+    public void writesOutsideTheDirectoryAreRefused() {
         assertFalse(PromptProfiles.write(filesDir, "../escape", "body"));
         assertFalse(PromptProfiles.write(filesDir, "a/b", "body"));
         assertFalse(PromptProfiles.write(filesDir, ".", "body"));
@@ -101,82 +94,91 @@ public class PromptProfilesTest {
     }
 
     @Test
-    public void refusesToStoreAnEmptyBody() {
-        // Empty is not "delete": deleting a profile is explicit, and an empty
-        // system prompt would leave the request with no instruction at all.
+    public void anEmptyBodyIsNeverStored() {
         assertFalse(PromptProfiles.write(filesDir, "Empty", "   "));
         assertFalse(PromptProfiles.write(filesDir, "Empty", null));
         assertTrue(PromptProfiles.customIds(filesDir).isEmpty());
     }
 
     @Test
-    public void deleteRemovesTheFileAndReportsWhetherItIsGone() {
+    public void deleteIsIdempotentAndRefusesUnsafeIds() {
         assertTrue(PromptProfiles.write(filesDir, "Gone", "body"));
         assertTrue(PromptProfiles.delete(filesDir, "Gone"));
         assertFalse(new File(PromptProfiles.dir(filesDir), "Gone").exists());
-        // Deleting something that is not there is a success (idempotent), but
-        // an unsafe id is refused.
         assertTrue(PromptProfiles.delete(filesDir, "Gone"));
         assertFalse(PromptProfiles.delete(filesDir, "../escape"));
     }
 
     @Test
-    public void sanitizeNameProducesASafeSinglePathSegment() {
+    public void namesAreSanitizedIntoASinglePathSegment() {
         assertEquals("Work notes", PromptProfiles.sanitizeName("  Work   notes "));
         assertEquals("a b", PromptProfiles.sanitizeName("a/b"));
         assertEquals("a b", PromptProfiles.sanitizeName("a\\b"));
         assertEquals("a b", PromptProfiles.sanitizeName("a\nb"));
+        assertEquals("Work", PromptProfiles.sanitizeName("Work.tmp"));
+        assertEquals("Work", PromptProfiles.sanitizeName("Work.tmp.tmp"));
         assertNull(PromptProfiles.sanitizeName("   "));
         assertNull(PromptProfiles.sanitizeName("."));
         assertNull(PromptProfiles.sanitizeName(".."));
         assertNull(PromptProfiles.sanitizeName(null));
         assertNull(PromptProfiles.sanitizeName(".tmp"));
-        assertEquals("Work", PromptProfiles.sanitizeName("Work.tmp"));
-        assertEquals("Work", PromptProfiles.sanitizeName("Work.tmp.tmp"));
     }
 
     @Test
-    public void sanitizeNameCapsTheLength() {
-        StringBuilder longName = new StringBuilder();
-        for (int i = 0; i < 200; i++) longName.append('x');
-        String name = PromptProfiles.sanitizeName(longName.toString());
+    public void aLongNameIsCapped() {
+        String name = PromptProfiles.sanitizeName(repeated('x', 200));
         assertNotNull(name);
         assertEquals(PromptProfiles.MAX_NAME_LENGTH, name.length());
     }
 
     @Test
-    public void uniqueIdNeverCollidesWithAnExistingPromptOrTheDefault() {
-        assertEquals("Work", PromptProfiles.uniqueId(filesDir, "Work"));
+    public void theShippedPresetsAreReservedIds() {
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.DEFAULT_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.FORMAL_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.CASUAL_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.VERY_CASUAL_ID));
+        assertFalse(PromptProfiles.isBuiltInId("Work"));
+        assertFalse(PromptProfiles.isBuiltInId(null));
+    }
 
-        assertTrue(PromptProfiles.write(filesDir, "Work", "body"));
-        assertEquals("Work (2)", PromptProfiles.uniqueId(filesDir, "Work"));
-        assertTrue(PromptProfiles.write(filesDir, "Work (2)", "body"));
-        assertEquals("Work (3)", PromptProfiles.uniqueId(filesDir, "Work"));
+    @Test
+    public void aFileNamedAfterAPresetIsAnOverrideNotAUserPrompt() {
+        assertTrue(PromptProfiles.write(filesDir, PromptProfiles.FORMAL_ID, "edited"));
+        assertTrue(PromptProfiles.write(filesDir, PromptProfiles.VERY_CASUAL_ID, "edited"));
+        assertEquals("edited", PromptProfiles.read(filesDir, PromptProfiles.FORMAL_ID));
+        assertTrue(PromptProfiles.customIds(filesDir).isEmpty());
+    }
 
-        // The reserved default id can never name a user profile.
+    @Test
+    public void aUniqueIdNeverHandsOutAPresetId() {
+        for (String preset : List.of(PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID,
+                PromptProfiles.VERY_CASUAL_ID)) {
+            String unique = PromptProfiles.uniqueId(filesDir, preset);
+            assertNotNull(unique);
+            assertFalse(unique.equals(preset));
+            assertFalse(PromptProfiles.isBuiltInId(unique));
+        }
         assertEquals("default (2)", PromptProfiles.uniqueId(filesDir, "default"));
         assertNull(PromptProfiles.uniqueId(filesDir, "   "));
     }
 
     @Test
-    public void uniqueIdKeepsTheSuffixWithinTheLengthCap() {
-        StringBuilder longName = new StringBuilder();
-        for (int i = 0; i < PromptProfiles.MAX_NAME_LENGTH; i++) longName.append('x');
-        assertTrue(PromptProfiles.write(filesDir, longName.toString(), "body"));
+    public void aUniqueIdNeverCollidesWithAnExistingPrompt() {
+        assertEquals("Work", PromptProfiles.uniqueId(filesDir, "Work"));
+        assertTrue(PromptProfiles.write(filesDir, "Work", "body"));
+        assertEquals("Work (2)", PromptProfiles.uniqueId(filesDir, "Work"));
+        assertTrue(PromptProfiles.write(filesDir, "Work (2)", "body"));
+        assertEquals("Work (3)", PromptProfiles.uniqueId(filesDir, "Work"));
+    }
 
-        String unique = PromptProfiles.uniqueId(filesDir, longName.toString());
+    @Test
+    public void aUniqueIdKeepsItsSuffixInsideTheLengthCap() {
+        String longName = repeated('x', PromptProfiles.MAX_NAME_LENGTH);
+        assertTrue(PromptProfiles.write(filesDir, longName, "body"));
+        String unique = PromptProfiles.uniqueId(filesDir, longName);
         assertNotNull(unique);
         assertTrue(unique.length() <= PromptProfiles.MAX_NAME_LENGTH);
         assertTrue(unique.endsWith(" (2)"));
-        assertFalse(unique.equals(longName.toString()));
-    }
-
-    private static void deleteRecursively(File file) {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) {
-            for (File child : children) deleteRecursively(child);
-        }
-        file.delete();
+        assertFalse(unique.equals(longName));
     }
 }

@@ -16,4 +16,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "AuraTranscribe"
 include(":app")
-include(":model_assets")

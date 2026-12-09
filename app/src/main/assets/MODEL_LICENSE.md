@@ -1,8 +1,8 @@
 # Model License and Notices of Origin
 
-This document records the license terms of the bundled speech-recognition model
-artifact, the provenance of its GGUF conversion, and where each obligation is
-satisfied in the distributed application.
+This document records the license terms of the speech-recognition model the app
+downloads or the user imports, the provenance of its GGUF conversion, and where
+each obligation is satisfied in the distributed application.
 
 **Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf` (559,647,200 bytes)
 **SHA-256:** `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65`
@@ -28,9 +28,10 @@ satisfied in the distributed application.
   ML Kit, `transcribe-cpp`, `ggml`, `cpal`, libc++ and the Rust crate graph)
   keep their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The GGUF is distributed as a separately licensed data asset that ships next to
-the application code and is loaded as data at runtime by the native engine. It
-is not compiled into the application's code, and the application code does not
+The GGUF is a separately licensed data asset that is downloaded or imported at
+runtime and loaded as data by the native engine. It is not packaged into the
+application (neither the APK nor the AAB carries a model file), it is not
+compiled into the application's code, and the application code does not
 incorporate model tensors.
 
 ## Redistribution conditions and where they are met
@@ -42,16 +43,15 @@ that are applicable to your distribution."*
 
 | Obligation | Where it is satisfied |
 |---|---|
-| (1) A copy of the agreement | This file **and** the verbatim upstream agreement: `assets/MODEL_LICENSE.md` + `assets/licenses/OpenMDW-1.1.txt` in the APK, `model_assets/assets/MODEL_LICENSE.md` in the AAB (the base module's `assets/licenses/` ships in both). |
-| (2) Notices of origin | [`MODEL_NOTICE.md`](MODEL_NOTICE.md), which reproduces the upstream `NOTICE` verbatim, packaged at the same two locations. |
+| (1) A copy of the agreement | This file **and** the verbatim upstream agreement: `assets/MODEL_LICENSE.md` + `assets/licenses/OpenMDW-1.1.txt` in the APK, `base/assets/MODEL_LICENSE.md` + `base/assets/licenses/OpenMDW-1.1.txt` in the AAB. |
+| (2) Notices of origin | [`MODEL_NOTICE.md`](MODEL_NOTICE.md), which reproduces the upstream `NOTICE` verbatim, shipped at the same two locations. |
 
-The copies are enforced mechanically rather than by convention: the build copies
-them from the repository root, and `verifyReleaseApkModel` /
-`verifyReleaseBundleModel` (plus `verifyPackagingDecision`, which exercises the
-same functions over synthetic archives) reject an APK or AAB whose model
-documents are missing, duplicated or not byte-identical to the sources.
-`scripts/check_license_docs.py` additionally fails if the repository copies
-drift from each other.
+The copies are enforced mechanically rather than by convention:
+`scripts/verify_artifact_notices.py` opens the produced APK or AAB and rejects
+one whose model documents are missing, misplaced, duplicated or not
+byte-identical to the sources. `scripts/check_license_docs.py` additionally
+fails if the packaged copies drift from the repository root, and if a bundled
+model is reintroduced into the build.
 
 OpenMDW-1.1 imposes no conditions on the outputs produced by running the model,
 so transcribed text is unaffected by this license.
@@ -86,6 +86,6 @@ claim that OpenMDW-1.1 is an SPDX-listed or OSI-approved license; it is referred
 to by its full name, and the software identifier `LicenseRef-OpenMDW-1.1` is used
 only where a tag is required for tooling that cannot take a full name.
 
-This document records verifiable licensing facts about the artifact that is
-actually shipped. It is not a legal certification and does not replace a review
-by counsel.
+This document records verifiable licensing facts about the model that is
+actually distributed. It is not a legal certification and does not replace a
+review by counsel.
