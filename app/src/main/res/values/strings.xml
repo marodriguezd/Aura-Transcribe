@@ -254,6 +254,11 @@
     <string name="model_choice_body">No model is included. Both recommendations weigh about the same; pick the one that fits how you use the app.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · no live streaming · best for the floating bubble</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · live streaming · best for the IME and live dictation</string>
+    <string name="model_grade_for">Grade for %1$s: %2$s</string>
+    <string name="model_grade_unsupported">Not supported in %1$s</string>
+    <string name="model_badge_recommended">Recommended</string>
+    <string name="model_badge_fastest">Fastest</string>
+    <string name="model_badge_most_accurate">Most accurate</string>
     <string name="debug_model_title">Debug model required</string>
     <string name="debug_model_body">This debug build does not include the speech model. Download it now (~%1$s)? A Wi-Fi connection is recommended.</string>
     <string name="debug_model_download">Download</string>

@@ -47,6 +47,7 @@ import java.io.FileOutputStream;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.InputStream;
@@ -921,6 +922,18 @@ public class MainActivity extends AppCompatActivity {
         int[] labelIds = {
                 R.id.model_option_parakeet_label, R.id.model_option_nemotron_label
         };
+        int[] badgeIds = {
+                R.id.model_option_parakeet_badge, R.id.model_option_nemotron_badge
+        };
+        int[] gradeIds = {
+                R.id.model_option_parakeet_grade, R.id.model_option_nemotron_grade
+        };
+        String[] modelKeys = {
+                ModelLanguageGrades.PARAKEET_V3, ModelLanguageGrades.NEMOTRON
+        };
+        ModelRecommendation.Choice recommended =
+                ModelRecommendation.recommendForDevice(this);
+        String languageTag = Locale.getDefault().toLanguageTag();
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.model_choice_title)
                 .setMessage(body)
@@ -933,6 +946,26 @@ public class MainActivity extends AppCompatActivity {
             ModelChoice choice = RECOMMENDED_DOWNLOADS[i];
             ((TextView) content.findViewById(labelIds[i]))
                     .setText(getString(choice.labelRes, formatModelSize(choice.sizeBytes)));
+            // The "Recommended" badge lives on its own line so it is never
+            // repeated inside the grade line (pass null as recommendedKey).
+            boolean isRecommended = (i == 0 && recommended == ModelRecommendation.Choice.PARAKEET)
+                    || (i == 1 && recommended == ModelRecommendation.Choice.NEMOTRON);
+            TextView badge = content.findViewById(badgeIds[i]);
+            if (isRecommended) {
+                badge.setText(R.string.model_badge_recommended);
+                badge.setVisibility(View.VISIBLE);
+            } else {
+                badge.setVisibility(View.GONE);
+            }
+            TextView gradeView = content.findViewById(gradeIds[i]);
+            String gradeLine = ModelLanguageGrades.formatGradeLine(
+                    getResources(), languageTag, modelKeys[i], null);
+            if (gradeLine == null) {
+                gradeView.setVisibility(View.GONE);
+            } else {
+                gradeView.setText(gradeLine);
+                gradeView.setVisibility(View.VISIBLE);
+            }
             content.findViewById(optionIds[i]).setOnClickListener(v -> {
                 selectedModel = choice;
                 dialog.dismiss();
