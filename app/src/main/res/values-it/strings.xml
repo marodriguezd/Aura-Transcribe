@@ -281,6 +281,8 @@
     <string name="floating_hint_tap_or_hold">Tocca per dettare · tieni premuta la bolla per parlare</string>
     <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
+    <string name="floating_bubble_mode_compact">Bolla compatta</string>
+    <string name="floating_bubble_mode_expanded">Scheda espansa</string>
     <string name="floating_overlay_permission_title">Autorizzazione sovrapposizione richiesta</string>
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="floating_service_name">Sovrapposizione di dettatura mobile</string>

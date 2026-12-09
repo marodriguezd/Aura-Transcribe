@@ -281,6 +281,8 @@
     <string name="floating_hint_tap_or_hold">Touchez pour dicter · maintenez la bulle pour parler</string>
     <string name="floating_session_limit_warning">Il reste 1 minute de dictée</string>
     <string name="floating_action_more">Autres actions</string>
+    <string name="floating_bubble_mode_compact">Bulle compacte</string>
+    <string name="floating_bubble_mode_expanded">Carte étendue</string>
     <string name="floating_overlay_permission_title">Autorisation de superposition requise</string>
     <string name="floating_overlay_permission_msg">Veuillez accorder l\'autorisation Afficher par-dessus d\'autres applications pour utiliser la bulle flottante de dictée.</string>
     <string name="floating_service_name">Superposition de dictée flottante</string>
