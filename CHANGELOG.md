@@ -4,6 +4,23 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-09 (versionCode 61)
+
+### Added
+- **A Wispr-style home.** The main screen now opens with a real dictation statistics card (words spoken, dictations total and today), a "Start dictating!" card with the four steps to dictate anywhere, and a Today section listing today's dictations with tap-to-copy and a clear-history action. History is a lightweight on-device store (`DictationHistory`, capped at 50 entries in `filesDir()` via `MarkerFileHelper`, no database, no new permissions), fed by one hook in `FloatingOverlayService.deliverFinalText`.
+- **A searchable Dictionary with per-context Style.** The custom-words screen is now a searchable list with add/edit/delete per row, an honest empty state and immediate saving instead of the old textarea-and-Save flow; the phonetic correction engine is untouched. The Style screen carries Personal / Work / Email / Other context tabs, each with a profile card, a description and a real formatted example, backed by `StyleContexts` (marker `pp_style_contexts`); style rules apply to English dictation only.
+- **Compact pill and expanded card modes for the floating bubble.** The non-streaming model (Parakeet V3) keeps honest states only — the `[X] · waveform · [✓]` capsule, waveform dimmed beside the spinner while processing, and the final-text card. The streaming model (Nemotron 3.5) offers an expanded card with live partials growing 1→6 lines or a compact pill with waveform only, chosen by the user (`OverlayBubbleMode`, marker `floating_bubble_mode`, default expanded); the pill can expand mid-session and the mode can change from the card without losing text.
+- **A first-run model chooser.** The welcome dialog offers the two recommended models — Parakeet V3 Q4_K_M (485 MB, best for the floating bubble, no live streaming) and Nemotron 3.5 Q4_K_M (496 MB, live streaming, best for the keyboard and live dictation) — explaining the streaming difference, with legal notices for both models (OpenMDW-1.1 + CC-BY-4.0) and strings in all 8 locales. Downloads are parametrised by the chosen model (name, pinned URL, SHA-256, size) instead of a fixed Nemotron download.
+- **A Wispr Flow visual reference specification.** `docs/ui/wispr-reference.md` records the photo-by-photo reading of the reference app, what Aura adopts (statistics card, onboarding, Today history, searchable Dictionary, per-context Style, `[X] · waveform · [✓]` pill) and what it does not copy (weekly word limit, upsell, account, anything cloud — Aura stays 100% offline and free), plus the normative bubble state matrix and acceptance checklists.
+
+### Changed
+- **Speech engine updated to `transcribe-cpp` 0.6.0** (from 0.1.3, same family as Handy v0.10.3), with `src/engine.rs` adapted to the new API (`Model::capabilities()` now returns `Result<Capabilities>`); validated in CI and by a load smoke test on A059.
+- **A quieter resting pill.** At rest the pill shows only the animated waveform (no mic icon) with a soft idle breathing redrawn at ~20 fps to save battery; the paste/warning/busy states keep their icons, and the `[X]` / `[✓]` actions stay while recording.
+- **Marker I/O off the main thread (StrictMode backlog).** `MainActivity.maybeDownloadDebugModel` reads `getFilesDir()` on the `model-probe` thread, `FloatingOverlayService` loads the saved bubble position on the `overlay-position` executor, and `MainActivity.startMicTest` / `setupMicModeControls` go through `AudioDeviceManager.withMicMode` with its in-memory cache.
+
+### Fixed
+- **The model chooser showed blank rows on A059.** The welcome dialog exposed only its title, message and Cancel because `setItems` rows were not exposed to the accessibility tree; it now uses `dialog_model_choice.xml` with two clickable cards, validated on A059 (both options readable and accessible, `active_model` restored).
+
 ## [1.0.9] - 2026-12-09 (versionCode 60)
 
 ### Added

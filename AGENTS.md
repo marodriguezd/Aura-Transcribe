@@ -2,7 +2,7 @@
 
 > Repository: `Aura-Transcribe` (fork of `notune/android_transcribe_app`)
 > Runtime package: `com.auratranscribe.app` (internal Java/JNI namespace: `dev.notune.transcribe`)
-> Version in `app/build.gradle.kts`: `1.0.8` (`versionCode 59`). Check tags/releases before assuming a version is published.
+> Version in `app/build.gradle.kts`: `1.0.10` (`versionCode 61`). Check tags/releases before assuming a version is published.
 > Language: `AGENTS.md` is written in **English**. Multilingual product support (ES+EN phonetic encoder with seseo/yeísmo and `ñ`→`ny`, diacritics folding, 8 UI locales, 40 ASR locales) is an intentional core feature — never strip non-English phonetic rules or locale fixtures.
 
 ---
