@@ -18,7 +18,24 @@
             app:title="@string/app_name" />
     </com.google.android.material.appbar.AppBarLayout>
 
+    <!-- Settings tabs (feat/settings-tabs): one settings group at a time,
+         Appearance first. Scrollable so the five tabs fit a narrow phone
+         without shrinking below a readable label. The home cards above the
+         tab content (stats, start, Today) stay outside the tabs and scroll. -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabs_settings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/min_touch_target"
+        android:background="?attr/colorSurface"
+        app:tabMode="scrollable"
+        app:tabGravity="start"
+        app:tabIndicatorColor="?attr/colorPrimary"
+        app:tabSelectedTextColor="?attr/colorPrimary"
+        app:tabTextColor="?attr/colorOnSurfaceVariant" />
+
     <ScrollView
+        android:id="@+id/scroll_main"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -162,6 +179,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_voice"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -233,6 +252,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_floating"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -322,6 +343,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_subtitles"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -363,6 +386,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_models"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -406,6 +431,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_post_process"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -438,6 +465,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_dictionary"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -473,6 +502,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_audio_input"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -607,6 +638,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_appearance"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -672,6 +704,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_ime"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout
@@ -707,6 +741,8 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_settings"
+                android:visibility="gone"
                 style="@style/AuraCard">
 
                 <LinearLayout

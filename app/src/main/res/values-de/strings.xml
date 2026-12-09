@@ -407,4 +407,9 @@
     <string name="home_today_title">Heute</string>
     <string name="home_history_empty">Noch keine Diktate. Tippe auf die Blase und sprich — deine Wörter erscheinen hier.</string>
     <string name="home_history_clear">Verlauf löschen</string>
+    <string name="settings_tab_appearance">Erscheinungsbild</string>
+    <string name="settings_tab_voice">Stimme</string>
+    <string name="settings_tab_subtitles">Untertitel</string>
+    <string name="settings_tab_ai">KI</string>
+    <string name="settings_tab_general">Allgemein</string>
 </resources>
