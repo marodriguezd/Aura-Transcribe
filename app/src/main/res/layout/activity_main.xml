@@ -57,7 +57,7 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="20dp"/>
+                android:layout_marginBottom="12dp"/>
 
             <!-- Wispr-style home (feat/wispr-home): stats, start dictating and
                  Today come first; every settings card below is unchanged. No
@@ -70,12 +70,14 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
+                    <!-- M3 home polish: HeadlineMedium instead of HeadlineLarge:
+                         a compact card should not carry display-sized type. -->
                     <TextView
                         android:id="@+id/text_home_stats_words"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_horizontal"
-                        android:textAppearance="?attr/textAppearanceHeadlineLarge"
+                        android:textAppearance="?attr/textAppearanceHeadlineMedium"
                         android:textColor="?attr/colorPrimary"/>
 
                     <TextView
@@ -120,7 +122,7 @@
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginTop="8dp"
-                        android:layout_marginBottom="16dp"/>
+                        android:layout_marginBottom="12dp"/>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_home_start_dictating"
