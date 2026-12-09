@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 # Verified 2026-10-19 against the Hugging Face API: the repository head is this
-# commit and the Q5_K_M LFS object id equals MODEL_SHA256. Pinning the URL to a
+# commit and the Q4_K_M LFS object id equals MODEL_SHA256. Pinning the URL to a
 # commit means a later upstream push cannot silently change what this build
 # downloads; the SHA-256 check then proves the bytes.
 PINNED_GGUF_REVISION = "53ce288f69326b415aeef030cfcb02a08a8096dd"

@@ -63,25 +63,25 @@ public class ModelsActivity extends AppCompatActivity {
 
     private static final ModelLink[] MODEL_LINKS = {
             new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB",
-                    "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/main/parakeet-tdt_ctc-110m-Q8_0.gguf"),
+                    "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/1c3f0d5378fdd358905cc410a93ed9e64f52d170/parakeet-tdt_ctc-110m-Q8_0.gguf"),
             new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB",
-                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/main/canary-180m-flash-q8_0.gguf"),
+                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-q8_0.gguf"),
             new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB",
-                    "https://huggingface.co/handy-computer/SenseVoiceSmall-gguf/resolve/main/SenseVoiceSmall-Q8_0.gguf"),
+                    "https://huggingface.co/handy-computer/SenseVoiceSmall-gguf/resolve/ff8f085a8fa2e5ccae0e849ef19ebc6dc18e608b/SenseVoiceSmall-Q8_0.gguf"),
             new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB",
-                    "https://huggingface.co/handy-computer/whisper-small-gguf/resolve/main/whisper-small-Q8_0.gguf"),
+                    "https://huggingface.co/handy-computer/whisper-small-gguf/resolve/4afdc7942ecf1997f359deae48a63506b062eac4/whisper-small-Q8_0.gguf"),
 
             new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB",
                     "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf"),
             new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB",
                     "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf"),
             new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB",
-                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q8_0.gguf"),
+                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf"),
 
             new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB",
-                    "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf"),
+                    "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q8_0.gguf"),
             new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB",
-                    "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/main/cohere-transcribe-03-2026-Q4_K_M.gguf"),
+                    "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/7353b6040bdc1be9e5a3823d99d5fe12afe88264/cohere-transcribe-03-2026-Q4_K_M.gguf"),
             new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, "",
                     "https://huggingface.co/handy-computer"),
     };
@@ -110,13 +110,13 @@ public class ModelsActivity extends AppCompatActivity {
             new RecommendedPack(
                     R.string.pack_ultralight_title,
                     R.string.pack_ultralight_desc,
-                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/main/canary-180m-flash-q8_0.gguf",
+                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-q8_0.gguf",
                     false
             ),
             new RecommendedPack(
                     R.string.pack_multilingual_title,
                     R.string.pack_multilingual_desc,
-                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/main/whisper-large-v3-turbo-Q8_0.gguf",
+                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf",
                     false
             )
     };

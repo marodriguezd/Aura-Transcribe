@@ -366,6 +366,16 @@ jobs:
         sha256sum "$APK_DEST"
         ls -lh "$APK_DEST"
 
+    # Hard gate: the debug APK that reaches Telegram must carry the same
+    # license documents as the release artifacts (verify_artifact_notices
+    # only compares the assets/ entries, so it accepts an unsigned debug
+    # build). Runs on PRs too — only the Telegram distribution steps are
+    # skipped there.
+    - name: Verify debug APK notices (hard gate)
+      run: |
+        set -euo pipefail
+        python3 scripts/verify_artifact_notices.py --kind apk --archive "Aura_Transcribe_v${{ env.VERSION_NAME }}-debug.apk"
+
     - name: Upload APK Artifact
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
