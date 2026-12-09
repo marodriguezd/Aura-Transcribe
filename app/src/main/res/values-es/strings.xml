@@ -237,6 +237,11 @@
     <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones pesan parecido; elige la que encaje con cómo usas la app.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
+    <string name="model_grade_for">Nota para %1$s: %2$s</string>
+    <string name="model_grade_unsupported">No compatible con %1$s</string>
+    <string name="model_badge_recommended">Recomendado</string>
+    <string name="model_badge_fastest">El más rápido</string>
+    <string name="model_badge_most_accurate">El más preciso</string>
     <string name="debug_model_title">Modelo de depuración requerido</string>
     <string name="debug_model_body">Esta compilación de depuración no incluye el modelo de voz. ¿Descargarlo ahora (~%1$s)? Se recomienda conexión Wi-Fi.</string>
     <string name="debug_model_download">Descargar</string>

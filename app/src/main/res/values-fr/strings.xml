@@ -237,6 +237,11 @@
     <string name="model_choice_body">Aucun modèle n\'est inclus. Les deux recommandations pèsent à peu près pareil ; choisissez selon votre usage.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
+    <string name="model_grade_for">Note pour %1$s : %2$s</string>
+    <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
+    <string name="model_badge_recommended">Recommandé</string>
+    <string name="model_badge_fastest">Le plus rapide</string>
+    <string name="model_badge_most_accurate">Le plus précis</string>
     <string name="debug_model_title">Modèle de débogage requis</string>
     <string name="debug_model_body">Cette version de débogage n\'inclut pas le modèle vocal. Télécharger maintenant (~%1$s) ? Une connexion Wi-Fi est recommandée.</string>
     <string name="debug_model_download">Télécharger</string>

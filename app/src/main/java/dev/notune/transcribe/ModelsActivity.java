@@ -306,6 +306,14 @@ public class ModelsActivity extends AppCompatActivity {
         spinner.setAlpha(1f);
     }
 
+    private String currentLanguageTag() {
+        String stored = readConfig("model_language");
+        if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) {
+            return Locale.getDefault().toLanguageTag();
+        }
+        return stored;
+    }
+
     private File modelsDir() {
         File dir = new File(getFilesDir(), "models");
         dir.mkdirs();
@@ -419,11 +427,24 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private void showLinksDialog() {
+        String languageTag = currentLanguageTag();
+        String recommendedKey = ModelRecommendation.modelKeyFor(
+                ModelRecommendation.recommendForDevice(this));
         ArrayAdapter<ModelLink> adapter = linkAdapter(MODEL_LINKS, (row, position) -> {
             ModelLink link = MODEL_LINKS[position];
             ((TextView) row.findViewById(R.id.txt_link_name)).setText(link.name);
             ((TextView) row.findViewById(R.id.txt_link_size)).setText(link.size);
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
+            TextView gradeView = row.findViewById(R.id.txt_link_grade);
+            String gradeLine = ModelLanguageGrades.formatGradeLine(
+                    getResources(), languageTag,
+                    ModelLanguageGrades.keyForLinkName(link.name), recommendedKey);
+            if (gradeLine == null) {
+                gradeView.setVisibility(View.GONE);
+            } else {
+                gradeView.setText(gradeLine);
+                gradeView.setVisibility(View.VISIBLE);
+            }
         });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_links_title)
@@ -438,6 +459,8 @@ public class ModelsActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.txt_link_name)).setText(pack.titleRes);
             ((TextView) row.findViewById(R.id.txt_link_size)).setText("");
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
+            // Packs are not models: no per-language grade applies.
+            row.findViewById(R.id.txt_link_grade).setVisibility(View.GONE);
         });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_recommended_packs_title)
