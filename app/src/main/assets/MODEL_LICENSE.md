@@ -4,8 +4,8 @@ This document records the license terms of the speech-recognition model the app
 downloads or the user imports, the provenance of its GGUF conversion, and where
 each obligation is satisfied in the distributed application.
 
-**Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf` (559,647,200 bytes)
-**SHA-256:** `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65`
+**Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf` (495,831,520 bytes)
+**SHA-256:** `41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd`
 **Base model:** [nvidia/nemotron-3.5-asr-streaming-0.6b](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA Corporation
 **GGUF conversion:** [handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf), pinned at revision `53ce288f69326b415aeef030cfcb02a08a8096dd`
 **Model license:** OpenMDW License Agreement, version 1.1 (OpenMDW-1.1)
@@ -21,8 +21,9 @@ each obligation is satisfied in the distributed application.
 - **Application source code** (Java, Rust, Gradle scripts, resources) is licensed
   under the [MIT License](LICENSE). This file does not change that.
 - **The model weights are not MIT-licensed.** They are not relicensed by this
-  repository and remain governed solely by OpenMDW-1.1. No MIT terms are
-  asserted over the GGUF, and no OpenMDW terms are asserted over the application
+  repository and remain governed by their own terms: OpenMDW-1.1 for the
+  Nemotron GGUF and CC-BY-4.0 for the Parakeet GGUF. No MIT terms are asserted
+  over either GGUF, and neither model license is asserted over the application
   code.
 - **Third-party libraries** (AndroidX, Material, OkHttp, Google Play Services,
   ML Kit, `transcribe-cpp`, `ggml`, `cpal`, libc++ and the Rust crate graph)
@@ -55,6 +56,25 @@ model is reintroduced into the build.
 
 OpenMDW-1.1 imposes no conditions on the outputs produced by running the model,
 so transcribed text is unaffected by this license.
+
+## Parakeet TDT 0.6B v3 (CC-BY-4.0)
+
+**Artifact:** `parakeet-tdt-0.6b-v3-Q4_K_M.gguf` (485,425,504 bytes)
+**SHA-256:** `b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181`
+**Base model:** [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA Corporation
+**GGUF conversion:** [handy-computer/parakeet-tdt-0.6b-v3-gguf](https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf), pinned at revision `d8d8c32cb2017c57e5307767343e97870f8a7f53`
+**Model license:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
+**License text:** https://creativecommons.org/licenses/by/4.0/
+**Verbatim license:** [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt), 18,657 bytes, SHA-256 `9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411`
+
+CC-BY-4.0 requires, when the model materials are shared: attribution to the
+creator, a copy of the license, an indication of changes, and no additional
+restrictions. Attribution and the indicated change (GGUF conversion and
+`Q4_K_M` quantization) are recorded in [`MODEL_NOTICE.md`](MODEL_NOTICE.md);
+the license text ships at the path above. The same no-bundling and
+separately-licensed-data-asset scope described for Nemotron applies here.
+
+---
 
 ## Full text of OpenMDW License Agreement, version 1.1
 

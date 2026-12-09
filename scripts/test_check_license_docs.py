@@ -41,6 +41,8 @@ FILES = [
 ]
 DIRS = ["licenses", "app/src/main/assets/licenses"]
 PIN = "53ce288f69326b415aeef030cfcb02a08a8096dd"
+PARAKEET_PIN = "d8d8c32cb2017c57e5307767343e97870f8a7f53"
+MODEL_SHA = "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd"
 
 
 def build_fixture(target: Path) -> Path:
@@ -305,10 +307,18 @@ class GateTest(unittest.TestCase):
     def test_model_hash_change_rejected(self) -> None:
         self.rewrite(
             "app/src/main/java/dev/notune/transcribe/MainActivity.java",
-            "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65",
+            MODEL_SHA,
             "0" * 64,
         )
-        self.assert_rejected("MainActivity.java is missing '86429e8c")
+        self.assert_rejected("MainActivity.java is missing '41c99fa5")
+
+    def test_unpinned_parakeet_url_rejected(self) -> None:
+        self.rewrite(
+            "app/src/main/java/dev/notune/transcribe/MainActivity.java",
+            f"/resolve/{PARAKEET_PIN}/",
+            "/resolve/main/",
+        )
+        self.assert_rejected(f"MainActivity.java is missing '/resolve/{PARAKEET_PIN}'")
 
     # -- removed material ------------------------------------------------
     def test_bundled_audio_fixture_rejected(self) -> None:

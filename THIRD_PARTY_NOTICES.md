@@ -20,7 +20,7 @@ Aura Transcribe is an independent fork of [Offline Voice Input](https://github.c
   copies or substantial portions — is satisfied by shipping `LICENSE` inside
   every APK/AAB at `assets/LICENSE`, alongside this file.
 
-## 2. Bundled speech-recognition model (OpenMDW-1.1 — **not** MIT)
+## 2. Speech-recognition models (not MIT)
 
 - **Base model:** [NVIDIA Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b).
 - **Quantized asset:** [handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf), revision `53ce288f69326b415aeef030cfcb02a08a8096dd`.
@@ -30,8 +30,8 @@ Aura Transcribe is an independent fork of [Offline Voice Input](https://github.c
   upstream repository as [`licenses/OpenMDW-1.1.txt`](licenses/OpenMDW-1.1.txt)
   (2,619 bytes, SHA-256 `2ab44b68…6a74df`); the model's notice of origin is
   reproduced in [`MODEL_NOTICE.md`](MODEL_NOTICE.md).
-- **Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf`,
-  SHA-256 `86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65`.
+- **Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf`,
+  SHA-256 `41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd`.
 
 The model weights are a **separately licensed data asset**. They are not MIT
 and are not relicensed by this repository; conversely, MIT is not asserted over
@@ -45,6 +45,18 @@ OpenMDW-1.1 is identified by NVIDIA's own model-card metadata as
 be an SPDX-listed or OSI-approved license, and it is not represented by an SPDX
 identifier. The tag `LicenseRef-OpenMDW-1.1` appears only where tooling requires
 a short identifier.
+
+### Parakeet TDT 0.6B v3 (CC-BY-4.0)
+
+- **Base model:** [NVIDIA Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3).
+- **Quantized asset:** [handy-computer/parakeet-tdt-0.6b-v3-gguf](https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf), revision `d8d8c32cb2017c57e5307767343e97870f8a7f53`.
+- **Terms:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
+  (<https://creativecommons.org/licenses/by/4.0/>). The verbatim text ships as
+  [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt) (18,657 bytes, SHA-256
+  `9ba9550a…29411`); attribution and the indicated changes are in
+  [`MODEL_NOTICE.md`](MODEL_NOTICE.md) and [`MODEL_LICENSE.md`](MODEL_LICENSE.md).
+- **Artifact:** `parakeet-tdt-0.6b-v3-Q4_K_M.gguf`,
+  SHA-256 `b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181`.
 
 ## 3. Native runtime dependencies
 
