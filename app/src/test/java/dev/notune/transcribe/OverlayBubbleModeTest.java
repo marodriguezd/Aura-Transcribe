@@ -27,11 +27,13 @@ public class OverlayBubbleModeTest {
     @Test
     public void aStoredExpandedValueIsAnExplicitChoice() {
         // The marker is only ever written by the mode button, so a stored
-        // "expanded" is always a deliberate opt-in to the card-first flow
-        // and keeps opening the card at session start.
+        // "expanded" is always a deliberate choice and still parses as
+        // EXPANDED (it drives the mode button's label and its mid-session
+        // apply) — but since the tap-to-capsule change it no longer opens
+        // the card at session start.
         assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("expanded"));
         assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("  expanded\n"));
-        assertTrue(OverlayBubbleMode.opensCardAtSessionStart(
+        assertFalse(OverlayBubbleMode.opensCardAtSessionStart(
                 OverlayBubbleMode.parse("expanded")));
         assertFalse(OverlayBubbleMode.opensCardAtSessionStart(
                 OverlayBubbleMode.parse(null)));
@@ -62,8 +64,11 @@ public class OverlayBubbleModeTest {
     }
 
     @Test
-    public void onlyExpandedOpensTheCardAtSessionStart() {
-        assertTrue(OverlayBubbleMode.opensCardAtSessionStart(
+    public void noModeOpensTheCardAtSessionStart() {
+        // A tap on the idle pill starts dictating on the three-piece
+        // capsule in both modes; the stored mode must never resurrect
+        // the card at session start.
+        assertFalse(OverlayBubbleMode.opensCardAtSessionStart(
                 OverlayBubbleMode.Mode.EXPANDED));
         assertFalse(OverlayBubbleMode.opensCardAtSessionStart(
                 OverlayBubbleMode.Mode.COMPACT));
