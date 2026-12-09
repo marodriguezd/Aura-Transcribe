@@ -1,6 +1,6 @@
 # progress.md — Pulido UI/UX y Burbuja Flotante estilo Wispr Flow (1.0.9)
 
-> **Estado: Fase 1 IMPLEMENTADA en `feat/v1.0.9` (onda orgánica de 9 barras, cápsula con profundidad y chips `[X]`/`[✓]` diferenciados, dismiss pulido) con gates locales en verde; pendiente confirmar CI (`Debug APK → Telegram`). IME congelado.**
+> **Estado: Fase 1 CERRADA en `feat/v1.0.9` (onda orgánica de 9 barras, cápsula con profundidad y chips `[X]`/`[✓]` diferenciados, dismiss pulido) con CI verde (`48205153003`, ambos jobs `success`). Siguiente: Fase 2 (tarjeta expandida desacoplada del IME). IME congelado.**
 > Plan activo: `plan.md`. Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7).
 > Este archivo es el **único tracker** de `1.0.9`: todo cambio actualiza §1, §2/§3 y §6 en el mismo commit. `PLAN.md`/`PROGRESS.md` (1.0.7) no se tocan.
 
@@ -22,12 +22,12 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 1 implementada y commiteada desde `feat/v1.0.9`; pendiente CI verde y arranque de Fase 2.** |
+| Fase actual | **Fase 1 cerrada (`af97c78`, CI `48205153003` verde); siguiente: Fase 2.** |
 | Rama activa | `feat/v1.0.9` (creada desde `main` `5d9e963` / `v1.0.8` `versionCode 59`; único resto de ramas eliminado tras PR `#28`) |
 | Versión en `app/build.gradle.kts` | `1.0.8` (`versionCode 59`) *(sube a `1.0.9` / `versionCode 60` al cerrar Fase 4, para mantener verde `check_release_notes.py`)* |
 | Baseline en disco (`5d9e963`) | Producción **24 125** lín. (`17 053` Java en 90 arch. + `7 072` Rust en 26 arch.) · Layouts **2 429** lín. (14 arch.) · `styles.xml` **41** lín. · `app/src/test` **67** arch. (`589 @Test`) |
 | Alcance congelado (intocable) | **IME completo** (`RustInputMethodService.java`, `ime_layout.xml`, `bg_dictation_card.xml`), Rust (`src/`, `crates/`), 37 JNI, `PostProcessor`/`LocalLlmBridge`, `LiveSubtitleService` |
-| Estado de CI (GitHub Actions) | **Base `main` VERDE:** `48200398874` (`Debug APK → Telegram`, ambos jobs `success`) y `48198048104` (`android_release.yml` `validation_only=true`, ambos jobs `success`). *(Push inicial de docs en `feat/v1.0.9` en curso al cerrar este setup.)* |
+| Estado de CI (GitHub Actions) | **`feat/v1.0.9` VERDE:** `48205153003` (Fase 1, ambos jobs `success`). Base `main` verde: `48200398874` (`Debug APK → Telegram`) y `48198048104` (`android_release.yml` `validation_only=true`). |
 | Gates locales (`2026-12-09`) | **6/6** `check_*.py` PASS · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · `WaveformEnvelopeTest` **8/8** `@Test` PASS (javac/JUnit local sobre lógica pura) |
 | Dispositivo físico (`A059`) | Sin tocar tras cierre `1.0.8`; tiene instalado APK debug `v1.0.7` (`99a58765…` de PR `#27`) de smokes anteriores; pendiente smoke visual `1.0.9` en Fase 4. |
 
@@ -45,7 +45,7 @@
 - [x] `WaveformView.java`: onda orgánica de 9 barras con envolvente por barra (`WaveformEnvelope`), ataque rápido + decaimiento suave, oscilación temporal, cero asignaciones en `onDraw()`, parada al asentarse y degradación estática con animaciones reducidas o `TouchExploration`
 - [x] `bg_dictation_pill.xml` + `overlay_floating_dictation.xml` + `FloatingOverlayService.java`: hairline stroke semántico (`overlay_pill_hairline`), `[X]` neutro con anillo vs `[✓]` primario relleno (48 dp, `bg_pill_action_cancel/confirm`), estado `BUSY` equilibrado y aparición animada de chips/onda con respeto a movimiento reducido
 - [x] `overlay_dismiss_target.xml` / `OverlayDismissTarget.java`: círculo 64 dp con elevación, entrada con overshoot y feedback de escala/alfa en hover (sin animación bajo `TouchExploration`)
-- [ ] CI verde (`Debug APK → Telegram`) tras la ola de Fase 1
+- [x] CI verde (`Debug APK → Telegram`, `48205153003`, ambos jobs `success`) tras la ola de Fase 1
 
 ### Fase 2 — Tarjeta expandida del overlay (desacoplada del IME)
 - [ ] Crear `@drawable/bg_floating_card.xml` exclusivo del overlay (dejando `@drawable/bg_dictation_card.xml` intacto para `ime_layout.xml`)
@@ -112,7 +112,7 @@
 | 2026-12-09 | `2f43d73` (`48198047616`, `48198037396`, `48198048104`) | Pre-merge `PR #28` (`v1.0.8`): `Debug APK → Telegram` + `android_release.yml` (`validation_only=true`) | **VERDE** (los 6 jobs en `success`, APK+AAB firmados y verificados sin crear tag). |
 | 2026-12-09 | `5d9e963` (`48200398874`) | Post-merge `main` (`PR #28`): `Debug APK → Telegram` | **VERDE** (`🛡️ Verification & Gauntlet Tests` 6m14s + `🚀 Build & Deploy APK` 6m56s ambos `success`). |
 | 2026-12-09 | `feat/v1.0.9` setup (sobre `5d9e963`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + limpieza de ramas | **PASS** local; solo `main` y `feat/v1.0.9` activas; IME intacto. |
-| 2026-12-09 | Fase 1 (ola de burbuja) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + `WaveformEnvelopeTest` (javac/JUnit) + revisión de diff | **PASS** local; IME, `bg_dictation_card.xml` y `prompt.txt` sin tocar. CI pendiente tras push. |
+| 2026-12-09 | Fase 1 (`af97c78`, run `48205153003`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + `WaveformEnvelopeTest` (javac/JUnit) + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (`🛡️ Verification & Gauntlet Tests` + `🚀 Build & Deploy APK` ambos `success`); IME, `bg_dictation_card.xml` y `prompt.txt` sin tocar. |
 
 ---
 
@@ -126,6 +126,8 @@
 
 ## 8. Siguiente acción exacta
 
-1. Confirmar en GitHub Actions los dos jobs (`🛡️ Verification & Gauntlet Tests` + `🚀 Build & Deploy APK`) del push de Fase 1 en `feat/v1.0.9` con `gh run list -b feat/v1.0.9 -L 3` y `gh run view <RUN_ID>`.
-2. Si el run es verde, registrar el RUN_ID en §6 y arrancar **Fase 2** (`plan.md` §2): crear `@drawable/bg_floating_card.xml` exclusivo del overlay, asignarlo en `overlay_floating_dictation.xml` y pulir contraste, proporciones, `floating_hint` a 2 líneas y transición píldora ↔ tarjeta, **sin** tocar `bg_dictation_card.xml` ni el IME.
-3. Si el run falla, corregir en una nueva ola coherente (código + este `progress.md` en el mismo commit) antes de avanzar.
+Arrancar **Fase 2** (`plan.md` §2) en `feat/v1.0.9`:
+
+1. Leer `overlay_floating_dictation.xml`, `bg_dictation_card.xml` (solo lectura), `OverlayTheming.java` y `FloatingOverlayService.java` (resize/blur/card).
+2. Crear `@drawable/bg_floating_card.xml` exclusivo del overlay, asignarlo en `overlay_floating_dictation.xml` y pulir contraste sin blur (`OverlayTheming.cardSurfaceAlpha`), borde hairline, proporciones, `floating_hint` hasta 2 líneas y transición píldora ↔ tarjeta, preservando `updateStopButtonVisibility`, el cuerpo no clicable y el IME intacto (`bg_dictation_card.xml` no se toca).
+3. Pasar `cargo fmt --check`, `scripts/check_*.py` y `scripts/test_*.py`, actualizar este `progress.md` en el mismo commit, pushear y confirmar ambos jobs de `Debug APK → Telegram` en `success`.
