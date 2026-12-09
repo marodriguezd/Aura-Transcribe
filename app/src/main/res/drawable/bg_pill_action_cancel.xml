@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Neutral [X] chip in the floating capsule: a quiet hairline ring instead of a
-     filled surface, so cancelling never competes with the affirmative [✓]. The
-     ring is inset inside the 48 dp touch target. -->
+<!-- Cancel chip in the three-piece floating capsule: a filled tonal circle,
+     so the [X] reads as a real control next to the primary [✓] without
+     competing with it. The circle is inset inside the 48 dp touch target,
+     and the ripple is bounded by it instead of spilling over the pill.
+     The wrapper carrying this drawable has 6 dp elevation; the ripple's
+     oval content supplies the outline, so the shadow follows the circle. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorControlHighlight">
     <item>
@@ -11,9 +14,7 @@
             android:insetTop="8dp"
             android:insetBottom="8dp">
             <shape android:shape="oval">
-                <stroke
-                    android:width="1dp"
-                    android:color="@color/overlay_pill_hairline" />
+                <solid android:color="?attr/colorSurfaceContainer" />
             </shape>
         </inset>
     </item>

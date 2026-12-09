@@ -90,6 +90,37 @@ public class OverlayWindowGeometryTest {
     }
 
     @Test
+    public void theThreePieceRowGrowsOneCircleAndOneGapPerVisibleEndPiece() {
+        int circle = 144; // 48 dp at 3x density
+        int gap = 24; // 8 dp at 3x density
+        int centre = 306; // 102 dp at 3x density
+        assertEquals(centre,
+                OverlayWindowGeometry.threePieceRowWidth(centre, false, false, circle, gap));
+        assertEquals(centre + circle + gap,
+                OverlayWindowGeometry.threePieceRowWidth(centre, true, false, circle, gap));
+        assertEquals(centre + gap + circle,
+                OverlayWindowGeometry.threePieceRowWidth(centre, false, true, circle, gap));
+        assertEquals(centre + circle + gap + gap + circle,
+                OverlayWindowGeometry.threePieceRowWidth(centre, true, true, circle, gap));
+    }
+
+    @Test
+    public void theWindowKeepsTheShadowMarginOnBothSidesOfTheRow() {
+        assertEquals(552, OverlayWindowGeometry.windowWidthForRow(504, 24));
+        assertEquals(216, OverlayWindowGeometry.windowWidthForRow(168, 24));
+    }
+
+    @Test
+    public void theRestingWindowIsThePillPlusItsShadowMargin() {
+        // 56 dp resting pill + 8 dp shadow margin per side, at 3x density.
+        int restingWindow = OverlayWindowGeometry.windowWidthForRow(168, 24);
+        assertEquals(216, restingWindow);
+        assertEquals(0, OverlayWindowGeometry.calculateRestingX(true, 1080, restingWindow));
+        assertEquals(1080 - restingWindow,
+                OverlayWindowGeometry.calculateRestingX(false, 1080, restingWindow));
+    }
+
+    @Test
     public void anOrientationChangeKeepsTheRightEdgeAttached() {
         int oldScreenWidth = 1080;
         int newScreenWidth = 2400;

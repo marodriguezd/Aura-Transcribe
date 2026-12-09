@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Confirm/send chip in the floating capsule: a filled primary circle with an
-     on-primary check, so it reads as the affirmative action next to the neutral
-     [X]. The circle is inset inside the 48 dp touch target, and the ripple is
-     bounded by it instead of spilling over the pill. -->
+<!-- Confirm/send chip in the three-piece floating capsule: a filled primary
+     circle with an on-primary check, so it reads as the affirmative action
+     next to the tonal [X]. The circle is inset inside the 48 dp touch
+     target, and the ripple is bounded by it instead of spilling over the
+     pill. The wrapper carrying this drawable has 6 dp elevation; the
+     ripple's oval content supplies the outline, so the shadow follows the
+     circle. While the result is in flight this circle shows the processing
+     spinner instead (same spot, same size), so the capsule keeps its
+     symmetry. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?attr/colorControlHighlight">
     <item>
