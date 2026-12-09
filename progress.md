@@ -128,6 +128,7 @@
 | 2026-12-09 | Selector en tarjetas (`c5c715d`, run `48310832590`) | CI completa + `uiautomator`/captura en `A059` | **PASS**: Parakeet V3 (485 MB) y Nemotron 3.5 (496 MB) visibles y accesibles; `active_model` restaurado. |
 | 2026-12-09 | Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (211 palabras) en `feat/version-1.0.10` desde `main` `4e3091c` | `check_release_notes.py` PASS; `check_*.py` + `test_*.py` locales | **PASS** local; PR a `main` y CI pendientes. |
 | 2026-12-09 | Picker con notas por idioma + recomendación según el móvil (`feat/model-picker-grades`, desde `main` `e5fe7b7`) | `ModelLanguageGrades` (notas A–F verificadas contra las model cards) + `ModelRecommendation` (tier RAM + núcleos de rendimiento) + 2 tests JUnit nuevos; `check_*.py` + `test_*.py` locales | **PASS** local; PR y CI pendientes; umbrales de recomendación por validar en `A059` y gama baja. |
+| 2026-12-09 | Pulido M3 de la pantalla principal (`feat/m3-home-polish`, desde `main` `f750065`) | Tap en una pestaña desplaza suavemente a su primera tarjeta (antes `showSettingsTab` forzaba `scrollTo(0,0)` y las 3 tarjetas de inicio volvían siempre arriba); sin scroll en el arranque ni en rotación; número de estadísticas a `HeadlineMedium`; edge-to-edge ya cableado y verificado | **PASS** local (`check_*.py` + `test_*.py`); comprobación visual en `A059` pendiente (scroll, pestañas fijas, rotación, barra de gestos). |
 
 ---
 
