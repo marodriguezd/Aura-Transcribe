@@ -80,8 +80,10 @@ public class FloatingOverlayService extends Service {
     WindowManager.LayoutParams mParams;
     private boolean mViewIsNight;
     private View mBubbleRoot;
+    private View mBubbleContent;
     private View mBubbleCenter;
     private View mBubbleCenterContent;
+    private View mRestingBadge;
     private View mPillCancelWrap;
     private View mPillConfirmWrap;
     private View mPillGapStart;
@@ -121,6 +123,10 @@ public class FloatingOverlayService extends Service {
     private static final long ANCHOR_MOVE_MS = 200L;
     private static final long CARET_ANCHOR_DELAY_MS = 120L;
     public static final int RESTING_PILL_WIDTH_DP = 56;
+    /** Height of the resting piece: with the 56 dp width it reads as a
+     * rounded square carrying the Aura mark, like the Wispr Flow resting
+     * bubble carries its brand glyph, instead of a squashed pill. */
+    public static final int RESTING_PILL_HEIGHT_DP = 56;
     /** Height of the three-piece pill row (the 48 dp touch-target row). */
     public static final int PILL_ROW_HEIGHT_DP = 48;
     /** Room around the pill row inside the overlay window, so the 6 dp
@@ -179,9 +185,11 @@ public class FloatingOverlayService extends Service {
     Handler mMainHandler;
     private final OverlaySessionController mSession = new OverlaySessionController();
     /** Expanded card or compact pill while streaming (OverlayBubbleMode).
-     * Default EXPANDED until the marker is read; the marker is loaded off
-     * the main thread, like the bubble position. */
-    private OverlayBubbleMode.Mode mBubbleMode = OverlayBubbleMode.Mode.EXPANDED;
+     * Default COMPACT (capsule-first) until the marker is read; the marker
+     * is loaded off the main thread, like the bubble position. Only a
+     * stored "expanded" — written solely by the mode button, so always an
+     * explicit user choice — switches a session to the card. */
+    private OverlayBubbleMode.Mode mBubbleMode = OverlayBubbleMode.Mode.COMPACT;
     /** Latest real partial of the running session, or null. Kept while the
      * card is closed in compact mode, so expanding mid-session shows the
      * partials received so far instead of an empty record row. Never
@@ -348,8 +356,10 @@ public class FloatingOverlayService extends Service {
 
     private void bindOverlayViews() {
         mBubbleRoot = mOverlayView.findViewById(R.id.floating_bubble_root);
+        mBubbleContent = mOverlayView.findViewById(R.id.floating_bubble_content);
         mBubbleCenter = mOverlayView.findViewById(R.id.floating_bubble_center);
         mBubbleCenterContent = mOverlayView.findViewById(R.id.floating_bubble_center_content);
+        mRestingBadge = mOverlayView.findViewById(R.id.floating_resting_badge);
         mPillCancelWrap = mOverlayView.findViewById(R.id.floating_pill_cancel_wrap);
         mPillConfirmWrap = mOverlayView.findViewById(R.id.floating_pill_confirm_wrap);
         mPillGapStart = mOverlayView.findViewById(R.id.floating_pill_gap_start);
@@ -510,7 +520,7 @@ public class FloatingOverlayService extends Service {
         int pillWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
                 ? mBubbleRoot.getWidth() : measureBubbleWidth();
         int pillHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : restingWindowHeightPx();
+                ? mBubbleRoot.getHeight() : pillWindowHeightPx();
         int[] bars = systemBarInsets();
         int[] offsets = OverlayAnchorPolicy.offsets(
                 anchor.x, anchor.top, anchor.bottom, anchor.exact,
@@ -779,7 +789,7 @@ public class FloatingOverlayService extends Service {
         startRecordingSession();
     }
 
-    /** Loads the persisted bubble mode off the main thread; EXPANDED until then. */
+    /** Loads the persisted bubble mode off the main thread; COMPACT until then. */
     private void loadBubbleMode() {
         ExecutorService reader = mPositionWriter;
         if (reader == null || reader.isShutdown()) return;
@@ -992,7 +1002,7 @@ public class FloatingOverlayService extends Service {
 
                 int screenHeight = getRealScreenHeight();
                 int bubbleHeight = mBubbleRoot != null && mBubbleRoot.getHeight() > 0
-                        ? mBubbleRoot.getHeight() : restingWindowHeightPx();
+                        ? mBubbleRoot.getHeight() : pillWindowHeightPx();
                 int bubbleCenterY = mBubbleY + bubbleHeight / 2;
                 int minTop = statusBar + margin;
                 int maxTop = screenHeight - navBar - panelHeight - margin - mLastImeHeight;
@@ -1341,9 +1351,12 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         AudioDeviceManager.releaseMicrophone(this);
         stopRecording();
-        // The result is in flight: the card opens on the spinner (and its
-        // Cancel) in both modes, so the compact pill never hides a session
-        // that is still processing. No-op when the card is already open.
+        // The result is in flight: processing stays on the capsule in both
+        // modes (OverlayBubbleMode.opensCardOnProcessing is false) — the
+        // dimmed waveform plus the spinner in the right circle, with [X]
+        // cancelling the pending result, like the Wispr Flow capsule. The
+        // card opens later, on the final text, only if it needs review
+        // (deliverFinalText). In expanded mode the card is already open.
         if (OverlayBubbleMode.opensCardOnProcessing(mBubbleMode) && !isPanelVisible()) {
             expandPanel();
         }
@@ -1543,6 +1556,16 @@ public class FloatingOverlayService extends Service {
         OverlayDelivery.Kind delivery =
                 FloatingDictationAccessibilityService.deliverText(this, text);
         boolean cardVisible = isPanelVisible();
+        if (!cardVisible && OverlayBubbleMode.opensCardOnFinalText(delivery)) {
+            // Capsule-first: processing stayed on the pill, so the card's
+            // first appearance is the final text itself when it needs
+            // review — it went to the clipboard (no accessibility) or
+            // nowhere. Falls through to the card path below, which shows
+            // the text with its Insert action. A transcript that landed in
+            // the field never opens the card: it confirms on the pill.
+            expandPanel();
+            cardVisible = true;
+        }
         OverlayDelivery.Action action = OverlayDelivery.afterAttempt(delivery, cardVisible);
         if (action == OverlayDelivery.Action.CONFIRM) {
             mTranscribedResult = null;
@@ -1876,11 +1899,25 @@ public class FloatingOverlayService extends Service {
         if (mPillConfirmShowing) return;
         boolean cardOpen = mPanelRoot != null
                 && mPanelRoot.getVisibility() == View.VISIBLE;
-        OverlayPillPolicy.Glyph glyph = OverlayPillPolicy.glyph(
-                mSession.isRecording(),
-                mSession.isResultPending(),
-                !cardOpen && mTranscribedResult != null,
-                !FloatingDictationAccessibilityService.isEnabled());
+        boolean transcriptWaiting = !cardOpen && mTranscribedResult != null;
+        boolean accessibilityMissing = !FloatingDictationAccessibilityService.isEnabled();
+        // At rest the pill is a brand surface, not a state surface: the
+        // Aura mark owns it and a missing accessibility service is only a
+        // corner badge (OverlayPillPolicy.restingGlyph / showsRestingBadge).
+        // Active states keep the 1.0.7 precedence BUSY > MIC > PASTE >
+        // WARNING untouched.
+        OverlayPillPolicy.Glyph glyph = mIsResting
+                ? OverlayPillPolicy.restingGlyph(transcriptWaiting)
+                : OverlayPillPolicy.glyph(
+                        mSession.isRecording(),
+                        mSession.isResultPending(),
+                        transcriptWaiting,
+                        accessibilityMissing);
+        boolean restingBadge = mIsResting && OverlayPillPolicy.showsRestingBadge(
+                accessibilityMissing, transcriptWaiting);
+        if (mRestingBadge != null) {
+            mRestingBadge.setVisibility(restingBadge ? View.VISIBLE : View.GONE);
+        }
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
         // The waveform stays visible while processing, dimmed next to the
         // spinner (Wispr photo _8): the pill keeps its width and the faded
@@ -1908,6 +1945,10 @@ public class FloatingOverlayService extends Service {
                     iconRes = R.drawable.ic_error;
                     tintAttr = androidx.appcompat.R.attr.colorError;
                     break;
+                case MARK:
+                    iconRes = R.drawable.ic_aura_mark;
+                    tintAttr = com.google.android.material.R.attr.colorOnSurfaceInverse;
+                    break;
                 case MIC:
                 default:
                     iconRes = AudioDeviceManager.shouldShowHeadsetIcon(this)
@@ -1920,7 +1961,7 @@ public class FloatingOverlayService extends Service {
                     MaterialColors.getColor(mBubbleIcon, tintAttr)));
         }
         updatePillActions();
-        updatePillDescription(glyph);
+        updatePillDescription(glyph, restingBadge);
     }
 
     /** Drives the two end circles of the three-piece capsule from session
@@ -1964,7 +2005,7 @@ public class FloatingOverlayService extends Service {
         saveBubblePosition();
     }
 
-    private void updatePillDescription(OverlayPillPolicy.Glyph glyph) {
+    private void updatePillDescription(OverlayPillPolicy.Glyph glyph, boolean restingBadge) {
         if (mBubbleRoot == null) return;
         @StringRes int res;
         switch (glyph) {
@@ -1976,6 +2017,14 @@ public class FloatingOverlayService extends Service {
                 break;
             case WARNING:
                 res = R.string.floating_bubble_no_accessibility;
+                break;
+            case MARK:
+                // The mark is silent about state, but the badge is not:
+                // with the badge up, TalkBack still announces the missing
+                // accessibility service, exactly as the warning glyph did.
+                res = restingBadge
+                        ? R.string.floating_bubble_no_accessibility
+                        : R.string.floating_bubble_description;
                 break;
             case MIC:
             default:
@@ -2161,15 +2210,20 @@ public class FloatingOverlayService extends Service {
         mIsResting = true;
         mIsRestingLeft = isLeft;
         float density = getResources().getDisplayMetrics().density;
-        int iconSize = (int) (18 * density);
+        int iconSize = (int) (26 * density);
 
-        // The centre piece stays 56 dp wide even when it shows an icon
-        // (paste / warning) instead of the waveform, and its content loses
-        // its padding, so resting always reads as the same compact pill.
+        // The centre piece becomes a 56x56 dp rounded square (row height
+        // and surface swap together) carrying the Aura mark, and its
+        // content loses its padding, so resting always reads as the same
+        // brand square even when it shows the paste glyph instead.
         setBubbleCenterWidth((int) (RESTING_PILL_WIDTH_DP * density));
+        setBubbleContentHeight((int) (RESTING_PILL_HEIGHT_DP * density));
+        if (mBubbleCenter != null) {
+            mBubbleCenter.setBackgroundResource(R.drawable.bg_resting_pill);
+        }
         if (mBubbleCenterContent != null) mBubbleCenterContent.setPadding(0, 0, 0, 0);
         setBubbleIconSize(iconSize);
-        // The window is wider and taller than the 56 dp resting pill: the
+        // The window is wider and taller than the 56 dp resting square: the
         // shadow margin on both sides keeps the centre piece's elevation
         // shadow visible instead of clipped at the window edge.
         setBubbleRootSize(restingWindowWidthPx(), restingWindowHeightPx());
@@ -2184,6 +2238,10 @@ public class FloatingOverlayService extends Service {
 
         if (mBubbleWaveform != null) mBubbleWaveform.setVisibility(View.VISIBLE);
         setBubbleCenterWidth(ViewGroup.LayoutParams.WRAP_CONTENT);
+        setBubbleContentHeight((int) (PILL_ROW_HEIGHT_DP * density));
+        if (mBubbleCenter != null) {
+            mBubbleCenter.setBackgroundResource(R.drawable.bg_dictation_pill);
+        }
         if (mBubbleCenterContent != null) {
             mBubbleCenterContent.setPadding(pillPadding, 0, pillPadding, 0);
         }
@@ -2211,11 +2269,28 @@ public class FloatingOverlayService extends Service {
                 (int) (PILL_SHADOW_MARGIN_DP * density));
     }
 
-    /** Window height of the pill in pixels: the 48 dp row plus the shadow
-     * margin above and below. */
+    /** Window height of the resting square in pixels: the 56 dp resting
+     * piece plus the shadow margin above and below. */
     private int restingWindowHeightPx() {
         float density = getResources().getDisplayMetrics().density;
+        return (int) ((RESTING_PILL_HEIGHT_DP + 2 * PILL_SHADOW_MARGIN_DP) * density);
+    }
+
+    /** Window height of the active pill in pixels: the 48 dp row plus the
+     * shadow margin above and below. Height fallbacks for the capsule use
+     * this, not the resting height: the resting square is taller (56 dp)
+     * than the row it replaces. */
+    private int pillWindowHeightPx() {
+        float density = getResources().getDisplayMetrics().density;
         return (int) ((PILL_ROW_HEIGHT_DP + 2 * PILL_SHADOW_MARGIN_DP) * density);
+    }
+
+    private void setBubbleContentHeight(int height) {
+        if (mBubbleContent == null) return;
+        ViewGroup.LayoutParams contentLp = mBubbleContent.getLayoutParams();
+        if (contentLp == null) return;
+        contentLp.height = height;
+        mBubbleContent.setLayoutParams(contentLp);
     }
 
     private void setBubbleCenterWidth(int width) {
@@ -2270,7 +2345,7 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : restingWindowHeightPx();
+                ? mBubbleRoot.getHeight() : pillWindowHeightPx();
         int screenHeight = getRealScreenHeight();
         int statusBar = systemBarInsets()[0];
         int margin = (int) (16 * density);
@@ -2448,7 +2523,7 @@ public class FloatingOverlayService extends Service {
 
         float density = getResources().getDisplayMetrics().density;
         int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : restingWindowHeightPx();
+                ? mBubbleRoot.getHeight() : pillWindowHeightPx();
         int screenWidth = getRealScreenWidth();
         int startX = mParams.x;
         int targetX = calculateNearestEdgeX(startX, currentBubbleWidth(), screenWidth);

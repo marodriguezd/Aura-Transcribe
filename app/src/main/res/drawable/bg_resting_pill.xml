@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resting-only surface of the centre piece: the same inverse surface
+     and hairline as bg_dictation_pill, but a 16 dp radius on the square
+     56x56 dp resting piece, so at rest the bubble reads as a rounded
+     square carrying the Aura mark (like the Wispr Flow resting bubble
+     carries its brand glyph) instead of a squashed pill. The recording
+     capsule keeps bg_dictation_pill: the swap happens in
+     FloatingOverlayService.applyRestingAppearance /
+     applyPillAppearance. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="?attr/colorSurfaceInverse" />
+    <corners android:radius="16dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/overlay_pill_hairline" />
+</shape>
