@@ -436,4 +436,9 @@
     <string name="home_today_title">Today</string>
     <string name="home_history_empty">Nothing dictated yet. Tap the bubble and speak — your words will show up here.</string>
     <string name="home_history_clear">Clear history</string>
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_tab_voice">Voice</string>
+    <string name="settings_tab_subtitles">Subtitles</string>
+    <string name="settings_tab_ai">AI</string>
+    <string name="settings_tab_general">General</string>
 </resources>

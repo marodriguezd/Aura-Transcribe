@@ -24,6 +24,7 @@ import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -39,6 +40,7 @@ import androidx.core.widget.ImageViewCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.tabs.TabLayout;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -59,6 +61,8 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final int REQ_DOWNLOAD_NOTIFICATIONS = 303;
+    private static final String KEY_SETTINGS_TAB = "settings_tab";
+    private SettingsTabs.Tab selectedSettingsTab = SettingsTabs.DEFAULT;
     private boolean pendingFloatingStart = false;
     private boolean pendingDebugModelDownload = false;
     private volatile boolean debugDownloadChannelCreated = false;
@@ -186,6 +190,7 @@ public class MainActivity extends AppCompatActivity {
 
         applyEdgeToEdgeInsets();
         bindHeaderActions();
+        setupSettingsTabs(savedInstanceState);
         bindHomeHistory();
         bindMarkerSwitches();
         setupSubtitleLines();
@@ -204,6 +209,70 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyEdgeToEdgeInsets() {
         SystemBars.pad(findViewById(R.id.main_root));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_SETTINGS_TAB, selectedSettingsTab.ordinal());
+    }
+
+    /**
+     * Settings tabs (feat/settings-tabs): one settings group at a time,
+     * Appearance first. Only changes which cards are visible; every card
+     * keeps its own wiring untouched. The selected tab survives rotation
+     * through the saved instance state.
+     */
+    private void setupSettingsTabs(Bundle savedInstanceState) {
+        TabLayout tabs = findViewById(R.id.tabs_settings);
+        if (tabs == null) {
+            return;
+        }
+        for (SettingsTabs.Tab tab : SettingsTabs.Tab.values()) {
+            tabs.addTab(tabs.newTab().setText(tab.titleRes));
+        }
+        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                showSettingsTab(SettingsTabs.fromOrdinal(tab.getPosition()));
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+                showSettingsTab(SettingsTabs.fromOrdinal(tab.getPosition()));
+            }
+        });
+        int selected = SettingsTabs.DEFAULT.ordinal();
+        if (savedInstanceState != null) {
+            selected = savedInstanceState.getInt(KEY_SETTINGS_TAB, selected);
+        }
+        TabLayout.Tab initialTab = tabs.getTabAt(SettingsTabs.fromOrdinal(selected).ordinal());
+        if (initialTab != null) {
+            initialTab.select();
+        }
+        // Apply explicitly: select() is a no-op (and fires no listener) when
+        // the tab is already selected, e.g. the first tab after addTab.
+        showSettingsTab(SettingsTabs.fromOrdinal(selected));
+    }
+
+    private void showSettingsTab(SettingsTabs.Tab tab) {
+        selectedSettingsTab = tab;
+        for (SettingsTabs.Tab candidate : SettingsTabs.Tab.values()) {
+            for (int cardId : candidate.cardIds) {
+                View card = findViewById(cardId);
+                if (card != null) {
+                    card.setVisibility(candidate == tab ? View.VISIBLE : View.GONE);
+                }
+            }
+        }
+        ScrollView scroll = findViewById(R.id.scroll_main);
+        if (scroll != null) {
+            scroll.post(() -> scroll.scrollTo(0, 0));
+        }
     }
 
     private void bindHeaderActions() {
