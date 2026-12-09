@@ -28,6 +28,8 @@ public class WaveformView extends View {
     /** How long a level is trusted before the wave falls back to silence. */
     private static final float LEVEL_TIMEOUT_SECONDS = 0.4f;
     private static final float MAX_FRAME_SECONDS = 0.05f;
+    /** Idle breathing is slow, so it redraws at ~20 fps instead of every frame. */
+    private static final long IDLE_FRAME_DELAY_MS = 50L;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF barRect = new RectF();
@@ -102,12 +104,19 @@ public class WaveformView extends View {
                 ? 0f : level;
         float timeSeconds = (now - startedNanos) / 1_000_000_000f;
 
+        boolean idle = effectiveLevel <= 0f;
         boolean unsettled = false;
         for (int i = 0; i < BAR_COUNT; i++) {
-            float target = WaveformEnvelope.target(effectiveLevel, i, BAR_COUNT, timeSeconds);
+            float target = idle
+                    ? WaveformEnvelope.idleTarget(i, BAR_COUNT, timeSeconds)
+                    : WaveformEnvelope.target(effectiveLevel, i, BAR_COUNT, timeSeconds);
             if (animate) {
-                barLevels[i] = WaveformEnvelope.advance(barLevels[i], target, dt);
-                if (Math.abs(barLevels[i] - target) > 0.002f) unsettled = true;
+                if (idle) {
+                    barLevels[i] = target;
+                } else {
+                    barLevels[i] = WaveformEnvelope.advance(barLevels[i], target, dt);
+                    if (Math.abs(barLevels[i] - target) > 0.002f) unsettled = true;
+                }
             } else {
                 barLevels[i] = target;
             }
@@ -115,7 +124,12 @@ public class WaveformView extends View {
 
         drawBars(canvas, w, h);
 
-        if (animate && unsettled) postInvalidateOnAnimation();
+        if (!animate) return;
+        if (idle) {
+            postInvalidateDelayed(IDLE_FRAME_DELAY_MS);
+        } else if (unsettled) {
+            postInvalidateOnAnimation();
+        }
     }
 
     private void drawBars(Canvas canvas, int w, int h) {

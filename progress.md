@@ -22,7 +22,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Documentación, backlog StrictMode y bump del motor ASR a `transcribe-cpp 0.6.0`; pendiente CI, smoke, catálogo de modelos, hardware `A059` y cierre.** |
+| Fase actual | **Motor `0.6.0` validado; burbuja minimalista implementada; pendiente selector de modelos en primer arranque, hardware `A059` y cierre.** |
 | Rama activa | `feat/v1.0.10` (creada desde `main` `9a5c5e7`) |
 | Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`); el bump a `1.0.10` (`versionCode 61`) se hace al cerrar |
 | Baseline | `main` `9a5c5e7` (merge del PR `#29`); CI de `main` `48280507304` verde |
@@ -56,10 +56,22 @@
 ### D. Motor ASR (`transcribe-cpp`)
 - [x] Bump `Cargo.toml` de `0.1.3` a `0.6.0` y actualizar `Cargo.lock`
 - [x] Adaptar `src/engine.rs` al cambio de API: `Model::capabilities()` ahora devuelve `Result<Capabilities>`
-- [ ] CI verde compilando `transcribe-cpp-sys 0.6.0` con NDK y smoke en `A059`
+- [x] CI `48291507652` verde compilando `transcribe-cpp-sys 0.6.0` con NDK y smoke de carga en `A059`
 - [ ] Revisar el catálogo de modelos (Cohere 2.0 / 2.0-nano, Qwen3-ASR 1.7B, Parakeet Unified EN, etc.) una vez validado el motor
 
-### E. Cierre
+### E. Burbuja minimalista (estilo Wispr Flow)
+- [x] En reposo la píldora muestra solo la onda animada (sin icono de micro); `PASTE`/`WARNING`/`BUSY` conservan su icono
+- [x] Onda idle con respiración suave (`WaveformEnvelope.idleTarget`) redibujada a ~20 fps para no gastar batería
+- [x] Durante la grabación se mantienen las acciones: `[X]` izquierda, onda centro, `[✓]` derecha
+- [x] Test puro nuevo (`theIdleWaveBreathesWithoutExceedingItsCeiling`), JUnit local 9/9
+
+### F. Primer arranque y catálogo de modelos
+- [ ] Diálogo de bienvenida con dos recomendados (Parakeet V3 Q4_K_M ≈ 485 MB y Nemotron 3.5 Q4_K_M ≈ 496 MB) explicando streaming en vivo vs sin tiempo real
+- [ ] Descarga parametrizada por modelo elegido (nombre, URL pinneada, SHA-256, tamaño) en vez de Nemotron fijo
+- [ ] Avisos legales para ambos modelos (OpenMDW-1.1 + CC-BY-4.0) y gate `check_license_docs.py` actualizado
+- [ ] Strings en las 8 locales
+
+### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
 - [ ] Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md`
@@ -105,7 +117,9 @@
 |---|---|---|---|
 | 2026-12-09 | `feat/v1.0.10` creada | `git checkout -b feat/v1.0.10 main` | **OK** (solo `main` y `feat/v1.0.10`). |
 | 2026-12-09 | Backlog StrictMode (`bf11141`, run `48287523236`) | `cargo fmt --all -- --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`). |
-| 2026-12-09 | Motor ASR `transcribe-cpp 0.6.0` | `cargo update -p transcribe-cpp --precise 0.6.0` + `cargo fmt --check` + `6/6` `check_*.py` + revisión de API upstream | **PASS** local; pendiente CI (compilación NDK) y smoke. |
+| 2026-12-09 | Motor ASR `transcribe-cpp 0.6.0` (`0bdb303`, run `48291507652`) | `cargo update -p transcribe-cpp --precise 0.6.0` + `cargo fmt --check` + `6/6` `check_*.py` + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`). |
+| 2026-12-09 | Smoke motor `0.6.0` (`A059`, APK `74d5549f…34df85`) | Instalación verificada, arranque, carga del Nemotron existente y logcat | **PASS**: `engine: ... streaming: true`, sin crash; dictado real pendiente. |
+| 2026-12-09 | Burbuja minimalista | `WaveformEnvelopeTest` (javac/JUnit local) + revisión de diff | **PASS** 9/9; pendiente CI y smoke visual. |
 
 ---
 
@@ -119,7 +133,7 @@
 
 ## 8. Siguiente acción exacta
 
-1. Commitear y pushear el bump del motor (`transcribe-cpp 0.6.0`) y validar que CI compila el `transcribe-cpp-sys` con NDK.
-2. Con el APK de CI, hacer smoke en `A059`: carga del modelo actual, dictado y subtítulos.
-3. Si el motor queda verde, revisar el catálogo de modelos (§2.D) y el backlog de hardware (§2.C).
+1. Pushear la burbuja minimalista (§2.E) y validar CI + smoke visual en `A059`.
+2. Implementar el selector de modelos del primer arranque (§2.F) con licencias y 8 locales.
+3. Probar el backlog de hardware (§2.C) en `A059`.
 4. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.

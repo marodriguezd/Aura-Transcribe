@@ -13,6 +13,9 @@ package dev.notune.transcribe;
 final class WaveformEnvelope {
     static final int BAR_COUNT = 9;
 
+    /** Gentle breathing amplitude shown while there is no audio level yet. */
+    static final float IDLE_LEVEL = 0.16f;
+
     /** 1/s: the bars reach a new peak almost immediately. */
     private static final float ATTACK_RATE = 45f;
     /** 1/s: falling is visibly slower, so the wave keeps breathing. */
@@ -44,6 +47,11 @@ final class WaveformEnvelope {
         if (level <= 0f) return 0f;
         float clamped = Math.min(1f, level);
         return clamped * weight(index, count) * organic(index, timeSeconds);
+    }
+
+    /** Target amplitude for one bar while idle (no audio level yet). */
+    static float idleTarget(int index, int count, float timeSeconds) {
+        return IDLE_LEVEL * weight(index, count) * organic(index, timeSeconds);
     }
 
     /** Advances one bar towards its target with a fast attack and a slow decay. */

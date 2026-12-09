@@ -54,6 +54,21 @@ public class WaveformEnvelopeTest {
     }
 
     @Test
+    public void theIdleWaveBreathesWithoutExceedingItsCeiling() {
+        int centre = WaveformEnvelope.BAR_COUNT / 2;
+        float previous = WaveformEnvelope.idleTarget(centre, WaveformEnvelope.BAR_COUNT, 0f);
+        boolean moved = false;
+        for (int t = 1; t < 40; t++) {
+            float value = WaveformEnvelope.idleTarget(centre, WaveformEnvelope.BAR_COUNT, t * 0.1f);
+            assertTrue(value >= 0f);
+            assertTrue(value <= WaveformEnvelope.IDLE_LEVEL + EPSILON);
+            if (Math.abs(value - previous) > EPSILON) moved = true;
+            previous = value;
+        }
+        assertTrue(moved);
+    }
+
+    @Test
     public void attackIsFasterThanDecay() {
         float rise = WaveformEnvelope.advance(0f, 1f, 1f / 60f);
         float fall = 1f - WaveformEnvelope.advance(1f, 0f, 1f / 60f);
