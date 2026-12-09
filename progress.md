@@ -1,6 +1,6 @@
 # progress.md — Pulido UI/UX y Burbuja Flotante estilo Wispr Flow (1.0.9)
 
-> **Estado: Fase 2 IMPLEMENTADA en `feat/v1.0.9` (tarjeta flotante propia `bg_floating_card.xml`, contraste sin blur, hint a 2 líneas, cabecera/acciones pulidas y transición píldora ↔ tarjeta) con gates locales en verde; pendiente confirmar CI. Fase 1 ya cerrada (`48205153003`). IME congelado.**
+> **Estado: Fase 2 CERRADA en `feat/v1.0.9` (tarjeta flotante propia `bg_floating_card.xml`, contraste sin blur, hint a 2 líneas, cabecera/acciones pulidas y transición píldora ↔ tarjeta) con CI verde (`48249077355`, ambos jobs `success`). Fase 1 cerrada (`48205153003`). Siguiente: Fase 3 (app principal y pantallas secundarias). IME congelado.**
 > Plan activo: `plan.md`. Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7).
 > Este archivo es el **único tracker** de `1.0.9`: todo cambio actualiza §1, §2/§3 y §6 en el mismo commit. `PLAN.md`/`PROGRESS.md` (1.0.7) no se tocan.
 
@@ -22,12 +22,12 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 2 implementada localmente; pendiente CI verde y arranque de Fase 3.** |
+| Fase actual | **Fase 2 cerrada (`3a10183`, CI `48249077355` verde); siguiente: Fase 3.** |
 | Rama activa | `feat/v1.0.9` (creada desde `main` `5d9e963` / `v1.0.8` `versionCode 59`; único resto de ramas eliminado tras PR `#28`) |
 | Versión en `app/build.gradle.kts` | `1.0.8` (`versionCode 59`) *(sube a `1.0.9` / `versionCode 60` al cerrar Fase 4, para mantener verde `check_release_notes.py`)* |
 | Baseline en disco (`5d9e963`) | Producción **24 125** lín. (`17 053` Java en 90 arch. + `7 072` Rust en 26 arch.) · Layouts **2 429** lín. (14 arch.) · `styles.xml` **41** lín. · `app/src/test` **67** arch. (`589 @Test`) |
 | Alcance congelado (intocable) | **IME completo** (`RustInputMethodService.java`, `ime_layout.xml`, `bg_dictation_card.xml`), Rust (`src/`, `crates/`), 37 JNI, `PostProcessor`/`LocalLlmBridge`, `LiveSubtitleService` |
-| Estado de CI (GitHub Actions) | **`feat/v1.0.9` VERDE:** `48205153003` (Fase 1, ambos jobs `success`). Base `main` verde: `48200398874` (`Debug APK → Telegram`) y `48198048104` (`android_release.yml` `validation_only=true`). |
+| Estado de CI (GitHub Actions) | **`feat/v1.0.9` VERDE:** `48249077355` (Fase 2) y `48205153003` (Fase 1), ambos jobs `success`. Base `main` verde: `48200398874` (`Debug APK → Telegram`) y `48198048104` (`android_release.yml` `validation_only=true`). |
 | Gates locales (`2026-12-09`) | **6/6** `check_*.py` PASS · **10/10** `test_*.py` PASS · `cargo fmt --all -- --check` PASS · `WaveformEnvelopeTest` **8/8** `@Test` PASS (javac/JUnit local sobre lógica pura) |
 | Dispositivo físico (`A059`) | Sin tocar tras cierre `1.0.8`; tiene instalado APK debug `v1.0.7` (`99a58765…` de PR `#27`) de smokes anteriores; pendiente smoke visual `1.0.9` en Fase 4. |
 
@@ -50,7 +50,7 @@
 ### Fase 2 — Tarjeta expandida del overlay (desacoplada del IME)
 - [x] Crear `@drawable/bg_floating_card.xml` exclusivo del overlay (24 dp, `colorSurfaceContainerHighest`, hairline) y asignarlo en `overlay_floating_dictation.xml`, dejando `@drawable/bg_dictation_card.xml` intacto para `ime_layout.xml`
 - [x] Mejorar contraste sin blur (`OverlayTheming` `192`/`240`), cabecera compacta, `floating_hint` hasta 2 líneas, `floating_action_strip`/record row/insert pulidos con targets de 48 dp, y transición animada píldora ↔ tarjeta (preservando `updateStopButtonVisibility` y cuerpo no clicable)
-- [ ] CI verde (`Debug APK → Telegram`) tras la ola de Fase 2
+- [x] CI verde (`Debug APK → Telegram`, `48249077355`, ambos jobs `success`) tras la ola de Fase 2
 
 ### Fase 3 — Pulido UI/UX coherente en app principal y pantallas secundarias
 - [ ] `activity_main.xml` + `styles.xml` + `dimens.xml`: jerarquía editorial serena, estados claros y separación primaria/secundaria de acciones bajo M3 + `DynamicColors` (`w600dp`/`w840dp` intactos)
@@ -113,7 +113,7 @@
 | 2026-12-09 | `5d9e963` (`48200398874`) | Post-merge `main` (`PR #28`): `Debug APK → Telegram` | **VERDE** (`🛡️ Verification & Gauntlet Tests` 6m14s + `🚀 Build & Deploy APK` 6m56s ambos `success`). |
 | 2026-12-09 | `feat/v1.0.9` setup (sobre `5d9e963`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + limpieza de ramas | **PASS** local; solo `main` y `feat/v1.0.9` activas; IME intacto. |
 | 2026-12-09 | Fase 1 (`af97c78`, run `48205153003`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + `WaveformEnvelopeTest` (javac/JUnit) + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (`🛡️ Verification & Gauntlet Tests` + `🚀 Build & Deploy APK` ambos `success`); IME, `bg_dictation_card.xml` y `prompt.txt` sin tocar. |
-| 2026-12-09 | Fase 2 (ola de tarjeta) | `cargo fmt --check` + `6/6` `check_*.py` + revisión de diff | **PASS** local; `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. CI pendiente tras push. |
+| 2026-12-09 | Fase 2 (`3a10183`, run `48249077355`) | `cargo fmt --check` + `6/6` `check_*.py` + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`); `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. |
 
 ---
 
@@ -127,6 +127,8 @@
 
 ## 8. Siguiente acción exacta
 
-1. Confirmar CI del push de Fase 2 en `feat/v1.0.9` (`gh run list -b feat/v1.0.9 -L 3` + `gh run view <RUN_ID>`), con ambos jobs en `success`.
-2. Si es verde, arrancar **Fase 3** (`plan.md` §2): pulir `activity_main.xml`, `styles.xml` y `dimens.xml` con jerarquía M3 real y alinear las pantallas secundarias (`recognize_activity.xml`, `activity_models.xml`, `activity_post_process_settings.xml`, `activity_custom_words.xml`, `activity_live_subtitle.xml`, `activity_accessibility_disclosure.xml`, `transcribe_file_activity.xml`) sin romper IDs, targets de 48 dp ni las 8 locales.
-3. Si el run falla, corregir en una nueva ola coherente (código + este `progress.md` en el mismo commit) antes de avanzar.
+Arrancar **Fase 3** (`plan.md` §2) en `feat/v1.0.9`:
+
+1. Leer `activity_main.xml`, `styles.xml`, `dimens.xml`, los layouts secundarios y `MainActivity.java` para inventariar IDs y patrones actuales.
+2. Pulir `activity_main.xml` + `styles.xml` + `dimens.xml` con jerarquía M3 real (tarjetas, chips de estado, acciones primarias vs secundarias, ritmo vertical, `MaterialToolbar`) y alinear las pantallas secundarias sin romper IDs, targets de 48 dp, `DynamicColors`, `w600dp`/`w840dp` ni las 8 locales.
+3. Pasar `cargo fmt --check`, `scripts/check_*.py` y `scripts/test_*.py`, actualizar este `progress.md` en el mismo commit, pushear y confirmar ambos jobs de `Debug APK → Telegram` en `success`.
