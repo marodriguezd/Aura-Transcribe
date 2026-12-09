@@ -8,4 +8,9 @@
 
     <!-- Brighter green so the "ready" state still reads against a dark surface. -->
     <color name="status_ok">#81C784</color>
+
+    <!-- The floating pill is light in the night theme (inverse surface), so its
+         hairline flips to translucent black to separate it from dark app
+         content. See values/colors.xml. -->
+    <color name="overlay_pill_hairline">#1F000000</color>
 </resources>

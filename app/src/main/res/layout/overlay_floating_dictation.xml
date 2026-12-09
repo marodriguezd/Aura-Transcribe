@@ -28,7 +28,7 @@
                 android:id="@+id/floating_pill_cancel"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill_action_cancel"
                 android:contentDescription="@string/action_cancel"
                 android:padding="14dp"
                 android:src="@drawable/ic_close"
@@ -62,12 +62,12 @@
                 android:id="@+id/floating_pill_confirm"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill_action_confirm"
                 android:contentDescription="@string/action_stop"
-                android:padding="14dp"
+                android:padding="15dp"
                 android:src="@drawable/ic_check"
                 android:visibility="gone"
-                app:tint="?attr/colorOnSurfaceInverse" />
+                app:tint="?attr/colorOnPrimary" />
         </LinearLayout>
     </FrameLayout>
 
