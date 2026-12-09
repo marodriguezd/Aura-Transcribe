@@ -31,7 +31,7 @@
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
-| Trabajo actual | Burbuja cápsula-primero y marca Aura en reposo en `feat/bubble-capsule-first` (desde `main` `e2286f5`): al grabar manda la cápsula de tres piezas (la tarjeta solo al expandir o si el texto final necesita revisión), defecto nuevo también en instalaciones existentes sin tocar el marcador, y en reposo cuadrado 56×56 con la marca Aura (una «A» de barras de voz) y el aviso de accesibilidad como insignia en la esquina; ver §2.J y `docs/ui/bubble-capsule-first.md`. |
+| Trabajo actual | Limpieza de la burbuja: una sola apariencia de reposo en `feat/bubble-single-appearance` (desde `main` `07e2aef`): la burbuja alternaba entre la píldora vieja (56×48 con la onda) y el cuadrado nuevo con la marca porque el reposo solo llegaba con el temporizador de inactividad (2,5 s) y el resto de caminos pintaban la fila de cápsula; ahora la inactividad —no el flag de reposo— decide la superficie (`OverlayPillPolicy.restingSurface`), `updatePillGlyph` es la única fuente de verdad de superficie+glifo y todos los caminos de retorno re-derivan al momento; ver §2.K y `docs/ui/bubble-single-appearance.md`. |
 
 ---
 
@@ -103,6 +103,15 @@
 - [ ] PR y CI
 - [ ] Comprobación visual en `A059` (ver `docs/ui/bubble-capsule-first.md` §6)
 
+### K. Una sola apariencia de reposo
+- [x] Causa raíz: el cuadrado de reposo solo llegaba vía `enterRestingState` (temporizador de 2,5 s) o el atajo de posición guardada en un borde; arranque, `leaveRestingState`, fin de sesión, arrastre, retorno al sitio guardado, ancla al caret, retorno del snooze/scope y `reapplyTheme` dejaban la píldora inactiva con la fila de cápsula (`bg_dictation_pill` + onda), idéntica a la burbuja vieja, y `updatePillGlyph` decidía el glifo por el flag `mIsResting`
+- [x] Regla pura nueva `OverlayPillPolicy.restingSurface(grabando, resultado en vuelo, tarjeta abierta)`: la inactividad decide la superficie; `updatePillGlyph` deriva superficie, glifo e insignia de ella y repinta al momento si la superficie pintada no coincide (tracker `mSurfaceResting`, reseteado en cada (re)inflado)
+- [x] Pintores únicos `paintRestingSurface()` / `paintCapsuleSurface()` (los cuerpos visuales de los antiguos `apply*Appearance`); el fondo de la pieza central solo se fija en dos sitios
+- [x] Re-derivación inmediata en todos los retornos: fin de snap, `returnToSavedSpot`, `anchorToCaret`, `leaveSnooze` y `OverlayScopeController.show`; la confirmación de entrega (✓) cae sobre el cuadrado; el estado de pegar pendiente conserva su glifo sobre la superficie y geometría nuevas
+- [x] Tests JUnit nuevos en `OverlayPillPolicyTest` (la superficie de reposo es la única superficie inactiva posible); `check_*.py` + `test_*.py` locales
+- [ ] PR y CI
+- [ ] Comprobación visual en `A059` (ver `docs/ui/bubble-single-appearance.md` §7)
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -161,6 +170,7 @@
 | 2026-12-09 | Barra inferior de navegación (`feat/bottom-nav`, desde `main` `8835f86`) | Las 5 pestañas superiores (`TabLayout`) se sustituyen por una barra inferior M3 con 4 destinos (Inicio / Diccionario / Estilo / Ajustes), un `ScrollView` por destino que conserva su scroll; la sección de estilo (contextos + tarjeta + preset cards) se mueve de `PostProcessSettingsActivity` al destino Estilo, con aplicación inmediata de la preset tocada; Ajustes agrupa el resto de tarjetas con encabezados de sección en texto plano; 4 strings nuevas en 8 locales, iconos `ic_home`/`ic_style`; `SettingsTabs` eliminado, `MainDestinations` + test nuevo | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bottom-nav.md`). |
 | 2026-12-09 | Cápsula de dictado en tres piezas (`feat/bubble-three-piece`, desde `main` `ea5a13c`) | La cápsula única pasa a tres piezas separadas con huecos y sombra: [X] tonal, píldora central con la onda, [✓] primaria, cada pieza con 6 dp de elevación y 8 dp de margen de sombra en la ventana; el spinner de procesado ocupa el círculo derecho en el hueco de la [✓]; la geometría de la ventana (anclaje en reposo, posiciones guardadas) usa el ancho de ventana; burbuja en reposo, tarjeta expandida y modos sin tocar; `OverlayPillPolicy.rightCircle` + geometría pura nueva, 6 tests JUnit nuevos | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-three-piece.md` §6). |
 | 2026-12-09 | Burbuja cápsula-primero y marca Aura en reposo (`feat/bubble-capsule-first`, desde `main` `e2286f5`) | Al grabar manda la cápsula de tres piezas: el defecto pasa a compacto sin migración (el marcador solo lo escribe el botón de modo; un `expanded` guardado es elección explícita y se respeta), el procesado ya no abre la tarjeta y esta solo aparece al expandir o si el texto final necesita revisión (`opensCardOnFinalText`); en reposo, cuadrado 56×56 con la marca Aura (`ic_aura_mark`, una «A» de barras de voz), aviso de accesibilidad como insignia en la esquina y onda solo en estados activos; tests JUnit nuevos/actualizados en `OverlayBubbleModeTest` y `OverlayPillPolicyTest` | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-capsule-first.md` §6). |
+| 2026-12-09 | Una sola apariencia de reposo (`feat/bubble-single-appearance`, desde `main` `07e2aef`) | Bug en `A059`: la burbuja alternaba entre la píldora vieja (56×48 con onda) y el cuadrado nuevo con la marca, porque el reposo solo llegaba con el temporizador de inactividad (2,5 s) y los demás caminos (arranque, `leaveRestingState`, fin de sesión, arrastre, ancla, snooze/scope, tema) pintaban la fila de cápsula en inactivo; unificación: `OverlayPillPolicy.restingSurface` decide por inactividad, `updatePillGlyph` es la única fuente de verdad (superficie+glifo+insignia) con pintores únicos `paintRestingSurface`/`paintCapsuleSurface` y re-derivación inmediata en todos los retornos; 3 tests JUnit nuevos en `OverlayPillPolicyTest` | **PASS** local (`check_*.py` 6/6 + `test_*.py` 10/10); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-single-appearance.md` §7). |
 
 ---
 
