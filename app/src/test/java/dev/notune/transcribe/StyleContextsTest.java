@@ -109,4 +109,49 @@ public class StyleContextsTest {
         assertTrue(contexts.loadAll().isEmpty());
         assertTrue(contexts.removeRule(StyleContexts.PERSONAL));
     }
+
+    @Test
+    public void activeContextRoundTripAndClear() {
+        assertEquals(null, contexts.getActiveContext());
+        assertTrue(contexts.setActiveContext(StyleContexts.WORK));
+        assertEquals(StyleContexts.WORK, contexts.getActiveContext());
+        assertTrue(contexts.setActiveContext(StyleContexts.EMAIL));
+        assertEquals(StyleContexts.EMAIL, contexts.getActiveContext());
+        assertTrue(contexts.setActiveContext(null));
+        assertEquals(null, contexts.getActiveContext());
+        assertTrue(contexts.setActiveContext(""));
+        assertEquals(null, contexts.getActiveContext());
+    }
+
+    @Test
+    public void activeContextRejectsUnknownContexts() {
+        assertFalse(contexts.setActiveContext("home"));
+        assertFalse(contexts.setActiveContext("../escape"));
+        assertEquals(null, contexts.getActiveContext());
+    }
+
+    @Test
+    public void activeContextIgnoresGarbageOnDisk() throws IOException {
+        Files.write(new File(filesDir, StyleContexts.ACTIVE_FILE_NAME).toPath(),
+                "  home  ".getBytes(StandardCharsets.UTF_8));
+        assertEquals(null, contexts.getActiveContext());
+        Files.write(new File(filesDir, StyleContexts.ACTIVE_FILE_NAME).toPath(),
+                "  work\n".getBytes(StandardCharsets.UTF_8));
+        assertEquals(StyleContexts.WORK, contexts.getActiveContext());
+    }
+
+    @Test
+    public void pruneMissingProfilesKeepsBuiltInDefault() {
+        contexts.putRule(StyleContexts.PERSONAL, PromptProfiles.DEFAULT_ID);
+        contexts.putRule(StyleContexts.WORK, "Deleted profile");
+        contexts.putRule(StyleContexts.EMAIL, PromptProfiles.FORMAL_ID);
+        Set<String> valid = new HashSet<>(Arrays.asList(
+                PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID));
+        assertEquals(1, contexts.pruneMissingProfiles(valid));
+        Map<String, String> loaded = contexts.loadAll();
+        assertEquals(2, loaded.size());
+        assertEquals(PromptProfiles.DEFAULT_ID, loaded.get(StyleContexts.PERSONAL));
+        assertEquals(PromptProfiles.FORMAL_ID, loaded.get(StyleContexts.EMAIL));
+        assertEquals(0, contexts.pruneMissingProfiles(valid));
+    }
 }
