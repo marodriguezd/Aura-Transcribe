@@ -1748,7 +1748,7 @@ public class FloatingOverlayService extends Service {
                 !FloatingDictationAccessibilityService.isEnabled());
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
         if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        boolean wave = !busy && !mIsResting && glyph == OverlayPillPolicy.Glyph.MIC;
+        boolean wave = !busy && glyph == OverlayPillPolicy.Glyph.MIC;
         mBubbleIcon.setVisibility(busy || wave ? View.GONE : View.VISIBLE);
         revealBubbleWaveform(wave);
         if (!busy) {
@@ -2004,8 +2004,6 @@ public class FloatingOverlayService extends Service {
         int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
         int restingHeight = (int) (48 * density);
         int iconSize = (int) (18 * density);
-
-        if (mBubbleWaveform != null) mBubbleWaveform.setVisibility(View.GONE);
 
         if (mBubbleContent != null) mBubbleContent.setPadding(0, 0, 0, 0);
         setBubbleIconSize(iconSize);
