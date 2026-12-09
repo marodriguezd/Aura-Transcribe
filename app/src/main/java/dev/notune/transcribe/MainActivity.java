@@ -411,16 +411,7 @@ public class MainActivity extends AppCompatActivity {
         if (rgMic == null) return;
 
         SettingsManager sm = new SettingsManager(this);
-        String currentMode = sm.getMicMode();
-        if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY.equals(currentMode)) {
-            rgMic.check(R.id.rb_mic_bluetooth);
-        } else if (AudioDeviceManager.MIC_MODE_AUTO.equals(currentMode)) {
-            rgMic.check(R.id.rb_mic_auto);
-        } else {
-            rgMic.check(R.id.rb_mic_builtin);
-        }
-
-        rgMic.setOnCheckedChangeListener((group, checkedId) -> {
+        RadioGroup.OnCheckedChangeListener listener = (group, checkedId) -> {
             String newMode;
             if (checkedId == R.id.rb_mic_bluetooth) {
                 newMode = AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY;
@@ -436,6 +427,19 @@ public class MainActivity extends AppCompatActivity {
             }
             sm.setMicMode(newMode);
             updateConnectedMicsList();
+        };
+        rgMic.setOnCheckedChangeListener(listener);
+        AudioDeviceManager.withMicMode(this, currentMode -> {
+            if (isFinishing() || isDestroyed()) return;
+            rgMic.setOnCheckedChangeListener(null);
+            if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY.equals(currentMode)) {
+                rgMic.check(R.id.rb_mic_bluetooth);
+            } else if (AudioDeviceManager.MIC_MODE_AUTO.equals(currentMode)) {
+                rgMic.check(R.id.rb_mic_auto);
+            } else {
+                rgMic.check(R.id.rb_mic_builtin);
+            }
+            rgMic.setOnCheckedChangeListener(listener);
         });
 
         updateConnectedMicsList();
@@ -484,13 +488,16 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        AudioDeviceManager.withMicMode(this, this::startMicTestWithMode);
+    }
+
+    private void startMicTestWithMode(String micMode) {
+        if (isFinishing() || isDestroyed()) return;
+
         com.google.android.material.button.MaterialButton btnTest = findViewById(R.id.btn_mic_test);
         MicLevelView levelView = findViewById(R.id.mic_test_level_view);
         ImageView micIcon = findViewById(R.id.mic_test_icon);
         TextView txtDevice = findViewById(R.id.text_active_mic_device);
-
-        SettingsManager sm = new SettingsManager(this);
-        String micMode = sm.getMicMode();
 
         boolean started = micTestBridge.start(this, micMode, new AudioRecordBridge.Callback() {
             @Override
@@ -699,10 +706,9 @@ public class MainActivity extends AppCompatActivity {
 
         final int generation = modelProbeGeneration.incrementAndGet();
         final AssetManager assets = getAssets();
-        final File filesDir = getFilesDir();
 
         new Thread(() -> {
-            final boolean ready = ModelAvailability.isModelReady(assets, filesDir);
+            final boolean ready = ModelAvailability.isModelReady(assets, getFilesDir());
             runOnUiThread(() -> {
                 modelProbeInFlight = false;
 
