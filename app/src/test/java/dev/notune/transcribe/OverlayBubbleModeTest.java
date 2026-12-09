@@ -9,16 +9,32 @@ import static org.junit.Assert.assertTrue;
 public class OverlayBubbleModeTest {
 
     @Test
-    public void anAbsentMarkerMeansExpanded() {
-        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse(null));
-        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse(""));
-        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("   "));
+    public void anAbsentMarkerMeansCompact() {
+        // Capsule-first is the default: an install that never touched the
+        // mode button has no marker, and the absence itself carries the
+        // new default — nothing is written on load to migrate it.
+        assertEquals(OverlayBubbleMode.Mode.COMPACT, OverlayBubbleMode.parse(null));
+        assertEquals(OverlayBubbleMode.Mode.COMPACT, OverlayBubbleMode.parse(""));
+        assertEquals(OverlayBubbleMode.Mode.COMPACT, OverlayBubbleMode.parse("   "));
     }
 
     @Test
-    public void anUnknownMarkerMeansExpanded() {
-        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("wide"));
-        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("EXPANDED"));
+    public void anUnknownMarkerMeansCompact() {
+        assertEquals(OverlayBubbleMode.Mode.COMPACT, OverlayBubbleMode.parse("wide"));
+        assertEquals(OverlayBubbleMode.Mode.COMPACT, OverlayBubbleMode.parse("COMPACT"));
+    }
+
+    @Test
+    public void aStoredExpandedValueIsAnExplicitChoice() {
+        // The marker is only ever written by the mode button, so a stored
+        // "expanded" is always a deliberate opt-in to the card-first flow
+        // and keeps opening the card at session start.
+        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("expanded"));
+        assertEquals(OverlayBubbleMode.Mode.EXPANDED, OverlayBubbleMode.parse("  expanded\n"));
+        assertTrue(OverlayBubbleMode.opensCardAtSessionStart(
+                OverlayBubbleMode.parse("expanded")));
+        assertFalse(OverlayBubbleMode.opensCardAtSessionStart(
+                OverlayBubbleMode.parse(null)));
     }
 
     @Test
@@ -54,11 +70,23 @@ public class OverlayBubbleModeTest {
     }
 
     @Test
-    public void stoppingOpensTheCardOnTheSpinnerInBothModes() {
-        assertTrue(OverlayBubbleMode.opensCardOnProcessing(
+    public void processingNeverOpensTheCardInEitherMode() {
+        // Processing lives on the capsule (dimmed waveform + spinner in
+        // the right circle); the card waits for the final text.
+        assertFalse(OverlayBubbleMode.opensCardOnProcessing(
                 OverlayBubbleMode.Mode.EXPANDED));
-        assertTrue(OverlayBubbleMode.opensCardOnProcessing(
+        assertFalse(OverlayBubbleMode.opensCardOnProcessing(
                 OverlayBubbleMode.Mode.COMPACT));
+    }
+
+    @Test
+    public void theFinalTextOpensTheCardOnlyWhenItNeedsReview() {
+        assertFalse(OverlayBubbleMode.opensCardOnFinalText(
+                OverlayDelivery.Kind.INSERTED));
+        assertTrue(OverlayBubbleMode.opensCardOnFinalText(
+                OverlayDelivery.Kind.COPIED));
+        assertTrue(OverlayBubbleMode.opensCardOnFinalText(
+                OverlayDelivery.Kind.FAILED));
     }
 
     @Test

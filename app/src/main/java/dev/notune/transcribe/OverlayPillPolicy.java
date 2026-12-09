@@ -8,7 +8,9 @@ final class OverlayPillPolicy {
 
         PASTE,
 
-        WARNING
+        WARNING,
+
+        MARK
     }
 
     static final long SNOOZE_MS = 10L * 60L * 1000L;
@@ -26,6 +28,30 @@ final class OverlayPillPolicy {
         if (transcriptWaiting) return Glyph.PASTE;
         if (accessibilityMissing) return Glyph.WARNING;
         return Glyph.MIC;
+    }
+
+    /**
+     * What the resting (docked, idle) pill draws. Rest is the brand
+     * surface, not a state surface: the Aura mark ({@link Glyph#MARK})
+     * owns it, the way the Wispr Flow resting bubble carries its own
+     * brand glyph. The live waveform belongs to active states only, and a
+     * missing accessibility service no longer replaces the glyph with a
+     * warning — it becomes a corner badge instead
+     * ({@link #showsRestingBadge}), while the full warning still shows in
+     * the card when the user taps the bubble. The one exception is a
+     * transcript waiting on the clipboard: something is waiting for the
+     * user, so the paste glyph keeps the pill until it is handled.
+     */
+    static Glyph restingGlyph(boolean transcriptWaiting) {
+        return transcriptWaiting ? Glyph.PASTE : Glyph.MARK;
+    }
+
+    /** The resting warning badge: shown exactly when the mark is on the
+     * resting pill and the accessibility service is missing, so the
+     * warning is present without evicting the brand glyph. */
+    static boolean showsRestingBadge(boolean accessibilityMissing,
+                                     boolean transcriptWaiting) {
+        return accessibilityMissing && !transcriptWaiting;
     }
 
     static boolean showsCancel(boolean recording, boolean resultPending) {
