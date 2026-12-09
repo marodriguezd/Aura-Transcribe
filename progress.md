@@ -1,6 +1,6 @@
 # progress.md — Pulido UI/UX y Burbuja Flotante estilo Wispr Flow (1.0.9)
 
-> **Estado: Fase 2 CERRADA en `feat/v1.0.9` (tarjeta flotante propia `bg_floating_card.xml`, contraste sin blur, hint a 2 líneas, cabecera/acciones pulidas y transición píldora ↔ tarjeta) con CI verde (`48249077355`, ambos jobs `success`). Fase 1 cerrada (`48205153003`). Siguiente: Fase 3 (app principal y pantallas secundarias). IME congelado.**
+> **Estado: Fase 3 IMPLEMENTADA en `feat/v1.0.9` (jerarquía M3 en la app principal, `AuraCard`/`AuraToolbar` cohesionados y pantallas secundarias alineadas) con gates locales en verde; pendiente confirmar CI. Fases 1–2 cerradas (`48205153003`, `48249077355`). IME congelado.**
 > Plan activo: `plan.md`. Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7).
 > Este archivo es el **único tracker** de `1.0.9`: todo cambio actualiza §1, §2/§3 y §6 en el mismo commit. `PLAN.md`/`PROGRESS.md` (1.0.7) no se tocan.
 
@@ -22,7 +22,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Fase 2 cerrada (`3a10183`, CI `48249077355` verde); siguiente: Fase 3.** |
+| Fase actual | **Fase 3 implementada localmente; pendiente CI verde y arranque de Fase 4.** |
 | Rama activa | `feat/v1.0.9` (creada desde `main` `5d9e963` / `v1.0.8` `versionCode 59`; único resto de ramas eliminado tras PR `#28`) |
 | Versión en `app/build.gradle.kts` | `1.0.8` (`versionCode 59`) *(sube a `1.0.9` / `versionCode 60` al cerrar Fase 4, para mantener verde `check_release_notes.py`)* |
 | Baseline en disco (`5d9e963`) | Producción **24 125** lín. (`17 053` Java en 90 arch. + `7 072` Rust en 26 arch.) · Layouts **2 429** lín. (14 arch.) · `styles.xml` **41** lín. · `app/src/test` **67** arch. (`589 @Test`) |
@@ -53,8 +53,8 @@
 - [x] CI verde (`Debug APK → Telegram`, `48249077355`, ambos jobs `success`) tras la ola de Fase 2
 
 ### Fase 3 — Pulido UI/UX coherente en app principal y pantallas secundarias
-- [ ] `activity_main.xml` + `styles.xml` + `dimens.xml`: jerarquía editorial serena, estados claros y separación primaria/secundaria de acciones bajo M3 + `DynamicColors` (`w600dp`/`w840dp` intactos)
-- [ ] Alinear `recognize_activity.xml`, `activity_models.xml`, `activity_post_process_settings.xml`, `activity_custom_words.xml`, `activity_live_subtitle.xml`, `activity_accessibility_disclosure.xml` y `transcribe_file_activity.xml` sin romper IDs ni 8 locales
+- [x] `activity_main.xml` + `styles.xml` + `dimens.xml`: `AuraCard` con hairline y sin sombra, `AuraToolbar` compartida, jerarquía de títulos unificada, acciones rellenas vs tonales/outlined, permisos apilados y radios Material (`w600dp`/`w840dp` intactos)
+- [x] Alinear `recognize_activity.xml`, `activity_models.xml`, `activity_post_process_settings.xml`, `activity_custom_words.xml`, `activity_live_subtitle.xml`, `activity_accessibility_disclosure.xml` y `transcribe_file_activity.xml` sin romper IDs ni 8 locales
 - [ ] CI verde (`Debug APK → Telegram`) tras la ola de Fase 3
 
 ### Fase 4 — Fluidez (`StrictMode`), tests, smoke visual en A059 y cierre 1.0.9
@@ -73,8 +73,8 @@
 |---|---|---|---|
 | Onda / Burbuja / Overlay | `FloatingOverlayService.java`, `OverlayPillPolicy.java`, `OverlayTheming.java`, `OverlayDismissTarget.java`, `WaveformView.java`, `WaveformEnvelope.java` | Fase 1 hecha; pendiente Fase 2 y `StrictMode` (Fase 4) | Conservar `volatile int sessionId`, `clampPillToScreen()`, `updateStopButtonVisibility()`, push-to-talk, caret anchor y `StrictMode` limpio |
 | Recursos overlay | `overlay_floating_dictation.xml`, `overlay_dismiss_target.xml`, `bg_dictation_pill.xml`, `bg_pill_action_cancel.xml`, `bg_pill_action_confirm.xml`, `bg_floating_card.xml` | Fases 1–2 hechas | **Nunca** editar `bg_dictation_card.xml` (lo usa `ime_layout.xml`); targets ≥ 48 dp |
-| App principal y theme | `activity_main.xml`, `styles.xml`, `dimens.xml`, `values*/colors.xml`, `MainActivity.java` | Pendiente (Fase 3) | Mantener `?attr/color*`, `DynamicColors`, `AuraCard`, `w600dp`/`w840dp` y 8 locales |
-| Pantallas secundarias | `recognize_activity.xml`, `activity_models.xml`, `activity_post_process_settings.xml`, `activity_custom_words.xml`, `activity_live_subtitle.xml`, `activity_accessibility_disclosure.xml`, `transcribe_file_activity.xml` | Pendiente (Fase 3) | Conservar IDs, flujo `MediaProjection` y `minTouchTarget` ≥ 48 dp |
+| App principal y theme | `activity_main.xml`, `styles.xml`, `dimens.xml`, `values*/colors.xml`, `MainActivity.java` | Fase 3 hecha | Mantener `?attr/color*`, `DynamicColors`, `AuraCard`, `w600dp`/`w840dp` y 8 locales |
+| Pantallas secundarias | `recognize_activity.xml`, `activity_models.xml`, `activity_post_process_settings.xml`, `activity_custom_words.xml`, `activity_live_subtitle.xml`, `activity_accessibility_disclosure.xml`, `transcribe_file_activity.xml`, `item_model.xml` | Fase 3 hecha | Conservar IDs, flujo `MediaProjection` y `minTouchTarget` ≥ 48 dp |
 | Fluidez audio/overlay | `AudioDeviceManager.java` (`shouldShowHeadsetIcon`, lín. `478`), `FloatingOverlayService.java` (`saveBubblePosition`, lín. `946`) | Pendiente (Fase 4) | Mover disco fuera del hilo UI sin alterar semántica de markers ni enrutado BT |
 
 ### 3.2 Archivos congelados / estrictamente fuera de alcance
@@ -114,6 +114,7 @@
 | 2026-12-09 | `feat/v1.0.9` setup (sobre `5d9e963`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + limpieza de ramas | **PASS** local; solo `main` y `feat/v1.0.9` activas; IME intacto. |
 | 2026-12-09 | Fase 1 (`af97c78`, run `48205153003`) | `cargo fmt --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + `WaveformEnvelopeTest` (javac/JUnit) + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (`🛡️ Verification & Gauntlet Tests` + `🚀 Build & Deploy APK` ambos `success`); IME, `bg_dictation_card.xml` y `prompt.txt` sin tocar. |
 | 2026-12-09 | Fase 2 (`3a10183`, run `48249077355`) | `cargo fmt --check` + `6/6` `check_*.py` + revisión de diff + CI completa | **PASS** local y **VERDE** en CI (ambos jobs `success`); `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. |
+| 2026-12-09 | Fase 3 (ola de UI principal) | `cargo fmt --check` + `6/6` `check_*.py` + validación XML de layouts/drawables + revisión de diff | **PASS** local; IDs, `bg_dictation_card.xml`, IME y `prompt.txt` sin tocar. CI pendiente tras push. |
 
 ---
 
@@ -127,8 +128,6 @@
 
 ## 8. Siguiente acción exacta
 
-Arrancar **Fase 3** (`plan.md` §2) en `feat/v1.0.9`:
-
-1. Leer `activity_main.xml`, `styles.xml`, `dimens.xml`, los layouts secundarios y `MainActivity.java` para inventariar IDs y patrones actuales.
-2. Pulir `activity_main.xml` + `styles.xml` + `dimens.xml` con jerarquía M3 real (tarjetas, chips de estado, acciones primarias vs secundarias, ritmo vertical, `MaterialToolbar`) y alinear las pantallas secundarias sin romper IDs, targets de 48 dp, `DynamicColors`, `w600dp`/`w840dp` ni las 8 locales.
-3. Pasar `cargo fmt --check`, `scripts/check_*.py` y `scripts/test_*.py`, actualizar este `progress.md` en el mismo commit, pushear y confirmar ambos jobs de `Debug APK → Telegram` en `success`.
+1. Confirmar CI del push de Fase 3 en `feat/v1.0.9` (`gh run list -b feat/v1.0.9 -L 3` + `gh run view <RUN_ID>`), con ambos jobs en `success`.
+2. Si es verde, arrancar **Fase 4** (`plan.md` §2): sacar del hilo principal las E/S de disco de `AudioDeviceManager.shouldShowHeadsetIcon` y `FloatingOverlayService.saveBubblePosition` (StrictMode), añadir tests puros para lógica nueva, smoke visual en `A059`, bump a `1.0.9` (`versionCode 60`), `CHANGELOG.md`, `RELEASE_NOTES.md` y validación de release en seco.
+3. Si el run falla, corregir en una nueva ola coherente (código + este `progress.md` en el mismo commit) antes de avanzar.

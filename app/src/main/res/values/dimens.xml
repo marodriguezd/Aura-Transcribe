@@ -15,6 +15,10 @@
     <!-- Minimum interactive size (Material 3 / WCAG 2.5.5 touch target). -->
     <dimen name="min_touch_target">48dp</dimen>
 
+    <!-- Shared rhythm for cards and screen content. -->
+    <dimen name="card_content_padding">16dp</dimen>
+    <dimen name="section_spacing">16dp</dimen>
+
     <!-- Material 3 corner radius and elevation tokens used by app drawables/layouts. -->
     <dimen name="m3_shape_corner_medium">12dp</dimen>
     <dimen name="m3_shape_corner_large">16dp</dimen>
