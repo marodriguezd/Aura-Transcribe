@@ -31,7 +31,7 @@
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
-| Trabajo actual | Barra inferior de navegación en `feat/bottom-nav` (desde `main` `8835f86`): 4 destinos, estilo movido a su destino propio; ver §2.H y `docs/ui/bottom-nav.md`. |
+| Trabajo actual | Cápsula de dictado en tres piezas en `feat/bubble-three-piece` (desde `main` `ea5a13c`): círculo [X] tonal, píldora central con la onda, círculo [✓] primario, con huecos y sombra; spinner de procesado en el círculo derecho; ver §2.I y `docs/ui/bubble-three-piece.md`. |
 
 ---
 
@@ -83,6 +83,15 @@
 - [x] `check_*.py` + `test_*.py` locales
 - [ ] PR y CI
 - [ ] Comprobación visual en `A059` (ver `docs/ui/bottom-nav.md`)
+
+### I. Cápsula de dictado en tres piezas
+- [x] Sustituir la cápsula única por tres piezas separadas con huecos y sombra: círculo [X] tonal (`colorSurfaceContainer`), píldora central con la onda, círculo [✓] primario (`colorPrimary`), cada pieza con 6 dp de elevación y 8 dp de margen de sombra en la ventana
+- [x] Spinner de procesado en su propio círculo a la derecha, en el hueco exacto de la [✓] (`OverlayPillPolicy.rightCircle`); la cápsula mantiene su simetría
+- [x] Geometría rehecha con cuidado: la ventana ya no envuelve la fila al milímetro; el anclaje en reposo y las posiciones guardadas usan el ancho de ventana (72 dp en reposo); `OverlayWindowGeometry.threePieceRowWidth` + `windowWidthForRow`
+- [x] Burbuja en reposo sin tocar (56×48, solo onda); tarjeta expandida y modos expandido/compacto sin tocar; 6 tests JUnit nuevos
+- [x] `check_*.py` + `test_*.py` locales
+- [ ] PR y CI
+- [ ] Comprobación visual en `A059` (ver `docs/ui/bubble-three-piece.md` §6)
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
@@ -140,6 +149,7 @@
 | 2026-12-09 | Picker con notas por idioma + recomendación según el móvil (`feat/model-picker-grades`, desde `main` `e5fe7b7`) | `ModelLanguageGrades` (notas A–F verificadas contra las model cards) + `ModelRecommendation` (tier RAM + núcleos de rendimiento) + 2 tests JUnit nuevos; `check_*.py` + `test_*.py` locales | **PASS** local; PR y CI pendientes; umbrales de recomendación por validar en `A059` y gama baja. |
 | 2026-12-09 | Pulido M3 de la pantalla principal (`feat/m3-home-polish`, desde `main` `f750065`) | Tap en una pestaña desplaza suavemente a su primera tarjeta (antes `showSettingsTab` forzaba `scrollTo(0,0)` y las 3 tarjetas de inicio volvían siempre arriba); sin scroll en el arranque ni en rotación; número de estadísticas a `HeadlineMedium`; edge-to-edge ya cableado y verificado | **PASS** local (`check_*.py` + `test_*.py`); comprobación visual en `A059` pendiente (scroll, pestañas fijas, rotación, barra de gestos). |
 | 2026-12-09 | Barra inferior de navegación (`feat/bottom-nav`, desde `main` `8835f86`) | Las 5 pestañas superiores (`TabLayout`) se sustituyen por una barra inferior M3 con 4 destinos (Inicio / Diccionario / Estilo / Ajustes), un `ScrollView` por destino que conserva su scroll; la sección de estilo (contextos + tarjeta + preset cards) se mueve de `PostProcessSettingsActivity` al destino Estilo, con aplicación inmediata de la preset tocada; Ajustes agrupa el resto de tarjetas con encabezados de sección en texto plano; 4 strings nuevas en 8 locales, iconos `ic_home`/`ic_style`; `SettingsTabs` eliminado, `MainDestinations` + test nuevo | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bottom-nav.md`). |
+| 2026-12-09 | Cápsula de dictado en tres piezas (`feat/bubble-three-piece`, desde `main` `ea5a13c`) | La cápsula única pasa a tres piezas separadas con huecos y sombra: [X] tonal, píldora central con la onda, [✓] primaria, cada pieza con 6 dp de elevación y 8 dp de margen de sombra en la ventana; el spinner de procesado ocupa el círculo derecho en el hueco de la [✓]; la geometría de la ventana (anclaje en reposo, posiciones guardadas) usa el ancho de ventana; burbuja en reposo, tarjeta expandida y modos sin tocar; `OverlayPillPolicy.rightCircle` + geometría pura nueva, 6 tests JUnit nuevos | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes; comprobación visual en `A059` pendiente (ver `docs/ui/bubble-three-piece.md` §6). |
 
 ---
 

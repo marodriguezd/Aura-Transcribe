@@ -7,67 +7,118 @@
     <FrameLayout
         android:id="@+id/floating_bubble_root"
         android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:background="@drawable/bg_dictation_pill"
+        android:layout_height="wrap_content"
         android:clickable="true"
         android:contentDescription="@string/floating_bubble_description"
         android:focusable="true"
-        android:foreground="?attr/selectableItemBackgroundBorderless">
+        android:foreground="?attr/selectableItemBackgroundBorderless"
+        android:padding="8dp">
 
+        <!-- Three separate floating pieces (Wispr photo _7): [X] circle,
+             centre pill with the waveform, [✓] circle, with gaps between
+             them. The 8 dp padding is the shadow margin: each piece carries
+             6 dp elevation, and the window must not wrap the row exactly or
+             the shadows would be clipped at the window edge. -->
         <LinearLayout
             android:id="@+id/floating_bubble_content"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_height="48dp"
             android:layout_gravity="center"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp">
+            android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/floating_pill_cancel"
+            <FrameLayout
+                android:id="@+id/floating_pill_cancel_wrap"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="@drawable/bg_pill_action_cancel"
                 android:contentDescription="@string/action_cancel"
-                android:padding="14dp"
-                android:src="@drawable/ic_close"
-                android:visibility="gone"
-                app:tint="?attr/colorOnSurfaceInverse" />
+                android:elevation="@dimen/m3_elevation_level3"
+                android:visibility="gone">
 
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/floating_bubble_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_mic"
-                app:tint="?attr/colorOnSurfaceInverse" />
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/floating_pill_cancel"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:importantForAccessibility="no"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_close"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </FrameLayout>
 
-            <ProgressBar
-                android:id="@+id/floating_bubble_progress"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:importantForAccessibility="no"
-                android:indeterminateTint="?attr/colorOnSurfaceInverse"
+            <Space
+                android:id="@+id/floating_pill_gap_start"
+                android:layout_width="8dp"
+                android:layout_height="1dp"
                 android:visibility="gone" />
 
-            <dev.notune.transcribe.WaveformView
-                android:id="@+id/floating_bubble_waveform"
-                android:layout_width="56dp"
-                android:layout_height="24dp"
-                android:importantForAccessibility="no" />
+            <FrameLayout
+                android:id="@+id/floating_bubble_center"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_dictation_pill"
+                android:elevation="@dimen/m3_elevation_level3">
 
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/floating_pill_confirm"
+                <LinearLayout
+                    android:id="@+id/floating_bubble_center_content"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/floating_bubble_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_mic"
+                        app:tint="?attr/colorOnSurfaceInverse" />
+
+                    <dev.notune.transcribe.WaveformView
+                        android:id="@+id/floating_bubble_waveform"
+                        android:layout_width="56dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <Space
+                android:id="@+id/floating_pill_gap_end"
+                android:layout_width="8dp"
+                android:layout_height="1dp"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/floating_pill_confirm_wrap"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="@drawable/bg_pill_action_confirm"
                 android:contentDescription="@string/action_stop"
-                android:padding="15dp"
-                android:src="@drawable/ic_check"
-                android:visibility="gone"
-                app:tint="?attr/colorOnPrimary" />
+                android:elevation="@dimen/m3_elevation_level3"
+                android:visibility="gone">
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/floating_pill_confirm"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:importantForAccessibility="no"
+                    android:padding="15dp"
+                    android:src="@drawable/ic_check"
+                    app:tint="?attr/colorOnPrimary" />
+
+                <ProgressBar
+                    android:id="@+id/floating_bubble_progress"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:indeterminateTint="?attr/colorOnPrimary"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </FrameLayout>
 

@@ -27,4 +27,23 @@ final class OverlayWindowGeometry {
         if (currentY + bubbleHeight > imeTop) return Math.max(statusBarHeight, imeTop - bubbleHeight - margin);
         return currentY;
     }
+
+    /** Width of the three-piece pill row in pixels: the centre piece plus one
+     * circle and one gap per visible end piece ([X] left, [✓] / spinner
+     * right). The gaps are part of the row, so the window that wraps it
+     * keeps the pieces apart instead of squeezing them together. */
+    static int threePieceRowWidth(int centreWidth, boolean showCancel, boolean showConfirm,
+                                  int circleSize, int gap) {
+        int width = centreWidth;
+        if (showCancel) width += circleSize + gap;
+        if (showConfirm) width += gap + circleSize;
+        return width;
+    }
+
+    /** Window width for a pill row in pixels: the row plus the shadow margin
+     * on both sides, so the pieces' elevation shadows are drawn instead of
+     * clipped at the window edge. */
+    static int windowWidthForRow(int rowWidth, int shadowMargin) {
+        return rowWidth + 2 * shadowMargin;
+    }
 }

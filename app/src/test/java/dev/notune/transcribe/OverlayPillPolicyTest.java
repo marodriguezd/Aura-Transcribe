@@ -61,6 +61,26 @@ public class OverlayPillPolicyTest {
     }
 
     @Test
+    public void theRightCircleShowsConfirmWhileRecording() {
+        assertEquals(OverlayPillPolicy.RightCircle.CONFIRM,
+                OverlayPillPolicy.rightCircle(true, false));
+    }
+
+    @Test
+    public void theRightCircleShowsTheSpinnerWhileTheResultIsInFlight() {
+        assertEquals(OverlayPillPolicy.RightCircle.SPINNER,
+                OverlayPillPolicy.rightCircle(false, true));
+        assertEquals(OverlayPillPolicy.RightCircle.SPINNER,
+                OverlayPillPolicy.rightCircle(true, true));
+    }
+
+    @Test
+    public void theRightCircleIsHiddenWhenTheCapsuleIsJustTheCentrePill() {
+        assertEquals(OverlayPillPolicy.RightCircle.HIDDEN,
+                OverlayPillPolicy.rightCircle(false, false));
+    }
+
+    @Test
     public void snoozeLastsTenMinutes() {
         assertEquals(600_000L, OverlayPillPolicy.SNOOZE_MS);
         assertEquals(600_000L, OverlayPillPolicy.snoozeRemaining(
