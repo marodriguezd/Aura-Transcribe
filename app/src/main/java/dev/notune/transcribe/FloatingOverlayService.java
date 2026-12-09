@@ -92,6 +92,8 @@ public class FloatingOverlayService extends Service {
     private TextView mPartialText;
     private View mRecordRow;
     private ImageView mBubbleIcon;
+    private ImageView mPillCancel;
+    private ImageView mPillConfirm;
     private ImageView mMicIcon;
     private Button mInsertButton;
     private TextView mHintText;
@@ -318,6 +320,8 @@ public class FloatingOverlayService extends Service {
         mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
+        mPillCancel = mOverlayView.findViewById(R.id.floating_pill_cancel);
+        mPillConfirm = mOverlayView.findViewById(R.id.floating_pill_confirm);
         mMicIcon = mOverlayView.findViewById(R.id.floating_mic_icon);
         mInsertButton = mOverlayView.findViewById(R.id.floating_insert_button);
         mHintText = mOverlayView.findViewById(R.id.floating_hint);
@@ -627,6 +631,20 @@ public class FloatingOverlayService extends Service {
         installPostProcessToggle();
 
         mCancelButton.setOnClickListener(v -> cancelCurrentTranscription());
+
+        if (mPillCancel != null) {
+            mPillCancel.setOnClickListener(v -> {
+                if (mSession.isRecording() || mSession.isResultPending()) {
+                    cancelCurrentTranscription();
+                }
+            });
+        }
+
+        if (mPillConfirm != null) {
+            mPillConfirm.setOnClickListener(v -> {
+                if (mSession.isRecording()) stopRecordingSession();
+            });
+        }
 
         mRecordRow.setOnClickListener(v -> {
             if (mSession.isRecording()) {
@@ -1083,6 +1101,7 @@ public class FloatingOverlayService extends Service {
         startRecording(new File(getFilesDir(), "auto_stop").exists(), mSession.sessionId());
         scheduleSessionLimit();
         applyOverlayIconTints();
+        clampPillToScreen();
     }
 
     private void stopRecordingSession() {
@@ -1354,7 +1373,7 @@ public class FloatingOverlayService extends Service {
         mBubbleIcon.setImageResource(R.drawable.ic_check_circle);
         ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
                 MaterialColors.getColor(mBubbleIcon,
-                        com.google.android.material.R.attr.colorOnPrimary)));
+                        com.google.android.material.R.attr.colorOnSurfaceInverse)));
         if (mBubbleRoot != null) {
             tickBubble(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
                     ? HapticFeedbackConstants.CONFIRM
@@ -1511,7 +1530,14 @@ public class FloatingOverlayService extends Service {
 
         if (mBubbleWaveform != null) {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
-                    com.google.android.material.R.attr.colorOnPrimary));
+                    com.google.android.material.R.attr.colorOnSurfaceInverse));
+        }
+        int pillContentColor = MaterialColors.getColor(mBubbleRoot != null ? mBubbleRoot : mOverlayView,
+                com.google.android.material.R.attr.colorOnSurfaceInverse);
+        for (ImageView action : new ImageView[]{mPillCancel, mPillConfirm}) {
+            if (action != null) {
+                ImageViewCompat.setImageTintList(action, ColorStateList.valueOf(pillContentColor));
+            }
         }
         int waveAttr = OverlayTheming.waveColorAttr(mSession.isRecording());
         if (mPanelWaveform != null) mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
@@ -1552,10 +1578,10 @@ public class FloatingOverlayService extends Service {
                 !FloatingDictationAccessibilityService.isEnabled());
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
         if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        mBubbleIcon.setVisibility(busy ? View.GONE : View.VISIBLE);
+        boolean wave = !busy && !mIsResting && glyph == OverlayPillPolicy.Glyph.MIC;
+        mBubbleIcon.setVisibility(busy || wave ? View.GONE : View.VISIBLE);
         if (mBubbleWaveform != null) {
-            mBubbleWaveform.setVisibility(busy || mIsResting
-                    ? View.GONE : View.VISIBLE);
+            mBubbleWaveform.setVisibility(wave ? View.VISIBLE : View.GONE);
         }
         if (!busy) {
             int iconRes;
@@ -1563,7 +1589,7 @@ public class FloatingOverlayService extends Service {
             switch (glyph) {
                 case PASTE:
                     iconRes = R.drawable.ic_content_paste;
-                    tintAttr = com.google.android.material.R.attr.colorOnPrimary;
+                    tintAttr = com.google.android.material.R.attr.colorOnSurfaceInverse;
                     break;
                 case WARNING:
                     iconRes = R.drawable.ic_error;
@@ -1573,14 +1599,41 @@ public class FloatingOverlayService extends Service {
                 default:
                     iconRes = AudioDeviceManager.shouldShowHeadsetIcon(this)
                             ? R.drawable.ic_headset : R.drawable.ic_mic;
-                    tintAttr = com.google.android.material.R.attr.colorOnPrimary;
+                    tintAttr = com.google.android.material.R.attr.colorOnSurfaceInverse;
                     break;
             }
             mBubbleIcon.setImageResource(iconRes);
             ImageViewCompat.setImageTintList(mBubbleIcon, ColorStateList.valueOf(
                     MaterialColors.getColor(mBubbleIcon, tintAttr)));
         }
+        updatePillActions();
         updatePillDescription(glyph);
+    }
+
+    private void updatePillActions() {
+        boolean cancel = OverlayPillPolicy.showsCancel(
+                mSession.isRecording(), mSession.isResultPending());
+        boolean confirm = OverlayPillPolicy.showsConfirm(
+                mSession.isRecording(), mSession.isResultPending());
+        if (mPillCancel != null) mPillCancel.setVisibility(cancel ? View.VISIBLE : View.GONE);
+        if (mPillConfirm != null) mPillConfirm.setVisibility(confirm ? View.VISIBLE : View.GONE);
+        if (mBubbleContent != null && !mIsResting) {
+            int pad = (int) ((cancel || confirm ? 4 : 14)
+                    * getResources().getDisplayMetrics().density);
+            mBubbleContent.setPadding(pad, 0, pad, 0);
+        }
+    }
+
+    /** The capsule grows when the actions appear, so a pill docked at the right edge is pulled back. */
+    private void clampPillToScreen() {
+        if (mIsDestroyed || mIsResting || mParams == null || isAnchoredToField()) return;
+        if (mBubbleRoot == null || mBubbleRoot.getVisibility() != View.VISIBLE) return;
+        int maxX = Math.max(0, getRealScreenWidth() - measureBubbleWidth());
+        if (mParams.x <= maxX && mParams.x >= 0) return;
+        mParams.x = Math.max(0, Math.min(mParams.x, maxX));
+        mBubbleX = mParams.x;
+        updateWindowLayout();
+        saveBubblePosition();
     }
 
     private void updatePillDescription(OverlayPillPolicy.Glyph glyph) {

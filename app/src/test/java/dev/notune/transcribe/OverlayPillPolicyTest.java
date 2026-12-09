@@ -3,6 +3,8 @@ package dev.notune.transcribe;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class OverlayPillPolicyTest {
 
@@ -40,6 +42,22 @@ public class OverlayPillPolicyTest {
     @Test
     public void glyphFallsBackToTheMicrophone() {
         assertEquals(OverlayPillPolicy.Glyph.MIC, glyph(false, false, false, false));
+    }
+
+    @Test
+    public void theCapsuleOffersCancelWhileRecordingOrTranscribing() {
+        assertTrue(OverlayPillPolicy.showsCancel(true, false));
+        assertTrue(OverlayPillPolicy.showsCancel(false, true));
+        assertTrue(OverlayPillPolicy.showsCancel(true, true));
+        assertFalse(OverlayPillPolicy.showsCancel(false, false));
+    }
+
+    @Test
+    public void theCapsuleOffersConfirmOnlyWhileRecording() {
+        assertTrue(OverlayPillPolicy.showsConfirm(true, false));
+        assertFalse(OverlayPillPolicy.showsConfirm(false, true));
+        assertFalse(OverlayPillPolicy.showsConfirm(true, true));
+        assertFalse(OverlayPillPolicy.showsConfirm(false, false));
     }
 
     @Test
