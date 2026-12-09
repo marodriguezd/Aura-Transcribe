@@ -486,7 +486,9 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     public void setMicMode(String mode) {
-        writeMarker(MarkerStore.MIC_MODE, mode != null ? mode : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY);
+        String value = mode != null ? mode : AudioDeviceManager.MIC_MODE_BUILTIN_ONLY;
+        writeMarker(MarkerStore.MIC_MODE, value);
+        AudioDeviceManager.onMicModeChanged(value);
     }
 
     public boolean isAutoLearnWordsEnabled() {

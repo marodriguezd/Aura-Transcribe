@@ -198,4 +198,16 @@ public class AudioRoutingPolicyTest {
         assertFalse(AudioRoutingPolicy.hasBluetoothCommunicationDevice(speakers));
         assertFalse(AudioRoutingPolicy.hasBluetoothCommunicationDevice(Collections.emptyList()));
     }
+
+    @Test
+    public void theHeadsetIconNeedsBluetoothAndAPreferenceThatAllowsIt() {
+        assertTrue(AudioRoutingPolicy.showsHeadsetIcon(
+                AudioDeviceManager.MIC_MODE_AUTO, true));
+        assertTrue(AudioRoutingPolicy.showsHeadsetIcon(
+                AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY, true));
+        assertFalse(AudioRoutingPolicy.showsHeadsetIcon(
+                AudioDeviceManager.MIC_MODE_AUTO, false));
+        assertFalse(AudioRoutingPolicy.showsHeadsetIcon(
+                AudioDeviceManager.MIC_MODE_BUILTIN_ONLY, true));
+    }
 }

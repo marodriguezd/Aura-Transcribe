@@ -8,6 +8,8 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import android.annotation.SuppressLint;
@@ -17,6 +19,9 @@ import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 public final class AudioDeviceManager {
     private static final String TAG = "AudioDeviceManager";
@@ -29,6 +34,17 @@ public final class AudioDeviceManager {
     private static volatile boolean isRoutingActive = false;
     private static volatile boolean isPrewarmed = false;
     private static Integer savedAudioMode = null;
+
+    private static final Object MIC_MODE_LOCK = new Object();
+    private static final ExecutorService MIC_MODE_READER =
+            Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "mic-mode-reader");
+                t.setDaemon(true);
+                return t;
+            });
+    private static final List<Consumer<String>> MIC_MODE_WAITERS = new ArrayList<>();
+    private static volatile String sMicMode = null;
+    private static boolean sMicModeLoading = false;
 
     private AudioDeviceManager() {
     }
@@ -475,11 +491,86 @@ public final class AudioDeviceManager {
         return false;
     }
 
+    /**
+     * Reads the microphone preference once, off the main thread, and keeps it in
+     * memory: the icon is cosmetic, so the first caller may briefly see the
+     * default until the background read lands instead of blocking the UI on disk.
+     */
+    static void primeMicMode(Context context) {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        synchronized (MIC_MODE_LOCK) {
+            if (sMicMode != null || sMicModeLoading) return;
+            sMicModeLoading = true;
+        }
+        MIC_MODE_READER.execute(() -> {
+            String mode = MIC_MODE_BUILTIN_ONLY;
+            try {
+                mode = new SettingsManager(app).getMicMode();
+            } catch (RuntimeException t) {
+                Log.w(TAG, "Could not read the microphone mode", t);
+            }
+            List<Consumer<String>> waiters;
+            String loaded;
+            synchronized (MIC_MODE_LOCK) {
+                if (sMicMode == null) sMicMode = mode;
+                loaded = sMicMode;
+                sMicModeLoading = false;
+                waiters = new ArrayList<>(MIC_MODE_WAITERS);
+                MIC_MODE_WAITERS.clear();
+            }
+            if (waiters.isEmpty()) return;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                for (Consumer<String> waiter : waiters) waiter.accept(loaded);
+            });
+        });
+    }
+
+    /** Keeps the in-memory copy in step when the user changes the preference. */
+    static void onMicModeChanged(String mode) {
+        String value = mode != null && !mode.trim().isEmpty()
+                ? mode.trim() : MIC_MODE_BUILTIN_ONLY;
+        synchronized (MIC_MODE_LOCK) {
+            sMicMode = value;
+        }
+    }
+
     public static boolean shouldShowHeadsetIcon(Context context) {
         if (context == null) return false;
-        String micPreference = new SettingsManager(context).getMicMode();
-        if (MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return false;
-        return isBluetoothConnected(context);
+        primeMicMode(context);
+        String micPreference = sMicMode;
+        if (micPreference == null) micPreference = MIC_MODE_BUILTIN_ONLY;
+        return AudioRoutingPolicy.showsHeadsetIcon(micPreference, isBluetoothConnected(context));
+    }
+
+    /**
+     * Delivers the headset decision once the microphone preference is known.
+     * The callback runs on the caller's thread when the value is cached, and on
+     * the main thread when it arrives from the background read.
+     */
+    public static void shouldShowHeadsetIconAsync(Context context, Consumer<Boolean> callback) {
+        if (callback == null) return;
+        if (context == null) {
+            callback.accept(false);
+            return;
+        }
+        String cached = sMicMode;
+        if (cached != null) {
+            callback.accept(AudioRoutingPolicy.showsHeadsetIcon(
+                    cached, isBluetoothConnected(context)));
+            return;
+        }
+        primeMicMode(context);
+        synchronized (MIC_MODE_LOCK) {
+            cached = sMicMode;
+            if (cached == null) {
+                MIC_MODE_WAITERS.add(mode -> callback.accept(AudioRoutingPolicy.showsHeadsetIcon(
+                        mode, isBluetoothConnected(context.getApplicationContext()))));
+                return;
+            }
+        }
+        callback.accept(AudioRoutingPolicy.showsHeadsetIcon(
+                cached, isBluetoothConnected(context)));
     }
 
     public static List<String> getConnectedInputDevices(Context context) {

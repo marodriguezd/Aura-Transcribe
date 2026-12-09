@@ -6,17 +6,19 @@
 
     <View
         android:id="@+id/dismiss_target_circle"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_dismiss_circle"
-        android:contentDescription="@string/floating_dismiss_description" />
+        android:contentDescription="@string/floating_dismiss_description"
+        android:elevation="4dp" />
 
     <ImageView
         android:id="@+id/dismiss_target_icon"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
         android:layout_gravity="center"
+        android:alpha="0.85"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_close"
         app:tint="@color/overlay_scrim_fg" />

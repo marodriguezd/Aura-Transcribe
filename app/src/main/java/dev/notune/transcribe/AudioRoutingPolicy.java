@@ -73,6 +73,12 @@ public final class AudioRoutingPolicy {
         return selectInputCandidate(devices, true, false) != null;
     }
 
+    /** Whether the microphone glyph should become a headset glyph. */
+    public static boolean showsHeadsetIcon(String micPreference, boolean bluetoothConnected) {
+        if (AudioDeviceManager.MIC_MODE_BUILTIN_ONLY.equals(micPreference)) return false;
+        return bluetoothConnected;
+    }
+
     public static boolean hasBluetoothCommunicationDevice(List<Candidate> devices) {
         return selectCommunicationCandidate(devices, true, false) != null;
     }

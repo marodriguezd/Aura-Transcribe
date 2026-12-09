@@ -1,9 +1,7 @@
-# Aura Transcribe v1.0.8
+# Aura Transcribe v1.0.9
 
-1.0.8 turns the collapsed floating dictation pill into a high-contrast capsule inspired by desktop dictation overlays, expands post-processing with built-in style presets, removes the bundled speech model from the app package, and delivers the 1.0.8 code-size programme.
+1.0.9 is the Wispr-Flow-style craft pass: the floating dictation bubble and the app's screens now share one calm, tactile visual language.
 
-The collapsed pill now sits on `colorSurfaceInverse` / `colorOnSurfaceInverse` for legibility across light and dark wallpapers, shows the live waveform while idle, keeps the 56 dp microphone glyph at rest, and widens during recording into a `[X] · waveform · [✓]` capsule (or a progress spinner between cancel and stop while transcribing). Both 48 dp actions derive from the session state and clamp inside the screen edges; the expanded card keeps its previous layout.
+The collapsed pill's waveform is a living nine-bar shape with a per-bar envelope, fast attack and slow decay, drawn without allocations and frozen into a static envelope when animations are reduced or TalkBack is active. Cancel stays a quiet hairline ring while confirm becomes a filled primary circle with an on-primary check, both inside 48 dp targets, and the capsule gains a theme-aware hairline. A dedicated floating card surface, near-opaque when cross-window blur is unavailable, gives dictated text solid contrast, while a tighter header, a hint that can wrap to two lines and animated pill-to-card transitions make the expanded card feel like the same object opening.
 
-Post-processing adds three reserved style presets (`formal`, `casual`, and `very casual`) alongside the built-in default, adjusting capitalization, spacing, and punctuation only without rewriting wording. Presets support overrides, restore to shipped text, per-app routing, and translations across all eight UI locales.
-
-The release APK and AAB no longer package a GGUF model or `:model_assets` pack: the app offers a verified Nemotron download on first run, imports local `.gguf` models, links alternative models, and ships OpenMDW notices. Production code drops by a quarter with unchanged single-process behaviour, JNI surface, and permissions.
+The main screen and every secondary screen now share one card and toolbar chrome, a clearer title hierarchy and a deliberate split between filled start actions and tonal or outlined configuration actions. The marker reads and writes behind the microphone icon and the bubble position moved off the main thread, so the interface stays responsive.
