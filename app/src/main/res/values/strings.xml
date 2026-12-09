@@ -307,6 +307,8 @@
     <string name="floating_hint_tap_or_hold">Tap to dictate · hold the bubble to talk</string>
     <string name="floating_session_limit_warning">1 minute left in this dictation</string>
     <string name="floating_action_more">More actions</string>
+    <string name="floating_bubble_mode_compact">Compact bubble</string>
+    <string name="floating_bubble_mode_expanded">Expanded card</string>
     <string name="floating_overlay_permission_title">Overlay Permission Required</string>
     <string name="floating_overlay_permission_msg">Please grant Display Over Other Apps permission to use the floating dictation bubble.</string>
     <string name="floating_service_name">Floating Dictation Overlay</string>

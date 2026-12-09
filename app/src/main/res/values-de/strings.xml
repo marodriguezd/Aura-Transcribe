@@ -281,6 +281,8 @@
     <string name="floating_hint_tap_or_hold">Tippen zum Diktieren · Blase halten zum Sprechen</string>
     <string name="floating_session_limit_warning">Noch 1 Minute für dieses Diktat</string>
     <string name="floating_action_more">Weitere Aktionen</string>
+    <string name="floating_bubble_mode_compact">Kompakte Blase</string>
+    <string name="floating_bubble_mode_expanded">Erweiterte Karte</string>
     <string name="floating_overlay_permission_title">Überlagerungsberechtigung erforderlich</string>
     <string name="floating_overlay_permission_msg">Bitte erteilen Sie die Berechtigung Über anderen Apps anzeigen, um die schwebende Diktierblase zu verwenden.</string>
     <string name="floating_service_name">Schwebendes Diktat-Overlay</string>

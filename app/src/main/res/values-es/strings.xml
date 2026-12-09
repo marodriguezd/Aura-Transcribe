@@ -281,6 +281,8 @@
     <string name="floating_hint_tap_or_hold">Toca para dictar · mantén la burbuja para hablar</string>
     <string name="floating_session_limit_warning">Queda 1 minuto de dictado</string>
     <string name="floating_action_more">Más acciones</string>
+    <string name="floating_bubble_mode_compact">Burbuja compacta</string>
+    <string name="floating_bubble_mode_expanded">Tarjeta expandida</string>
     <string name="floating_overlay_permission_title">Permiso de superposición requerido</string>
     <string name="floating_overlay_permission_msg">Concede el permiso de Mostrar sobre otras aplicaciones para usar la burbuja flotante de dictado.</string>
     <string name="floating_service_name">Superposición de dictado flotante</string>

@@ -178,6 +178,23 @@
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
+            <!-- Quick switch between the expanded card and the compact pill
+                 (OverlayBubbleMode): the label names the mode it switches to,
+                 and the service applies it immediately to a running session. -->
+            <Button
+                android:id="@+id/floating_mode_button"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="@string/floating_bubble_mode_compact"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
             <Button
                 android:id="@+id/floating_cancel_button"
                 style="?attr/borderlessButtonStyle"
