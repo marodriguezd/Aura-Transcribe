@@ -23,5 +23,6 @@
     <dimen name="m3_shape_corner_medium">12dp</dimen>
     <dimen name="m3_shape_corner_large">16dp</dimen>
     <dimen name="m3_shape_corner_extra_large">28dp</dimen>
+    <dimen name="m3_elevation_level3">6dp</dimen>
     <dimen name="m3_elevation_level4">8dp</dimen>
 </resources>
