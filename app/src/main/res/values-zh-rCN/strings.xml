@@ -83,7 +83,7 @@
     <string name="pack_ultralight_title">⚡ 超轻离线包 (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M，超快、低内存、100% 离线转写。</string>
     <string name="pack_pro_title">🏆 专业集成包（推荐）</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B（内置）+ AI Fix 云端，精度最高，支持专业术语和智能排版。</string>
+    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix 云端，精度最高，支持专业术语和智能排版。</string>
     <string name="pack_multilingual_title">🚀 Whisper 扩展包</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo，适用于嘈杂音频、重口音和 99 种语言转录。</string>
     <string name="models_no_browser">未找到可打开链接的浏览器。</string>
@@ -198,6 +198,10 @@
     <string name="cw_auto_learn_enable">自动学习手动修正的词</string>
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
+    <string name="model_choice_title">选择语音模型</string>
+    <string name="model_choice_body">应用不包含模型。两个推荐模型大小相近，请按使用方式选择。</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合输入法（IME）和实时听写</string>
     <string name="debug_model_title">需要调试模型</string>
     <string name="debug_model_body">此调试版本不含语音模型。现在下载（约 %1$s）吗？建议使用 Wi-Fi。</string>
     <string name="debug_model_download">下载</string>

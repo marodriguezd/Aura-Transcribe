@@ -87,7 +87,7 @@
     <string name="pack_ultralight_title">⚡ Ultralight Offline Pack (&lt;500 MB)</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M for ultra-fast, low-memory 100% offline transcription.</string>
     <string name="pack_pro_title">🏆 Pro Integrated Pack (Recommended)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B (bundled) + AI Fix Cloud for maximum precision, technical terms, and smart formatting.</string>
+    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud for maximum precision, technical terms, and smart formatting.</string>
     <string name="pack_multilingual_title">🚀 Whisper Extended Pack</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo for noisy audio, heavy accents, and 99-language transcription.</string>
     <string name="models_no_browser">No browser found to open the link.</string>
@@ -208,6 +208,10 @@
     <string name="cw_auto_learn_enable">Auto-learn corrected words</string>
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
+    <string name="model_choice_title">Choose your speech model</string>
+    <string name="model_choice_body">No model is included. Both recommendations weigh about the same; pick the one that fits how you use the app.</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · no live streaming · best for the floating bubble</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · live streaming · best for the IME and live dictation</string>
     <string name="debug_model_title">Debug model required</string>
     <string name="debug_model_body">This debug build does not include the speech model. Download it now (~%1$s)? A Wi-Fi connection is recommended.</string>
     <string name="debug_model_download">Download</string>

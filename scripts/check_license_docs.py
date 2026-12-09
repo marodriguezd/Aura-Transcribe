@@ -7,9 +7,11 @@ Policy encoded here:
   upstream, and every publication surface says so;
 * the Nemotron GGUF the app downloads is **OpenMDW-1.1**, never described as
   MIT, and its agreement plus the upstream ``NOTICE`` ship with the app;
-* the GGUF download is pinned to the verified immutable Hugging Face revision
-  and to the reviewed SHA-256 rather than ``resolve/main``;
-* no CC-BY-4.0 claim survives anywhere (the model was never CC-BY-4.0);
+* the Parakeet GGUF the app can download is **CC-BY-4.0**, with its verbatim
+  license text shipped and attribution recorded in the model documents;
+* both GGUF downloads are pinned to verified immutable Hugging Face revisions
+  and reviewed SHA-256 values rather than ``resolve/main``;
+* neither model is ever described as MIT;
 * no audio fixture is distributed.
 
 The gate is fail-closed: a missing file, a stale license declaration, a
@@ -35,8 +37,12 @@ from pathlib import Path
 # commit means a later upstream push cannot silently change what this build
 # downloads; the SHA-256 check then proves the bytes.
 PINNED_GGUF_REVISION = "53ce288f69326b415aeef030cfcb02a08a8096dd"
-MODEL_SHA256 = "86429e8c4f7fdcf9b3312269ad1ca6669478ba7805331c4aea7a2e33e9910d65"
+MODEL_SHA256 = "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd"
 MODEL_REPO = "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf"
+PARAKEET_REVISION = "d8d8c32cb2017c57e5307767343e97870f8a7f53"
+PARAKEET_SHA256 = "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181"
+PARAKEET_REPO = "handy-computer/parakeet-tdt-0.6b-v3-gguf"
+CC_BY_TEXT_SHA256 = "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
 # The OpenMDW-1.1 agreement exactly as published in the pinned GGUF repository
 # (`LICENSE`, 2619 bytes). Pinning the digest means a well-meaning "cleanup"
 # of this file cannot silently ship a modified agreement.
@@ -81,12 +87,12 @@ LICENSE_TEXTS = [
     "ggml-MIT.txt", "miniz-MIT.txt",
     "Apache-2.0.txt", "okhttp-NOTICE.txt",
     "LLVM-exception.txt", "libc++-NOTICE.txt",
-    "OpenMDW-1.1.txt",
+    "OpenMDW-1.1.txt", "CC-BY-4.0.txt",
 ]
 MIT_BADGE = (
     "[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)"
 )
-# Phrases that must never describe the application code or the model again.
+# Phrases that must never describe the application code again.
 FORBIDDEN_CLAIMS = (
     "GPL-3.0",
     "GPLv3",
@@ -95,6 +101,12 @@ FORBIDDEN_CLAIMS = (
     "CC BY 4.0",
     "CC-BY-4.0",
     "creativecommons.org/licenses/by/4.0",
+)
+# Model documents may name Parakeet's CC-BY-4.0 terms, but never a GPL claim.
+MODEL_FORBIDDEN_CLAIMS = (
+    "GPL-3.0",
+    "GPLv3",
+    "GNU General Public License",
 )
 
 
@@ -143,9 +155,10 @@ def require_phrase(where: str, haystack: str, phrase: str) -> None:
         fail(f"{where} is missing {phrase!r}")
 
 
-def reject_forbidden(where: str, text: str, extra: tuple[str, ...] = ()) -> None:
+def reject_forbidden(where: str, text: str, extra: tuple[str, ...] = (),
+                     claims: tuple[str, ...] = FORBIDDEN_CLAIMS) -> None:
     flat = normalize(text)
-    for claim in FORBIDDEN_CLAIMS + extra:
+    for claim in claims + extra:
         if claim in flat:
             fail(f"{where} still declares {claim!r}")
 
@@ -195,7 +208,9 @@ def check_model_documents(root: Path) -> None:
         normalize(model_license),
         "The model weights are not MIT-licensed",
     )
-    reject_forbidden("MODEL_LICENSE.md", model_license)
+    reject_forbidden("MODEL_LICENSE.md", model_license, claims=MODEL_FORBIDDEN_CLAIMS)
+    for phrase in ("Parakeet", PARAKEET_SHA256, PARAKEET_REVISION, "CC-BY-4.0"):
+        require_phrase("MODEL_LICENSE.md", model_license, phrase)
 
     notice = normalize(read(root, "MODEL_NOTICE.md"))
     require_phrase(
@@ -204,6 +219,8 @@ def check_model_documents(root: Path) -> None:
     require_phrase("MODEL_NOTICE.md", notice, "24b151a")
     require_phrase("MODEL_NOTICE.md", notice, "not retrained or fine-tuned")
     require_phrase("MODEL_NOTICE.md", notice, PINNED_GGUF_REVISION)
+    for phrase in ("Parakeet", PARAKEET_SHA256, PARAKEET_REVISION, "CC-BY-4.0", "NVIDIA"):
+        require_phrase("MODEL_NOTICE.md", notice, phrase)
 
     # The reproduced upstream NOTICE must stay byte-identical to the file
     # published with the model, not merely similar in wording.
@@ -224,7 +241,8 @@ def check_model_documents(root: Path) -> None:
         require_phrase("THIRD_PARTY_NOTICES.md", flat, phrase)
     for name in LICENSE_TEXTS:
         require_phrase("THIRD_PARTY_NOTICES.md", notices, name)
-    reject_forbidden("THIRD_PARTY_NOTICES.md", notices, extra=("bench.wav", "FLEURS"))
+    reject_forbidden("THIRD_PARTY_NOTICES.md", notices, extra=("bench.wav", "FLEURS"),
+                     claims=MODEL_FORBIDDEN_CLAIMS)
 
     # The agreement must be the upstream file, not a retyped paraphrase.
     agreement = read_bytes(root, "licenses/OpenMDW-1.1.txt")
@@ -239,6 +257,19 @@ def check_model_documents(root: Path) -> None:
         "licenses/OpenMDW-1.1.txt",
         agreement_text,
         "OpenMDW License Agreement, version 1.1 (OpenMDW-1.1)",
+    )
+
+    cc_by = read_bytes(root, "licenses/CC-BY-4.0.txt")
+    actual = hashlib.sha256(cc_by).hexdigest()
+    if actual != CC_BY_TEXT_SHA256:
+        fail(
+            "licenses/CC-BY-4.0.txt is not the verbatim upstream license: "
+            f"sha256 {actual} != {CC_BY_TEXT_SHA256}"
+        )
+    require_phrase(
+        "licenses/CC-BY-4.0.txt",
+        cc_by.decode("utf-8"),
+        "Attribution 4.0 International",
     )
 
     upstream_mit = read(root, "licenses/UPSTREAM-MIT.txt")
@@ -301,10 +332,10 @@ def check_model_pin(root: Path) -> None:
             "MainActivity.java still downloads the bundled model from resolve/main; "
             "pin it to a verified commit"
         )
-    require_phrase(
-        "MainActivity.java", main_activity, "/resolve/" + PINNED_GGUF_REVISION
-    )
-    require_phrase("MainActivity.java", main_activity, MODEL_SHA256)
+    for revision in (PINNED_GGUF_REVISION, PARAKEET_REVISION):
+        require_phrase("MainActivity.java", main_activity, "/resolve/" + revision)
+    for checksum in (MODEL_SHA256, PARAKEET_SHA256):
+        require_phrase("MainActivity.java", main_activity, checksum)
 
 
 def check_absent_audio(root: Path) -> None:
@@ -347,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run(args.root.resolve())
     print("License metadata and packaged notice copies are consistent.")
-    print("Scope: MIT application code + OpenMDW-1.1 model, both documented.")
+    print("Scope: MIT application code + OpenMDW-1.1 and CC-BY-4.0 models, all documented.")
     print(
         "Reminder: this check does not replace a complete resolved-dependency "
         "SBOM/license scan or a legal review."
