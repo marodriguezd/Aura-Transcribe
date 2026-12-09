@@ -55,6 +55,33 @@ public class OverlayPillPolicyTest {
     }
 
     @Test
+    public void theRestingSurfaceIsTheOnlyIdleSurface() {
+        // Idle is idle however it is reached: freshly started, after a
+        // session, after a drag, back from a snooze. The square is the
+        // only surface an idle pill may wear.
+        assertTrue(OverlayPillPolicy.restingSurface(false, false, false));
+    }
+
+    @Test
+    public void theCapsuleSurfaceOwnsEveryActiveState() {
+        assertFalse(OverlayPillPolicy.restingSurface(true, false, false));
+        assertFalse(OverlayPillPolicy.restingSurface(false, true, false));
+        assertFalse(OverlayPillPolicy.restingSurface(true, true, false));
+        assertFalse(OverlayPillPolicy.restingSurface(false, false, true));
+        assertFalse(OverlayPillPolicy.restingSurface(true, true, true));
+    }
+
+    @Test
+    public void theIdleGlyphNeverLeavesTheRestingRule() {
+        // Whatever the idle pill carries — the mark, or paste for a
+        // transcript waiting on the clipboard — it comes from the resting
+        // rule, so it always sits on the resting surface: one bubble.
+        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph(false));
+        assertEquals(OverlayPillPolicy.Glyph.PASTE, OverlayPillPolicy.restingGlyph(true));
+        assertTrue(OverlayPillPolicy.restingSurface(false, false, false));
+    }
+
+    @Test
     public void theRestingBadgeShowsOnlyWithTheMarkAndMissingAccessibility() {
         assertTrue(OverlayPillPolicy.showsRestingBadge(true, false));
         assertFalse(OverlayPillPolicy.showsRestingBadge(false, false));
