@@ -280,7 +280,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
                     activeStyleContext = turningOff ? null : context;
                     refreshStyleCard();
                     UiNotify.shortToast(this, turningOff
-                            ? R.string.pp_style_deactivated
+                            ? getString(R.string.pp_style_deactivated)
                             : getString(R.string.pp_style_activated_for,
                                     styleContextLabel(context)));
                 } else {
