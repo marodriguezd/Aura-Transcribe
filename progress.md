@@ -22,7 +22,7 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Documentación y backlog; sin código de producto todavía.** |
+| Fase actual | **Documentación hecha y backlog StrictMode corregido; pendiente gates locales, CI, hardware `A059` y cierre.** |
 | Rama activa | `feat/v1.0.10` (creada desde `main` `9a5c5e7`) |
 | Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`); el bump a `1.0.10` (`versionCode 61`) se hace al cerrar |
 | Baseline | `main` `9a5c5e7` (merge del PR `#29`); CI de `main` `48280507304` verde |
@@ -40,9 +40,9 @@
 - [x] Revisar referencias obsoletas a `feat/v1.0.9` en la documentación (solo quedan en `plan.md`, registro histórico cerrado)
 
 ### B. StrictMode (backlog)
-- [ ] `MainActivity.maybeDownloadDebugModel`: `getFilesDir()` en `onResume`
-- [ ] `FloatingOverlayService.savedSpot`: lectura de `floating_bubble_pos` en `onCreate`
-- [ ] `MainActivity.startMicTest`: lectura directa de `mic_mode`
+- [x] `MainActivity.maybeDownloadDebugModel`: `getFilesDir()` movido al hilo `model-probe`
+- [x] `FloatingOverlayService`: lectura de `floating_bubble_pos` movida al executor `overlay-position` (`loadBubblePosition`/`returnToSavedSpot`) y `prewarmMicrophone` vía `withMicMode`
+- [x] `MainActivity.startMicTest` y `setupMicModeControls`: usan `AudioDeviceManager.withMicMode` (caché en memoria)
 - [x] Escritura de `AudioManager.setMode` vía Binder: documentar como fuera de alcance (ocurre en `system_server`, no es E/S de la app)
 
 ### C. Bordes de hardware en `A059` (backlog)
@@ -94,6 +94,7 @@
 | Fecha | Commit / Run | Comprobación | Resultado |
 |---|---|---|---|
 | 2026-12-09 | `feat/v1.0.10` creada | `git checkout -b feat/v1.0.10 main` | **OK** (solo `main` y `feat/v1.0.10`). |
+| 2026-12-09 | Backlog StrictMode (código) | `cargo fmt --all -- --check` + `6/6` `check_*.py` + `10/10` `test_*.py` + revisión de diff | **PASS** local; pendiente CI y smoke; sin nuevas APIs JDK 11+. |
 
 ---
 
@@ -107,7 +108,6 @@
 
 ## 8. Siguiente acción exacta
 
-1. Corregir el StrictMode restante (§2.B) empezando por `MainActivity.maybeDownloadDebugModel`.
-2. Añadir/ajustar tests puros y ejecutar los gates locales.
-3. Probar el backlog de hardware en `A059` (§2.C) y anotar resultados.
-4. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, CI verde y PR a `main`.
+1. Ejecutar los gates locales (`cargo fmt --all -- --check`, `scripts/check_*.py`, `scripts/test_*.py`), commitear y pushear la ola StrictMode para validarla en CI.
+2. Con el APK de CI, hacer smoke en `A059` del backlog de hardware (§2.C) y anotar resultados.
+3. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.

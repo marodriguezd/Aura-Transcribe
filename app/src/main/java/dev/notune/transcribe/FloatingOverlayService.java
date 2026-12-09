@@ -240,8 +240,8 @@ public class FloatingOverlayService extends Service {
     private void attachOverlayView() {
         try {
             setupOverlayView();
-            SettingsManager sm = new SettingsManager(this);
-            AudioDeviceManager.prewarmMicrophone(this, sm.getMicMode());
+            AudioDeviceManager.withMicMode(this,
+                    mode -> AudioDeviceManager.prewarmMicrophone(this, mode));
             sIsRunning = true;
         } catch (Throwable t) {
             failStart("Failed to attach overlay view", R.string.floating_service_name,
@@ -378,21 +378,9 @@ public class FloatingOverlayService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         mParams.gravity = Gravity.TOP | Gravity.START;
-        loadBubblePosition();
         mParams.x = mBubbleX;
         mParams.y = mBubbleY;
-        float density = getResources().getDisplayMetrics().density;
-        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
-        int screenWidth = getRealScreenWidth();
-        if (mBubbleX <= 0) {
-            mParams.x = calculateRestingX(true, screenWidth, restingWidth);
-            mBubbleX = mParams.x;
-            applyRestingAppearance(true);
-        } else if (mBubbleX >= screenWidth - restingWidth) {
-            mParams.x = calculateRestingX(false, screenWidth, restingWidth);
-            mBubbleX = mParams.x;
-            applyRestingAppearance(false);
-        }
+        loadBubblePosition();
     }
 
     private void installAccessibilityListeners() {
@@ -515,10 +503,16 @@ public class FloatingOverlayService extends Service {
                 || mWindowManager == null) return;
         if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
         if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
-        int[] spot = savedSpot();
-        if (spot == null) return;
-        if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
-        animateMoveTo(spot[0], spot[1], null);
+        readSavedBubblePosition(saved -> {
+            if (mIsDestroyed || mParams == null || mOverlayView == null
+                    || mWindowManager == null || !canMoveWindow()) return;
+            if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
+            if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+            int[] spot = parseSavedSpot(saved);
+            if (spot == null) return;
+            if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
+            animateMoveTo(spot[0], spot[1], null);
+        });
     }
 
     private void setupGestureAndListeners() {
@@ -984,14 +978,33 @@ public class FloatingOverlayService extends Service {
     }
 
     private void loadBubblePosition() {
-        int[] spot = savedSpot();
+        readSavedBubblePosition(this::applySavedBubblePosition);
+    }
+
+    private void applySavedBubblePosition(String saved) {
+        if (mIsDestroyed || mParams == null) return;
+        int[] spot = parseSavedSpot(saved);
         if (spot == null) return;
         mBubbleX = spot[0];
         mBubbleY = spot[1];
+        mParams.x = mBubbleX;
+        mParams.y = mBubbleY;
+        float density = getResources().getDisplayMetrics().density;
+        int restingWidth = (int) (RESTING_PILL_WIDTH_DP * density);
+        int screenWidth = getRealScreenWidth();
+        if (mBubbleX <= 0) {
+            mParams.x = calculateRestingX(true, screenWidth, restingWidth);
+            mBubbleX = mParams.x;
+            applyRestingAppearance(true);
+        } else if (mBubbleX >= screenWidth - restingWidth) {
+            mParams.x = calculateRestingX(false, screenWidth, restingWidth);
+            mBubbleX = mParams.x;
+            applyRestingAppearance(false);
+        }
+        updateWindowLayout();
     }
 
-    private int[] savedSpot() {
-        String saved = MarkerFileHelper.readString(this, BUBBLE_POS_MARKER, null);
+    private int[] parseSavedSpot(String saved) {
         if (saved == null || saved.isEmpty()) return null;
         float density = getResources().getDisplayMetrics().density;
         int[] spot = OverlayBubblePosition.parse(
@@ -1003,6 +1016,29 @@ public class FloatingOverlayService extends Service {
                 (int) (48 * density));
         if (spot == null) Log.w(TAG, "Invalid saved bubble position");
         return spot;
+    }
+
+    private void readSavedBubblePosition(java.util.function.Consumer<String> callback) {
+        if (callback == null) return;
+        ExecutorService reader = mPositionWriter;
+        if (reader == null || reader.isShutdown()) {
+            callback.accept(null);
+            return;
+        }
+        reader.execute(() -> {
+            String saved = null;
+            try {
+                saved = MarkerFileHelper.readString(
+                        getApplicationContext(), BUBBLE_POS_MARKER, null);
+            } catch (RuntimeException t) {
+                Log.w(TAG, "Could not read the bubble position", t);
+            }
+            String value = saved;
+            if (mMainHandler == null) return;
+            mMainHandler.post(() -> {
+                if (!mIsDestroyed) callback.accept(value);
+            });
+        });
     }
 
     private void saveBubblePosition() {
