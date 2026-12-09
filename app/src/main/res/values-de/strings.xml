@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">„%1$s“ aus dem lokalen LLM-Speicher löschen?</string>
     <string name="pp_local_model_deleted">Lokales Modell gelöscht</string>
     <string name="pp_local_model_use">Modell verwenden</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s Wörter</string>
+    <string name="home_stats_spoken_so_far">bisher gesprochen</string>
+    <string name="home_stats_detail">%1$d Diktate · %2$d heute</string>
+    <string name="home_start_title">Jetzt diktieren!</string>
+    <string name="home_start_steps">Beliebige App öffnen → Textfeld antippen → Blase antippen → sprechen</string>
+    <string name="home_start_button">Blase anzeigen</string>
+    <string name="home_today_title">Heute</string>
+    <string name="home_history_empty">Noch keine Diktate. Tippe auf die Blase und sprich — deine Wörter erscheinen hier.</string>
+    <string name="home_history_clear">Verlauf löschen</string>
 </resources>

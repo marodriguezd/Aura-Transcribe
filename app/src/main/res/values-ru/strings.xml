@@ -356,4 +356,15 @@
     <string name="pp_local_model_delete_message">Удалить «%1$s» из локального хранилища LLM?</string>
     <string name="pp_local_model_deleted">Локальная модель удалена</string>
     <string name="pp_local_model_use">Использовать модель</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s слов</string>
+    <string name="home_stats_spoken_so_far">произнесено к настоящему моменту</string>
+    <string name="home_stats_detail">%1$d диктовок · %2$d сегодня</string>
+    <string name="home_start_title">Начните диктовать!</string>
+    <string name="home_start_steps">Откройте любое приложение → нажмите на текстовое поле → нажмите на значок → говорите</string>
+    <string name="home_start_button">Показать значок</string>
+    <string name="home_today_title">Сегодня</string>
+    <string name="home_history_empty">Диктовок пока нет. Нажмите на значок и говорите — ваши слова появятся здесь.</string>
+    <string name="home_history_clear">Очистить историю</string>
 </resources>
