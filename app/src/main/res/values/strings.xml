@@ -388,4 +388,15 @@
     <string name="pp_local_model_delete_message">Delete \"%1$s\" from on-device LLM storage?</string>
     <string name="pp_local_model_deleted">Local model deleted</string>
     <string name="pp_local_model_use">Use model</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s words</string>
+    <string name="home_stats_spoken_so_far">spoken so far</string>
+    <string name="home_stats_detail">%1$d dictations · %2$d today</string>
+    <string name="home_start_title">Start dictating!</string>
+    <string name="home_start_steps">Open any app → tap a text field → tap the bubble → speak</string>
+    <string name="home_start_button">Show the bubble</string>
+    <string name="home_today_title">Today</string>
+    <string name="home_history_empty">Nothing dictated yet. Tap the bubble and speak — your words will show up here.</string>
+    <string name="home_history_clear">Clear history</string>
 </resources>

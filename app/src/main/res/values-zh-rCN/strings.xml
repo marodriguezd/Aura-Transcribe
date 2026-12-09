@@ -377,4 +377,15 @@
     <string name="pp_local_model_delete_message">确定要从本地 LLM 存储中删除“%1$s”吗？</string>
     <string name="pp_local_model_deleted">已删除本地模型</string>
     <string name="pp_local_model_use">使用此模型</string>
+
+    <!-- Wispr-style home (feat/wispr-home) -->
+    <string name="home_stats_words">%1$s 个词</string>
+    <string name="home_stats_spoken_so_far">已说出</string>
+    <string name="home_stats_detail">共 %1$d 条听写 · 今天 %2$d 条</string>
+    <string name="home_start_title">开始听写！</string>
+    <string name="home_start_steps">打开任意应用 → 点击文本框 → 点击浮动球 → 开始说话</string>
+    <string name="home_start_button">显示浮动球</string>
+    <string name="home_today_title">今天</string>
+    <string name="home_history_empty">还没有听写记录。点击浮动球开始说话，你的话会显示在这里。</string>
+    <string name="home_history_clear">清除记录</string>
 </resources>
