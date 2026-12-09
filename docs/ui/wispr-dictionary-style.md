@@ -1,5 +1,11 @@
 # Dictionary + Style — Wispr Flow parity (branch doc)
 
+> **Moved:** the Style section described here moved in `feat/bottom-nav`
+> from `PostProcessSettingsActivity` to the **Style destination of
+> `MainActivity`** (`activity_main.xml`, `scroll_style`). The Dictionary
+> part is unchanged; the Style wiring (`StyleContexts`, marker files) is
+> unchanged, only its host screen moved.
+>
 > Status: **implemented in `feat/wispr-dictionary-style`** (from `main` `bdfa3b1`,
 > v1.0.9). **Not pushed, no PR, no tag.** CI and the `A059` device smoke test
 > are pending.

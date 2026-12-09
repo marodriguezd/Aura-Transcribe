@@ -438,4 +438,8 @@
     <string name="settings_tab_subtitles">字幕</string>
     <string name="settings_tab_ai">AI</string>
     <string name="settings_tab_general">通用</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_dictionary">词典</string>
+    <string name="nav_style">风格</string>
+    <string name="nav_settings">设置</string>
 </resources>

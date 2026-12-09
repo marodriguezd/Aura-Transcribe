@@ -1,5 +1,15 @@
 # Style apply — Wispr Flow parity (branch doc)
 
+> **Moved:** the style UI described here (context tabs, Style card,
+> preset cards) lived in `PostProcessSettingsActivity` until
+> `feat/bottom-nav` moved it to the **Style destination of
+> `MainActivity`** (`activity_main.xml`, `scroll_style`), so Style owns
+> it. The wiring below (`StyleContexts`, `resolvePromptId`, marker
+> files) is unchanged; only the host screen moved, and tapping a preset
+> card now applies that profile at once as the global active profile
+> (MainActivity has no Save button). The post-processing screen keeps
+> provider, API key, prompt editor and local LLM only.
+>
 > Status: **implemented in `feat/wispr-style-apply`** (stacked on
 > `feat/wispr-dictionary-style`, tip `d236c67`). **Not pushed, no PR, no
 > tag.** This branch stacks on PR #33, which is red in CI and unmerged at

@@ -417,4 +417,8 @@
     <string name="settings_tab_subtitles">Legendas</string>
     <string name="settings_tab_ai">IA</string>
     <string name="settings_tab_general">Geral</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_dictionary">Dicionário</string>
+    <string name="nav_style">Estilo</string>
+    <string name="nav_settings">Configurações</string>
 </resources>
