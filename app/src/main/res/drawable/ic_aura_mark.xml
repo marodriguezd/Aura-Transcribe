@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aura's own brand mark for the resting bubble: a stylised "A" built
+     from five vertical voice bars. The bar tops trace the A's silhouette
+     (low, mid, peak, mid, low) and every bar is split by the same
+     horizontal gap, which reads as the A's crossbar in negative space —
+     the letter and the sound are the same drawing. It is Aura's mark,
+     not a copy of any other app's brand glyph. Drawn as round-capped
+     strokes so the bars stay soft at small sizes; FloatingOverlayService
+     tints it colorOnSurfaceInverse on the pill's inverse surface. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M4.2,12 V15 M4.2,16.6 V20 M8.1,7.5 V15 M8.1,16.6 V20 M12,4 V15 M12,16.6 V20 M15.9,7.5 V15 M15.9,16.6 V20 M19.8,12 V15 M19.8,16.6 V20"
+        android:strokeWidth="2.4"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round" />
+</vector>
