@@ -19,12 +19,14 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -37,17 +39,22 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.tabs.TabLayout;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,12 +69,8 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final int REQ_DOWNLOAD_NOTIFICATIONS = 303;
-    private static final String KEY_SETTINGS_TAB = "settings_tab";
-    private SettingsTabs.Tab selectedSettingsTab = SettingsTabs.DEFAULT;
-    // M3 home polish: true while setupSettingsTabs applies the restored tab,
-    // so a rotation never scrolls away from the position the ScrollView
-    // restores itself; only the user's own taps scroll to the tab content.
-    private boolean suppressTabScroll;
+    private static final String KEY_DESTINATION = "destination";
+    private MainDestinations.Destination selectedDestination = MainDestinations.DEFAULT;
     private boolean pendingFloatingStart = false;
     private boolean pendingDebugModelDownload = false;
     private volatile boolean debugDownloadChannelCreated = false;
@@ -187,6 +190,34 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout homeHistoryList;
     private TextView homeHistoryEmptyText;
 
+    // Bottom navigation, Style destination (feat/bottom-nav): the style
+    // section moved here from PostProcessSettingsActivity so the Style
+    // destination owns it. The post-processing screen keeps provider, API
+    // key, prompt editor and local LLM only. Style state lives in the same
+    // marker files as before (pp_style_contexts, pp_active_style_context,
+    // pp_prompts), so both screens used to read one source of truth and
+    // now this one does. Tapping a preset card applies that profile
+    // immediately as the global active profile (MainActivity has no Save
+    // button); the per-context dropdown and "Use this style" keep their
+    // previous direct-write behaviour.
+    private SettingsManager styleSettings;
+    private StyleContexts styleContexts;
+    private final Map<String, String> styleRules = new HashMap<>();
+    private final List<String> promptProfileIds = new ArrayList<>();
+    private String activePromptProfileId;
+    private String selectedStyleContext = StyleContexts.PERSONAL;
+    private String activeStyleContext;
+    private boolean styleLoaded;
+    private MaterialButtonToggleGroup toggleStyleContext;
+    private TextView txtStyleTitle;
+    private TextView txtStyleDesc;
+    private TextView txtStyleApplies;
+    private TextView txtStyleExample;
+    private TextView txtStyleActive;
+    private Button btnStyleUse;
+    private AutoCompleteTextView dropdownStyleProfile;
+    private LinearLayout layoutPresetCards;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -195,7 +226,8 @@ public class MainActivity extends AppCompatActivity {
 
         applyEdgeToEdgeInsets();
         bindHeaderActions();
-        setupSettingsTabs(savedInstanceState);
+        setupBottomNav(savedInstanceState);
+        setupStyleSection();
         bindHomeHistory();
         bindMarkerSwitches();
         setupSubtitleLines();
@@ -210,6 +242,7 @@ public class MainActivity extends AppCompatActivity {
         setupMicDiagnostics();
 
         maybeDownloadDebugModel();
+        loadStyleSection();
     }
 
     private void applyEdgeToEdgeInsets() {
@@ -219,92 +252,297 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putInt(KEY_SETTINGS_TAB, selectedSettingsTab.ordinal());
+        outState.putInt(KEY_DESTINATION, selectedDestination.ordinal());
     }
 
     /**
-     * Settings tabs (feat/settings-tabs): one settings group at a time,
-     * Appearance first. Only changes which cards are visible; every card
-     * keeps its own wiring untouched. The selected tab survives rotation
-     * through the saved instance state.
+     * Bottom navigation (feat/bottom-nav): four destinations, one ScrollView
+     * each. Switching only changes which ScrollView is visible; every
+     * ScrollView keeps its own scroll position, and rotation restores the
+     * selected destination plus each ScrollView's position through the
+     * saved instance state. Supersedes the top TabLayout (feat/settings-tabs)
+     * and its scroll-to-tab behaviour (feat/m3-home-polish): there is no
+     * tab tap to scroll for any more, the destination itself is the view.
      */
-    private void setupSettingsTabs(Bundle savedInstanceState) {
-        TabLayout tabs = findViewById(R.id.tabs_settings);
-        if (tabs == null) {
+    private void setupBottomNav(Bundle savedInstanceState) {
+        BottomNavigationView nav = findViewById(R.id.nav_main);
+        if (nav == null) {
             return;
         }
-        for (SettingsTabs.Tab tab : SettingsTabs.Tab.values()) {
-            tabs.addTab(tabs.newTab().setText(tab.titleRes));
-        }
-        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override
-            public void onTabSelected(TabLayout.Tab tab) {
-                SettingsTabs.Tab selected = SettingsTabs.fromOrdinal(tab.getPosition());
-                showSettingsTab(selected);
-                if (!suppressTabScroll) {
-                    scrollToTabContent(selected);
-                }
-            }
-
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {
-            }
-
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
-                SettingsTabs.Tab selected = SettingsTabs.fromOrdinal(tab.getPosition());
-                showSettingsTab(selected);
-                if (!suppressTabScroll) {
-                    scrollToTabContent(selected);
-                }
-            }
+        nav.setOnItemSelectedListener(item -> {
+            showDestination(MainDestinations.fromMenuItemId(item.getItemId()));
+            return true;
         });
-        int selected = SettingsTabs.DEFAULT.ordinal();
+        int selected = MainDestinations.DEFAULT.ordinal();
         if (savedInstanceState != null) {
-            selected = savedInstanceState.getInt(KEY_SETTINGS_TAB, selected);
+            selected = savedInstanceState.getInt(KEY_DESTINATION, selected);
         }
-        suppressTabScroll = true;
-        TabLayout.Tab initialTab = tabs.getTabAt(SettingsTabs.fromOrdinal(selected).ordinal());
-        if (initialTab != null) {
-            initialTab.select();
-        }
-        // Apply explicitly: select() is a no-op (and fires no listener) when
-        // the tab is already selected, e.g. the first tab after addTab.
-        showSettingsTab(SettingsTabs.fromOrdinal(selected));
-        suppressTabScroll = false;
+        MainDestinations.Destination initial = MainDestinations.fromOrdinal(selected);
+        nav.setSelectedItemId(initial.menuItemId);
+        // Apply explicitly: setSelectedItemId fires no listener when the
+        // item is already selected, e.g. Home on first launch.
+        showDestination(initial);
     }
 
-    private void showSettingsTab(SettingsTabs.Tab tab) {
-        selectedSettingsTab = tab;
-        for (SettingsTabs.Tab candidate : SettingsTabs.Tab.values()) {
-            for (int cardId : candidate.cardIds) {
-                View card = findViewById(cardId);
-                if (card != null) {
-                    card.setVisibility(candidate == tab ? View.VISIBLE : View.GONE);
-                }
+    private void showDestination(MainDestinations.Destination destination) {
+        selectedDestination = destination;
+        for (MainDestinations.Destination candidate
+                : MainDestinations.Destination.values()) {
+            View scroll = findViewById(candidate.scrollViewId);
+            if (scroll != null) {
+                scroll.setVisibility(candidate == destination ? View.VISIBLE : View.GONE);
             }
         }
     }
 
+    private void setupStyleSection() {
+        styleSettings = new SettingsManager(this);
+        styleContexts = new StyleContexts(getFilesDir());
+        toggleStyleContext = findViewById(R.id.toggle_style_context);
+        txtStyleTitle = findViewById(R.id.txt_style_title);
+        txtStyleDesc = findViewById(R.id.txt_style_desc);
+        txtStyleApplies = findViewById(R.id.txt_style_applies);
+        txtStyleExample = findViewById(R.id.txt_style_example);
+        txtStyleActive = findViewById(R.id.txt_style_active);
+        btnStyleUse = findViewById(R.id.btn_style_use);
+        dropdownStyleProfile = findViewById(R.id.dropdown_style_profile);
+        layoutPresetCards = findViewById(R.id.layout_preset_cards);
+        if (toggleStyleContext == null) {
+            return;
+        }
+        dropdownStyleProfile.setEnabled(false);
+        toggleStyleContext.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            String context = contextForButtonId(checkedId);
+            if (context == null || context.equals(selectedStyleContext)) return;
+            selectedStyleContext = context;
+            refreshStyleCard();
+        });
+        btnStyleUse.setOnClickListener(v -> toggleActiveStyleContext());
+        dropdownStyleProfile.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= promptProfileIds.size()) return;
+            final String profileId = promptProfileIds.get(position);
+            final String context = selectedStyleContext;
+            runStyleIo(() -> {
+                final boolean saved = styleContexts.putRule(context, profileId);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (saved) {
+                        styleRules.put(context, profileId);
+                        refreshStyleCard();
+                        UiNotify.shortToast(this, getString(
+                                R.string.pp_style_saved_for, styleContextLabel(context)));
+                    } else {
+                        UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                        refreshStyleCard();
+                    }
+                });
+            });
+        });
+    }
+
+    /** Marker-file I/O for the Style destination, off the main thread. */
+    private void runStyleIo(Runnable io) {
+        new Thread(io, "style-io").start();
+    }
+
+    /** Loads prompt profiles, per-context rules and the active context. */
+    private void loadStyleSection() {
+        if (styleSettings == null || styleContexts == null) {
+            return;
+        }
+        runStyleIo(() -> {
+            final List<String> ids = styleSettings.getPromptProfileIds();
+            final Map<String, String> rules = styleContexts.loadAll();
+            final String activeContext = styleContexts.getActiveContext();
+            final String activeProfile = styleSettings.getActivePromptProfileId();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                promptProfileIds.clear();
+                if (ids != null) promptProfileIds.addAll(ids);
+                if (promptProfileIds.isEmpty()) {
+                    promptProfileIds.add(SettingsManager.PROMPT_DEFAULT_ID);
+                }
+                styleRules.clear();
+                if (rules != null) styleRules.putAll(rules);
+                activeStyleContext = activeContext;
+                activePromptProfileId = activeProfile;
+                if (activeContext != null && StyleContexts.isValidContext(activeContext)) {
+                    selectedStyleContext = activeContext;
+                    if (toggleStyleContext != null) {
+                        toggleStyleContext.check(buttonIdForContext(activeContext));
+                    }
+                }
+                rebuildStyleDropdown();
+                refreshStyleCard();
+                rebuildPresetCards();
+                styleLoaded = true;
+            });
+        });
+    }
+
+    private String contextForButtonId(int checkedId) {
+        if (checkedId == R.id.btn_style_work) return StyleContexts.WORK;
+        if (checkedId == R.id.btn_style_email) return StyleContexts.EMAIL;
+        if (checkedId == R.id.btn_style_other) return StyleContexts.OTHER;
+        if (checkedId == R.id.btn_style_personal) return StyleContexts.PERSONAL;
+        return null;
+    }
+
+    private int buttonIdForContext(String context) {
+        if (StyleContexts.WORK.equals(context)) return R.id.btn_style_work;
+        if (StyleContexts.EMAIL.equals(context)) return R.id.btn_style_email;
+        if (StyleContexts.OTHER.equals(context)) return R.id.btn_style_other;
+        return R.id.btn_style_personal;
+    }
+
     /**
-     * M3 home polish: tapping a tab brings that tab's settings into view.
-     * The home cards (stats, start, Today) stay at the top of the single
-     * scroll column and scroll away above; the tab bar stays fixed. The
-     * scroll position is never forced back to the top, so the home cards
-     * cannot snap back over the settings on every tab switch, and rotation
-     * keeps the position the ScrollView restores itself. The first launch
-     * does not scroll: the home is the landing screen.
+     * Turns the selected tab's context on as the active dictation context,
+     * or off again when it is already active. Browsing tabs never changes
+     * the active context on its own; only this explicit action does.
      */
-    private void scrollToTabContent(SettingsTabs.Tab tab) {
-        if (tab.cardIds.length == 0) {
-            return;
+    private void toggleActiveStyleContext() {
+        final String context = selectedStyleContext;
+        final boolean turningOff = context.equals(activeStyleContext);
+        btnStyleUse.setEnabled(false);
+        runStyleIo(() -> {
+            final boolean saved = turningOff
+                    ? styleContexts.setActiveContext(null)
+                    : styleContexts.setActiveContext(context);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnStyleUse.setEnabled(true);
+                if (saved) {
+                    activeStyleContext = turningOff ? null : context;
+                    refreshStyleCard();
+                    UiNotify.shortToast(this, turningOff
+                            ? getString(R.string.pp_style_deactivated)
+                            : getString(R.string.pp_style_activated_for,
+                                    styleContextLabel(context)));
+                } else {
+                    UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                    refreshStyleCard();
+                }
+            });
+        });
+    }
+
+    private String styleContextLabel(String context) {
+        if (StyleContexts.WORK.equals(context)) return getString(R.string.pp_style_context_work);
+        if (StyleContexts.EMAIL.equals(context)) return getString(R.string.pp_style_context_email);
+        if (StyleContexts.OTHER.equals(context)) return getString(R.string.pp_style_context_other);
+        return getString(R.string.pp_style_context_personal);
+    }
+
+    private int styleAppliesRes(String context) {
+        if (StyleContexts.WORK.equals(context)) return R.string.pp_style_applies_work;
+        if (StyleContexts.EMAIL.equals(context)) return R.string.pp_style_applies_email;
+        if (StyleContexts.OTHER.equals(context)) return R.string.pp_style_applies_other;
+        return R.string.pp_style_applies_personal;
+    }
+
+    private int styleDescRes(String profileId) {
+        if (SettingsManager.PROMPT_FORMAL_ID.equals(profileId)) return R.string.pp_style_desc_formal;
+        if (SettingsManager.PROMPT_CASUAL_ID.equals(profileId)) return R.string.pp_style_desc_casual;
+        if (SettingsManager.PROMPT_VERY_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_desc_very_casual;
         }
-        ScrollView scroll = findViewById(R.id.scroll_main);
-        View firstCard = findViewById(tab.cardIds[0]);
-        if (scroll == null || firstCard == null) {
-            return;
+        if (SettingsManager.PROMPT_DEFAULT_ID.equals(profileId)) return R.string.pp_style_desc_default;
+        return R.string.pp_style_desc_custom;
+    }
+
+    private int styleExampleRes(String profileId) {
+        if (SettingsManager.PROMPT_FORMAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_formal;
         }
-        scroll.post(() -> scroll.smoothScrollTo(0, firstCard.getTop()));
+        if (SettingsManager.PROMPT_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_casual;
+        }
+        if (SettingsManager.PROMPT_VERY_CASUAL_ID.equals(profileId)) {
+            return R.string.pp_style_example_very_casual;
+        }
+        return R.string.pp_style_example_default;
+    }
+
+    private String promptLabel(String id) {
+        return styleSettings.getPromptProfileLabel(id);
+    }
+
+    private void refreshStyleCard() {
+        if (txtStyleTitle == null || promptProfileIds.isEmpty()) return;
+        String resolvedId = StyleContexts.resolveProfileId(styleRules, selectedStyleContext,
+                activePromptProfileId, new HashSet<>(promptProfileIds));
+        txtStyleTitle.setText(promptLabel(resolvedId));
+        txtStyleDesc.setText(styleDescRes(resolvedId));
+        txtStyleApplies.setText(styleAppliesRes(selectedStyleContext));
+        txtStyleExample.setText(styleExampleRes(resolvedId));
+        if (activeStyleContext == null) {
+            txtStyleActive.setText(R.string.pp_style_active_none);
+            btnStyleUse.setText(R.string.pp_style_use_context);
+        } else {
+            txtStyleActive.setText(getString(R.string.pp_style_active_for,
+                    styleContextLabel(activeStyleContext)));
+            btnStyleUse.setText(activeStyleContext.equals(selectedStyleContext)
+                    ? R.string.pp_style_stop_using_context
+                    : R.string.pp_style_use_context);
+        }
+        dropdownStyleProfile.setText(promptLabel(resolvedId), false);
+        dropdownStyleProfile.setEnabled(true);
+    }
+
+    /**
+     * One radio card per prompt profile (built-ins first, then the user's
+     * own prompts), each with its name, short description and the same
+     * example sentence formatted in that style — the Wispr Flow Personal
+     * Style screen, adapted. Tapping a card applies that profile at once
+     * as the global active profile; the radio marks the active profile.
+     */
+    private void rebuildPresetCards() {
+        if (layoutPresetCards == null) return;
+        layoutPresetCards.removeAllViews();
+        if (promptProfileIds.isEmpty()) return;
+        LayoutInflater inflater = LayoutInflater.from(this);
+        float density = getResources().getDisplayMetrics().density;
+        for (String id : promptProfileIds) {
+            final String profileId = id;
+            View cardView = inflater.inflate(R.layout.item_preset_card, layoutPresetCards, false);
+            MaterialCardView card = (MaterialCardView) cardView;
+            boolean selected = profileId.equals(activePromptProfileId);
+            card.setStrokeWidth((int) (density * (selected ? 2 : 1) + 0.5f));
+            card.setContentDescription(promptLabel(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_title))
+                    .setText(promptLabel(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_desc))
+                    .setText(styleDescRes(profileId));
+            ((TextView) cardView.findViewById(R.id.txt_preset_example))
+                    .setText(styleExampleRes(profileId));
+            ((RadioButton) cardView.findViewById(R.id.radio_preset_selected))
+                    .setChecked(selected);
+            cardView.setOnClickListener(v -> applyPresetProfile(profileId));
+            layoutPresetCards.addView(cardView);
+        }
+    }
+
+    /** Applies a preset card's profile immediately as the global profile. */
+    private void applyPresetProfile(final String profileId) {
+        if (profileId == null || profileId.equals(activePromptProfileId)) return;
+        runStyleIo(() -> {
+            styleSettings.setActivePromptProfileId(profileId);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                activePromptProfileId = profileId;
+                rebuildPresetCards();
+                refreshStyleCard();
+            });
+        });
+    }
+
+    private void rebuildStyleDropdown() {
+        if (dropdownStyleProfile == null) return;
+        String[] labels = new String[promptProfileIds.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = promptLabel(promptProfileIds.get(i));
+        dropdownStyleProfile.setAdapter(new ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, labels));
     }
 
     private void bindHeaderActions() {
@@ -470,6 +708,11 @@ public class MainActivity extends AppCompatActivity {
         refreshHistory();
 
         maybeDownloadDebugModel();
+        // A custom prompt created or deleted in the post-processing screen
+        // must show up in the Style preset cards on return.
+        if (styleLoaded) {
+            loadStyleSection();
+        }
     }
 
     private void setupFloatingModeControls() {

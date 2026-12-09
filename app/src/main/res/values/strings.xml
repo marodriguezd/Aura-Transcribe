@@ -453,4 +453,8 @@
     <string name="settings_tab_subtitles">Subtitles</string>
     <string name="settings_tab_ai">AI</string>
     <string name="settings_tab_general">General</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_dictionary">Dictionary</string>
+    <string name="nav_style">Style</string>
+    <string name="nav_settings">Settings</string>
 </resources>

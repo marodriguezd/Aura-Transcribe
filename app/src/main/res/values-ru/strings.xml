@@ -417,4 +417,8 @@
     <string name="settings_tab_subtitles">Субтитры</string>
     <string name="settings_tab_ai">ИИ</string>
     <string name="settings_tab_general">Общие</string>
+    <string name="nav_home">Главная</string>
+    <string name="nav_dictionary">Словарь</string>
+    <string name="nav_style">Стиль</string>
+    <string name="nav_settings">Настройки</string>
 </resources>
