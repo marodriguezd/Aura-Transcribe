@@ -2,8 +2,13 @@ package dev.notune.transcribe;
 
 /** Theme tokens the floating overlay picks for each session state. */
 final class OverlayTheming {
-    static final int CARD_ALPHA_WITH_BLUR = 184;
-    static final int CARD_ALPHA_SCRIM = 224;
+    /** With live cross-window blur the surface can stay light; the blur does the legibility work. */
+    static final int CARD_ALPHA_WITH_BLUR = 192;
+    /**
+     * No blur means the card sits directly over arbitrary third-party content:
+     * keep it near-opaque so small dictated text never competes with what is behind.
+     */
+    static final int CARD_ALPHA_SCRIM = 240;
 
     private OverlayTheming() {}
 

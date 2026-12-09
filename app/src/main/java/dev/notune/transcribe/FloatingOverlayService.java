@@ -757,6 +757,7 @@ public class FloatingOverlayService extends Service {
             mStatusText.setText(R.string.floating_status_ready);
         }
 
+        boolean wasVisible = isPanelVisible();
         if (mActionStrip != null) mActionStrip.setVisibility(View.GONE);
         if (mMoreButton != null) mMoreButton.setRotation(0f);
         mBubbleRoot.setVisibility(View.GONE);
@@ -764,11 +765,17 @@ public class FloatingOverlayService extends Service {
         if (mPpToggle != null) syncPostProcessToggle();
 
         resizeWindow(true);
+        if (!wasVisible) animatePanelIn();
 
         updatePillGlyph();
     }
 
     private void collapsePanel() {
+        if (mPanelRoot != null) {
+            mPanelRoot.animate().cancel();
+            mPanelRoot.setAlpha(1f);
+            mPanelRoot.setTranslationY(0f);
+        }
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
 
@@ -786,6 +793,43 @@ public class FloatingOverlayService extends Service {
         mScope.apply();
 
         updatePillGlyph();
+        animatePillIn();
+    }
+
+    /** Fades the card in from just below its resting place; geometry is already final. */
+    private void animatePanelIn() {
+        if (mPanelRoot == null) return;
+        mPanelRoot.animate().cancel();
+        if (!motionAllowed()) {
+            mPanelRoot.setAlpha(1f);
+            mPanelRoot.setTranslationY(0f);
+            return;
+        }
+        float offset = 10 * getResources().getDisplayMetrics().density;
+        mPanelRoot.setAlpha(0f);
+        mPanelRoot.setTranslationY(offset);
+        mPanelRoot.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(200)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    /** Fades the pill back in after the card closes, without touching its geometry. */
+    private void animatePillIn() {
+        if (mBubbleRoot == null) return;
+        mBubbleRoot.animate().cancel();
+        if (!motionAllowed()) {
+            mBubbleRoot.setAlpha(1f);
+            return;
+        }
+        mBubbleRoot.setAlpha(0f);
+        mBubbleRoot.animate()
+                .alpha(1f)
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private void setActionStripExpanded(boolean expanded) {

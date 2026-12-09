@@ -75,7 +75,7 @@
         android:id="@+id/floating_panel_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_dictation_card"
+        android:background="@drawable/bg_floating_card"
         android:elevation="@dimen/m3_elevation_level4"
         android:orientation="vertical"
         android:padding="12dp"
@@ -92,29 +92,29 @@
                 android:id="@+id/floating_status_dot"
                 android:layout_width="8dp"
                 android:layout_height="8dp"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_status_dot"
                 android:importantForAccessibility="no" />
 
             <dev.notune.transcribe.WaveformView
                 android:id="@+id/floating_panel_waveform"
-                android:layout_width="32dp"
-                android:layout_height="20dp"
-                android:layout_marginStart="8dp"
+                android:layout_width="28dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="10dp"
                 android:importantForAccessibility="no" />
 
             <TextView
                 android:id="@+id/floating_status_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:accessibilityLiveRegion="polite"
                 android:ellipsize="end"
                 android:paddingEnd="4dp"
                 android:singleLine="true"
                 android:text="@string/floating_status_idle"
-                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <FrameLayout
@@ -127,6 +127,7 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_gravity="center"
+                    android:indeterminateTint="?attr/colorPrimary"
                     android:visibility="gone" />
 
                 <androidx.appcompat.widget.AppCompatImageView
@@ -158,6 +159,8 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:visibility="gone">
 
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -165,7 +168,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="10dp"
                 android:text="@string/ime_ai_fix_toggle"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
@@ -180,6 +183,8 @@
                 style="?attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:paddingTop="6dp"
@@ -233,8 +238,8 @@
                 android:gravity="center_vertical"
                 android:minHeight="48dp"
                 android:orientation="horizontal"
-                android:paddingStart="2dp"
-                android:paddingEnd="8dp">
+                android:paddingStart="4dp"
+                android:paddingEnd="12dp">
 
                 <FrameLayout
                     android:layout_width="48dp"
@@ -261,11 +266,12 @@
                     android:id="@+id/floating_hint"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:accessibilityLiveRegion="polite"
                     android:ellipsize="end"
-                    android:singleLine="true"
+                    android:lineSpacingExtra="1dp"
+                    android:maxLines="2"
                     android:text="@string/floating_hint_tap_or_hold"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -277,7 +283,7 @@
             style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:minHeight="48dp"
             android:text="@string/floating_action_insert"
             android:visibility="gone" />
