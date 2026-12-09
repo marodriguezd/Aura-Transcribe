@@ -22,11 +22,11 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Selector de modelos corregido y validado en `A059`; pendiente smoke de burbuja, hardware `A059` y cierre.** |
-| Rama activa | `feat/v1.0.10` (creada desde `main` `9a5c5e7`) |
-| Versión en `app/build.gradle.kts` | `1.0.9` (`versionCode 60`); el bump a `1.0.10` (`versionCode 61`) se hace al cerrar |
-| Baseline | `main` `9a5c5e7` (merge del PR `#29`); CI de `main` `48280507304` verde |
-| Estado de CI (GitHub Actions) | **`feat/v1.0.10` VERDE:** `48287523236` (StrictMode), `48291507652` (motor `0.6.0`), `48298004270` (burbuja) y `48302387156` (selector de modelos), ambos jobs `success` en cada run. |
+| Fase actual | **Cierre: bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` en PR a `main`; pendiente CI verde, release en seco y fusión.** |
+| Rama activa | `feat/version-1.0.10` (creada desde `main` `4e3091c`); la antigua `feat/v1.0.10` se fusionó en el PR `#30` y se borró |
+| Versión en `app/build.gradle.kts` | `1.0.10` (`versionCode 61`); bump hecho en el commit de cierre |
+| Baseline | `main` `4e3091c` (merge del PR `#31`; rediseño Wispr completo: Reference `#32`, Home `#34`, Dictionary + Style `#33`, Burbuja `#31`) |
+| Estado de CI (GitHub Actions) | **PR de cierre pendiente de crear** (la CI de `main` `4e3091c` está verde: run `48341876220`, ambos jobs `success`, APK debug enviado a Telegram). |
 | Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.146` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
@@ -77,7 +77,7 @@
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
-- [ ] Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md`
+- [x] Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (rama `feat/version-1.0.10`, desde `main` `4e3091c`)
 - [ ] CI verde + release en seco + PR a `main`
 
 ---
@@ -126,6 +126,7 @@
 | 2026-12-09 | Selector de modelos + licencias (`64d05db`, run `48302387156`) | `6/6` `check_*.py` + `10/10` `test_*.py` + CI completa | **VERDE** en CI; **FALLO en `A059`**: ítems del selector en blanco. |
 | 2026-12-09 | Burbuja minimalista (`89e4450`, run `48298004270`) | CI completa | **VERDE** en CI; smoke visual pendiente. |
 | 2026-12-09 | Selector en tarjetas (`c5c715d`, run `48310832590`) | CI completa + `uiautomator`/captura en `A059` | **PASS**: Parakeet V3 (485 MB) y Nemotron 3.5 (496 MB) visibles y accesibles; `active_model` restaurado. |
+| 2026-12-09 | Bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` (211 palabras) en `feat/version-1.0.10` desde `main` `4e3091c` | `check_release_notes.py` PASS; `check_*.py` + `test_*.py` locales | **PASS** local; PR a `main` y CI pendientes. |
 
 ---
 

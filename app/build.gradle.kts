@@ -42,6 +42,11 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 61 = v1.0.10 (2026-12-09): Wispr-Flow-style redesign
+        // complete — Home with dictation stats and Today history, searchable
+        // Dictionary with per-context Style, floating bubble with compact
+        // pill and expanded card modes — plus the transcribe-cpp 0.6.0
+        // engine and the first-run model chooser in cards, validated on A059.
         // versionCode 60 = v1.0.9 (2026-12-09): Wispr-Flow-style craft pass
         // across the floating bubble (organic 9-bar waveform, capsule chips,
         // dedicated floating card surface, motion) and the main/secondary
@@ -75,8 +80,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 60
-        versionName = "1.0.9"
+        versionCode = 61
+        versionName = "1.0.10"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
