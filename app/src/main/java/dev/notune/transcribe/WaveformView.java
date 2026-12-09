@@ -8,19 +8,36 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
 
 import com.google.android.material.color.MaterialColors;
 
+/**
+ * Living multi-bar waveform.
+ *
+ * <p>The view owns no animator: every frame advances {@link WaveformEnvelope}
+ * from the current level, and it only asks for another frame while the bars are
+ * still moving. That keeps it allocation-free in {@code onDraw()}, stops drawing
+ * as soon as the wave settles, and degrades to a static envelope when the system
+ * disables animations or the user runs TalkBack (touch exploration).</p>
+ */
 public class WaveformView extends View {
-    private static final int BAR_COUNT = 5;
-    private static final float[] BAR_WEIGHTS = {0.55f, 0.8f, 1f, 0.8f, 0.55f};
+    private static final int BAR_COUNT = WaveformEnvelope.BAR_COUNT;
+    private static final float MAX_BAR_HEIGHT_FRACTION = 0.92f;
+    private static final float GAP_RATIO = 0.85f;
+    /** How long a level is trusted before the wave falls back to silence. */
+    private static final float LEVEL_TIMEOUT_SECONDS = 0.4f;
+    private static final float MAX_FRAME_SECONDS = 0.05f;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF barRect = new RectF();
-    private float current = 0f;
-    private float target = 0f;
+    private final float[] barLevels = new float[BAR_COUNT];
+
+    private float level = 0f;
+    private long lastLevelNanos = 0L;
+    private long startedNanos = 0L;
+    private long lastFrameNanos = 0L;
     private int barColor = Color.WHITE;
-    private ValueAnimator animator;
 
     public WaveformView(Context c) {
         super(c);
@@ -39,7 +56,6 @@ public class WaveformView extends View {
 
     private void init() {
         paint.setStyle(Paint.Style.FILL);
-
         barColor = MaterialColors.getColor(this,
                 androidx.appcompat.R.attr.colorPrimary, Color.WHITE);
         paint.setColor(barColor);
@@ -51,31 +67,19 @@ public class WaveformView extends View {
         invalidate();
     }
 
-    public void setLevel(float level) {
-        if (level < 0f) level = 0f;
-        if (level > 1f) level = 1f;
-        if (level == target && Math.abs(current - target) < 0.0001f) return;
-        target = level;
-
-        if (animator == null) {
-            animator = new ValueAnimator();
-            animator.setDuration(60);
-
-            animator.addUpdateListener(a -> {
-                current = (float) a.getAnimatedValue();
-                invalidate();
-            });
-        } else {
-            animator.cancel();
-        }
-        animator.setFloatValues(current, target);
-        animator.start();
+    public void setLevel(float value) {
+        if (value < 0f) value = 0f;
+        if (value > 1f) value = 1f;
+        level = value;
+        lastLevelNanos = System.nanoTime();
+        if (startedNanos == 0L) startedNanos = lastLevelNanos;
+        invalidate();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        if (animator != null && animator.isRunning()) animator.cancel();
+        lastFrameNanos = 0L;
     }
 
     @Override
@@ -85,19 +89,69 @@ public class WaveformView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
-        float barWidth = w * 0.10f;
-        float gap = w * 0.10f;
+
+        long now = System.nanoTime();
+        if (startedNanos == 0L) startedNanos = now;
+
+        float dt = lastFrameNanos == 0L ? 0f : (now - lastFrameNanos) / 1_000_000_000f;
+        if (dt > MAX_FRAME_SECONDS) dt = MAX_FRAME_SECONDS;
+        lastFrameNanos = now;
+
+        boolean animate = animationsAllowed();
+        float effectiveLevel = (now - lastLevelNanos) / 1_000_000_000f > LEVEL_TIMEOUT_SECONDS
+                ? 0f : level;
+        float timeSeconds = (now - startedNanos) / 1_000_000_000f;
+
+        boolean unsettled = false;
+        for (int i = 0; i < BAR_COUNT; i++) {
+            float target = WaveformEnvelope.target(effectiveLevel, i, BAR_COUNT, timeSeconds);
+            if (animate) {
+                barLevels[i] = WaveformEnvelope.advance(barLevels[i], target, dt);
+                if (Math.abs(barLevels[i] - target) > 0.002f) unsettled = true;
+            } else {
+                barLevels[i] = target;
+            }
+        }
+
+        drawBars(canvas, w, h);
+
+        if (animate && unsettled) postInvalidateOnAnimation();
+    }
+
+    private void drawBars(Canvas canvas, int w, int h) {
+        float unit = w / (BAR_COUNT + (BAR_COUNT - 1) * GAP_RATIO);
+        float barWidth = Math.max(1f, unit);
+        float gap = barWidth * GAP_RATIO;
         float radius = barWidth / 2f;
-        float minHeight = barWidth * 1.2f;
-        float maxHeight = h * 0.92f;
+        float rowWidth = BAR_COUNT * barWidth + (BAR_COUNT - 1) * gap;
+        float start = (w - rowWidth) / 2f;
+        float minHeight = Math.min(barWidth * 1.15f, h);
+        float maxHeight = h * MAX_BAR_HEIGHT_FRACTION;
+        float centerY = h / 2f;
 
         paint.setColor(barColor);
         for (int i = 0; i < BAR_COUNT; i++) {
-            float height = minHeight + (maxHeight - minHeight) * current * BAR_WEIGHTS[i];
-            float left = i * (barWidth + gap);
-            float top = (h - height) / 2f;
+            float amplitude = Math.max(0f, Math.min(1f, barLevels[i]));
+            float height = minHeight + (maxHeight - minHeight) * amplitude;
+            float left = start + i * (barWidth + gap);
+            float top = centerY - height / 2f;
             barRect.set(left, top, left + barWidth, top + height);
+
+            float weight = WaveformEnvelope.weight(i, BAR_COUNT);
+            paint.setAlpha(255 - (int) ((1f - weight) * 70f));
             canvas.drawRoundRect(barRect, radius, radius, paint);
+        }
+        paint.setAlpha(255);
+    }
+
+    private boolean animationsAllowed() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return false;
+        try {
+            AccessibilityManager am = (AccessibilityManager)
+                    getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+            return am == null || !am.isTouchExplorationEnabled();
+        } catch (Throwable t) {
+            return true;
         }
     }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Confirm/send chip in the floating capsule: a filled primary circle with an
+     on-primary check, so it reads as the affirmative action next to the neutral
+     [X]. The circle is inset inside the 48 dp touch target, and the ripple is
+     bounded by it instead of spilling over the pill. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?attr/colorControlHighlight">
+    <item>
+        <inset
+            android:insetLeft="8dp"
+            android:insetRight="8dp"
+            android:insetTop="8dp"
+            android:insetBottom="8dp">
+            <shape android:shape="oval">
+                <solid android:color="?attr/colorPrimary" />
+            </shape>
+        </inset>
+    </item>
+</ripple>

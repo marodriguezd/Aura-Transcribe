@@ -1156,7 +1156,7 @@ public class FloatingOverlayService extends Service {
     private void startPulseAnimation() {
         stopPulseAnimation();
 
-        if (isTouchExplorationEnabled()) return;
+        if (!motionAllowed()) return;
         mPulseAnimator = ValueAnimator.ofFloat(1f, 1.08f);
         mPulseAnimator.setDuration(600);
         mPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -1532,12 +1532,17 @@ public class FloatingOverlayService extends Service {
             mBubbleWaveform.setBarColor(MaterialColors.getColor(mBubbleWaveform,
                     com.google.android.material.R.attr.colorOnSurfaceInverse));
         }
-        int pillContentColor = MaterialColors.getColor(mBubbleRoot != null ? mBubbleRoot : mOverlayView,
+        View pillHost = mBubbleRoot != null ? mBubbleRoot : mOverlayView;
+        int pillContentColor = MaterialColors.getColor(pillHost,
                 com.google.android.material.R.attr.colorOnSurfaceInverse);
-        for (ImageView action : new ImageView[]{mPillCancel, mPillConfirm}) {
-            if (action != null) {
-                ImageViewCompat.setImageTintList(action, ColorStateList.valueOf(pillContentColor));
-            }
+        if (mPillCancel != null) {
+            ImageViewCompat.setImageTintList(mPillCancel,
+                    ColorStateList.valueOf(pillContentColor));
+        }
+        if (mPillConfirm != null) {
+            ImageViewCompat.setImageTintList(mPillConfirm, ColorStateList.valueOf(
+                    MaterialColors.getColor(mPillConfirm,
+                            com.google.android.material.R.attr.colorOnPrimary)));
         }
         int waveAttr = OverlayTheming.waveColorAttr(mSession.isRecording());
         if (mPanelWaveform != null) mPanelWaveform.setBarColor(MaterialColors.getColor(mPanelWaveform, waveAttr));
@@ -1565,6 +1570,70 @@ public class FloatingOverlayService extends Service {
         updatePillGlyph();
     }
 
+    private boolean motionAllowed() {
+        return !isTouchExplorationEnabled() && ValueAnimator.areAnimatorsEnabled();
+    }
+
+    private void revealPillAction(ImageView action, boolean show) {
+        if (action == null) return;
+        boolean visible = action.getVisibility() == View.VISIBLE;
+        if (show == visible) return;
+        if (!show) {
+            action.animate().cancel();
+            action.setVisibility(View.GONE);
+            action.setAlpha(1f);
+            action.setScaleX(1f);
+            action.setScaleY(1f);
+            return;
+        }
+        action.setVisibility(View.VISIBLE);
+        if (!motionAllowed()) {
+            action.setAlpha(1f);
+            action.setScaleX(1f);
+            action.setScaleY(1f);
+            return;
+        }
+        action.setAlpha(0f);
+        action.setScaleX(0.6f);
+        action.setScaleY(0.6f);
+        action.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(160)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    private void revealBubbleWaveform(boolean show) {
+        if (mBubbleWaveform == null) return;
+        if (!show) {
+            mBubbleWaveform.animate().cancel();
+            mBubbleWaveform.setVisibility(View.GONE);
+            mBubbleWaveform.setAlpha(1f);
+            mBubbleWaveform.setScaleY(1f);
+            return;
+        }
+        if (mBubbleWaveform.getVisibility() == View.VISIBLE
+                && mBubbleWaveform.getAlpha() > 0.99f) {
+            return;
+        }
+        mBubbleWaveform.setVisibility(View.VISIBLE);
+        if (!motionAllowed()) {
+            mBubbleWaveform.setAlpha(1f);
+            mBubbleWaveform.setScaleY(1f);
+            return;
+        }
+        mBubbleWaveform.setAlpha(0f);
+        mBubbleWaveform.setScaleY(0.6f);
+        mBubbleWaveform.animate()
+                .alpha(1f)
+                .scaleY(1f)
+                .setDuration(180)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
     private void updatePillGlyph() {
         if (mIsDestroyed || mBubbleIcon == null) return;
 
@@ -1580,9 +1649,7 @@ public class FloatingOverlayService extends Service {
         if (mBubbleProgress != null) mBubbleProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
         boolean wave = !busy && !mIsResting && glyph == OverlayPillPolicy.Glyph.MIC;
         mBubbleIcon.setVisibility(busy || wave ? View.GONE : View.VISIBLE);
-        if (mBubbleWaveform != null) {
-            mBubbleWaveform.setVisibility(wave ? View.VISIBLE : View.GONE);
-        }
+        revealBubbleWaveform(wave);
         if (!busy) {
             int iconRes;
             int tintAttr;
@@ -1615,8 +1682,8 @@ public class FloatingOverlayService extends Service {
                 mSession.isRecording(), mSession.isResultPending());
         boolean confirm = OverlayPillPolicy.showsConfirm(
                 mSession.isRecording(), mSession.isResultPending());
-        if (mPillCancel != null) mPillCancel.setVisibility(cancel ? View.VISIBLE : View.GONE);
-        if (mPillConfirm != null) mPillConfirm.setVisibility(confirm ? View.VISIBLE : View.GONE);
+        revealPillAction(mPillCancel, cancel);
+        revealPillAction(mPillConfirm, confirm);
         if (mBubbleContent != null && !mIsResting) {
             int pad = (int) ((cancel || confirm ? 4 : 14)
                     * getResources().getDisplayMetrics().density);

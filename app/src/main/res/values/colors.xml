@@ -28,4 +28,11 @@
     <color name="overlay_scrim_hover">#E6B3261E</color>
     <color name="overlay_scrim_stroke">#40FFFFFF</color>
     <color name="overlay_scrim_fg">#FFFFFFFF</color>
+
+    <!-- Hairline for the floating capsule. The pill paints on the inverse
+         surface (dark in the light theme, light in the night theme), so the
+         separating stroke is translucent white here and translucent black in
+         values-night: it has to read against the app content underneath, not
+         against the pill itself. Shared by the pill and its neutral [X] chip. -->
+    <color name="overlay_pill_hairline">#1FFFFFFF</color>
 </resources>

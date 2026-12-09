@@ -16,6 +16,7 @@ final class OverlayDismissTarget {
     private final FloatingOverlayService service;
     private View view;
     private View circle;
+    private View icon;
     private WindowManager.LayoutParams params;
     private boolean attached;
     private boolean hovering;
@@ -43,7 +44,13 @@ final class OverlayDismissTarget {
                 view.setScaleY(0.6f);
                 wm.addView(view, params);
                 attached = true;
-                view.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+                view.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(220)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f))
+                        .start();
             } catch (Throwable t) {
                 Log.w(TAG, "Failed to show dismiss target overlay", t);
             }
@@ -101,6 +108,7 @@ final class OverlayDismissTarget {
         Context themed = new ContextThemeWrapper(night, R.style.AppTheme);
         view = LayoutInflater.from(themed).inflate(R.layout.overlay_dismiss_target, null);
         circle = view.findViewById(R.id.dismiss_target_circle);
+        icon = view.findViewById(R.id.dismiss_target_icon);
         float density = service.getResources().getDisplayMetrics().density;
         params = new WindowManager.LayoutParams(
                 (int) (72 * density),
@@ -135,10 +143,26 @@ final class OverlayDismissTarget {
         if (service.isTouchExplorationEnabled()) {
             circle.setScaleX(1f);
             circle.setScaleY(1f);
-        } else if (over) {
-            circle.animate().scaleX(1.25f).scaleY(1.25f).setDuration(120).start();
-        } else {
-            circle.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start();
+            if (icon != null) {
+                icon.setScaleX(1f);
+                icon.setScaleY(1f);
+                icon.setAlpha(1f);
+            }
+            return;
+        }
+        circle.animate()
+                .scaleX(over ? 1.22f : 1.0f)
+                .scaleY(over ? 1.22f : 1.0f)
+                .setDuration(140)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+        if (icon != null) {
+            icon.animate()
+                    .scaleX(over ? 1.15f : 1.0f)
+                    .scaleY(over ? 1.15f : 1.0f)
+                    .alpha(over ? 1.0f : 0.85f)
+                    .setDuration(140)
+                    .start();
         }
     }
 }
