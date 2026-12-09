@@ -27,6 +27,7 @@ import android.widget.TextView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.NotificationCompat;
@@ -753,24 +754,32 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showModelChooser(String error) {
-        CharSequence[] items = new CharSequence[RECOMMENDED_DOWNLOADS.length];
-        for (int i = 0; i < items.length; i++) {
-            ModelChoice choice = RECOMMENDED_DOWNLOADS[i];
-            items[i] = getString(choice.labelRes, formatModelSize(choice.sizeBytes));
-        }
         String body = getString(R.string.model_choice_body);
         if (error != null && !error.isEmpty()) body = error + "\n\n" + body;
-        new MaterialAlertDialogBuilder(this)
+        View content = getLayoutInflater().inflate(R.layout.dialog_model_choice, null);
+        int[] optionIds = { R.id.model_option_parakeet, R.id.model_option_nemotron };
+        int[] labelIds = {
+                R.id.model_option_parakeet_label, R.id.model_option_nemotron_label
+        };
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.model_choice_title)
                 .setMessage(body)
-                .setItems(items, (d, which) -> {
-                    selectedModel = RECOMMENDED_DOWNLOADS[which];
-                    requestNotificationPermissionThenStartDownload();
-                })
+                .setView(content)
                 .setNegativeButton(R.string.debug_model_cancel,
                         (d, w) -> statusText.setText(R.string.debug_model_cancelled))
                 .setCancelable(false)
-                .show();
+                .create();
+        for (int i = 0; i < RECOMMENDED_DOWNLOADS.length; i++) {
+            ModelChoice choice = RECOMMENDED_DOWNLOADS[i];
+            ((TextView) content.findViewById(labelIds[i]))
+                    .setText(getString(choice.labelRes, formatModelSize(choice.sizeBytes)));
+            content.findViewById(optionIds[i]).setOnClickListener(v -> {
+                selectedModel = choice;
+                dialog.dismiss();
+                requestNotificationPermissionThenStartDownload();
+            });
+        }
+        dialog.show();
     }
 
     private static String formatModelSize(long bytes) {

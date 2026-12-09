@@ -72,7 +72,7 @@
 - [x] Avisos legales para ambos modelos (OpenMDW-1.1 + CC-BY-4.0), `licenses/CC-BY-4.0.txt` y gates `check_license_docs.py`/`verify_artifact_notices.py` actualizados
 - [x] Strings en las 8 locales; enlaces del catálogo y `pack_pro_desc` alineados a Q4
 - [x] CI `48302387156` verde
-- [ ] **BUG (A059):** el diálogo muestra título, mensaje y "Cancelar", pero **los dos ítems de modelo salen en blanco** (`uiautomator` no los expone). Sustituir `setItems` por un layout propio con dos opciones y validar en dispositivo
+- [ ] **BUG (A059):** el diálogo muestra título, mensaje y "Cancelar", pero **los dos ítems de modelo salen en blanco** (`uiautomator` no los expone). Corregido con `dialog_model_choice.xml` (dos tarjetas clicables en vez de `setItems`); pendiente validar en dispositivo
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
