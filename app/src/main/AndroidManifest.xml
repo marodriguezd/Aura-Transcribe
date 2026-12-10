@@ -103,6 +103,13 @@
             android:label="@string/cw_title"
             android:exported="false" />
 
+        <!-- Quick notes (scratchpad): manual notes plus the dictations
+             that ended on the clipboard with no usable text field. -->
+        <activity
+            android:name=".NotesActivity"
+            android:label="@string/notes_title"
+            android:exported="false" />
+
         <!-- Prominent in-app disclosure for the optional Accessibility service.
              Shown immediately before the user is sent to Android's Accessibility
              settings, so consent is informed, in-context and separate from any

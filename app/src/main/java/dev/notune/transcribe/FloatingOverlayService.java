@@ -1634,6 +1634,15 @@ public class FloatingOverlayService extends Service {
 
         OverlayDelivery.Kind delivery =
                 FloatingDictationAccessibilityService.deliverText(this, text);
+        if (delivery == OverlayDelivery.Kind.COPIED) {
+            // The dictation landed on the clipboard because there was no
+            // usable text field: it also lands in Notes, so the text
+            // survives the next clipboard overwrite. The clipboard flow
+            // itself (status, paste badge, pill) is untouched — this is
+            // the same kind of side hook as the history record above, and
+            // NotesStore.record does its I/O on its own thread.
+            NotesStore.record(getApplicationContext(), text);
+        }
         boolean cardVisible = isPanelVisible();
         if (!cardVisible && OverlayBubbleMode.opensCardOnFinalText(delivery)) {
             // Capsule-first: processing stayed on the pill, and the only

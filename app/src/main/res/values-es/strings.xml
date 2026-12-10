@@ -457,4 +457,31 @@
     <string name="nav_dictionary">Diccionario</string>
     <string name="nav_style">Estilo</string>
     <string name="nav_settings">Ajustes</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">Notas</string>
+    <string name="notes_subtitle">Notas rápidas guardadas en este dispositivo. Un dictado que termina en el portapapeles — cuando no hay ningún campo de texto que lo reciba — también se guarda aquí.</string>
+    <string name="notes_empty">Aún no hay notas. Los dictados copiados al portapapeles aparecerán aquí, y puedes añadir las tuyas con el botón +.</string>
+    <string name="notes_add">Nota nueva</string>
+    <string name="notes_add_title">Nota nueva</string>
+    <string name="notes_edit_title">Editar nota</string>
+    <string name="notes_hint">Texto de la nota</string>
+    <string name="notes_text_empty">La nota está vacía</string>
+    <string name="notes_saved">Nota guardada</string>
+    <string name="notes_deleted">Nota eliminada</string>
+    <string name="notes_copied">Copiado al portapapeles</string>
+    <string name="notes_edit">Editar nota</string>
+    <string name="notes_delete">Eliminar nota</string>
+    <string name="notes_delete_title">Eliminar nota</string>
+    <string name="notes_delete_message">¿Eliminar esta nota? No se puede deshacer.</string>
+    <string name="home_notes_desc">Notas rápidas en este dispositivo, y donde aterriza un dictado cuando solo puede copiarse.</string>
+    <string name="home_notes_open">Abrir notas</string>
+    <string name="backup_title">Copia de seguridad</string>
+    <string name="backup_desc">Exporta tu diccionario, las candidatas aprendidas, los perfiles de prompt y los ajustes a un solo archivo JSON, o restáuralos desde una copia. Tu clave de API de posprocesado nunca se incluye.</string>
+    <string name="backup_export">Exportar copia</string>
+    <string name="backup_import">Importar copia</string>
+    <string name="backup_export_done">Copia guardada</string>
+    <string name="backup_import_done">Copia restaurada</string>
+    <string name="backup_import_invalid">Ese archivo no es una copia válida de Aura</string>
+    <string name="backup_io_error">No se pudo leer ni escribir el archivo de copia</string>
 </resources>
