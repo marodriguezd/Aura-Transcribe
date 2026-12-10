@@ -17,6 +17,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_ModelsActivity_reloadMo
         Err(_) => return,
     };
     std::thread::spawn(move || {
+        // Contract: `reset` returns only once the previous engine is fully
+        // dropped — it waits for any transcription or stream still using
+        // it to finish first — so the reload below never runs two engines
+        // (two loaded models) side by side. This thread holds no engine
+        // lock and no `Arc` clone while it waits.
         engine::reset();
         let _ = engine::ensure_loaded_from_thread(&activity_ref);
     });
