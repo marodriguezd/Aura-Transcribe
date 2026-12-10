@@ -84,6 +84,7 @@ public class FloatingOverlayService extends Service {
     private View mBubbleCenter;
     private View mBubbleCenterContent;
     private View mRestingBadge;
+    private View mPasteBadge;
     private View mPillCancelWrap;
     private View mPillConfirmWrap;
     private View mPillGapStart;
@@ -368,6 +369,7 @@ public class FloatingOverlayService extends Service {
         mBubbleCenter = mOverlayView.findViewById(R.id.floating_bubble_center);
         mBubbleCenterContent = mOverlayView.findViewById(R.id.floating_bubble_center_content);
         mRestingBadge = mOverlayView.findViewById(R.id.floating_resting_badge);
+        mPasteBadge = mOverlayView.findViewById(R.id.floating_paste_badge);
         mPillCancelWrap = mOverlayView.findViewById(R.id.floating_pill_cancel_wrap);
         mPillConfirmWrap = mOverlayView.findViewById(R.id.floating_pill_confirm_wrap);
         mPillGapStart = mOverlayView.findViewById(R.id.floating_pill_gap_start);
@@ -504,6 +506,13 @@ public class FloatingOverlayService extends Service {
                 || mSession.isResultPending()
                 || mTranscribedResult != null
                 || isPanelVisible();
+    }
+
+    /** A finished transcript is being held for the user (it waits on the
+     * clipboard, the card offers its Insert action): the scope keeps the
+     * bubble reachable for it even with no field focused. */
+    boolean isTranscriptWaiting() {
+        return mTranscribedResult != null;
     }
 
     boolean isFieldScopeEnabled() {
@@ -1597,12 +1606,14 @@ public class FloatingOverlayService extends Service {
                 FloatingDictationAccessibilityService.deliverText(this, text);
         boolean cardVisible = isPanelVisible();
         if (!cardVisible && OverlayBubbleMode.opensCardOnFinalText(delivery)) {
-            // Capsule-first: processing stayed on the pill, so the card's
-            // first appearance is the final text itself when it needs
-            // review — it went to the clipboard (no accessibility) or
-            // nowhere. Falls through to the card path below, which shows
-            // the text with its Insert action. A transcript that landed in
-            // the field never opens the card: it confirms on the pill.
+            // Capsule-first: processing stayed on the pill, and the only
+            // final text that still opens the card is one that landed
+            // nowhere (FAILED) — an error that needs the card's
+            // explanation and its Insert action, which the fall-through
+            // below shows. A transcript that landed in the field confirms
+            // on the pill, and one that was copied to the clipboard takes
+            // the PILL_PASTE path below instead: no card, the pill back
+            // to standby with its paste badge, like Wispr Flow.
             expandPanel();
             cardVisible = true;
         }
@@ -1948,14 +1959,18 @@ public class FloatingOverlayService extends Service {
         boolean transcriptWaiting = !cardOpen && mTranscribedResult != null;
         boolean accessibilityMissing = !FloatingDictationAccessibilityService.isEnabled();
         // The idle pill is a brand surface, not a state surface: the Aura
-        // mark owns it and a missing accessibility service is only a
-        // corner badge (OverlayPillPolicy.restingGlyph / showsRestingBadge).
-        // Idleness (OverlayPillPolicy.restingSurface), not the docked
-        // mIsResting flag, picks the surface and the glyph: the flag only
-        // arrives with the inactivity timer, and while it was missing the
-        // idle pill wore the active capsule row — the old bubble — and
-        // flipped between the two looks. Active states keep the 1.0.7
-        // precedence BUSY > MIC > PASTE > WARNING untouched.
+        // mark owns it, and the states that used to replace the glyph are
+        // corner badges instead — the error dot for a missing
+        // accessibility service (OverlayPillPolicy.showsRestingBadge) and
+        // the paste badge for a transcript waiting on the clipboard
+        // (showsRestingPasteBadge), the standby-plus-copy look of the
+        // Wispr Flow bubble. Idleness (OverlayPillPolicy.restingSurface),
+        // not the docked mIsResting flag, picks the surface and the
+        // glyph: the flag only arrives with the inactivity timer, and
+        // while it was missing the idle pill wore the active capsule
+        // row — the old bubble — and flipped between the two looks.
+        // Active states keep the 1.0.7 precedence BUSY > MIC > PASTE >
+        // WARNING untouched.
         boolean restSurface = OverlayPillPolicy.restingSurface(
                 mSession.isRecording(), mSession.isResultPending(), cardOpen);
         if (restSurface != mSurfaceResting && !cardOpen) {
@@ -1974,16 +1989,21 @@ public class FloatingOverlayService extends Service {
             }
         }
         OverlayPillPolicy.Glyph glyph = restSurface
-                ? OverlayPillPolicy.restingGlyph(transcriptWaiting)
+                ? OverlayPillPolicy.restingGlyph()
                 : OverlayPillPolicy.glyph(
                         mSession.isRecording(),
                         mSession.isResultPending(),
                         transcriptWaiting,
                         accessibilityMissing);
         boolean restingBadge = restSurface && OverlayPillPolicy.showsRestingBadge(
-                accessibilityMissing, transcriptWaiting);
+                accessibilityMissing);
         if (mRestingBadge != null) {
             mRestingBadge.setVisibility(restingBadge ? View.VISIBLE : View.GONE);
+        }
+        boolean pasteBadge = restSurface && OverlayPillPolicy.showsRestingPasteBadge(
+                transcriptWaiting);
+        if (mPasteBadge != null) {
+            mPasteBadge.setVisibility(pasteBadge ? View.VISIBLE : View.GONE);
         }
         boolean busy = glyph == OverlayPillPolicy.Glyph.BUSY;
         // The waveform stays visible while processing, dimmed next to the
@@ -2028,7 +2048,9 @@ public class FloatingOverlayService extends Service {
                     MaterialColors.getColor(mBubbleIcon, tintAttr)));
         }
         updatePillActions();
-        updatePillDescription(glyph, restingBadge);
+        updatePillDescription(glyph, restSurface
+                ? OverlayPillPolicy.restingAnnouncement(transcriptWaiting, accessibilityMissing)
+                : null);
     }
 
     /** Drives the two end circles of the three-piece capsule from session
@@ -2072,7 +2094,8 @@ public class FloatingOverlayService extends Service {
         saveBubblePosition();
     }
 
-    private void updatePillDescription(OverlayPillPolicy.Glyph glyph, boolean restingBadge) {
+    private void updatePillDescription(OverlayPillPolicy.Glyph glyph,
+                                       OverlayPillPolicy.RestingAnnouncement announcement) {
         if (mBubbleRoot == null) return;
         @StringRes int res;
         switch (glyph) {
@@ -2086,12 +2109,19 @@ public class FloatingOverlayService extends Service {
                 res = R.string.floating_bubble_no_accessibility;
                 break;
             case MARK:
-                // The mark is silent about state, but the badge is not:
-                // with the badge up, TalkBack still announces the missing
-                // accessibility service, exactly as the warning glyph did.
-                res = restingBadge
-                        ? R.string.floating_bubble_no_accessibility
-                        : R.string.floating_bubble_description;
+                // The mark is silent about state, but its badges are not:
+                // TalkBack announces what they show (OverlayPillPolicy
+                // .restingAnnouncement) — a transcript waiting to be
+                // pasted first, then the missing accessibility service,
+                // exactly as the paste and warning glyphs used to.
+                if (announcement == OverlayPillPolicy.RestingAnnouncement.PASTE) {
+                    res = R.string.floating_bubble_paste;
+                } else if (announcement
+                        == OverlayPillPolicy.RestingAnnouncement.NO_ACCESSIBILITY) {
+                    res = R.string.floating_bubble_no_accessibility;
+                } else {
+                    res = R.string.floating_bubble_description;
+                }
                 break;
             case MIC:
             default:
@@ -2422,8 +2452,21 @@ public class FloatingOverlayService extends Service {
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
         if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) return;
         boolean keyboardOpened = mLastImeHeight == 0 && imeHeight > 0;
+        boolean keyboardClosed = mLastImeHeight > 0 && imeHeight == 0;
         mLastImeHeight = imeHeight;
         if (keyboardOpened) confirmFieldFocusOnKeyboardOpen();
+        if (!FloatingDictationAccessibilityService.isEnabled()) {
+            // Without accessibility there are no focus events, so the
+            // keyboard itself is the scope signal (OverlayScopePolicy):
+            // opening it shows the bubble over the field being typed
+            // into, closing it steps the bubble aside — with the same
+            // hide delay the focus-loss path uses, so a keyboard that
+            // comes straight back never flickers the pill. With
+            // accessibility enabled this block stays out of the way:
+            // focus events drive the scope there, as before.
+            if (keyboardOpened) mScope.apply();
+            else if (keyboardClosed) mScope.scheduleHide();
+        }
 
         boolean isPanelOpen = isPanelVisible();
         if (isPanelOpen) {

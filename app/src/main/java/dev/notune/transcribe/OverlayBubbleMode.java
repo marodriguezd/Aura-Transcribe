@@ -106,12 +106,19 @@ final class OverlayBubbleMode {
     /**
      * Whether the arrival of the final text opens the card. A transcript
      * that landed in the field ({@link OverlayDelivery.Kind#INSERTED})
-     * confirms on the pill itself and never needs the card. Anything else
-     * — copied to the clipboard because accessibility could not insert it
-     * (the no-accessibility case), or failed to land anywhere — needs
-     * review, so the card opens on the final text with its Insert action.
+     * confirms on the pill itself and never needs the card. A transcript
+     * that was copied to the clipboard because accessibility could not
+     * insert it ({@link OverlayDelivery.Kind#COPIED}, the no-accessibility
+     * case) does not open it either: like the Wispr Flow bubble, the pill
+     * returns to standby — the Aura mark plus the copy badge that says a
+     * transcript is waiting to be pasted
+     * ({@code OverlayPillPolicy.showsRestingPasteBadge}) — and tapping it
+     * pastes. Only a transcript that landed nowhere
+     * ({@link OverlayDelivery.Kind#FAILED}) opens the card on the final
+     * text with its Insert action: that is an error, and it needs the
+     * explanation and the manual way out the card provides.
      */
     static boolean opensCardOnFinalText(OverlayDelivery.Kind kind) {
-        return kind != OverlayDelivery.Kind.INSERTED;
+        return kind == OverlayDelivery.Kind.FAILED;
     }
 }
