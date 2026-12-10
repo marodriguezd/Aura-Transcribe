@@ -484,6 +484,12 @@
     <string name="home_today_title">Сегодня</string>
     <string name="home_history_empty">Диктовок пока нет. Нажмите на значок и говорите — ваши слова появятся здесь.</string>
     <string name="home_history_clear">Очистить историю</string>
+    <string name="home_history_title">История</string>
+    <string name="home_history_search_hint">Поиск по истории</string>
+    <string name="home_history_no_results">Нет диктовок, соответствующих поиску.</string>
+    <string name="home_history_delete">Удалить запись</string>
+    <string name="home_history_today">Сегодня</string>
+    <string name="home_history_yesterday">Вчера</string>
     <string name="settings_tab_appearance">Внешний вид</string>
     <string name="settings_tab_voice">Голос</string>
     <string name="settings_tab_subtitles">Субтитры</string>
