@@ -278,6 +278,32 @@
     <string name="cw_candidate_discarded">Candidata scartata</string>
     <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
+    <string name="snip_card_button">Modifica frammenti</string>
+    <string name="snip_title">Frammenti</string>
+    <string name="snip_subtitle">Pronuncia una frase di attivazione mentre detti e Aura inserisce il testo salvato: una firma e-mail, un indirizzo, una risposta standard. Funziona con la bolla fluttuante, con qualsiasi modello, interamente offline.</string>
+    <string name="snip_search_hint">Cerca frammenti</string>
+    <string name="snip_empty">Ancora nessun frammento. Aggiungi una frase di attivazione e il testo da inserire.</string>
+    <string name="snip_no_results">Nessun frammento corrisponde alla ricerca.</string>
+    <string name="snip_add_snippet">Aggiungi frammento</string>
+    <string name="snip_add">Aggiungi</string>
+    <string name="snip_add_title">Aggiungi frammento</string>
+    <string name="snip_edit_title">Modifica frammento</string>
+    <string name="snip_edit_snippet">Modifica frammento</string>
+    <string name="snip_delete_snippet">Elimina frammento</string>
+    <string name="snip_delete">Elimina</string>
+    <string name="snip_delete_title">Eliminare il frammento?</string>
+    <string name="snip_delete_message">«%1$s» e il suo testo verranno rimossi.</string>
+    <string name="snip_trigger_hint">Frase di attivazione, es. la mia firma e-mail</string>
+    <string name="snip_expansion_hint">Testo da inserire</string>
+    <string name="snip_save">Salva</string>
+    <string name="snip_saved">Salvato</string>
+    <string name="snip_save_error">Impossibile salvare i frammenti</string>
+    <string name="snip_deleted">Frammento eliminato</string>
+    <string name="snip_trigger_empty">Inserisci una frase di attivazione</string>
+    <string name="snip_expansion_empty">Inserisci il testo da inserire</string>
+    <string name="snip_trigger_too_long">Le frasi di attivazione sono limitate a 60 caratteri</string>
+    <string name="snip_expansion_too_long">Il testo del frammento è limitato a 4000 caratteri</string>
+    <string name="snip_duplicate">Questa frase di attivazione esiste già</string>
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>

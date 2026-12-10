@@ -48,6 +48,8 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.widget.ImageViewCompat;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -211,6 +213,13 @@ public class FloatingOverlayService extends Service {
     private String mTranscribedResult = null;
     volatile boolean mIsDestroyed = false;
 
+    /** Snippet cache for {@link #deliverFinalText}: loaded off the UI
+     * thread by {@link #refreshSnippetsAsync()} and reloaded whenever the
+     * {@code snippets} marker changes on disk, so the delivery path never
+     * does file I/O. */
+    private volatile List<SnippetStore.Snippet> mSnippets = Collections.emptyList();
+    private volatile long mSnippetsLoadedMtime = -1L;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -223,6 +232,7 @@ public class FloatingOverlayService extends Service {
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         mDismiss = new OverlayDismissTarget(this);
         mScope = new OverlayScopeController(this);
+        refreshSnippetsAsync();
         loadBubbleMode();
         initSnooze();
         if (!hasStartPermissions() || !startNativeForeground()) return;
@@ -1621,11 +1631,39 @@ public class FloatingOverlayService extends Service {
         }
     }
 
+    /**
+     * Reloads the snippet cache on the shared marker-I/O lane when the
+     * {@code snippets} file changed since the last load (a {@code stat}
+     * per call, never a read on the UI thread). The dictation being
+     * delivered right now still expands against the previous cache; an
+     * edit made in the Snippets screen is picked up by the next dictation
+     * at the latest — in practice the reload lands long before that.
+     */
+    private void refreshSnippetsAsync() {
+        MarkerIo.executor().execute(() -> {
+            File file = new File(getFilesDir(), MarkerStore.SNIPPETS);
+            if (file.lastModified() == mSnippetsLoadedMtime) return;
+            List<SnippetStore.Snippet> loaded = SnippetStore.load(getFilesDir());
+            mSnippets = loaded;
+            mSnippetsLoadedMtime = file.lastModified();
+        });
+    }
+
     private void deliverFinalText(String text) {
+        // Snippets expand exactly once, here, on the finished text: every
+        // delivery path converges on this method (raw transcript,
+        // post-processing success, post-processing error and the
+        // cancel-retry of the raw transcript), and expanding after any
+        // post-processing keeps the saved text verbatim — a model never
+        // rewrites an expansion. insertPendingResult / retryPillPaste
+        // re-deliver the stored mTranscribedResult directly and never
+        // re-enter this method, so nothing can expand twice.
+        refreshSnippetsAsync();
+        text = SnippetExpander.expand(text, mSnippets);
         // Wispr-style home (feat/wispr-home): the hook that feeds the
-        // on-device dictation history from this surface. Runs on a
-        // background thread inside DictationHistory.record, so this
-        // callback stays O(1).
+        // on-device dictation history from this surface, recording the
+        // final (expanded) text. Runs on a background thread inside
+        // DictationHistory.record, so this callback stays O(1).
         DictationHistory.record(getApplicationContext(), text,
                 DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS);
         resetTranscriptionState();
