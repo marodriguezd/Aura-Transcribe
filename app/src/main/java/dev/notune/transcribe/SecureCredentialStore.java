@@ -28,11 +28,25 @@ final class SecureCredentialStore {
 
     private final File dir;
     private final KeyProvider keyProvider;
+    private final String fileName;
 
     SecureCredentialStore(File dir, KeyProvider keyProvider) {
+        this(dir, keyProvider, FILE_NAME);
+    }
+
+    /**
+     * A store for a second, independent credential (e.g. the cloud ASR
+     * API key). The encryption, format and verify-after-write behaviour
+     * are identical; only the backing file differs. The legacy-marker
+     * migration methods below remain specific to the post-processing
+     * credential and are only ever called on the default store.
+     */
+    SecureCredentialStore(File dir, KeyProvider keyProvider, String fileName) {
         if (dir == null || keyProvider == null) throw new IllegalArgumentException("dir and keyProvider are required");
+        if (fileName == null || fileName.isEmpty()) throw new IllegalArgumentException("fileName is required");
         this.dir = dir;
         this.keyProvider = keyProvider;
+        this.fileName = fileName;
     }
 
     static String encryptToString(SecretKey key, String plaintext) throws GeneralSecurityException {
@@ -88,7 +102,7 @@ final class SecureCredentialStore {
         return new String(Base64.getDecoder().decode(raw), StandardCharsets.UTF_8);
     }
 
-    boolean exists() { return new File(dir, FILE_NAME).isFile(); }
+    boolean exists() { return new File(dir, fileName).isFile(); }
 
     private static String reason(Throwable failure) { return failure.getClass().getSimpleName(); }
 
@@ -102,8 +116,8 @@ final class SecureCredentialStore {
         } catch (GeneralSecurityException | RuntimeException e) {
             throw new CredentialStoreException("credential encryption failed (" + reason(e) + ")", e);
         }
-        MarkerFileHelper.writeStringToFile(dir, FILE_NAME, payload);
-        String written = MarkerFileHelper.readStringFromFile(dir, FILE_NAME, null);
+        MarkerFileHelper.writeStringToFile(dir, fileName, payload);
+        String written = MarkerFileHelper.readStringFromFile(dir, fileName, null);
         String verified = null;
         if (written != null) {
             try {
@@ -119,7 +133,7 @@ final class SecureCredentialStore {
     }
 
     String read() throws CredentialStoreException {
-        String stored = MarkerFileHelper.readStringFromFile(dir, FILE_NAME, null);
+        String stored = MarkerFileHelper.readStringFromFile(dir, fileName, null);
         if (stored == null || stored.isEmpty()) return null;
         try {
             return decryptFromString(keyProvider.get(), stored);
@@ -129,7 +143,7 @@ final class SecureCredentialStore {
     }
 
     boolean delete() {
-        File file = new File(dir, FILE_NAME);
+        File file = new File(dir, fileName);
         return !file.exists() || file.delete();
     }
 

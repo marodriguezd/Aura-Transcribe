@@ -549,7 +549,6 @@
     <string name="nav_dictionary">词典</string>
     <string name="nav_style">风格</string>
     <string name="nav_settings">设置</string>
-
     <!-- Quick notes (scratchpad) and backup export/import -->
     <string name="notes_title">笔记</string>
     <string name="notes_subtitle">保存在本设备上的快速笔记。当听写结果只能复制到剪贴板——没有文本框可以接收时——也会保存到这里。</string>
@@ -576,4 +575,16 @@
     <string name="backup_import_done">备份已恢复</string>
     <string name="backup_import_invalid">该文件不是有效的 Aura 备份</string>
     <string name="backup_io_error">无法读取或写入备份文件</string>
+    <string name="models_cloud_asr_section">转写引擎</string>
+    <string name="models_cloud_asr_desc">选择语音如何转换为文字。设备上的模型是默认选项，完全离线工作。</string>
+    <string name="models_cloud_asr_disclosure">设备本地：音频永远不会离开这部手机。云端：音频会发送给下方所选的服务商进行转写。只有在您接受这一点时才选择云端。</string>
+    <string name="models_cloud_asr_engine_local">设备上的模型（默认）</string>
+    <string name="models_cloud_asr_engine_cloud">云服务商（您的 API 密钥）</string>
+    <string name="models_cloud_asr_model">转写模型</string>
+    <string name="models_cloud_asr_save">保存云端设置</string>
+    <string name="models_cloud_asr_saved">云端转写设置已保存</string>
+    <string name="models_cloud_asr_key_required">请输入服务商的 API 密钥以使用云端转写。</string>
+    <string name="file_cloud_transcribing">正在使用云服务商转写…</string>
+    <string name="file_cloud_fallback">云服务商无法转写此文件，因此改用了设备上的模型。</string>
+    <string name="file_cloud_not_configured">云端转写尚未完整配置，因此改用了设备上的模型。</string>
 </resources>

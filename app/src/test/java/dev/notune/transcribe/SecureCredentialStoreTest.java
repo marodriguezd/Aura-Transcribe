@@ -72,6 +72,24 @@ public class SecureCredentialStoreTest {
     }
 
     @Test
+    public void secondStoreWithItsOwnFileIsIndependent() throws Exception {
+        SecureCredentialStore other =
+                new SecureCredentialStore(dir, () -> key, "cloud_asr_api_key_enc");
+        assertFalse(other.exists());
+        other.store(OTHER_SECRET);
+        assertEquals(OTHER_SECRET, other.read());
+        assertFalse("the default store must not see the second file", store.exists());
+
+        store.store(SECRET);
+        assertEquals(SECRET, store.read());
+        assertEquals(OTHER_SECRET, other.read());
+
+        assertTrue(other.delete());
+        assertNull(other.read());
+        assertEquals("deleting one store leaves the other intact", SECRET, store.read());
+    }
+
+    @Test
     public void updatesReplaceThePreviousCredential() throws Exception {
         store.store(SECRET);
         assertEquals(SECRET, store.read());
