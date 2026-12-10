@@ -1,6 +1,7 @@
 package dev.notune.transcribe;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The real model packs: a closed, tested pair of one speech model from
@@ -202,7 +203,9 @@ public final class ModelPacks {
      * present under the same name with any other size is
      * PRESENT_UNVERIFIED (identity is not guessed from a name alone —
      * the same conservative rule {@link ModelSurfaceRecommendation}
-     * applies to surfaces); absent is MISSING.
+     * applies to surfaces); absent is MISSING. The four-argument
+     * overload below is stricter still: it also demands the
+     * verified-install mark before calling a piece INSTALLED.
      */
     public static PieceState pieceState(String fileName, long catalogSizeBytes,
                                         Map<String, Long> installedFiles) {
@@ -213,19 +216,51 @@ public final class ModelPacks {
                 ? PieceState.INSTALLED : PieceState.PRESENT_UNVERIFIED;
     }
 
+    /**
+     * Like {@link #pieceState(String, long, Map)}, but a size match
+     * only counts as INSTALLED when the file also carries a valid
+     * verified-install mark (see {@link VerifiedInstalls}): name and
+     * exact size prove presence, not identity. A {@code null} set
+     * keeps the size-only reading (callers that cannot know about
+     * marks); the pack UI passes the real sets.
+     */
+    public static PieceState pieceState(String fileName, long catalogSizeBytes,
+                                        Map<String, Long> installedFiles,
+                                        Set<String> verifiedFileNames) {
+        PieceState bySize = pieceState(fileName, catalogSizeBytes, installedFiles);
+        if (bySize != PieceState.INSTALLED || verifiedFileNames == null) {
+            return bySize;
+        }
+        return verifiedFileNames.contains(fileName)
+                ? PieceState.INSTALLED : PieceState.PRESENT_UNVERIFIED;
+    }
+
     /** Evaluates a resolved pack against the two model directories. */
     public static PackState evaluate(ResolvedPack resolved,
                                      Map<String, Long> asrFiles,
                                      Map<String, Long> llmFiles) {
+        return evaluate(resolved, asrFiles, llmFiles, null, null);
+    }
+
+    /**
+     * Evaluates a resolved pack, requiring a valid verified-install
+     * mark (the file names in {@code asrVerified}/{@code llmVerified})
+     * before a size-matching piece counts as INSTALLED.
+     */
+    public static PackState evaluate(ResolvedPack resolved,
+                                     Map<String, Long> asrFiles,
+                                     Map<String, Long> llmFiles,
+                                     Set<String> asrVerified,
+                                     Set<String> llmVerified) {
         if (resolved == null) return null;
         ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(resolved.def.asrKey);
         LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
         PieceState asrState = asr == null
                 ? PieceState.MISSING
-                : pieceState(asr.fileName, asr.sizeBytes, asrFiles);
+                : pieceState(asr.fileName, asr.sizeBytes, asrFiles, asrVerified);
         PieceState llmState = llm == null
                 ? PieceState.MISSING
-                : pieceState(llm.fileName, llm.sizeBytes, llmFiles);
+                : pieceState(llm.fileName, llm.sizeBytes, llmFiles, llmVerified);
         long missing = 0L;
         if (asrState != PieceState.INSTALLED && asr != null) missing += asr.sizeBytes;
         if (llmState != PieceState.INSTALLED && llm != null) missing += llm.sizeBytes;
