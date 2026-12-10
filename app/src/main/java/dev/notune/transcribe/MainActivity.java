@@ -53,6 +53,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final String KEY_DESTINATION = "destination";
+    /** A backup of words + markers + prompts is a few hundred KB at most. */
+    private static final long BACKUP_MAX_BYTES = 4L << 20;
     private MainDestinations.Destination selectedDestination = MainDestinations.DEFAULT;
     private boolean pendingFloatingStart = false;
     private boolean pendingFirstRunDownload = false;
@@ -115,6 +117,75 @@ public class MainActivity extends AppCompatActivity {
     /** First-run download states: completion loads the engine, as before. */
     private final ModelDownloadService.Listener firstRunDownloadListener =
             this::onFirstRunDownloadState;
+
+    /** Backup export (Settings card): the user picks the destination
+     *  document; the JSON is built and written off the UI thread. */
+    private final ActivityResultLauncher<Intent> backupExportLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null
+                        || result.getData().getData() == null) return;
+                final Uri target = result.getData().getData();
+                new Thread(() -> {
+                    boolean ok = false;
+                    try {
+                        String json = BackupArchive.exportJson(
+                                getFilesDir(), System.currentTimeMillis());
+                        try (java.io.OutputStream out =
+                                     getContentResolver().openOutputStream(target, "wt")) {
+                            if (out == null) throw new java.io.IOException("no output stream");
+                            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                        ok = true;
+                    } catch (Exception e) {
+                        Log.w(TAG, "Backup export failed", e);
+                    }
+                    final boolean written = ok;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        UiNotify.shortToast(this, written
+                                ? R.string.backup_export_done : R.string.backup_io_error);
+                    });
+                }, "backup-export").start();
+            });
+
+    /** Backup import (Settings card): the document is read with a size
+     *  cap, fully validated by BackupArchive.parse, and only then
+     *  applied — a malformed file changes nothing. */
+    private final ActivityResultLauncher<Intent> backupImportLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null
+                        || result.getData().getData() == null) return;
+                final Uri source = result.getData().getData();
+                new Thread(() -> {
+                    int outcome;
+                    try (java.io.InputStream in = getContentResolver().openInputStream(source)) {
+                        if (in == null) throw new java.io.IOException("no input stream");
+                        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+                        BoundedSourceCopy.copy(in, buffer, BACKUP_MAX_BYTES, -1);
+                        String json = buffer.toString(
+                                java.nio.charset.StandardCharsets.UTF_8.name());
+                        BackupArchive.apply(getFilesDir(), BackupArchive.parse(json));
+                        outcome = R.string.backup_import_done;
+                    } catch (BackupArchive.BackupFormatException e) {
+                        outcome = R.string.backup_import_invalid;
+                    } catch (Exception e) {
+                        Log.w(TAG, "Backup import failed", e);
+                        outcome = R.string.backup_io_error;
+                    }
+                    final int message = outcome;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        UiNotify.shortToast(this, message);
+                        if (message == R.string.backup_import_done) {
+                            // Imported markers drive switches, style rules
+                            // and switches bound once in onCreate; the
+                            // screen is recreation-safe by design, so
+                            // rebuild it over the restored state.
+                            recreate();
+                        }
+                    });
+                }, "backup-import").start();
+            });
 
     private final AtomicInteger modelProbeGeneration = new AtomicInteger();
     private boolean modelProbeInFlight;
@@ -565,7 +636,31 @@ public class MainActivity extends AppCompatActivity {
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
+        openOnClick(R.id.btn_home_notes, NotesActivity.class);
         openOnClick(R.id.btn_snippets, SnippetsActivity.class);
+        bindBackupActions();
+    }
+
+    private void bindBackupActions() {
+        View exportButton = findViewById(R.id.btn_backup_export);
+        if (exportButton != null) {
+            exportButton.setOnClickListener(v -> {
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, "aura-backup.json");
+                backupExportLauncher.launch(intent);
+            });
+        }
+        View importButton = findViewById(R.id.btn_backup_import);
+        if (importButton != null) {
+            importButton.setOnClickListener(v -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                backupImportLauncher.launch(intent);
+            });
+        }
     }
 
     private void openOnClick(int viewId, Class<?> target) {
