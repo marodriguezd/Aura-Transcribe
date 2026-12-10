@@ -117,10 +117,10 @@ exactly the flip Miguel recorded.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/OverlayPillPolicy.java` | New pure rule `restingSurface(recording, resultPending, panelOpen)`. |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | `mSurfaceResting` tracker (reset in `bindOverlayViews`); `updatePillGlyph()` derives surface + glyph + badge from idleness and repaints on disagreement; `paintRestingSurface()` / `paintCapsuleSurface()` extracted as the only painters; immediate re-derivation on snap completion, `returnToSavedSpot`, `anchorToCaret`, `leaveSnooze`, and before the pill delivery confirmation. |
-| `app/src/main/java/dev/notune/transcribe/OverlayScopeController.java` | `show()` re-derives the pill glyph/surface on every reappearance. |
-| `app/src/test/java/dev/notune/transcribe/OverlayPillPolicyTest.java` | New cases: the resting surface is the only idle surface (all idle combinations), the capsule owns every active state, and the idle glyph always comes from the resting rule (mark, or paste on the same surface). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayPillPolicy.java` | New pure rule `restingSurface(recording, resultPending, panelOpen)`. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | `mSurfaceResting` tracker (reset in `bindOverlayViews`); `updatePillGlyph()` derives surface + glyph + badge from idleness and repaints on disagreement; `paintRestingSurface()` / `paintCapsuleSurface()` extracted as the only painters; immediate re-derivation on snap completion, `returnToSavedSpot`, `anchorToCaret`, `leaveSnooze`, and before the pill delivery confirmation. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayScopeController.java` | `show()` re-derives the pill glyph/surface on every reappearance. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayPillPolicyTest.java` | New cases: the resting surface is the only idle surface (all idle combinations), the capsule owns every active state, and the idle glyph always comes from the resting rule (mark, or paste on the same surface). |
 | `docs/ui/bubble-single-appearance.md` | This doc. |
 | `progress.md` | §1 / §2.K / §6. |
 

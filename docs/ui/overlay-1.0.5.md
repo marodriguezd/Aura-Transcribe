@@ -288,7 +288,7 @@ The loop is:
    reads as the same surface as the floating card (it now shares the 28 dp card
    drawable inside the same fixed 56 dp band), and that AI Fix, Cancel and
    "Listening…" are worded identically on both surfaces in every locale.
-4. Frame cost during dictation: `adb shell dumpsys gfxinfo dev.notune.transcribe`
+4. Frame cost during dictation: `adb shell dumpsys gfxinfo com.marodriguezd.auratranscribe`
    (debug build), plus a visual check that the card growth does not jump the
    window each frame.
 

@@ -104,7 +104,7 @@ fn jni_guard<'local, T>(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLoadModel(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeLoadModel(
     mut env: JNIEnv,
     _class: JClass,
     model_path: JString,
@@ -127,7 +127,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeLo
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeGenerate(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeGenerate(
     mut env: JNIEnv,
     _class: JClass,
     system_prompt: JString,
@@ -165,7 +165,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeGe
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeCancel(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeCancel(
     mut env: JNIEnv,
     _class: JClass,
 ) {
@@ -173,7 +173,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeCa
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeUnload(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeUnload(
     mut env: JNIEnv,
     _class: JClass,
 ) {

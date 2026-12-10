@@ -83,11 +83,11 @@ any existing action:
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/DictationHistory.java` | **New.** Store + pure logic (`load`, `record`, `countWords`, `totalWords`, `today`). |
-| `app/src/main/java/dev/notune/transcribe/MainActivity.java` | `bindHomeHistory` / `refreshHistory` / `renderHistory` / `copyDictation` / `clearHistory`; called from `onCreate` and `onResume`. No existing method changed behaviour. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/DictationHistory.java` | **New.** Store + pure logic (`load`, `record`, `countWords`, `totalWords`, `today`). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/MainActivity.java` | `bindHomeHistory` / `refreshHistory` / `renderHistory` / `copyDictation` / `clearHistory`; called from `onCreate` and `onResume`. No existing method changed behaviour. |
 | `app/src/main/res/layout/activity_main.xml` | Three new cards inserted after `welcome_subtitle`; all existing cards untouched below. |
 | `app/src/main/res/layout/item_dictation.xml` | **New.** One Today row (text + time, 48 dp min height, tap to copy). |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | One hook line in `deliverFinalText` (+ comment). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | One hook line in `deliverFinalText` (+ comment). |
 | `app/src/main/res/values*/strings.xml` (8 locales) | 9 new keys (`home_stats_words`, `home_stats_spoken_so_far`, `home_stats_detail`, `home_start_title`, `home_start_steps`, `home_start_button`, `home_today_title`, `home_history_empty`, `home_history_clear`). |
 | `docs/ui/wispr-home.md` | This document. |
 

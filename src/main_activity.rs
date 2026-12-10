@@ -4,7 +4,7 @@ use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_initNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_MainActivity_initNative(
     env: JNIEnv,
     _class: JClass,
     activity: JObject,

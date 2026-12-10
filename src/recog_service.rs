@@ -111,7 +111,7 @@ fn call_partial(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_initNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_initNative(
     env: JNIEnv,
     _class: JClass,
     service: JObject,
@@ -129,7 +129,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_startListening(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_startListening(
     mut env: JNIEnv,
     _class: JClass,
     service: JObject,
@@ -223,7 +223,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_stopListening(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_stopListening(
     _env: JNIEnv,
     _class: JClass,
 ) {
@@ -238,7 +238,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_cancelNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(
     _env: JNIEnv,
     _class: JClass,
 ) {
@@ -256,11 +256,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService_destroyNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_destroyNative(
     env: JNIEnv,
     class: JClass,
 ) {
-    Java_dev_notune_transcribe_VoiceRecognitionService_cancelNative(env, class);
+    Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(env, class);
 }
 
 fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {

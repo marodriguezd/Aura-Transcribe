@@ -6,7 +6,7 @@ use crate::voice_session::VoiceSessionSlot;
 static FLOATING_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_initNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_initNative(
     env: JNIEnv,
     _class: JClass,
     service: JObject,
@@ -15,7 +15,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_cleanupNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
 ) {
@@ -23,7 +23,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_setEphemeralContext(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_setEphemeralContext(
     mut env: JNIEnv,
     _class: JClass,
     context: JString,
@@ -32,7 +32,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_startRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_startRecording(
     env: JNIEnv,
     _class: JClass,
     auto_stop: jni::sys::jboolean,
@@ -42,7 +42,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_stopRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_stopRecording(
     env: JNIEnv,
     _class: JClass,
 ) {
@@ -50,7 +50,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_FloatingOverlayService_cancelRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_cancelRecording(
     env: JNIEnv,
     _class: JClass,
 ) {
