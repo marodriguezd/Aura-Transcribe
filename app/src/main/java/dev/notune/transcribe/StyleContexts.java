@@ -25,8 +25,8 @@ import java.util.TreeMap;
  * a context on from the Style screen.
  */
 public final class StyleContexts {
-    public static final String FILE_NAME = "pp_style_contexts";
-    public static final String ACTIVE_FILE_NAME = "pp_active_style_context";
+    public static final String FILE_NAME = MarkerStore.PP_STYLE_CONTEXTS;
+    public static final String ACTIVE_FILE_NAME = MarkerStore.PP_ACTIVE_STYLE_CONTEXT;
 
     public static final String PERSONAL = "personal";
     public static final String WORK = "work";

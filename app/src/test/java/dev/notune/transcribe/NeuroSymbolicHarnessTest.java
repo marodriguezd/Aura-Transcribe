@@ -166,6 +166,83 @@ public class NeuroSymbolicHarnessTest {
         assertEquals("Hold the release.", res.finalText());
     }
 
+    private static String repeat(char c, int count) {
+        StringBuilder sb = new StringBuilder(count);
+        for (int i = 0; i < count; i++) sb.append(c);
+        return sb.toString();
+    }
+
+    private static String reconstruct(java.util.List<NeuroSymbolicHarness.TextChunk> chunks) {
+        StringBuilder sb = new StringBuilder();
+        for (NeuroSymbolicHarness.TextChunk chunk : chunks) {
+            sb.append(chunk.separatorBefore).append(chunk.text);
+        }
+        return sb.toString();
+    }
+
+    @Test
+    public void estimateTokensIsConservativeAndCountsTemplateOverhead() {
+        assertEquals(0, NeuroSymbolicHarness.estimateTokens(null));
+        assertEquals(0, NeuroSymbolicHarness.estimateTokens(""));
+        assertEquals(1, NeuroSymbolicHarness.estimateTokens("ab"));
+        assertEquals(2, NeuroSymbolicHarness.estimateTokens("abc"));
+        assertEquals(50, NeuroSymbolicHarness.estimateTokens(repeat('x', 100)));
+        assertEquals(2 + 1 + NeuroSymbolicHarness.CHAT_TEMPLATE_OVERHEAD_TOKENS,
+                NeuroSymbolicHarness.estimatePromptTokens("abcd", "ef"));
+    }
+
+    @Test
+    public void contextSizeForFitKeepsConfiguredWhenItFitsAndStepsUpOtherwise() {
+        // 400 + 512 + 8 = 920 <= 1024: the configured size is kept.
+        assertEquals(1024, NeuroSymbolicHarness.contextSizeForFit(1024, 400, 512));
+        // 900 + 512 + 8 = 1420: the next 256-token step above the need.
+        assertEquals(1536, NeuroSymbolicHarness.contextSizeForFit(1024, 900, 512));
+        // A configured size above the need is never lowered.
+        assertEquals(2048, NeuroSymbolicHarness.contextSizeForFit(2048, 100, 64));
+        // The bridge ceiling caps the raise.
+        assertEquals(4096, NeuroSymbolicHarness.contextSizeForFit(1024, 100000, 512));
+        assertTrue(NeuroSymbolicHarness.promptFitsContext(500, 512, 1024));
+        assertFalse(NeuroSymbolicHarness.promptFitsContext(510, 512, 1024));
+    }
+
+    @Test
+    public void splitIntoChunksRespectsBudgetAndReconstructsTheInput() {
+        String text = "Primera frase del dictado. Segunda frase con algo más de texto.\n"
+                + "Un segundo párrafo completo. Y otra frase final.";
+        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
+                NeuroSymbolicHarness.splitIntoChunks(text, 60);
+        assertTrue(chunks.size() > 1);
+        for (NeuroSymbolicHarness.TextChunk chunk : chunks) {
+            assertTrue("chunk over budget: " + chunk.text.length(),
+                    chunk.text.length() <= 60);
+        }
+        assertEquals("", chunks.get(0).separatorBefore);
+        assertEquals(text, reconstruct(chunks));
+    }
+
+    @Test
+    public void splitIntoChunksHardSplitsASingleOverlongWord() {
+        String word = repeat('a', 250);
+        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
+                NeuroSymbolicHarness.splitIntoChunks(word, 100);
+        assertEquals(3, chunks.size());
+        assertEquals(100, chunks.get(0).text.length());
+        assertEquals(100, chunks.get(1).text.length());
+        assertEquals(50, chunks.get(2).text.length());
+        assertEquals(word, reconstruct(chunks));
+    }
+
+    @Test
+    public void splitIntoChunksKeepsShortAndEmptyTextWhole() {
+        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
+                NeuroSymbolicHarness.splitIntoChunks("hola mundo", 100);
+        assertEquals(1, chunks.size());
+        assertEquals("hola mundo", chunks.get(0).text);
+        assertEquals("", chunks.get(0).separatorBefore);
+        assertTrue(NeuroSymbolicHarness.splitIntoChunks("", 100).isEmpty());
+        assertTrue(NeuroSymbolicHarness.splitIntoChunks(null, 100).isEmpty());
+    }
+
     @Test
     public void buildLocalPromptCapsTextBeforeTo160CharsAndUsesCompactDefaultPrompt() {
         StringBuilder longBefore = new StringBuilder();

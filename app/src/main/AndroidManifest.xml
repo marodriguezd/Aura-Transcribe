@@ -22,6 +22,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- AI post-processing (fork addition): calls an OpenAI-compatible API -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 (API 37) runtime permission: requested only from the
+         post-processing settings when the configured base URL points at a
+         LAN address (see LanEndpointPolicy); harmless on older versions. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

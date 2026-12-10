@@ -24,47 +24,30 @@ package dev.notune.transcribe;
  * </ul>
  *
  * <p>Pure logic (no Android calls) so it is unit-testable on the JVM.
+ *
+ * <p>Each destination carries only what the navigation logic reads —
+ * its menu item id and its ScrollView id. The labels and icons live in
+ * {@code @menu/nav_main} (the bar renders them, this class never did),
+ * and the content views belong to the layout; earlier revisions also
+ * carried {@code titleRes}/{@code iconRes}/{@code contentIds} copies
+ * that only the unit test read (removed in feat/app-layer-dedup).
  */
 public final class MainDestinations {
 
     public enum Destination {
-        HOME(R.string.nav_home, R.drawable.ic_home, R.id.nav_home,
-                R.id.scroll_home,
-                new int[]{R.id.card_home_stats, R.id.card_home_start,
-                        R.id.card_home_today}),
-        DICTIONARY(R.string.nav_dictionary, R.drawable.ic_dictionary,
-                R.id.nav_dictionary, R.id.scroll_dictionary,
-                new int[]{R.id.card_dictionary}),
-        STYLE(R.string.nav_style, R.drawable.ic_style, R.id.nav_style,
-                R.id.scroll_style,
-                new int[]{R.id.toggle_style_context, R.id.card_style,
-                        R.id.layout_preset_cards}),
-        SETTINGS(R.string.nav_settings, R.drawable.ic_settings,
-                R.id.nav_settings, R.id.scroll_settings,
-                new int[]{R.id.card_appearance, R.id.card_voice,
-                        R.id.card_floating, R.id.card_audio_input,
-                        R.id.card_subtitles, R.id.card_models,
-                        R.id.card_post_process, R.id.card_ime,
-                        R.id.card_settings});
+        HOME(R.id.nav_home, R.id.scroll_home),
+        DICTIONARY(R.id.nav_dictionary, R.id.scroll_dictionary),
+        STYLE(R.id.nav_style, R.id.scroll_style),
+        SETTINGS(R.id.nav_settings, R.id.scroll_settings);
 
-        /** Short label shown under the navigation icon. */
-        public final int titleRes;
-        /** Icon shown in the navigation bar. */
-        public final int iconRes;
         /** Menu item id in {@code @menu/nav_main}. */
         public final int menuItemId;
         /** The ScrollView that holds this destination's content. */
         public final int scrollViewId;
-        /** Content views that belong to this destination, in file order. */
-        public final int[] contentIds;
 
-        Destination(int titleRes, int iconRes, int menuItemId, int scrollViewId,
-                int[] contentIds) {
-            this.titleRes = titleRes;
-            this.iconRes = iconRes;
+        Destination(int menuItemId, int scrollViewId) {
             this.menuItemId = menuItemId;
             this.scrollViewId = scrollViewId;
-            this.contentIds = contentIds;
         }
     }
 
