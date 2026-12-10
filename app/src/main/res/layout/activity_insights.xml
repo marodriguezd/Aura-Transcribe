@@ -249,7 +249,7 @@
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:layout_marginBottom="12dp" />
 
-                            <dev.notune.transcribe.InsightsChartView
+                            <com.marodriguezd.auratranscribe.InsightsChartView
                                 android:id="@+id/chart_insights_activity"
                                 android:layout_width="match_parent"
                                 android:layout_height="120dp"

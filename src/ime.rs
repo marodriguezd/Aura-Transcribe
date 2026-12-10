@@ -6,7 +6,7 @@ use crate::voice_session::VoiceSessionSlot;
 static IME_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_initNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_initNative(
     env: JNIEnv,
     _class: JClass,
     service: JObject,
@@ -15,7 +15,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_cleanupNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
 ) {
@@ -23,7 +23,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_setEphemeralContext(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_setEphemeralContext(
     mut env: JNIEnv,
     _class: JClass,
     context: JString,
@@ -32,7 +32,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_startRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_startRecording(
     env: JNIEnv,
     _class: JClass,
     auto_stop: jni::sys::jboolean,
@@ -42,7 +42,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_stopRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_stopRecording(
     env: JNIEnv,
     _class: JClass,
 ) {
@@ -50,7 +50,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_RustInputMethodService_cancelRecording(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_cancelRecording(
     env: JNIEnv,
     _class: JClass,
 ) {

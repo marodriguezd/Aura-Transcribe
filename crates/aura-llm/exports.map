@@ -1,6 +1,6 @@
 {
     global:
-        Java_dev_notune_transcribe_LocalLlmBridge_*;
+        Java_com_marodriguezd_auratranscribe_LocalLlmBridge_*;
     local:
         *;
 };

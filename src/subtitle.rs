@@ -454,7 +454,7 @@ fn run_stream_worker(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_initNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_initNative(
     env: JNIEnv,
     _class: JClass,
     service: JObject,
@@ -674,7 +674,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_cleanupNative(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
 ) {
@@ -689,7 +689,7 @@ thread_local! {
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_pushAudio(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_pushAudio(
     env: JNIEnv,
     _class: JClass,
     data: jni::objects::JFloatArray,

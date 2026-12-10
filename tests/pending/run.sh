@@ -17,7 +17,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 out="$repo/build/target-tests"
 
-tests=("$here"/java/dev/notune/transcribe/*Test.java)
+tests=("$here"/java/com/marodriguezd/auratranscribe/*Test.java)
 total=0
 for t in "${tests[@]}"; do
     [ -e "$t" ] && total=$((total + 1))
@@ -66,7 +66,7 @@ for t in "${tests[@]}"; do
         continue
     fi
     if java -cp "$out/tests:$test_cp" org.junit.runner.JUnitCore \
-            "dev.notune.transcribe.$name" >>"$failures" 2>&1; then
+            "com.marodriguezd.auratranscribe.$name" >>"$failures" 2>&1; then
         passed=$((passed + 1))
     else
         echo "FAIL $name"

@@ -454,6 +454,16 @@
 - [ ] Comprobación en `A059` pendiente: configurar un proveedor real con su clave, transcribir un archivo por la nube, forzar un fallo (clave errónea, sin red) y ver la caída al modelo local con su aviso en la pantalla de resultado
 - [ ] Seguimiento explícito (fuera de esta rama): el dictado en vivo (burbuja, IME, popup y servicio de reconocimiento) sigue solo con el motor local — la captura en vivo la posee la sesión Rust (`voice_session.rs`) y no existe ruta PCM hacia Java; cablearlo exige una vía de audio nueva (y paridad JNI si la ruta acaba siendo nativa). El ajuste `model_translate` tampoco se aplica a la vía nube en esta rama
 
+
+### AS. Renombrado de identidad: `com.marodriguezd.auratranscribe`
+- [x] Origen: decisión de Miguel (10 dic 2026) al cerrar el maratón de las 11 PRs — patrón estándar de identidad en todas sus apps (`com.marodriguezd.<app>`, como Zen y HairWashTracker); renombrado COMPLETO, no solo el `applicationId`.
+- [x] Paquete/namespace Java: `dev.notune.transcribe` → `com.marodriguezd.auratranscribe` (árboles main/test/androidTest movidos con `git mv`: 125 + 97 + 1 ficheros); `applicationId`: `com.auratranscribe.app` → `com.marodriguezd.auratranscribe`.
+- [x] JNI bilateral: prefijo `Java_dev_notune_transcribe_` → `Java_com_marodriguezd_auratranscribe_` en Java y en Rust a la vez (incluido `crates/aura-llm` y su `exports.map`); paridad 36/36 verificada por `check_jni_parity.py`. Los archivos congelados del IME reciben el mismo tratamiento mecánico, sin cambios de comportamiento.
+- [x] La historia queda veraz: las entradas pasadas de `CHANGELOG.md` y las secciones §2/filas §6 antiguas de este tracker conservan los nombres viejos; la atribución al proyecto original (notune) en `README.md`/`ABOUT.md`/`THIRD_PARTY_NOTICES.md` se mantiene.
+- [x] `check_*.py` + `test_*.py` locales y `cargo fmt --check`; los scripts que fijaban la ruta o el paquete antiguos como contrato (`check_license_docs.py` y sus tests, fixtures del test de paridad JNI) actualizados al nombre nuevo.
+- [ ] PR y CI (la subida la hace el agente principal)
+- [ ] Comprobación en `A059` pendiente: la app se instala como app NUEVA (identidad distinta): los modelos descargados y los ajustes de la instalación anterior no migran solos.
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -466,9 +476,9 @@
 
 | Área | Archivo(s) | Notas |
 |---|---|---|
-| StrictMode MainActivity | `app/src/main/java/dev/notune/transcribe/MainActivity.java` | `maybeDownloadDebugModel`, `startMicTest` |
-| StrictMode overlay | `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | `savedSpot` / `loadBubblePosition` |
-| StrictMode audio | `app/src/main/java/dev/notune/transcribe/AudioDeviceManager.java`, `SettingsManager.java` | Reutilizar la caché `mic_mode` de 1.0.9 |
+| StrictMode MainActivity | `app/src/main/java/com/marodriguezd/auratranscribe/MainActivity.java` | `maybeDownloadDebugModel`, `startMicTest` |
+| StrictMode overlay | `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | `savedSpot` / `loadBubblePosition` |
+| StrictMode audio | `app/src/main/java/com/marodriguezd/auratranscribe/AudioDeviceManager.java`, `SettingsManager.java` | Reutilizar la caché `mic_mode` de 1.0.9 |
 | Overlay / píldora | `FloatingOverlayService.java`, `OverlayPillPolicy.java`, `OverlaySnoozeController.java` | Snooze y notificación |
 | Subtítulos | `LiveSubtitleService.java`, `OnDeviceSubtitleTranslator.java` | Traducción ML Kit / batch |
 | Docs | `progress.md`, `AGENTS.md`, `CHANGELOG.md`, `RELEASE_NOTES.md` | Mantener sincronizados |
@@ -548,6 +558,7 @@
 | 2026-12-10 | Notas rápidas y export/import (`feat/notes-and-export`, desde `main` `4e3979c`) | Bloque del gap analysis: `NotesStore` (marcador `notes` en `MarkerStore`, formato de líneas como el historial, 500/4000 de topes) + pantalla de Notas desde tarjeta de Inicio (lista, editar, borrar, tocar para copiar); el dictado de burbuja que acaba `COPIED` se guarda también como nota en el punto de entrega, sin tocar el flujo de portapapeles ni los estados; `BackupArchive` puro (JSON v1: diccionario + candidatas + marcadores + perfiles de prompt) con validación completa previa, claves desconocidas ignoradas, credenciales y estado transitorio excluidos en ambos sentidos, y UI SAF en Ajustes (crear/abrir documento, tope 4 MiB, `recreate()` tras importar); tests nuevos `NotesStoreTest` (8) y `BackupArchiveTest` (11), `MarkerStoreTest` ampliado con `notes`; 25 strings nuevas en 8 locales | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes (agente principal); comprobación en `A059` pendiente (ver §2.AO) |
 | 2026-12-10 | Exportación SRT de transcripciones y subtítulos (`feat/subtitle-export`, desde `main` `4e3979c`) | Bloque 9 del gap analysis Aura vs Wispr: `SrtFormatter` + `SubtitleCueLog` puros con tests JUnit nuevos; transcripción de archivos con un cue por trozo de decodificación de 30 s (el último con su duración real) y Guardar (SAF)/Compartir junto al resultado en texto plano, renderizado desde la transcripción cruda por trozos; subtítulos en vivo con registro acotado (500) de finalizados con desplazamiento desde el inicio de sesión, volcado a `filesDir()/last_subtitle_session.srt` al terminar y oferta de guardado en la pantalla de subtítulos; 5 strings nuevas en 8 locales; overlay, IME, JNI y Rust sin tocar | **PASS** local (`check_*.py` 6/6 + `test_*.py` 10/10); PR, CI y comprobación en `A059` pendientes. |
 | 2026-12-10 | ASR en la nube opcional BYOK (`feat/cloud-asr-byok`, desde `main` `4e3979c`) | Bloque 6 del gap analysis (ver §2.AN): capa de proveedores con dos formas (OpenAI-compatible `/audio/transcriptions` para OpenAI/Groq/personalizado y Gemini `generateContent` con audio inline), `SecureCredentialStore` generalizado por nombre de fichero para la segunda credencial `cloud_asr_api_key_enc` sin tocar la de PP, tarjeta «Motor de transcripción» en Modelos con el aviso de que la nube envía el audio fuera del dispositivo junto al selector, y superficie de archivos cableada de punta a punta sobre el pipeline de trozos de 30 s con caída al motor local avisada ante cualquier fallo o configuración incompleta; dictado en vivo documentado como seguimiento (la captura la posee la sesión Rust); 12 strings en 8 locales; JNI, Rust e IME sin tocar | **PASS** local (`check_*.py` + `test_*.py` 16/16); PR y CI pendientes (agente principal); comprobación en `A059` pendiente (ver §2.AN). |
+| 2026-12-10 | Renombrado de identidad (`refactor/package-rename`, desde `main` `5f9412d`) | Decisión de Miguel: identidad completa a su patrón estándar `com.marodriguezd.auratranscribe` — namespace y paquete Java (árboles main/test/androidTest movidos con `git mv`), `applicationId` y prefijo JNI `Java_com_marodriguezd_auratranscribe_*` en Java y Rust a la vez (paridad 36/36); comentario del gradle reescrito; historia (CHANGELOG y §2/§6 antiguos) y atribución a notune intactas; contratos de scripts actualizados al nombre nuevo | **PASS** local (`check_*.py` + `test_*.py`, `cargo fmt --check`); PR y CI pendientes (agente principal); la app se reinstala como nueva en `A059`. |
 
 ---
 

@@ -471,8 +471,8 @@ class JniParityGateTest(unittest.TestCase):
         copy = self.tmp / "repo-copy"
         (copy / "src").mkdir(parents=True)
         shutil.copytree(
-            REPO_ROOT / "app" / "src" / "main" / "java" / "dev" / "notune" / "transcribe",
-            copy / "app" / "src" / "main" / "java" / "dev" / "notune" / "transcribe",
+            REPO_ROOT / "app" / "src" / "main" / "java" / "com" / "marodriguezd" / "auratranscribe",
+            copy / "app" / "src" / "main" / "java" / "com" / "marodriguezd" / "auratranscribe",
         )
         for source in (REPO_ROOT / "src").glob("*.rs"):
             shutil.copy2(source, copy / "src" / source.name)
@@ -488,7 +488,7 @@ class JniParityGateTest(unittest.TestCase):
         self.assertGreaterEqual(self.verified_count(out), 29)
 
         target = copy / "src" / "recognize.rs"
-        original = "Java_dev_notune_transcribe_RecognizeActivity_initNative"
+        original = "Java_com_marodriguezd_auratranscribe_RecognizeActivity_initNative"
         mutated = original + "X"
         text = target.read_text(encoding="utf-8")
         self.assertIn(original, text)

@@ -101,9 +101,9 @@ on this host):
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/WaveformEnvelope.java` | `DISPLAY_GAIN` / `SOFT_KNEE` constants, new pure `shape(level)`, `target` routes through it; class doc updated. |
-| `app/src/main/java/dev/notune/transcribe/WaveformView.java` | `GAP_RATIO` 0.85 → 0.65 (thicker bars, same pill size). |
-| `app/src/test/java/dev/notune/transcribe/WaveformEnvelopeTest.java` | 5 new shaping tests; 1 linear-contract test replaced by the unit-range contract. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/WaveformEnvelope.java` | `DISPLAY_GAIN` / `SOFT_KNEE` constants, new pure `shape(level)`, `target` routes through it; class doc updated. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/WaveformView.java` | `GAP_RATIO` 0.85 → 0.65 (thicker bars, same pill size). |
+| `app/src/test/java/com/marodriguezd/auratranscribe/WaveformEnvelopeTest.java` | 5 new shaping tests; 1 linear-contract test replaced by the unit-range contract. |
 | `docs/ui/waveform-gain.md` | This doc. |
 | `progress.md` | §1 / §2.P / §6. |
 

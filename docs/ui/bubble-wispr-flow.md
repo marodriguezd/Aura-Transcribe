@@ -191,16 +191,16 @@ transcript swapped the Aura mark for the paste glyph.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/OverlayScopePolicy.java` | `shouldShow` takes every signal explicitly: session and waiting-transcript wins, the accessibility branch, the keyboard-as-field branch without accessibility (API 30+ signal), and the no-signal fallback; class javadoc records the rule. |
-| `app/src/main/java/dev/notune/transcribe/OverlayScopeController.java` | `apply()` passes the separated signals (keyboard signal = API 30+, transcript waiting via the service). |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | New `isTranscriptWaiting()`; `handleImeVisibility` re-derives the scope on keyboard open/close only when accessibility is off; `deliverFinalText` comment for the new copied flow (the `PILL_PASTE` branch already existed); paste badge wiring in `bindOverlayViews` / `updatePillGlyph`; `updatePillDescription` now takes the resting announcement. |
-| `app/src/main/java/dev/notune/transcribe/OverlayPillPolicy.java` | `restingGlyph()` is always the mark; new `showsRestingPasteBadge`; `showsRestingBadge` simplified to the accessibility flag alone; new `RestingAnnouncement` + `restingAnnouncement` for TalkBack. |
-| `app/src/main/java/dev/notune/transcribe/OverlayBubbleMode.java` | `opensCardOnFinalText` opens the card only for `FAILED`; javadoc records the Wispr copied flow. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayScopePolicy.java` | `shouldShow` takes every signal explicitly: session and waiting-transcript wins, the accessibility branch, the keyboard-as-field branch without accessibility (API 30+ signal), and the no-signal fallback; class javadoc records the rule. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayScopeController.java` | `apply()` passes the separated signals (keyboard signal = API 30+, transcript waiting via the service). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | New `isTranscriptWaiting()`; `handleImeVisibility` re-derives the scope on keyboard open/close only when accessibility is off; `deliverFinalText` comment for the new copied flow (the `PILL_PASTE` branch already existed); paste badge wiring in `bindOverlayViews` / `updatePillGlyph`; `updatePillDescription` now takes the resting announcement. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayPillPolicy.java` | `restingGlyph()` is always the mark; new `showsRestingPasteBadge`; `showsRestingBadge` simplified to the accessibility flag alone; new `RestingAnnouncement` + `restingAnnouncement` for TalkBack. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubbleMode.java` | `opensCardOnFinalText` opens the card only for `FAILED`; javadoc records the Wispr copied flow. |
 | `app/src/main/res/layout/overlay_floating_dictation.xml` | New `floating_paste_badge` view in the centre piece (top-start corner). |
 | `app/src/main/res/drawable/bg_resting_paste_badge.xml` | **New.** Primary disc with inverse ring for the paste badge. |
-| `app/src/test/java/dev/notune/transcribe/OverlayScopePolicyTest.java` | Rewritten for the explicit-signal rule: keyboard-as-field with and without accessibility, no-signal fallback, session and waiting-transcript wins, scope off. |
-| `app/src/test/java/dev/notune/transcribe/OverlayPillPolicyTest.java` | Resting glyph is always the mark; paste badge rule; badges coexist; resting announcement priority. |
-| `app/src/test/java/dev/notune/transcribe/OverlayBubbleModeTest.java` | Only `FAILED` opens the card on the final text now. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayScopePolicyTest.java` | Rewritten for the explicit-signal rule: keyboard-as-field with and without accessibility, no-signal fallback, session and waiting-transcript wins, scope off. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayPillPolicyTest.java` | Resting glyph is always the mark; paste badge rule; badges coexist; resting announcement priority. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubbleModeTest.java` | Only `FAILED` opens the card on the final text now. |
 | `docs/ui/bubble-wispr-flow.md` | This doc. |
 | `progress.md` | §1 / §2.M / §6. |
 

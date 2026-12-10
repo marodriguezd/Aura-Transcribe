@@ -152,9 +152,9 @@ marker untouched.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/OverlayWindowGeometry.java` | New pure rules `clampYAboveKeyboard` and `effectiveBottomInset`. |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | Helpers `imeMarginPx` / `knownImeHeight` / `clampYForKeyboard` / `displacedYForKeyboard`; live drag clamp; keyboard-aware snap; saved-spot and return-home displacements; anchor effective bottom inset; session-start Y clamp in `clampPillToScreen`; stale `mPreImeY` dropped when the keyboard closes behind the open card. |
-| `app/src/test/java/dev/notune/transcribe/OverlayWindowGeometryTest.java` | 7 new cases: no-keyboard equivalence, exact margin lift, uncovered bubble untouched, status-bar floor under a giant keyboard, short-screen floor, effective inset with/without keyboard. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayWindowGeometry.java` | New pure rules `clampYAboveKeyboard` and `effectiveBottomInset`. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | Helpers `imeMarginPx` / `knownImeHeight` / `clampYForKeyboard` / `displacedYForKeyboard`; live drag clamp; keyboard-aware snap; saved-spot and return-home displacements; anchor effective bottom inset; session-start Y clamp in `clampPillToScreen`; stale `mPreImeY` dropped when the keyboard closes behind the open card. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayWindowGeometryTest.java` | 7 new cases: no-keyboard equivalence, exact margin lift, uncovered bubble untouched, status-bar floor under a giant keyboard, short-screen floor, effective inset with/without keyboard. |
 | `docs/ui/bubble-above-keyboard.md` | This doc. |
 | `progress.md` | §1 / §2.P / §6. |
 

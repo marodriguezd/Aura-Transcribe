@@ -1,0 +1,223 @@
+package com.marodriguezd.auratranscribe;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+public class CorrectionLearnerTest {
+
+    private File filesDir;
+    private CorrectionLearner learner;
+
+    @Before
+    public void setUp() throws IOException {
+        filesDir = Files.createTempDirectory("correction-learner").toFile();
+        learner = new CorrectionLearner(filesDir);
+    }
+
+    @After
+    public void tearDown() {
+        deleteRecursively(filesDir);
+    }
+
+    private String customWords() {
+        return MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, "");
+    }
+
+    private void assertPromotesOnSecondOccurrence(String heard, String fixed) {
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation("probando " + heard + " hoy", "probando " + fixed + " hoy"));
+        assertEquals(CorrectionLearner.Outcome.PROMOTED,
+                learner.recordObservation("usando " + heard + " ahora", "usando " + fixed + " ahora"));
+        assertFalse(learner.loadCandidates().containsKey(fixed));
+    }
+
+    @Test
+    public void phoneticAndTypoCorrectionsPromoteAndAppendInCustomWordsFormat() {
+        assertPromotesOnSecondOccurrence("nemotrón", "Nemotron");
+        assertEquals("Nemotron", customWords());
+
+        assertPromotesOnSecondOccurrence("quén", "Qwen");
+        assertEquals("Nemotron\nQwen", customWords());
+    }
+
+    @Test
+    public void casingOnlyFixIsLearnable() {
+        assertEquals("Antigravity", CorrectionLearner.extractSingleWordCorrection(
+                "using antigravity today", "using Antigravity today"));
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation("using antigravity today", "using Antigravity today"));
+        assertEquals(CorrectionLearner.Outcome.PROMOTED,
+                learner.recordObservation("open antigravity now", "open Antigravity now"));
+        assertEquals("Antigravity", customWords());
+    }
+
+    @Test
+    public void surroundingContextIsolatesOneChangedWordOrIgnoresAnUntouchedSpan() {
+        assertEquals("Nemotron", CorrectionLearner.extractSingleWordCorrection(
+                "probando nemotrón hoy",
+                "Hola equipo, estoy probando Nemotron hoy en producción."));
+        assertNull(CorrectionLearner.extractSingleWordCorrection(
+                "probando nemotrón hoy",
+                "Hola equipo, estoy probando nemotrón hoy en producción."));
+    }
+
+    @Test
+    public void rejectsRewritesDeletionsNumbersContactsAndUnrelatedSwaps() {
+        String[][] rejected = {
+                {"hello world today", "goodbye planet today"},
+                {"hello brave world", "hello world"},
+                {"version 1234 ready", "version 1235 ready"},
+                {"contact user@example.org", "contact user@example.com"},
+                {"open https://example.org", "open https://example.com"},
+                {"visit www.example.org", "visit www.example.com"},
+                {"go to ax now", "go to ok now"},
+                {"the cat slept", "the dog slept"},
+                {"same text", "same text"},
+        };
+        for (String[] pair : rejected) {
+            assertNull(pair[0] + " -> " + pair[1],
+                    CorrectionLearner.extractSingleWordCorrection(pair[0], pair[1]));
+        }
+    }
+
+    @Test
+    public void wordsAlreadyInTheDictionaryAreNotDuplicatedButCasingUpgradesAre() throws IOException {
+        Files.write(new File(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE).toPath(),
+                "# comment\nNemotron\nqwen".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy"));
+        assertTrue(learner.loadCandidates().isEmpty());
+
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation("usando qwen hoy", "usando Qwen hoy"));
+        assertEquals(CorrectionLearner.Outcome.PROMOTED,
+                learner.recordObservation("probando qwen ahora", "probando Qwen ahora"));
+        assertEquals("# comment\nNemotron\nqwen\nQwen", customWords());
+    }
+
+    @Test
+    public void candidateStoreKeepsOnlyTheNewestTwoHundredEntries() {
+        int total = CorrectionLearner.MAX_CANDIDATES + 25;
+        for (int i = 0; i < total; i++) {
+            assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                    learner.recordObservation("say word" + i + "x now", "say Word" + i + "x now"));
+        }
+        Map<String, Integer> candidates = learner.loadCandidates();
+        assertEquals(CorrectionLearner.MAX_CANDIDATES, candidates.size());
+        assertFalse(candidates.containsKey("Word0x"));
+        assertFalse(candidates.containsKey("Word24x"));
+        assertTrue(candidates.containsKey("Word25x"));
+        assertTrue(candidates.containsKey("Word" + (total - 1) + "x"));
+    }
+
+    @Test
+    public void parseCustomWordsKeepsPairLinesAsSingleEntries() {
+        java.util.Set<String> entries = CorrectionLearner.parseCustomWords(
+                "# comment\nMadrid\nmadriz => Madrid\nNew York");
+        assertEquals(3, entries.size());
+        assertTrue(entries.contains("madriz => Madrid"));
+        assertTrue(entries.contains("Madrid"));
+        assertTrue(entries.contains("New York"));
+    }
+
+    @Test
+    public void parsePairSplitsValidPairsAndRejectsBrokenOnes() {
+        String[] pair = CorrectionLearner.parsePair("madriz => Madrid");
+        assertEquals("madriz", pair[0]);
+        assertEquals("Madrid", pair[1]);
+
+        String[] tight = CorrectionLearner.parsePair("nueva york=>New York");
+        assertEquals("nueva york", tight[0]);
+        assertEquals("New York", tight[1]);
+
+        assertTrue(CorrectionLearner.isPairLine("madriz => Madrid"));
+        assertNull(CorrectionLearner.parsePair("Madrid"));
+        assertNull(CorrectionLearner.parsePair("=> Madrid"));
+        assertNull(CorrectionLearner.parsePair("madriz =>"));
+        assertNull(CorrectionLearner.parsePair("=>"));
+        assertNull(CorrectionLearner.parsePair("# madriz => Madrid"));
+        assertNull(CorrectionLearner.parsePair(null));
+        assertFalse(CorrectionLearner.isPairLine("Madrid"));
+    }
+
+    @Test
+    public void promoteCandidateAddsTheWordAndClearsTheCandidate() {
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
+
+        assertTrue(learner.promoteCandidate("Nemotron"));
+        assertEquals("Nemotron", customWords());
+        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
+
+        assertFalse(learner.promoteCandidate("Nemotron"));
+        assertFalse(learner.promoteCandidate("NeverSeen"));
+    }
+
+    @Test
+    public void removeCandidateClearsThePendingCountOnce() {
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
+        assertTrue(learner.removeCandidate("Nemotron"));
+        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
+        assertFalse(learner.removeCandidate("Nemotron"));
+    }
+
+    @Test
+    public void observationWindowDebouncesIntermediateKeystrokesAndEvaluatesOnlyTheFinalText() {
+        long t0 = 1_000L;
+        CorrectionLearner.ObservationWindow window =
+                new CorrectionLearner.ObservationWindow("probando nemotrón hoy", "com.example.app", t0);
+
+        assertTrue(window.onEdit("probando nemotró hoy", t0 + 1_000L));
+        assertFalse(window.isDebounceElapsed(t0 + 2_000L));
+        assertTrue(window.onEdit("probando Nemotr hoy", t0 + 2_000L));
+        assertTrue(window.onEdit("probando Nemotron hoy", t0 + 3_000L));
+        assertFalse(window.isDebounceElapsed(t0 + 5_499L));
+        assertTrue(window.isDebounceElapsed(t0 + 5_500L));
+
+        String observed = window.consumeForEvaluation();
+        assertEquals("probando Nemotron hoy", observed);
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation(window.getOriginalInserted(), observed));
+        assertEquals(1, learner.loadCandidates().size());
+        assertNull(window.consumeForEvaluation());
+
+        CorrectionLearner.ObservationWindow expired =
+                new CorrectionLearner.ObservationWindow("usando quén hoy", "com.example.app", t0);
+        assertFalse(expired.onEdit("usando Qwen hoy", t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
+        assertTrue(expired.isExpired(t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
+        assertNull(expired.consumeForEvaluation());
+    }
+
+    @Test
+    public void toStringNeverLeaksUserWords() {
+        CorrectionLearner.ObservationWindow window =
+                new CorrectionLearner.ObservationWindow("secret_token_xyz", "com.example.app", 0L);
+        window.onEdit("Secret_Token_XYZ", 500L);
+        assertFalse(window.toString().contains("secret_token_xyz"));
+        assertFalse(window.toString().contains("Secret_Token_XYZ"));
+        assertFalse(learner.toString().contains("secret_token_xyz"));
+    }
+
+    private static void deleteRecursively(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) deleteRecursively(child);
+        }
+        file.delete();
+    }
+}

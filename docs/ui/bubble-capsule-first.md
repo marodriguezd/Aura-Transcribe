@@ -125,15 +125,15 @@ too is an obvious follow-up, deliberately left out of this scope.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/OverlayBubbleMode.java` | Default flips to `COMPACT` (absent/blank/unknown); `opensCardOnProcessing` now false in both modes; new `opensCardOnFinalText`; javadoc documents the explicit-choice mechanism (the marker is written only by the mode button). |
-| `app/src/main/java/dev/notune/transcribe/OverlayPillPolicy.java` | `Glyph.MARK`; new `restingGlyph` + `showsRestingBadge`. Active `glyph` precedence untouched. |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | `mBubbleMode` defaults to `COMPACT`; `deliverFinalText` opens the card on a final text that needs review; resting glyph + badge wiring in `updatePillGlyph` / `updatePillDescription`; `RESTING_PILL_HEIGHT_DP`, row-height and surface swap in `applyRestingAppearance` / `applyPillAppearance`; `pillWindowHeightPx()` for the active-capsule height fallbacks. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubbleMode.java` | Default flips to `COMPACT` (absent/blank/unknown); `opensCardOnProcessing` now false in both modes; new `opensCardOnFinalText`; javadoc documents the explicit-choice mechanism (the marker is written only by the mode button). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayPillPolicy.java` | `Glyph.MARK`; new `restingGlyph` + `showsRestingBadge`. Active `glyph` precedence untouched. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | `mBubbleMode` defaults to `COMPACT`; `deliverFinalText` opens the card on a final text that needs review; resting glyph + badge wiring in `updatePillGlyph` / `updatePillDescription`; `RESTING_PILL_HEIGHT_DP`, row-height and surface swap in `applyRestingAppearance` / `applyPillAppearance`; `pillWindowHeightPx()` for the active-capsule height fallbacks. |
 | `app/src/main/res/drawable/ic_aura_mark.xml` | **New.** The Aura mark: an "A" of voice bars. |
 | `app/src/main/res/drawable/bg_resting_pill.xml` | **New.** Rounded-square (16 dp) inverse surface for the resting piece. |
 | `app/src/main/res/drawable/bg_resting_badge.xml` | **New.** Error dot with an inverse-surface ring. |
 | `app/src/main/res/layout/overlay_floating_dictation.xml` | `floating_resting_badge` view in the centre piece. |
-| `app/src/test/java/dev/notune/transcribe/OverlayBubbleModeTest.java` | Defaults updated to the new contract; new cases: stored `expanded` is an explicit choice, processing never opens the card, final text opens it only when it needs review. |
-| `app/src/test/java/dev/notune/transcribe/OverlayPillPolicyTest.java` | New cases: resting glyph is the mark, paste survives at rest, badge only with the mark + missing accessibility. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubbleModeTest.java` | Defaults updated to the new contract; new cases: stored `expanded` is an explicit choice, processing never opens the card, final text opens it only when it needs review. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayPillPolicyTest.java` | New cases: resting glyph is the mark, paste survives at rest, badge only with the mark + missing accessibility. |
 | `docs/ui/bubble-capsule-first.md` | This doc. |
 | `progress.md` | §1 / §2.J / §6. |
 
