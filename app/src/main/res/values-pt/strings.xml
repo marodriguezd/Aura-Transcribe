@@ -73,7 +73,7 @@
     <string name="pack_pro_title">Definições de pós-processamento com IA</string>
     <string name="pack_pro_desc">Limpeza opcional com IA das suas transcrições: correção, pontuação e formatação inteligente. Abre as definições de pós-processamento — não é um modelo de voz.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para áudio com ruído, sotaques fortes e transcrição em 99 idiomas.</string>
-    <string name="models_desc">Nenhum modelo vem incluído no app: o ativo é um arquivo neste telefone — o que você escolheu na primeira execução, ou qualquer modelo GGUF do transcribe.cpp que tenha baixado. O app permanece totalmente offline; os downloads acontecem no seu navegador. O teclado de voz aplica uma troca de modelo após reiniciar.</string>
+    <string name="models_desc" formatted="false">Nenhum modelo vem incluído no app: o ativo é um arquivo neste telefone — o que você escolheu na primeira execução, ou qualquer modelo GGUF do transcribe.cpp que tenha baixado. Os downloads acontecem aqui mesmo no app; o reconhecimento é 100% no dispositivo e o app só fica online quando você pede para baixar um modelo. O teclado de voz aplica uma troca de modelo após reiniciar.</string>
     <string name="models_loading">Carregando modelo…</string>
     <string name="models_import">Importar arquivo de modelo (.gguf)</string>
     <string name="models_importing">Importando %1$s…</string>
@@ -83,8 +83,21 @@
     <string name="models_import_bad_title">Não é um modelo GGUF</string>
     <string name="models_import_bad_body">Selecione um arquivo de modelo .gguf para o transcribe.cpp. Toque em «Onde obter modelos» para os links de download.</string>
     <string name="models_links">Onde obter modelos</string>
-    <string name="models_links_title">Downloads de modelos (abrir no navegador)</string>
+    <string name="models_links_title">Downloads de modelos</string>
     <string name="models_no_browser">Nenhum navegador encontrado para abrir o link.</string>
+    <string name="model_download_channel_name">Downloads de modelos</string>
+    <string name="model_download_channel_desc">Progresso dos downloads de modelos de voz</string>
+    <string name="model_download_downloading">Baixando %1$s…</string>
+    <string name="model_download_progress">Baixando %1$s · %2$d%%</string>
+    <string name="model_download_verifying">Verificando %1$s…</string>
+    <string name="model_download_done">%1$s baixado — pronto para usar</string>
+    <string name="model_download_failed">Falha no download de %1$s</string>
+    <string name="model_download_checksum_failed">%1$s não passou na verificação de checksum e foi descartado</string>
+    <string name="model_download_cancelled">Download de %1$s cancelado</string>
+    <string name="model_download_cancel">Cancelar</string>
+    <string name="model_download_busy">%1$s já está sendo baixado</string>
+    <string name="model_download_already_have">%1$s já foi baixado</string>
+    <string name="model_download_no_space">Espaço livre insuficiente para baixar %1$s</string>
     <string name="models_delete">Excluir modelo</string>
     <string name="models_delete_confirm">Excluir %1$s do armazenamento do app?</string>
     <string name="models_language_section">Idioma</string>

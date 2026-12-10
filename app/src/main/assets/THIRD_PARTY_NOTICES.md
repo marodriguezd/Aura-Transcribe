@@ -60,9 +60,11 @@ a short identifier.
 
 ### Other models linked from the model list
 
-The model list also links seven further GGUF conversions that the app itself
-never downloads; the user downloads and imports them. Each link is pinned to
-a Hugging Face revision (see `ModelsActivity.java`) and the full record —
+The model list also offers seven further GGUF conversions, which the app
+downloads in-app from the pinned revision and verifies against the recorded
+SHA-256 before installing (a browser download followed by a manual import
+remains possible). Each link is pinned to a Hugging Face revision (see
+`ModelsActivity.java`) and the full record —
 revision, artifact SHA-256 and terms — is in
 [`MODEL_LICENSE.md`](MODEL_LICENSE.md) ("Other models linked from the model
 list"), verified against the Hugging Face API on 2026-12-09. Summary:
