@@ -3,13 +3,25 @@
   Accessibility service configuration for the floating-dictation auto-insert.
 
   Narrow by design (Google Play "Use of AccessibilityService APIs" and data
-  minimisation): the service exists only to put already-recognised text into the
+  minimisation): the service exists to put already-recognised text into the
   text field the user is currently focused on, and to report whether such a field
   currently has focus (a single boolean the floating bubble uses to appear only
-  next to a text field — see OverlayScopePolicy). No window content, text or
-  package name leaves the service.
+  next to a text field — see OverlayScopePolicy). It has one further, tightly
+  windowed purpose: for ten seconds after it inserts dictated text, it may read
+  that same field's edited text to notice a single-word correction the user
+  makes (CorrectionLearner). No window content, text or package name leaves
+  the device.
 
   Compared with the previous configuration:
+    * typeViewTextChanged was added. It is the one event that carries the
+      field's edited text, and the CorrectionLearner observation window on
+      this surface could never fire without it — the handler existed but
+      Android never delivered the event. It is consumed narrowly: events are
+      ignored unless an observation window is open (ten seconds after an
+      insertion, same package only), a password or non-editable source
+      cancels the window, and the only possible outcome is one corrected
+      word joining the on-device dictionary when the same correction is
+      seen twice and word learning is on in Dictionary.
     * typeViewClicked was removed. The service needs to know which editable node
       has input focus (typeViewFocused), to drop a remembered node when the
       window changes (typeWindowStateChanged), and — since 1.0.7 — to notice that
@@ -28,9 +40,11 @@
       user reads in Android Settings when granting or revoking access.
 
   canRetrieveWindowContent stays true: reading the focused field's text and
-  selection is the entire purpose. Nothing is persisted between uses — see
-  FloatingDictationAccessibilityService, which holds at most one node reference
-  and releases it on window change, unbind and destroy.
+  selection is the entire purpose. The observation itself persists nothing —
+  see FloatingDictationAccessibilityService, which holds at most one node
+  reference and releases it on window change, unbind and destroy; the single
+  possible side effect is the learned word in the local dictionary described
+  above.
 
   android:isAccessibilityTool="false" is declared explicitly, and that is the
   honest value: this is a dictation convenience, not a service whose primary
@@ -48,7 +62,7 @@
   Accessibility settings are opened.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeViewTextSelectionChanged"
+    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeViewTextSelectionChanged|typeViewTextChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="true"
