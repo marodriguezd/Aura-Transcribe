@@ -34,6 +34,9 @@
     <string name="setting_auto_stop">Auto-stop after silence</string>
     <string name="setting_auto_stop_desc">End the voice input popup automatically ~2 seconds after you stop speaking</string>
 
+    <string name="setting_dictation_cleanup">Clean up dictation</string>
+    <string name="setting_dictation_cleanup_desc">Remove filler words (um, uh, eh), repeated words and stray spaces, and capitalise sentences — on-device, before the optional AI post-processing.</string>
+
     <string name="setting_subtitle_lines">Subtitle length</string>
     <string name="setting_subtitle_lines_desc">How many lines the live subtitles show; older text scrolls away</string>
     <string name="subtitle_lines_2">2 lines</string>

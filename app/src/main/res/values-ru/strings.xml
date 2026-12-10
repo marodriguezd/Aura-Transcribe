@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Автостоп при тишине</string>
     <string name="setting_auto_stop_desc">Автоматически закрывать окно голосового ввода примерно через 2 секунды после окончания речи</string>
 
+    <string name="setting_dictation_cleanup">Очищать диктовку</string>
+    <string name="setting_dictation_cleanup_desc">Убирает слова-паразиты (э, м-м), повторы слов и лишние пробелы и ставит заглавные буквы в начале предложений — на устройстве, до необязательной ИИ-постобработки.</string>
+
     <string name="setting_subtitle_lines">Длина субтитров</string>
     <string name="setting_subtitle_lines_desc">Сколько строк показывают субтитры; более старый текст прокручивается</string>
     <string name="subtitle_lines_2">2 строки</string>

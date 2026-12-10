@@ -34,6 +34,7 @@ final class MarkerStore {
     static final String PAUSE_AUDIO = "pause_audio";
     static final String STOP_ON_HIDE = "stop_on_hide";
     static final String AUTO_STOP = "auto_stop";
+    static final String DICTATION_CLEANUP = "dictation_cleanup";
     static final String MODEL_LANGUAGE = "model_language";
     static final String DEVICE_LANGUAGE = "device_language";
     static final String MODEL_TRANSLATE = "model_translate";
@@ -84,6 +85,7 @@ final class MarkerStore {
             PAUSE_AUDIO,
             STOP_ON_HIDE,
             AUTO_STOP,
+            DICTATION_CLEANUP,
             MODEL_LANGUAGE,
             DEVICE_LANGUAGE,
             MODEL_TRANSLATE,
