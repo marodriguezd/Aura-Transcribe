@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Solo falta el modelo de limpieza · %1$s</string>
     <string name="modelpack_status_missing_asr">Solo falta el modelo de voz · %1$s</string>
     <string name="modelpack_status_needs_tier">Para móviles con %1$s</string>
+    <string name="modelpack_status_unverified">Hay un archivo con el nombre correcto, pero no es el verificado; al instalar se reemplaza</string>
     <string name="modelpack_tier_baseline">4 GB de RAM o menos</string>
     <string name="modelpack_tier_mid">unos 6 GB de RAM</string>
     <string name="modelpack_tier_high">8 GB de RAM o más</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">No hay suficiente almacenamiento libre para importar este modelo.</string>
     <string name="models_import_bad_title">No es un modelo GGUF</string>
     <string name="models_import_bad_body">Selecciona un archivo de modelo .gguf para transcribe.cpp. Toca «Dónde conseguir modelos» para ver los enlaces de descarga.</string>
+    <string name="models_import_unverified_note">Los modelos que importas a mano no se verifican. Solo los modelos descargados dentro de la app se comprueban contra su suma de verificación fijada.</string>
     <string name="models_links">Dónde conseguir modelos</string>
     <string name="models_links_title">Descargas de modelos</string>
     <string name="models_no_browser">No se encontró un navegador para abrir el enlace.</string>
@@ -432,6 +434,7 @@
     <string name="pp_local_model_imported">Importado %1$s</string>
     <string name="pp_local_model_import_failed">Error al importar: %1$s</string>
     <string name="pp_local_model_selected">Modelo local activo: %1$s</string>
+    <string name="pp_local_model_unverified">Está presente, pero no verificado; toca para comprobarlo</string>
     <string name="pp_local_model_delete_title">¿Eliminar modelo local?</string>
     <string name="pp_local_model_delete_message">¿Eliminar \"%1$s\" del almacenamiento LLM local?</string>
     <string name="pp_local_model_deleted">Modelo local eliminado</string>

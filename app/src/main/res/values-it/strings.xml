@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Manca solo il modello di pulizia · %1$s</string>
     <string name="modelpack_status_missing_asr">Manca solo il modello vocale · %1$s</string>
     <string name="modelpack_status_needs_tier">Per telefoni con %1$s</string>
+    <string name="modelpack_status_unverified">È presente un file con il nome giusto, ma non è quello verificato; l’installazione lo sostituisce</string>
     <string name="modelpack_tier_baseline">4 GB di RAM o meno</string>
     <string name="modelpack_tier_mid">circa 6 GB di RAM</string>
     <string name="modelpack_tier_high">8 GB di RAM o più</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Spazio di archiviazione insufficiente per importare questo modello.</string>
     <string name="models_import_bad_title">Non è un modello GGUF</string>
     <string name="models_import_bad_body">Seleziona un file di modello .gguf per transcribe.cpp. Tocca «Dove trovare i modelli» per i link di download.</string>
+    <string name="models_import_unverified_note">I modelli importati a mano non vengono verificati. Solo i modelli scaricati dentro l’app vengono controllati rispetto alla loro somma di controllo fissata.</string>
     <string name="models_links">Dove trovare i modelli</string>
     <string name="models_links_title">Download dei modelli</string>
     <string name="models_no_browser">Nessun browser trovato per aprire il link.</string>
@@ -432,6 +434,7 @@
     <string name="pp_local_model_imported">Importato %1$s</string>
     <string name="pp_local_model_import_failed">Importazione non riuscita: %1$s</string>
     <string name="pp_local_model_selected">Modello locale attivo: %1$s</string>
+    <string name="pp_local_model_unverified">Presente, ma non verificato; tocca per controllarlo</string>
     <string name="pp_local_model_delete_title">Eliminare il modello locale?</string>
     <string name="pp_local_model_delete_message">Eliminare \"%1$s\" dall\'archivio LLM locale?</string>
     <string name="pp_local_model_deleted">Modello locale eliminato</string>
