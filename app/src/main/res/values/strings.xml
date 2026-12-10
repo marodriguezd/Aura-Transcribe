@@ -59,7 +59,7 @@
     <string name="models_title">Speech models</string>
     <string name="models_section">Speech model</string>
     <string name="models_active_section">Active model</string>
-    <string name="models_desc">The built-in model works out of the box. You can also download more models right here in the app, or import any transcribe.cpp GGUF model you\'ve downloaded. Recognition is 100% on-device; the app only goes online when you ask it to download a model. The voice keyboard picks up a model change after it restarts.</string>
+    <string name="models_desc" formatted="false">No model comes with the app: the active one is a file on this phone — the model you picked on first run, or any transcribe.cpp GGUF model you\'ve downloaded. Downloads happen right here in the app; recognition is 100% on-device and the app only goes online when you ask it to download a model. The voice keyboard picks up a model change after it restarts.</string>
     <string name="models_builtin" translatable="false">Nemotron 3.5 ASR Streaming</string>
     <string name="models_builtin_sub">Included in the app · 40 language-locales · streaming · auto-detect</string>
     <string name="models_loading">Loading model…</string>

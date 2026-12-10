@@ -74,7 +74,7 @@
     <string name="pack_pro_title">Ajustes de posprocesado con IA</string>
     <string name="pack_pro_desc">Limpieza opcional con IA para tus transcripciones: corrección, puntuación y formato inteligente. Abre los ajustes de posprocesado; no es un modelo de voz.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
-    <string name="models_desc">El modelo integrado funciona al instante. También puedes descargar más modelos aquí mismo, en la app, o importar cualquier modelo GGUF de transcribe.cpp que hayas descargado. El reconocimiento es 100% en el dispositivo; la app solo se conecta cuando tú le pides descargar un modelo. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
+    <string name="models_desc" formatted="false">Ningún modelo viene incluido en la app: el activo es un archivo en este teléfono — el que elegiste en el primer arranque, o cualquier modelo GGUF de transcribe.cpp que hayas descargado. Las descargas se hacen aquí mismo, en la app; el reconocimiento es 100% en el dispositivo y la app solo se conecta cuando tú le pides descargar un modelo. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
     <string name="models_loading">Cargando modelo…</string>
     <string name="models_import">Importar archivo de modelo (.gguf)</string>
     <string name="models_importing">Importando %1$s…</string>
