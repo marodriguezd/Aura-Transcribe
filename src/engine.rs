@@ -881,10 +881,10 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
     if let Some(name) = read_config(&files_dir.join(ACTIVE_MODEL_FILE)) {
         let path = files_dir.join("models").join(&name);
         notify_status(env, context, &format!("Loading model {}...", name));
-        match Engine::load(
+        return match Engine::load(
             &path,
-            language.clone(),
-            device_lang.clone(),
+            language,
+            device_lang,
             translate,
             threads,
             stream_ctx_right,
@@ -892,49 +892,22 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
         ) {
             Ok(engine) => {
                 notify_status(env, context, install_engine(engine));
-                return Ok(());
+                Ok(())
             }
             Err(e) => {
                 log::error!("Imported model {} failed to load: {}", path.display(), e);
-                notify_status(
-                    env,
-                    context,
-                    &format!("Error loading {}: {} — using built-in model", name, e),
-                );
+                let msg = format!("Error loading {}: {}", name, e);
+                notify_status(env, context, &msg);
+                Err(msg)
             }
-        }
+        };
     }
 
-    notify_status(env, context, "Checking assets...");
-
-    let path = assets::extract_builtin_model(env, context).map_err(|e| {
-        let msg = format!("Asset error: {}", e);
-        notify_status(env, context, &format!("Error: {}", msg));
-        msg
-    })?;
-
-    notify_status(env, context, "Loading model...");
-
-    match Engine::load(
-        &path,
-        language,
-        device_lang,
-        translate,
-        threads,
-        stream_ctx_right,
-        &files_dir.join(MODEL_LANGUAGE_FILE),
-    ) {
-        Ok(engine) => {
-            notify_status(env, context, install_engine(engine));
-            Ok(())
-        }
-        Err(e) => {
-            assets::invalidate_builtin_model(&path);
-            let msg = format!("Model error: {}", e);
-            notify_status(env, context, &format!("Error: {}", msg));
-            Err(msg)
-        }
-    }
+    // No model is bundled with the app: without an imported model there is
+    // nothing to load, so say so instead of probing assets that cannot exist.
+    let msg = "no model installed".to_string();
+    notify_status(env, context, &format!("Error: {}", msg));
+    Err(msg)
 }
 
 #[cfg(test)]
