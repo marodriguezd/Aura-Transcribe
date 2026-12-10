@@ -68,6 +68,7 @@
     <string name="models_import_no_space">Not enough free storage to import this model.</string>
     <string name="models_import_bad_title">Not a GGUF model</string>
     <string name="models_import_bad_body">Please select a .gguf model file for transcribe.cpp. Tap “Where to get models” for download links.</string>
+    <string name="models_import_unverified_note">Models you import by hand are not verified. Only models downloaded inside the app are checked against their pinned checksum.</string>
     <string name="models_links">Where to get models</string>
     <string name="models_links_title">Model downloads</string>
     <string name="models_recommended_packs">Recommended packs</string>
@@ -86,6 +87,7 @@
     <string name="modelpack_status_missing_llm">Only the cleanup model is missing · %1$s</string>
     <string name="modelpack_status_missing_asr">Only the speech model is missing · %1$s</string>
     <string name="modelpack_status_needs_tier">For phones with %1$s</string>
+    <string name="modelpack_status_unverified">A file with the right name is here, but it is not the verified one; installing replaces it</string>
     <string name="modelpack_tier_baseline">4 GB RAM or less</string>
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
@@ -467,6 +469,7 @@
     <string name="pp_local_model_imported">Imported %1$s</string>
     <string name="pp_local_model_import_failed">Import failed: %1$s</string>
     <string name="pp_local_model_selected">Active local model: %1$s</string>
+    <string name="pp_local_model_unverified">Present, but not verified; tap to check it</string>
     <string name="pp_local_model_delete_title">Delete local model?</string>
     <string name="pp_local_model_delete_message">Delete \"%1$s\" from on-device LLM storage?</string>
     <string name="pp_local_model_deleted">Local model deleted</string>

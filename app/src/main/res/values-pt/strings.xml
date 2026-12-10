@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Falta só o modelo de limpeza · %1$s</string>
     <string name="modelpack_status_missing_asr">Falta só o modelo de voz · %1$s</string>
     <string name="modelpack_status_needs_tier">Para telemóveis com %1$s</string>
+    <string name="modelpack_status_unverified">Existe um ficheiro com o nome certo, mas não é o verificado; a instalação substitui-o</string>
     <string name="modelpack_tier_baseline">4 GB de RAM ou menos</string>
     <string name="modelpack_tier_mid">cerca de 6 GB de RAM</string>
     <string name="modelpack_tier_high">8 GB de RAM ou mais</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Armazenamento livre insuficiente para importar este modelo.</string>
     <string name="models_import_bad_title">Não é um modelo GGUF</string>
     <string name="models_import_bad_body">Selecione um arquivo de modelo .gguf para o transcribe.cpp. Toque em «Onde obter modelos» para os links de download.</string>
+    <string name="models_import_unverified_note">Os modelos que importar manualmente não são verificados. Apenas os modelos transferidos dentro da app são conferidos com a soma de verificação fixada.</string>
     <string name="models_links">Onde obter modelos</string>
     <string name="models_links_title">Downloads de modelos</string>
     <string name="models_no_browser">Nenhum navegador encontrado para abrir o link.</string>
@@ -432,6 +434,7 @@
     <string name="pp_local_model_imported">Importado %1$s</string>
     <string name="pp_local_model_import_failed">Falha na importação: %1$s</string>
     <string name="pp_local_model_selected">Modelo local ativo: %1$s</string>
+    <string name="pp_local_model_unverified">Presente, mas não verificado; toque para o verificar</string>
     <string name="pp_local_model_delete_title">Excluir modelo local?</string>
     <string name="pp_local_model_delete_message">Excluir \"%1$s\" do armazenamento LLM local?</string>
     <string name="pp_local_model_deleted">Modelo local excluído</string>

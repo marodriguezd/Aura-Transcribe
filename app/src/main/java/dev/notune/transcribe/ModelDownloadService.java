@@ -45,7 +45,9 @@ import okhttp3.Response;
  * download at a time. A file lands in a {@code .part} temp file, is
  * verified against its catalog's pinned SHA-256 and only then renamed
  * into place; a hash mismatch discards the file. A file already present
- * with the catalog's exact size is never re-downloaded. There is no
+ * is never re-downloaded once it is proven against the pin (see
+ * {@link VerifiedInstalls}: the install mark, or an on-demand hash);
+ * name and size alone never count as verified. There is no
  * resume: an interrupted download restarts from zero, which the UI
  * states honestly.
  *
@@ -380,8 +382,13 @@ public class ModelDownloadService extends Service {
             if (!dir.exists() && !dir.mkdirs()) {
                 return new JobResult(Outcome.ERROR, Failure.STORAGE);
             }
-            if (dest.isFile() && dest.length() == job.sizeBytes) {
-                // Already here in its verified form: never re-download.
+            if (dest.isFile() && dest.length() == job.sizeBytes
+                    && VerifiedInstalls.ensureVerified(dest, job.sha256)) {
+                // Already here and proven against the pinned hash —
+                // the verified-install mark vouches for it, or the
+                // hash was just checked on demand: never re-download.
+                // A same-size file that fails the hash falls through
+                // and is downloaded (and replaced) like any other.
                 lastCompleted = job;
                 return new JobResult(Outcome.DONE, Failure.NONE);
             }
@@ -417,6 +424,10 @@ public class ModelDownloadService extends Service {
                 deleteQuietly(tmp);
                 return new JobResult(Outcome.ERROR, Failure.STORAGE);
             }
+            // The hash was verified just above: leave the mark that
+            // lets later "is it installed?" checks trust this file
+            // without hashing it again.
+            VerifiedInstalls.writeMark(dest, job.sha256);
             lastCompleted = job;
             return new JobResult(Outcome.DONE, Failure.NONE);
         } catch (Exception e) {
