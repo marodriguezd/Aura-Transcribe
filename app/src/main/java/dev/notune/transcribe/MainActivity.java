@@ -508,6 +508,7 @@ public class MainActivity extends AppCompatActivity {
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
+        openOnClick(R.id.btn_snippets, SnippetsActivity.class);
     }
 
     private void openOnClick(int viewId, Class<?> target) {

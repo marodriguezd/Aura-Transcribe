@@ -294,6 +294,32 @@
     <string name="cw_candidate_discarded">Candidate discarded</string>
     <string name="cw_pair_invalid">A replacement pair needs text on both sides of =&gt;</string>
     <string name="cw_pair_hint">Tip: if Aura always mishears a word, enter a pair like madriz =&gt; Madrid and the wrong form will be replaced automatically.</string>
+    <string name="snip_card_button">Edit snippets</string>
+    <string name="snip_title">Snippets</string>
+    <string name="snip_subtitle">Say a trigger phrase while dictating and Aura inserts the saved text instead: an email signature, an address, a standard reply. Works on the floating bubble, with any model, fully offline.</string>
+    <string name="snip_search_hint">Search snippets</string>
+    <string name="snip_empty">No snippets yet. Add a trigger phrase and the text it should insert.</string>
+    <string name="snip_no_results">No snippets match your search.</string>
+    <string name="snip_add_snippet">Add snippet</string>
+    <string name="snip_add">Add</string>
+    <string name="snip_add_title">Add snippet</string>
+    <string name="snip_edit_title">Edit snippet</string>
+    <string name="snip_edit_snippet">Edit snippet</string>
+    <string name="snip_delete_snippet">Delete snippet</string>
+    <string name="snip_delete">Delete</string>
+    <string name="snip_delete_title">Delete snippet?</string>
+    <string name="snip_delete_message">“%1$s” and its text will be removed.</string>
+    <string name="snip_trigger_hint">Trigger phrase, e.g. my email signature</string>
+    <string name="snip_expansion_hint">Text to insert</string>
+    <string name="snip_save">Save</string>
+    <string name="snip_saved">Saved</string>
+    <string name="snip_save_error">Failed to save the snippets</string>
+    <string name="snip_deleted">Snippet deleted</string>
+    <string name="snip_trigger_empty">Enter a trigger phrase</string>
+    <string name="snip_expansion_empty">Enter the text to insert</string>
+    <string name="snip_trigger_too_long">Trigger phrases are limited to 60 characters</string>
+    <string name="snip_expansion_too_long">Snippet text is limited to 4000 characters</string>
+    <string name="snip_duplicate">That trigger phrase already exists</string>
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">Choose your speech model</string>
