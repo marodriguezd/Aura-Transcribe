@@ -542,11 +542,18 @@ public class FloatingOverlayService extends Service {
         int pillHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
                 ? mBubbleRoot.getHeight() : pillWindowHeightPx();
         int[] bars = systemBarInsets();
+        // The anchor's floor is the navigation bar — or the keyboard,
+        // when it is up: an inexact anchor (the field-bounds fallback
+        // for WebView/Compose fields, or an app that does not resize
+        // for the keyboard) can otherwise park the pill inside the
+        // keyboard's zone, below the caret it serves.
+        int bottomInset = OverlayWindowGeometry.effectiveBottomInset(
+                bars[1], knownImeHeight(), imeMarginPx());
         int[] offsets = OverlayAnchorPolicy.offsets(
                 anchor.x, anchor.top, anchor.bottom, anchor.exact,
                 pillWidth, pillHeight,
                 getRealScreenWidth(), getRealScreenHeight(),
-                bars[0], bars[1], (int) (OverlayAnchorPolicy.GAP_DP * density));
+                bars[0], bottomInset, (int) (OverlayAnchorPolicy.GAP_DP * density));
         // Anchoring an idle pill parks the resting square at the caret
         // (the resting-in-place look), not the capsule row it left the
         // dock with; mid-session this is a no-op re-derivation.
@@ -582,8 +589,14 @@ public class FloatingOverlayService extends Service {
             updatePillGlyph();
             int[] spot = parseSavedSpot(saved);
             if (spot == null) return;
-            if (spot[0] == currentMoveTargetX() && spot[1] == currentMoveTargetY()) return;
-            animateMoveTo(spot[0], spot[1], null);
+            // Home may sit under an open keyboard (the spot was saved
+            // with it closed): travel to the spot's keyboard-displaced
+            // twin and let the close restore finish the trip.
+            int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
+                    ? mBubbleRoot.getHeight() : pillWindowHeightPx();
+            int targetY = displacedYForKeyboard(spot[1], bubbleHeight);
+            if (spot[0] == currentMoveTargetX() && targetY == currentMoveTargetY()) return;
+            animateMoveTo(spot[0], targetY, null);
         });
     }
 
@@ -667,7 +680,17 @@ public class FloatingOverlayService extends Service {
 
         private void updateDrag(MotionEvent event, int dx, int dy) {
             mParams.x = initialX + dx;
-            mParams.y = initialY + dy;
+            // The drag is clamped live: with the keyboard up, its top
+            // edge (minus the usual margin) is the floor, so the bubble
+            // can never be dragged behind it; the status bar is the
+            // ceiling, as the release snap already enforced. The
+            // dismiss target reads the raw finger position, so
+            // snooze-by-drag keeps working while the keyboard is up.
+            // Uses the last reported IME height — no WindowManager
+            // query per move event.
+            int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
+                    ? mBubbleRoot.getHeight() : pillWindowHeightPx();
+            mParams.y = clampYForKeyboard(initialY + dy, bubbleHeight, mLastImeHeight);
             mBubbleX = mParams.x;
             mBubbleY = mParams.y;
             updateWindowLayout();
@@ -1162,8 +1185,15 @@ public class FloatingOverlayService extends Service {
         int[] spot = parseSavedSpot(saved);
         if (spot == null) return;
         mBubbleX = spot[0];
-        mBubbleY = spot[1];
         mParams.x = mBubbleX;
+        // The saved spot is the user's own, but painting it verbatim
+        // under an already-open keyboard buries the bubble until the
+        // next IME event — and if the insets callback landed before
+        // this read, that event is already spent. Paint it above the
+        // keyboard instead; displacedYForKeyboard remembers the spot
+        // so the keyboard closing slides the bubble back to it. This
+        // path never writes the marker, so the spot itself is kept.
+        mBubbleY = displacedYForKeyboard(spot[1], restingWindowHeightPx());
         mParams.y = mBubbleY;
         int restingWidth = restingWindowWidthPx();
         int screenWidth = getRealScreenWidth();
@@ -2086,8 +2116,24 @@ public class FloatingOverlayService extends Service {
     private void clampPillToScreen() {
         if (mIsDestroyed || mIsResting || mParams == null || isAnchoredToField()) return;
         if (mBubbleRoot == null || mBubbleRoot.getVisibility() != View.VISIBLE) return;
+        // A session must never start with the capsule under the
+        // keyboard: whatever placement left the pill low (a saved spot
+        // painted before the keyboard rose, a settle the avoidance
+        // missed), the start lifts it above the keyboard — as a
+        // displacement, so the close restore still applies.
+        int bubbleHeight = mBubbleRoot.getHeight() > 0
+                ? mBubbleRoot.getHeight() : pillWindowHeightPx();
+        int targetY = displacedYForKeyboard(mParams.y, bubbleHeight);
+        boolean yMoved = targetY != mParams.y;
+        if (yMoved) {
+            mParams.y = targetY;
+            mBubbleY = targetY;
+        }
         int maxX = Math.max(0, getRealScreenWidth() - measureBubbleWidth());
-        if (mParams.x <= maxX && mParams.x >= 0) return;
+        if (mParams.x <= maxX && mParams.x >= 0) {
+            if (yMoved) updateWindowLayout();
+            return;
+        }
         mParams.x = Math.max(0, Math.min(mParams.x, maxX));
         mBubbleX = mParams.x;
         updateWindowLayout();
@@ -2303,6 +2349,43 @@ public class FloatingOverlayService extends Service {
                 currentY, bubbleHeight, screenHeight, statusBarHeight, imeHeight, margin);
     }
 
+    /** The breathing room every keyboard-aware placement keeps between
+     * the bubble's bottom edge and the keyboard's top edge — the same
+     * 16 dp the IME avoidance lift and the card use. */
+    private int imeMarginPx() {
+        return (int) (16 * getResources().getDisplayMetrics().density);
+    }
+
+    /** The best keyboard height known right now: the last height the
+     * insets listener reported, or the live WindowManager metrics
+     * (API 30+), whichever is taller. Querying the metrics heals a
+     * stale {@link #mLastImeHeight} on discrete placements (a focus
+     * loss can report the keyboard gone while it is still up). Zero
+     * when no keyboard signal exists at all (API 26–29 without
+     * accessibility): placements then behave exactly as before. */
+    private int knownImeHeight() {
+        return Math.max(mLastImeHeight, currentImeHeight());
+    }
+
+    private int clampYForKeyboard(int y, int bubbleHeight, int imeHeight) {
+        return OverlayWindowGeometry.clampYAboveKeyboard(y, bubbleHeight,
+                getRealScreenHeight(), systemBarInsets()[0], imeHeight, imeMarginPx());
+    }
+
+    /** The Y a placement may paint while the keyboard is up: the target
+     * clamped above the keyboard. When the clamp bites, the
+     * undisplaced target is remembered in {@link #mPreImeY} so closing
+     * the keyboard slides the bubble back to it through the usual
+     * restore — a keyboard displacement never rewrites the user's
+     * saved spot, and the bubble returns to it without a jump cut. */
+    private int displacedYForKeyboard(int targetY, int bubbleHeight) {
+        int imeHeight = knownImeHeight();
+        if (imeHeight <= 0) return targetY;
+        int clamped = clampYForKeyboard(targetY, bubbleHeight, imeHeight);
+        if (clamped != targetY && mPreImeY < 0) mPreImeY = targetY;
+        return clamped;
+    }
+
     private void applyRestingAppearance(boolean isLeft) {
         mIsResting = true;
         mIsRestingLeft = isLeft;
@@ -2470,6 +2553,12 @@ public class FloatingOverlayService extends Service {
 
         boolean isPanelOpen = isPanelVisible();
         if (isPanelOpen) {
+            // The card keeps its own bottom rule. A pre-keyboard spot is
+            // only meaningful while the keyboard is up, though: if it
+            // closed behind the card, drop the pending restore instead
+            // of letting it fire stale on a later open/close cycle (the
+            // pill's spot on collapse comes from mBubbleX/mBubbleY).
+            if (keyboardClosed) mPreImeY = -1;
             keepPanelAboveBottom();
             return;
         }
@@ -2658,7 +2747,10 @@ public class FloatingOverlayService extends Service {
         int screenWidth = getRealScreenWidth();
         int startX = mParams.x;
         int targetX = calculateNearestEdgeX(startX, currentBubbleWidth(), screenWidth);
-        int targetY = clampY(mParams.y, bubbleHeight, getRealScreenHeight(), systemBarInsets()[0]);
+        // The snap finalises a position, so it answers to the keyboard
+        // too: a release (or a rotation settle) with the keyboard up
+        // never parks the bubble behind it.
+        int targetY = clampYForKeyboard(mParams.y, bubbleHeight, knownImeHeight());
         mParams.y = targetY;
         mBubbleY = targetY;
 
