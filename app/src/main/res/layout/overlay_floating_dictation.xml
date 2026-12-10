@@ -36,12 +36,18 @@
                 android:elevation="@dimen/m3_elevation_level3"
                 android:visibility="gone">
 
+                <!-- Glyph sized exactly and centred by gravity, the same
+                     construction as the dismiss target and the card's
+                     record-row mic: a full-size ImageView sized by padding
+                     rendered the glyph displaced toward the bottom-right
+                     corner of the circle on device (A059, see
+                     docs/ui/capsule-icon-centering.md). -->
                 <androidx.appcompat.widget.AppCompatImageView
                     android:id="@+id/floating_pill_cancel"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
                     android:importantForAccessibility="no"
-                    android:padding="14dp"
                     android:src="@drawable/ic_close"
                     app:tint="?attr/colorOnSurfaceVariant" />
             </FrameLayout>
@@ -119,10 +125,10 @@
                     android:visibility="gone">
 
                     <androidx.appcompat.widget.AppCompatImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:layout_gravity="center"
                         android:importantForAccessibility="no"
-                        android:padding="4dp"
                         android:src="@drawable/ic_content_paste"
                         app:tint="?attr/colorOnPrimary" />
                 </FrameLayout>
@@ -143,12 +149,15 @@
                 android:elevation="@dimen/m3_elevation_level3"
                 android:visibility="gone">
 
+                <!-- Same centred construction as the [X] glyph (exact
+                     size, gravity centre, no padding); the two glyphs now
+                     share the 20 dp box instead of 20 dp vs 18 dp. -->
                 <androidx.appcompat.widget.AppCompatImageView
                     android:id="@+id/floating_pill_confirm"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
                     android:importantForAccessibility="no"
-                    android:padding="15dp"
                     android:src="@drawable/ic_check"
                     app:tint="?attr/colorOnPrimary" />
 
