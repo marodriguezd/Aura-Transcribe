@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
     <string name="modelpack_status_needs_tier">Für Handys mit %1$s</string>
+    <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte; beim Installieren wird sie ersetzt</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Nicht genug freier Speicher, um dieses Modell zu importieren.</string>
     <string name="models_import_bad_title">Kein GGUF-Modell</string>
     <string name="models_import_bad_body">Bitte wähle eine .gguf-Modelldatei für transcribe.cpp. Tippe auf „Wo gibt es Modelle?“ für Download-Links.</string>
+    <string name="models_import_unverified_note">Modelle, die du von Hand importierst, werden nicht überprüft. Nur Modelle, die in der App heruntergeladen werden, werden gegen ihre festgelegte Prüfsumme geprüft.</string>
     <string name="models_links">Wo gibt es Modelle?</string>
     <string name="models_links_title">Modell-Downloads</string>
     <string name="models_no_browser">Kein Browser gefunden, um den Link zu öffnen.</string>
@@ -122,6 +124,7 @@
     <string name="model_download_no_space">Nicht genug freier Speicher, um %1$s herunterzuladen</string>
     <string name="models_delete">Modell löschen</string>
     <string name="models_delete_confirm">%1$s aus dem Speicher der App löschen?</string>
+    <string name="models_delete_failed">%1$s konnte nicht gelöscht werden</string>
     <string name="models_language_section">Sprache</string>
     <string name="models_language_desc">Die an das Modell übergebene Sprache. „Automatisch“ lässt das Modell entscheiden. Wird Sprache in der falschen Sprache oder Schrift transkribiert, wähle deine Sprache explizit. Sprachen, die das aktive Modell nicht unterstützt, werden ignoriert.</string>
     <string name="models_language_auto">Auto (Sprache erkennen)</string>
@@ -224,6 +227,7 @@
     <string name="pp_test_connection">Nachbearbeitung testen</string>
     <string name="pp_test_success">Nachbearbeitung funktioniert</string>
     <string name="pp_test_error">Nachbearbeitungstest fehlgeschlagen: %1$s</string>
+    <string name="pp_lan_permission_denied">Der Zugriff auf das lokale Netzwerk ist aus, daher kann Android Verbindungen zu einem Server in deinem eigenen Netzwerk blockieren</string>
     <string name="pp_not_configured_prompt">KI-Nachbearbeitung ist nicht konfiguriert. Bitte fügen Sie einen API-Schlüssel in den Einstellungen hinzu.</string>
     <string name="pp_voice_edit_enable">Sprachbearbeitungsmodus (markierten Text bearbeiten)</string>
     <string name="pp_app_rules_button">Prompt-Regeln pro App</string>
@@ -277,14 +281,10 @@
     <string name="model_badge_keyboard">Am besten für IME und Live-Diktat</string>
     <string name="model_badge_fastest">Am schnellsten</string>
     <string name="model_badge_most_accurate">Am genauesten</string>
-    <string name="debug_model_title">Debug-Modell erforderlich</string>
-    <string name="debug_model_body">Dieser Debug-Build enthält nicht das Sprachmodell. Jetzt herunterladen (~%1$s)? Eine WLAN-Verbindung wird empfohlen.</string>
-    <string name="debug_model_download">Herunterladen</string>
     <string name="debug_model_cancel">Abbrechen</string>
     <string name="debug_model_downloading">Modell wird heruntergeladen…</string>
     <string name="debug_model_downloaded">Modell heruntergeladen</string>
     <string name="debug_model_error">Download fehlgeschlagen: %1$s</string>
-    <string name="debug_model_retry">Wiederholen</string>
     <string name="debug_model_cancelled">Modell-Download abgebrochen</string>
     <string name="debug_model_notification_denied">Benachrichtigungen verweigert; der Download wird ohne Fortschrittsbenachrichtigung fortgesetzt.</string>
     <string name="debug_model_no_space">Nicht genug freier Speicherplatz zum Herunterladen des Modells</string>
@@ -432,6 +432,7 @@
     <string name="pp_local_model_imported">%1$s importiert</string>
     <string name="pp_local_model_import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="pp_local_model_selected">Aktives lokales Modell: %1$s</string>
+    <string name="pp_local_model_unverified">Vorhanden, aber nicht verifiziert; tippe, um sie zu prüfen</string>
     <string name="pp_local_model_delete_title">Lokales Modell löschen?</string>
     <string name="pp_local_model_delete_message">„%1$s“ aus dem lokalen LLM-Speicher löschen?</string>
     <string name="pp_local_model_deleted">Lokales Modell gelöscht</string>

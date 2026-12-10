@@ -25,6 +25,8 @@ import java.util.Locale;
 
 public class LiveSubtitleActivity extends AppCompatActivity {
     private static final String TAG = "LiveSubtitleActivity";
+    private static final String STATE_WAITING_OVERLAY = "state_waiting_overlay_permission";
+    private static final String STATE_PROJECTION_STARTED = "state_projection_started";
     private MediaProjectionManager mProjectionManager;
     private OnDeviceSubtitleTranslator mPrewarmTranslator;
     private boolean mWaitingForOverlayPermission = false;
@@ -55,12 +57,30 @@ public class LiveSubtitleActivity extends AppCompatActivity {
 
         SystemBars.padKeepingBasePadding(findViewById(R.id.live_subtitle_root));
 
+        // Restore the flow state across recreation (rotation while the user
+        // is in the system overlay settings, or while the screen-capture
+        // consent is up): without it onResume would never resume the pending
+        // overlay wait, and the projection consent could be launched twice.
+        if (savedInstanceState != null) {
+            mWaitingForOverlayPermission =
+                    savedInstanceState.getBoolean(STATE_WAITING_OVERLAY, false);
+            mProjectionStarted =
+                    savedInstanceState.getBoolean(STATE_PROJECTION_STARTED, false);
+        }
+
         mProjectionManager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
 
         setupSubtitleSourceLanguageSpinner(findViewById(R.id.spinner_subtitle_source_language));
         setupSubtitleTranslationSpinner(findViewById(R.id.spinner_subtitle_translation));
         findViewById(R.id.btn_live_subs_start).setOnClickListener(v -> beginSubtitleFlow());
         prewarmTranslator();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_WAITING_OVERLAY, mWaitingForOverlayPermission);
+        outState.putBoolean(STATE_PROJECTION_STARTED, mProjectionStarted);
     }
 
     private void beginSubtitleFlow() {
