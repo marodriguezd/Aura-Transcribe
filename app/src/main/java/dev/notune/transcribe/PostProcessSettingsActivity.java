@@ -98,17 +98,23 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private final Map<String, String> draftPromptBodies = new HashMap<>();
     private boolean suppressEnableChecks;
 
+    private final NotificationPermissionFlow llmDownloadPermission =
+            new NotificationPermissionFlow();
+    private final ActivityResultLauncher<String> localNetworkPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        if (!Boolean.TRUE.equals(granted)) {
+                            UiNotify.longToast(this, R.string.pp_lan_permission_denied);
+                        }
+                    });
+
     private Runnable pendingLlmDownloadStart;
     private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-                        Runnable start = pendingLlmDownloadStart;
-                        pendingLlmDownloadStart = null;
+                        Runnable start = llmDownloadPermission.takePending();
                         if (start == null) return;
-                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
-                                : null;
-                        if (Boolean.FALSE.equals(granted)) {
+                        if (NotificationPermissionFlow.wasDenied(result)) {
                             UiNotify.shortToast(this, R.string.debug_model_notification_denied);
                         }
                         start.run();
@@ -125,16 +131,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
      * permission only controls its progress notification).
      */
     void startLlmDownloadWithPermission(Runnable start) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(this,
-                        android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            pendingLlmDownloadStart = start;
-            llmNotificationPermissionLauncher.launch(
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
-            return;
-        }
-        start.run();
+        llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
     }
 
     /** Progress text only; never touches the model's validity flag. */
@@ -774,6 +771,27 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Android 17 gates connections to LAN addresses behind the
+     * ACCESS_LOCAL_NETWORK runtime permission. It is requested only here,
+     * from this screen, and only when the base URL about to be saved is
+     * the effective one and points at the local network — never at app
+     * start, never for loopback (exempt), never for public endpoints.
+     * Saving proceeds either way; the permission only decides whether
+     * the OS lets the request reach the LAN server.
+     */
+    private void maybeRequestLocalNetworkPermission(String providerId, String customUrl) {
+        if (Build.VERSION.SDK_INT < LanEndpointPolicy.LOCAL_NETWORK_PERMISSION_API) return;
+        SettingsManager.Provider provider = SettingsManager.providerById(providerId);
+        String effectiveUrl = provider.baseUrl != null ? provider.baseUrl : customUrl;
+        if (!LanEndpointPolicy.isLocalNetworkUrl(effectiveUrl)) return;
+        if (ContextCompat.checkSelfPermission(this,
+                android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                == PackageManager.PERMISSION_GRANTED) return;
+        localNetworkPermissionLauncher.launch(
+                android.Manifest.permission.ACCESS_LOCAL_NETWORK);
+    }
+
     private interface PersistCallback {
         void onPersisted(boolean apiKeySaved);
     }
@@ -794,6 +812,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         }
         final boolean requestedEnabled = nowEnabled;
         final String apiUrlToSave = editApiUrl.getText().toString().trim();
+        maybeRequestLocalNetworkPermission(providerToSave, apiUrlToSave);
         final String modelToSave = editModel.getText().toString().trim();
         final boolean voiceEditToSave = switchVoiceEdit.isChecked();
 
@@ -841,7 +860,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
         final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
         final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
-        settings.setPostProcessEnabled(effectiveEnabled);
+        settings.setPostProcessEnabledAsync(effectiveEnabled);
         mainHandler.post(() -> {
             setSaving(false);
             if (isFinishing() || isDestroyed()) return;

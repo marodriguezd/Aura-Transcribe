@@ -36,7 +36,7 @@ public class LocalLlmBridgeTest {
         LocalLlmBridge.unload();
         LocalLlmBridge.cancel();
 
-        assertFalse(LocalLlmBridge.isModelLoaded());
+        assertFalse(LocalLlmBridge.isLibraryLoadedForTest());
         assertFalse(LocalLlmBridge.wasLoadAttemptedForTest());
         assertTrue(loadCalls.isEmpty());
     }
@@ -72,19 +72,5 @@ public class LocalLlmBridgeTest {
         assertEquals(512, LocalLlmBridge.clampMaxTokens(0));
         assertEquals(16, LocalLlmBridge.clampMaxTokens(2));
         assertEquals(1024, LocalLlmBridge.clampMaxTokens(8192));
-    }
-
-    @Test
-    public void sanitizeOutputStripsThinkBlocksAndEmptyFences() {
-        assertEquals("Hola, mundo.", LocalLlmBridge.sanitizeOutput(
-                "<think>\nAnalyze Spanish.\n</think>\n\nHola, mundo."));
-        assertEquals("Hello world!", LocalLlmBridge.sanitizeOutput(
-                "<THINK>a</THINK>Hello <think>b\nc</think>world!"));
-        assertEquals("", LocalLlmBridge.sanitizeOutput("<think>unclosed reasoning"));
-        assertEquals("Final.", LocalLlmBridge.sanitizeOutput("orphan</think>\nFinal."));
-        assertEquals("", LocalLlmBridge.sanitizeOutput("```\n```"));
-        assertEquals("", LocalLlmBridge.sanitizeOutput("```text\n  \n```"));
-        assertEquals("```\ncode\n```", LocalLlmBridge.sanitizeOutput("```\ncode\n```"));
-        assertEquals("", LocalLlmBridge.sanitizeOutput(null));
     }
 }

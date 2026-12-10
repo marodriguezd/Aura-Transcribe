@@ -566,13 +566,15 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return ok;
     }
 
+    // Runs when the startup migration completes: the caches are
+    // overwritten unconditionally, because a component may already have
+    // read (and cached) the pre-migration values while the migration was
+    // still queued on the credential lane.
     private static void refreshSwitchCache(File filesDir) {
         if (filesDir == null) return;
-        if (sCachedMarkerEnabled == null) sCachedMarkerEnabled = new File(filesDir, MarkerStore.PP_ENABLED).exists();
-        if (sCachedProviderId == null) {
-            String value = MarkerFileHelper.readStringFromFile(filesDir, MarkerStore.PP_PROVIDER, null);
-            sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
-        }
+        sCachedMarkerEnabled = new File(filesDir, MarkerStore.PP_ENABLED).exists();
+        String value = MarkerFileHelper.readStringFromFile(filesDir, MarkerStore.PP_PROVIDER, null);
+        sCachedProviderId = (value == null || value.isEmpty()) ? "custom" : value;
     }
 
     private static boolean runFullMigration(Context app, File filesDir) {

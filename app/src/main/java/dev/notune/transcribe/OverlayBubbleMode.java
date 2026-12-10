@@ -50,7 +50,7 @@ final class OverlayBubbleMode {
         COMPACT
     }
 
-    static final String MARKER = "floating_bubble_mode";
+    static final String MARKER = MarkerStore.FLOATING_BUBBLE_MODE;
     static final String VALUE_EXPANDED = "expanded";
     static final String VALUE_COMPACT = "compact";
 

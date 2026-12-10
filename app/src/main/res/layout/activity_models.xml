@@ -153,6 +153,14 @@
                         android:layout_height="wrap_content"
                         android:text="@string/models_import"/>
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/models_import_unverified_note"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant"/>
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_model_links"
                         style="@style/Widget.Material3.Button.TextButton"

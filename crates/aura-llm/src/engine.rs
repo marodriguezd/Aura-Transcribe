@@ -344,8 +344,22 @@ mod tests {
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    /// The engine keeps process-global state (`CANCEL_FLAG` and
+    /// `ENGINE_STATE`), and the Rust test harness runs tests in parallel
+    /// within one process: a neighbouring test's `unload()` sets the shared
+    /// cancel flag, which used to flip this module's absolute assertions
+    /// about it (`cancel_flag_sets_and_unload_is_safe_when_empty` flaked in
+    /// CI exactly that way). Every test in this module holds this lock for
+    /// its whole run; assertions stay exactly as strict as before.
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn serialized() -> std::sync::MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
     #[test]
     fn load_nonexistent_model_returns_error_without_panicking() {
+        let _guard = serialized();
         unload();
         let res = load_model("/nonexistent/path/to/model.gguf", 4, 2048);
         assert!(res.is_err());
@@ -354,6 +368,7 @@ mod tests {
 
     #[test]
     fn load_empty_path_returns_error_without_panicking() {
+        let _guard = serialized();
         unload();
         let res = load_model("   ", 4, 2048);
         assert!(res.is_err());
@@ -362,6 +377,7 @@ mod tests {
 
     #[test]
     fn load_invalid_gguf_file_returns_error_without_panicking() {
+        let _guard = serialized();
         unload();
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -377,6 +393,7 @@ mod tests {
 
     #[test]
     fn cancel_flag_sets_and_unload_is_safe_when_empty() {
+        let _guard = serialized();
         CANCEL_FLAG.store(false, Ordering::SeqCst);
         assert!(!is_cancelled());
         cancel();
