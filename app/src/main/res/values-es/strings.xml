@@ -369,7 +369,7 @@
     <string name="floating_need_mic_body">Concede permiso de micrófono para usar la burbuja flotante de dictado.</string>
     <string name="floating_start_failed_body">No se pudo iniciar la burbuja flotante. Comprueba los permisos de superposición y micrófono.</string>
     <string name="accessibility_service_name">Inserción de dictado de Aura Transcribe</string>
-    <string name="accessibility_service_description">Inserta en el campo que estabas editando el texto que acabas de dictar. Solo lee ese campo, no guarda nada y es opcional: sin él, el dictado se copia al portapapeles.</string>
+    <string name="accessibility_service_description">Inserta en el campo que estabas editando el texto que acabas de dictar. Solo lee ese campo y es opcional: sin él, el dictado se copia al portapapeles. Si el aprendizaje de palabras está activado en Diccionario, una grafía que corrijas dos veces se añade a tu diccionario en el dispositivo; nada sale del teléfono.</string>
     <string name="a11y_disclosure_title">¿Insertar el texto dictado automáticamente?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe puede escribir lo que dictas directamente en el campo de texto que estás usando en otra aplicación. Android solo lo permite con acceso de accesibilidad, así que decides tú: esto es exactamente lo que implica, antes de que se te pida.</string>
     <string name="a11y_disclosure_what_title">Qué puede ver la aplicación</string>
