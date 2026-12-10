@@ -186,11 +186,13 @@ public final class ModelLanguageGrades {
     }
 
     /**
-     * Model key for a download-link display name as used in
-     * {@code ModelsActivity.MODEL_LINKS}, or null for rows that are not a
-     * model (the "browse all models" row). Kept name-based on purpose so
-     * the link table itself — whose URLs another branch pins — stays
-     * untouched by the picker work.
+     * Model key for a download-link display name, or null for names
+     * that are not a model (the "browse all models" row). The link
+     * table in {@code ModelsActivity} carries its catalog key as an
+     * explicit field since the first-run unification, so production
+     * code no longer joins through this name mapping; it stays as the
+     * pinned reference between the display names and the keys, covered
+     * by {@code ModelLanguageGradesTest}.
      */
     public static String keyForLinkName(String linkName) {
         if (linkName == null) return null;

@@ -27,6 +27,8 @@ import com.google.android.material.snackbar.Snackbar;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -46,21 +48,26 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     /**
-     * Display rows of the downloads dialog. The rows carry no URL: the
-     * downloadable models resolve through {@link ModelDownloadCatalog}
-     * (keyed by {@link ModelLanguageGrades#keyForLinkName}), which is
-     * the single source for URL, file name, size and pinned SHA-256, so
-     * a row can never drift from what the in-app download fetches and
-     * verifies. Only the last row — the Hugging Face organisation page,
-     * for models the catalog does not carry — still opens the browser.
+     * Display rows of the downloads dialog. The rows carry no URL: each
+     * row names its {@link ModelDownloadCatalog} key explicitly in
+     * {@code catalogKey} and the downloadable models resolve through
+     * the catalog, which is the single source for URL, file name, size
+     * and pinned SHA-256, so a row can never drift from what the in-app
+     * download fetches and verifies — and renaming a display name can
+     * no longer break the join in silence. Only the last row — the
+     * Hugging Face organisation page, for models the catalog does not
+     * carry — still opens the browser.
      */
     private static final class ModelLink {
         final String name;
+        /** Catalog key of the model, or null for the browse row. */
+        final String catalogKey;
         final int descRes;
         final String size;
 
-        ModelLink(String name, int descRes, String size) {
+        ModelLink(String name, String catalogKey, int descRes, String size) {
             this.name = name;
+            this.catalogKey = catalogKey;
             this.descRes = descRes;
             this.size = size;
         }
@@ -69,18 +76,18 @@ public class ModelsActivity extends AppCompatActivity {
     private static final String BROWSE_URL = "https://huggingface.co/handy-computer";
 
     private static final ModelLink[] MODEL_LINKS = {
-            new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB"),
-            new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB"),
-            new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB"),
-            new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB"),
+            new ModelLink("Parakeet TDT 110M", ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
+            new ModelLink("Canary 180M Flash", ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
+            new ModelLink("SenseVoice Small", ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
+            new ModelLink("Whisper Small", ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
 
-            new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB"),
-            new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB"),
+            new ModelLink("Nemotron 3.5 Streaming 0.6B", ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
+            new ModelLink("Parakeet TDT 0.6B v3 Q4", ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
+            new ModelLink("Whisper Large-v3-Turbo", ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
 
-            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB"),
-            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB"),
-            new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, ""),
+            new ModelLink("Qwen3-ASR 0.6B", ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
+            new ModelLink("Cohere Transcribe 03-2026", ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "1.6 GB"),
+            new ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
     };
 
     /**
@@ -137,6 +144,8 @@ public class ModelsActivity extends AppCompatActivity {
                     R.string.pack_pro_desc
             )
     };
+
+    private final Map<String, String> configCache = new HashMap<>();
 
     private LinearLayout modelList;
     private TextView statusText;
@@ -214,21 +223,55 @@ public class ModelsActivity extends AppCompatActivity {
         View btnModels = findViewById(R.id.btn_recommended_models);
         if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
 
-        setupLanguageSpinner();
-        setupThreadsSpinner();
-        setupStreamLatencySpinner();
-        setupBackendSpinner();
+        loadConfigAndSetup();
+    }
 
-        com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
-                findViewById(R.id.switch_translate);
-        translateSwitch.setChecked(!readConfig("model_translate").isEmpty());
-        translateSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            writeConfig("model_translate", checked ? "1" : "");
-            statusText.setText(getString(R.string.models_loading));
-            reloadModelNative(this);
+    private static final String[] CONFIG_KEYS = {
+            MarkerStore.MODEL_LANGUAGE,
+            MarkerStore.MODEL_TRANSLATE,
+            MarkerStore.STREAM_CONTEXT_RIGHT,
+            MarkerStore.MODEL_THREADS,
+            MarkerStore.HARDWARE_BACKEND,
+            MarkerStore.ACTIVE_MODEL
+    };
+
+    /**
+     * Reads this screen's marker config once on the shared marker-io lane
+     * (the values used to be read, and fsynced, on the UI thread), then
+     * sets the controls up on the UI thread. {@link #readConfig} serves
+     * the loaded snapshot and {@link #writeConfig} keeps it current, so
+     * the listeners below never touch the disk themselves.
+     */
+    private void loadConfigAndSetup() {
+        MarkerIo.executor().execute(() -> {
+            Map<String, String> snapshot = new HashMap<>();
+            for (String key : CONFIG_KEYS) {
+                snapshot.put(key, MarkerFileHelper.readString(this, key, ""));
+            }
+            if (!"cpu".equals(snapshot.get(MarkerStore.HARDWARE_BACKEND))) {
+                MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu");
+                snapshot.put(MarkerStore.HARDWARE_BACKEND, "cpu");
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                configCache.putAll(snapshot);
+                setupLanguageSpinner();
+                setupThreadsSpinner();
+                setupStreamLatencySpinner();
+                setupBackendSpinner();
+
+                com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
+                        findViewById(R.id.switch_translate);
+                translateSwitch.setChecked(!readConfig(MarkerStore.MODEL_TRANSLATE).isEmpty());
+                translateSwitch.setOnCheckedChangeListener((btn, checked) -> {
+                    writeConfig(MarkerStore.MODEL_TRANSLATE, checked ? "1" : "");
+                    statusText.setText(getString(R.string.models_loading));
+                    reloadModelNative(this);
+                });
+
+                refreshList();
+            });
         });
-
-        refreshList();
     }
 
     @Override
@@ -255,11 +298,16 @@ public class ModelsActivity extends AppCompatActivity {
      * when the file is already here or another download is running.
      */
     private void startCatalogDownload(ModelDownloadCatalog.Entry entry, String displayName) {
-        if (new File(modelsDir(), entry.fileName).exists()) {
+        File existing = new File(modelsDir(), entry.fileName);
+        if (existing.isFile() && existing.length() == entry.sizeBytes) {
             snackbar(getString(R.string.model_download_already_have, displayName));
             refreshList();
             return;
         }
+        // A file with the catalog's name but any other size is not the
+        // catalog model: fall through and let the service download and
+        // replace it — the same criterion the service itself applies,
+        // instead of refusing with "already downloaded" forever.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
@@ -344,7 +392,7 @@ public class ModelsActivity extends AppCompatActivity {
     };
 
     private void setupLanguageSpinner() {
-        String stored = readConfig("model_language");
+        String stored = readConfig(MarkerStore.MODEL_LANGUAGE);
 
         if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) stored = "";
 
@@ -365,11 +413,11 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String tag = tags.get(position);
-                String current = readConfig("model_language");
+                String current = readConfig(MarkerStore.MODEL_LANGUAGE);
                 if (current.equalsIgnoreCase("auto")) current = "";
                 if (tag.equals(current)) return;
-                writeConfig("model_language", tag.isEmpty() ? "auto" : tag);
-                if (tag.isEmpty()) writeConfig("device_language", deviceLanguageTag());
+                writeConfig(MarkerStore.MODEL_LANGUAGE, tag.isEmpty() ? "auto" : tag);
+                if (tag.isEmpty()) writeConfig(MarkerStore.DEVICE_LANGUAGE, deviceLanguageTag());
                 snackbar(getString(R.string.models_language_saved));
                 reloadAfterConfigChange();
             }
@@ -401,7 +449,7 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupStreamLatencySpinner() {
         Spinner spinner = findViewById(R.id.spinner_stream_latency);
 
-        String stored = readConfig("stream_context_right");
+        String stored = readConfig(MarkerStore.STREAM_CONTEXT_RIGHT);
         if (stored.isEmpty()) stored = "13";
 
         List<String> values = new ArrayList<>(Arrays.asList("13", "6", "1", "0"));
@@ -421,10 +469,10 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
-                String current = readConfig("stream_context_right");
+                String current = readConfig(MarkerStore.STREAM_CONTEXT_RIGHT);
                 if (current.isEmpty()) current = "13";
                 if (value.equals(current)) return;
-                writeConfig("stream_context_right", value);
+                writeConfig(MarkerStore.STREAM_CONTEXT_RIGHT, value);
                 reloadAfterConfigChange();
             }
         });
@@ -432,7 +480,7 @@ public class ModelsActivity extends AppCompatActivity {
 
     private void setupThreadsSpinner() {
         Spinner spinner = findViewById(R.id.spinner_threads);
-        String stored = readConfig("model_threads");
+        String stored = readConfig(MarkerStore.MODEL_THREADS);
 
         List<String> values = new ArrayList<>(
                 Arrays.asList("", "1", "2", "3", "4", "5", "6", "8"));
@@ -447,8 +495,8 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
-                if (value.equals(readConfig("model_threads"))) return;
-                writeConfig("model_threads", value);
+                if (value.equals(readConfig(MarkerStore.MODEL_THREADS))) return;
+                writeConfig(MarkerStore.MODEL_THREADS, value);
                 reloadAfterConfigChange();
             }
         });
@@ -457,8 +505,6 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupBackendSpinner() {
         Spinner spinner = findViewById(R.id.spinner_backend);
         if (spinner == null) return;
-
-        if (!"cpu".equals(readConfig("hardware_backend"))) writeConfig("hardware_backend", "cpu");
 
         List<String> labels = new ArrayList<>(1);
         labels.add(getString(R.string.models_backend_cpu));
@@ -470,7 +516,7 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private String currentLanguageTag() {
-        String stored = readConfig("model_language");
+        String stored = readConfig(MarkerStore.MODEL_LANGUAGE);
         if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) {
             return Locale.getDefault().toLanguageTag();
         }
@@ -484,55 +530,75 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private String readConfig(String name) {
-        return MarkerFileHelper.readString(this, name, "");
+        String value = configCache.get(name);
+        return value != null ? value : "";
     }
 
     private void writeConfig(String name, String value) {
-        MarkerFileHelper.writeString(this, name, value);
+        configCache.put(name, value);
+        MarkerIo.writeStringAsync(this, name, value);
     }
 
+    /**
+     * Rebuilds the installed-model rows. The marker read, the directory
+     * listing and the file sizes are gathered on the shared marker-io
+     * lane; only the row views are built on the UI thread.
+     */
     private void refreshList() {
-        modelList.removeAllViews();
-        String active = readConfig("active_model");
+        MarkerIo.executor().execute(() -> {
+            String active = MarkerFileHelper.readString(this, MarkerStore.ACTIVE_MODEL, "");
 
-        List<String> names = new ArrayList<>();
-        File[] files = modelsDir().listFiles(
-                (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
-        if (files != null) for (File f : files) names.add(f.getName());
-        names.sort(String.CASE_INSENSITIVE_ORDER);
+            List<String> names = new ArrayList<>();
+            Map<String, Long> sizes = new HashMap<>();
+            File[] files = modelsDir().listFiles(
+                    (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
+            if (files != null) {
+                for (File f : files) {
+                    names.add(f.getName());
+                    sizes.put(f.getName(), f.length());
+                }
+            }
+            names.sort(String.CASE_INSENSITIVE_ORDER);
 
-        if (!active.isEmpty() && !names.contains(active)) {
-            writeConfig("active_model", "");
-            active = "";
-        }
+            if (!active.isEmpty() && !names.contains(active)) {
+                MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, "");
+                active = "";
+            }
 
-        // Surface/device badges make changing models later as guided as
-        // the first-run chooser: the rows say which model serves the
-        // bubble, which serves the keyboard, and which one this phone
-        // recommends. Computed once per refresh.
-        String deviceKey = ModelRecommendation.modelKeyFor(
-                ModelRecommendation.recommendForDevice(this));
+            // Surface/device badges make changing models later as guided as
+            // the first-run chooser: the rows say which model serves the
+            // bubble, which serves the keyboard, and which one this phone
+            // recommends. Computed once per refresh.
+            String deviceKey = ModelRecommendation.modelKeyFor(
+                    ModelRecommendation.recommendForDevice(this));
 
-        // Only real files get a row. There is no built-in model: the
-        // APK ships no GGUF (AGENTS.md §3), the first-run chooser says
-        // so ("No model is included") and downloads the picked model
-        // into this same directory, where it shows up as an ordinary
-        // file row with its truthful badges. The old synthetic
-        // "Included in the app" Nemotron row claimed possession of a
-        // model that is not on the phone — and with an empty
-        // active_model marker the engine's bundled-asset fallback has
-        // nothing to load — so it is gone. An empty marker now checks
-        // no row: no model is active until one is downloaded or
-        // imported, which is what the screen (and the first-run probe
-        // in MainActivity) should say.
-        for (String name : names) {
-            String size = Formatter.formatShortFileSize(
-                    this, new File(modelsDir(), name).length());
-            addModelRow(name, size,
-                    modelBadgeLine(
-                            ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
-                    name, name.equals(active));
-        }
+            final String activeFinal = active;
+            final List<String> namesFinal = names;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                configCache.put(MarkerStore.ACTIVE_MODEL, activeFinal);
+                modelList.removeAllViews();
+                // Only real files get a row. There is no built-in model: the
+                // APK ships no GGUF (AGENTS.md §3), the first-run chooser says
+                // so ("No model is included") and downloads the picked model
+                // into this same directory, where it shows up as an ordinary
+                // file row with its truthful badges. The old synthetic
+                // "Included in the app" Nemotron row claimed possession of a
+                // model that is not on the phone — and with an empty
+                // active_model marker the engine's bundled-asset fallback has
+                // nothing to load — so it is gone. An empty marker now checks
+                // no row: no model is active until one is downloaded or
+                // imported, which is what the screen (and the first-run probe
+                // in MainActivity) should say.
+                for (String name : namesFinal) {
+                    String size = Formatter.formatShortFileSize(this, sizes.get(name));
+                    addModelRow(name, size,
+                            modelBadgeLine(
+                                    ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
+                            name, name.equals(activeFinal));
+                }
+            });
+        });
     }
 
     /**
@@ -589,38 +655,53 @@ public class ModelsActivity extends AppCompatActivity {
 
     private void selectModel(String fileNameOrNull) {
         final String value = fileNameOrNull == null ? "" : fileNameOrNull;
-        new Thread(() -> {
-            MarkerFileHelper.writeString(this, "active_model", value);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                refreshList();
-                statusText.setText(getString(R.string.models_loading));
-                reloadModelNative(this);
-            });
-        }, "marker-write").start();
+        configCache.put(MarkerStore.ACTIVE_MODEL, value);
+        MarkerIo.writeStringAsync(this, MarkerStore.ACTIVE_MODEL, value, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            refreshList();
+            statusText.setText(getString(R.string.models_loading));
+            reloadModelNative(this);
+        });
     }
 
     private void confirmDelete(String fileName) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_delete)
                 .setMessage(getString(R.string.models_delete_confirm, fileName))
-                .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    new File(modelsDir(), fileName).delete();
-                    if (fileName.equals(readConfig("active_model"))) {
-                        selectModel(null);
-                    } else {
-                        refreshList();
-                    }
-                })
+                .setPositiveButton(android.R.string.ok, (d, w) -> deleteModelFile(fileName))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /**
+     * Deletes one model file off the UI thread (a GGUF can be hundreds of MB
+     * on slow storage) and surfaces a failure instead of refreshing the list
+     * as if the file were gone.
+     */
+    private void deleteModelFile(String fileName) {
+        new Thread(() -> {
+            File target = new File(modelsDir(), fileName);
+            boolean deleted = target.delete() || !target.exists();
+            if (deleted) VerifiedInstalls.clearMark(target);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!deleted) {
+                    snackbar(getString(R.string.models_delete_failed, fileName));
+                    refreshList();
+                } else if (fileName.equals(readConfig(MarkerStore.ACTIVE_MODEL))) {
+                    selectModel(null);
+                } else {
+                    refreshList();
+                }
+            });
+        }, "model-delete").start();
     }
 
     /** Display row for a catalog model key, or null when absent. */
     private static ModelLink linkForKey(String modelKey) {
         if (modelKey == null) return null;
         for (ModelLink link : MODEL_LINKS) {
-            if (modelKey.equals(ModelLanguageGrades.keyForLinkName(link.name))) {
+            if (modelKey.equals(link.catalogKey)) {
                 return link;
             }
         }
@@ -662,8 +743,7 @@ public class ModelsActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
             TextView gradeView = row.findViewById(R.id.txt_link_grade);
             String gradeLine = ModelLanguageGrades.formatGradeLine(
-                    getResources(), languageTag,
-                    ModelLanguageGrades.keyForLinkName(link.name), recommendedKey);
+                    getResources(), languageTag, link.catalogKey, recommendedKey);
             if (gradeLine == null) {
                 gradeView.setVisibility(View.GONE);
             } else {
@@ -675,8 +755,8 @@ public class ModelsActivity extends AppCompatActivity {
                 .setTitle(R.string.models_links_title)
                 .setAdapter(adapter, (d, which) -> {
                     ModelLink link = MODEL_LINKS[which];
-                    ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(
-                            ModelLanguageGrades.keyForLinkName(link.name));
+                    ModelDownloadCatalog.Entry entry =
+                            ModelDownloadCatalog.forKey(link.catalogKey);
                     if (entry != null) {
                         startCatalogDownload(entry, link.name);
                     } else {
@@ -703,11 +783,14 @@ public class ModelsActivity extends AppCompatActivity {
         ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
         java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
         java.util.Map<String, Long> llmFiles = llmFileSizes();
+        java.util.Set<String> asrVerified = verifiedAsrFiles();
+        java.util.Set<String> llmVerified = verifiedLlmFiles();
         ModelPacks.PackDef[] defs = ModelPacks.defs();
         ModelPacks.PackState[] states = new ModelPacks.PackState[defs.length];
         for (int i = 0; i < defs.length; i++) {
             states[i] = ModelPacks.evaluate(
-                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles);
+                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
+                    asrVerified, llmVerified);
         }
         ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
             ModelPacks.PackState state = states[position];
@@ -760,6 +843,13 @@ public class ModelsActivity extends AppCompatActivity {
         if (!state.resolved.installable()) {
             return getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier)));
+        }
+        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
+                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+            // Said out loud instead of silently overwritten: a file
+            // with a piece's name is here, but it is not the verified
+            // catalog file, and installing replaces it.
+            return getString(R.string.modelpack_status_unverified);
         }
         if (state.asrState == ModelPacks.PieceState.INSTALLED) {
             return getString(R.string.modelpack_status_missing_llm,
@@ -833,6 +923,36 @@ public class ModelsActivity extends AppCompatActivity {
             for (File file : files) sizes.put(file.getName(), file.length());
         }
         return sizes;
+    }
+
+    /**
+     * Catalog speech models whose file on disk carries a valid
+     * verified-install mark. Reading the marks is cheap (a few dozen
+     * bytes each); hashing the models here would not be.
+     */
+    private java.util.Set<String> verifiedAsrFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = modelsDir();
+        for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
+    }
+
+    /** Same mark check for the companion catalog and its directory. */
+    private java.util.Set<String> verifiedLlmFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = new File(getFilesDir(), LocalLlmModelStore.LLM_MODELS_DIR);
+        for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
     }
 
     private java.util.Map<String, Long> llmFileSizes() {
@@ -965,15 +1085,42 @@ public class ModelsActivity extends AppCompatActivity {
 
         new Thread(() -> {
             ModelImportHelper.ImportResult result;
+            boolean notGguf = false;
             try (InputStream in = appContext.getContentResolver().openInputStream(uri)) {
-                result = ModelImportHelper.copyAndPromote(
-                        in, dest, tmp, size,
-                        (copied, declared) -> {
-                            if (declared > 0) {
-                                final int pct = (int) Math.min(100L, copied * 100 / declared);
-                                postOnUi(weak, activity -> activity.importBar.setProgress(pct));
-                            }
-                        });
+                // The same GGUF magic check the LLM import already
+                // applies (LocalLlmModelStore): a renamed file of any
+                // other kind is refused up front instead of failing
+                // later, inside the engine, without context. The
+                // header bytes are prepended back for the copy.
+                byte[] header = new byte[4];
+                int headerRead = 0;
+                if (in != null) {
+                    while (headerRead < header.length) {
+                        int r = in.read(header, headerRead, header.length - headerRead);
+                        if (r < 0) break;
+                        headerRead += r;
+                    }
+                }
+                if (in == null) {
+                    result = ModelImportHelper.ImportResult.error(
+                            "Failed to open model stream");
+                } else if (!LocalLlmModelStore.isValidGgufMagic(
+                        headerRead == header.length ? header : null)) {
+                    notGguf = true;
+                    result = ModelImportHelper.ImportResult.error(
+                            "File is not a valid GGUF model (missing GGUF magic)");
+                } else {
+                    InputStream full = new java.io.SequenceInputStream(
+                            new java.io.ByteArrayInputStream(header), in);
+                    result = ModelImportHelper.copyAndPromote(
+                            full, dest, tmp, size,
+                            (copied, declared) -> {
+                                if (declared > 0) {
+                                    final int pct = (int) Math.min(100L, copied * 100 / declared);
+                                    postOnUi(weak, activity -> activity.importBar.setProgress(pct));
+                                }
+                            });
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Model import failed", e);
                 result = ModelImportHelper.ImportResult.error(
@@ -981,12 +1128,18 @@ public class ModelsActivity extends AppCompatActivity {
             }
 
             final boolean success = result.success;
+            final boolean badFile = notGguf;
             postOnUi(weak, activity -> {
                 activity.importButton.setEnabled(true);
                 activity.importArea.setVisibility(View.GONE);
                 if (success) {
+                    // A manual import is not verified and must not
+                    // inherit the mark of a verified file it replaced.
+                    VerifiedInstalls.clearMark(dest);
                     activity.snackbar(activity.getString(R.string.models_import_done, finalName));
                     activity.refreshList();
+                } else if (badFile) {
+                    activity.showImportBadDialog();
                 } else {
                     activity.snackbar(activity.getString(R.string.models_import_failed));
                 }

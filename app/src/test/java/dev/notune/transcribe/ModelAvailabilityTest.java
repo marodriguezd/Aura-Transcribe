@@ -78,12 +78,12 @@ public class ModelAvailabilityTest {
     }
 
     @Test
-    public void readinessFallsBackToTheImportedModelWhenAssetsAreUnavailable() throws IOException {
-        assertFalse(ModelAvailability.isModelReady(null, filesDir));
-        assertFalse(ModelAvailability.hasBundledModel(null));
+    public void readinessComesOnlyFromTheImportedModel() throws IOException {
+        assertFalse(ModelAvailability.isModelReady(null));
+        assertFalse(ModelAvailability.isModelReady(filesDir));
 
         assertTrue(new File(modelsDir(), "only.gguf").createNewFile());
         pointAt("only.gguf");
-        assertTrue(ModelAvailability.isModelReady(null, filesDir));
+        assertTrue(ModelAvailability.isModelReady(filesDir));
     }
 }
