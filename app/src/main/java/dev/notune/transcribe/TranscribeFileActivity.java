@@ -263,6 +263,18 @@ public class TranscribeFileActivity extends AppCompatActivity {
         resultText.setText(text);
     }
 
+    /**
+     * {@link #showResult} plus the history hook (feat/history-complete):
+     * only a freshly delivered transcript is recorded — the restored-result
+     * path in onCreate calls showResult directly, so a recreation never
+     * duplicates the entry.
+     */
+    private void showResultAndRecord(String text) {
+        DictationHistory.record(getApplicationContext(), text,
+                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS);
+        showResult(text);
+    }
+
     private void startDecodeAndTranscribe() {
         Uri audioUri = getAudioUri();
         if (audioUri == null) {
@@ -549,7 +561,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
                     String out = (refinedText != null && !refinedText.trim().isEmpty())
                             ? refinedText : text;
-                    showResult(out);
+                    showResultAndRecord(out);
                 }
 
                 @Override
@@ -558,11 +570,11 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
 
                     if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, showing raw text: " + error);
-                    showResult(text);
+                    showResultAndRecord(text);
                 }
             });
         } else {
-            showResult(text);
+            showResultAndRecord(text);
         }
     }
 

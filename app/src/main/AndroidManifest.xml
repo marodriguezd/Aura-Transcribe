@@ -103,6 +103,12 @@
             android:label="@string/cw_title"
             android:exported="false" />
 
+        <!-- Voice-triggered snippets editor (Wispr Flow parity) -->
+        <activity
+            android:name=".SnippetsActivity"
+            android:label="@string/snip_title"
+            android:exported="false" />
+
         <!-- Prominent in-app disclosure for the optional Accessibility service.
              Shown immediately before the user is sent to Android's Accessibility
              settings, so consent is informed, in-context and separate from any
