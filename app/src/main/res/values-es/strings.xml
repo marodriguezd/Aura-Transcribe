@@ -354,6 +354,10 @@
     <string name="file_transcribing">Transcribiendo…</string>
     <string name="file_refining">Refinando…</string>
     <string name="file_copied">Copiado al portapapeles</string>
+    <string name="file_save_srt">Guardar subtítulos (.srt)</string>
+    <string name="file_share_srt">Compartir subtítulos (.srt)</string>
+    <string name="srt_saved">Subtítulos guardados</string>
+    <string name="srt_save_failed">No se pudo guardar el archivo de subtítulos</string>
     <string name="file_copy_to_clipboard">Copiar al portapapeles</string>
     <string name="file_error_no_audio_received">Error: no se recibió ningún archivo de audio</string>
     <string name="file_error_no_audio">Error: no hay archivo de audio</string>
@@ -369,6 +373,7 @@
     <string name="subs_notification_active">Subtítulos en vivo activos</string>
     <string name="subs_notification_recording">Grabando audio interno…</string>
     <string name="subs_notification_stop">Detener</string>
+    <string name="subs_save_last_session_srt">Guardar subtítulos de la última sesión (.srt)</string>
     <string name="action_close">Cerrar</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_stop">Detener</string>

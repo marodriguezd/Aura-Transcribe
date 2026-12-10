@@ -19,6 +19,11 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -49,6 +54,12 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 finish();
             });
 
+    private final ActivityResultLauncher<String> srtSaveLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"),
+                    uri -> {
+                        if (uri != null) writeStoredSrtTo(uri);
+                    });
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -73,6 +84,8 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         setupSubtitleSourceLanguageSpinner(findViewById(R.id.spinner_subtitle_source_language));
         setupSubtitleTranslationSpinner(findViewById(R.id.spinner_subtitle_translation));
         findViewById(R.id.btn_live_subs_start).setOnClickListener(v -> beginSubtitleFlow());
+        findViewById(R.id.btn_save_subtitle_srt).setOnClickListener(
+                v -> srtSaveLauncher.launch("subtitles.srt"));
         prewarmTranslator();
     }
 
@@ -121,6 +134,12 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
 
+        // The save offer reflects the most recent finished session: the
+        // service stores its .srt when a session ends, and this screen is
+        // where the user comes back to afterwards.
+        findViewById(R.id.btn_save_subtitle_srt).setVisibility(
+                SubtitleSrtStore.hasSession(this) ? View.VISIBLE : View.GONE);
+
         if (mWaitingForOverlayPermission) {
             mWaitingForOverlayPermission = false;
             if (Settings.canDrawOverlays(this)) {
@@ -159,6 +178,28 @@ public class LiveSubtitleActivity extends AppCompatActivity {
             mPrewarmTranslator = null;
         }
         super.onDestroy();
+    }
+
+    /** Copies the stored session .srt into the document the user picked. */
+    private void writeStoredSrtTo(Uri uri) {
+        new Thread(() -> {
+            boolean ok;
+            File source = SubtitleSrtStore.file(this);
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("No output stream for " + uri);
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                ok = true;
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "Could not save the session subtitles", e);
+                ok = false;
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> UiNotify.shortToast(this,
+                    getString(saved ? R.string.srt_saved : R.string.srt_save_failed)));
+        }, "subtitle-srt-export").start();
     }
 
     private void startProjection() {
