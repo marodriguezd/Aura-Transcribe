@@ -28,6 +28,13 @@ public class PromptResolutionTest {
                 appRules, styleRules, activeContext, appPackage, fallback, AVAILABLE);
     }
 
+    private static String resolveAuto(Map<String, String> appRules,
+                                      Map<String, String> styleRules,
+                                      String activeContext, String appPackage, String fallback) {
+        return SettingsManager.resolvePromptId(
+                appRules, styleRules, activeContext, true, appPackage, fallback, AVAILABLE);
+    }
+
     @Test
     public void noRulesFallsBackToTheGlobalProfile() {
         assertEquals(PromptProfiles.DEFAULT_ID,
@@ -78,6 +85,73 @@ public class PromptResolutionTest {
                 resolve(appRules, styleRules,
                         StyleContexts.WORK, "org.telegram.messenger",
                         PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void autoClassifiesTheTargetAppIntoItsContext() {
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.PERSONAL, PromptProfiles.CASUAL_ID);
+        styleRules.put(StyleContexts.WORK, PromptProfiles.FORMAL_ID);
+        styleRules.put(StyleContexts.EMAIL, PromptProfiles.FORMAL_ID);
+        // No context pinned: Automatic derives it from the target app.
+        assertEquals(PromptProfiles.CASUAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        null, "com.whatsapp", PromptProfiles.DEFAULT_ID));
+        assertEquals(PromptProfiles.FORMAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        null, "com.Slack", PromptProfiles.DEFAULT_ID));
+        assertEquals(PromptProfiles.FORMAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        null, "com.google.android.gm", PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void autoReplacesThePinnedContextWhenAPackageIsKnown() {
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.PERSONAL, PromptProfiles.CASUAL_ID);
+        styleRules.put(StyleContexts.WORK, PromptProfiles.FORMAL_ID);
+        // Pinned to Work, but the dictation lands in WhatsApp: Personal.
+        assertEquals(PromptProfiles.CASUAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        StyleContexts.WORK, "com.whatsapp", PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void autoWithoutAPackageKeepsThePinnedContext() {
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.WORK, PromptProfiles.FORMAL_ID);
+        assertEquals(PromptProfiles.FORMAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        StyleContexts.WORK, null, PromptProfiles.DEFAULT_ID));
+        assertEquals(PromptProfiles.FORMAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        StyleContexts.WORK, "", PromptProfiles.DEFAULT_ID));
+        // And with nothing pinned either, the global profile applies.
+        assertEquals(PromptProfiles.DEFAULT_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        null, null, PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void autoUnknownAppFallsToTheOtherContext() {
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.OTHER, PromptProfiles.VERY_CASUAL_ID);
+        styleRules.put(StyleContexts.WORK, PromptProfiles.FORMAL_ID);
+        assertEquals(PromptProfiles.VERY_CASUAL_ID,
+                resolveAuto(Collections.emptyMap(), styleRules,
+                        StyleContexts.WORK, "com.example.unknown",
+                        PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void perAppRuleStillBeatsTheAutoClassification() {
+        Map<String, String> appRules = new HashMap<>();
+        appRules.put("com.whatsapp", PromptProfiles.FORMAL_ID);
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.PERSONAL, PromptProfiles.CASUAL_ID);
+        assertEquals(PromptProfiles.FORMAL_ID,
+                resolveAuto(appRules, styleRules,
+                        null, "com.whatsapp", PromptProfiles.DEFAULT_ID));
     }
 
     @Test

@@ -206,6 +206,11 @@
     <string name="pp_style_active_none">Ningún contexto activo: se usa tu estilo global</string>
     <string name="pp_style_activated_for">Estilo activado para %1$s</string>
     <string name="pp_style_deactivated">Estilo de contexto desactivado: se usa tu estilo global</string>
+    <string name="pp_style_use_auto">Elegir el estilo según la app automáticamente</string>
+    <string name="pp_style_stop_auto">Detener el estilo automático</string>
+    <string name="pp_style_active_auto">Activo para el dictado: Automático (según la app)</string>
+    <string name="pp_style_auto_activated">Estilo automático activado: la app en la que dictes elige el estilo</string>
+    <string name="pp_style_auto_explains">Automático elige el estilo según la app en la que dictes: las apps de mensajería usan Personal, el chat de trabajo usa Trabajo, las apps de correo usan Correo y todo lo demás usa Otros. Una regla para una app concreta sigue teniendo prioridad.</string>
     <string name="pp_prompt_new">Nuevo</string>
     <string name="pp_prompt_delete">Eliminar</string>
     <string name="pp_prompt_reset">Restaurar</string>

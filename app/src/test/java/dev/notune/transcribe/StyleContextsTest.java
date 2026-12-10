@@ -124,6 +124,26 @@ public class StyleContextsTest {
     }
 
     @Test
+    public void autoModeRoundTripAndMutualExclusion() {
+        assertFalse(contexts.isAutoActive());
+        assertTrue(contexts.setActiveAuto());
+        assertTrue(contexts.isAutoActive());
+        // Automatic is not a context: the pinned-context read stays null.
+        assertEquals(null, contexts.getActiveContext());
+        // Pinning a context replaces Automatic in the same marker.
+        assertTrue(contexts.setActiveContext(StyleContexts.WORK));
+        assertFalse(contexts.isAutoActive());
+        assertEquals(StyleContexts.WORK, contexts.getActiveContext());
+        // And Automatic replaces the pinned context in turn.
+        assertTrue(contexts.setActiveAuto());
+        assertTrue(contexts.isAutoActive());
+        assertEquals(null, contexts.getActiveContext());
+        // Clearing clears Automatic too.
+        assertTrue(contexts.setActiveContext(null));
+        assertFalse(contexts.isAutoActive());
+    }
+
+    @Test
     public void activeContextRejectsUnknownContexts() {
         assertFalse(contexts.setActiveContext("home"));
         assertFalse(contexts.setActiveContext("../escape"));

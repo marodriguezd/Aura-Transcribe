@@ -23,6 +23,14 @@ import java.util.TreeMap;
  * per-app rule wins, see {@code SettingsManager.resolvePromptId}).
  * Browsing the Style tabs never changes the active context: the user turns
  * a context on from the Style screen.
+ *
+ * <p>The marker can instead hold {@link #AUTO}: the Automatic mode, in
+ * which no context is pinned and the effective context is classified per
+ * dictation from the target app's package by
+ * {@link AppCategoryClassifier}. {@link #getActiveContext()} keeps
+ * returning null while Automatic is on — read {@link #isAutoActive()} for
+ * the mode itself. A surface that cannot name its target app falls back
+ * to the global profile under Automatic, exactly as with no context.
  */
 public final class StyleContexts {
     public static final String FILE_NAME = MarkerStore.PP_STYLE_CONTEXTS;
@@ -32,6 +40,9 @@ public final class StyleContexts {
     public static final String WORK = "work";
     public static final String EMAIL = "email";
     public static final String OTHER = "other";
+
+    /** Marker value for the Automatic mode: the context follows the app. */
+    public static final String AUTO = "auto";
 
     private static final Object IO_LOCK = new Object();
     private final File filesDir;
@@ -110,6 +121,23 @@ public final class StyleContexts {
         String trimmed = context.trim();
         if (!isValidContext(trimmed)) return false;
         return MarkerFileHelper.writeStringToFile(filesDir, ACTIVE_FILE_NAME, trimmed);
+    }
+
+    /** Whether the Automatic mode is the stored active selection. */
+    public boolean isAutoActive() {
+        if (filesDir == null) return false;
+        String raw = MarkerFileHelper.readStringFromFile(filesDir, ACTIVE_FILE_NAME, null);
+        return raw != null && AUTO.equals(raw.trim());
+    }
+
+    /**
+     * Turns the Automatic mode on, replacing any pinned context in the
+     * same marker. Turning a context on with {@link #setActiveContext}
+     * (or clearing it) replaces Automatic in turn.
+     */
+    public boolean setActiveAuto() {
+        if (filesDir == null) return false;
+        return MarkerFileHelper.writeStringToFile(filesDir, ACTIVE_FILE_NAME, AUTO);
     }
 
     /**

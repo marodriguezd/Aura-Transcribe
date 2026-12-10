@@ -438,6 +438,11 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return getStyleContexts().setActiveContext(context);
     }
 
+    /** Whether the Style screen's Automatic (per-app) context mode is on. */
+    public boolean isStyleContextAuto() {
+        return getStyleContexts().isAutoActive();
+    }
+
     @Override
     public String getPromptBodyForApp(String appPackage) {
         return getPromptBody(resolvePromptId(appPackage));
@@ -446,7 +451,7 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     private String resolvePromptId(String appPackage) {
         return resolvePromptId(getAppProfileRules().loadAll(),
                 getStyleContexts().loadAll(), getActiveStyleContext(),
-                appPackage, getActivePromptProfileId(),
+                isStyleContextAuto(), appPackage, getActivePromptProfileId(),
                 new HashSet<>(getPromptProfileIds()));
     }
 
@@ -459,8 +464,28 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     static String resolvePromptId(Map<String, String> appRules, Map<String, String> styleRules,
                                   String activeContext, String appPackage,
                                   String fallbackProfileId, Set<String> availableProfileIds) {
+        return resolvePromptId(appRules, styleRules, activeContext, false,
+                appPackage, fallbackProfileId, availableProfileIds);
+    }
+
+    /**
+     * The same chain with the Style screen's Automatic mode: when
+     * {@code autoContext} is on and the dictation names its target app,
+     * the effective context is the app's classified category
+     * ({@link AppCategoryClassifier}) instead of the pinned context. A
+     * per-app rule still wins over the classified context, and with no
+     * target package the pinned context (or the global profile) applies
+     * unchanged — surfaces that dictate without a package are unaffected.
+     */
+    static String resolvePromptId(Map<String, String> appRules, Map<String, String> styleRules,
+                                  String activeContext, boolean autoContext, String appPackage,
+                                  String fallbackProfileId, Set<String> availableProfileIds) {
+        String effectiveContext = activeContext;
+        if (autoContext && appPackage != null && !appPackage.trim().isEmpty()) {
+            effectiveContext = AppCategoryClassifier.classify(appPackage);
+        }
         String contextResolved = StyleContexts.resolveProfileId(
-                styleRules, activeContext, fallbackProfileId, availableProfileIds);
+                styleRules, effectiveContext, fallbackProfileId, availableProfileIds);
         if (appPackage == null || appPackage.trim().isEmpty()) return contextResolved;
         return AppProfileRules.resolveProfileId(
                 appRules, appPackage, contextResolved, availableProfileIds);
