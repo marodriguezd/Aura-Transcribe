@@ -457,4 +457,31 @@
     <string name="nav_dictionary">Словарь</string>
     <string name="nav_style">Стиль</string>
     <string name="nav_settings">Настройки</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">Заметки</string>
+    <string name="notes_subtitle">Быстрые заметки, хранящиеся на этом устройстве. Диктовка, которая попадает в буфер обмена — когда нет текстового поля, чтобы её принять, — также сохраняется здесь.</string>
+    <string name="notes_empty">Заметок пока нет. Диктовки, скопированные в буфер обмена, появятся здесь, а свои можно добавить кнопкой +.</string>
+    <string name="notes_add">Новая заметка</string>
+    <string name="notes_add_title">Новая заметка</string>
+    <string name="notes_edit_title">Изменить заметку</string>
+    <string name="notes_hint">Текст заметки</string>
+    <string name="notes_text_empty">Заметка пуста</string>
+    <string name="notes_saved">Заметка сохранена</string>
+    <string name="notes_deleted">Заметка удалена</string>
+    <string name="notes_copied">Скопировано в буфер обмена</string>
+    <string name="notes_edit">Изменить заметку</string>
+    <string name="notes_delete">Удалить заметку</string>
+    <string name="notes_delete_title">Удалить заметку</string>
+    <string name="notes_delete_message">Удалить эту заметку? Это действие нельзя отменить.</string>
+    <string name="home_notes_desc">Быстрые заметки на этом устройстве — и место, куда попадает диктовка, когда её можно только скопировать.</string>
+    <string name="home_notes_open">Открыть заметки</string>
+    <string name="backup_title">Резервная копия</string>
+    <string name="backup_desc">Экспортируйте словарь, изученные кандидаты, профили промптов и настройки в один файл JSON или восстановите их из копии. Ваш API-ключ постобработки никогда не включается.</string>
+    <string name="backup_export">Экспорт копии</string>
+    <string name="backup_import">Импорт копии</string>
+    <string name="backup_export_done">Копия записана</string>
+    <string name="backup_import_done">Копия восстановлена</string>
+    <string name="backup_import_invalid">Этот файл не является допустимой копией Aura</string>
+    <string name="backup_io_error">Не удалось прочитать или записать файл копии</string>
 </resources>

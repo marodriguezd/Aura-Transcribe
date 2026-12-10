@@ -478,4 +478,31 @@
     <string name="nav_dictionary">词典</string>
     <string name="nav_style">风格</string>
     <string name="nav_settings">设置</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">笔记</string>
+    <string name="notes_subtitle">保存在本设备上的快速笔记。当听写结果只能复制到剪贴板——没有文本框可以接收时——也会保存到这里。</string>
+    <string name="notes_empty">暂无笔记。复制到剪贴板的听写会出现在这里，您也可以用 + 按钮添加自己的笔记。</string>
+    <string name="notes_add">新建笔记</string>
+    <string name="notes_add_title">新建笔记</string>
+    <string name="notes_edit_title">编辑笔记</string>
+    <string name="notes_hint">笔记文本</string>
+    <string name="notes_text_empty">笔记为空</string>
+    <string name="notes_saved">笔记已保存</string>
+    <string name="notes_deleted">笔记已删除</string>
+    <string name="notes_copied">已复制到剪贴板</string>
+    <string name="notes_edit">编辑笔记</string>
+    <string name="notes_delete">删除笔记</string>
+    <string name="notes_delete_title">删除笔记</string>
+    <string name="notes_delete_message">删除这条笔记？此操作无法撤销。</string>
+    <string name="home_notes_desc">本设备上的快速笔记——也是听写只能复制时的落点。</string>
+    <string name="home_notes_open">打开笔记</string>
+    <string name="backup_title">备份</string>
+    <string name="backup_desc">将词典、已学习的候选词、提示词配置和设置导出为一个 JSON 文件，或从备份中恢复。后处理 API 密钥永远不会包含在内。</string>
+    <string name="backup_export">导出备份</string>
+    <string name="backup_import">导入备份</string>
+    <string name="backup_export_done">备份已写入</string>
+    <string name="backup_import_done">备份已恢复</string>
+    <string name="backup_import_invalid">该文件不是有效的 Aura 备份</string>
+    <string name="backup_io_error">无法读取或写入备份文件</string>
 </resources>
