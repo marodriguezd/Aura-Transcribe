@@ -387,7 +387,7 @@
     <string name="floating_need_mic_body">请授予麦克风权限以使用悬浮听写气泡。</string>
     <string name="floating_start_failed_body">悬浮气泡启动失败，请检查悬浮窗和麦克风权限。</string>
     <string name="accessibility_service_name">Aura Transcribe 听写插入</string>
-    <string name="accessibility_service_description">将您刚刚听写好的文本放入您正在编辑的文本框。它只读取该输入框，不存储任何内容，且为可选项：不开启时，听写结果会复制到剪贴板代替。</string>
+    <string name="accessibility_service_description">将您刚刚听写好的文本放入您正在编辑的文本框。它只读取该输入框，且为可选项：不开启时，听写结果会复制到剪贴板代替。若在词典中开启了词汇学习，您两次纠正的拼写会被加入您设备上的词典；任何内容都不会离开手机。</string>
 
     <!-- Prominent in-app disclosure for the optional Accessibility service.
          Shown as its own screen right before the user is sent to Android\'s

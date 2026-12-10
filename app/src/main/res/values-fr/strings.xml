@@ -372,7 +372,7 @@
     <string name="floating_need_mic_body">Autorisez le microphone pour utiliser la bulle de dictée flottante.</string>
     <string name="floating_start_failed_body">Impossible de démarrer la bulle flottante. Vérifiez les autorisations de superposition et de microphone.</string>
     <string name="accessibility_service_name">Insertion de dictée Aura Transcribe</string>
-    <string name="accessibility_service_description">Insère dans le champ que vous étiez en train de modifier le texte que vous venez de dicter. Ne lit que ce champ, ne conserve rien et reste facultatif : sans lui, la dictée est copiée dans le presse-papiers.</string>
+    <string name="accessibility_service_description">Insère dans le champ que vous étiez en train de modifier le texte que vous venez de dicter. Ne lit que ce champ et reste facultatif : sans lui, la dictée est copiée dans le presse-papiers. Si l\'apprentissage des mots est activé dans le Dictionnaire, une graphie corrigée deux fois rejoint votre dictionnaire sur l\'appareil ; rien ne quitte le téléphone.</string>
     <string name="a11y_disclosure_title">Insérer automatiquement le texte dicté ?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe peut écrire ce que vous dictez directement dans le champ de texte que vous utilisez dans une autre application. Android ne l\'autorise qu\'avec l\'accès Accessibilité, c\'est donc vous qui décidez : voici exactement ce que cela implique avant qu\'on vous le demande.</string>
     <string name="a11y_disclosure_what_title">Ce que l\'application peut voir</string>
