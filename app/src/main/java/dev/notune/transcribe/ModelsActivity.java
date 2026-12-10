@@ -51,21 +51,26 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     /**
-     * Display rows of the downloads dialog. The rows carry no URL: the
-     * downloadable models resolve through {@link ModelDownloadCatalog}
-     * (keyed by {@link ModelLanguageGrades#keyForLinkName}), which is
-     * the single source for URL, file name, size and pinned SHA-256, so
-     * a row can never drift from what the in-app download fetches and
-     * verifies. Only the last row — the Hugging Face organisation page,
-     * for models the catalog does not carry — still opens the browser.
+     * Display rows of the downloads dialog. The rows carry no URL: each
+     * row names its {@link ModelDownloadCatalog} key explicitly in
+     * {@code catalogKey} and the downloadable models resolve through
+     * the catalog, which is the single source for URL, file name, size
+     * and pinned SHA-256, so a row can never drift from what the in-app
+     * download fetches and verifies — and renaming a display name can
+     * no longer break the join in silence. Only the last row — the
+     * Hugging Face organisation page, for models the catalog does not
+     * carry — still opens the browser.
      */
     private static final class ModelLink {
         final String name;
+        /** Catalog key of the model, or null for the browse row. */
+        final String catalogKey;
         final int descRes;
         final String size;
 
-        ModelLink(String name, int descRes, String size) {
+        ModelLink(String name, String catalogKey, int descRes, String size) {
             this.name = name;
+            this.catalogKey = catalogKey;
             this.descRes = descRes;
             this.size = size;
         }
@@ -74,18 +79,18 @@ public class ModelsActivity extends AppCompatActivity {
     private static final String BROWSE_URL = "https://huggingface.co/handy-computer";
 
     private static final ModelLink[] MODEL_LINKS = {
-            new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB"),
-            new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB"),
-            new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB"),
-            new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB"),
+            new ModelLink("Parakeet TDT 110M", ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
+            new ModelLink("Canary 180M Flash", ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
+            new ModelLink("SenseVoice Small", ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
+            new ModelLink("Whisper Small", ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
 
-            new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB"),
-            new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB"),
+            new ModelLink("Nemotron 3.5 Streaming 0.6B", ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
+            new ModelLink("Parakeet TDT 0.6B v3 Q4", ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
+            new ModelLink("Whisper Large-v3-Turbo", ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
 
-            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB"),
-            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB"),
-            new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, ""),
+            new ModelLink("Qwen3-ASR 0.6B", ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
+            new ModelLink("Cohere Transcribe 03-2026", ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "1.6 GB"),
+            new ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
     };
 
     /**
@@ -269,11 +274,16 @@ public class ModelsActivity extends AppCompatActivity {
      * when the file is already here or another download is running.
      */
     private void startCatalogDownload(ModelDownloadCatalog.Entry entry, String displayName) {
-        if (new File(modelsDir(), entry.fileName).exists()) {
+        File existing = new File(modelsDir(), entry.fileName);
+        if (existing.isFile() && existing.length() == entry.sizeBytes) {
             snackbar(getString(R.string.model_download_already_have, displayName));
             refreshList();
             return;
         }
+        // A file with the catalog's name but any other size is not the
+        // catalog model: fall through and let the service download and
+        // replace it — the same criterion the service itself applies,
+        // instead of refusing with "already downloaded" forever.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
@@ -628,7 +638,9 @@ public class ModelsActivity extends AppCompatActivity {
                 .setTitle(R.string.models_delete)
                 .setMessage(getString(R.string.models_delete_confirm, fileName))
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    new File(modelsDir(), fileName).delete();
+                    File target = new File(modelsDir(), fileName);
+                    target.delete();
+                    VerifiedInstalls.clearMark(target);
                     if (fileName.equals(readConfig("active_model"))) {
                         selectModel(null);
                     } else {
@@ -643,7 +655,7 @@ public class ModelsActivity extends AppCompatActivity {
     private static ModelLink linkForKey(String modelKey) {
         if (modelKey == null) return null;
         for (ModelLink link : MODEL_LINKS) {
-            if (modelKey.equals(ModelLanguageGrades.keyForLinkName(link.name))) {
+            if (modelKey.equals(link.catalogKey)) {
                 return link;
             }
         }
@@ -685,8 +697,7 @@ public class ModelsActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
             TextView gradeView = row.findViewById(R.id.txt_link_grade);
             String gradeLine = ModelLanguageGrades.formatGradeLine(
-                    getResources(), languageTag,
-                    ModelLanguageGrades.keyForLinkName(link.name), recommendedKey);
+                    getResources(), languageTag, link.catalogKey, recommendedKey);
             if (gradeLine == null) {
                 gradeView.setVisibility(View.GONE);
             } else {
@@ -698,8 +709,8 @@ public class ModelsActivity extends AppCompatActivity {
                 .setTitle(R.string.models_links_title)
                 .setAdapter(adapter, (d, which) -> {
                     ModelLink link = MODEL_LINKS[which];
-                    ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(
-                            ModelLanguageGrades.keyForLinkName(link.name));
+                    ModelDownloadCatalog.Entry entry =
+                            ModelDownloadCatalog.forKey(link.catalogKey);
                     if (entry != null) {
                         startCatalogDownload(entry, link.name);
                     } else {
@@ -726,11 +737,14 @@ public class ModelsActivity extends AppCompatActivity {
         ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
         java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
         java.util.Map<String, Long> llmFiles = llmFileSizes();
+        java.util.Set<String> asrVerified = verifiedAsrFiles();
+        java.util.Set<String> llmVerified = verifiedLlmFiles();
         ModelPacks.PackDef[] defs = ModelPacks.defs();
         ModelPacks.PackState[] states = new ModelPacks.PackState[defs.length];
         for (int i = 0; i < defs.length; i++) {
             states[i] = ModelPacks.evaluate(
-                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles);
+                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
+                    asrVerified, llmVerified);
         }
         ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
             ModelPacks.PackState state = states[position];
@@ -783,6 +797,13 @@ public class ModelsActivity extends AppCompatActivity {
         if (!state.resolved.installable()) {
             return getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier)));
+        }
+        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
+                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+            // Said out loud instead of silently overwritten: a file
+            // with a piece's name is here, but it is not the verified
+            // catalog file, and installing replaces it.
+            return getString(R.string.modelpack_status_unverified);
         }
         if (state.asrState == ModelPacks.PieceState.INSTALLED) {
             return getString(R.string.modelpack_status_missing_llm,
@@ -865,6 +886,36 @@ public class ModelsActivity extends AppCompatActivity {
             for (File file : files) sizes.put(file.getName(), file.length());
         }
         return sizes;
+    }
+
+    /**
+     * Catalog speech models whose file on disk carries a valid
+     * verified-install mark. Reading the marks is cheap (a few dozen
+     * bytes each); hashing the models here would not be.
+     */
+    private java.util.Set<String> verifiedAsrFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = modelsDir();
+        for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
+    }
+
+    /** Same mark check for the companion catalog and its directory. */
+    private java.util.Set<String> verifiedLlmFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = new File(getFilesDir(), LocalLlmModelStore.LLM_MODELS_DIR);
+        for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
     }
 
     private java.util.Map<String, Long> llmFileSizes() {
@@ -997,15 +1048,42 @@ public class ModelsActivity extends AppCompatActivity {
 
         new Thread(() -> {
             ModelImportHelper.ImportResult result;
+            boolean notGguf = false;
             try (InputStream in = appContext.getContentResolver().openInputStream(uri)) {
-                result = ModelImportHelper.copyAndPromote(
-                        in, dest, tmp, size,
-                        (copied, declared) -> {
-                            if (declared > 0) {
-                                final int pct = (int) Math.min(100L, copied * 100 / declared);
-                                postOnUi(weak, activity -> activity.importBar.setProgress(pct));
-                            }
-                        });
+                // The same GGUF magic check the LLM import already
+                // applies (LocalLlmModelStore): a renamed file of any
+                // other kind is refused up front instead of failing
+                // later, inside the engine, without context. The
+                // header bytes are prepended back for the copy.
+                byte[] header = new byte[4];
+                int headerRead = 0;
+                if (in != null) {
+                    while (headerRead < header.length) {
+                        int r = in.read(header, headerRead, header.length - headerRead);
+                        if (r < 0) break;
+                        headerRead += r;
+                    }
+                }
+                if (in == null) {
+                    result = ModelImportHelper.ImportResult.error(
+                            "Failed to open model stream");
+                } else if (!LocalLlmModelStore.isValidGgufMagic(
+                        headerRead == header.length ? header : null)) {
+                    notGguf = true;
+                    result = ModelImportHelper.ImportResult.error(
+                            "File is not a valid GGUF model (missing GGUF magic)");
+                } else {
+                    InputStream full = new java.io.SequenceInputStream(
+                            new java.io.ByteArrayInputStream(header), in);
+                    result = ModelImportHelper.copyAndPromote(
+                            full, dest, tmp, size,
+                            (copied, declared) -> {
+                                if (declared > 0) {
+                                    final int pct = (int) Math.min(100L, copied * 100 / declared);
+                                    postOnUi(weak, activity -> activity.importBar.setProgress(pct));
+                                }
+                            });
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Model import failed", e);
                 result = ModelImportHelper.ImportResult.error(
@@ -1013,12 +1091,18 @@ public class ModelsActivity extends AppCompatActivity {
             }
 
             final boolean success = result.success;
+            final boolean badFile = notGguf;
             postOnUi(weak, activity -> {
                 activity.importButton.setEnabled(true);
                 activity.importArea.setVisibility(View.GONE);
                 if (success) {
+                    // A manual import is not verified and must not
+                    // inherit the mark of a verified file it replaced.
+                    VerifiedInstalls.clearMark(dest);
                     activity.snackbar(activity.getString(R.string.models_import_done, finalName));
                     activity.refreshList();
+                } else if (badFile) {
+                    activity.showImportBadDialog();
                 } else {
                     activity.snackbar(activity.getString(R.string.models_import_failed));
                 }
