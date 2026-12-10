@@ -871,7 +871,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         final boolean validModel = settings.getLocalLlmModelStore().hasValidActiveModel();
         final boolean nativeOk = LocalLlmBridge.isNativeAvailable();
         final boolean effectiveEnabled = requestedEnabled && validModel && nativeOk;
-        settings.setPostProcessEnabled(effectiveEnabled);
+        settings.setPostProcessEnabledAsync(effectiveEnabled);
         mainHandler.post(() -> {
             setSaving(false);
             if (isFinishing() || isDestroyed()) return;

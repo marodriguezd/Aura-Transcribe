@@ -277,7 +277,7 @@ public class LiveSubtitleService extends Service {
         mDisplayedEndAbs = 0;
 
         mTranslationTarget = SubtitlePrefs.getTranslationTarget(this);
-        mModelLanguage = MarkerFileHelper.readString(this, "model_language", "auto");
+        mModelLanguage = MarkerFileHelper.readString(this, MarkerStore.MODEL_LANGUAGE, "auto");
         mSubtitleSourceLanguage = SubtitlePrefs.getSourceLanguage(this);
         mSessionResolvedSourceCode = null;
         mSubtitleContextWindow = new SubtitleContextWindow();

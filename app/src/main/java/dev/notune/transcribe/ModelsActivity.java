@@ -32,6 +32,8 @@ import com.google.android.material.snackbar.Snackbar;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -148,6 +150,8 @@ public class ModelsActivity extends AppCompatActivity {
             )
     };
 
+    private final Map<String, String> configCache = new HashMap<>();
+
     private LinearLayout modelList;
     private TextView statusText;
     private View importArea;
@@ -233,21 +237,55 @@ public class ModelsActivity extends AppCompatActivity {
         View btnModels = findViewById(R.id.btn_recommended_models);
         if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
 
-        setupLanguageSpinner();
-        setupThreadsSpinner();
-        setupStreamLatencySpinner();
-        setupBackendSpinner();
+        loadConfigAndSetup();
+    }
 
-        com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
-                findViewById(R.id.switch_translate);
-        translateSwitch.setChecked(!readConfig("model_translate").isEmpty());
-        translateSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            writeConfig("model_translate", checked ? "1" : "");
-            statusText.setText(getString(R.string.models_loading));
-            reloadModelNative(this);
+    private static final String[] CONFIG_KEYS = {
+            MarkerStore.MODEL_LANGUAGE,
+            MarkerStore.MODEL_TRANSLATE,
+            MarkerStore.STREAM_CONTEXT_RIGHT,
+            MarkerStore.MODEL_THREADS,
+            MarkerStore.HARDWARE_BACKEND,
+            MarkerStore.ACTIVE_MODEL
+    };
+
+    /**
+     * Reads this screen's marker config once on the shared marker-io lane
+     * (the values used to be read, and fsynced, on the UI thread), then
+     * sets the controls up on the UI thread. {@link #readConfig} serves
+     * the loaded snapshot and {@link #writeConfig} keeps it current, so
+     * the listeners below never touch the disk themselves.
+     */
+    private void loadConfigAndSetup() {
+        MarkerIo.executor().execute(() -> {
+            Map<String, String> snapshot = new HashMap<>();
+            for (String key : CONFIG_KEYS) {
+                snapshot.put(key, MarkerFileHelper.readString(this, key, ""));
+            }
+            if (!"cpu".equals(snapshot.get(MarkerStore.HARDWARE_BACKEND))) {
+                MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu");
+                snapshot.put(MarkerStore.HARDWARE_BACKEND, "cpu");
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                configCache.putAll(snapshot);
+                setupLanguageSpinner();
+                setupThreadsSpinner();
+                setupStreamLatencySpinner();
+                setupBackendSpinner();
+
+                com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
+                        findViewById(R.id.switch_translate);
+                translateSwitch.setChecked(!readConfig(MarkerStore.MODEL_TRANSLATE).isEmpty());
+                translateSwitch.setOnCheckedChangeListener((btn, checked) -> {
+                    writeConfig(MarkerStore.MODEL_TRANSLATE, checked ? "1" : "");
+                    statusText.setText(getString(R.string.models_loading));
+                    reloadModelNative(this);
+                });
+
+                refreshList();
+            });
         });
-
-        refreshList();
     }
 
     @Override
@@ -377,7 +415,7 @@ public class ModelsActivity extends AppCompatActivity {
     };
 
     private void setupLanguageSpinner() {
-        String stored = readConfig("model_language");
+        String stored = readConfig(MarkerStore.MODEL_LANGUAGE);
 
         if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) stored = "";
 
@@ -398,11 +436,11 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String tag = tags.get(position);
-                String current = readConfig("model_language");
+                String current = readConfig(MarkerStore.MODEL_LANGUAGE);
                 if (current.equalsIgnoreCase("auto")) current = "";
                 if (tag.equals(current)) return;
-                writeConfig("model_language", tag.isEmpty() ? "auto" : tag);
-                if (tag.isEmpty()) writeConfig("device_language", deviceLanguageTag());
+                writeConfig(MarkerStore.MODEL_LANGUAGE, tag.isEmpty() ? "auto" : tag);
+                if (tag.isEmpty()) writeConfig(MarkerStore.DEVICE_LANGUAGE, deviceLanguageTag());
                 snackbar(getString(R.string.models_language_saved));
                 reloadAfterConfigChange();
             }
@@ -434,7 +472,7 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupStreamLatencySpinner() {
         Spinner spinner = findViewById(R.id.spinner_stream_latency);
 
-        String stored = readConfig("stream_context_right");
+        String stored = readConfig(MarkerStore.STREAM_CONTEXT_RIGHT);
         if (stored.isEmpty()) stored = "13";
 
         List<String> values = new ArrayList<>(Arrays.asList("13", "6", "1", "0"));
@@ -454,10 +492,10 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
-                String current = readConfig("stream_context_right");
+                String current = readConfig(MarkerStore.STREAM_CONTEXT_RIGHT);
                 if (current.isEmpty()) current = "13";
                 if (value.equals(current)) return;
-                writeConfig("stream_context_right", value);
+                writeConfig(MarkerStore.STREAM_CONTEXT_RIGHT, value);
                 reloadAfterConfigChange();
             }
         });
@@ -465,7 +503,7 @@ public class ModelsActivity extends AppCompatActivity {
 
     private void setupThreadsSpinner() {
         Spinner spinner = findViewById(R.id.spinner_threads);
-        String stored = readConfig("model_threads");
+        String stored = readConfig(MarkerStore.MODEL_THREADS);
 
         List<String> values = new ArrayList<>(
                 Arrays.asList("", "1", "2", "3", "4", "5", "6", "8"));
@@ -480,8 +518,8 @@ public class ModelsActivity extends AppCompatActivity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String value = values.get(position);
-                if (value.equals(readConfig("model_threads"))) return;
-                writeConfig("model_threads", value);
+                if (value.equals(readConfig(MarkerStore.MODEL_THREADS))) return;
+                writeConfig(MarkerStore.MODEL_THREADS, value);
                 reloadAfterConfigChange();
             }
         });
@@ -490,8 +528,6 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupBackendSpinner() {
         Spinner spinner = findViewById(R.id.spinner_backend);
         if (spinner == null) return;
-
-        if (!"cpu".equals(readConfig("hardware_backend"))) writeConfig("hardware_backend", "cpu");
 
         List<String> labels = new ArrayList<>(1);
         labels.add(getString(R.string.models_backend_cpu));
@@ -503,7 +539,7 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private String currentLanguageTag() {
-        String stored = readConfig("model_language");
+        String stored = readConfig(MarkerStore.MODEL_LANGUAGE);
         if (stored.isEmpty() || stored.equalsIgnoreCase("auto")) {
             return Locale.getDefault().toLanguageTag();
         }
@@ -517,55 +553,75 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private String readConfig(String name) {
-        return MarkerFileHelper.readString(this, name, "");
+        String value = configCache.get(name);
+        return value != null ? value : "";
     }
 
     private void writeConfig(String name, String value) {
-        MarkerFileHelper.writeString(this, name, value);
+        configCache.put(name, value);
+        MarkerIo.writeStringAsync(this, name, value);
     }
 
+    /**
+     * Rebuilds the installed-model rows. The marker read, the directory
+     * listing and the file sizes are gathered on the shared marker-io
+     * lane; only the row views are built on the UI thread.
+     */
     private void refreshList() {
-        modelList.removeAllViews();
-        String active = readConfig("active_model");
+        MarkerIo.executor().execute(() -> {
+            String active = MarkerFileHelper.readString(this, MarkerStore.ACTIVE_MODEL, "");
 
-        List<String> names = new ArrayList<>();
-        File[] files = modelsDir().listFiles(
-                (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
-        if (files != null) for (File f : files) names.add(f.getName());
-        names.sort(String.CASE_INSENSITIVE_ORDER);
+            List<String> names = new ArrayList<>();
+            Map<String, Long> sizes = new HashMap<>();
+            File[] files = modelsDir().listFiles(
+                    (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
+            if (files != null) {
+                for (File f : files) {
+                    names.add(f.getName());
+                    sizes.put(f.getName(), f.length());
+                }
+            }
+            names.sort(String.CASE_INSENSITIVE_ORDER);
 
-        if (!active.isEmpty() && !names.contains(active)) {
-            writeConfig("active_model", "");
-            active = "";
-        }
+            if (!active.isEmpty() && !names.contains(active)) {
+                MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, "");
+                active = "";
+            }
 
-        // Surface/device badges make changing models later as guided as
-        // the first-run chooser: the rows say which model serves the
-        // bubble, which serves the keyboard, and which one this phone
-        // recommends. Computed once per refresh.
-        String deviceKey = ModelRecommendation.modelKeyFor(
-                ModelRecommendation.recommendForDevice(this));
+            // Surface/device badges make changing models later as guided as
+            // the first-run chooser: the rows say which model serves the
+            // bubble, which serves the keyboard, and which one this phone
+            // recommends. Computed once per refresh.
+            String deviceKey = ModelRecommendation.modelKeyFor(
+                    ModelRecommendation.recommendForDevice(this));
 
-        // Only real files get a row. There is no built-in model: the
-        // APK ships no GGUF (AGENTS.md §3), the first-run chooser says
-        // so ("No model is included") and downloads the picked model
-        // into this same directory, where it shows up as an ordinary
-        // file row with its truthful badges. The old synthetic
-        // "Included in the app" Nemotron row claimed possession of a
-        // model that is not on the phone — and with an empty
-        // active_model marker the engine's bundled-asset fallback has
-        // nothing to load — so it is gone. An empty marker now checks
-        // no row: no model is active until one is downloaded or
-        // imported, which is what the screen (and the first-run probe
-        // in MainActivity) should say.
-        for (String name : names) {
-            String size = Formatter.formatShortFileSize(
-                    this, new File(modelsDir(), name).length());
-            addModelRow(name, size,
-                    modelBadgeLine(
-                            ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
-                    name, name.equals(active));
-        }
+            final String activeFinal = active;
+            final List<String> namesFinal = names;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                configCache.put(MarkerStore.ACTIVE_MODEL, activeFinal);
+                modelList.removeAllViews();
+                // Only real files get a row. There is no built-in model: the
+                // APK ships no GGUF (AGENTS.md §3), the first-run chooser says
+                // so ("No model is included") and downloads the picked model
+                // into this same directory, where it shows up as an ordinary
+                // file row with its truthful badges. The old synthetic
+                // "Included in the app" Nemotron row claimed possession of a
+                // model that is not on the phone — and with an empty
+                // active_model marker the engine's bundled-asset fallback has
+                // nothing to load — so it is gone. An empty marker now checks
+                // no row: no model is active until one is downloaded or
+                // imported, which is what the screen (and the first-run probe
+                // in MainActivity) should say.
+                for (String name : namesFinal) {
+                    String size = Formatter.formatShortFileSize(this, sizes.get(name));
+                    addModelRow(name, size,
+                            modelBadgeLine(
+                                    ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
+                            name, name.equals(activeFinal));
+                }
+            });
+        });
     }
 
     /**
@@ -622,15 +678,13 @@ public class ModelsActivity extends AppCompatActivity {
 
     private void selectModel(String fileNameOrNull) {
         final String value = fileNameOrNull == null ? "" : fileNameOrNull;
-        new Thread(() -> {
-            MarkerFileHelper.writeString(this, "active_model", value);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                refreshList();
-                statusText.setText(getString(R.string.models_loading));
-                reloadModelNative(this);
-            });
-        }, "marker-write").start();
+        configCache.put(MarkerStore.ACTIVE_MODEL, value);
+        MarkerIo.writeStringAsync(this, MarkerStore.ACTIVE_MODEL, value, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            refreshList();
+            statusText.setText(getString(R.string.models_loading));
+            reloadModelNative(this);
+        });
     }
 
     private void confirmDelete(String fileName) {
@@ -641,7 +695,7 @@ public class ModelsActivity extends AppCompatActivity {
                     File target = new File(modelsDir(), fileName);
                     target.delete();
                     VerifiedInstalls.clearMark(target);
-                    if (fileName.equals(readConfig("active_model"))) {
+                    if (fileName.equals(readConfig(MarkerStore.ACTIVE_MODEL))) {
                         selectModel(null);
                     } else {
                         refreshList();

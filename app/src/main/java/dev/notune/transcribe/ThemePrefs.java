@@ -6,7 +6,7 @@ import android.content.res.Configuration;
 import androidx.appcompat.app.AppCompatDelegate;
 
 public final class ThemePrefs {
-    private static final String FILE_NAME = "theme_mode";
+    private static final String FILE_NAME = MarkerStore.THEME_MODE;
 
     private ThemePrefs() {}
 

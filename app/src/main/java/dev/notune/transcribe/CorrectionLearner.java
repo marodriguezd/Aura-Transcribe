@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.Set;
 
 public final class CorrectionLearner {
-    public static final String CUSTOM_WORDS_FILE = "custom_words";
-    public static final String CANDIDATES_FILE = "custom_words_candidates";
+    public static final String CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS;
+    public static final String CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES;
     public static final int MIN_PROMOTIONS = 2;
     public static final int MAX_CANDIDATES = 200;
     public static final int MIN_WORD_LENGTH = 3;
