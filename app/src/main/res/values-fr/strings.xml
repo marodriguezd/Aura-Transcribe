@@ -283,6 +283,32 @@
     <string name="cw_candidate_discarded">Candidat écarté</string>
     <string name="cw_pair_invalid">Une paire de remplacement a besoin de texte des deux côtés de =&gt;</string>
     <string name="cw_pair_hint">Astuce : si Aura comprend toujours mal un mot, saisissez une paire comme madriz =&gt; Madrid et la forme fausse sera remplacée automatiquement.</string>
+    <string name="snip_card_button">Modifier les extraits</string>
+    <string name="snip_title">Extraits</string>
+    <string name="snip_subtitle">Prononcez une phrase déclencheur en dictant et Aura insère le texte enregistré à la place : une signature d\'e-mail, une adresse, une réponse type. Fonctionne avec la bulle flottante, avec tous les modèles, entièrement hors ligne.</string>
+    <string name="snip_search_hint">Rechercher des extraits</string>
+    <string name="snip_empty">Aucun extrait pour le moment. Ajoutez une phrase déclencheur et le texte qu\'elle doit insérer.</string>
+    <string name="snip_no_results">Aucun extrait ne correspond à votre recherche.</string>
+    <string name="snip_add_snippet">Ajouter un extrait</string>
+    <string name="snip_add">Ajouter</string>
+    <string name="snip_add_title">Ajouter un extrait</string>
+    <string name="snip_edit_title">Modifier l\'extrait</string>
+    <string name="snip_edit_snippet">Modifier l\'extrait</string>
+    <string name="snip_delete_snippet">Supprimer l\'extrait</string>
+    <string name="snip_delete">Supprimer</string>
+    <string name="snip_delete_title">Supprimer l\'extrait ?</string>
+    <string name="snip_delete_message">« %1$s » et son texte seront supprimés.</string>
+    <string name="snip_trigger_hint">Phrase déclencheur, par ex. ma signature d\'e-mail</string>
+    <string name="snip_expansion_hint">Texte à insérer</string>
+    <string name="snip_save">Enregistrer</string>
+    <string name="snip_saved">Enregistré</string>
+    <string name="snip_save_error">Échec de l\'enregistrement des extraits</string>
+    <string name="snip_deleted">Extrait supprimé</string>
+    <string name="snip_trigger_empty">Saisissez une phrase déclencheur</string>
+    <string name="snip_expansion_empty">Saisissez le texte à insérer</string>
+    <string name="snip_trigger_too_long">Les phrases déclencheur sont limitées à 60 caractères</string>
+    <string name="snip_expansion_too_long">Le texte de l\'extrait est limité à 4000 caractères</string>
+    <string name="snip_duplicate">Cette phrase déclencheur existe déjà</string>
 
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
@@ -463,6 +489,12 @@
     <string name="home_today_title">Aujourd’hui</string>
     <string name="home_history_empty">Aucune dictée pour l’instant. Touchez la bulle et parlez : vos mots apparaîtront ici.</string>
     <string name="home_history_clear">Effacer l’historique</string>
+    <string name="home_history_title">Historique</string>
+    <string name="home_history_search_hint">Rechercher dans l\'historique</string>
+    <string name="home_history_no_results">Aucune dictée ne correspond à votre recherche.</string>
+    <string name="home_history_delete">Supprimer l\'entrée</string>
+    <string name="home_history_today">Aujourd\'hui</string>
+    <string name="home_history_yesterday">Hier</string>
     <string name="settings_tab_appearance">Apparence</string>
     <string name="settings_tab_voice">Voix</string>
     <string name="settings_tab_subtitles">Sous-titres</string>

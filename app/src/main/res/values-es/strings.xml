@@ -283,6 +283,32 @@
     <string name="cw_candidate_discarded">Candidata descartada</string>
     <string name="cw_pair_invalid">Un par de reemplazo necesita texto a ambos lados de =&gt;</string>
     <string name="cw_pair_hint">Consejo: si Aura siempre entiende mal una palabra, introduce un par como madriz =&gt; Madrid y la forma incorrecta se reemplazará automáticamente.</string>
+    <string name="snip_card_button">Editar fragmentos</string>
+    <string name="snip_title">Fragmentos</string>
+    <string name="snip_subtitle">Di una frase disparadora al dictar y Aura insertará el texto guardado: una firma de correo, una dirección, una respuesta habitual. Funciona en la burbuja flotante, con cualquier modelo y sin conexión.</string>
+    <string name="snip_search_hint">Buscar fragmentos</string>
+    <string name="snip_empty">Aún no hay fragmentos. Añade una frase disparadora y el texto que debe insertar.</string>
+    <string name="snip_no_results">Ningún fragmento coincide con tu búsqueda.</string>
+    <string name="snip_add_snippet">Añadir fragmento</string>
+    <string name="snip_add">Añadir</string>
+    <string name="snip_add_title">Añadir fragmento</string>
+    <string name="snip_edit_title">Editar fragmento</string>
+    <string name="snip_edit_snippet">Editar fragmento</string>
+    <string name="snip_delete_snippet">Eliminar fragmento</string>
+    <string name="snip_delete">Eliminar</string>
+    <string name="snip_delete_title">¿Eliminar fragmento?</string>
+    <string name="snip_delete_message">«%1$s» y su texto se eliminarán.</string>
+    <string name="snip_trigger_hint">Frase disparadora, p. ej. mi firma de correo</string>
+    <string name="snip_expansion_hint">Texto a insertar</string>
+    <string name="snip_save">Guardar</string>
+    <string name="snip_saved">Guardado</string>
+    <string name="snip_save_error">No se pudieron guardar los fragmentos</string>
+    <string name="snip_deleted">Fragmento eliminado</string>
+    <string name="snip_trigger_empty">Escribe una frase disparadora</string>
+    <string name="snip_expansion_empty">Escribe el texto a insertar</string>
+    <string name="snip_trigger_too_long">Las frases disparadoras tienen un máximo de 60 caracteres</string>
+    <string name="snip_expansion_too_long">El texto del fragmento tiene un máximo de 4000 caracteres</string>
+    <string name="snip_duplicate">Esa frase disparadora ya existe</string>
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
@@ -463,6 +489,12 @@
     <string name="home_today_title">Hoy</string>
     <string name="home_history_empty">Aún no hay dictados. Toca la burbuja y habla: tus palabras aparecerán aquí.</string>
     <string name="home_history_clear">Borrar historial</string>
+    <string name="home_history_title">Historial</string>
+    <string name="home_history_search_hint">Buscar en el historial</string>
+    <string name="home_history_no_results">Ningún dictado coincide con tu búsqueda.</string>
+    <string name="home_history_delete">Eliminar entrada</string>
+    <string name="home_history_today">Hoy</string>
+    <string name="home_history_yesterday">Ayer</string>
     <string name="settings_tab_appearance">Apariencia</string>
     <string name="settings_tab_voice">Voz</string>
     <string name="settings_tab_subtitles">Subtítulos</string>

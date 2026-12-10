@@ -273,6 +273,10 @@ public class RecognizeActivity extends AppCompatActivity {
             finish();
             return;
         }
+        // The popup feeds the same on-device history as the bubble
+        // (feat/history-complete); record() is asynchronous and O(1) here.
+        DictationHistory.record(getApplicationContext(), text,
+                DictationHistory.SURFACE_POPUP, DictationHistory.UNKNOWN_DURATION_MS);
         ArrayList<String> results = new ArrayList<>();
         results.add(text);
 

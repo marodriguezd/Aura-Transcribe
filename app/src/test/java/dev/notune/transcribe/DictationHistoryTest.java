@@ -14,6 +14,8 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class DictationHistoryTest {
@@ -132,6 +134,101 @@ public class DictationHistoryTest {
         }
         // Newest first: the largest timestamp leads the list.
         assertEquals(1_000_000L + 7_000L + (perThread - 1), entries.get(0).timestampMillis);
+    }
+
+    @Test
+    public void oldFormatLinesLoadWithUnknownSurfaceAndDuration() {
+        // Files written before the optional fields existed: two fields only.
+        String first = "1000\t" + java.util.Base64.getEncoder().encodeToString(
+                "legacy one".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String second = "2000\t" + java.util.Base64.getEncoder().encodeToString(
+                "legacy two".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        MarkerFileHelper.writeStringToFile(dir, DictationHistory.FILE_NAME,
+                second + "\n" + first + "\n");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertEquals("legacy two", entries.get(0).text);
+        assertNull(entries.get(0).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(0).durationMs);
+        assertEquals("legacy one", entries.get(1).text);
+        assertNull(entries.get(1).surface);
+    }
+
+    @Test
+    public void surfaceAndDurationRoundTripThroughTheFile() {
+        DictationHistory.record(dir, "from the bubble", 5_000L,
+                DictationHistory.SURFACE_BUBBLE, 12_500L);
+        DictationHistory.record(dir, "from a file", 6_000L,
+                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS);
+        DictationHistory.record(dir, "no fields", 7_000L);
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(3, entries.size());
+        assertNull(entries.get(0).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(0).durationMs);
+        assertEquals(DictationHistory.SURFACE_FILE, entries.get(1).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(1).durationMs);
+        assertEquals(DictationHistory.SURFACE_BUBBLE, entries.get(2).surface);
+        assertEquals(12_500L, entries.get(2).durationMs);
+    }
+
+    @Test
+    public void legacyEntriesSurviveRecordingANewEntry() {
+        String legacy = "1000\t" + java.util.Base64.getEncoder().encodeToString(
+                "written by the old app".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        MarkerFileHelper.writeStringToFile(dir, DictationHistory.FILE_NAME, legacy + "\n");
+
+        DictationHistory.record(dir, "fresh dictation", 2_000L,
+                DictationHistory.SURFACE_POPUP, 3_000L);
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertEquals("fresh dictation", entries.get(0).text);
+        assertEquals(DictationHistory.SURFACE_POPUP, entries.get(0).surface);
+        assertEquals("written by the old app", entries.get(1).text);
+        assertNull(entries.get(1).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(1).durationMs);
+    }
+
+    @Test
+    public void searchFiltersCaseInsensitivelyAndBlankReturnsAll() {
+        List<DictationHistory.Entry> entries = new ArrayList<>();
+        entries.add(new DictationHistory.Entry(3_000L, "Buy MILK tomorrow"));
+        entries.add(new DictationHistory.Entry(2_000L, "Call the dentist"));
+        entries.add(new DictationHistory.Entry(1_000L, "milkshake recipe"));
+
+        List<DictationHistory.Entry> milk = DictationHistory.search(entries, "milk");
+        assertEquals(2, milk.size());
+        assertEquals("Buy MILK tomorrow", milk.get(0).text);
+        assertEquals("milkshake recipe", milk.get(1).text);
+
+        assertEquals(3, DictationHistory.search(entries, "  ").size());
+        assertEquals(3, DictationHistory.search(entries, null).size());
+        assertTrue(DictationHistory.search(entries, "absent").isEmpty());
+        assertTrue(DictationHistory.search(null, "milk").isEmpty());
+    }
+
+    @Test
+    public void deleteEntryRemovesOnlyTheMatchingEntry() {
+        DictationHistory.record(dir, "keep me", 1_000L);
+        DictationHistory.record(dir, "delete me", 2_000L,
+                DictationHistory.SURFACE_BUBBLE, 1_000L);
+        DictationHistory.record(dir, "keep me too", 3_000L);
+
+        List<DictationHistory.Entry> before = DictationHistory.load(dir);
+        assertTrue(DictationHistory.deleteEntry(dir, before.get(1)));
+
+        List<DictationHistory.Entry> after = DictationHistory.load(dir);
+        assertEquals(2, after.size());
+        assertEquals("keep me too", after.get(0).text);
+        assertEquals("keep me", after.get(1).text);
+
+        // Deleting a second time (or an unknown entry) removes nothing.
+        assertFalse(DictationHistory.deleteEntry(dir, before.get(1)));
+        assertFalse(DictationHistory.deleteEntry(dir,
+                new DictationHistory.Entry(9_999L, "never stored")));
+        assertEquals(2, DictationHistory.load(dir).size());
     }
 
     @Test
