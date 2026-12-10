@@ -62,6 +62,32 @@ public class ProviderEndpointTest {
     }
 
     @Test
+    public void geminiPresetEndpointsResolveUnderTheOpenAiCompatibleBase() {
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                ProviderEndpoint.chatCompletions(
+                        "https://generativelanguage.googleapis.com/v1beta/openai/"));
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/models",
+                ProviderEndpoint.models(
+                        "https://generativelanguage.googleapis.com/v1beta/openai/"));
+    }
+
+    @Test
+    public void anthropicPresetEndpointsResolveUnderTheV1Base() {
+        assertEquals("https://api.anthropic.com/v1/chat/completions",
+                ProviderEndpoint.chatCompletions("https://api.anthropic.com/v1/"));
+        assertEquals("https://api.anthropic.com/v1/models",
+                ProviderEndpoint.models("https://api.anthropic.com/v1/"));
+    }
+
+    @Test
+    public void deepSeekPresetEndpointsResolveUnderTheV1Base() {
+        assertEquals("https://api.deepseek.com/v1/chat/completions",
+                ProviderEndpoint.chatCompletions("https://api.deepseek.com/v1"));
+        assertEquals("https://api.deepseek.com/v1/models",
+                ProviderEndpoint.models("https://api.deepseek.com/v1"));
+    }
+
+    @Test
     public void aBaseUrlThatEndsWithTheOtherPathIsNotConfused() {
         assertEquals("https://api.example.com/v1/models/chat/completions",
                 ProviderEndpoint.chatCompletions("https://api.example.com/v1/models"));
