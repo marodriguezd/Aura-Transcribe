@@ -29,7 +29,7 @@ import java.util.List;
  * does disk I/O on the UI thread.
  */
 public final class DictationHistory {
-    public static final String FILE_NAME = "dictation_history";
+    public static final String FILE_NAME = MarkerStore.DICTATION_HISTORY;
     public static final int MAX_ENTRIES = 50;
     public static final int MAX_TEXT_CHARS = 2000;
 
