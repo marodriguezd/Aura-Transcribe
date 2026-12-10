@@ -98,16 +98,27 @@ final class OverlayScopeController {
     void apply(boolean animate) {
         View overlay = service.mOverlayView;
         if (service.mIsDestroyed || overlay == null) return;
+        boolean accessibilityReady = FloatingDictationAccessibilityService.isEnabled();
+        // Without accessibility the keyboard is the only field signal,
+        // and the height cached from this window's own insets can be a
+        // spurious zero (see FloatingOverlayService.handleImeVisibility):
+        // corroborate it with the live WindowManager metrics so a lost
+        // or zeroed insets event cannot hide the bubble while the
+        // keyboard is genuinely up. With accessibility the corroboration
+        // is not consulted and the cached height is passed exactly as
+        // before — focus events are the truth in that branch.
+        boolean keyboardVisible = OverlayScopePolicy.keyboardVisible(
+                service.mLastImeHeight, accessibilityReady ? 0 : service.currentImeHeight());
         boolean show = !OverlayScopePolicy.shouldHideForSnooze(service.mSnooze.isSnoozed(), service.isSessionActive())
                 && OverlayScopePolicy.shouldShow(
                 service.isFieldScopeEnabled(),
-                FloatingDictationAccessibilityService.isEnabled(),
+                accessibilityReady,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
                 stateKnown,
                 service.isSessionActive(),
                 service.isTranscriptWaiting(),
                 fieldFocused,
-                service.mLastImeHeight > 0);
+                keyboardVisible);
         if (!show && isHoldActive()) {
             scheduleHoldRecheck();
             return;
