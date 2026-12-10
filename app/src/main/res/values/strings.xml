@@ -59,7 +59,7 @@
     <string name="models_title">Speech models</string>
     <string name="models_section">Speech model</string>
     <string name="models_active_section">Active model</string>
-    <string name="models_desc">The built-in model works out of the box. You can also import any transcribe.cpp GGUF model you\'ve downloaded. The app stays fully offline; downloads happen in your browser. The voice keyboard picks up a model change after it restarts.</string>
+    <string name="models_desc">The built-in model works out of the box. You can also download more models right here in the app, or import any transcribe.cpp GGUF model you\'ve downloaded. Recognition is 100% on-device; the app only goes online when you ask it to download a model. The voice keyboard picks up a model change after it restarts.</string>
     <string name="models_builtin" translatable="false">Nemotron 3.5 ASR Streaming</string>
     <string name="models_builtin_sub">Included in the app · 40 language-locales · streaming · auto-detect</string>
     <string name="models_loading">Loading model…</string>
@@ -71,7 +71,7 @@
     <string name="models_import_bad_title">Not a GGUF model</string>
     <string name="models_import_bad_body">Please select a .gguf model file for transcribe.cpp. Tap “Where to get models” for download links.</string>
     <string name="models_links">Where to get models</string>
-    <string name="models_links_title">Model downloads (open in browser)</string>
+    <string name="models_links_title">Model downloads</string>
     <string name="models_recommended_packs">Recommended packs</string>
     <string name="models_recommended_packs_title">Recommended model packs</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
@@ -91,6 +91,19 @@
     <string name="pack_pro_desc">Optional AI cleanup for your transcripts: correction, punctuation and smart formatting. Opens the post-processing settings — not a speech model.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo for noisy audio, heavy accents, and 99-language transcription.</string>
     <string name="models_no_browser">No browser found to open the link.</string>
+    <string name="model_download_channel_name">Model downloads</string>
+    <string name="model_download_channel_desc">Progress of speech model downloads</string>
+    <string name="model_download_downloading">Downloading %1$s…</string>
+    <string name="model_download_progress">Downloading %1$s · %2$d%%</string>
+    <string name="model_download_verifying">Verifying %1$s…</string>
+    <string name="model_download_done">%1$s downloaded — ready to use</string>
+    <string name="model_download_failed">Download of %1$s failed</string>
+    <string name="model_download_checksum_failed">%1$s failed its checksum check and was discarded</string>
+    <string name="model_download_cancelled">Download of %1$s cancelled</string>
+    <string name="model_download_cancel">Cancel</string>
+    <string name="model_download_busy">%1$s is already downloading</string>
+    <string name="model_download_already_have">%1$s is already downloaded</string>
+    <string name="model_download_no_space">Not enough free storage to download %1$s</string>
     <string name="models_delete">Delete model</string>
     <string name="models_delete_confirm">Delete %1$s from the app\'s storage?</string>
     <string name="models_language_section">Language</string>

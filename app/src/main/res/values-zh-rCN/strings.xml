@@ -56,7 +56,7 @@
     <string name="models_title">语音模型</string>
     <string name="models_section">语音模型</string>
     <string name="models_active_section">当前模型</string>
-    <string name="models_desc">内置模型开箱即用。您也可以导入任何已下载的 transcribe.cpp GGUF 模型。应用始终完全离线；下载在浏览器中进行。语音键盘在重启后采用新模型。</string>
+    <string name="models_desc">内置模型开箱即用。您也可以直接在应用内下载更多模型，或导入任何已下载的 transcribe.cpp GGUF 模型。识别 100% 在设备上进行；应用仅在您要求下载模型时才会联网。语音键盘在重启后采用新模型。</string>
     <string name="models_builtin_sub">应用内置 · 40 种语言区域 · 流式 · 自动检测</string>
     <string name="models_loading">正在加载模型…</string>
     <string name="models_import">导入模型文件 (.gguf)</string>
@@ -67,7 +67,7 @@
     <string name="models_import_bad_title">不是 GGUF 模型</string>
     <string name="models_import_bad_body">请选择 transcribe.cpp 的 .gguf 模型文件。点击“模型下载地址”查看下载链接。</string>
     <string name="models_links">模型下载地址</string>
-    <string name="models_links_title">模型下载（在浏览器中打开）</string>
+    <string name="models_links_title">模型下载</string>
     <string name="models_recommended_packs">推荐模型包</string>
     <string name="models_recommended_packs_title">推荐模型包</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
@@ -87,6 +87,19 @@
     <string name="pack_pro_desc">可选的 AI 转写润色：纠错、标点和智能排版。打开后处理设置——这不是语音模型。</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo，适用于嘈杂音频、重口音和 99 种语言转录。</string>
     <string name="models_no_browser">未找到可打开链接的浏览器。</string>
+    <string name="model_download_channel_name">模型下载</string>
+    <string name="model_download_channel_desc">语音模型下载进度</string>
+    <string name="model_download_downloading">正在下载 %1$s…</string>
+    <string name="model_download_progress">正在下载 %1$s · %2$d%%</string>
+    <string name="model_download_verifying">正在校验 %1$s…</string>
+    <string name="model_download_done">%1$s 已下载 — 可以使用</string>
+    <string name="model_download_failed">%1$s 下载失败</string>
+    <string name="model_download_checksum_failed">%1$s 未通过校验和验证，已被丢弃</string>
+    <string name="model_download_cancelled">%1$s 的下载已取消</string>
+    <string name="model_download_cancel">取消</string>
+    <string name="model_download_busy">%1$s 正在下载中</string>
+    <string name="model_download_already_have">%1$s 已下载</string>
+    <string name="model_download_no_space">可用空间不足，无法下载 %1$s</string>
     <string name="models_delete">删除模型</string>
     <string name="models_delete_confirm">从应用存储中删除 %1$s？</string>
     <string name="models_language_section">语言</string>
