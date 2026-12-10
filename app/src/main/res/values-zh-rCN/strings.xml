@@ -322,6 +322,10 @@
     <string name="file_transcribing">正在转写…</string>
     <string name="file_refining">正在润色…</string>
     <string name="file_copied">已复制到剪贴板</string>
+    <string name="file_save_srt">保存字幕 (.srt)</string>
+    <string name="file_share_srt">分享字幕 (.srt)</string>
+    <string name="srt_saved">字幕已保存</string>
+    <string name="srt_save_failed">无法保存字幕文件</string>
     <string name="file_copy_to_clipboard">复制到剪贴板</string>
     <string name="file_error_no_audio_received">错误：未收到音频文件</string>
     <string name="file_error_no_audio">错误：没有音频文件</string>
@@ -339,6 +343,7 @@
     <string name="subs_notification_active">实时字幕运行中</string>
     <string name="subs_notification_recording">正在录制内部音频…</string>
     <string name="subs_notification_stop">停止</string>
+    <string name="subs_save_last_session_srt">保存上次会话的字幕 (.srt)</string>
 
     <!-- Shared -->
     <string name="action_close">关闭</string>

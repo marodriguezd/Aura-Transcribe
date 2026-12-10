@@ -313,6 +313,10 @@
     <string name="file_transcribing">Transcription…</string>
     <string name="file_refining">Affinage…</string>
     <string name="file_copied">Copié dans le presse-papiers</string>
+    <string name="file_save_srt">Enregistrer les sous-titres (.srt)</string>
+    <string name="file_share_srt">Partager les sous-titres (.srt)</string>
+    <string name="srt_saved">Sous-titres enregistrés</string>
+    <string name="srt_save_failed">Impossible d\'enregistrer le fichier de sous-titres</string>
     <string name="file_copy_to_clipboard">Copier dans le presse-papiers</string>
     <string name="file_error_no_audio_received">Erreur : aucun fichier audio reçu</string>
     <string name="file_error_no_audio">Erreur : aucun fichier audio</string>
@@ -328,6 +332,7 @@
     <string name="subs_notification_active">Sous-titres en direct actifs</string>
     <string name="subs_notification_recording">Enregistrement de l\'audio interne…</string>
     <string name="subs_notification_stop">Arrêter</string>
+    <string name="subs_save_last_session_srt">Enregistrer les sous-titres de la dernière session (.srt)</string>
     <string name="action_close">Fermer</string>
     <string name="action_cancel">Annuler</string>
     <string name="action_stop">Arrêter</string>

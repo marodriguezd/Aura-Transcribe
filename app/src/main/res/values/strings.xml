@@ -335,6 +335,10 @@
     <string name="file_transcribing">Transcribing…</string>
     <string name="file_refining">Refining…</string>
     <string name="file_copied">Copied to clipboard</string>
+    <string name="file_save_srt">Save subtitles (.srt)</string>
+    <string name="file_share_srt">Share subtitles (.srt)</string>
+    <string name="srt_saved">Subtitles saved</string>
+    <string name="srt_save_failed">Could not save the subtitles file</string>
     <string name="file_copy_to_clipboard">Copy to clipboard</string>
     <string name="file_error_no_audio_received">Error: No audio file received</string>
     <string name="file_error_no_audio">Error: No audio file</string>
@@ -352,6 +356,7 @@
     <string name="subs_notification_active">Live Subtitles Active</string>
     <string name="subs_notification_recording">Recording internal audio…</string>
     <string name="subs_notification_stop">Stop</string>
+    <string name="subs_save_last_session_srt">Save last session subtitles (.srt)</string>
 
     <!-- Shared -->
     <string name="action_close">Close</string>

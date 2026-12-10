@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.StaticLayout;
 import android.util.Log;
 import android.view.Gravity;
@@ -28,6 +29,11 @@ import android.widget.TextView;
 
 import androidx.core.content.IntentCompat;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class LiveSubtitleService extends Service {
     private static final String TAG = "LiveSubtitleService";
@@ -166,6 +172,9 @@ public class LiveSubtitleService extends Service {
             return;
         }
 
+        mSrtLog.clear();
+        mSrtSessionStartMs = SystemClock.elapsedRealtime();
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startAudioCapture();
         } else {
@@ -176,6 +185,7 @@ public class LiveSubtitleService extends Service {
     }
 
     private void stopSubtitleSession() {
+        flushSrtSession();
         isRecording = false;
         stopAudioCapture();
         resetTranslationState();
@@ -187,6 +197,41 @@ public class LiveSubtitleService extends Service {
         }
         removeOverlay();
         cleanupNative();
+    }
+
+    /** Records one finalized caption in the session's SRT log (main thread). */
+    private void logFinalizedCue(String text) {
+        long start = mSrtSessionStartMs;
+        if (start == 0L || text == null) return;
+        mSrtLog.add(SystemClock.elapsedRealtime() - start, text);
+    }
+
+    /**
+     * Renders the finished session's SRT log to the store file the subtitle
+     * screen offers to save. Runs on session stop; a no-op when the session
+     * produced no finalized captions (including the start-failure paths that
+     * also pass through stopSubtitleSession). The write itself is handed to
+     * a short-lived thread so stopping never blocks on disk.
+     */
+    private void flushSrtSession() {
+        long start = mSrtSessionStartMs;
+        mSrtSessionStartMs = 0;
+        if (start == 0L || mSrtLog.isEmpty()) {
+            mSrtLog.clear();
+            return;
+        }
+        long endMs = SystemClock.elapsedRealtime() - start;
+        String srt = SrtFormatter.format(mSrtLog.buildCues(endMs));
+        mSrtLog.clear();
+        if (srt.isEmpty()) return;
+        File target = SubtitleSrtStore.file(this);
+        new Thread(() -> {
+            try (OutputStream out = new FileOutputStream(target, false)) {
+                out.write(srt.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "Could not store the session subtitles", e);
+            }
+        }, "subtitle-srt-save").start();
     }
 
     private void stopAudioCapture() {
@@ -528,6 +573,11 @@ public class LiveSubtitleService extends Service {
     private boolean mPartialBusy = false;
     private boolean mTranslationFallbackToOriginal = false;
     private final CaptionSegmentBuffer mCaptionBuffer = new CaptionSegmentBuffer();
+    // SRT export of the session: finalized captions only, logged with their
+    // offset from the session start (the native callback carries no
+    // timestamps). Display state is never derived from this log.
+    private final SubtitleCueLog mSrtLog = new SubtitleCueLog();
+    private volatile long mSrtSessionStartMs = 0;
     private final SubtitleTranslationQueue mTranslationQueue = new SubtitleTranslationQueue();
     private int mUtteranceGeneration = 0;
     private String mLastPartial = "";
@@ -550,6 +600,7 @@ public class LiveSubtitleService extends Service {
                     onFinalTranslated(text);
                 } else {
                     mCommitted.append(text);
+                    logFinalizedCue(text);
                     updateDisplay("");
                 }
             } else {
@@ -591,6 +642,7 @@ public class LiveSubtitleService extends Service {
             mPendingPartialSource = null;
             mSubtitleContextWindow.recordFinal(text, translated, sourceCode, now);
             mCaptionBuffer.add(translated, true);
+            logFinalizedCue(translated);
             if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
             renderTranslatedCaption("");
             return;
@@ -609,6 +661,7 @@ public class LiveSubtitleService extends Service {
         mLastTranslatedPartial = "";
         mPendingPartialSource = null;
         mCaptionBuffer.add(text, true);
+        logFinalizedCue(text);
         if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
         resolveSource(text);
         mSubtitleContextWindow.recordFinal(text, text,
@@ -814,6 +867,7 @@ public class LiveSubtitleService extends Service {
         mLastTranslatedPartial = "";
         mPendingPartialSource = null;
         mCaptionBuffer.add(translated, true);
+        logFinalizedCue(translated);
         if (mDisplayStabilizer != null) mDisplayStabilizer.resetUtterance();
         renderTranslatedCaption("");
         pumpTranslationQueue();
