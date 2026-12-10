@@ -354,6 +354,14 @@
 - [x] `check_*.py` + `test_*.py` locales
 - [ ] PR, CI y comprobación en `A059` pendientes (dictar con la burbuja, corregir la misma palabra dos veces tras dictar y verla aparecer en Diccionario)
 
+### AR. Presets nativos de Gemini, Anthropic y DeepSeek en el posprocesado
+- [x] Origen: bloque 10 del gap analysis Aura vs Wispr Flow (10 dic 2026) — los tres proveedores solo eran alcanzables por la ranura «Custom» OpenAI-compatible. Rama `feat/pp-provider-presets`, desde `main` `4e3979c`
+- [x] Tres presets nuevos en el catálogo de `SettingsManager.PROVIDERS`, sin strings nuevas (la etiqueta, la URL efectiva y el modelo por defecto salen del propio preset): `gemini` → `https://generativelanguage.googleapis.com/v1beta/openai` con `gemini-3.8-flash` (el Flash vigente); `anthropic` → `https://api.anthropic.com/v1` con `claude-haiku-4-5`; `deepseek` → `https://api.deepseek.com/v1` con `deepseek-chat`. Los tres hablan la capa de compatibilidad OpenAI oficial de cada casa, así que `ProviderEndpoint` compone `/chat/completions` y `/models` como con el resto de presets; la clave cifrada y la política LAN quedan intactas
+- [x] Salvedad de Anthropic, documentada en vez de parcheada: el chat y el test de conexión van por su capa compatible con `Authorization: Bearer`, pero su `GET /v1/models` nativo exige `x-api-key` + `anthropic-version`, que `fetchModels` no envía — la lista de modelos puede fallar con Anthropic (el nombre se escribe a mano) y ese fallo ya se trataba como error amable sin romper nada. La lista de Gemini puede incluir modelos que no son de chat; el selector es orientativo
+- [x] Tests: construcción de endpoints de los tres presets en `ProviderEndpointTest` e integridad de presets (URL base y modelo por defecto) en `AuraTranscribeBrandingTest`
+- [x] `check_*.py` + `test_*.py` locales
+- [ ] PR, CI y comprobación en `A059` pendientes
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -438,6 +446,7 @@
 | 2026-12-10 | Retirada de la ruta de modelo integrado (`refactor/remove-builtin-model-fallback`, desde `main` `deb103d`) | Extracción de assets eliminada de `src/assets.rs` y fallback de `do_load` sustituido por «no model installed»; `ModelAvailability.hasBundledModel` retirado y test ajustado; `check_jni_parity.py` 37/37 + `check_*.py` + `test_*.py` locales | **PASS** local; PR, CI y comprobación en `A059` pendientes. |
 | 2026-12-10 | Deduplicación de la capa de app (`feat/app-layer-dedup`, desde `main` `deb103d`) | Rama 11 del plan de auditoría: `NotificationPermissionFlow` compartido por los 4 flujos «permiso de notificaciones → descarga» (primer arranque, catálogo, packs, compañero) con decisiones puras testeadas; `ModelImportHelper.queryDisplayName`/`queryFileSize` para las 3 variantes SAF conservando el fallback/recorte de cada llamante; bind (una vez) separado de refresh (cada resume) en los controles flotantes y de micrófono de `MainActivity`; `MainDestinations` sin `titleRes`/`iconRes`/`contentIds` (solo los leía su test) y su test ajustado; 5 claves `debug_model_*` sin llamantes verificadas y retiradas (33 entradas en 8 locales); tests nuevos `ReasoningOutputTest`, `NotificationPermissionFlowTest` y `LocalModelSettingsTest`; sin cambios de comportamiento | **PASS** local (`check_*.py` + `test_*.py`); subida, PR y CI pendientes (agente principal); sin comprobación visual (nada visible cambia) |
 | 2026-12-10 | Aprendizaje de correcciones en la burbuja (`fix/correction-learner-activation`, desde `main` `4e3979c`) | Decisión de Miguel: paridad con Wispr Flow, se queda y se arregla; `typeViewTextChanged` declarado en la config de accesibilidad (el manejador existía y nunca recibía el evento), comentario de la config y descripción del servicio en 8 locales actualizados; sin tocar el IME | **PASS** local; PR, CI y comprobación en `A059` pendientes. |
+| 2026-12-10 | Presets nativos de posprocesado (`feat/pp-provider-presets`, desde `main` `4e3979c`) | Bloque 10 del gap analysis: `gemini` (`gemini-3.8-flash`), `anthropic` (`claude-haiku-4-5`) y `deepseek` (`deepseek-chat`) como presets del catálogo con su URL base y modelo por defecto, sobre las capas de compatibilidad OpenAI oficiales de cada casa; sin strings nuevas; clave cifrada y política LAN intactas; salvedad de `/models` de Anthropic documentada en §2.AR; tests de endpoints e integridad de presets | **PASS** local (`check_*.py` + `test_*.py`); PR, CI y comprobación en `A059` pendientes. |
 
 ---
 
