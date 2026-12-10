@@ -9,8 +9,10 @@ import java.util.Set;
  * {@link LlmDownloadCatalog} (Miguel's original packs idea, approved
  * 2026-12-10). A pack is not a bigger download link: installing it
  * leaves the speech model active and the companion selected as the
- * local post-processing model, and its card never promises a pair the
- * phone's RAM tier cannot run.
+ * local post-processing model, and its card only offers the pair in a
+ * form whose combined footprint fits the phone's RAM tier (see the
+ * fit rule below); a pair that fits in no form is marked as needing a
+ * higher tier instead of being offered.
  *
  * <ul>
  *   <li><b>Light</b> — Canary 180M Flash + Qwen3 0.6B: everything local
@@ -25,12 +27,16 @@ import java.util.Set;
  *       PT/ZH/AR/RU but <b>not German</b>; its card carries that note.</li>
  * </ul>
  *
- * <p>Fit is judged with the same {@link DeviceMemoryPolicy} contract
- * the loose local LLM already uses: the binding constraint of the pair
- * is the companion's file size against the tier caps (the ASR engine's
- * resident footprint is not tier-capped anywhere in the app), so the
- * pair fit delegates to {@code evaluateModelFit} for the companion
- * instead of inventing a second scale. Pure policy, unit-tested
+ * <p>Fit is judged with the same {@link DeviceMemoryPolicy} scale
+ * the loose local LLM already uses, applied to the pair's combined
+ * footprint: both models live in the one process, so the two file
+ * sizes are added and the sum is evaluated against the tier caps
+ * instead of inventing a second scale. That sum is the whole
+ * promise: the caps are file-size caps, so runtime weight beyond the
+ * files (KV cache, activations) is not measured separately — the
+ * headroom inside the caps is what covers it. The loose-LLM path
+ * keeps using {@code evaluateModelFit} on its single model, and its
+ * meaning does not change. Pure policy, unit-tested
  * ({@code ModelPacksTest}); the UI feeds it the two model directories
  * as file-name → size maps.
  */
@@ -72,15 +78,15 @@ public final class ModelPacks {
         /** Effective companion key (the degraded one when degraded). */
         public final String llmKey;
         public final Availability availability;
-        /** Fit of the effective companion on the tier. */
-        public final DeviceMemoryPolicy.ModelFit llmFit;
+        /** Fit of the effective pair (both files together) on the tier. */
+        public final DeviceMemoryPolicy.ModelFit pairFit;
 
         ResolvedPack(PackDef def, String llmKey, Availability availability,
-                     DeviceMemoryPolicy.ModelFit llmFit) {
+                     DeviceMemoryPolicy.ModelFit pairFit) {
             this.def = def;
             this.llmKey = llmKey;
             this.availability = availability;
-            this.llmFit = llmFit;
+            this.pairFit = pairFit;
         }
 
         public boolean installable() {
@@ -150,15 +156,16 @@ public final class ModelPacks {
     }
 
     /**
-     * Fit of the pair on a tier. The companion is the binding
-     * constraint (see class doc), so this is exactly the loose-LLM
-     * contract applied to the companion's size — the loose path keeps
-     * using {@link DeviceMemoryPolicy#evaluateModelFit} directly and
-     * its meaning does not change.
+     * Fit of a pair on a tier: the {@link DeviceMemoryPolicy} scale
+     * applied to the combined footprint of both files. A speech model
+     * that alone exceeds the tier's tight cap makes every pair
+     * TOO_LARGE, whatever the companion — the sum can only be larger.
      */
     public static DeviceMemoryPolicy.ModelFit pairFit(
-            DeviceMemoryPolicy.RamTier tier, long companionSizeBytes) {
-        return DeviceMemoryPolicy.evaluateModelFit(tier, companionSizeBytes);
+            DeviceMemoryPolicy.RamTier tier, long asrSizeBytes,
+            long companionSizeBytes) {
+        return DeviceMemoryPolicy.evaluateModelFit(
+                tier, asrSizeBytes + companionSizeBytes);
     }
 
     /** Resolves a pack for a device tier, degrading honestly. */
@@ -167,17 +174,19 @@ public final class ModelPacks {
         if (def == null) return null;
         DeviceMemoryPolicy.RamTier safeTier =
                 tier != null ? tier : DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(def.asrKey);
+        long asrBytes = asr != null ? asr.sizeBytes : 0L;
         LlmDownloadCatalog.Entry full = LlmDownloadCatalog.forKey(def.llmKey);
         DeviceMemoryPolicy.ModelFit fit =
-                pairFit(safeTier, full != null ? full.sizeBytes : 0L);
+                pairFit(safeTier, asrBytes, full != null ? full.sizeBytes : 0L);
         if (fit != DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
             return new ResolvedPack(def, def.llmKey, Availability.AVAILABLE, fit);
         }
         if (def.degradedLlmKey != null) {
             LlmDownloadCatalog.Entry degraded =
                     LlmDownloadCatalog.forKey(def.degradedLlmKey);
-            DeviceMemoryPolicy.ModelFit degradedFit =
-                    pairFit(safeTier, degraded != null ? degraded.sizeBytes : 0L);
+            DeviceMemoryPolicy.ModelFit degradedFit = pairFit(
+                    safeTier, asrBytes, degraded != null ? degraded.sizeBytes : 0L);
             if (degradedFit != DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
                 return new ResolvedPack(def, def.degradedLlmKey,
                         Availability.AVAILABLE_DEGRADED, degradedFit);

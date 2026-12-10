@@ -98,15 +98,84 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void pairFitIsTheLooseLlmContractAppliedToTheCompanion() {
-        // The loose local-LLM path keeps its own meaning; the pair fit
-        // must be the same policy on the companion size, not a new scale.
+    public void pairFitIsTheDeviceMemoryScaleAppliedToTheCombinedFootprint() {
+        // The pair fit is not a second scale: it is evaluateModelFit
+        // on the sum of both files, for every catalogued pair of
+        // pieces. (This replaces the pre-audit contract, which judged
+        // the companion alone and let the speech model's weight pass
+        // uncounted.)
         for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
-            for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
-                assertEquals(DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes),
-                        ModelPacks.pairFit(tier, entry.sizeBytes));
+            for (ModelDownloadCatalog.Entry asr : ModelDownloadCatalog.entries()) {
+                for (LlmDownloadCatalog.Entry llm : LlmDownloadCatalog.entries()) {
+                    assertEquals(
+                            DeviceMemoryPolicy.evaluateModelFit(
+                                    tier, asr.sizeBytes + llm.sizeBytes),
+                            ModelPacks.pairFit(tier, asr.sizeBytes, llm.sizeBytes));
+                }
             }
         }
+    }
+
+    @Test
+    public void aSpeechModelThatAloneExceedsTheTierDoomsThePair() {
+        // Cohere (1,558,162,944 B, ~1,486 MiB) alone is past the
+        // BASELINE tight cap: no companion choice can rescue the pair,
+        // not even an empty one.
+        ModelDownloadCatalog.Entry cohere =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
+        assertNotNull(cohere);
+        assertEquals(DeviceMemoryPolicy.ModelFit.TOO_LARGE,
+                ModelPacks.pairFit(BASELINE, cohere.sizeBytes, 0L));
+        // The caps apply to the sum: a speech model exactly at the
+        // FITS cap fits with no companion, and one byte of companion
+        // already makes the pair tight.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS,
+                ModelPacks.pairFit(BASELINE,
+                        DeviceMemoryPolicy.BASELINE_FITS_MAX_BYTES, 0L));
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING,
+                ModelPacks.pairFit(BASELINE,
+                        DeviceMemoryPolicy.BASELINE_FITS_MAX_BYTES, 1L));
+    }
+
+    @Test
+    public void lightPairFitsBaselineAsAWhole() {
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        // 615,153,024 B combined (~587 MiB), just under the 600 MiB
+        // BASELINE fits cap: the lightest pair still fits whole.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
+    }
+
+    @Test
+    public void standardOnMidIsAvailableButTightAsAPair() {
+        // Judged on the companion alone (1,107,409,472 B) the Standard
+        // pair used to read FITS on MID; judged as a pair
+        // (1,603,240,992 B, ~1,529 MiB) it is past the 1,200 MiB fits
+        // cap and honestly tight — still offered, never refused.
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        assertEquals(LlmDownloadCatalog.QWEN3_17B, resolved.llmKey);
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
+    }
+
+    @Test
+    public void degradedStandardOnBaselineIsTightAsAPair() {
+        ModelPacks.ResolvedPack resolved =
+                ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
+        assertEquals(ModelPacks.Availability.AVAILABLE_DEGRADED, resolved.availability);
+        // Nemotron + the 0.6B companion is 892,536,992 B (~851 MiB)
+        // combined: offered degraded, but tight on a BASELINE phone,
+        // and the resolution now says so instead of FITS.
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
+    }
+
+    @Test
+    public void qualityOnHighFitsAsAPair() {
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        // 2,400,730,816 B combined (~2,290 MiB), under the 2,400 MiB
+        // HIGH fits cap.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
     }
 
     @Test
