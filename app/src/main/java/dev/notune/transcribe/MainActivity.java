@@ -520,6 +520,21 @@ public class MainActivity extends AppCompatActivity {
         bindMarkerSwitch(R.id.switch_pause_audio, MarkerStore.PAUSE_AUDIO, false);
         bindMarkerSwitch(R.id.switch_record_background, MarkerStore.STOP_ON_HIDE, true);
         bindMarkerSwitch(R.id.switch_auto_stop, MarkerStore.AUTO_STOP, false);
+        bindCleanupSwitch();
+    }
+
+    /**
+     * The dictation-cleanup switch is a flag marker (absent = on), not an
+     * existence marker, so it binds through {@link SettingsManager} like
+     * the floating field-scope switch instead of {@link #bindMarkerSwitch}.
+     * The Rust engine reads the same marker on every final dictation.
+     */
+    private void bindCleanupSwitch() {
+        MaterialSwitch cleanupSwitch = findViewById(R.id.switch_dictation_cleanup);
+        if (cleanupSwitch == null) return;
+        cleanupSwitch.setChecked(new SettingsManager(this).isDictationCleanupEnabled());
+        cleanupSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                new SettingsManager(this).setDictationCleanupEnabled(isChecked));
     }
 
     private void setupSubtitleLines() {

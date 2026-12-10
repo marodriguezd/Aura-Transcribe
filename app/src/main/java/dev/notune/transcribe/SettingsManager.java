@@ -532,6 +532,21 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         writeMarker(MarkerStore.AUTO_LEARN_WORDS, enabled ? "1" : "0");
     }
 
+    /**
+     * Deterministic dictation cleanup (fillers, accidental repetitions,
+     * punctuation spacing, sentence capitalization) runs in the Rust
+     * engine on final dictation text, on by default; the engine reads this
+     * same marker directly, with the same flag semantics as
+     * {@link #readFlagMarker}: absent means on.
+     */
+    public boolean isDictationCleanupEnabled() {
+        return readFlagMarker(MarkerStore.DICTATION_CLEANUP);
+    }
+
+    public void setDictationCleanupEnabled(boolean enabled) {
+        writeMarker(MarkerStore.DICTATION_CLEANUP, enabled ? "1" : "0");
+    }
+
     public boolean isFloatingFieldScopeEnabled() {
         return readFlagMarker(MarkerStore.FLOATING_FIELD_SCOPE);
     }
