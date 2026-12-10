@@ -2,8 +2,6 @@ package dev.notune.transcribe;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,7 +21,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -98,17 +95,14 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
     private final Map<String, String> draftPromptBodies = new HashMap<>();
     private boolean suppressEnableChecks;
 
-    private Runnable pendingLlmDownloadStart;
+    private final NotificationPermissionFlow llmDownloadPermission =
+            new NotificationPermissionFlow();
     private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-                        Runnable start = pendingLlmDownloadStart;
-                        pendingLlmDownloadStart = null;
+                        Runnable start = llmDownloadPermission.takePending();
                         if (start == null) return;
-                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
-                                : null;
-                        if (Boolean.FALSE.equals(granted)) {
+                        if (NotificationPermissionFlow.wasDenied(result)) {
                             UiNotify.shortToast(this, R.string.debug_model_notification_denied);
                         }
                         start.run();
@@ -125,16 +119,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
      * permission only controls its progress notification).
      */
     void startLlmDownloadWithPermission(Runnable start) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(this,
-                        android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            pendingLlmDownloadStart = start;
-            llmNotificationPermissionLauncher.launch(
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
-            return;
-        }
-        start.run();
+        llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
     }
 
     /** Progress text only; never touches the model's validity flag. */

@@ -277,14 +277,10 @@
     <string name="model_badge_keyboard">Am besten für IME und Live-Diktat</string>
     <string name="model_badge_fastest">Am schnellsten</string>
     <string name="model_badge_most_accurate">Am genauesten</string>
-    <string name="debug_model_title">Debug-Modell erforderlich</string>
-    <string name="debug_model_body">Dieser Debug-Build enthält nicht das Sprachmodell. Jetzt herunterladen (~%1$s)? Eine WLAN-Verbindung wird empfohlen.</string>
-    <string name="debug_model_download">Herunterladen</string>
     <string name="debug_model_cancel">Abbrechen</string>
     <string name="debug_model_downloading">Modell wird heruntergeladen…</string>
     <string name="debug_model_downloaded">Modell heruntergeladen</string>
     <string name="debug_model_error">Download fehlgeschlagen: %1$s</string>
-    <string name="debug_model_retry">Wiederholen</string>
     <string name="debug_model_cancelled">Modell-Download abgebrochen</string>
     <string name="debug_model_notification_denied">Benachrichtigungen verweigert; der Download wird ohne Fortschrittsbenachrichtigung fortgesetzt.</string>
     <string name="debug_model_no_space">Nicht genug freier Speicherplatz zum Herunterladen des Modells</string>

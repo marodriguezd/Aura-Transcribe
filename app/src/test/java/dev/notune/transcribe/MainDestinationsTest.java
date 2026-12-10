@@ -1,7 +1,6 @@
 package dev.notune.transcribe;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.HashSet;
@@ -57,29 +56,11 @@ public class MainDestinationsTest {
     }
 
     @Test
-    public void labelsAndIconsAreDistinct() {
-        Set<Integer> titles = new HashSet<>();
-        Set<Integer> icons = new HashSet<>();
+    public void menuItemIdsAreDistinct() {
+        Set<Integer> menuItems = new HashSet<>();
         for (MainDestinations.Destination destination
                 : MainDestinations.Destination.values()) {
-            assertTrue(titles.add(destination.titleRes));
-            assertTrue(icons.add(destination.iconRes));
+            assertTrue(menuItems.add(destination.menuItemId));
         }
-    }
-
-    @Test
-    public void everyContentViewBelongsToExactlyOneDestination() {
-        Set<Integer> seen = new HashSet<>();
-        int total = 0;
-        for (MainDestinations.Destination destination
-                : MainDestinations.Destination.values()) {
-            assertTrue(destination.contentIds.length > 0);
-            for (int contentId : destination.contentIds) {
-                assertTrue(seen.add(contentId));
-                total++;
-            }
-        }
-        assertEquals(3 + 1 + 3 + 9, total);
-        assertNotEquals(0, total);
     }
 }

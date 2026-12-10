@@ -277,14 +277,10 @@
     <string name="model_badge_keyboard">Melhor para o IME e ditado ao vivo</string>
     <string name="model_badge_fastest">O mais rápido</string>
     <string name="model_badge_most_accurate">O mais preciso</string>
-    <string name="debug_model_title">Modelo de depuração necessário</string>
-    <string name="debug_model_body">Esta compilação de depuração não inclui o modelo de voz. Baixar agora (~%1$s)? Recomenda-se conexão Wi-Fi.</string>
-    <string name="debug_model_download">Baixar</string>
     <string name="debug_model_cancel">Cancelar</string>
     <string name="debug_model_downloading">Baixando modelo…</string>
     <string name="debug_model_downloaded">Modelo baixado</string>
     <string name="debug_model_error">Falha no download: %1$s</string>
-    <string name="debug_model_retry">Tentar novamente</string>
     <string name="debug_model_cancelled">Download do modelo cancelado</string>
     <string name="debug_model_notification_denied">Permissão de notificações negada; o download continuará sem notificação de progresso.</string>
     <string name="debug_model_no_space">Armazenamento livre insuficiente para baixar o modelo</string>

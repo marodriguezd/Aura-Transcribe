@@ -70,7 +70,6 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_DESTINATION = "destination";
     private MainDestinations.Destination selectedDestination = MainDestinations.DEFAULT;
     private boolean pendingFloatingStart = false;
-    private boolean pendingDebugModelDownload = false;
     private volatile boolean debugDownloadChannelCreated = false;
     private static final String ACTION_CANCEL_DEBUG_DOWNLOAD =
             "dev.notune.transcribe.CANCEL_DEBUG_DOWNLOAD";
@@ -114,17 +113,16 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
 
+    private final NotificationPermissionFlow debugDownloadPermission =
+            new NotificationPermissionFlow();
     private final ActivityResultLauncher<String[]> downloadNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
-                if (pendingDebugModelDownload) {
-                    pendingDebugModelDownload = false;
-
-                    Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                            ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
-                            : null;
-                    if (Boolean.FALSE.equals(granted)) snackbar(getString(R.string.debug_model_notification_denied));
-                    startDebugModelDownload();
+                Runnable start = debugDownloadPermission.takePending();
+                if (start == null) return;
+                if (NotificationPermissionFlow.wasDenied(result)) {
+                    snackbar(getString(R.string.debug_model_notification_denied));
                 }
+                start.run();
             });
 
     private static final class ModelChoice {
@@ -241,8 +239,8 @@ public class MainActivity extends AppCompatActivity {
         handleDownloadIntent(getIntent());
 
         updateVoiceInputStatus();
-        setupFloatingModeControls();
-        setupMicModeControls();
+        bindFloatingModeControls();
+        bindMicModeControls();
         setupMicDiagnostics();
 
         maybeDownloadDebugModel();
@@ -700,8 +698,8 @@ public class MainActivity extends AppCompatActivity {
         sActiveInstance = new java.lang.ref.WeakReference<>(this);
 
         updateVoiceInputStatus();
-        setupFloatingModeControls();
-        setupMicModeControls();
+        refreshFloatingModeControls();
+        refreshMicModeControls();
         refreshHistory();
 
         maybeDownloadDebugModel();
@@ -712,20 +710,29 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void setupFloatingModeControls() {
-        MaterialSwitch switchFloating = findViewById(R.id.switch_floating_mode);
+    // Floating-mode and mic-mode controls (feat/app-layer-dedup): the
+    // views are looked up and their listeners created once in the bind
+    // step (from onCreate); onResume only re-derives the displayed
+    // state through the refresh step. Before this split, onResume ran
+    // the full setup — findViewById plus fresh listeners — on every
+    // return to the screen.
+    private MaterialSwitch switchFloatingMode;
+    private MaterialSwitch switchFieldScope;
+    private RadioGroup rgMicMode;
+    private CompoundButton.OnCheckedChangeListener floatingModeListener;
+    private CompoundButton.OnCheckedChangeListener fieldScopeListener;
+    private RadioGroup.OnCheckedChangeListener micModeListener;
+
+    private void bindFloatingModeControls() {
+        switchFloatingMode = findViewById(R.id.switch_floating_mode);
         Button btnOverlayPerm = findViewById(R.id.btn_floating_overlay_permission);
         Button btnAccessibilityPerm = findViewById(R.id.btn_floating_accessibility_permission);
 
-        if (switchFloating == null) return;
+        if (switchFloatingMode == null) return;
 
         bindPermissionButtons(btnOverlayPerm, btnAccessibilityPerm);
-        setupFieldScopeSwitch();
 
-        switchFloating.setOnCheckedChangeListener(null);
-        boolean canOverlay = Settings.canDrawOverlays(this);
-        switchFloating.setChecked(canOverlay && isServiceRunning(FloatingOverlayService.class));
-        switchFloating.setOnCheckedChangeListener((buttonView, isChecked) -> {
+        floatingModeListener = (buttonView, isChecked) -> {
             if (!isChecked) {
                 stopService(new Intent(this, FloatingOverlayService.class));
                 return;
@@ -733,19 +740,50 @@ public class MainActivity extends AppCompatActivity {
             if (!Settings.canDrawOverlays(this)) {
                 UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
                 openOverlayPermissionSettings();
-                switchFloating.setChecked(false);
+                switchFloatingMode.setChecked(false);
                 return;
             }
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED) {
                 pendingFloatingStart = true;
-                switchFloating.setChecked(false);
+                switchFloatingMode.setChecked(false);
                 floatingMicPermissionLauncher.launch(
                         new String[]{android.Manifest.permission.RECORD_AUDIO});
                 return;
             }
             startFloatingService();
-        });
+        };
+
+        switchFieldScope = findViewById(R.id.switch_floating_field_scope);
+        if (switchFieldScope != null) {
+            fieldScopeListener = (buttonView, isChecked) -> {
+                new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
+                if (!isServiceRunning(FloatingOverlayService.class)) return;
+                try {
+                    startService(new Intent(this, FloatingOverlayService.class)
+                            .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
+                } catch (Throwable t) {
+                    Log.e(TAG, "Error refreshing the floating scope", t);
+                }
+            };
+        }
+
+        refreshFloatingModeControls();
+    }
+
+    private void refreshFloatingModeControls() {
+        if (switchFloatingMode == null || floatingModeListener == null) return;
+
+        switchFloatingMode.setOnCheckedChangeListener(null);
+        boolean canOverlay = Settings.canDrawOverlays(this);
+        switchFloatingMode.setChecked(canOverlay && isServiceRunning(FloatingOverlayService.class));
+        switchFloatingMode.setOnCheckedChangeListener(floatingModeListener);
+
+        if (switchFieldScope != null && fieldScopeListener != null) {
+            switchFieldScope.setOnCheckedChangeListener(null);
+            switchFieldScope.setChecked(new SettingsManager(this).isFloatingFieldScopeEnabled());
+            switchFieldScope.setOnCheckedChangeListener(fieldScopeListener);
+        }
     }
 
     private void bindPermissionButtons(Button btnOverlayPerm, Button btnAccessibilityPerm) {
@@ -770,29 +808,11 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void setupFieldScopeSwitch() {
-        MaterialSwitch switchFieldScope = findViewById(R.id.switch_floating_field_scope);
-        if (switchFieldScope == null) return;
-        switchFieldScope.setOnCheckedChangeListener(null);
-        switchFieldScope.setChecked(new SettingsManager(this).isFloatingFieldScopeEnabled());
-        switchFieldScope.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            new SettingsManager(this).setFloatingFieldScopeEnabled(isChecked);
-            if (!isServiceRunning(FloatingOverlayService.class)) return;
-            try {
-                startService(new Intent(this, FloatingOverlayService.class)
-                        .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE));
-            } catch (Throwable t) {
-                Log.e(TAG, "Error refreshing the floating scope", t);
-            }
-        });
-    }
+    private void bindMicModeControls() {
+        rgMicMode = findViewById(R.id.rg_mic_mode);
+        if (rgMicMode == null) return;
 
-    private void setupMicModeControls() {
-        RadioGroup rgMic = findViewById(R.id.rg_mic_mode);
-        if (rgMic == null) return;
-
-        SettingsManager sm = new SettingsManager(this);
-        RadioGroup.OnCheckedChangeListener listener = (group, checkedId) -> {
+        micModeListener = (group, checkedId) -> {
             String newMode;
             if (checkedId == R.id.rb_mic_bluetooth) {
                 newMode = AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY;
@@ -806,21 +826,28 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 newMode = AudioDeviceManager.MIC_MODE_AUTO;
             }
-            sm.setMicMode(newMode);
+            new SettingsManager(this).setMicMode(newMode);
             updateConnectedMicsList();
         };
-        rgMic.setOnCheckedChangeListener(listener);
+        rgMicMode.setOnCheckedChangeListener(micModeListener);
+
+        refreshMicModeControls();
+    }
+
+    private void refreshMicModeControls() {
+        if (rgMicMode == null || micModeListener == null) return;
+
         AudioDeviceManager.withMicMode(this, currentMode -> {
             if (isFinishing() || isDestroyed()) return;
-            rgMic.setOnCheckedChangeListener(null);
+            rgMicMode.setOnCheckedChangeListener(null);
             if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY.equals(currentMode)) {
-                rgMic.check(R.id.rb_mic_bluetooth);
+                rgMicMode.check(R.id.rb_mic_bluetooth);
             } else if (AudioDeviceManager.MIC_MODE_AUTO.equals(currentMode)) {
-                rgMic.check(R.id.rb_mic_auto);
+                rgMicMode.check(R.id.rb_mic_auto);
             } else {
-                rgMic.check(R.id.rb_mic_builtin);
+                rgMicMode.check(R.id.rb_mic_builtin);
             }
-            rgMic.setOnCheckedChangeListener(listener);
+            rgMicMode.setOnCheckedChangeListener(micModeListener);
         });
 
         updateConnectedMicsList();
@@ -1251,15 +1278,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestNotificationPermissionThenStartDownload() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            pendingDebugModelDownload = true;
-            downloadNotificationPermissionLauncher.launch(
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
-            return;
-        }
-        startDebugModelDownload();
+        debugDownloadPermission.startOrRequest(this, downloadNotificationPermissionLauncher,
+                this::startDebugModelDownload);
     }
 
     private void startDebugModelDownload() {

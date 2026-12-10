@@ -277,14 +277,10 @@
     <string name="model_badge_keyboard">Idéal pour l\'IME et la dictée en direct</string>
     <string name="model_badge_fastest">Le plus rapide</string>
     <string name="model_badge_most_accurate">Le plus précis</string>
-    <string name="debug_model_title">Modèle de débogage requis</string>
-    <string name="debug_model_body">Cette version de débogage n\'inclut pas le modèle vocal. Télécharger maintenant (~%1$s) ? Une connexion Wi-Fi est recommandée.</string>
-    <string name="debug_model_download">Télécharger</string>
     <string name="debug_model_cancel">Annuler</string>
     <string name="debug_model_downloading">Téléchargement du modèle…</string>
     <string name="debug_model_downloaded">Modèle téléchargé</string>
     <string name="debug_model_error">Échec du téléchargement : %1$s</string>
-    <string name="debug_model_retry">Réessayer</string>
     <string name="debug_model_cancelled">Téléchargement du modèle annulé</string>
     <string name="debug_model_notification_denied">Autorisation de notification refusée ; le téléchargement continuera sans notification de progression.</string>
     <string name="debug_model_no_space">Espace de stockage insuffisant pour télécharger le modèle</string>
