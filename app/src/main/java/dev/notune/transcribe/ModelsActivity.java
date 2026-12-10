@@ -175,6 +175,22 @@ public class ModelsActivity extends AppCompatActivity {
                         ModelDownloadService.startDownload(this, entry.key, name);
                     });
 
+    private Runnable pendingPackStart;
+    private final ActivityResultLauncher<String[]> packNotificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        Runnable start = pendingPackStart;
+                        pendingPackStart = null;
+                        if (start == null) return;
+                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
+                                : null;
+                        if (Boolean.FALSE.equals(granted)) {
+                            snackbar(getString(R.string.debug_model_notification_denied));
+                        }
+                        start.run();
+                    });
+
     private final ModelDownloadService.Listener downloadListener = this::applyDownloadSnapshot;
 
     @Override
@@ -208,7 +224,9 @@ public class ModelsActivity extends AppCompatActivity {
 
         findViewById(R.id.btn_model_links).setOnClickListener(v -> showLinksDialog());
         View btnPacks = findViewById(R.id.btn_recommended_packs);
-        if (btnPacks != null) btnPacks.setOnClickListener(v -> showRecommendedPacksDialog());
+        if (btnPacks != null) btnPacks.setOnClickListener(v -> showModelPacksDialog());
+        View btnModels = findViewById(R.id.btn_recommended_models);
+        if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
 
         setupLanguageSpinner();
         setupThreadsSpinner();
@@ -299,19 +317,32 @@ public class ModelsActivity extends AppCompatActivity {
             case DONE:
                 downloadArea.setVisibility(View.GONE);
                 if (transition) {
-                    snackbar(getString(R.string.model_download_done, snapshot.displayName));
+                    if (snapshot.packTitle != null) {
+                        // A finished pack already activated its two
+                        // pieces in the service; say so and reload.
+                        snackbar(getString(R.string.pack_installed, snapshot.packTitle));
+                        statusText.setText(getString(R.string.models_loading));
+                        reloadModelNative(this);
+                    } else {
+                        snackbar(getString(R.string.model_download_done, snapshot.displayName));
+                    }
                     refreshList();
                 }
                 break;
             case ERROR:
                 downloadArea.setVisibility(View.GONE);
                 if (transition) {
-                    snackbar(getString(snapshot.failure == ModelDownloadService.Failure.CHECKSUM
-                                    ? R.string.model_download_checksum_failed
-                                    : snapshot.failure == ModelDownloadService.Failure.SPACE
-                                            ? R.string.model_download_no_space
-                                            : R.string.model_download_failed,
-                            snapshot.displayName));
+                    if (snapshot.packTitle != null
+                            && snapshot.failure != ModelDownloadService.Failure.CHECKSUM) {
+                        snackbar(getString(R.string.pack_install_failed, snapshot.packTitle));
+                    } else {
+                        snackbar(getString(snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                        ? R.string.model_download_checksum_failed
+                                        : snapshot.failure == ModelDownloadService.Failure.SPACE
+                                                ? R.string.model_download_no_space
+                                                : R.string.model_download_failed,
+                                snapshot.displayName));
+                    }
                 }
                 break;
             case CANCELLED:
@@ -681,7 +712,195 @@ public class ModelsActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showRecommendedPacksDialog() {
+    // --- Real packs: one speech model + its companion LLM -------------
+
+    /**
+     * The packs dialog: one card per pack from {@link ModelPacks}, with
+     * both pieces named, the pair's total size, the per-piece state and
+     * — for this phone's tier — the honest form of the pack (full,
+     * degraded companion, or marked for higher tiers, never silently
+     * installable). Tapping an installed pack activates it in place.
+     */
+    private void showModelPacksDialog() {
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
+        java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
+        java.util.Map<String, Long> llmFiles = llmFileSizes();
+        ModelPacks.PackDef[] defs = ModelPacks.defs();
+        ModelPacks.PackState[] states = new ModelPacks.PackState[defs.length];
+        for (int i = 0; i < defs.length; i++) {
+            states[i] = ModelPacks.evaluate(
+                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles);
+        }
+        ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
+            ModelPacks.PackState state = states[position];
+            bindPackRow(row, state, state.resolved.def.id == recommendedId);
+        });
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.modelpack_dialog_title)
+                .setAdapter(adapter, (d, which) -> onPackTapped(states[which]))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void bindPackRow(View row, ModelPacks.PackState state, boolean recommended) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(state.resolved.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
+        String asrName = asr != null ? asrDisplayName(asr) : state.resolved.def.asrKey;
+        String llmName = llm != null ? llm.displayName : state.resolved.llmKey;
+        ((TextView) row.findViewById(R.id.txt_link_name))
+                .setText(packTitleRes(state.resolved.def.id));
+        ((TextView) row.findViewById(R.id.txt_link_size))
+                .setText(Formatter.formatShortFileSize(this, state.resolved.totalBytes()));
+        ((TextView) row.findViewById(R.id.txt_link_desc))
+                .setText(packDescText(state, asrName, llmName));
+        TextView gradeView = row.findViewById(R.id.txt_link_grade);
+        String status = packStatusText(state);
+        if (recommended) {
+            status = getString(R.string.modelpack_recommended_line, status);
+        }
+        gradeView.setText(status);
+        gradeView.setVisibility(View.VISIBLE);
+    }
+
+    private String packDescText(ModelPacks.PackState state, String asrName, String llmName) {
+        StringBuilder text = new StringBuilder(
+                getString(R.string.modelpack_pieces, asrName, llmName));
+        if (state.resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
+            // Said before installing, never after a silent failure.
+            text.append(' ').append(getString(R.string.modelpack_degraded_note, llmName));
+        }
+        if (state.resolved.def.id == ModelPacks.PackId.QUALITY) {
+            text.append(' ').append(getString(R.string.modelpack_quality_no_german));
+        }
+        return text.toString();
+    }
+
+    private String packStatusText(ModelPacks.PackState state) {
+        if (state.allInstalled()) {
+            return getString(R.string.modelpack_status_installed);
+        }
+        if (!state.resolved.installable()) {
+            return getString(R.string.modelpack_status_needs_tier,
+                    getString(tierNameRes(state.resolved.def.minTier)));
+        }
+        if (state.asrState == ModelPacks.PieceState.INSTALLED) {
+            return getString(R.string.modelpack_status_missing_llm,
+                    Formatter.formatShortFileSize(this, state.missingBytes));
+        }
+        if (state.llmState == ModelPacks.PieceState.INSTALLED) {
+            return getString(R.string.modelpack_status_missing_asr,
+                    Formatter.formatShortFileSize(this, state.missingBytes));
+        }
+        return getString(R.string.modelpack_status_install);
+    }
+
+    private void onPackTapped(ModelPacks.PackState state) {
+        String title = getString(packTitleRes(state.resolved.def.id));
+        if (state.allInstalled()) {
+            activatePackLocally(state.resolved);
+            snackbar(getString(R.string.pack_activated, title));
+            refreshList();
+            return;
+        }
+        if (!state.resolved.installable()) {
+            snackbar(getString(R.string.modelpack_status_needs_tier,
+                    getString(tierNameRes(state.resolved.def.minTier))));
+            return;
+        }
+        ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
+        if (snapshot.isActive()) {
+            snackbar(getString(R.string.model_download_busy, snapshot.displayName));
+            return;
+        }
+        startPackInstall(state, title);
+    }
+
+    private void startPackInstall(ModelPacks.PackState state, String title) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(state.resolved.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
+        String asrKey = state.asrState == ModelPacks.PieceState.INSTALLED
+                ? null : state.resolved.def.asrKey;
+        String llmKey = state.llmState == ModelPacks.PieceState.INSTALLED
+                ? null : state.resolved.llmKey;
+        Runnable start = () -> ModelDownloadService.startPackDownload(
+                this, title,
+                asrKey, asr != null ? asrDisplayName(asr) : null,
+                llmKey, llm != null ? llm.displayName : null,
+                asr != null ? asr.fileName : null,
+                llm != null ? llm.fileName : null);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this,
+                        android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            pendingPackStart = start;
+            packNotificationPermissionLauncher.launch(
+                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
+            return;
+        }
+        start.run();
+    }
+
+    /** Activates an already-installed pack without downloading anything. */
+    private void activatePackLocally(ModelPacks.ResolvedPack resolved) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(resolved.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
+        if (asr != null) selectModel(asr.fileName);
+        if (llm != null) {
+            new LocalLlmModelStore(getFilesDir()).setActiveModel(llm.fileName);
+            new SettingsManager(this).setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+        }
+    }
+
+    private String asrDisplayName(ModelDownloadCatalog.Entry entry) {
+        ModelLink link = linkForKey(entry.key);
+        return link != null ? link.name : entry.fileName;
+    }
+
+    private static java.util.Map<String, Long> dirFileSizes(File dir) {
+        java.util.Map<String, Long> sizes = new java.util.HashMap<>();
+        File[] files = dir.listFiles(
+                (d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
+        if (files != null) {
+            for (File file : files) sizes.put(file.getName(), file.length());
+        }
+        return sizes;
+    }
+
+    private java.util.Map<String, Long> llmFileSizes() {
+        java.util.Map<String, Long> sizes = new java.util.HashMap<>();
+        for (LocalLlmModelStore.ModelEntry entry
+                : new LocalLlmModelStore(getFilesDir()).listModels()) {
+            sizes.put(entry.name, entry.sizeBytes);
+        }
+        return sizes;
+    }
+
+    private static int packTitleRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_light_title;
+            case STANDARD:
+                return R.string.modelpack_standard_title;
+            case QUALITY:
+            default:
+                return R.string.modelpack_quality_title;
+        }
+    }
+
+    private static int tierNameRes(DeviceMemoryPolicy.RamTier tier) {
+        switch (tier) {
+            case MID_6GB:
+                return R.string.modelpack_tier_mid;
+            case HIGH_8GB_PLUS:
+                return R.string.modelpack_tier_high;
+            case BASELINE_4GB:
+            default:
+                return R.string.modelpack_tier_baseline;
+        }
+    }
+
+    private void showRecommendedModelsDialog() {
         String languageTag = currentLanguageTag();
         String recommendedKey = ModelRecommendation.modelKeyFor(
                 ModelRecommendation.recommendForDevice(this));

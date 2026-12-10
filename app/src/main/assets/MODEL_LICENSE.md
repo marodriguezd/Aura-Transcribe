@@ -168,6 +168,63 @@ source code and says nothing about the other models in this file.
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
 
+## Downloadable companion LLMs for local post-processing
+
+Post-processing can also run fully on-device with a small GGUF language
+model. The app offers four such companions (from the post-processing
+settings and as the second piece of the model packs), which it downloads
+in-app from the pinned Hugging Face revision below into
+`filesDir()/llm_models/` and verifies against the recorded SHA-256
+before installing; a manual import remains possible and is not
+hash-verified. The revision, artifact SHA-256 and license below were
+verified against the Hugging Face API on 2026-12-10. The same
+no-bundling and separately-licensed-data-asset scope described above
+applies to each of them: the weights are not MIT-licensed and are not
+relicensed by this repository.
+
+### Qwen3 0.6B (Apache-2.0)
+
+**Artifact:** `Qwen3-0.6B-Q4_K_M.gguf` (396,705,472 bytes)
+**SHA-256:** `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`
+**Base model:** [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) by Alibaba Group
+**GGUF conversion:** [unsloth/Qwen3-0.6B-GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF), pinned at revision `50968a4468ef4233ed78cd7c3de230dd1d61a56b`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+### Qwen3 1.7B (Apache-2.0)
+
+**Artifact:** `Qwen3-1.7B-Q4_K_M.gguf` (1,107,409,472 bytes)
+**SHA-256:** `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`
+**Base model:** [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) by Alibaba Group
+**GGUF conversion:** [unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF), pinned at revision `d7f544eead698dbd1f15126ef60b45a1e1933222`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+### Qwen3 4B (Apache-2.0)
+
+**Artifact:** `Qwen3-4B-Q4_K_M.gguf` (2,497,280,256 bytes)
+**SHA-256:** `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5`
+**Base model:** [Qwen/Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) by Alibaba Group
+**GGUF conversion:** [Qwen/Qwen3-4B-GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF), pinned at revision `bc640142c66e1fdd12af0bd68f40445458f3869b`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+### SmolLM3 3B (Apache-2.0)
+
+**Artifact:** `SmolLM3-Q4_K_M.gguf` (1,915,305,312 bytes)
+**SHA-256:** `8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e`
+**Base model:** [HuggingFaceTB/SmolLM3-3B](https://huggingface.co/HuggingFaceTB/SmolLM3-3B) by Hugging Face
+**GGUF conversion:** [ggml-org/SmolLM3-3B-GGUF](https://huggingface.co/ggml-org/SmolLM3-3B-GGUF), pinned at revision `4965cb60b150737b68a0408c36aeefb65078f894`
+**Model license:** Apache License 2.0 (Apache-2.0)
+**License text:** https://www.apache.org/licenses/LICENSE-2.0
+**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+Note: the model's card lists EN, FR, ES, IT, PT, ZH, AR and RU — it does
+not cover German, which the pack card states openly.
+
 ---
 
 ## Full text of OpenMDW License Agreement, version 1.1
