@@ -1015,6 +1015,13 @@ public class MainActivity extends AppCompatActivity {
         homeHistoryList = findViewById(R.id.layout_home_history);
         homeHistoryEmptyText = findViewById(R.id.text_home_history_empty);
 
+        // Tapping the stats card opens the Insights screen; the card's
+        // numbers and the rest of Home behave exactly as before.
+        View statsCard = findViewById(R.id.card_home_stats);
+        if (statsCard != null) {
+            statsCard.setOnClickListener(v -> startActivity(
+                    new android.content.Intent(this, InsightsActivity.class)));
+        }
         Button startButton = findViewById(R.id.btn_home_start_dictating);
         if (startButton != null) {
             startButton.setOnClickListener(v -> {

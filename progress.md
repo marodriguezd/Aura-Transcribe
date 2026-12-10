@@ -346,6 +346,15 @@
 - [x] `check_*.py` + `test_*.py` locales (incl. `check_release_workflow.py`, que sigue verde)
 - [ ] PR y CI (la subida la hace el agente principal por el editor web: los workflows no se suben por snapshot-push; verificación byte a byte contra la copia local de esta rama)
 
+### AP. Insights: rachas, actividad de 28 días y estadísticas
+- [x] Origen: gap analysis Aura vs Wispr Flow (10 dic 2026) — Wispr muestra velocidad (PPM), rachas y mapa de actividad en escritorio; la tarjeta de estadísticas de Inicio de Aura solo llevaba totales. Rama `feat/insights`, desde `main` `4e3979c`
+- [x] `InsightsStats`: calculadora pura sobre el historial (palabras y dictados totales, hoy y semana natural, racha actual y más larga de días consecutivos con dictado, serie de palabras por día de 28 días) con tests JVM (`InsightsStatsTest`: cruce de mes, historial vacío, varias entradas el mismo día, frontera de semana, PPM y superficies)
+- [x] Degradación honesta: el PPM medio solo aparece si hay duraciones reales y el desglose por superficie solo si las entradas la nombran; `InsightsStats.samplesFrom` lee `durationMs`/`surface` por reflexión si la capa de almacenamiento los expone (rama paralela del historial), sin cambiar el formato de `DictationHistory`
+- [x] Pantalla `InsightsActivity` + `activity_insights.xml` + `InsightsChartView` (barras de 28 días con colores de tema `?attr/color*` y descripción accesible): estado vacío honesto; entrada tocando la tarjeta de estadísticas de Inicio, cuyo comportamiento queda intacto
+- [x] 19 claves nuevas (`insights_*`, `home_stats_open_insights`) en los 8 locales
+- [x] `check_*.py` + `test_*.py` locales
+- [ ] PR, CI y comprobación en `A059` pendientes (tocar la tarjeta de Inicio abre Insights; rachas y gráfico con historial real; la fila de velocidad y la tarjeta por superficie permanecen ocultas hasta que el historial guarde duración/superficie)
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -429,6 +438,7 @@
 | 2026-12-10 | Registro de marcadores y vía única de I/O (`feat/marker-registry-io`, desde `main` `deb103d`) | `MarkerStore` completo (44 nombres, contrato fijado en `MarkerStoreTest`), literales sustituidos por constantes en la capa Java, vía compartida `MarkerIo` para `ModelsActivity`/`MainActivity`, cachés de migración refrescadas al completar y `pp_enabled` asíncrono siempre; `check_*.py` 6/6 + `test_*.py` 10/10 locales | **PASS** local; PR y CI pendientes; comprobación visual en `A059` pendiente (Modelos sin cambios visibles). |
 | 2026-12-10 | Retirada de la ruta de modelo integrado (`refactor/remove-builtin-model-fallback`, desde `main` `deb103d`) | Extracción de assets eliminada de `src/assets.rs` y fallback de `do_load` sustituido por «no model installed»; `ModelAvailability.hasBundledModel` retirado y test ajustado; `check_jni_parity.py` 37/37 + `check_*.py` + `test_*.py` locales | **PASS** local; PR, CI y comprobación en `A059` pendientes. |
 | 2026-12-10 | Deduplicación de la capa de app (`feat/app-layer-dedup`, desde `main` `deb103d`) | Rama 11 del plan de auditoría: `NotificationPermissionFlow` compartido por los 4 flujos «permiso de notificaciones → descarga» (primer arranque, catálogo, packs, compañero) con decisiones puras testeadas; `ModelImportHelper.queryDisplayName`/`queryFileSize` para las 3 variantes SAF conservando el fallback/recorte de cada llamante; bind (una vez) separado de refresh (cada resume) en los controles flotantes y de micrófono de `MainActivity`; `MainDestinations` sin `titleRes`/`iconRes`/`contentIds` (solo los leía su test) y su test ajustado; 5 claves `debug_model_*` sin llamantes verificadas y retiradas (33 entradas en 8 locales); tests nuevos `ReasoningOutputTest`, `NotificationPermissionFlowTest` y `LocalModelSettingsTest`; sin cambios de comportamiento | **PASS** local (`check_*.py` + `test_*.py`); subida, PR y CI pendientes (agente principal); sin comprobación visual (nada visible cambia) |
+| 2026-12-10 | Insights: rachas, actividad de 28 días y estadísticas (`feat/insights`, desde `main` `4e3979c`) | Bloque 8 del gap analysis frente a Wispr Flow: `InsightsStats` pura sobre `DictationHistory` (totales, hoy/semana, racha actual y más larga, serie de 28 días; PPM y desglose por superficie solo con datos reales, leídos por reflexión si el historial los expone, sin tocar su formato), `InsightsChartView` de barras con colores de tema, pantalla `InsightsActivity` alcanzable tocando la tarjeta de estadísticas de Inicio (comportamiento intacto); 19 strings × 8 locales; `InsightsStatsTest` | **PASS** local (`check_*.py` + `test_*.py`); PR, CI y comprobación en `A059` pendientes. |
 
 ---
 
