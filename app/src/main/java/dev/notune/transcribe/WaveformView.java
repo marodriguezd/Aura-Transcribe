@@ -24,7 +24,9 @@ import com.google.android.material.color.MaterialColors;
 public class WaveformView extends View {
     private static final int BAR_COUNT = WaveformEnvelope.BAR_COUNT;
     private static final float MAX_BAR_HEIGHT_FRACTION = 0.92f;
-    private static final float GAP_RATIO = 0.85f;
+    /** Gap as a fraction of the bar width; slimmer gaps keep the bars thick
+     * enough to read as a wave (not dots) in the 56 dp pill. */
+    private static final float GAP_RATIO = 0.65f;
     /** How long a level is trusted before the wave falls back to silence. */
     private static final float LEVEL_TIMEOUT_SECONDS = 0.4f;
     private static final float MAX_FRAME_SECONDS = 0.05f;

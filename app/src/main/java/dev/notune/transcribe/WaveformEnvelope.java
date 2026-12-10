@@ -3,18 +3,28 @@ package dev.notune.transcribe;
 /**
  * Pure shaping math behind {@link WaveformView}.
  *
- * <p>Each bar gets a symmetric weight envelope (the centre bars move most, the
- * edges stay quieter) modulated by a slow sine so the row never looks like a
- * single scalar stretched across fixed slots. A one-pole follower then snaps the
- * bars up on a fast attack and lets them fall with a slower decay, which is what
- * makes speech read as living motion instead of a level meter. Everything here
- * is allocation-free so {@code onDraw()} can call it every frame.</p>
+ * <p>The engine reports a linear level ({@code clamp(rms * 6, 0, 1)}, one
+ * callback every ~50 ms). Normal speech lands low in that range, so the level
+ * first passes through {@link #shape(float)}: a display gain plus an
+ * exponential soft saturation that expands quiet speech into the visible
+ * range while loud peaks approach — but never pin at — full height. Each bar
+ * then gets a symmetric weight envelope (the centre bars move most, the edges
+ * stay quieter) modulated by a slow sine so the row never looks like a single
+ * scalar stretched across fixed slots. A one-pole follower then snaps the bars
+ * up on a fast attack and lets them fall with a slower decay, which is what
+ * makes speech read as living motion instead of a level meter. Everything
+ * here is allocation-free so {@code onDraw()} can call it every frame.</p>
  */
 final class WaveformEnvelope {
     static final int BAR_COUNT = 9;
 
     /** Gentle breathing amplitude shown while there is no audio level yet. */
     static final float IDLE_LEVEL = 0.16f;
+
+    /** Display gain applied to the engine level before soft saturation. */
+    static final float DISPLAY_GAIN = 1.75f;
+    /** Soft-knee rate of the saturator: higher compresses the top end more. */
+    static final float SOFT_KNEE = 2.2f;
 
     /** 1/s: the bars reach a new peak almost immediately. */
     private static final float ATTACK_RATE = 45f;
@@ -42,11 +52,23 @@ final class WaveformEnvelope {
         return 1f - ORGANIC_DEPTH * (1f - wave) * 0.5f;
     }
 
+    /**
+     * Display shaping for one engine level: gain plus soft saturation,
+     * {@code 1 - exp(-SOFT_KNEE * DISPLAY_GAIN * level)} on the clamped
+     * level. Monotonic, exactly 0 at silence, and always below 1, so normal
+     * speech (engine level ~0.15–0.45) lands at ~0.44–0.82 while a full-scale
+     * peak reaches ~0.98 without ever clipping flat.
+     */
+    static float shape(float level) {
+        if (level <= 0f) return 0f;
+        float gained = Math.min(1f, level) * DISPLAY_GAIN;
+        return 1f - (float) Math.exp(-SOFT_KNEE * gained);
+    }
+
     /** Target amplitude for one bar at the given input level and time. */
     static float target(float level, int index, int count, float timeSeconds) {
         if (level <= 0f) return 0f;
-        float clamped = Math.min(1f, level);
-        return clamped * weight(index, count) * organic(index, timeSeconds);
+        return shape(level) * weight(index, count) * organic(index, timeSeconds);
     }
 
     /** Target amplitude for one bar while idle (no audio level yet). */
