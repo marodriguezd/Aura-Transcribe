@@ -8,9 +8,9 @@ package dev.notune.transcribe;
  * the live transcript goes while streaming. {@link Mode#COMPACT} is the
  * capsule-first behaviour — the session lives on the three-piece capsule,
  * partials are retained but never forced into view, and a tap on the pill
- * body expands the card to show them. {@link Mode#EXPANDED} is the 1.0.5
- * behaviour — the card opens at the start of a session and partials render
- * in its body as they arrive. The mode never decides whether the engine
+ * body expands the card to show them. {@link Mode#EXPANDED} was the 1.0.5
+ * behaviour — the card opened at the start of a session; it now only
+ * names the mode button's card-showing state (see below). The mode never decides whether the engine
  * streams — only real {@code onPartialText} callbacks render live text, so
  * a non-streaming model (Parakeet V3, an imported Whisper, any GGUF without
  * streaming) can never show faked partials in either mode. The final result
@@ -22,11 +22,18 @@ package dev.notune.transcribe;
  * through {@link MarkerFileHelper} like every other overlay setting. An
  * absent, blank or unknown marker means {@link Mode#COMPACT}: the marker
  * is only ever written by the card's mode button (an explicit user
- * choice), so a stored {@code expanded} is always a deliberate opt-in to
- * the card-first flow and is respected as-is, while an install that never
- * touched the button has no marker and gets the capsule-first default.
- * That is how existing installs migrate without a marker rewrite: nothing
- * is written on load, the absence itself carries the new default.
+ * choice), while an install that never touched the button has no marker
+ * and gets the capsule-first default. That is how existing installs
+ * migrate without a marker rewrite: nothing is written on load, the
+ * absence itself carries the new default.
+ *
+ * <p>Since the tap-to-capsule change the stored mode no longer decides
+ * where a session starts: every session starts on the capsule in both
+ * modes ({@link #opensCardAtSessionStart} is always false), so a stored
+ * {@code expanded} can never resurrect the card at session start. What
+ * the mode still governs is the mode button itself — its label, and its
+ * immediate apply to a running session (switching to expanded opens the
+ * card on the partials so far, switching to compact collapses it).
  *
  * <p>Model mapping (first-run chooser, {@code model_choice_parakeet} /
  * {@code model_choice_nemotron}): Nemotron 3.5 Q4_K_M streams live, Parakeet
@@ -65,14 +72,19 @@ final class OverlayBubbleMode {
     }
 
     /**
-     * Whether starting a session from the resting pill opens the card, or
-     * stays on the capsule. Only the explicit expanded choice opens the
-     * card: capsule-first is the default, so a session starts on the
-     * three-piece capsule and the card appears only when the user expands
-     * it or the final text needs review ({@link #opensCardOnFinalText}).
+     * Whether starting a session from the pill opens the card, or stays
+     * on the capsule. Never, in either mode: a tap on the idle pill —
+     * docked at rest or merely shown — starts dictating on the
+     * three-piece capsule, like the Wispr Flow bubble, and the stored
+     * mode cannot resurrect the card at session start (a stored
+     * {@code expanded} used to do exactly that). The card appears only
+     * when the user expands the capsule mid-session (a tap on its body
+     * while recording, or the mode button switched to expanded during a
+     * session) or when the final text needs review
+     * ({@link #opensCardOnFinalText}).
      */
     static boolean opensCardAtSessionStart(Mode mode) {
-        return mode == Mode.EXPANDED;
+        return false;
     }
 
     /**
