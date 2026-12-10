@@ -691,18 +691,33 @@ public class ModelsActivity extends AppCompatActivity {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_delete)
                 .setMessage(getString(R.string.models_delete_confirm, fileName))
-                .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    File target = new File(modelsDir(), fileName);
-                    target.delete();
-                    VerifiedInstalls.clearMark(target);
-                    if (fileName.equals(readConfig(MarkerStore.ACTIVE_MODEL))) {
-                        selectModel(null);
-                    } else {
-                        refreshList();
-                    }
-                })
+                .setPositiveButton(android.R.string.ok, (d, w) -> deleteModelFile(fileName))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /**
+     * Deletes one model file off the UI thread (a GGUF can be hundreds of MB
+     * on slow storage) and surfaces a failure instead of refreshing the list
+     * as if the file were gone.
+     */
+    private void deleteModelFile(String fileName) {
+        new Thread(() -> {
+            File target = new File(modelsDir(), fileName);
+            boolean deleted = target.delete() || !target.exists();
+            if (deleted) VerifiedInstalls.clearMark(target);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!deleted) {
+                    snackbar(getString(R.string.models_delete_failed, fileName));
+                    refreshList();
+                } else if (fileName.equals(readConfig(MarkerStore.ACTIVE_MODEL))) {
+                    selectModel(null);
+                } else {
+                    refreshList();
+                }
+            });
+        }, "model-delete").start();
     }
 
     /** Display row for a catalog model key, or null when absent. */
