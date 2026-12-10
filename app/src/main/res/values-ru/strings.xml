@@ -156,7 +156,6 @@
     <string name="pp_style_applies_work">Для рабочих сообщений</string>
     <string name="pp_style_applies_email">Для писем</string>
     <string name="pp_style_applies_other">Для всего остального</string>
-    <string name="pp_style_change">Сменить стиль</string>
     <string name="pp_style_saved_for">Стиль сохранён: %1$s</string>
     <string name="pp_style_desc_default">Исправлено, как сказано</string>
     <string name="pp_style_desc_formal">Заглавные + пунктуация</string>

@@ -205,7 +205,6 @@
     <string name="pp_style_applies_work">For work messages</string>
     <string name="pp_style_applies_email">For email</string>
     <string name="pp_style_applies_other">For anything else</string>
-    <string name="pp_style_change">Change style</string>
     <string name="pp_style_saved_for">Style saved for %1$s</string>
     <string name="pp_style_desc_default">Cleaned up, as spoken</string>
     <string name="pp_style_desc_formal">Caps + Punctuation</string>

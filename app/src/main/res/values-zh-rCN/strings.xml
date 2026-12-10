@@ -159,7 +159,6 @@
     <string name="pp_style_applies_work">适用于工作消息</string>
     <string name="pp_style_applies_email">适用于邮件</string>
     <string name="pp_style_applies_other">适用于其他内容</string>
-    <string name="pp_style_change">更改风格</string>
     <string name="pp_style_saved_for">已为%1$s保存风格</string>
     <string name="pp_style_desc_default">按原样整理</string>
     <string name="pp_style_desc_formal">大写 + 标点</string>
