@@ -34,24 +34,58 @@ final class OverlayPillPolicy {
      * What the resting (docked, idle) pill draws. Rest is the brand
      * surface, not a state surface: the Aura mark ({@link Glyph#MARK})
      * owns it, the way the Wispr Flow resting bubble carries its own
-     * brand glyph. The live waveform belongs to active states only, and a
-     * missing accessibility service no longer replaces the glyph with a
-     * warning — it becomes a corner badge instead
-     * ({@link #showsRestingBadge}), while the full warning still shows in
-     * the card when the user taps the bubble. The one exception is a
-     * transcript waiting on the clipboard: something is waiting for the
-     * user, so the paste glyph keeps the pill until it is handled.
+     * brand glyph — always, now: a transcript waiting on the clipboard no
+     * longer evicts the mark with the paste glyph, it becomes a corner
+     * badge next to it ({@link #showsRestingPasteBadge}), the way Wispr
+     * Flow's bubble returns to its standby icon with a copy affordance
+     * when the text could not be pasted and was copied instead. The live
+     * waveform belongs to active states only, and a missing accessibility
+     * service is the other corner badge ({@link #showsRestingBadge}),
+     * while the full warning still shows in the card when the user taps
+     * the bubble. The active-state precedence in {@link #glyph} is
+     * untouched: paste still owns the pill there.
      */
-    static Glyph restingGlyph(boolean transcriptWaiting) {
-        return transcriptWaiting ? Glyph.PASTE : Glyph.MARK;
+    static Glyph restingGlyph() {
+        return Glyph.MARK;
     }
 
-    /** The resting warning badge: shown exactly when the mark is on the
-     * resting pill and the accessibility service is missing, so the
-     * warning is present without evicting the brand glyph. */
-    static boolean showsRestingBadge(boolean accessibilityMissing,
-                                     boolean transcriptWaiting) {
-        return accessibilityMissing && !transcriptWaiting;
+    /** The resting warning badge: shown exactly when the accessibility
+     * service is missing, so the warning is present without evicting the
+     * brand glyph. It coexists with the paste badge — the no-accessibility
+     * clipboard flow raises both at once (the text was copied precisely
+     * because the service is off), each in its own corner. */
+    static boolean showsRestingBadge(boolean accessibilityMissing) {
+        return accessibilityMissing;
+    }
+
+    /** The resting paste badge: a transcript waiting on the clipboard
+     * keeps the Aura mark and gains a small copy/paste badge in the
+     * opposite corner — the standby icon plus a copy icon, as in Wispr
+     * Flow — instead of the paste glyph replacing the mark. Tapping the
+     * pill still pastes (or retries) exactly as the paste glyph did. */
+    static boolean showsRestingPasteBadge(boolean transcriptWaiting) {
+        return transcriptWaiting;
+    }
+
+    /** What TalkBack announces for the resting pill. The mark is silent
+     * about state, so the announcement carries what the badges show: a
+     * transcript waiting to be pasted first (it is the actionable state,
+     * and the one a tap acts on), then the missing accessibility service
+     * (as the warning glyph used to announce), then the plain bubble
+     * description. */
+    enum RestingAnnouncement {
+        PASTE,
+
+        NO_ACCESSIBILITY,
+
+        PLAIN
+    }
+
+    static RestingAnnouncement restingAnnouncement(boolean transcriptWaiting,
+                                                   boolean accessibilityMissing) {
+        if (transcriptWaiting) return RestingAnnouncement.PASTE;
+        if (accessibilityMissing) return RestingAnnouncement.NO_ACCESSIBILITY;
+        return RestingAnnouncement.PLAIN;
     }
 
     /**
