@@ -73,7 +73,7 @@
     <string name="pack_pro_title">Réglages du post-traitement IA</string>
     <string name="pack_pro_desc">Nettoyage IA optionnel de vos transcriptions : correction, ponctuation et formatage intelligent. Ouvre les réglages de post-traitement — ce n\'est pas un modèle vocal.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo pour audio bruyant, accents prononcés et transcription en 99 langues.</string>
-    <string name="models_desc">Aucun modèle n\'est inclus dans l\'application : le modèle actif est un fichier sur ce téléphone — celui que vous avez choisi au premier lancement, ou n\'importe quel modèle GGUF transcribe.cpp téléchargé. L\'application reste entièrement hors ligne ; les téléchargements passent par votre navigateur. Le clavier vocal prend en compte un changement de modèle après son redémarrage.</string>
+    <string name="models_desc" formatted="false">Aucun modèle n\'est inclus dans l\'application : le modèle actif est un fichier sur ce téléphone — celui que vous avez choisi au premier lancement, ou n\'importe quel modèle GGUF transcribe.cpp téléchargé. Les téléchargements se font directement dans l\'application ; la reconnaissance est 100 % locale et l\'application ne se connecte que lorsque vous lui demandez de télécharger un modèle. Le clavier vocal prend en compte un changement de modèle après son redémarrage.</string>
     <string name="models_loading">Chargement du modèle…</string>
     <string name="models_import">Importer un fichier de modèle (.gguf)</string>
     <string name="models_importing">Importation de %1$s…</string>
@@ -83,8 +83,21 @@
     <string name="models_import_bad_title">Pas un modèle GGUF</string>
     <string name="models_import_bad_body">Veuillez sélectionner un fichier de modèle .gguf pour transcribe.cpp. Touchez « Où trouver des modèles » pour les liens de téléchargement.</string>
     <string name="models_links">Où trouver des modèles</string>
-    <string name="models_links_title">Téléchargements de modèles (dans le navigateur)</string>
+    <string name="models_links_title">Téléchargements de modèles</string>
     <string name="models_no_browser">Aucun navigateur trouvé pour ouvrir le lien.</string>
+    <string name="model_download_channel_name">Téléchargements de modèles</string>
+    <string name="model_download_channel_desc">Progression des téléchargements de modèles vocaux</string>
+    <string name="model_download_downloading">Téléchargement de %1$s…</string>
+    <string name="model_download_progress">Téléchargement de %1$s · %2$d%%</string>
+    <string name="model_download_verifying">Vérification de %1$s…</string>
+    <string name="model_download_done">%1$s téléchargé — prêt à l\'emploi</string>
+    <string name="model_download_failed">Échec du téléchargement de %1$s</string>
+    <string name="model_download_checksum_failed">%1$s n\'a pas passé la vérification de sa somme de contrôle et a été supprimé</string>
+    <string name="model_download_cancelled">Téléchargement de %1$s annulé</string>
+    <string name="model_download_cancel">Annuler</string>
+    <string name="model_download_busy">%1$s est déjà en cours de téléchargement</string>
+    <string name="model_download_already_have">%1$s est déjà téléchargé</string>
+    <string name="model_download_no_space">Espace libre insuffisant pour télécharger %1$s</string>
     <string name="models_delete">Supprimer le modèle</string>
     <string name="models_delete_confirm">Supprimer %1$s du stockage de l\'application ?</string>
     <string name="models_language_section">Langue</string>
