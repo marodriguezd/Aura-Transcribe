@@ -250,7 +250,7 @@
     <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie Ihre Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
     <string name="cw_title">Eigene Wörter</string>
-    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch Ihren Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline.</string>
+    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch Ihren Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Speichern des Wörterbuchs fehlgeschlagen</string>
@@ -271,6 +271,13 @@
     <string name="cw_word_empty">Geben Sie ein Wort ein</string>
     <string name="cw_word_duplicate">Dieses Wort ist bereits in Ihrem Wörterbuch</string>
     <string name="cw_word_deleted">Wort gelöscht</string>
+    <string name="cw_candidates_title">Wörter, die Aura gerade lernt</string>
+    <string name="cw_candidates_subtitle">Du hast diese Wörter nach dem Diktieren korrigiert. Übernimm eines, um es sofort in dein Wörterbuch aufzunehmen, oder verwerfe es. Ein Wort wird von selbst aufgenommen, wenn dieselbe Korrektur zweimal vorkommt.</string>
+    <string name="cw_candidate_discard">Verwerfen</string>
+    <string name="cw_candidate_accepted">Zum Wörterbuch hinzugefügt</string>
+    <string name="cw_candidate_discarded">Kandidat verworfen</string>
+    <string name="cw_pair_invalid">Ein Ersetzungspaar braucht Text auf beiden Seiten von =&gt;</string>
+    <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
