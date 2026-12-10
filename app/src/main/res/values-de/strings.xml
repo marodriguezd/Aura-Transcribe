@@ -313,6 +313,10 @@
     <string name="file_transcribing">Transkribiere…</string>
     <string name="file_refining">Verbessere…</string>
     <string name="file_copied">In die Zwischenablage kopiert</string>
+    <string name="file_save_srt">Untertitel speichern (.srt)</string>
+    <string name="file_share_srt">Untertitel teilen (.srt)</string>
+    <string name="srt_saved">Untertitel gespeichert</string>
+    <string name="srt_save_failed">Die Untertiteldatei konnte nicht gespeichert werden</string>
     <string name="file_copy_to_clipboard">In die Zwischenablage kopieren</string>
     <string name="file_error_no_audio_received">Fehler: keine Audiodatei empfangen</string>
     <string name="file_error_no_audio">Fehler: keine Audiodatei</string>
@@ -328,6 +332,7 @@
     <string name="subs_notification_active">Live-Untertitel aktiv</string>
     <string name="subs_notification_recording">Nimm internes Audio auf…</string>
     <string name="subs_notification_stop">Stopp</string>
+    <string name="subs_save_last_session_srt">Untertitel der letzten Sitzung speichern (.srt)</string>
     <string name="action_close">Schließen</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_stop">Stopp</string>

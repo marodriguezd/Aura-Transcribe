@@ -313,6 +313,10 @@
     <string name="file_transcribing">Расшифровка…</string>
     <string name="file_refining">Уточнение…</string>
     <string name="file_copied">Скопировано в буфер обмена</string>
+    <string name="file_save_srt">Сохранить субтитры (.srt)</string>
+    <string name="file_share_srt">Поделиться субтитрами (.srt)</string>
+    <string name="srt_saved">Субтитры сохранены</string>
+    <string name="srt_save_failed">Не удалось сохранить файл субтитров</string>
     <string name="file_copy_to_clipboard">Копировать в буфер обмена</string>
     <string name="file_error_no_audio_received">Ошибка: аудиофайл не получен</string>
     <string name="file_error_no_audio">Ошибка: нет аудиофайла</string>
@@ -328,6 +332,7 @@
     <string name="subs_notification_active">Живые субтитры активны</string>
     <string name="subs_notification_recording">Запись внутреннего аудио…</string>
     <string name="subs_notification_stop">Стоп</string>
+    <string name="subs_save_last_session_srt">Сохранить субтитры прошлой сессии (.srt)</string>
     <string name="action_close">Закрыть</string>
     <string name="action_cancel">Отмена</string>
     <string name="action_stop">Стоп</string>
