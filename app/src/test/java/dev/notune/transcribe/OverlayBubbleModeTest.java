@@ -85,10 +85,15 @@ public class OverlayBubbleModeTest {
     }
 
     @Test
-    public void theFinalTextOpensTheCardOnlyWhenItNeedsReview() {
+    public void onlyAFailedDeliveryOpensTheCardOnTheFinalText() {
+        // Inserted confirms on the pill; copied returns the pill to
+        // standby with its paste badge (Wispr Flow: no card, the text
+        // waits on the clipboard and a tap pastes it). Only a delivery
+        // that landed nowhere opens the card — an error needs its
+        // explanation and its Insert action.
         assertFalse(OverlayBubbleMode.opensCardOnFinalText(
                 OverlayDelivery.Kind.INSERTED));
-        assertTrue(OverlayBubbleMode.opensCardOnFinalText(
+        assertFalse(OverlayBubbleMode.opensCardOnFinalText(
                 OverlayDelivery.Kind.COPIED));
         assertTrue(OverlayBubbleMode.opensCardOnFinalText(
                 OverlayDelivery.Kind.FAILED));

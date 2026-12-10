@@ -45,13 +45,18 @@ public class OverlayPillPolicyTest {
     }
 
     @Test
-    public void theRestingPillShowsTheAuraMark() {
-        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph(false));
+    public void theRestingPillAlwaysShowsTheAuraMark() {
+        // The mark is the standby icon and never leaves: a transcript
+        // waiting on the clipboard used to replace it with the paste
+        // glyph, and now rides next to it as a badge instead (Wispr
+        // Flow: standby icon plus a copy icon).
+        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph());
     }
 
     @Test
-    public void theRestingPillKeepsPasteForATranscriptWaiting() {
-        assertEquals(OverlayPillPolicy.Glyph.PASTE, OverlayPillPolicy.restingGlyph(true));
+    public void theRestingPasteBadgeShowsOnlyWhileATranscriptWaits() {
+        assertTrue(OverlayPillPolicy.showsRestingPasteBadge(true));
+        assertFalse(OverlayPillPolicy.showsRestingPasteBadge(false));
     }
 
     @Test
@@ -73,20 +78,41 @@ public class OverlayPillPolicyTest {
 
     @Test
     public void theIdleGlyphNeverLeavesTheRestingRule() {
-        // Whatever the idle pill carries — the mark, or paste for a
-        // transcript waiting on the clipboard — it comes from the resting
-        // rule, so it always sits on the resting surface: one bubble.
-        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph(false));
-        assertEquals(OverlayPillPolicy.Glyph.PASTE, OverlayPillPolicy.restingGlyph(true));
+        // Whatever waits on the idle pill, the glyph itself comes from
+        // the resting rule — always the mark — so it always sits on the
+        // resting surface: one bubble. Waiting states are badges.
+        assertEquals(OverlayPillPolicy.Glyph.MARK, OverlayPillPolicy.restingGlyph());
         assertTrue(OverlayPillPolicy.restingSurface(false, false, false));
     }
 
     @Test
-    public void theRestingBadgeShowsOnlyWithTheMarkAndMissingAccessibility() {
-        assertTrue(OverlayPillPolicy.showsRestingBadge(true, false));
-        assertFalse(OverlayPillPolicy.showsRestingBadge(false, false));
-        assertFalse(OverlayPillPolicy.showsRestingBadge(true, true));
-        assertFalse(OverlayPillPolicy.showsRestingBadge(false, true));
+    public void theRestingBadgeFollowsMissingAccessibilityAlone() {
+        assertTrue(OverlayPillPolicy.showsRestingBadge(true));
+        assertFalse(OverlayPillPolicy.showsRestingBadge(false));
+    }
+
+    @Test
+    public void theTwoRestingBadgesCanCoexist() {
+        // The no-accessibility clipboard flow raises both at once: the
+        // text was copied precisely because the service is off, so the
+        // square carries the mark, the paste badge and the error dot,
+        // each in its own corner.
+        assertTrue(OverlayPillPolicy.showsRestingBadge(true));
+        assertTrue(OverlayPillPolicy.showsRestingPasteBadge(true));
+    }
+
+    @Test
+    public void theRestingAnnouncementPrefersTheWaitingTranscript() {
+        // TalkBack acts on what a tap would do: paste first, then the
+        // missing accessibility service, then nothing to report.
+        assertEquals(OverlayPillPolicy.RestingAnnouncement.PASTE,
+                OverlayPillPolicy.restingAnnouncement(true, true));
+        assertEquals(OverlayPillPolicy.RestingAnnouncement.PASTE,
+                OverlayPillPolicy.restingAnnouncement(true, false));
+        assertEquals(OverlayPillPolicy.RestingAnnouncement.NO_ACCESSIBILITY,
+                OverlayPillPolicy.restingAnnouncement(false, true));
+        assertEquals(OverlayPillPolicy.RestingAnnouncement.PLAIN,
+                OverlayPillPolicy.restingAnnouncement(false, false));
     }
 
     @Test
