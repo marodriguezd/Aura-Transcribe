@@ -457,4 +457,16 @@
     <string name="nav_dictionary">Diccionario</string>
     <string name="nav_style">Estilo</string>
     <string name="nav_settings">Ajustes</string>
+    <string name="models_cloud_asr_section">Motor de transcripción</string>
+    <string name="models_cloud_asr_desc">Elige cómo se convierte la voz en texto. El modelo en el dispositivo es el predeterminado y funciona sin conexión.</string>
+    <string name="models_cloud_asr_disclosure">En el dispositivo: el audio nunca sale de este teléfono. En la nube: el audio se envía al proveedor de abajo para que lo transcriba. Elige la nube solo si lo aceptas.</string>
+    <string name="models_cloud_asr_engine_local">Modelo en el dispositivo (predeterminado)</string>
+    <string name="models_cloud_asr_engine_cloud">Proveedor en la nube (tu clave API)</string>
+    <string name="models_cloud_asr_model">Modelo de transcripción</string>
+    <string name="models_cloud_asr_save">Guardar ajustes de la nube</string>
+    <string name="models_cloud_asr_saved">Ajustes de transcripción en la nube guardados</string>
+    <string name="models_cloud_asr_key_required">Introduce la clave API del proveedor para usar la transcripción en la nube.</string>
+    <string name="file_cloud_transcribing">Transcribiendo con el proveedor en la nube…</string>
+    <string name="file_cloud_fallback">El proveedor en la nube no pudo transcribir este archivo, así que se usó el modelo en el dispositivo.</string>
+    <string name="file_cloud_not_configured">La transcripción en la nube no está configurada del todo, así que se usó el modelo en el dispositivo.</string>
 </resources>

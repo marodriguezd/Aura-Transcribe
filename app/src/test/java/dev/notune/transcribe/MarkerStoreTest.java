@@ -56,7 +56,12 @@ public class MarkerStoreTest {
                 "floating_bubble_mode",
                 "theme_mode",
                 "app_ui_language",
-                "dictation_history"), Arrays.asList(MarkerStore.ALL));
+                "dictation_history",
+                "cloud_asr_engine",
+                "cloud_asr_provider",
+                "cloud_asr_api_url",
+                "cloud_asr_model",
+                "cloud_asr_api_key_enc"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test

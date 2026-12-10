@@ -457,4 +457,16 @@
     <string name="nav_dictionary">Dictionnaire</string>
     <string name="nav_style">Style</string>
     <string name="nav_settings">Paramètres</string>
+    <string name="models_cloud_asr_section">Moteur de transcription</string>
+    <string name="models_cloud_asr_desc">Choisissez comment la parole devient du texte. Le modèle sur l\'appareil est celui par défaut et fonctionne entièrement hors ligne.</string>
+    <string name="models_cloud_asr_disclosure">Sur l\'appareil : l\'audio ne quitte jamais ce téléphone. Cloud : l\'audio est envoyé au fournisseur ci-dessous pour qu\'il le transcrive. Ne choisissez le cloud que si vous l\'acceptez.</string>
+    <string name="models_cloud_asr_engine_local">Modèle sur l\'appareil (par défaut)</string>
+    <string name="models_cloud_asr_engine_cloud">Fournisseur cloud (votre clé API)</string>
+    <string name="models_cloud_asr_model">Modèle de transcription</string>
+    <string name="models_cloud_asr_save">Enregistrer les réglages cloud</string>
+    <string name="models_cloud_asr_saved">Réglages de transcription cloud enregistrés</string>
+    <string name="models_cloud_asr_key_required">Saisissez la clé API du fournisseur pour utiliser la transcription cloud.</string>
+    <string name="file_cloud_transcribing">Transcription avec le fournisseur cloud…</string>
+    <string name="file_cloud_fallback">Le fournisseur cloud n\'a pas pu transcrire ce fichier, le modèle sur l\'appareil a donc été utilisé à la place.</string>
+    <string name="file_cloud_not_configured">La transcription cloud n\'est pas entièrement configurée, le modèle sur l\'appareil a donc été utilisé à la place.</string>
 </resources>
