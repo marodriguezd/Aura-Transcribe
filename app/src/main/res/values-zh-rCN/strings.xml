@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">静音后自动停止</string>
     <string name="setting_auto_stop_desc">停止说话约 2 秒后自动结束语音输入弹窗</string>
 
+    <string name="setting_dictation_cleanup">清理听写文本</string>
+    <string name="setting_dictation_cleanup_desc">删除语气词、重复词和多余空格，并将句子首字母大写——在设备上进行，先于可选的 AI 后处理。</string>
+
     <string name="setting_subtitle_lines">字幕行数</string>
     <string name="setting_subtitle_lines_desc">实时字幕显示多少行；旧文本会自动滚出</string>
     <string name="subtitle_lines_2">2 行</string>
@@ -250,7 +253,7 @@
     <string name="cw_card_subtitle">替换听错的词语，纠正与您的术语发音相近的识别错误。适用于所有模型，完全离线。</string>
     <string name="cw_card_button">编辑自定义词语</string>
     <string name="cw_title">自定义词语</string>
-    <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。</string>
+    <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>
     <string name="cw_saved">已保存</string>
     <string name="cw_save_error">保存词典失败</string>
@@ -271,6 +274,13 @@
     <string name="cw_word_empty">请输入单词</string>
     <string name="cw_word_duplicate">该单词已在您的词典中</string>
     <string name="cw_word_deleted">单词已删除</string>
+    <string name="cw_candidates_title">Aura 正在学习的词语</string>
+    <string name="cw_candidates_subtitle">这些词语是您在听写后纠正过的。接受即可立即把它加入词典，也可以丢弃。同一个纠正出现两次时，词语会自动加入。</string>
+    <string name="cw_candidate_discard">丢弃</string>
+    <string name="cw_candidate_accepted">已加入您的词典</string>
+    <string name="cw_candidate_discarded">已丢弃该候选词</string>
+    <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
+    <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">选择语音模型</string>
@@ -389,7 +399,7 @@
     <string name="floating_need_mic_body">请授予麦克风权限以使用悬浮听写气泡。</string>
     <string name="floating_start_failed_body">悬浮气泡启动失败，请检查悬浮窗和麦克风权限。</string>
     <string name="accessibility_service_name">Aura Transcribe 听写插入</string>
-    <string name="accessibility_service_description">将您刚刚听写好的文本放入您正在编辑的文本框。它只读取该输入框，不存储任何内容，且为可选项：不开启时，听写结果会复制到剪贴板代替。</string>
+    <string name="accessibility_service_description">将您刚刚听写好的文本放入您正在编辑的文本框。它只读取该输入框，且为可选项：不开启时，听写结果会复制到剪贴板代替。若在词典中开启了词汇学习，您两次纠正的拼写会被加入您设备上的词典；任何内容都不会离开手机。</string>
 
     <!-- Prominent in-app disclosure for the optional Accessibility service.
          Shown as its own screen right before the user is sent to Android\'s
