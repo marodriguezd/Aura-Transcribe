@@ -79,13 +79,37 @@
                 android:textIsSelectable="true" />
         </ScrollView>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_copy"
-            style="@style/Widget.Material3.Button.TonalButton"
+        <LinearLayout
+            android:id="@+id/result_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/file_copy_to_clipboard"
-            android:visibility="gone" />
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_copy"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/file_copy_to_clipboard" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_save_srt"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/file_save_srt" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_share_srt"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/file_share_srt" />
+        </LinearLayout>
 
     </LinearLayout>
 
