@@ -277,14 +277,10 @@
     <string name="model_badge_keyboard">Mejor para el IME y el dictado en vivo</string>
     <string name="model_badge_fastest">El más rápido</string>
     <string name="model_badge_most_accurate">El más preciso</string>
-    <string name="debug_model_title">Modelo de depuración requerido</string>
-    <string name="debug_model_body">Esta compilación de depuración no incluye el modelo de voz. ¿Descargarlo ahora (~%1$s)? Se recomienda conexión Wi-Fi.</string>
-    <string name="debug_model_download">Descargar</string>
     <string name="debug_model_cancel">Cancelar</string>
     <string name="debug_model_downloading">Descargando modelo…</string>
     <string name="debug_model_downloaded">Modelo descargado</string>
     <string name="debug_model_error">Error de descarga: %1$s</string>
-    <string name="debug_model_retry">Reintentar</string>
     <string name="debug_model_cancelled">Descarga del modelo cancelada</string>
     <string name="debug_model_notification_denied">Se denegaron las notificaciones; la descarga continuará sin notificación de progreso.</string>
     <string name="debug_model_no_space">No hay suficiente espacio libre para descargar el modelo</string>
