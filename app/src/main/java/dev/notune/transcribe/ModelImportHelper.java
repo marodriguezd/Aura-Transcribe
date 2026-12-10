@@ -1,5 +1,11 @@
 package dev.notune.transcribe;
 
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Log;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -10,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
 public final class ModelImportHelper {
+    private static final String TAG = "ModelImportHelper";
     public static final long MAX_MODEL_SIZE_BYTES = 4L * 1024 * 1024 * 1024L;
     public static final int BUFFER_SIZE = 1024 * 1024;
 
@@ -94,6 +101,45 @@ public final class ModelImportHelper {
         }
         return ImportResult.ok(copied);
     }
+    /**
+     * The picked file's display name from the Storage Access Framework,
+     * or null when the provider does not report one. Shared by every
+     * import path (feat/app-layer-dedup): before this helper the same
+     * cursor query was copied in {@code ModelsActivity},
+     * {@code LocalModelSettings} and (for the size) {@code
+     * TranscribeFileActivity}, with subtly different projections.
+     * Callers keep their own fallback and name handling.
+     */
+    public static String queryDisplayName(ContentResolver resolver, Uri uri) {
+        try (Cursor cursor = resolver.query(
+                uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) return cursor.getString(idx);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to query display name", e);
+        }
+        return null;
+    }
+
+    /**
+     * The picked file's declared size in bytes from the Storage Access
+     * Framework, or -1 when the provider does not report one.
+     */
+    public static long queryFileSize(ContentResolver resolver, Uri uri) {
+        try (Cursor cursor = resolver.query(
+                uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(OpenableColumns.SIZE);
+                if (idx >= 0 && !cursor.isNull(idx)) return cursor.getLong(idx);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to query file size", e);
+        }
+        return -1L;
+    }
+
     private static boolean promote(File source, File destination) {
         if (source == null || !source.exists() || destination == null) return false;
         try {

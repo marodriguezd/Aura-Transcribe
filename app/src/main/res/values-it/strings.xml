@@ -281,14 +281,10 @@
     <string name="model_badge_keyboard">Ideale per IME e dettatura dal vivo</string>
     <string name="model_badge_fastest">Il più veloce</string>
     <string name="model_badge_most_accurate">Il più preciso</string>
-    <string name="debug_model_title">Modello di debug richiesto</string>
-    <string name="debug_model_body">Questa build di debug non include il modello vocale. Scaricarlo ora (~%1$s)? È consigliata una connessione Wi-Fi.</string>
-    <string name="debug_model_download">Scarica</string>
     <string name="debug_model_cancel">Annulla</string>
     <string name="debug_model_downloading">Download del modello…</string>
     <string name="debug_model_downloaded">Modello scaricato</string>
     <string name="debug_model_error">Download non riuscito: %1$s</string>
-    <string name="debug_model_retry">Riprova</string>
     <string name="debug_model_cancelled">Download del modello annullato</string>
     <string name="debug_model_notification_denied">Permesso per le notifiche negato; il download continuerà senza notifica di avanzamento.</string>
     <string name="debug_model_no_space">Spazio di archiviazione insufficiente per scaricare il modello</string>
