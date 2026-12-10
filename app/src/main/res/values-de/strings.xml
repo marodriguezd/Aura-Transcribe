@@ -156,7 +156,6 @@
     <string name="pp_style_applies_work">Für Arbeitsnachrichten</string>
     <string name="pp_style_applies_email">Für E-Mails</string>
     <string name="pp_style_applies_other">Für alles andere</string>
-    <string name="pp_style_change">Stil ändern</string>
     <string name="pp_style_saved_for">Stil gespeichert für %1$s</string>
     <string name="pp_style_desc_default">Korrigiert, wie gesprochen</string>
     <string name="pp_style_desc_formal">Großschreibung + Zeichensetzung</string>
