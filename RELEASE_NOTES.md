@@ -1,9 +1,7 @@
-# Aura Transcribe v1.0.10
+# Aura Transcribe v1.1.0
 
-Aura Transcribe 1.0.10 finishes the Wispr-inspired interface pass and turns model management into something the app does itself, while recognition stays fully on the device and free.
+Aura Transcribe 1.1.0 is the biggest step since the app first shipped: a full security and reliability hardening pass, a set of dictation features that close the gap with the big cloud keyboards, and a new name under the hood — with recognition still fully on your device and free.
 
-The home screen shows real dictation statistics, a short guide to dictating anywhere, and today's dictations with tap to copy. The dictionary is searchable, and each style context — Personal, Work, Email or Other — carries its own profile with a real example. The floating bubble appears only over a focused text field, rests as a quiet square with the Aura mark, opens into a three-piece capsule whose waveform now reacts clearly to your voice, and always stays above the keyboard.
+Dictation now cleans itself up as you speak: fillers and accidental repetitions are removed deterministically on the device, and the style context follows the app you are writing in. The dictionary learns from your corrections on every surface, supports replacement pairs, and lets you review what it learned. You also get voice-triggered snippets, a complete searchable history, an insights screen with streaks and activity, quick notes, a settings backup you can export and import, and SubRip subtitle export for file transcription and live subtitles. Post-processing gains native Gemini, Anthropic and DeepSeek presets, and file transcription can optionally use your own cloud API key — live dictation never leaves the phone.
 
-Models no longer need a browser. The nine speech models download inside the app with a progress notification, and every file is verified against its pinned SHA-256 before it is installed. On top of that, three packs pair a speech model with a small local language model for offline post-processing, sized to what your phone can actually run, and the per-surface suggestions now live under Recommended models.
-
-Nothing about the promise changes: no account, no weekly limit, no cloud recognition. The release is verified by the project's automated gates — unit tests, translation and licence checks, native alignment and a signed dry run.
+One honest change: the app now uses the identity com.marodriguezd.auratranscribe, so Android installs it as a new app alongside the previous one rather than updating it in place. Downloaded models and settings do not carry over; you set them up once more on first launch.

@@ -44,6 +44,13 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 62 = v1.1.0 (2026-12-11): first public release since
+        // 1.0.4 — audit hardening, the ten Wispr-parity blocks (snippets,
+        // dictionary v2, full history, deterministic cleanup on by default,
+        // automatic style context, notes + backup, insights, SRT export,
+        // optional cloud ASR BYOK for files, native provider presets) and
+        // the full identity rename to com.marodriguezd.auratranscribe,
+        // which installs as a new app rather than updating the old one.
         // versionCode 61 = v1.0.10 (2026-12-09): Wispr-Flow-style redesign
         // complete — Home with dictation stats and Today history, searchable
         // Dictionary with per-context Style, floating bubble with compact
@@ -82,8 +89,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 61
-        versionName = "1.0.10"
+        versionCode = 62
+        versionName = "1.1.0"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
