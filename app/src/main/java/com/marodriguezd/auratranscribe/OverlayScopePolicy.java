@@ -36,6 +36,22 @@ final class OverlayScopePolicy {
         return snoozed && !sessionActive;
     }
 
+    /**
+     * Whether the keyboard counts as visible from the two height
+     * readings the overlay has: the height cached from its own window
+     * insets and a live WindowManager metrics query. Either reading
+     * reporting the keyboard raised is enough. The insets of a
+     * non-focusable overlay window are an unreliable sole sensor —
+     * the IME belongs to the app underneath, and the platform can
+     * redispatch a zero to a window that is not its input target
+     * while the keyboard is still up (observed on One UI) — so a
+     * spurious zero, or an open event that never arrived, must not
+     * hide the bubble over a field the user is typing into.
+     */
+    static boolean keyboardVisible(int insetsImeHeight, int metricsImeHeight) {
+        return insetsImeHeight > 0 || metricsImeHeight > 0;
+    }
+
     static boolean shouldShow(boolean scopeEnabled,
                               boolean accessibilityReady,
                               boolean keyboardSignalAvailable,
