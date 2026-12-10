@@ -155,12 +155,17 @@ public final class SnippetStore {
         return parse(MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, ""));
     }
 
-    /** Whole-file save; an empty list is stored as an empty file. */
+    /**
+     * Whole-file save; an empty list removes the file (the helper deletes on
+     * empty content, and {@link #load} treats a missing file as empty). The
+     * read-back therefore defaults to "" — with a null default an empty save
+     * could never verify, because the deleted file reads back as null.
+     */
     public static boolean save(File filesDir, List<Snippet> snippets) {
         if (filesDir == null) return false;
         String content = serialize(snippets);
         if (!MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, content)) return false;
         return content.equals(
-                MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null));
+                MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, ""));
     }
 }
