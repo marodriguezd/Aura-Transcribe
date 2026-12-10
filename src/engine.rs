@@ -444,14 +444,15 @@ enum LoadState {
 }
 
 fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
-    let lang = hint.take().unwrap();
-    *hint = lang.split_once('-').map(|(primary, _)| primary.to_string());
-    log::warn!(
-        "language hint '{}' rejected ({}); retrying with {:?}",
-        lang,
-        msg,
-        hint
-    );
+    if let Some(lang) = hint.take() {
+        *hint = lang.split_once('-').map(|(primary, _)| primary.to_string());
+        log::warn!(
+            "language hint '{}' rejected ({}); retrying with {:?}",
+            lang,
+            msg,
+            hint
+        );
+    }
 }
 
 fn correct_or_raw(text: String, use_ephemeral: bool) -> String {
@@ -603,7 +604,20 @@ pub fn reset() {
     crate::corrector::clear_ephemeral_context();
     *state = LoadState::Idle;
     drop(state);
-    drop(dropped);
+    if let Some(engine_arc) = dropped {
+        // Wait out any work still holding this engine before dropping it.
+        // A transcription or stream in flight keeps its own `Arc` clone, so
+        // dropping only the global slot would leave the old model resident
+        // alongside the replacement the next `ensure_loaded` installs —
+        // two engines, two loaded models, one memory peak too many.
+        // `GLOBAL_ENGINE` no longer hands this instance out, so the mutex
+        // is only contended by work already in flight, which ends with its
+        // session; the contract is that `reset` returns with the old
+        // engine fully gone.
+        let engine_guard = engine_arc.lock().unwrap_or_else(|p| p.into_inner());
+        drop(engine_guard);
+        drop(engine_arc);
+    }
     purge_native_allocator();
 }
 

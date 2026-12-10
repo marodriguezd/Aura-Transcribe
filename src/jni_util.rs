@@ -19,10 +19,20 @@ impl Drop for JvmGlobalRefInner {
             return;
         }
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _guard = self.jvm.attach_current_thread();
-            // SAFETY: `self.reference` is dropped once while `_guard` keeps the thread attached.
-            unsafe {
-                ManuallyDrop::drop(&mut self.reference);
+            match self.jvm.attach_current_thread() {
+                Ok(_guard) => {
+                    // SAFETY: `self.reference` is dropped once while `_guard` keeps the thread attached.
+                    unsafe {
+                        ManuallyDrop::drop(&mut self.reference);
+                    }
+                }
+                Err(_) => {
+                    // The thread could not be attached, so the global
+                    // reference must not be deleted from it: leave the
+                    // `ManuallyDrop` untouched and leak the one reference.
+                    // This path only runs when the VM is already failing,
+                    // where a leaked reference beats undefined behaviour.
+                }
             }
         }));
     }
