@@ -189,6 +189,11 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     private void postResults(Callback cb, String text) {
+        // The recognition service feeds the same on-device history as the
+        // bubble (feat/history-complete); record() is asynchronous and
+        // ignores blank text.
+        DictationHistory.record(this, text,
+                DictationHistory.SURFACE_SERVICE, DictationHistory.UNKNOWN_DURATION_MS);
         try { cb.results(hypothesisBundle(text)); } catch (RemoteException ignored) {}
     }
 

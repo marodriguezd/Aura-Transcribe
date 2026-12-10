@@ -58,7 +58,11 @@
                  upsell, no account: Aura is 100% offline. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_home_stats"
-                style="@style/AuraCard">
+                style="@style/AuraCard"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/home_stats_open_insights"
+                app:rippleColor="?attr/colorPrimary">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -148,7 +152,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/home_today_title"
+                            android:text="@string/home_history_title"
                             android:textAppearance="?attr/textAppearanceTitleLarge"/>
 
                         <com.google.android.material.button.MaterialButton
@@ -159,6 +163,22 @@
                             android:minHeight="@dimen/min_touch_target"
                             android:text="@string/home_history_clear"/>
                     </LinearLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/home_history_search_hint"
+                        android:layout_marginTop="8dp"
+                        app:startIconDrawable="@android:drawable/ic_menu_search"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_home_history_search"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="text"
+                            android:imeOptions="actionSearch"/>
+                    </com.google.android.material.textfield.TextInputLayout>
 
                     <TextView
                         android:id="@+id/text_home_history_empty"
@@ -229,6 +249,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/cw_card_button"/>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_snippets"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/snip_card_button"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -357,6 +385,24 @@
                         android:layout_marginTop="12dp"
                         android:minHeight="@dimen/min_touch_target"
                         android:text="@string/pp_style_use_context" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_style_auto"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="@dimen/min_touch_target"
+                        android:text="@string/pp_style_use_auto" />
+
+                    <TextView
+                        android:id="@+id/txt_style_auto_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/pp_style_auto_explains"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
