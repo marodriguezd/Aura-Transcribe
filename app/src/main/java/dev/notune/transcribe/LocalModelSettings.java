@@ -214,7 +214,7 @@ final class LocalModelSettings {
                         .setItems(items, (d, which) -> {
                             if (host.isGone()) return;
                             if (which >= 0 && which < entries.length) {
-                                onRecommendedTapped(entries[which], installed);
+                                onRecommendedTapped(entries[which], installed, tier);
                             }
                         })
                         .setPositiveButton(android.R.string.ok, null)
@@ -274,7 +274,8 @@ final class LocalModelSettings {
     }
 
     private void onRecommendedTapped(LlmDownloadCatalog.Entry entry,
-                                     List<LocalLlmModelStore.ModelEntry> installed) {
+                                     List<LocalLlmModelStore.ModelEntry> installed,
+                                     DeviceMemoryPolicy.RamTier tier) {
         if (isInstalledVerified(entry, installed)) {
             host.localModelExecutor.execute(() -> {
                 settings.getLocalLlmModelStore().setActiveModel(entry.fileName);
@@ -290,6 +291,15 @@ final class LocalModelSettings {
         // Not verified (absent, wrong size, or present without a
         // valid mark): the service path settles it — it hashes a
         // present file on demand and only downloads what fails.
+        if (DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes)
+                == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
+            // The row already carries this fit note; a tap must not
+            // spend the user's data and storage on a download the
+            // local path would refuse to run (PostProcessor rejects
+            // TOO_LARGE models at use).
+            UiNotify.longToast(host, R.string.pp_local_model_fit_too_large);
+            return;
+        }
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             UiNotify.shortToast(host, host.getString(
@@ -345,6 +355,7 @@ final class LocalModelSettings {
                 if (transition && !silent) {
                     UiNotify.longToast(host, host.getString(
                             R.string.model_download_done, snapshot.displayName));
+                    selectDownloadedModel(snapshot);
                 }
                 showSummaryAsync();
                 break;
@@ -371,6 +382,24 @@ final class LocalModelSettings {
             default:
                 break;
         }
+    }
+
+    /**
+     * A finished loose companion download becomes the active local
+     * model, like a manual import does: the user just waited for this
+     * file, so leaving it unselected — and making them reopen the
+     * dialog to tap it again — would be a second, hidden step. Only a
+     * completion observed live counts; a DONE snapshot seeded on
+     * entering the screen must not override a choice made since. The
+     * write is enqueued on the same single-thread executor the DONE
+     * branch's {@link #showSummaryAsync()} follows on, so the summary
+     * already shows the new active model.
+     */
+    private void selectDownloadedModel(ModelDownloadService.Snapshot snapshot) {
+        LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.forKey(snapshot.modelKey);
+        if (entry == null) return;
+        host.localModelExecutor.execute(() ->
+                settings.getLocalLlmModelStore().setActiveModel(entry.fileName));
     }
 
     private String querySafDisplayName(Uri uri) {
