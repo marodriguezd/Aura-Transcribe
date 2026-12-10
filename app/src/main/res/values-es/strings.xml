@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Parada automática tras silencio</string>
     <string name="setting_auto_stop_desc">Cerrar la ventana de entrada de voz automáticamente ~2 segundos después de dejar de hablar</string>
 
+    <string name="setting_dictation_cleanup">Limpiar el dictado</string>
+    <string name="setting_dictation_cleanup_desc">Quita muletillas (eh, mmm), palabras repetidas y espacios sobrantes, y pone mayúscula inicial a las frases: en el dispositivo, antes del posprocesado con IA opcional.</string>
+
     <string name="setting_subtitle_lines">Longitud de subtítulos</string>
     <string name="setting_subtitle_lines_desc">Cuántas líneas muestran los subtítulos en directo; el texto antiguo se desplaza</string>
     <string name="subtitle_lines_2">2 líneas</string>

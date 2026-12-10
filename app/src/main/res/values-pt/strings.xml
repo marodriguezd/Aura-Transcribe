@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Parada automática após silêncio</string>
     <string name="setting_auto_stop_desc">Fechar a janela de entrada de voz automaticamente ~2 segundos após você parar de falar</string>
 
+    <string name="setting_dictation_cleanup">Limpar o ditado</string>
+    <string name="setting_dictation_cleanup_desc">Remove palavras de enchimento (eh, mmm), palavras repetidas e espaços a mais, e põe maiúscula no início das frases — no dispositivo, antes do pós-processamento de IA opcional.</string>
+
     <string name="setting_subtitle_lines">Comprimento das legendas</string>
     <string name="setting_subtitle_lines_desc">Quantas linhas as legendas ao vivo mostram; o texto mais antigo rola para fora</string>
     <string name="subtitle_lines_2">2 linhas</string>
