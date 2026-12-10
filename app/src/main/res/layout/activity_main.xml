@@ -385,6 +385,24 @@
                         android:layout_marginTop="12dp"
                         android:minHeight="@dimen/min_touch_target"
                         android:text="@string/pp_style_use_context" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_style_auto"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="@dimen/min_touch_target"
+                        android:text="@string/pp_style_use_auto" />
+
+                    <TextView
+                        android:id="@+id/txt_style_auto_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/pp_style_auto_explains"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

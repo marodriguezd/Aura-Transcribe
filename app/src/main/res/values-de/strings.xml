@@ -209,6 +209,11 @@
     <string name="pp_style_active_none">Kein Kontext aktiv – globaler Stil wird verwendet</string>
     <string name="pp_style_activated_for">Stil aktiviert für %1$s</string>
     <string name="pp_style_deactivated">Kontext-Stil deaktiviert – globaler Stil wird verwendet</string>
+    <string name="pp_style_use_auto">Stil automatisch nach App wählen</string>
+    <string name="pp_style_stop_auto">Automatischen Stil stoppen</string>
+    <string name="pp_style_active_auto">Aktiv für Diktat: Automatisch (nach App)</string>
+    <string name="pp_style_auto_activated">Automatischer Stil an — die App, in die du diktierst, wählt den Stil</string>
+    <string name="pp_style_auto_explains">Automatisch wählt den Stil nach der App, in die du diktierst: Messenger-Apps nutzen Privat, Arbeits-Chat nutzt Arbeit, E-Mail-Apps nutzen E-Mail und alles andere nutzt Sonstige. Eine Regel für eine bestimmte App hat weiterhin Vorrang.</string>
     <string name="pp_prompt_new">Neu</string>
     <string name="pp_prompt_delete">Löschen</string>
     <string name="pp_prompt_reset">Zurücksetzen</string>

@@ -209,6 +209,11 @@
     <string name="pp_style_active_none">Контекст не выбран — используется глобальный стиль</string>
     <string name="pp_style_activated_for">Стиль включён для: %1$s</string>
     <string name="pp_style_deactivated">Стиль контекста выключен — используется глобальный стиль</string>
+    <string name="pp_style_use_auto">Выбирать стиль автоматически по приложению</string>
+    <string name="pp_style_stop_auto">Отключить автоматический стиль</string>
+    <string name="pp_style_active_auto">Активно для диктовки: Автоматически (по приложению)</string>
+    <string name="pp_style_auto_activated">Автоматический стиль включён — стиль выбирает приложение, в котором вы диктуете</string>
+    <string name="pp_style_auto_explains">Автоматический режим выбирает стиль по приложению, в котором вы диктуете: мессенджеры используют «Личное», рабочий чат — «Работа», почтовые приложения — «Почта», а всё остальное — «Другое». Правило для конкретного приложения по-прежнему имеет приоритет.</string>
     <string name="pp_prompt_new">Создать</string>
     <string name="pp_prompt_delete">Удалить</string>
     <string name="pp_prompt_reset">Восстановить</string>
