@@ -376,7 +376,7 @@
     <string name="floating_need_mic_body">Concedi l\'autorizzazione al microfono per usare la bolla di dettatura fluttuante.</string>
     <string name="floating_start_failed_body">Impossibile avviare la bolla fluttuante. Controlla le autorizzazioni di sovrapposizione e microfono.</string>
     <string name="accessibility_service_name">Inserimento dettatura di Aura Transcribe</string>
-    <string name="accessibility_service_description">Inserisce nel campo che stavi modificando il testo che hai appena dettato. Legge solo quel campo, non conserva nulla ed è facoltativo: senza, la dettatura viene copiata negli appunti.</string>
+    <string name="accessibility_service_description">Inserisce nel campo che stavi modificando il testo che hai appena dettato. Legge solo quel campo ed è facoltativo: senza, la dettatura viene copiata negli appunti. Se l\'apprendimento delle parole è attivo in Dizionario, una grafia corretta due volte viene aggiunta al tuo dizionario sul dispositivo; nulla lascia il telefono.</string>
     <string name="a11y_disclosure_title">Inserire automaticamente il testo dettato?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe può scrivere ciò che detti direttamente nel campo di testo che stai usando in un\'altra app. Android lo consente solo con l\'accesso Accessibilità, quindi decidi tu: ecco esattamente cosa comporta, prima che ti venga chiesto.</string>
     <string name="a11y_disclosure_what_title">Cosa può vedere l\'app</string>
