@@ -523,4 +523,31 @@
     <string name="nav_dictionary">Dictionnaire</string>
     <string name="nav_style">Style</string>
     <string name="nav_settings">Paramètres</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">Notes</string>
+    <string name="notes_subtitle">Notes rapides conservées sur cet appareil. Une dictée qui finit dans le presse-papiers — quand aucun champ de texte ne peut la recevoir — est aussi enregistrée ici.</string>
+    <string name="notes_empty">Aucune note pour le moment. Les dictées copiées dans le presse-papiers apparaîtront ici, et vous pouvez ajouter les vôtres avec le bouton +.</string>
+    <string name="notes_add">Nouvelle note</string>
+    <string name="notes_add_title">Nouvelle note</string>
+    <string name="notes_edit_title">Modifier la note</string>
+    <string name="notes_hint">Texte de la note</string>
+    <string name="notes_text_empty">La note est vide</string>
+    <string name="notes_saved">Note enregistrée</string>
+    <string name="notes_deleted">Note supprimée</string>
+    <string name="notes_copied">Copié dans le presse-papiers</string>
+    <string name="notes_edit">Modifier la note</string>
+    <string name="notes_delete">Supprimer la note</string>
+    <string name="notes_delete_title">Supprimer la note</string>
+    <string name="notes_delete_message">Supprimer cette note ? C\'est irréversible.</string>
+    <string name="home_notes_desc">Notes rapides sur cet appareil — et l\'endroit où atterrit une dictée quand elle ne peut qu\'être copiée.</string>
+    <string name="home_notes_open">Ouvrir les notes</string>
+    <string name="backup_title">Sauvegarde</string>
+    <string name="backup_desc">Exportez votre dictionnaire, les candidates apprises, les profils de prompt et les réglages dans un seul fichier JSON, ou restaurez-les depuis une sauvegarde. Votre clé d\'API de post-traitement n\'est jamais incluse.</string>
+    <string name="backup_export">Exporter la sauvegarde</string>
+    <string name="backup_import">Importer la sauvegarde</string>
+    <string name="backup_export_done">Sauvegarde écrite</string>
+    <string name="backup_import_done">Sauvegarde restaurée</string>
+    <string name="backup_import_invalid">Ce fichier n\'est pas une sauvegarde Aura valide</string>
+    <string name="backup_io_error">Impossible de lire ou d\'écrire le fichier de sauvegarde</string>
 </resources>
