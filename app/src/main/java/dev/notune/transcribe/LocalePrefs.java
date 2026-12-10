@@ -38,7 +38,7 @@ public final class LocalePrefs {
         NATIVE_NAMES = Collections.unmodifiableMap(names);
     }
 
-    private static final String FILE_NAME = "app_ui_language";
+    private static final String FILE_NAME = MarkerStore.APP_UI_LANGUAGE;
 
     private LocalePrefs() {}
 

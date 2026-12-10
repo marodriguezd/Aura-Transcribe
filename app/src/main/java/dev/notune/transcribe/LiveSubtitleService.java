@@ -45,6 +45,8 @@ public class LiveSubtitleService extends Service {
     private AudioRecord mAudioRecord;
     private Thread mAudioThread;
     private volatile boolean isRecording = false;
+    /** Session generation of the audio loop; bumped on every stop. */
+    private volatile int mAudioGeneration;
 
     private final Object mAudioLock = new Object();
     private WindowManager mWindowManager;
@@ -155,7 +157,14 @@ public class LiveSubtitleService extends Service {
         if (isRecording) return;
 
         initNative(this);
-        setupOverlay();
+        if (!setupOverlay()) {
+            // Without the overlay there is no on-screen close button:
+            // never capture audio the user cannot see running.
+            Log.e(TAG, "Subtitle overlay could not be attached; not starting capture");
+            stopSubtitleSession();
+            stopSelf();
+            return;
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startAudioCapture();
@@ -181,6 +190,12 @@ public class LiveSubtitleService extends Service {
     }
 
     private void stopAudioCapture() {
+        // Invalidate the running loop's generation first: a thread
+        // still blocked in read() when a new session starts must exit
+        // instead of pushing the old session's audio into the new one.
+        synchronized (mAudioLock) {
+            mAudioGeneration = SubtitleAudioLoop.nextGeneration(mAudioGeneration);
+        }
         AudioRecord record;
         Thread thread;
         synchronized (mAudioLock) {
@@ -245,7 +260,8 @@ public class LiveSubtitleService extends Service {
         }
     }
 
-    private void setupOverlay() {
+    /** @return false when the overlay window could not be attached. */
+    private boolean setupOverlay() {
         mWindowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         LayoutInflater inflater = LayoutInflater.from(this);
@@ -261,7 +277,7 @@ public class LiveSubtitleService extends Service {
         mDisplayedEndAbs = 0;
 
         mTranslationTarget = SubtitlePrefs.getTranslationTarget(this);
-        mModelLanguage = MarkerFileHelper.readString(this, "model_language", "auto");
+        mModelLanguage = MarkerFileHelper.readString(this, MarkerStore.MODEL_LANGUAGE, "auto");
         mSubtitleSourceLanguage = SubtitlePrefs.getSourceLanguage(this);
         mSessionResolvedSourceCode = null;
         mSubtitleContextWindow = new SubtitleContextWindow();
@@ -296,9 +312,10 @@ public class LiveSubtitleService extends Service {
             Log.e(TAG, "Failed to attach subtitle overlay window", e);
             mOverlayView = null;
             mSubtitleText = null;
-            return;
+            return false;
         }
         makeOverlayDraggable(params);
+        return true;
     }
 
     private void makeOverlayDraggable(WindowManager.LayoutParams params) {
@@ -423,7 +440,11 @@ public class LiveSubtitleService extends Service {
     }
 
     private void startAudioThread() {
-        final Thread audioThread = new Thread(this::audioLoop);
+        final int generation;
+        synchronized (mAudioLock) {
+            generation = mAudioGeneration;
+        }
+        final Thread audioThread = new Thread(() -> audioLoop(generation));
         synchronized (mAudioLock) {
             mAudioThread = audioThread;
             isRecording = true;
@@ -436,7 +457,7 @@ public class LiveSubtitleService extends Service {
         stopSelf();
     }
 
-    private void audioLoop() {
+    private void audioLoop(int generation) {
         Log.d(TAG, "Starting audio loop");
         final int bufferSize = 1024;
         final short[] buffer = new short[bufferSize];
@@ -452,7 +473,7 @@ public class LiveSubtitleService extends Service {
         }
 
         try {
-            while (isRecording) {
+            while (SubtitleAudioLoop.shouldContinue(isRecording, generation, mAudioGeneration)) {
                 final int read;
                 try {
                     read = record.read(buffer, 0, bufferSize);

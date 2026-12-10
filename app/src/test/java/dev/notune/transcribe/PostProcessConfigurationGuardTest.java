@@ -49,6 +49,13 @@ public class PostProcessConfigurationGuardTest {
         }
 
         @Override
+        public boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
+            // This fake only ever serves the empty default body.
+            String body = getPromptBodyForApp(appPackage);
+            return body == null || body.trim().isEmpty();
+        }
+
+        @Override
         public String getProviderId() {
             return provider;
         }
