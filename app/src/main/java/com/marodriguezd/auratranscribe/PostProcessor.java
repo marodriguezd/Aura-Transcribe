@@ -427,7 +427,7 @@ public class PostProcessor {
         // refinement), so every surface and every local/cloud combination
         // flows through the same contract instead of branching here.
         RefinementStages.resolve(settings.getProviderId())
-                .refine(this, rawText, safeContext, callback, forceRequest);
+                .refine(this, rawText, safeContext, forceRequest, callback);
     }
 
     /** Stage entry point for {@link CloudRefinementStage}. */
