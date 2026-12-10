@@ -22,12 +22,16 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.util.ArrayList;
@@ -45,6 +49,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private static final String TAG = "OfflineVoiceInput";
     private static final String STATE_AUDIO_URI = "state_audio_uri";
     private static final String STATE_RESULT_TEXT = "state_result_text";
+    private static final String STATE_RESULT_SRT = "state_result_srt";
     private static final int TARGET_SAMPLE_RATE = 16000;
     private static final int CHUNK_SECONDS = 30;
     private static final int MAX_DURATION_SECONDS = 30 * 60;
@@ -60,6 +65,9 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private ScrollView resultArea;
     private TextView resultText;
     private Button copyButton;
+    private View resultActions;
+    private Button saveSrtButton;
+    private Button shareSrtButton;
 
     private static final AtomicInteger NEXT_OP = new AtomicInteger(1);
     private volatile int currentOpId = 0;
@@ -77,6 +85,24 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private final List<String> chunkTexts = Collections.synchronizedList(new ArrayList<>());
     private volatile CountDownLatch pendingChunk;
 
+    // SRT export state. Cue granularity is the decode chunk: the pipeline
+    // transcribes bounded 30 s chunks and the native callback carries no
+    // finer per-segment timing, so each chunk's text becomes one cue spanning
+    // that chunk's slice of the audio (the last chunk spans only its real
+    // length). Chunk boundaries are tracked on the decode thread in
+    // transcribeChunk; the cue for a chunk is recorded when its text arrives.
+    private final List<SrtFormatter.Cue> srtCues = Collections.synchronizedList(new ArrayList<>());
+    private volatile long pendingCueStartMs = 0;
+    private volatile long pendingCueDurationMs = 0;
+    private volatile long nextChunkStartMs = 0;
+    private volatile String resultSrt = null;
+
+    private final ActivityResultLauncher<String> srtSaveLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"),
+                    uri -> {
+                        if (uri != null) writeSrtTo(uri);
+                    });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -91,6 +117,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
         findViewById(R.id.btn_close).setOnClickListener(v -> cancelAndClose());
         findViewById(R.id.btn_cancel).setOnClickListener(v -> cancelCurrentOperation());
         copyButton.setOnClickListener(v -> copyResult());
+        saveSrtButton.setOnClickListener(v -> saveSrt());
+        shareSrtButton.setOnClickListener(v -> shareSrt());
 
         Uri audioUri = getAudioUri();
         if (audioUri == null) {
@@ -110,6 +138,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 && audioUri.toString().equals(savedInstanceState.getString(STATE_AUDIO_URI))) {
             String restoredResult = savedInstanceState.getString(STATE_RESULT_TEXT);
             if (restoredResult != null && !restoredResult.isEmpty()) {
+                resultSrt = savedInstanceState.getString(STATE_RESULT_SRT);
                 showResult(restoredResult);
                 return;
             }
@@ -129,6 +158,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (resultArea != null && resultArea.getVisibility() == View.VISIBLE
                 && resultText != null) {
             outState.putString(STATE_RESULT_TEXT, resultText.getText().toString());
+            if (resultSrt != null) outState.putString(STATE_RESULT_SRT, resultSrt);
         }
     }
 
@@ -143,6 +173,9 @@ public class TranscribeFileActivity extends AppCompatActivity {
         resultArea = findViewById(R.id.result_area);
         resultText = findViewById(R.id.txt_result);
         copyButton = findViewById(R.id.btn_copy);
+        resultActions = findViewById(R.id.result_actions);
+        saveSrtButton = findViewById(R.id.btn_save_srt);
+        shareSrtButton = findViewById(R.id.btn_share_srt);
     }
 
     private void copyResult() {
@@ -157,6 +190,53 @@ public class TranscribeFileActivity extends AppCompatActivity {
         }
         clipboard.setPrimaryClip(clip);
         UiNotify.shortToast(this, getString(R.string.file_copied));
+    }
+
+    private void saveSrt() {
+        if (resultSrt == null || resultSrt.isEmpty()) return;
+        srtSaveLauncher.launch(suggestedSrtName());
+    }
+
+    private void shareSrt() {
+        if (resultSrt == null || resultSrt.isEmpty()) return;
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_SUBJECT, suggestedSrtName());
+        share.putExtra(Intent.EXTRA_TEXT, resultSrt);
+        startActivity(Intent.createChooser(share, getString(R.string.file_share_srt)));
+    }
+
+    private void writeSrtTo(Uri uri) {
+        String srt = resultSrt;
+        if (srt == null || srt.isEmpty()) return;
+        new Thread(() -> {
+            boolean ok;
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("No output stream for " + uri);
+                out.write(srt.getBytes(StandardCharsets.UTF_8));
+                ok = true;
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "Could not write the .srt file", e);
+                ok = false;
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> UiNotify.shortToast(this,
+                    getString(saved ? R.string.srt_saved : R.string.srt_save_failed)));
+        }, "srt-save").start();
+    }
+
+    /** The source file's display name with its extension swapped for .srt. */
+    private String suggestedSrtName() {
+        Uri audioUri = getAudioUri();
+        String display = (audioUri != null)
+                ? ModelImportHelper.queryDisplayName(getContentResolver(), audioUri) : null;
+        if (display != null && !display.trim().isEmpty()) {
+            String base = display.trim();
+            int dot = base.lastIndexOf('.');
+            if (dot > 0) base = base.substring(0, dot);
+            if (!base.isEmpty()) return base + ".srt";
+        }
+        return "transcription.srt";
     }
 
     private void showMissingAudio() {
@@ -175,6 +255,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         invalidateCurrentOperation();
         progressArea.setVisibility(View.VISIBLE);
         resultArea.setVisibility(View.GONE);
+        resultActions.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
         findViewById(R.id.btn_cancel).setVisibility(View.GONE);
         statusText.setText(getString(R.string.file_cancelled));
@@ -221,7 +302,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (latch != null) latch.countDown();
         decodeStarted = true;
         resultArea.setVisibility(View.GONE);
-        copyButton.setVisibility(View.GONE);
+        resultActions.setVisibility(View.GONE);
         progressArea.setVisibility(View.VISIBLE);
         progressBar.setVisibility(View.VISIBLE);
         findViewById(R.id.btn_cancel).setVisibility(View.VISIBLE);
@@ -247,9 +328,16 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
     public void onTextTranscribed(String text, int opId) {
         if (opId != currentOpId) return;
+        // Snapshot this chunk's slice before posting: the decode thread only
+        // advances to the next chunk after the latch below counts down.
+        final long cueStartMs = pendingCueStartMs;
+        final long cueEndMs = cueStartMs + pendingCueDurationMs;
         runOnUiThread(() -> {
             if (opId != currentOpId) return;
-            if (text != null && !text.trim().isEmpty() && !isFinishing() && !isDestroyed()) chunkTexts.add(text.trim());
+            if (text != null && !text.trim().isEmpty() && !isFinishing() && !isDestroyed()) {
+                chunkTexts.add(text.trim());
+                srtCues.add(new SrtFormatter.Cue(cueStartMs, cueEndMs, text.trim()));
+            }
 
             CountDownLatch latch = pendingChunk;
             if (latch != null) latch.countDown();
@@ -259,7 +347,10 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private void showResult(String text) {
         progressArea.setVisibility(View.GONE);
         resultArea.setVisibility(View.VISIBLE);
-        copyButton.setVisibility(View.VISIBLE);
+        resultActions.setVisibility(View.VISIBLE);
+        boolean hasSrt = resultSrt != null && !resultSrt.isEmpty();
+        saveSrtButton.setVisibility(hasSrt ? View.VISIBLE : View.GONE);
+        shareSrtButton.setVisibility(hasSrt ? View.VISIBLE : View.GONE);
         resultText.setText(text);
     }
 
@@ -287,6 +378,11 @@ public class TranscribeFileActivity extends AppCompatActivity {
         cancelRequested.set(false);
         chunkError.set(null);
         chunkTexts.clear();
+        srtCues.clear();
+        nextChunkStartMs = 0;
+        pendingCueStartMs = 0;
+        pendingCueDurationMs = 0;
+        resultSrt = null;
 
         new Thread(() -> {
             try {
@@ -504,6 +600,13 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 : FileAudioChunks.resample(source, length, sampleRate, TARGET_SAMPLE_RATE);
         if (pcm.length == 0) return;
 
+        // This chunk's slice of the source audio, for its SRT cue. The chunk
+        // array is filled at the source rate, so length frames are
+        // length/sampleRate seconds regardless of the resampling above.
+        pendingCueStartMs = nextChunkStartMs;
+        pendingCueDurationMs = Math.round(length * 1000.0 / sampleRate);
+        nextChunkStartMs += pendingCueDurationMs;
+
         CountDownLatch latch = new CountDownLatch(1);
         chunkError.set(null);
         pendingChunk = latch;
@@ -547,6 +650,12 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
     private void deliverTranscript(String text, int opId) {
         if (opId != currentOpId || cancelRequested.get() || isFinishing() || isDestroyed()) return;
+        // The .srt is rendered from the raw per-chunk transcript: the cue
+        // timings belong to those chunks, so a post-processed result (which
+        // may reword the joined text) never rewrites the timed version.
+        synchronized (srtCues) {
+            resultSrt = SrtFormatter.format(new ArrayList<>(srtCues));
+        }
         SettingsManager settings = new SettingsManager(this);
 
         if (settings.isPostProcessSwitchedOn()) {
