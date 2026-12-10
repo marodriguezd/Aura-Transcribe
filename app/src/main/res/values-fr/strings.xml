@@ -209,6 +209,11 @@
     <string name="pp_style_active_none">Aucun contexte actif : votre style global est utilisé</string>
     <string name="pp_style_activated_for">Style activé pour %1$s</string>
     <string name="pp_style_deactivated">Style de contexte désactivé : votre style global est utilisé</string>
+    <string name="pp_style_use_auto">Choisir le style automatiquement selon l\'application</string>
+    <string name="pp_style_stop_auto">Arrêter le style automatique</string>
+    <string name="pp_style_active_auto">Actif pour la dictée : Automatique (selon l\'application)</string>
+    <string name="pp_style_auto_activated">Style automatique activé : l\'application dans laquelle vous dictez choisit le style</string>
+    <string name="pp_style_auto_explains">Automatique choisit le style selon l\'application dans laquelle vous dictez : les applications de messagerie utilisent Personnel, le chat de travail utilise Travail, les applications d\'e-mail utilisent E-mail et tout le reste utilise Autre. Une règle pour une application précise garde la priorité.</string>
     <string name="pp_prompt_new">Nouveau</string>
     <string name="pp_prompt_delete">Supprimer</string>
     <string name="pp_prompt_reset">Restaurer</string>

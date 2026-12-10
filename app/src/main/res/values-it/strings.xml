@@ -209,6 +209,11 @@
     <string name="pp_style_active_none">Nessun contesto attivo: viene usato lo stile globale</string>
     <string name="pp_style_activated_for">Stile attivato per %1$s</string>
     <string name="pp_style_deactivated">Stile di contesto disattivato: viene usato lo stile globale</string>
+    <string name="pp_style_use_auto">Scegli lo stile automaticamente in base all\'app</string>
+    <string name="pp_style_stop_auto">Disattiva lo stile automatico</string>
+    <string name="pp_style_active_auto">Attivo per la dettatura: Automatico (in base all\'app)</string>
+    <string name="pp_style_auto_activated">Stile automatico attivo: l\'app in cui detti sceglie lo stile</string>
+    <string name="pp_style_auto_explains">Automatico sceglie lo stile in base all\'app in cui detti: le app di messaggistica usano Personale, la chat di lavoro usa Lavoro, le app di posta usano Email e tutto il resto usa Altro. Una regola per un\'app specifica ha comunque la precedenza.</string>
     <string name="pp_prompt_new">Nuovo</string>
     <string name="pp_prompt_delete">Elimina</string>
     <string name="pp_prompt_reset">Ripristina</string>
