@@ -103,6 +103,13 @@
             android:label="@string/cw_title"
             android:exported="false" />
 
+        <!-- Dictation insights: streaks, 28-day activity and totals computed
+             on-device from the dictation history (home stats card entry) -->
+        <activity
+            android:name=".InsightsActivity"
+            android:label="@string/insights_title"
+            android:exported="false" />
+
         <!-- Prominent in-app disclosure for the optional Accessibility service.
              Shown immediately before the user is sent to Android's Accessibility
              settings, so consent is informed, in-context and separate from any
