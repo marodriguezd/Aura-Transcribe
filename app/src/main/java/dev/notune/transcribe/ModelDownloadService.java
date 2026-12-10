@@ -404,7 +404,7 @@ public class ModelDownloadService extends Service {
     /** Marks the pack's two pieces active; runs only on full success. */
     private void activatePack(String asrFile, String llmFile) {
         if (asrFile != null) {
-            MarkerFileHelper.writeString(this, "active_model", asrFile);
+            MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, asrFile);
         }
         if (llmFile != null) {
             new LocalLlmModelStore(getFilesDir()).setActiveModel(llmFile);

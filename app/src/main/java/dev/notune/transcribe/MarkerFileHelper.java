@@ -13,9 +13,9 @@ import java.nio.file.StandardCopyOption;
 public final class MarkerFileHelper {
     private static final String TAG = "MarkerFileHelper";
     public static final String TEMP_MARKER = ".tmp";
-    public static final String MARKER_PAUSE_AUDIO = "pause_audio";
-    public static final String MARKER_AUTO_STOP = "auto_stop";
-    public static final String MARKER_STOP_ON_HIDE = "stop_on_hide";
+    public static final String MARKER_PAUSE_AUDIO = MarkerStore.PAUSE_AUDIO;
+    public static final String MARKER_AUTO_STOP = MarkerStore.AUTO_STOP;
+    public static final String MARKER_STOP_ON_HIDE = MarkerStore.STOP_ON_HIDE;
 
     private static final Object IF_ABSENT_LOCK = new Object();
 

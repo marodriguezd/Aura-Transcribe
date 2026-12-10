@@ -9,7 +9,7 @@ import java.io.IOException;
 final class ModelAvailability {
     private static final String TAG = "ModelAvailability";
     static final String BUILTIN_ASSET_DIR = "builtin-model";
-    static final String ACTIVE_MODEL_MARKER = "active_model";
+    static final String ACTIVE_MODEL_MARKER = MarkerStore.ACTIVE_MODEL;
     static final String MODELS_DIR = "models";
 
     private ModelAvailability() {

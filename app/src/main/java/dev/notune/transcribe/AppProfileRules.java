@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 public final class AppProfileRules {
-    public static final String FILE_NAME = "pp_app_profiles";
+    public static final String FILE_NAME = MarkerStore.PP_APP_PROFILES;
     public static final int MAX_PACKAGE_LENGTH = DictationContext.MAX_APP_PACKAGE_LENGTH;
 
     private static final Object IO_LOCK = new Object();
