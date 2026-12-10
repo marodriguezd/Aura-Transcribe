@@ -31,12 +31,14 @@
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:textColor="?attr/colorOnSurface" />
 
-            <RadioButton
-                android:id="@+id/radio_preset_selected"
+            <ImageView
+                android:id="@+id/img_preset_selected"
                 android:layout_width="@dimen/min_touch_target"
                 android:layout_height="@dimen/min_touch_target"
-                android:clickable="false"
-                android:focusable="false" />
+                android:contentDescription="@null"
+                android:padding="12dp"
+                android:src="@drawable/ic_check_circle"
+                android:visibility="invisible" />
         </LinearLayout>
 
         <TextView
