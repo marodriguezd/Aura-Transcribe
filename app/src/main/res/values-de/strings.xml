@@ -376,7 +376,7 @@
     <string name="floating_need_mic_body">Erteile die Mikrofonberechtigung, um die schwebende Diktierblase zu verwenden.</string>
     <string name="floating_start_failed_body">Die schwebende Blase konnte nicht gestartet werden. Prüfe die Überlagerungs- und Mikrofonberechtigungen.</string>
     <string name="accessibility_service_name">Aura Transcribe Diktat-Einfügung</string>
-    <string name="accessibility_service_description">Fügt den gerade diktierten Text in das Feld ein, das du bearbeitet hast. Liest nur dieses Feld, speichert nichts und ist optional: ohne sie wird das Diktat stattdessen in die Zwischenablage kopiert.</string>
+    <string name="accessibility_service_description">Fügt den gerade diktierten Text in das Feld ein, das du bearbeitet hast. Liest nur dieses Feld und ist optional: ohne sie wird das Diktat stattdessen in die Zwischenablage kopiert. Ist das Wortlernen im Wörterbuch aktiviert, wird eine zweimal korrigierte Schreibweise deinem Wörterbuch auf dem Gerät hinzugefügt; nichts verlässt das Telefon.</string>
     <string name="a11y_disclosure_title">Diktierten Text automatisch einfügen?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe kann das Diktierte direkt in das Textfeld schreiben, das du gerade in einer anderen App verwendest. Android erlaubt das nur mit Bedienungshilfen-Zugriff, deshalb entscheidest du: hier steht genau, was das bedeutet, bevor du gefragt wirst.</string>
     <string name="a11y_disclosure_what_title">Was die App sehen kann</string>
