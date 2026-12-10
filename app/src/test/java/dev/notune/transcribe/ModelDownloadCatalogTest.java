@@ -51,8 +51,9 @@ public class ModelDownloadCatalogTest {
 
     @Test
     public void theTwoFirstRunModelsKeepTheirLicensePinnedHashes() {
-        // The same values MainActivity's first-run choices and
-        // MODEL_LICENSE.md pin; the catalog must never drift from them.
+        // The same values the first-run choices (resolved from this
+        // catalog) and MODEL_LICENSE.md pin; the catalog must never
+        // drift from them.
         ModelDownloadCatalog.Entry nemotron =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
         assertNotNull(nemotron);
