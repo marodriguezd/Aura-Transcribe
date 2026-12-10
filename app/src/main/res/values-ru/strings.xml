@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Автостоп при тишине</string>
     <string name="setting_auto_stop_desc">Автоматически закрывать окно голосового ввода примерно через 2 секунды после окончания речи</string>
 
+    <string name="setting_dictation_cleanup">Очищать диктовку</string>
+    <string name="setting_dictation_cleanup_desc">Убирает слова-паразиты (э, м-м), повторы слов и лишние пробелы и ставит заглавные буквы в начале предложений — на устройстве, до необязательной ИИ-постобработки.</string>
+
     <string name="setting_subtitle_lines">Длина субтитров</string>
     <string name="setting_subtitle_lines_desc">Сколько строк показывают субтитры; более старый текст прокручивается</string>
     <string name="subtitle_lines_2">2 строки</string>
@@ -247,7 +250,7 @@
     <string name="cw_card_subtitle">Заменяет неверно распознанные слова, звучащие как ваши термины. Работает с любой моделью, полностью офлайн.</string>
     <string name="cw_card_button">Изменить свои слова</string>
     <string name="cw_title">Свои слова</string>
-    <string name="cw_subtitle">Перечислите слова, которые должны распознаваться правильно. Слово в транскрипции, звучащее похоже на одно из этих, заменяется вашим вариантом. Работает с любой речевой моделью; полностью офлайн.</string>
+    <string name="cw_subtitle">Перечислите слова, которые должны распознаваться правильно. Слово в транскрипции, звучащее похоже на одно из этих, заменяется вашим вариантом. Работает с любой речевой моделью; полностью офлайн. Пара в виде неверное =&gt; верное заменяет неверную форму верной.</string>
     <string name="cw_save">Сохранить</string>
     <string name="cw_saved">Сохранено</string>
     <string name="cw_save_error">Не удалось сохранить словарь</string>
@@ -268,6 +271,13 @@
     <string name="cw_word_empty">Введите слово</string>
     <string name="cw_word_duplicate">Это слово уже есть в вашем словаре</string>
     <string name="cw_word_deleted">Слово удалено</string>
+    <string name="cw_candidates_title">Слова, которые Aura сейчас учит</string>
+    <string name="cw_candidates_subtitle">Вы исправили эти слова после диктовки. Примите слово, чтобы сразу добавить его в словарь, или отклоните его. Слово добавляется само, когда одно и то же исправление встретится дважды.</string>
+    <string name="cw_candidate_discard">Отклонить</string>
+    <string name="cw_candidate_accepted">Добавлено в ваш словарь</string>
+    <string name="cw_candidate_discarded">Кандидат отклонён</string>
+    <string name="cw_pair_invalid">Паре замены нужен текст по обе стороны от =&gt;</string>
+    <string name="cw_pair_hint">Совет: если Aura всегда неправильно распознаёт слово, введите пару вида madriz =&gt; Madrid, и неверная форма будет заменяться автоматически.</string>
 
     <!-- Отладочная сборка: модель скачивается при первом запуске, чтобы APK оставался небольшим -->
     <string name="model_choice_title">Выберите речевую модель</string>
@@ -369,7 +379,7 @@
     <string name="floating_need_mic_body">Предоставьте доступ к микрофону, чтобы использовать плавающий пузырь диктовки.</string>
     <string name="floating_start_failed_body">Не удалось запустить плавающий пузырь. Проверьте разрешения на отображение поверх других приложений и микрофон.</string>
     <string name="accessibility_service_name">Вставка диктовки Aura Transcribe</string>
-    <string name="accessibility_service_description">Вставляет только что надиктованный текст в поле, которое вы редактировали. Читает только это поле, ничего не сохраняет и необязательна: без неё текст копируется в буфер обмена.</string>
+    <string name="accessibility_service_description">Вставляет только что надиктованный текст в поле, которое вы редактировали. Читает только это поле и необязательна: без неё текст копируется в буфер обмена. Если обучение словам включено в Словаре, написание, исправленное вами дважды, добавляется в ваш словарь на устройстве; ничего не покидает телефон.</string>
     <string name="a11y_disclosure_title">Вставлять надиктованный текст автоматически?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe может писать надиктованное прямо в поле, которое вы используете в другом приложении. Android разрешает это только с доступом к специальным возможностям, поэтому решаете вы: вот что именно это означает, прежде чем вас об этом попросят.</string>
     <string name="a11y_disclosure_what_title">Что приложение может видеть</string>
