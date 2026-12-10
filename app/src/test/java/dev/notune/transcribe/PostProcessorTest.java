@@ -67,6 +67,7 @@ public class PostProcessorTest {
         String key = "test-key";
         String model = "test-model";
         String prompt = "";
+        String defaultBuiltInBody = "";
         java.util.Map<String, String> appPrompts = new java.util.HashMap<>();
         boolean voiceEditEnabled = true;
         String voiceEditPrompt = "";
@@ -115,6 +116,14 @@ public class PostProcessorTest {
                 return appPrompts.get(appPackage);
             }
             return prompt;
+        }
+
+        @Override
+        public boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
+            // The fake's factory body is defaultBuiltInBody: the resolved
+            // body counts as the default built-in only while unmodified.
+            String body = getPromptBodyForApp(appPackage);
+            return body != null && body.trim().equals(defaultBuiltInBody.trim());
         }
 
         @Override
@@ -364,12 +373,18 @@ public class PostProcessorTest {
     @Test
     public void productionClientAppliesTimeoutGuarantees() {
         // The exact guarantee users get on device: 30 s to connect, 60 s
-        // read/write for the complete non-streaming response. Asserting the
-        // applied values is cheap in the harness; waiting out 60 s is not.
+        // read/write per phase, and a 90 s bound for the whole call — the
+        // per-phase timeouts alone let a byte-dripping server hold a
+        // dictation forever. No automatic retry: a re-sent POST can double
+        // the cost on a paid provider. Asserting the applied values is
+        // cheap in the harness; waiting out 90 s is not.
         OkHttpClient client = PostProcessor.buildProductionClient();
         assertEquals(30_000, client.connectTimeoutMillis());
         assertEquals(60_000, client.readTimeoutMillis());
         assertEquals(60_000, client.writeTimeoutMillis());
+        assertEquals(90_000, client.callTimeoutMillis());
+        assertFalse("a failed post-processing POST must not be re-sent",
+                client.retryOnConnectionFailure());
     }
 
     @Test
@@ -1450,6 +1465,92 @@ public class PostProcessorTest {
     }
 
     @Test
+    public void cloudPathAppliesActiveStyleContextWhenNoAppPackage() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Global prompt: ${output}";
+        // What SettingsManager.getPromptBodyForApp("") returns while a
+        // style context is active: the context's profile body. The fake's
+        // map stands in for that resolution.
+        settings.appPrompts.put("", "Context prompt: ${output}");
+
+        // The no-context overload is what RecognizeActivity,
+        // VoiceRecognitionService and TranscribeFileActivity call: the
+        // active style context must still reach the provider.
+        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello",
+                callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:refined", outcome.get());
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        String system = new JSONObject(req.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Context prompt: hello", system);
+
+        // With nothing resolved for the empty package, the same call falls
+        // back to the global profile, exactly as the resolution contract
+        // promises.
+        settings.appPrompts.remove("");
+        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        CountDownLatch done2 = new CountDownLatch(1);
+        AtomicReference<String> outcome2 = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello",
+                callback("ok:", "err:", outcome2, done2));
+        assertTrue(done2.await(5, TimeUnit.SECONDS));
+        RecordedRequest req2 = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req2);
+        String system2 = new JSONObject(req2.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Global prompt: hello", system2);
+    }
+
+    @Test
+    public void localPathAppliesActiveStyleContextWhenNoAppPackage() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen.gguf";
+        settings.prompt = "Global=${output}";
+        settings.appPrompts.put("", "Ctx=${output}");
+
+        AtomicReference<String> capturedSystem = new AtomicReference<>();
+        AtomicReference<String> capturedUser = new AtomicReference<>();
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                capturedSystem.set(systemPrompt);
+                capturedUser.set(userPrompt);
+                return "Refined locally.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process("hola mundo", callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("Ctx=hola mundo", capturedSystem.get());
+        assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
+        assertEquals("ok:Refined locally.", outcome.get());
+    }
+
+    @Test
     public void localLlmReusesAppRulesContextPlaceholdersAndVoiceEditWithoutReadingApiKey()
             throws Exception {
         FakeSettings settings = new FakeSettings();
@@ -1836,6 +1937,220 @@ public class PostProcessorTest {
         assertTrue("BASELINE_4GB must unload immediately after inference",
                 unloadLatch.await(2, TimeUnit.SECONDS));
         assertEquals(1, unloadCount.get());
+    }
+
+    // ------------------------------------------------------------------
+    // Audit branch 4 — local context fit: raise, then chunk
+    // ------------------------------------------------------------------
+
+    /** Runner that echoes its user prompt back, so postVerify accepts it,
+     *  and records the context size it was loaded with plus every prompt. */
+    private static final class EchoLocalRunner implements PostProcessor.LocalLlmRunner {
+        final AtomicInteger loadContextSize = new AtomicInteger(-1);
+        final java.util.List<String> generatedUserPrompts =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @Override
+        public boolean loadModel(String modelPath, int threads, int contextSize) {
+            loadContextSize.set(contextSize);
+            return true;
+        }
+
+        @Override
+        public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+            generatedUserPrompts.add(userPrompt);
+            return userPrompt;
+        }
+
+        @Override
+        public void cancel() {
+        }
+    }
+
+    private static FakeSettings localSettings() {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen.gguf";
+        return settings;
+    }
+
+    @Test
+    public void localLlmRaisesContextSizeWhenPromptOverflowsConfiguredSize() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.localContextSize = LocalLlmBridge.MIN_CONTEXT_SIZE;
+
+        String[] sentences = {
+                "El zorro marron salta sobre el perro perezoso del parque",
+                "La reunion del equipo sera manana a primera hora del dia",
+                "El informe trimestral recoge las ventas de todas las regiones",
+                "La nueva version del programa incluye mejoras de rendimiento",
+                "El tren de la tarde llega a la estacion central del barrio",
+                "Las flores del jardin lucen preciosas durante la primavera",
+                "El cocinero prepara la cena con ingredientes frescos del mercado",
+                "La biblioteca abre sus puertas a los lectores cada manana",
+                "El rio atraviesa el valle entre montanas cubiertas de nieve",
+                "Los alumnos estudian la leccion antes del examen final",
+                "La orquesta interpreta una sinfonia clasica en el teatro",
+                "El faro guia a los barcos durante las noches de tormenta",
+        };
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sentences.length; i++) {
+            if (i > 0) sb.append(' ');
+            sb.append(sentences[i]).append('.');
+        }
+        String dictation = sb.toString();
+
+        EchoLocalRunner runner = new EchoLocalRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:" + dictation, outcome.get());
+        assertEquals("one generation for a prompt that fits once raised",
+                1, runner.generatedUserPrompts.size());
+        assertTrue("context must be raised above the configured "
+                        + settings.localContextSize + ", was " + runner.loadContextSize.get(),
+                runner.loadContextSize.get() > settings.localContextSize);
+        assertTrue("raised context must stay within the bridge ceiling",
+                runner.loadContextSize.get() <= LocalLlmBridge.MAX_CONTEXT_SIZE);
+    }
+
+    @Test
+    public void localLlmChunksDictationThatFitsNoContextAndVerifiesEachChunk()
+            throws Exception {
+        FakeSettings settings = localSettings();
+        settings.localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
+
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 110; i++) {
+            if (i > 0) sb.append(' ');
+            sb.append("La frase ").append(i)
+                    .append(" del dictado largo contiene palabras suficientes"
+                            + " para sumar volumen.");
+        }
+        String dictation = sb.toString();
+
+        EchoLocalRunner runner = new EchoLocalRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("chunked echo must reassemble the full dictation",
+                "ok:" + dictation, outcome.get());
+        assertTrue("a dictation beyond the 4096 ceiling must be generated in chunks, saw "
+                        + runner.generatedUserPrompts.size(),
+                runner.generatedUserPrompts.size() >= 2);
+        assertEquals("chunking loads at the context ceiling",
+                LocalLlmBridge.MAX_CONTEXT_SIZE, runner.loadContextSize.get());
+        for (String chunkPrompt : runner.generatedUserPrompts) {
+            assertTrue("each chunk prompt must fit the loaded context",
+                    NeuroSymbolicHarness.promptFitsContext(
+                            NeuroSymbolicHarness.estimatePromptTokens(
+                                    NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT,
+                                    chunkPrompt),
+                            LocalLlmBridge.DEFAULT_MAX_TOKENS,
+                            LocalLlmBridge.MAX_CONTEXT_SIZE));
+        }
+    }
+
+    @Test
+    public void localLlmInferenceTimeoutStartsAfterModelLoad() throws Exception {
+        FakeSettings settings = localSettings();
+
+        PostProcessor.LocalLlmRunner slowLoadRunner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                try {
+                    Thread.sleep(600L);
+                } catch (InterruptedException ignored) {
+                }
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Texto refinado.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        // Timeout (300 ms) shorter than the load (600 ms): the request must
+        // still succeed, because the timeout budgets generation only — the
+        // native load is not cancelable.
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), slowLoadRunner, 300L)
+                .process("texto de prueba", DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Texto refinado.", outcome.get());
+    }
+
+    @Test
+    public void localLlmDiagnosticExercisesTheLocalPromptPath() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "Custom prompt: ${output}";
+
+        AtomicReference<String> capturedSystem = new AtomicReference<>();
+        AtomicReference<String> capturedUser = new AtomicReference<>();
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                capturedSystem.set(systemPrompt);
+                capturedUser.set(userPrompt);
+                return "POSTPROCESS_DIAGNOSTIC_OK";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .testConnection(callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:POSTPROCESS_DIAGNOSTIC_OK", outcome.get());
+        // The cloud rendering would inject the transcript into the custom
+        // prompt and replace the user message; the local path must instead
+        // carry the diagnostic instruction as the system prompt and the
+        // diagnostic text itself as the user prompt.
+        assertFalse("diagnostic must not use the cloud-rendered custom prompt",
+                capturedSystem.get().contains("Custom prompt"));
+        assertTrue(capturedSystem.get().contains("POSTPROCESS_DIAGNOSTIC_OK"));
+        assertEquals("This is a diagnostic post-processing test.", capturedUser.get());
     }
 
 }

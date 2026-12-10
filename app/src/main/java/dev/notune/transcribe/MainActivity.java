@@ -1,9 +1,5 @@
 package dev.notune.transcribe;
 
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -32,7 +28,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.ImageViewCompat;
 
@@ -44,8 +39,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,29 +46,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
-    private static final int REQ_DOWNLOAD_NOTIFICATIONS = 303;
     private static final String KEY_DESTINATION = "destination";
     private MainDestinations.Destination selectedDestination = MainDestinations.DEFAULT;
     private boolean pendingFloatingStart = false;
-    private boolean pendingDebugModelDownload = false;
-    private volatile boolean debugDownloadChannelCreated = false;
-    private static final String ACTION_CANCEL_DEBUG_DOWNLOAD =
-            "dev.notune.transcribe.CANCEL_DEBUG_DOWNLOAD";
-    private static final String DEBUG_DOWNLOAD_CHANNEL_ID = "DebugModelDownload";
-    private static final int DEBUG_DOWNLOAD_NOTIFICATION_ID = 30303;
+    private boolean pendingFirstRunDownload = false;
+    /** Catalog key chosen in the first-run chooser, or null. */
+    private String selectedModelKey;
+    /** First-run download this screen is waiting on, or null. */
+    private String pendingFirstRunKey;
+    private boolean modelChooserShowing;
 
     private final ActivityResultLauncher<Intent> voiceTestLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -116,57 +99,20 @@ public class MainActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String[]> downloadNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
-                if (pendingDebugModelDownload) {
-                    pendingDebugModelDownload = false;
+                if (pendingFirstRunDownload) {
+                    pendingFirstRunDownload = false;
 
                     Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                             ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
                             : null;
                     if (Boolean.FALSE.equals(granted)) snackbar(getString(R.string.debug_model_notification_denied));
-                    startDebugModelDownload();
+                    startFirstRunDownload();
                 }
             });
 
-    private static final class ModelChoice {
-        final String name;
-        final String sha256;
-        final String url;
-        final long sizeBytes;
-        final int labelRes;
-
-        ModelChoice(String name, String sha256, String url, long sizeBytes, int labelRes) {
-            this.name = name;
-            this.sha256 = sha256;
-            this.url = url;
-            this.sizeBytes = sizeBytes;
-            this.labelRes = labelRes;
-        }
-    }
-
-    private static final ModelChoice PARAKEET_V3 = new ModelChoice(
-            "parakeet-tdt-0.6b-v3-Q4_K_M.gguf",
-            "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181",
-            "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf?download=true",
-            485425504L,
-            R.string.model_choice_parakeet);
-
-    private static final ModelChoice NEMOTRON = new ModelChoice(
-            "nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf",
-            "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd",
-            "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf?download=true",
-            495831520L,
-            R.string.model_choice_nemotron);
-
-    private static final ModelChoice[] RECOMMENDED_DOWNLOADS = { PARAKEET_V3, NEMOTRON };
-    private static volatile ModelChoice selectedModel;
-
-    private static final AtomicBoolean isDownloadingDebugModel = new AtomicBoolean(false);
-    private static final AtomicBoolean cancelDebugModelDownload = new AtomicBoolean(false);
-    private static final Object debugModelFinalizationLock = new Object();
-    private static volatile okhttp3.Call debugModelCall;
-
-    private static volatile java.lang.ref.WeakReference<MainActivity> sActiveInstance =
-            new java.lang.ref.WeakReference<>(null);
+    /** First-run download states: completion loads the engine, as before. */
+    private final ModelDownloadService.Listener firstRunDownloadListener =
+            this::onFirstRunDownloadState;
 
     private final AtomicInteger modelProbeGeneration = new AtomicInteger();
     private boolean modelProbeInFlight;
@@ -238,13 +184,12 @@ public class MainActivity extends AppCompatActivity {
         setupLanguageSpinner();
         setupThemeGroup();
 
-        handleDownloadIntent(getIntent());
-
         updateVoiceInputStatus();
         setupFloatingModeControls();
         setupMicModeControls();
         setupMicDiagnostics();
 
+        ModelDownloadService.addListener(firstRunDownloadListener);
         maybeDownloadDebugModel();
         loadStyleSection();
     }
@@ -683,21 +628,11 @@ public class MainActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleDownloadIntent(intent);
-    }
-
-    private void handleDownloadIntent(Intent intent) {
-        if (intent != null && ACTION_CANCEL_DEBUG_DOWNLOAD.equals(intent.getAction())) {
-            cancelDebugModelDownload();
-            intent.setAction(null);
-        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-
-        sActiveInstance = new java.lang.ref.WeakReference<>(this);
 
         updateVoiceInputStatus();
         setupFloatingModeControls();
@@ -943,12 +878,11 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         stopMicTest();
-
-        if (sActiveInstance.get() == this) sActiveInstance = new java.lang.ref.WeakReference<>(null);
     }
 
     @Override
     protected void onDestroy() {
+        ModelDownloadService.removeListener(firstRunDownloadListener);
         stopMicTest();
         super.onDestroy();
     }
@@ -1154,10 +1088,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void maybeDownloadDebugModel() {
-        if (isDownloadingDebugModel.get()) {
+        ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
+        if (snapshot.isActive()) {
+            // A download is already running: never stack the chooser on
+            // top of it. A single speech-model download is adopted as
+            // the first-run one, so its completion still loads the
+            // engine when this screen comes back (e.g. after rotation).
             statusText.setText(R.string.debug_model_downloading);
+            if (snapshot.kind == ModelDownloadService.Kind.ASR
+                    && snapshot.packTitle == null) {
+                pendingFirstRunKey = snapshot.modelKey;
+            }
             return;
         }
+        if (pendingFirstRunDownload) {
+            // The notification-permission answer is about to start the
+            // chosen download; probing again here would only re-show
+            // the chooser on top of it.
+            return;
+        }
+        if (modelChooserShowing) return;
 
         if (modelProbeInFlight) return;
         modelProbeInFlight = true;
@@ -1185,6 +1135,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showModelChooser(String error) {
+        if (modelChooserShowing || isFinishing() || isDestroyed()) return;
         String body = getString(R.string.model_choice_body);
         if (error != null && !error.isEmpty()) body = error + "\n\n" + body;
         View content = getLayoutInflater().inflate(R.layout.dialog_model_choice, null);
@@ -1197,6 +1148,9 @@ public class MainActivity extends AppCompatActivity {
         };
         int[] gradeIds = {
                 R.id.model_option_parakeet_grade, R.id.model_option_nemotron_grade
+        };
+        int[] labelRes = {
+                R.string.model_choice_parakeet, R.string.model_choice_nemotron
         };
         String[] modelKeys = {
                 ModelLanguageGrades.PARAKEET_V3, ModelLanguageGrades.NEMOTRON
@@ -1212,10 +1166,17 @@ public class MainActivity extends AppCompatActivity {
                         (d, w) -> statusText.setText(R.string.debug_model_cancelled))
                 .setCancelable(false)
                 .create();
-        for (int i = 0; i < RECOMMENDED_DOWNLOADS.length; i++) {
-            ModelChoice choice = RECOMMENDED_DOWNLOADS[i];
+        dialog.setOnDismissListener(d -> modelChooserShowing = false);
+        for (int i = 0; i < modelKeys.length; i++) {
+            // Both options resolve from the download catalog: URL, file
+            // name, exact size and pinned SHA-256 live only there, so
+            // the first run can never drift from the verified pins.
+            ModelDownloadCatalog.Entry entry =
+                    ModelDownloadCatalog.forKey(modelKeys[i]);
+            if (entry == null) continue;
+            final String modelKey = modelKeys[i];
             ((TextView) content.findViewById(labelIds[i]))
-                    .setText(getString(choice.labelRes, formatModelSize(choice.sizeBytes)));
+                    .setText(getString(labelRes[i], formatModelSize(entry.sizeBytes)));
             // The "Recommended" badge lives on its own line so it is never
             // repeated inside the grade line (pass null as recommendedKey).
             boolean isRecommended = (i == 0 && recommended == ModelRecommendation.Choice.PARAKEET)
@@ -1237,11 +1198,12 @@ public class MainActivity extends AppCompatActivity {
                 gradeView.setVisibility(View.VISIBLE);
             }
             content.findViewById(optionIds[i]).setOnClickListener(v -> {
-                selectedModel = choice;
+                selectedModelKey = modelKey;
                 dialog.dismiss();
                 requestNotificationPermissionThenStartDownload();
             });
         }
+        modelChooserShowing = true;
         dialog.show();
     }
 
@@ -1253,222 +1215,62 @@ public class MainActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
-            pendingDebugModelDownload = true;
+            pendingFirstRunDownload = true;
             downloadNotificationPermissionLauncher.launch(
                     new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
             return;
         }
-        startDebugModelDownload();
+        startFirstRunDownload();
     }
 
-    private void startDebugModelDownload() {
-        if (selectedModel == null) return;
-        boolean started = isDownloadingDebugModel.compareAndSet(false, true);
+    /**
+     * Hands the chosen model to the download service, which fetches it
+     * with the same SHA-256 verification, size cap and free-space rule
+     * as every other in-app download and makes it the active model on
+     * success; the service's own notification carries progress and the
+     * Cancel action.
+     */
+    private void startFirstRunDownload() {
+        ModelDownloadCatalog.Entry entry =
+                ModelDownloadCatalog.forKey(selectedModelKey);
+        if (entry == null) return;
+        if (ModelDownloadService.snapshot().isActive()) return;
+        pendingFirstRunKey = entry.key;
         statusText.setText(R.string.debug_model_downloading);
-        if (!started) return;
-        cancelDebugModelDownload.set(false);
-        showDebugDownloadNotification(0, -1, -1);
-        final Context appContext = getApplicationContext();
-        new Thread(() -> runDebugModelDownload(appContext), "debug-model-download").start();
+        ModelDownloadService.startDownloadAndActivate(this, entry.key, null);
     }
 
-    private void runDebugModelDownload(Context appContext) {
-        ModelChoice choice = selectedModel;
-        if (choice == null) return;
-        File tmp = null;
-        try {
-            File modelsDir = prepareModelDirectory(appContext);
-            if (modelsDir == null) return;
-
-            File dest = new File(modelsDir, choice.name);
-            tmp = new File(modelsDir, choice.name + ".tmp");
-            if (tmp.exists()) tmp.delete();
-
-            downloadToTemp(appContext, tmp, choice);
-            installDownloadedModel(appContext, tmp, dest, choice);
-
-            postToUi(ui -> {
-                ui.statusText.setText(R.string.debug_model_downloaded);
-                ui.initNative(ui);
-            });
-        } catch (CancellationException e) {
-            deleteQuietly(tmp);
-            postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
-        } catch (Exception e) {
-            deleteQuietly(tmp);
-            if (cancelDebugModelDownload.get()) {
-                postToUi(ui -> ui.statusText.setText(R.string.debug_model_cancelled));
-                return;
-            }
-            Log.e(TAG, "Debug model download failed", e);
-            final String reason = e.getMessage() != null ? e.getMessage()
-                    : appContext.getString(R.string.debug_model_unknown_reason);
-            postToUi(ui -> ui.onModelDownloadFailed(reason));
-        } finally {
-            debugModelCall = null;
-            cancelDebugDownloadNotification();
-            isDownloadingDebugModel.set(false);
-        }
-    }
-
-    /** Creates the models directory and checks the free space it needs. */
-    private File prepareModelDirectory(Context appContext) {
-        File modelsDir = new File(appContext.getFilesDir(), "models");
-        if (!modelsDir.exists() && !modelsDir.mkdirs()) {
-            postToUi(ui -> ui.onModelDownloadFailed(
-                    ui.getString(R.string.debug_model_cannot_create_dir)));
-            return null;
-        }
-        if (!ModelDownloadProgress.hasEnoughSpace(
-                DeviceStorage.availableBytes(appContext, appContext.getFilesDir()))) {
-            postToUi(ui -> ui.onModelDownloadFailed(ui.getString(R.string.debug_model_no_space)));
-            return null;
-        }
-        return modelsDir;
-    }
-
-    private void downloadToTemp(Context appContext, File tmp, ModelChoice choice) throws IOException {
-        String url = choice.url;
-
-        OkHttpClient client = new OkHttpClient.Builder()
-                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(180, java.util.concurrent.TimeUnit.SECONDS)
-                .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
-                .build();
-        Request request = new Request.Builder().url(url).build();
-        debugModelCall = client.newCall(request);
-        try (Response response = debugModelCall.execute()) {
-            if (!response.isSuccessful() || response.body() == null) {
-                throw new IOException(appContext.getString(R.string.debug_model_http_error,
-                        response.code()));
-            }
-            long totalBytes = response.body().contentLength();
-            long downloadedBytes = 0;
-            int lastPercent = -1;
-            try (InputStream is = response.body().byteStream();
-                 FileOutputStream fos = new FileOutputStream(tmp)) {
-                byte[] buffer = new byte[64 * 1024];
-                int read;
-                while ((read = is.read(buffer)) != -1) {
-                    if (cancelDebugModelDownload.get()) throw new CancellationException();
-                    fos.write(buffer, 0, read);
-                    downloadedBytes += read;
-                    int percent = ModelDownloadProgress.percent(downloadedBytes, totalBytes);
-                    if (ModelDownloadProgress.shouldNotify(percent, lastPercent)) {
-                        lastPercent = percent;
-                        showDebugDownloadNotification(percent, downloadedBytes, totalBytes);
-                    }
-                }
-            }
-            if (cancelDebugModelDownload.get()) throw new CancellationException();
-        }
-    }
-
-    /** Verifies the downloaded file and promotes it to the active model. */
-    private void installDownloadedModel(Context appContext, File tmp, File dest, ModelChoice choice)
-            throws IOException {
-        String actualHash = FileSha256.sha256Hex(tmp);
-        if (cancelDebugModelDownload.get()) {
-            tmp.delete();
-            throw new CancellationException();
-        }
-        if (!choice.sha256.equalsIgnoreCase(actualHash)) {
-            tmp.delete();
-            throw new IOException(appContext.getString(R.string.debug_model_checksum_mismatch,
-                    choice.sha256, actualHash));
-        }
-
-        synchronized (debugModelFinalizationLock) {
-            if (cancelDebugModelDownload.get()) throw new CancellationException();
-            if (!tmp.renameTo(dest)) throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
-
-            MarkerFileHelper.writeString(appContext, MarkerStore.ACTIVE_MODEL, choice.name);
-            if (cancelDebugModelDownload.get()) {
-                MarkerFileHelper.delete(appContext, MarkerStore.ACTIVE_MODEL);
-                dest.delete();
-                throw new CancellationException();
-            }
-            if (!choice.name.equals(
-                    MarkerFileHelper.readString(appContext, MarkerStore.ACTIVE_MODEL, ""))) {
-                dest.delete();
-                throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
-            }
-        }
-    }
-
-    private static void deleteQuietly(File file) {
-        if (file != null) file.delete();
-    }
-
-    private void showDebugDownloadNotification(int percent, long downloadedBytes, long totalBytes) {
-        android.content.Context context = getApplicationContext();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(context,
-                        android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
+    /** States of the first-run download this screen is waiting on. */
+    private void onFirstRunDownloadState(ModelDownloadService.Snapshot snapshot) {
+        if (isDestroyed() || pendingFirstRunKey == null
+                || snapshot.kind != ModelDownloadService.Kind.ASR
+                || !pendingFirstRunKey.equals(snapshot.modelKey)) {
             return;
         }
-        NotificationManager manager = (NotificationManager)
-                context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager == null) return;
-        if (!debugDownloadChannelCreated) {
-            NotificationChannel channel = new NotificationChannel(DEBUG_DOWNLOAD_CHANNEL_ID,
-                    context.getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription(context.getString(R.string.debug_model_downloading));
-            manager.createNotificationChannel(channel);
-            debugDownloadChannelCreated = true;
-        }
-
-        Intent cancelIntent = new Intent(context, MainActivity.class);
-        cancelIntent.setAction(ACTION_CANCEL_DEBUG_DOWNLOAD);
-        PendingIntent cancelPendingIntent = PendingIntent.getActivity(context, REQ_DOWNLOAD_NOTIFICATIONS,
-                cancelIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String progressText;
-        if (percent >= 0 && totalBytes > 0) {
-            progressText = context.getString(R.string.debug_model_downloading) + " " + percent + "%";
-        } else if (downloadedBytes > 0) {
-            progressText = context.getString(R.string.debug_model_downloading) + " ("
-                    + formatBytes(downloadedBytes) + ")";
-        } else {
-            progressText = context.getString(R.string.debug_model_downloading);
-        }
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, DEBUG_DOWNLOAD_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle(context.getString(R.string.app_name))
-                .setContentText(progressText)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setProgress(100, Math.max(0, percent), percent < 0)
-                .addAction(0, context.getString(R.string.debug_model_cancel), cancelPendingIntent);
-        manager.notify(DEBUG_DOWNLOAD_NOTIFICATION_ID, builder.build());
-    }
-
-    private static void postToUi(Consumer<MainActivity> action) {
-        MainActivity ui = sActiveInstance.get();
-        if (ui == null) return;
-        ui.runOnUiThread(() -> {
-            if (ui.isFinishing() || ui.isDestroyed()) return;
-            action.accept(ui);
-        });
-    }
-
-    private static String formatBytes(long bytes) {
-        if (bytes < 1024 * 1024) return (bytes / 1024) + " KB";
-        return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
-    }
-
-    private void cancelDebugDownloadNotification() {
-        NotificationManager manager = (NotificationManager)
-                getApplicationContext().getSystemService(Context.NOTIFICATION_SERVICE);
-        if (manager != null) manager.cancel(DEBUG_DOWNLOAD_NOTIFICATION_ID);
-    }
-
-    private void cancelDebugModelDownload() {
-        if (!isDownloadingDebugModel.get()) return;
-        cancelDebugModelDownload.set(true);
-        synchronized (debugModelFinalizationLock) {
-            okhttp3.Call call = debugModelCall;
-            if (call != null) call.cancel();
+        switch (snapshot.status) {
+            case DOWNLOADING:
+            case VERIFYING:
+                statusText.setText(R.string.debug_model_downloading);
+                break;
+            case DONE:
+                pendingFirstRunKey = null;
+                statusText.setText(R.string.debug_model_downloaded);
+                initNative(this);
+                break;
+            case ERROR:
+                pendingFirstRunKey = null;
+                onModelDownloadFailed(getString(
+                        snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                ? R.string.model_download_checksum_failed
+                                : R.string.model_download_failed,
+                        snapshot.displayName));
+                break;
+            case CANCELLED:
+                pendingFirstRunKey = null;
+                statusText.setText(R.string.debug_model_cancelled);
+                break;
+            default:
+                break;
         }
     }
 
