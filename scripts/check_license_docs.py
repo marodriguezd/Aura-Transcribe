@@ -326,16 +326,22 @@ def check_model_pin(root: Path) -> None:
                 "the GGUF is a separately licensed download, not part of the artifact"
             )
 
-    main_activity = read(root, "app/src/main/java/dev/notune/transcribe/MainActivity.java")
-    if f"{MODEL_REPO}/resolve/main" in main_activity:
+    # The pins live in exactly one place: ModelDownloadCatalog, which
+    # every in-app download (first run included) resolves through. The
+    # gate watches that single source; a second copy in a UI class is
+    # what this check used to police and must not come back.
+    catalog = read(
+        root, "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java"
+    )
+    if f"{MODEL_REPO}/resolve/main" in catalog:
         fail(
-            "MainActivity.java still downloads the bundled model from resolve/main; "
-            "pin it to a verified commit"
+            "ModelDownloadCatalog.java still downloads the bundled model from "
+            "resolve/main; pin it to a verified commit"
         )
     for revision in (PINNED_GGUF_REVISION, PARAKEET_REVISION):
-        require_phrase("MainActivity.java", main_activity, "/resolve/" + revision)
+        require_phrase("ModelDownloadCatalog.java", catalog, "/resolve/" + revision)
     for checksum in (MODEL_SHA256, PARAKEET_SHA256):
-        require_phrase("MainActivity.java", main_activity, checksum)
+        require_phrase("ModelDownloadCatalog.java", catalog, checksum)
 
 
 def check_absent_audio(root: Path) -> None:
