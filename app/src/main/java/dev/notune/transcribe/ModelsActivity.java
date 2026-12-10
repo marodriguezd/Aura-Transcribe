@@ -274,11 +274,16 @@ public class ModelsActivity extends AppCompatActivity {
      * when the file is already here or another download is running.
      */
     private void startCatalogDownload(ModelDownloadCatalog.Entry entry, String displayName) {
-        if (new File(modelsDir(), entry.fileName).exists()) {
+        File existing = new File(modelsDir(), entry.fileName);
+        if (existing.isFile() && existing.length() == entry.sizeBytes) {
             snackbar(getString(R.string.model_download_already_have, displayName));
             refreshList();
             return;
         }
+        // A file with the catalog's name but any other size is not the
+        // catalog model: fall through and let the service download and
+        // replace it — the same criterion the service itself applies,
+        // instead of refusing with "already downloaded" forever.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
@@ -633,7 +638,9 @@ public class ModelsActivity extends AppCompatActivity {
                 .setTitle(R.string.models_delete)
                 .setMessage(getString(R.string.models_delete_confirm, fileName))
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
-                    new File(modelsDir(), fileName).delete();
+                    File target = new File(modelsDir(), fileName);
+                    target.delete();
+                    VerifiedInstalls.clearMark(target);
                     if (fileName.equals(readConfig("active_model"))) {
                         selectModel(null);
                     } else {
@@ -730,11 +737,14 @@ public class ModelsActivity extends AppCompatActivity {
         ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
         java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
         java.util.Map<String, Long> llmFiles = llmFileSizes();
+        java.util.Set<String> asrVerified = verifiedAsrFiles();
+        java.util.Set<String> llmVerified = verifiedLlmFiles();
         ModelPacks.PackDef[] defs = ModelPacks.defs();
         ModelPacks.PackState[] states = new ModelPacks.PackState[defs.length];
         for (int i = 0; i < defs.length; i++) {
             states[i] = ModelPacks.evaluate(
-                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles);
+                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
+                    asrVerified, llmVerified);
         }
         ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
             ModelPacks.PackState state = states[position];
@@ -787,6 +797,13 @@ public class ModelsActivity extends AppCompatActivity {
         if (!state.resolved.installable()) {
             return getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier)));
+        }
+        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
+                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+            // Said out loud instead of silently overwritten: a file
+            // with a piece's name is here, but it is not the verified
+            // catalog file, and installing replaces it.
+            return getString(R.string.modelpack_status_unverified);
         }
         if (state.asrState == ModelPacks.PieceState.INSTALLED) {
             return getString(R.string.modelpack_status_missing_llm,
@@ -869,6 +886,36 @@ public class ModelsActivity extends AppCompatActivity {
             for (File file : files) sizes.put(file.getName(), file.length());
         }
         return sizes;
+    }
+
+    /**
+     * Catalog speech models whose file on disk carries a valid
+     * verified-install mark. Reading the marks is cheap (a few dozen
+     * bytes each); hashing the models here would not be.
+     */
+    private java.util.Set<String> verifiedAsrFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = modelsDir();
+        for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
+    }
+
+    /** Same mark check for the companion catalog and its directory. */
+    private java.util.Set<String> verifiedLlmFiles() {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = new File(getFilesDir(), LocalLlmModelStore.LLM_MODELS_DIR);
+        for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
+            if (VerifiedInstalls.hasValidMark(
+                    new File(dir, entry.fileName), entry.sha256)) {
+                verified.add(entry.fileName);
+            }
+        }
+        return verified;
     }
 
     private java.util.Map<String, Long> llmFileSizes() {
@@ -1001,15 +1048,42 @@ public class ModelsActivity extends AppCompatActivity {
 
         new Thread(() -> {
             ModelImportHelper.ImportResult result;
+            boolean notGguf = false;
             try (InputStream in = appContext.getContentResolver().openInputStream(uri)) {
-                result = ModelImportHelper.copyAndPromote(
-                        in, dest, tmp, size,
-                        (copied, declared) -> {
-                            if (declared > 0) {
-                                final int pct = (int) Math.min(100L, copied * 100 / declared);
-                                postOnUi(weak, activity -> activity.importBar.setProgress(pct));
-                            }
-                        });
+                // The same GGUF magic check the LLM import already
+                // applies (LocalLlmModelStore): a renamed file of any
+                // other kind is refused up front instead of failing
+                // later, inside the engine, without context. The
+                // header bytes are prepended back for the copy.
+                byte[] header = new byte[4];
+                int headerRead = 0;
+                if (in != null) {
+                    while (headerRead < header.length) {
+                        int r = in.read(header, headerRead, header.length - headerRead);
+                        if (r < 0) break;
+                        headerRead += r;
+                    }
+                }
+                if (in == null) {
+                    result = ModelImportHelper.ImportResult.error(
+                            "Failed to open model stream");
+                } else if (!LocalLlmModelStore.isValidGgufMagic(
+                        headerRead == header.length ? header : null)) {
+                    notGguf = true;
+                    result = ModelImportHelper.ImportResult.error(
+                            "File is not a valid GGUF model (missing GGUF magic)");
+                } else {
+                    InputStream full = new java.io.SequenceInputStream(
+                            new java.io.ByteArrayInputStream(header), in);
+                    result = ModelImportHelper.copyAndPromote(
+                            full, dest, tmp, size,
+                            (copied, declared) -> {
+                                if (declared > 0) {
+                                    final int pct = (int) Math.min(100L, copied * 100 / declared);
+                                    postOnUi(weak, activity -> activity.importBar.setProgress(pct));
+                                }
+                            });
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Model import failed", e);
                 result = ModelImportHelper.ImportResult.error(
@@ -1017,12 +1091,18 @@ public class ModelsActivity extends AppCompatActivity {
             }
 
             final boolean success = result.success;
+            final boolean badFile = notGguf;
             postOnUi(weak, activity -> {
                 activity.importButton.setEnabled(true);
                 activity.importArea.setVisibility(View.GONE);
                 if (success) {
+                    // A manual import is not verified and must not
+                    // inherit the mark of a verified file it replaced.
+                    VerifiedInstalls.clearMark(dest);
                     activity.snackbar(activity.getString(R.string.models_import_done, finalName));
                     activity.refreshList();
+                } else if (badFile) {
+                    activity.showImportBadDialog();
                 } else {
                     activity.snackbar(activity.getString(R.string.models_import_failed));
                 }

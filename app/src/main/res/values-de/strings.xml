@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
     <string name="modelpack_status_needs_tier">Für Handys mit %1$s</string>
+    <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte; beim Installieren wird sie ersetzt</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Nicht genug freier Speicher, um dieses Modell zu importieren.</string>
     <string name="models_import_bad_title">Kein GGUF-Modell</string>
     <string name="models_import_bad_body">Bitte wähle eine .gguf-Modelldatei für transcribe.cpp. Tippe auf „Wo gibt es Modelle?“ für Download-Links.</string>
+    <string name="models_import_unverified_note">Modelle, die du von Hand importierst, werden nicht überprüft. Nur Modelle, die in der App heruntergeladen werden, werden gegen ihre festgelegte Prüfsumme geprüft.</string>
     <string name="models_links">Wo gibt es Modelle?</string>
     <string name="models_links_title">Modell-Downloads</string>
     <string name="models_no_browser">Kein Browser gefunden, um den Link zu öffnen.</string>
@@ -433,6 +435,7 @@
     <string name="pp_local_model_imported">%1$s importiert</string>
     <string name="pp_local_model_import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="pp_local_model_selected">Aktives lokales Modell: %1$s</string>
+    <string name="pp_local_model_unverified">Vorhanden, aber nicht verifiziert; tippe, um sie zu prüfen</string>
     <string name="pp_local_model_delete_title">Lokales Modell löschen?</string>
     <string name="pp_local_model_delete_message">„%1$s“ aus dem lokalen LLM-Speicher löschen?</string>
     <string name="pp_local_model_deleted">Lokales Modell gelöscht</string>

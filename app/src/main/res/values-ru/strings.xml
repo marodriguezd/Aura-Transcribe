@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Не хватает только модели очистки · %1$s</string>
     <string name="modelpack_status_missing_asr">Не хватает только речевой модели · %1$s</string>
     <string name="modelpack_status_needs_tier">Для телефонов с %1$s</string>
+    <string name="modelpack_status_unverified">Файл с нужным именем есть, но это не проверенный файл; при установке он будет заменён</string>
     <string name="modelpack_tier_baseline">4 ГБ ОЗУ или меньше</string>
     <string name="modelpack_tier_mid">около 6 ГБ ОЗУ</string>
     <string name="modelpack_tier_high">8 ГБ ОЗУ или больше</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Недостаточно свободной памяти для импорта этой модели.</string>
     <string name="models_import_bad_title">Это не модель GGUF</string>
     <string name="models_import_bad_body">Выберите файл модели .gguf для transcribe.cpp. Нажмите «Где взять модели» для ссылок на скачивание.</string>
+    <string name="models_import_unverified_note">Модели, импортированные вручную, не проверяются. Проверяются только модели, загруженные внутри приложения, — по закреплённой контрольной сумме.</string>
     <string name="models_links">Где взять модели</string>
     <string name="models_links_title">Загрузки моделей</string>
     <string name="models_no_browser">Не найден браузер для открытия ссылки.</string>
@@ -433,6 +435,7 @@
     <string name="pp_local_model_imported">Импортировано: %1$s</string>
     <string name="pp_local_model_import_failed">Ошибка импорта: %1$s</string>
     <string name="pp_local_model_selected">Активная локальная модель: %1$s</string>
+    <string name="pp_local_model_unverified">Есть на устройстве, но не проверен; нажмите, чтобы проверить</string>
     <string name="pp_local_model_delete_title">Удалить локальную модель?</string>
     <string name="pp_local_model_delete_message">Удалить «%1$s» из локального хранилища LLM?</string>
     <string name="pp_local_model_deleted">Локальная модель удалена</string>

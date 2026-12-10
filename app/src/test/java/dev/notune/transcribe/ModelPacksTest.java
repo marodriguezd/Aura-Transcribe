@@ -167,6 +167,62 @@ public class ModelPacksTest {
     }
 
     @Test
+    public void pieceStateWithMarksDemandsTheVerifiedInstallMark() {
+        Map<String, Long> files = new HashMap<>();
+        files.put("exact.gguf", 100L);
+        files.put("wrong-size.gguf", 99L);
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        verified.add("exact.gguf");
+        verified.add("wrong-size.gguf");
+
+        // Size match + valid mark: installed. Size match without the
+        // mark: present but unverified — presence is not identity.
+        assertEquals(ModelPacks.PieceState.INSTALLED,
+                ModelPacks.pieceState("exact.gguf", 100L, files, verified));
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED,
+                ModelPacks.pieceState("exact.gguf", 100L, files,
+                        new java.util.HashSet<>()));
+        // A mark never rescues a wrong size.
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED,
+                ModelPacks.pieceState("wrong-size.gguf", 100L, files, verified));
+        // A null set keeps the size-only reading for legacy callers.
+        assertEquals(ModelPacks.PieceState.INSTALLED,
+                ModelPacks.pieceState("exact.gguf", 100L, files, null));
+    }
+
+    @Test
+    public void evaluateWithMarksCountsUnmarkedPiecesAsMissing() {
+        ModelDownloadCatalog.Entry canary =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.CANARY_180M);
+        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        ModelPacks.ResolvedPack light = ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE);
+
+        Map<String, Long> asrFiles = new HashMap<>();
+        Map<String, Long> llmFiles = new HashMap<>();
+        asrFiles.put(canary.fileName, canary.sizeBytes);
+        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+
+        // Both pieces present with the exact catalog sizes but no
+        // verified-install marks: the pack is not installed, and both
+        // pieces count as missing bytes (installing checks/replaces).
+        ModelPacks.PackState unmarked = ModelPacks.evaluate(light, asrFiles, llmFiles,
+                new java.util.HashSet<>(), new java.util.HashSet<>());
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED, unmarked.asrState);
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED, unmarked.llmState);
+        assertFalse(unmarked.allInstalled());
+        assertEquals(light.totalBytes(), unmarked.missingBytes);
+
+        java.util.Set<String> asrVerified = new java.util.HashSet<>();
+        asrVerified.add(canary.fileName);
+        java.util.Set<String> llmVerified = new java.util.HashSet<>();
+        llmVerified.add(qwen06.fileName);
+        ModelPacks.PackState marked = ModelPacks.evaluate(
+                light, asrFiles, llmFiles, asrVerified, llmVerified);
+        assertTrue(marked.allInstalled());
+        assertEquals(0L, marked.missingBytes);
+    }
+
+    @Test
     public void evaluateOnTheDegradedStandardLooksForTheSmallCompanion() {
         ModelPacks.ResolvedPack degraded =
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
