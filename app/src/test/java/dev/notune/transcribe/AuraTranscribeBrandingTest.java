@@ -34,6 +34,22 @@ public class AuraTranscribeBrandingTest {
         SettingsManager.Provider groq = SettingsManager.providerById("groq");
         assertNotNull(groq);
         assertEquals("https://api.groq.com/openai/v1", groq.baseUrl);
+
+        // Verify the native Gemini, Anthropic and DeepSeek presets
+        SettingsManager.Provider gemini = SettingsManager.providerById("gemini");
+        assertNotNull(gemini);
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai", gemini.baseUrl);
+        assertEquals("gemini-3.8-flash", gemini.defaultModel);
+
+        SettingsManager.Provider anthropic = SettingsManager.providerById("anthropic");
+        assertNotNull(anthropic);
+        assertEquals("https://api.anthropic.com/v1", anthropic.baseUrl);
+        assertEquals("claude-haiku-4-5", anthropic.defaultModel);
+
+        SettingsManager.Provider deepseek = SettingsManager.providerById("deepseek");
+        assertNotNull(deepseek);
+        assertEquals("https://api.deepseek.com/v1", deepseek.baseUrl);
+        assertEquals("deepseek-chat", deepseek.defaultModel);
     }
 
     @Test
