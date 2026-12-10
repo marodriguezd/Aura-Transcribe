@@ -258,4 +258,16 @@ public class NeuroSymbolicHarnessTest {
                 <= NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT.length() + 200);
         assertEquals("hola mundo", compact.userPrompt);
     }
+
+    @Test
+    public void compactLocalPromptConvertsUnambiguousNumberWordsToDigits() {
+        // The compact prompt must carry the same rule as the factory
+        // pp_default_prompt. An earlier wording listed "numbers" among
+        // the things to keep unchanged, which forbade exactly that and
+        // left "mil novecientos ochenta y dos" spelled out forever.
+        assertTrue(NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT.contains(
+                "Turn quantities expressed in words into digits when they are unambiguous"));
+        assertFalse(NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT.contains(
+                "negations, numbers, URLs"));
+    }
 }
