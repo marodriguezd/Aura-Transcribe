@@ -1,6 +1,5 @@
 package dev.notune.transcribe;
 
-import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -13,32 +12,6 @@ import java.io.InputStream;
 import java.util.List;
 
 final class LocalModelSettings {
-    private static final class LocalModelLink {
-        final String name;
-        final int descRes;
-        final String url;
-
-        LocalModelLink(String name, int descRes, String url) {
-            this.name = name;
-            this.descRes = descRes;
-            this.url = url;
-        }
-    }
-
-    private static final LocalModelLink[] RECOMMENDED_LOCAL_MODELS = new LocalModelLink[] {
-            new LocalModelLink(
-                    "Qwen3 0.6B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_06b,
-                    "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF"),
-            new LocalModelLink(
-                    "Qwen3 1.7B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_17b,
-                    "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF"),
-            new LocalModelLink(
-                    "Qwen3 4B (GGUF)",
-                    R.string.pp_local_model_desc_qwen3_4b,
-                    "https://huggingface.co/Qwen/Qwen3-4B-GGUF"),
-    };
 
     private final SettingsManager settings;
     private final PostProcessSettingsActivity host;
@@ -218,28 +191,161 @@ final class LocalModelSettings {
                 .show();
     }
 
+    /**
+     * The recommended companions now come from {@link LlmDownloadCatalog}
+     * and download inside the app (verified SHA-256, progress
+     * notification) instead of opening the browser at unpinned
+     * repository pages. Manual import stays as the advanced path.
+     */
     private void showRecommendedDialog() {
-        CharSequence[] items = new CharSequence[RECOMMENDED_LOCAL_MODELS.length];
-        for (int i = 0; i < RECOMMENDED_LOCAL_MODELS.length; i++) {
-            LocalModelLink link = RECOMMENDED_LOCAL_MODELS[i];
-            items[i] = link.name + "\n" + host.getString(link.descRes);
+        host.localModelExecutor.execute(() -> {
+            List<LocalLlmModelStore.ModelEntry> installed =
+                    settings.getLocalLlmModelStore().listModels();
+            DeviceMemoryPolicy.RamTier tier = settings.getDeviceRamTier();
+            LlmDownloadCatalog.Entry[] entries = LlmDownloadCatalog.entries();
+            host.mainHandler.post(() -> {
+                if (host.isGone()) return;
+                CharSequence[] items = new CharSequence[entries.length];
+                for (int i = 0; i < entries.length; i++) {
+                    items[i] = recommendedItemText(entries[i], installed, tier);
+                }
+                new MaterialAlertDialogBuilder(host)
+                        .setTitle(R.string.pp_local_models_recommended_title)
+                        .setItems(items, (d, which) -> {
+                            if (host.isGone()) return;
+                            if (which >= 0 && which < entries.length) {
+                                onRecommendedTapped(entries[which], installed);
+                            }
+                        })
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            });
+        });
+    }
+
+    private String recommendedItemText(LlmDownloadCatalog.Entry entry,
+                                       List<LocalLlmModelStore.ModelEntry> installed,
+                                       DeviceMemoryPolicy.RamTier tier) {
+        StringBuilder text = new StringBuilder(entry.displayName)
+                .append(" (")
+                .append(Formatter.formatShortFileSize(host, entry.sizeBytes))
+                .append(")\n")
+                .append(host.getString(descResFor(entry.key)));
+        if (isInstalledVerified(entry, installed)) {
+            text.append('\n').append(host.getString(R.string.modelpack_status_installed));
+        } else {
+            String fitNote = formatModelFitNote(
+                    DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes));
+            if (!fitNote.isEmpty()) text.append('\n').append(fitNote);
         }
-        new MaterialAlertDialogBuilder(host)
-                .setTitle(R.string.pp_local_models_recommended_title)
-                .setItems(items, (d, which) -> {
+        return text.toString();
+    }
+
+    private static boolean isInstalledVerified(
+            LlmDownloadCatalog.Entry entry, List<LocalLlmModelStore.ModelEntry> installed) {
+        for (LocalLlmModelStore.ModelEntry model : installed) {
+            if (model.name.equals(entry.fileName) && model.sizeBytes == entry.sizeBytes) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void onRecommendedTapped(LlmDownloadCatalog.Entry entry,
+                                     List<LocalLlmModelStore.ModelEntry> installed) {
+        if (isInstalledVerified(entry, installed)) {
+            host.localModelExecutor.execute(() -> {
+                settings.getLocalLlmModelStore().setActiveModel(entry.fileName);
+                host.mainHandler.post(() -> {
                     if (host.isGone()) return;
-                    if (which >= 0 && which < RECOMMENDED_LOCAL_MODELS.length) {
-                        Intent view = new Intent(Intent.ACTION_VIEW,
-                                Uri.parse(RECOMMENDED_LOCAL_MODELS[which].url));
-                        try {
-                            host.startActivity(view);
-                        } catch (android.content.ActivityNotFoundException e) {
-                            UiNotify.shortToast(host, R.string.models_no_browser);
-                        }
-                    }
-                })
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+                    UiNotify.shortToast(host, host.getString(
+                            R.string.pp_local_model_selected, entry.fileName));
+                    showSummaryAsync();
+                });
+            });
+            return;
+        }
+        ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
+        if (snapshot.isActive()) {
+            UiNotify.shortToast(host, host.getString(
+                    R.string.model_download_busy, snapshot.displayName));
+            return;
+        }
+        host.startLlmDownloadWithPermission(() -> ModelDownloadService.startLlmDownload(
+                host, entry.key, entry.displayName));
+    }
+
+    private static int descResFor(String key) {
+        switch (key) {
+            case LlmDownloadCatalog.QWEN3_06B:
+                return R.string.pp_local_model_desc_qwen3_06b;
+            case LlmDownloadCatalog.QWEN3_17B:
+                return R.string.pp_local_model_desc_qwen3_17b;
+            case LlmDownloadCatalog.QWEN3_4B:
+                return R.string.pp_local_model_desc_qwen3_4b;
+            case LlmDownloadCatalog.SMOLLM3_3B:
+            default:
+                return R.string.pp_local_model_desc_smollm3_3b;
+        }
+    }
+
+    private ModelDownloadService.Status lastDownloadStatus = ModelDownloadService.Status.IDLE;
+
+    /**
+     * Renders companion-download state in the local-model summary.
+     * Pack downloads and speech-model downloads are not this screen's
+     * business and are ignored. {@code silent} seeds the state without
+     * toasts (entering the screen mid- or post-download).
+     */
+    void onDownloadState(ModelDownloadService.Snapshot snapshot, boolean silent) {
+        if (host.isGone()) return;
+        boolean transition = snapshot.status != lastDownloadStatus;
+        lastDownloadStatus = snapshot.status;
+        if (snapshot.kind != ModelDownloadService.Kind.LLM || snapshot.packTitle != null) {
+            return;
+        }
+        switch (snapshot.status) {
+            case DOWNLOADING:
+                host.setLocalModelProgressText(snapshot.percent >= 0
+                        ? host.getString(R.string.model_download_progress,
+                                snapshot.displayName, snapshot.percent)
+                        : host.getString(R.string.model_download_downloading,
+                                snapshot.displayName));
+                break;
+            case VERIFYING:
+                host.setLocalModelProgressText(host.getString(
+                        R.string.model_download_verifying, snapshot.displayName));
+                break;
+            case DONE:
+                if (transition && !silent) {
+                    UiNotify.longToast(host, host.getString(
+                            R.string.model_download_done, snapshot.displayName));
+                }
+                showSummaryAsync();
+                break;
+            case ERROR:
+                if (transition && !silent) {
+                    UiNotify.longToast(host, host.getString(
+                            snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                    ? R.string.model_download_checksum_failed
+                                    : snapshot.failure == ModelDownloadService.Failure.SPACE
+                                            ? R.string.model_download_no_space
+                                            : R.string.model_download_failed,
+                            snapshot.displayName));
+                }
+                showSummaryAsync();
+                break;
+            case CANCELLED:
+                if (transition && !silent) {
+                    UiNotify.shortToast(host, host.getString(
+                            R.string.model_download_cancelled, snapshot.displayName));
+                }
+                showSummaryAsync();
+                break;
+            case IDLE:
+            default:
+                break;
+        }
     }
 
     private String querySafDisplayName(Uri uri) {

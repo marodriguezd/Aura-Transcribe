@@ -80,6 +80,25 @@ list"), verified against the Hugging Face API on 2026-12-09. Summary:
 Like Nemotron and Parakeet, these weights are separately licensed data assets:
 not MIT, and not relicensed by this repository.
 
+### Downloadable companion LLMs (local post-processing)
+
+Local post-processing can run on four small GGUF language models, which
+the app downloads in-app from the pinned revision and verifies against
+the recorded SHA-256 before installing into `filesDir()/llm_models/`
+(a manual import remains possible). The full record — revision,
+artifact SHA-256 and terms — is in
+[`MODEL_LICENSE.md`](MODEL_LICENSE.md) ("Downloadable companion LLMs for
+local post-processing"), verified against the Hugging Face API on
+2026-12-10. Summary:
+
+- **Qwen3 0.6B** ([Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B), via [unsloth/Qwen3-0.6B-GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF)) — Apache-2.0.
+- **Qwen3 1.7B** ([Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), via [unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)) — Apache-2.0.
+- **Qwen3 4B** ([Qwen/Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B), via [Qwen/Qwen3-4B-GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF)) — Apache-2.0.
+- **SmolLM3 3B** ([HuggingFaceTB/SmolLM3-3B](https://huggingface.co/HuggingFaceTB/SmolLM3-3B), via [ggml-org/SmolLM3-3B-GGUF](https://huggingface.co/ggml-org/SmolLM3-3B-GGUF)) — Apache-2.0. Its card lists EN, FR, ES, IT, PT, ZH, AR and RU — no German.
+
+Like the speech models, these weights are separately licensed data assets:
+not MIT, and not relicensed by this repository.
+
 ## 3. Native runtime dependencies
 
 - `transcribe-cpp` 0.6.0 — MIT; see [`licenses/transcribe-cpp-MIT.txt`](licenses/transcribe-cpp-MIT.txt).
