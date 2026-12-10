@@ -250,7 +250,7 @@
     <string name="cw_card_subtitle">Substitui palavras reconhecidas erroneamente que soam como seus termos. Funciona com qualquer modelo, totalmente offline.</string>
     <string name="cw_card_button">Editar palavras personalizadas</string>
     <string name="cw_title">Palavras personalizadas</string>
-    <string name="cw_subtitle">Liste as palavras que você quer que sejam reconhecidas corretamente. Uma palavra na transcrição que soe como uma destas é substituída pelo seu termo. Funciona com qualquer modelo de voz; totalmente offline.</string>
+    <string name="cw_subtitle">Liste as palavras que você quer que sejam reconhecidas corretamente. Uma palavra na transcrição que soe como uma destas é substituída pelo seu termo. Funciona com qualquer modelo de voz; totalmente offline. Um par escrito como errada =&gt; correta substitui a forma errada pela correta.</string>
     <string name="cw_save">Salvar</string>
     <string name="cw_saved">Salvo</string>
     <string name="cw_save_error">Falha ao salvar o dicionário</string>
@@ -271,6 +271,13 @@
     <string name="cw_word_empty">Introduza uma palavra</string>
     <string name="cw_word_duplicate">Essa palavra já está no seu dicionário</string>
     <string name="cw_word_deleted">Palavra eliminada</string>
+    <string name="cw_candidates_title">Palavras que a Aura está a aprender</string>
+    <string name="cw_candidates_subtitle">Corrigiu estas palavras depois de ditar. Aceite uma para a adicionar já ao seu dicionário, ou descarte-a. Uma palavra é adicionada sozinha quando a mesma correção aparece duas vezes.</string>
+    <string name="cw_candidate_discard">Descartar</string>
+    <string name="cw_candidate_accepted">Adicionada ao seu dicionário</string>
+    <string name="cw_candidate_discarded">Candidata descartada</string>
+    <string name="cw_pair_invalid">Um par de substituição precisa de texto dos dois lados de =&gt;</string>
+    <string name="cw_pair_hint">Dica: se a Aura percebe sempre mal uma palavra, introduza um par como madriz =&gt; Madrid e a forma errada será substituída automaticamente.</string>
 
     <!-- Build de depuração: o modelo é baixado no primeiro lançamento para manter o APK pequeno -->
     <string name="model_choice_title">Escolha o seu modelo de voz</string>
