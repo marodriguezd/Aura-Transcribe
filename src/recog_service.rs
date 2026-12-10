@@ -438,20 +438,31 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
         }
     }
 
-    {
-        let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
-        if shared.streaming_active.load(Ordering::SeqCst) {
-            send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Stop);
-            return;
-        }
-    }
-
+    // The streaming/batch decision and the buffer claim happen under
+    // `stream_lock`, the same lock the pump holds while flipping
+    // `streaming_active` on in `run_streaming_pump`. The pump either
+    // activated before this block (and is handed `Stop` below) or it has
+    // not: then the buffer is already claimed here, and the queued `Cancel`
+    // guarantees the pump can never slip into `run_stream` afterwards and
+    // hold the engine mutex waiting for a command the batch path would
+    // never send — that deadlock used to hang every ASR surface until the
+    // process restarted.
     let buffer = {
-        let mut guard = shared
-            .audio_buffer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        std::mem::take(&mut *guard)
+        let _guard = shared.stream_lock.lock().unwrap_or_else(|p| p.into_inner());
+        match finalize_path(shared.streaming_active.load(Ordering::SeqCst)) {
+            FinalizePath::StopStreaming => {
+                send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Stop);
+                return;
+            }
+            FinalizePath::Batch => {
+                send_cmd(&shared.stream_cmd_tx, crate::engine::StreamCmd::Cancel);
+                let mut guard = shared
+                    .audio_buffer
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner());
+                std::mem::take(&mut *guard)
+            }
+        }
     };
     match engine::get_engine() {
         Some(eng_arc) => {
@@ -473,11 +484,50 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     clear_session(&shared);
 }
 
+/// How `finalize` ends a session once it owns the end-of-session decision.
+#[derive(Debug, PartialEq, Eq)]
+enum FinalizePath {
+    /// Streaming is live and owns the engine: hand it `Stop` and let the
+    /// pump deliver the result and clear the session.
+    StopStreaming,
+    /// No stream is active: claim the recorded buffer and transcribe it on
+    /// the batch path; the pump is cancelled so it can never start a stream
+    /// against this decision.
+    Batch,
+}
+
+fn finalize_path(streaming_active: bool) -> FinalizePath {
+    if streaming_active {
+        FinalizePath::StopStreaming
+    } else {
+        FinalizePath::Batch
+    }
+}
+
 fn clear_session(shared: &Arc<Endpoint>) {
     let mut guard = SESSION.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(s) = guard.as_ref() {
         if Arc::ptr_eq(&s.shared, shared) {
             *guard = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Regression coverage for the finalize decision: an active stream owns
+    // the engine and must be stopped, never raced by a batch transcription;
+    // without a stream, finalize takes the batch path (and cancels the
+    // pump) instead of leaving a stream to start against its decision.
+    #[test]
+    fn finalize_stops_an_active_stream_instead_of_transcribing() {
+        assert_eq!(finalize_path(true), FinalizePath::StopStreaming);
+    }
+
+    #[test]
+    fn finalize_takes_the_batch_path_when_no_stream_is_active() {
+        assert_eq!(finalize_path(false), FinalizePath::Batch);
     }
 }

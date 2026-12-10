@@ -71,6 +71,7 @@
     <string name="modelpack_status_missing_llm">Il ne manque que le modèle de nettoyage · %1$s</string>
     <string name="modelpack_status_missing_asr">Il ne manque que le modèle vocal · %1$s</string>
     <string name="modelpack_status_needs_tier">Pour les téléphones avec %1$s</string>
+    <string name="modelpack_status_unverified">Un fichier portant le bon nom est présent, mais ce n’est pas le fichier vérifié ; l’installation le remplace</string>
     <string name="modelpack_tier_baseline">4 Go de RAM ou moins</string>
     <string name="modelpack_tier_mid">environ 6 Go de RAM</string>
     <string name="modelpack_tier_high">8 Go de RAM ou plus</string>
@@ -104,6 +105,7 @@
     <string name="models_import_no_space">Espace de stockage insuffisant pour importer ce modèle.</string>
     <string name="models_import_bad_title">Pas un modèle GGUF</string>
     <string name="models_import_bad_body">Veuillez sélectionner un fichier de modèle .gguf pour transcribe.cpp. Touchez « Où trouver des modèles » pour les liens de téléchargement.</string>
+    <string name="models_import_unverified_note">Les modèles que vous importez à la main ne sont pas vérifiés. Seuls les modèles téléchargés dans l’application sont contrôlés par rapport à leur somme de contrôle épinglée.</string>
     <string name="models_links">Où trouver des modèles</string>
     <string name="models_links_title">Téléchargements de modèles</string>
     <string name="models_no_browser">Aucun navigateur trouvé pour ouvrir le lien.</string>
@@ -225,6 +227,7 @@
     <string name="pp_test_connection">Tester le post-traitement</string>
     <string name="pp_test_success">Le post-traitement fonctionne</string>
     <string name="pp_test_error">Échec du test de post-traitement : %1$s</string>
+    <string name="pp_lan_permission_denied">L\'accès au réseau local est désactivé, Android peut donc bloquer les connexions à un serveur de votre propre réseau</string>
     <string name="pp_not_configured_prompt">Le post-traitement IA n\'est pas configuré. Veuillez ajouter une clé API dans les paramètres.</string>
     <string name="pp_voice_edit_enable">Mode d\'édition vocale (modifier le texte sélectionné)</string>
     <string name="pp_app_rules_button">Règles de prompt par application</string>
@@ -433,6 +436,7 @@
     <string name="pp_local_model_imported">%1$s importé</string>
     <string name="pp_local_model_import_failed">Échec de l\'importation : %1$s</string>
     <string name="pp_local_model_selected">Modèle local actif : %1$s</string>
+    <string name="pp_local_model_unverified">Présent, mais non vérifié ; touchez pour le contrôler</string>
     <string name="pp_local_model_delete_title">Supprimer le modèle local ?</string>
     <string name="pp_local_model_delete_message">Supprimer « %1$s » du stockage LLM local ?</string>
     <string name="pp_local_model_deleted">Modèle local supprimé</string>
