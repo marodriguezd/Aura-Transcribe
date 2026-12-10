@@ -56,7 +56,8 @@ public class MarkerStoreTest {
                 "floating_bubble_mode",
                 "theme_mode",
                 "app_ui_language",
-                "dictation_history"), Arrays.asList(MarkerStore.ALL));
+                "dictation_history",
+                "snippets"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test

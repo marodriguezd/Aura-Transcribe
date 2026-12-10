@@ -268,6 +268,32 @@
     <string name="cw_word_empty">Geben Sie ein Wort ein</string>
     <string name="cw_word_duplicate">Dieses Wort ist bereits in Ihrem Wörterbuch</string>
     <string name="cw_word_deleted">Wort gelöscht</string>
+    <string name="snip_card_button">Snippets bearbeiten</string>
+    <string name="snip_title">Snippets</string>
+    <string name="snip_subtitle">Sage beim Diktieren eine Auslösephrase, und Aura fügt stattdessen den gespeicherten Text ein: eine E-Mail-Signatur, eine Adresse, eine Standardantwort. Funktioniert in der schwebenden Blase, mit jedem Modell, vollständig offline.</string>
+    <string name="snip_search_hint">Snippets suchen</string>
+    <string name="snip_empty">Noch keine Snippets. Füge eine Auslösephrase und den einzufügenden Text hinzu.</string>
+    <string name="snip_no_results">Keine Snippets entsprechen deiner Suche.</string>
+    <string name="snip_add_snippet">Snippet hinzufügen</string>
+    <string name="snip_add">Hinzufügen</string>
+    <string name="snip_add_title">Snippet hinzufügen</string>
+    <string name="snip_edit_title">Snippet bearbeiten</string>
+    <string name="snip_edit_snippet">Snippet bearbeiten</string>
+    <string name="snip_delete_snippet">Snippet löschen</string>
+    <string name="snip_delete">Löschen</string>
+    <string name="snip_delete_title">Snippet löschen?</string>
+    <string name="snip_delete_message">„%1$s“ und sein Text werden entfernt.</string>
+    <string name="snip_trigger_hint">Auslösephrase, z. B. meine E-Mail-Signatur</string>
+    <string name="snip_expansion_hint">Einzufügender Text</string>
+    <string name="snip_save">Speichern</string>
+    <string name="snip_saved">Gespeichert</string>
+    <string name="snip_save_error">Die Snippets konnten nicht gespeichert werden</string>
+    <string name="snip_deleted">Snippet gelöscht</string>
+    <string name="snip_trigger_empty">Gib eine Auslösephrase ein</string>
+    <string name="snip_expansion_empty">Gib den einzufügenden Text ein</string>
+    <string name="snip_trigger_too_long">Auslösephrasen sind auf 60 Zeichen begrenzt</string>
+    <string name="snip_expansion_too_long">Snippet-Text ist auf 4000 Zeichen begrenzt</string>
+    <string name="snip_duplicate">Diese Auslösephrase existiert bereits</string>
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
