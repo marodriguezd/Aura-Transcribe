@@ -51,21 +51,26 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     /**
-     * Display rows of the downloads dialog. The rows carry no URL: the
-     * downloadable models resolve through {@link ModelDownloadCatalog}
-     * (keyed by {@link ModelLanguageGrades#keyForLinkName}), which is
-     * the single source for URL, file name, size and pinned SHA-256, so
-     * a row can never drift from what the in-app download fetches and
-     * verifies. Only the last row — the Hugging Face organisation page,
-     * for models the catalog does not carry — still opens the browser.
+     * Display rows of the downloads dialog. The rows carry no URL: each
+     * row names its {@link ModelDownloadCatalog} key explicitly in
+     * {@code catalogKey} and the downloadable models resolve through
+     * the catalog, which is the single source for URL, file name, size
+     * and pinned SHA-256, so a row can never drift from what the in-app
+     * download fetches and verifies — and renaming a display name can
+     * no longer break the join in silence. Only the last row — the
+     * Hugging Face organisation page, for models the catalog does not
+     * carry — still opens the browser.
      */
     private static final class ModelLink {
         final String name;
+        /** Catalog key of the model, or null for the browse row. */
+        final String catalogKey;
         final int descRes;
         final String size;
 
-        ModelLink(String name, int descRes, String size) {
+        ModelLink(String name, String catalogKey, int descRes, String size) {
             this.name = name;
+            this.catalogKey = catalogKey;
             this.descRes = descRes;
             this.size = size;
         }
@@ -74,18 +79,18 @@ public class ModelsActivity extends AppCompatActivity {
     private static final String BROWSE_URL = "https://huggingface.co/handy-computer";
 
     private static final ModelLink[] MODEL_LINKS = {
-            new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB"),
-            new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB"),
-            new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB"),
-            new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB"),
+            new ModelLink("Parakeet TDT 110M", ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
+            new ModelLink("Canary 180M Flash", ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
+            new ModelLink("SenseVoice Small", ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
+            new ModelLink("Whisper Small", ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
 
-            new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB"),
-            new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB"),
+            new ModelLink("Nemotron 3.5 Streaming 0.6B", ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
+            new ModelLink("Parakeet TDT 0.6B v3 Q4", ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
+            new ModelLink("Whisper Large-v3-Turbo", ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
 
-            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB"),
-            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB"),
-            new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, ""),
+            new ModelLink("Qwen3-ASR 0.6B", ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
+            new ModelLink("Cohere Transcribe 03-2026", ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "1.6 GB"),
+            new ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
     };
 
     /**
@@ -650,7 +655,7 @@ public class ModelsActivity extends AppCompatActivity {
     private static ModelLink linkForKey(String modelKey) {
         if (modelKey == null) return null;
         for (ModelLink link : MODEL_LINKS) {
-            if (modelKey.equals(ModelLanguageGrades.keyForLinkName(link.name))) {
+            if (modelKey.equals(link.catalogKey)) {
                 return link;
             }
         }
@@ -692,8 +697,7 @@ public class ModelsActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(link.descRes);
             TextView gradeView = row.findViewById(R.id.txt_link_grade);
             String gradeLine = ModelLanguageGrades.formatGradeLine(
-                    getResources(), languageTag,
-                    ModelLanguageGrades.keyForLinkName(link.name), recommendedKey);
+                    getResources(), languageTag, link.catalogKey, recommendedKey);
             if (gradeLine == null) {
                 gradeView.setVisibility(View.GONE);
             } else {
@@ -705,8 +709,8 @@ public class ModelsActivity extends AppCompatActivity {
                 .setTitle(R.string.models_links_title)
                 .setAdapter(adapter, (d, which) -> {
                     ModelLink link = MODEL_LINKS[which];
-                    ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(
-                            ModelLanguageGrades.keyForLinkName(link.name));
+                    ModelDownloadCatalog.Entry entry =
+                            ModelDownloadCatalog.forKey(link.catalogKey);
                     if (entry != null) {
                         startCatalogDownload(entry, link.name);
                     } else {

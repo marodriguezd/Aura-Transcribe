@@ -53,6 +53,7 @@ public class PostProcessor {
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
     private static final int READ_TIMEOUT_SECONDS = 60;
     private static final int WRITE_TIMEOUT_SECONDS = 60;
+    private static final int CALL_TIMEOUT_SECONDS = 90;
     public static final int MAX_RESPONSE_BODY_BYTES = 1024 * 1024;
     private static volatile OkHttpClient sharedClient;
     private static final Object CLIENT_LOCK = new Object();
@@ -162,6 +163,71 @@ public class PostProcessor {
         }
     }
 
+    /** Floor for one chunk of a split dictation, in characters: below this
+     *  the per-chunk prompt overhead would dominate the generation. */
+    private static final int MIN_LOCAL_CHUNK_CHARS = 240;
+
+    /** One generation unit of a dictation split to fit the local context:
+     *  its own prompt, its own pre-processing (invariants are verified per
+     *  chunk) and the separator that rejoins it to the previous chunk. */
+    private static final class LocalChunkJob {
+        final NeuroSymbolicHarness.LocalPrompt prompt;
+        final NeuroSymbolicHarness.PreResult pre;
+        final DictationContext context;
+        final String separatorBefore;
+        final int maxTokens;
+
+        LocalChunkJob(NeuroSymbolicHarness.LocalPrompt prompt,
+                      NeuroSymbolicHarness.PreResult pre,
+                      DictationContext context,
+                      String separatorBefore,
+                      int maxTokens) {
+            this.prompt = prompt;
+            this.pre = pre;
+            this.context = context;
+            this.separatorBefore = separatorBefore;
+            this.maxTokens = maxTokens;
+        }
+    }
+
+    private static java.util.List<LocalChunkJob> buildLocalChunkJobs(
+            String effectivePrompt, boolean isDefaultBuiltIn,
+            NeuroSymbolicHarness.PreResult pre, DictationContext context,
+            int contextSize) {
+        NeuroSymbolicHarness.LocalPrompt basePrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                effectivePrompt, isDefaultBuiltIn, "", context, false);
+        int baseTokens = NeuroSymbolicHarness.estimatePromptTokens(
+                basePrompt.systemPrompt, basePrompt.userPrompt);
+        // Reserve the worst-case generation budget so every chunk prompt
+        // plus its own adaptive maxTokens stays inside the context.
+        int chunkTokenBudget = contextSize - baseTokens
+                - LocalLlmBridge.DEFAULT_MAX_TOKENS
+                - NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS;
+        int maxChunkChars = Math.max(MIN_LOCAL_CHUNK_CHARS,
+                (int) (chunkTokenBudget * NeuroSymbolicHarness.ESTIMATED_CHARS_PER_TOKEN));
+        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
+                NeuroSymbolicHarness.splitIntoChunks(pre.cleanedText, maxChunkChars);
+        java.util.List<LocalChunkJob> jobs = new java.util.ArrayList<>();
+        for (int i = 0; i < chunks.size(); i++) {
+            NeuroSymbolicHarness.TextChunk chunk = chunks.get(i);
+            // Only the first chunk continues the text before the cursor;
+            // later chunks start mid-dictation, so cursor alignment and the
+            // before-cursor prompt suffix must not apply to them.
+            DictationContext chunkContext = i == 0 ? context : DictationContext.EMPTY;
+            NeuroSymbolicHarness.PreResult chunkPre =
+                    NeuroSymbolicHarness.preProcess(chunk.text, chunkContext, false);
+            NeuroSymbolicHarness.LocalPrompt chunkPrompt =
+                    NeuroSymbolicHarness.buildLocalPrompt(
+                            effectivePrompt, isDefaultBuiltIn, chunkPre.cleanedText,
+                            chunkContext, false);
+            int chunkMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                    chunkPre.cleanedText.length(), false, LocalLlmBridge.DEFAULT_MAX_TOKENS);
+            jobs.add(new LocalChunkJob(chunkPrompt, chunkPre, chunkContext,
+                    chunk.separatorBefore, chunkMaxTokens));
+        }
+        return jobs;
+    }
+
     private static final Map<LocalRequestHandle, Object> LOCAL_REQUESTS =
             new ConcurrentHashMap<>();
     private static final Object LOCAL_NO_OWNER = new Object();
@@ -243,10 +309,15 @@ public class PostProcessor {
         default DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
-        default boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
-            String body = getPromptBodyForApp(appPackage);
-            return body == null || body.trim().isEmpty();
-        }
+        /**
+         * Whether the prompt resolved for {@code appPackage} is the shipped
+         * default built-in prompt with its factory body unmodified. This
+         * decides whether the local path may use the compact harness prompt,
+         * so it must be answered from the resolved profile, never guessed
+         * from the body alone (an empty or custom body is not the default).
+         * Every implementation must state its own semantics.
+         */
+        boolean isUsingDefaultBuiltInPromptForApp(String appPackage);
     }
 
     private static OkHttpClient getSharedClient() {
@@ -268,6 +339,13 @@ public class PostProcessor {
                 .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                // A total bound for the whole call: the per-phase timeouts
+                // alone let a server that drips bytes hold a dictation on
+                // "Processing…" forever. No automatic retry either — a
+                // re-sent POST can double the cost on a paid provider, and
+                // the caller already falls back to the raw transcript.
+                .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
                 .connectionPool(new ConnectionPool(5, 5, TimeUnit.MINUTES))
                 .build();
     }
@@ -467,9 +545,13 @@ public class PostProcessor {
 
     private RenderedMessages buildRenderedMessages(String rawText, DictationContext context,
                                                    boolean forceRequest) {
-        String resolvedPrompt = (context != null && !context.getAppPackage().isEmpty())
-                ? settings.getPromptBodyForApp(context.getAppPackage())
-                : settings.getActivePromptBody();
+        // Always resolve through getPromptBodyForApp, even with no package:
+        // the resolution itself degrades per-app rule -> active style
+        // context -> global profile, so surfaces that dictate without a
+        // package (voice popup, recognition service, file transcription)
+        // still get the user's active style context.
+        String resolvedPrompt = settings.getPromptBodyForApp(
+                context != null ? context.getAppPackage() : "");
         String systemInstruction = PromptTemplate.select(
                 resolvedPrompt,
                 context,
@@ -505,9 +587,10 @@ public class PostProcessor {
             String fallbackText = rawText;
             try {
                 final String appPackage = context != null ? context.getAppPackage() : "";
-                final String resolvedPrompt = !appPackage.isEmpty()
-                        ? settings.getPromptBodyForApp(appPackage)
-                        : settings.getActivePromptBody();
+                // Same rule as the cloud path: always resolve through
+                // getPromptBodyForApp so the active style context applies
+                // on surfaces that dictate without an app package too.
+                final String resolvedPrompt = settings.getPromptBodyForApp(appPackage);
                 final String voiceEditPrompt = settings.getVoiceEditPrompt();
                 final boolean isVoiceEditMode = !forceRequest
                         && context != null
@@ -561,11 +644,28 @@ public class PostProcessor {
                 final String systemPrompt;
                 final String userPrompt;
                 final int maxTokens;
+                final int contextSize;
+                final java.util.List<LocalChunkJob> chunkJobs;
+                final int configuredContextSize =
+                        LocalLlmBridge.clampContextSize(settings.getLocalContextSize());
                 if (forceRequest) {
-                    RenderedMessages diag = buildRenderedMessages(rawText, context, true);
-                    systemPrompt = diag.systemPrompt;
-                    userPrompt = diag.userPrompt;
+                    // The local diagnostic must exercise the real dictation path:
+                    // the same harness prompt a dictation builds, with the
+                    // diagnostic text as its input — not the cloud rendering.
+                    String diagnosticInstruction = "DIAGNOSTIC MODE: For this diagnostic "
+                            + "request only, return exactly " + DIAGNOSTIC_MARKER
+                            + " and nothing else.";
+                    NeuroSymbolicHarness.LocalPrompt diagPrompt =
+                            NeuroSymbolicHarness.buildLocalPrompt(
+                                    diagnosticInstruction, false, rawText, context, false);
+                    systemPrompt = diagPrompt.systemPrompt;
+                    userPrompt = diagPrompt.userPrompt;
                     maxTokens = 64;
+                    contextSize = NeuroSymbolicHarness.contextSizeForFit(
+                            configuredContextSize,
+                            NeuroSymbolicHarness.estimatePromptTokens(systemPrompt, userPrompt),
+                            maxTokens);
+                    chunkJobs = null;
                 } else {
                     String effectivePrompt = PromptTemplate.select(
                             resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt);
@@ -584,13 +684,26 @@ public class PostProcessor {
                             pre.cleanedText.length(),
                             isVoiceEditMode,
                             LocalLlmBridge.DEFAULT_MAX_TOKENS);
+                    int promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
+                            systemPrompt, userPrompt);
+                    int fittedContextSize = NeuroSymbolicHarness.contextSizeForFit(
+                            configuredContextSize, promptTokens, maxTokens);
+                    contextSize = fittedContextSize;
+                    if (isVoiceEditMode || NeuroSymbolicHarness.promptFitsContext(
+                            promptTokens, maxTokens, fittedContextSize)) {
+                        chunkJobs = null;
+                    } else {
+                        // The whole dictation does not fit even at the context
+                        // ceiling: generate it in chunks that provably fit,
+                        // verify each chunk against its own invariants and
+                        // concatenate. Voice-edit requests keep the single-shot
+                        // path above (their input is a selection, not a stream).
+                        chunkJobs = buildLocalChunkJobs(effectivePrompt, isDefaultBuiltIn,
+                                pre, context, fittedContextSize);
+                    }
                 }
 
                 final int threads = settings.getLocalThreads();
-                final int contextSize = settings.getLocalContextSize();
-
-                timeoutFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
-                        handle::cancel, localTimeoutMs, TimeUnit.MILLISECONDS);
 
                 if (handle.cancelled.get()) {
                     deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
@@ -602,41 +715,93 @@ public class PostProcessor {
                 long loadStartNs = System.nanoTime();
                 boolean loaded = localRunner.loadModel(trimmedModelPath, threads, contextSize);
                 long loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStartNs);
-                if (!loaded || handle.cancelled.get()) {
+                if (!loaded) {
                     deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
                             "Failed to load on-device GGUF model");
                     return;
                 }
-
-                long genStartNs = System.nanoTime();
-                String generated = localRunner.generate(systemPrompt, userPrompt, maxTokens);
-                long genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
                 if (handle.cancelled.get()) {
                     deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
-                            "Local post-processing cancelled or timed out");
+                            "Local post-processing cancelled");
                     return;
                 }
 
-                if (forceRequest) {
-                    infoLog("local_llm diagnostic completed: loadMs=" + loadMs
-                            + ", genMs=" + genMs + ", tier=" + ramTier);
-                    String trimmed = generated != null ? generated.trim() : "";
-                    if (trimmed.isEmpty()) {
-                        deliverLocalFallbackOrError(fallbackText, callback, true,
-                                "Empty response from on-device LLM");
+                // The inference timeout budgets generation only, so it starts
+                // once the model is loaded. The native load is NOT cancelable
+                // (load_model never checks the cancel flag) and loading a
+                // 1–2 GB GGUF on a baseline device can take a large share of
+                // the budget by itself; a cancel requested during the load is
+                // still honoured by the check above, before any generation.
+                timeoutFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
+                        handle::cancel, localTimeoutMs, TimeUnit.MILLISECONDS);
+
+                long genStartNs = System.nanoTime();
+                final String finalDelivered;
+                if (chunkJobs != null) {
+                    StringBuilder assembled = new StringBuilder();
+                    int chunkFallbacks = 0;
+                    for (LocalChunkJob job : chunkJobs) {
+                        if (handle.cancelled.get()) {
+                            deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                                    "Local post-processing cancelled or timed out");
+                            return;
+                        }
+                        String chunkGenerated = localRunner.generate(
+                                job.prompt.systemPrompt, job.prompt.userPrompt, job.maxTokens);
+                        if (handle.cancelled.get()) {
+                            deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                                    "Local post-processing cancelled or timed out");
+                            return;
+                        }
+                        NeuroSymbolicHarness.VerificationResult chunkVerified =
+                                NeuroSymbolicHarness.postVerify(
+                                        chunkGenerated, job.pre, job.context, false);
+                        if (chunkVerified.verdict()
+                                != NeuroSymbolicHarness.Verdict.ACCEPTED) {
+                            chunkFallbacks++;
+                        }
+                        if (assembled.length() > 0) assembled.append(job.separatorBefore);
+                        assembled.append(chunkVerified.finalText());
+                    }
+                    long genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
+                    infoLog("local_llm completed (chunked): loadMs=" + loadMs
+                            + ", genMs=" + genMs
+                            + ", chunks=" + chunkJobs.size()
+                            + ", chunkFallbacks=" + chunkFallbacks
+                            + ", ctx=" + contextSize
+                            + ", tier=" + ramTier);
+                    finalDelivered = assembled.toString();
+                } else {
+                    String generated = localRunner.generate(systemPrompt, userPrompt, maxTokens);
+                    long genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
+                    if (handle.cancelled.get()) {
+                        deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                                "Local post-processing cancelled or timed out");
                         return;
                     }
-                    dispatchToUi(() -> callback.onSuccess(trimmed));
-                    return;
-                }
 
-                NeuroSymbolicHarness.VerificationResult verified =
-                        NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode);
-                infoLog("local_llm completed: loadMs=" + loadMs
-                        + ", genMs=" + genMs
-                        + ", verdict=" + verified.verdict()
-                        + ", tier=" + ramTier);
-                final String finalDelivered = verified.finalText();
+                    if (forceRequest) {
+                        infoLog("local_llm diagnostic completed: loadMs=" + loadMs
+                                + ", genMs=" + genMs + ", tier=" + ramTier);
+                        String trimmed = generated != null ? generated.trim() : "";
+                        if (trimmed.isEmpty()) {
+                            deliverLocalFallbackOrError(fallbackText, callback, true,
+                                    "Empty response from on-device LLM");
+                            return;
+                        }
+                        dispatchToUi(() -> callback.onSuccess(trimmed));
+                        return;
+                    }
+
+                    NeuroSymbolicHarness.VerificationResult verified =
+                            NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode);
+                    infoLog("local_llm completed: loadMs=" + loadMs
+                            + ", genMs=" + genMs
+                            + ", verdict=" + verified.verdict()
+                            + ", ctx=" + contextSize
+                            + ", tier=" + ramTier);
+                    finalDelivered = verified.finalText();
+                }
                 final String offFallback = fallbackText;
                 final boolean switchedOn = settings.isPostProcessSwitchedOn();
                 dispatchToUi(() -> callback.onSuccess(

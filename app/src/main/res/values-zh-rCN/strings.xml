@@ -229,6 +229,7 @@
     <string name="pp_test_connection">测试后期处理</string>
     <string name="pp_test_success">后期处理工作正常</string>
     <string name="pp_test_error">后期处理测试失败：%1$s</string>
+    <string name="pp_lan_permission_denied">本地网络访问已关闭，因此 Android 可能会阻止连接到您自己网络中的服务器</string>
     <string name="pp_not_configured_prompt">AI 后期处理尚未配置。请在设置中添加 API 密钥。</string>
     <string name="pp_voice_edit_enable">语音编辑模式（编辑选中文本）</string>
     <string name="pp_app_rules_button">按应用提示词规则</string>
