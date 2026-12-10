@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
@@ -32,38 +33,81 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Downloads one catalog speech model inside the app, in the app's only
- * process, as a {@code dataSync} foreground service (Miguel's decision,
+ * Downloads catalog models inside the app, in the app's only process,
+ * as a {@code dataSync} foreground service (Miguel's decision,
  * 2026-12-10: downloads move in-app instead of sending the user to the
  * browser; recognition itself stays 100% on-device).
  *
- * <p>One download at a time. The file lands in a {@code .part} temp file
- * next to the manual-import destination, is verified against the
- * catalog's pinned SHA-256 ({@link ModelDownloadCatalog}) and only then
- * renamed into {@code filesDir()/models/}, where the model list picks it
- * up exactly like a manual import. A hash mismatch discards the file.
- * There is no resume: an interrupted download restarts from zero, which
- * the UI states honestly.
+ * <p>Two catalogs feed it: speech models ({@link ModelDownloadCatalog})
+ * install into {@code filesDir()/models/} and LLM companions
+ * ({@link LlmDownloadCatalog}) into {@code filesDir()/llm_models/} —
+ * each exactly where the matching manual import puts them. One
+ * download at a time. A file lands in a {@code .part} temp file, is
+ * verified against its catalog's pinned SHA-256 and only then renamed
+ * into place; a hash mismatch discards the file. A file already present
+ * with the catalog's exact size is never re-downloaded. There is no
+ * resume: an interrupted download restarts from zero, which the UI
+ * states honestly.
+ *
+ * <p>A <b>pack</b> ({@link ModelPacks}) is a queue of up to two jobs —
+ * the speech model first, then the companion — run back to back under
+ * the same progress notification. Only when every piece is in place
+ * does the service activate the pack: the {@code active_model} marker
+ * for the speech model, and the {@code pp_local_model} marker plus the
+ * local-LLM provider for the companion. A failed or cancelled piece
+ * aborts the queue and activates nothing.
  *
  * <p>Progress is published both as a notification (percentage + model,
- * with a Cancel action) and as a static {@link Snapshot} the models
- * screen observes, so leaving the screen never kills the download.
+ * with a Cancel action) and as a static {@link Snapshot} the screens
+ * observe, so leaving a screen never kills the download.
  */
 public class ModelDownloadService extends Service {
     private static final String TAG = "ModelDownloadService";
 
     public static final String ACTION_CANCEL =
             "dev.notune.transcribe.CANCEL_MODEL_DOWNLOAD";
-    private static final String EXTRA_MODEL_KEY = "model_key";
-    private static final String EXTRA_DISPLAY_NAME = "display_name";
+    private static final String EXTRA_KIND_1 = "kind_1";
+    private static final String EXTRA_KEY_1 = "key_1";
+    private static final String EXTRA_NAME_1 = "name_1";
+    private static final String EXTRA_KIND_2 = "kind_2";
+    private static final String EXTRA_KEY_2 = "key_2";
+    private static final String EXTRA_NAME_2 = "name_2";
+    private static final String EXTRA_PACK_TITLE = "pack_title";
+    private static final String EXTRA_ACTIVATE_ASR = "activate_asr";
+    private static final String EXTRA_ACTIVATE_LLM = "activate_llm";
 
     private static final String CHANNEL_ID = "ModelDownloads";
     private static final int NOTIFICATION_ID = 30313;
     private static final long FREE_SPACE_MARGIN = 64L * 1024 * 1024;
 
+    /** Which catalog (and destination directory) a download belongs to. */
+    public enum Kind { ASR, LLM }
+
     public enum Status { IDLE, DOWNLOADING, VERIFYING, DONE, ERROR, CANCELLED }
 
     public enum Failure { NONE, NETWORK, CHECKSUM, SPACE, STORAGE }
+
+    /** One resolved download: a catalog entry plus its display name. */
+    private static final class Job {
+        final Kind kind;
+        final String key;
+        final String fileName;
+        final String url;
+        final String sha256;
+        final long sizeBytes;
+        final String displayName;
+
+        Job(Kind kind, String key, String fileName, String url, String sha256,
+            long sizeBytes, String displayName) {
+            this.kind = kind;
+            this.key = key;
+            this.fileName = fileName;
+            this.url = url;
+            this.sha256 = sha256;
+            this.sizeBytes = sizeBytes;
+            this.displayName = displayName;
+        }
+    }
 
     /** Immutable view of the current (or last) download, for the UI. */
     public static final class Snapshot {
@@ -71,20 +115,26 @@ public class ModelDownloadService extends Service {
         public final Failure failure;
         public final String modelKey;
         public final String displayName;
+        /** Catalog of the current piece; null while idle. */
+        public final Kind kind;
+        /** Pack title when this download is a pack install, else null. */
+        public final String packTitle;
         /** 0–100, or -1 while the total size is unknown. */
         public final int percent;
 
         Snapshot(Status status, Failure failure, String modelKey,
-                 String displayName, int percent) {
+                 String displayName, Kind kind, String packTitle, int percent) {
             this.status = status;
             this.failure = failure;
             this.modelKey = modelKey;
             this.displayName = displayName;
+            this.kind = kind;
+            this.packTitle = packTitle;
             this.percent = percent;
         }
 
         static Snapshot idle() {
-            return new Snapshot(Status.IDLE, Failure.NONE, null, null, -1);
+            return new Snapshot(Status.IDLE, Failure.NONE, null, null, null, null, -1);
         }
 
         public boolean isActive() {
@@ -122,12 +172,44 @@ public class ModelDownloadService extends Service {
         });
     }
 
-    /** Starts (or refuses, when busy) the download of a catalog model. */
+    /** Starts (or refuses, when busy) the download of a catalog speech model. */
     public static void startDownload(Context context, String modelKey, String displayName) {
         Intent intent = new Intent(context, ModelDownloadService.class);
-        intent.putExtra(EXTRA_MODEL_KEY, modelKey);
-        intent.putExtra(EXTRA_DISPLAY_NAME, displayName);
+        putJob(intent, 1, Kind.ASR, modelKey, displayName);
         ContextCompat.startForegroundService(context, intent);
+    }
+
+    /** Starts (or refuses, when busy) the download of a catalog companion LLM. */
+    public static void startLlmDownload(Context context, String llmKey, String displayName) {
+        Intent intent = new Intent(context, ModelDownloadService.class);
+        putJob(intent, 1, Kind.LLM, llmKey, displayName);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    /**
+     * Starts a pack install: the missing pieces download in order
+     * (speech model, then companion; a null key skips that piece), and
+     * on full success the pack is activated with the given file names.
+     */
+    public static void startPackDownload(Context context, String packTitle,
+                                         String asrKey, String asrDisplayName,
+                                         String llmKey, String llmDisplayName,
+                                         String activateAsrFile, String activateLlmFile) {
+        Intent intent = new Intent(context, ModelDownloadService.class);
+        int slot = 1;
+        if (asrKey != null) putJob(intent, slot++, Kind.ASR, asrKey, asrDisplayName);
+        if (llmKey != null) putJob(intent, slot, Kind.LLM, llmKey, llmDisplayName);
+        intent.putExtra(EXTRA_PACK_TITLE, packTitle);
+        intent.putExtra(EXTRA_ACTIVATE_ASR, activateAsrFile);
+        intent.putExtra(EXTRA_ACTIVATE_LLM, activateLlmFile);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    private static void putJob(Intent intent, int slot, Kind kind, String key,
+                               String displayName) {
+        intent.putExtra(slot == 1 ? EXTRA_KIND_1 : EXTRA_KIND_2, kind.name());
+        intent.putExtra(slot == 1 ? EXTRA_KEY_1 : EXTRA_KEY_2, key);
+        intent.putExtra(slot == 1 ? EXTRA_NAME_1 : EXTRA_NAME_2, displayName);
     }
 
     public static void cancelDownload(Context context) {
@@ -140,6 +222,7 @@ public class ModelDownloadService extends Service {
     private volatile boolean cancelRequested;
     private volatile Call currentCall;
     private volatile Thread worker;
+    private volatile Kind currentKind;
     private boolean channelCreated;
 
     @Nullable
@@ -155,29 +238,63 @@ public class ModelDownloadService extends Service {
             if (!current.isActive()) stopSelf();
             return START_NOT_STICKY;
         }
-        String key = intent != null ? intent.getStringExtra(EXTRA_MODEL_KEY) : null;
-        String displayName = intent != null
-                ? intent.getStringExtra(EXTRA_DISPLAY_NAME) : null;
-        ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(key);
-        if (entry == null || current.isActive()) {
+        ArrayDeque<Job> jobs = new ArrayDeque<>();
+        Job first = readJob(intent, 1);
+        if (first != null) jobs.add(first);
+        Job second = readJob(intent, 2);
+        if (second != null) jobs.add(second);
+        if (jobs.isEmpty() || current.isActive()) {
             // Unknown model, or one download at a time: a second start
             // while busy is ignored (the screen already told the user).
-            if (entry == null) stopSelf();
+            if (jobs.isEmpty()) stopSelf();
             return START_NOT_STICKY;
         }
-        if (displayName == null || displayName.isEmpty()) displayName = entry.fileName;
+        String packTitle = intent != null ? intent.getStringExtra(EXTRA_PACK_TITLE) : null;
+        String activateAsr = intent != null ? intent.getStringExtra(EXTRA_ACTIVATE_ASR) : null;
+        String activateLlm = intent != null ? intent.getStringExtra(EXTRA_ACTIVATE_LLM) : null;
 
         cancelRequested = false;
         currentCall = null;
+        Job head = jobs.peek();
+        currentKind = head.kind;
         Snapshot initial = new Snapshot(
-                Status.DOWNLOADING, Failure.NONE, entry.key, displayName, 0);
+                Status.DOWNLOADING, Failure.NONE, head.key, head.displayName,
+                head.kind, packTitle, 0);
         publish(initial);
         startForegroundWith(initial);
-        final ModelDownloadCatalog.Entry toDownload = entry;
-        final String name = displayName;
-        worker = new Thread(() -> runDownload(toDownload, name), "model-download");
+        worker = new Thread(
+                () -> runQueue(jobs, packTitle, activateAsr, activateLlm),
+                "model-download");
         worker.start();
         return START_NOT_STICKY;
+    }
+
+    private Job readJob(Intent intent, int slot) {
+        if (intent == null) return null;
+        String kindName = intent.getStringExtra(slot == 1 ? EXTRA_KIND_1 : EXTRA_KIND_2);
+        String key = intent.getStringExtra(slot == 1 ? EXTRA_KEY_1 : EXTRA_KEY_2);
+        String displayName = intent.getStringExtra(slot == 1 ? EXTRA_NAME_1 : EXTRA_NAME_2);
+        if (kindName == null || key == null) return null;
+        Kind kind;
+        try {
+            kind = Kind.valueOf(kindName);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        if (kind == Kind.ASR) {
+            ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(key);
+            if (entry == null) return null;
+            return new Job(kind, entry.key, entry.fileName, entry.url, entry.sha256,
+                    entry.sizeBytes,
+                    displayName != null && !displayName.isEmpty()
+                            ? displayName : entry.fileName);
+        }
+        LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.forKey(key);
+        if (entry == null) return null;
+        return new Job(kind, entry.key, entry.fileName, entry.url, entry.sha256,
+                entry.sizeBytes,
+                displayName != null && !displayName.isEmpty()
+                        ? displayName : entry.displayName);
     }
 
     @Override
@@ -192,87 +309,136 @@ public class ModelDownloadService extends Service {
         if (call != null) call.cancel();
     }
 
-    private void runDownload(ModelDownloadCatalog.Entry entry, String displayName) {
-        File modelsDir = new File(getFilesDir(), "models");
-        File dest = new File(modelsDir, entry.fileName);
-        File tmp = new File(modelsDir, entry.fileName + ".part");
-        try {
-            if (!modelsDir.exists() && !modelsDir.mkdirs()) {
-                finish(new Snapshot(Status.ERROR, Failure.STORAGE,
-                        entry.key, displayName, -1));
+    private enum Outcome { DONE, ERROR, CANCELLED }
+
+    private static final class JobResult {
+        final Outcome outcome;
+        final Failure failure;
+
+        JobResult(Outcome outcome, Failure failure) {
+            this.outcome = outcome;
+            this.failure = failure;
+        }
+    }
+
+    private File dirFor(Kind kind) {
+        return kind == Kind.LLM
+                ? new File(getFilesDir(), LocalLlmModelStore.LLM_MODELS_DIR)
+                : new File(getFilesDir(), "models");
+    }
+
+    private void runQueue(ArrayDeque<Job> jobs, String packTitle,
+                          String activateAsr, String activateLlm) {
+        Job job;
+        while ((job = jobs.poll()) != null) {
+            currentKind = job.kind;
+            boolean last = jobs.isEmpty();
+            JobResult result = runJob(job, packTitle);
+            if (result.outcome == Outcome.CANCELLED) {
+                finish(new Snapshot(Status.CANCELLED, Failure.NONE,
+                        job.key, job.displayName, job.kind, packTitle, -1));
                 return;
             }
-            if (DeviceStorage.availableBytes(this, getFilesDir())
-                    < entry.sizeBytes + FREE_SPACE_MARGIN) {
-                finish(new Snapshot(Status.ERROR, Failure.SPACE,
-                        entry.key, displayName, -1));
+            if (result.outcome == Outcome.ERROR) {
+                finish(new Snapshot(Status.ERROR, result.failure,
+                        job.key, job.displayName, job.kind, packTitle, -1));
                 return;
+            }
+            if (!last) {
+                Job next = jobs.peek();
+                publish(new Snapshot(Status.DOWNLOADING, Failure.NONE,
+                        next.key, next.displayName, next.kind, packTitle, 0));
+                notifyProgress(next.displayName, 0);
+            }
+        }
+        if (packTitle != null) activatePack(activateAsr, activateLlm);
+        Job lastJob = lastCompleted;
+        finish(new Snapshot(Status.DONE, Failure.NONE,
+                lastJob != null ? lastJob.key : null,
+                lastJob != null ? lastJob.displayName : packTitle,
+                lastJob != null ? lastJob.kind : null, packTitle, 100));
+    }
+
+    private volatile Job lastCompleted;
+
+    /** Marks the pack's two pieces active; runs only on full success. */
+    private void activatePack(String asrFile, String llmFile) {
+        if (asrFile != null) {
+            MarkerFileHelper.writeString(this, "active_model", asrFile);
+        }
+        if (llmFile != null) {
+            new LocalLlmModelStore(getFilesDir()).setActiveModel(llmFile);
+            new SettingsManager(this).setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+        }
+    }
+
+    private JobResult runJob(Job job, String packTitle) {
+        File dir = dirFor(job.kind);
+        File dest = new File(dir, job.fileName);
+        File tmp = new File(dir, job.fileName + ".part");
+        try {
+            if (!dir.exists() && !dir.mkdirs()) {
+                return new JobResult(Outcome.ERROR, Failure.STORAGE);
+            }
+            if (dest.isFile() && dest.length() == job.sizeBytes) {
+                // Already here in its verified form: never re-download.
+                lastCompleted = job;
+                return new JobResult(Outcome.DONE, Failure.NONE);
+            }
+            if (DeviceStorage.availableBytes(this, getFilesDir())
+                    < job.sizeBytes + FREE_SPACE_MARGIN) {
+                return new JobResult(Outcome.ERROR, Failure.SPACE);
             }
             if (tmp.exists()) tmp.delete();
 
-            Failure failure = downloadToTemp(entry, tmp, displayName);
+            Failure failure = downloadToTemp(job, tmp, packTitle);
             if (cancelRequested) {
                 deleteQuietly(tmp);
-                finish(new Snapshot(Status.CANCELLED, Failure.NONE,
-                        entry.key, displayName, -1));
-                return;
+                return new JobResult(Outcome.CANCELLED, Failure.NONE);
             }
             if (failure != Failure.NONE) {
                 deleteQuietly(tmp);
-                finish(new Snapshot(Status.ERROR, failure,
-                        entry.key, displayName, -1));
-                return;
+                return new JobResult(Outcome.ERROR, failure);
             }
 
             publish(new Snapshot(Status.VERIFYING, Failure.NONE,
-                    entry.key, displayName, 100));
-            notifyProgress(entry, displayName, -2);
+                    job.key, job.displayName, job.kind, packTitle, 100));
+            notifyProgress(job.displayName, -2);
             String actualHash = FileSha256.sha256Hex(tmp);
             if (cancelRequested) {
                 deleteQuietly(tmp);
-                finish(new Snapshot(Status.CANCELLED, Failure.NONE,
-                        entry.key, displayName, -1));
-                return;
+                return new JobResult(Outcome.CANCELLED, Failure.NONE);
             }
-            if (!ModelDownloadCatalog.hashMatches(entry.sha256, actualHash)) {
+            if (!ModelDownloadCatalog.hashMatches(job.sha256, actualHash)) {
                 deleteQuietly(tmp);
-                finish(new Snapshot(Status.ERROR, Failure.CHECKSUM,
-                        entry.key, displayName, -1));
-                return;
+                return new JobResult(Outcome.ERROR, Failure.CHECKSUM);
             }
             if (!tmp.renameTo(dest)) {
                 deleteQuietly(tmp);
-                finish(new Snapshot(Status.ERROR, Failure.STORAGE,
-                        entry.key, displayName, -1));
-                return;
+                return new JobResult(Outcome.ERROR, Failure.STORAGE);
             }
-            finish(new Snapshot(Status.DONE, Failure.NONE,
-                    entry.key, displayName, 100));
+            lastCompleted = job;
+            return new JobResult(Outcome.DONE, Failure.NONE);
         } catch (Exception e) {
             deleteQuietly(tmp);
             if (cancelRequested) {
-                finish(new Snapshot(Status.CANCELLED, Failure.NONE,
-                        entry.key, displayName, -1));
-            } else {
-                Log.e(TAG, "Model download failed", e);
-                finish(new Snapshot(Status.ERROR, Failure.NETWORK,
-                        entry.key, displayName, -1));
+                return new JobResult(Outcome.CANCELLED, Failure.NONE);
             }
+            Log.e(TAG, "Model download failed", e);
+            return new JobResult(Outcome.ERROR, Failure.NETWORK);
         } finally {
             currentCall = null;
-            worker = null;
         }
     }
 
     /** Streams the model into the temp file; NONE on success. */
-    private Failure downloadToTemp(ModelDownloadCatalog.Entry entry, File tmp,
-                                   String displayName) {
+    private Failure downloadToTemp(Job job, File tmp, String packTitle) {
         OkHttpClient client = new OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(180, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .build();
-        Request request = new Request.Builder().url(entry.url).build();
+        Request request = new Request.Builder().url(job.url).build();
         Call call = client.newCall(request);
         currentCall = call;
         try (Response response = call.execute()) {
@@ -290,8 +456,8 @@ public class ModelDownloadService extends Service {
                             if (ModelDownloadProgress.shouldNotify(percent, lastPercent[0])) {
                                 lastPercent[0] = percent;
                                 publish(new Snapshot(Status.DOWNLOADING, Failure.NONE,
-                                        entry.key, displayName, percent));
-                                notifyProgress(entry, displayName, percent);
+                                        job.key, job.displayName, job.kind, packTitle, percent));
+                                notifyProgress(job.displayName, percent);
                             }
                         });
                 if (cancelRequested) return Failure.NONE;
@@ -346,7 +512,12 @@ public class ModelDownloadService extends Service {
     }
 
     private PendingIntent contentPendingIntent() {
-        Intent intent = new Intent(this, ModelsActivity.class);
+        // A companion download belongs to the post-processing screen;
+        // speech models and packs belong to the models screen.
+        Class<?> target = currentKind == Kind.LLM && current.packTitle == null
+                ? PostProcessSettingsActivity.class
+                : ModelsActivity.class;
+        Intent intent = new Intent(this, target);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(this, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -386,8 +557,7 @@ public class ModelDownloadService extends Service {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
     }
 
-    private void notifyProgress(ModelDownloadCatalog.Entry entry,
-                                String displayName, int percent) {
+    private void notifyProgress(String displayName, int percent) {
         if (!notificationsAllowed()) return;
         NotificationManager manager = notificationManager();
         if (manager == null) return;
@@ -404,7 +574,9 @@ public class ModelDownloadService extends Service {
         int icon;
         switch (snapshot.status) {
             case DONE:
-                text = getString(R.string.model_download_done, snapshot.displayName);
+                text = snapshot.packTitle != null
+                        ? getString(R.string.pack_installed, snapshot.packTitle)
+                        : getString(R.string.model_download_done, snapshot.displayName);
                 icon = android.R.drawable.stat_sys_download_done;
                 break;
             case CANCELLED:
@@ -413,9 +585,12 @@ public class ModelDownloadService extends Service {
                 break;
             case ERROR:
             default:
-                text = getString(snapshot.failure == Failure.CHECKSUM
-                        ? R.string.model_download_checksum_failed
-                        : R.string.model_download_failed, snapshot.displayName);
+                text = snapshot.packTitle != null
+                        && snapshot.failure != Failure.CHECKSUM
+                        ? getString(R.string.pack_install_failed, snapshot.packTitle)
+                        : getString(snapshot.failure == Failure.CHECKSUM
+                                ? R.string.model_download_checksum_failed
+                                : R.string.model_download_failed, snapshot.displayName);
                 icon = android.R.drawable.stat_notify_error;
                 break;
         }
