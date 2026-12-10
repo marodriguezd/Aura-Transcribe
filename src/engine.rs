@@ -455,12 +455,24 @@ fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
     }
 }
 
-fn correct_or_raw(text: String, use_ephemeral: bool) -> String {
+fn correct_or_raw(text: String, use_ephemeral: bool, dictation: bool) -> String {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if use_ephemeral {
+        let corrected = if use_ephemeral {
             crate::corrector::correct_if_enabled(&text)
         } else {
             crate::corrector::correct_persistent_only(&text)
+        };
+        // Deterministic cleanup (aura_core::cleanup) is the always-on,
+        // on-device counterpart of Wispr's cloud cleanup: it runs on final
+        // dictation text only — subtitles keep their own display pipeline
+        // and file transcription stays verbatim — after the dictionary
+        // corrector and before the optional LLM post-processing, which
+        // receives the already-cleaned text. The Settings toggle writes
+        // the `dictation_cleanup` marker; absent means on.
+        if dictation && crate::corrector::cleanup_enabled() {
+            crate::corrector::clean_dictation(&corrected)
+        } else {
+            corrected
         }
     }))
     .unwrap_or_else(|_| {
@@ -489,14 +501,14 @@ pub fn get_engine() -> Option<Arc<Mutex<Engine>>> {
 }
 
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, true)
+    transcribe_shared_with_task(engine, samples, None, true, true)
 }
 
 pub fn transcribe_file_shared(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
 ) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, false)
+    transcribe_shared_with_task(engine, samples, None, false, false)
 }
 
 pub fn transcribe_subtitle(
@@ -508,6 +520,7 @@ pub fn transcribe_subtitle(
         samples,
         Some(transcribe_cpp::Task::Transcribe),
         false,
+        false,
     )
 }
 
@@ -516,6 +529,7 @@ fn transcribe_shared_with_task(
     samples: Vec<f32>,
     task: Option<transcribe_cpp::Task>,
     use_ephemeral: bool,
+    dictation: bool,
 ) -> Result<String, String> {
     let _busy = AsrBusyGuard::acquire();
     let audio_secs = samples.len() as f64 / 16_000.0;
@@ -527,7 +541,7 @@ fn transcribe_shared_with_task(
             .transcribe_with_task(samples, task)
     });
 
-    let result = result.map(|text| correct_or_raw(text, use_ephemeral));
+    let result = result.map(|text| correct_or_raw(text, use_ephemeral, dictation));
     log::info!(
         "transcribed {:.1}s audio in {:.2}s",
         audio_secs,
@@ -571,7 +585,13 @@ fn stream_shared(
                 .run_stream(surface, rx, drain, on_partial)
         },
     );
-    result.map(|text| correct_or_raw(text, surface != StreamSurface::Subtitle))
+    result.map(|text| {
+        correct_or_raw(
+            text,
+            surface != StreamSurface::Subtitle,
+            surface == StreamSurface::Dictation,
+        )
+    })
 }
 
 pub fn supports_streaming_shared(engine: &Arc<Mutex<Engine>>) -> bool {
