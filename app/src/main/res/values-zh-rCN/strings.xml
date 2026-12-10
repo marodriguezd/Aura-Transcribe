@@ -56,8 +56,7 @@
     <string name="models_title">语音模型</string>
     <string name="models_section">语音模型</string>
     <string name="models_active_section">当前模型</string>
-    <string name="models_desc">内置模型开箱即用。您也可以导入任何已下载的 transcribe.cpp GGUF 模型。应用始终完全离线；下载在浏览器中进行。语音键盘在重启后采用新模型。</string>
-    <string name="models_builtin_sub">应用内置 · 40 种语言区域 · 流式 · 自动检测</string>
+    <string name="models_desc">应用不包含任何模型：当前使用的模型是本机上的一个文件——您在首次运行时选择的模型，或任何已下载的 transcribe.cpp GGUF 模型。应用始终完全离线；下载在浏览器中进行。语音键盘在重启后采用新模型。</string>
     <string name="models_loading">正在加载模型…</string>
     <string name="models_import">导入模型文件 (.gguf)</string>
     <string name="models_importing">正在导入 %1$s…</string>
