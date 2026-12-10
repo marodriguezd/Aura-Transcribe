@@ -182,17 +182,3 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeUn
         engine::unload();
     });
 }
-
-#[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_LocalLlmBridge_nativeIsModelLoaded(
-    mut env: JNIEnv,
-    _class: JClass,
-) -> jboolean {
-    jni_guard(&mut env, "nativeIsModelLoaded", JNI_FALSE, |_| {
-        if engine::is_model_loaded() {
-            JNI_TRUE
-        } else {
-            JNI_FALSE
-        }
-    })
-}
