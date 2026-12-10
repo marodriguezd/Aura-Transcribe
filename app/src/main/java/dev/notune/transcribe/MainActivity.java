@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.content.res.AssetManager;
 import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
@@ -1166,10 +1165,9 @@ public class MainActivity extends AppCompatActivity {
         statusText.setText(R.string.status_checking);
 
         final int generation = modelProbeGeneration.incrementAndGet();
-        final AssetManager assets = getAssets();
 
         new Thread(() -> {
-            final boolean ready = ModelAvailability.isModelReady(assets, getFilesDir());
+            final boolean ready = ModelAvailability.isModelReady(getFilesDir());
             runOnUiThread(() -> {
                 modelProbeInFlight = false;
 
