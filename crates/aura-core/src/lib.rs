@@ -1,9 +1,11 @@
 pub mod bigram;
+pub mod cleanup;
 pub mod context;
 pub mod corrector;
 pub mod phonetic;
 
 pub use bigram::{bigram_cosine, compute_bigrams, cosine_similarity_precomputed};
+pub use cleanup::clean_dictation;
 pub use context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
 pub use corrector::{
     apply_case, best_term, best_term_ephemeral, build_ephemeral_terms, build_term, correct,
