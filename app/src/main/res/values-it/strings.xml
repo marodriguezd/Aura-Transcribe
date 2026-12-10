@@ -250,7 +250,7 @@
     <string name="cw_card_subtitle">Sostituisce le parole riconosciute male che suonano come i tuoi termini. Funziona con ogni modello, completamente offline.</string>
     <string name="cw_card_button">Modifica parole personalizzate</string>
     <string name="cw_title">Parole personalizzate</string>
-    <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline.</string>
+    <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline. Una coppia scritta come sbagliata =&gt; giusta sostituisce la forma sbagliata con quella giusta.</string>
     <string name="cw_save">Salva</string>
     <string name="cw_saved">Salvato</string>
     <string name="cw_save_error">Salvataggio del dizionario non riuscito</string>
@@ -271,6 +271,13 @@
     <string name="cw_word_empty">Inserisci una parola</string>
     <string name="cw_word_duplicate">Questa parola è già nel dizionario</string>
     <string name="cw_word_deleted">Parola eliminata</string>
+    <string name="cw_candidates_title">Parole che Aura sta imparando</string>
+    <string name="cw_candidates_subtitle">Hai corretto queste parole dopo una dettatura. Accettane una per aggiungerla subito al tuo dizionario, oppure scartala. Una parola viene aggiunta da sola quando la stessa correzione compare due volte.</string>
+    <string name="cw_candidate_discard">Scarta</string>
+    <string name="cw_candidate_accepted">Aggiunta al tuo dizionario</string>
+    <string name="cw_candidate_discarded">Candidata scartata</string>
+    <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
+    <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
     <string name="snip_card_button">Modifica frammenti</string>
     <string name="snip_title">Frammenti</string>
     <string name="snip_subtitle">Pronuncia una frase di attivazione mentre detti e Aura inserisce il testo salvato: una firma e-mail, un indirizzo, una risposta standard. Funziona con la bolla fluttuante, con qualsiasi modello, interamente offline.</string>
