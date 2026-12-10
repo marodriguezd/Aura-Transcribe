@@ -224,6 +224,7 @@
     <string name="pp_test_connection">Testa il post-processing</string>
     <string name="pp_test_success">Il post-processing funziona</string>
     <string name="pp_test_error">Test del post-processing fallito: %1$s</string>
+    <string name="pp_lan_permission_denied">L\'accesso alla rete locale è disattivato, quindi Android potrebbe bloccare le connessioni a un server sulla tua rete</string>
     <string name="pp_not_configured_prompt">La post-elaborazione IA non è configurata. Aggiungi una chiave API nelle impostazioni.</string>
     <string name="pp_voice_edit_enable">Modalità modifica vocale (modifica testo selezionato)</string>
     <string name="pp_app_rules_button">Regole prompt per app</string>
