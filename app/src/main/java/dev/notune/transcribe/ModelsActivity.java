@@ -16,6 +16,9 @@ import android.widget.RadioButton;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -232,7 +235,11 @@ public class ModelsActivity extends AppCompatActivity {
             MarkerStore.STREAM_CONTEXT_RIGHT,
             MarkerStore.MODEL_THREADS,
             MarkerStore.HARDWARE_BACKEND,
-            MarkerStore.ACTIVE_MODEL
+            MarkerStore.ACTIVE_MODEL,
+            MarkerStore.CLOUD_ASR_ENGINE,
+            MarkerStore.CLOUD_ASR_PROVIDER,
+            MarkerStore.CLOUD_ASR_API_URL,
+            MarkerStore.CLOUD_ASR_MODEL
     };
 
     /**
@@ -259,6 +266,7 @@ public class ModelsActivity extends AppCompatActivity {
                 setupThreadsSpinner();
                 setupStreamLatencySpinner();
                 setupBackendSpinner();
+                setupCloudAsrControls();
 
                 com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
                         findViewById(R.id.switch_translate);
@@ -513,6 +521,127 @@ public class ModelsActivity extends AppCompatActivity {
 
         spinner.setEnabled(false);
         spinner.setAlpha(1f);
+    }
+
+    /**
+     * Wires the optional cloud transcription (BYOK) card. This screen is
+     * its home because it is a transcription-engine choice, next to the
+     * on-device model it replaces for the surfaces that support it. The
+     * engine spinner takes effect immediately (through the marker-io
+     * lane, like every other control here); provider, endpoint, model
+     * and API key are staged in the fields and persisted by the Save
+     * button, the key through the encrypted credential lane. Local is
+     * the default: the engine marker stays empty unless the user picks
+     * cloud here, and the disclosure line above the spinner states
+     * plainly that cloud sends audio off the device.
+     */
+    private void setupCloudAsrControls() {
+        Spinner engineSpinner = findViewById(R.id.spinner_cloud_engine);
+        if (engineSpinner == null) return;
+        View cloudArea = findViewById(R.id.cloud_asr_area);
+        Spinner providerSpinner = findViewById(R.id.spinner_cloud_provider);
+        TextInputLayout urlLayout = findViewById(R.id.layout_cloud_api_url);
+        TextInputEditText urlEdit = findViewById(R.id.edit_cloud_api_url);
+        TextInputEditText modelEdit = findViewById(R.id.edit_cloud_model);
+        TextInputLayout keyLayout = findViewById(R.id.layout_cloud_api_key);
+        TextInputEditText keyEdit = findViewById(R.id.edit_cloud_api_key);
+
+        List<String> engineLabels = new ArrayList<>(Arrays.asList(
+                getString(R.string.models_cloud_asr_engine_local),
+                getString(R.string.models_cloud_asr_engine_cloud)));
+        engineSpinner.setAdapter(spinnerAdapter(engineLabels));
+        boolean cloud = SettingsManager.CLOUD_ASR_ENGINE_CLOUD.equals(
+                readConfig(MarkerStore.CLOUD_ASR_ENGINE));
+        engineSpinner.setSelection(cloud ? 1 : 0, false);
+        cloudArea.setVisibility(cloud ? View.VISIBLE : View.GONE);
+        engineSpinner.setOnItemSelectedListener(new OnChoiceSelected() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                boolean wantCloud = position == 1;
+                boolean isCloud = SettingsManager.CLOUD_ASR_ENGINE_CLOUD.equals(
+                        readConfig(MarkerStore.CLOUD_ASR_ENGINE));
+                cloudArea.setVisibility(wantCloud ? View.VISIBLE : View.GONE);
+                if (wantCloud == isCloud) return;
+                writeConfig(MarkerStore.CLOUD_ASR_ENGINE,
+                        wantCloud ? SettingsManager.CLOUD_ASR_ENGINE_CLOUD : "");
+            }
+        });
+
+        List<String> providerIds = new ArrayList<>();
+        List<String> providerLabels = new ArrayList<>();
+        for (CloudAsrProviders.Provider p : CloudAsrProviders.PROVIDERS) {
+            providerIds.add(p.id);
+            providerLabels.add(p.label);
+        }
+        providerSpinner.setAdapter(spinnerAdapter(providerLabels));
+        String storedProvider = readConfig(MarkerStore.CLOUD_ASR_PROVIDER);
+        if (storedProvider.isEmpty()) storedProvider = CloudAsrProviders.PROVIDER_OPENAI;
+        int providerIndex = Math.max(0, providerIds.indexOf(storedProvider));
+        providerSpinner.setSelection(providerIndex, false);
+        applyCloudProviderVisibility(providerIds.get(providerIndex), urlLayout);
+        providerSpinner.setOnItemSelectedListener(new OnChoiceSelected() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                String providerId = providerIds.get(position);
+                applyCloudProviderVisibility(providerId, urlLayout);
+                // Stage the newly picked provider's default model when the
+                // field is empty or still holds another provider's default.
+                CloudAsrProviders.Provider provider =
+                        CloudAsrProviders.providerById(providerId);
+                String current = modelEdit.getText() != null
+                        ? modelEdit.getText().toString().trim() : "";
+                boolean holdsOtherDefault = false;
+                for (CloudAsrProviders.Provider p : CloudAsrProviders.PROVIDERS) {
+                    if (!p.id.equals(providerId) && p.defaultModel.equals(current)) {
+                        holdsOtherDefault = true;
+                    }
+                }
+                if (current.isEmpty() || holdsOtherDefault) {
+                    modelEdit.setText(provider.defaultModel);
+                }
+            }
+        });
+
+        urlEdit.setText(readConfig(MarkerStore.CLOUD_ASR_API_URL));
+        String storedModel = readConfig(MarkerStore.CLOUD_ASR_MODEL);
+        modelEdit.setText(storedModel.isEmpty()
+                ? CloudAsrProviders.providerById(providerIds.get(providerIndex)).defaultModel
+                : storedModel);
+
+        SettingsManager settings = new SettingsManager(this);
+        settings.readCloudAsrApiKey(this::runOnUiThread, read -> {
+            if (isFinishing() || isDestroyed()) return;
+            // An unreadable stored key leaves the field empty: saving a
+            // fresh key over it is the recovery, as in post-processing.
+            keyEdit.setText(read.status() == ApiKeyRead.Status.LOADED ? read.key() : "");
+        });
+
+        findViewById(R.id.btn_cloud_save).setOnClickListener(v -> {
+            int selected = providerSpinner.getSelectedItemPosition();
+            String providerId = providerIds.get(Math.max(0, selected));
+            String url = urlEdit.getText() != null ? urlEdit.getText().toString().trim() : "";
+            String model = modelEdit.getText() != null
+                    ? modelEdit.getText().toString().trim() : "";
+            String key = keyEdit.getText() != null ? keyEdit.getText().toString().trim() : "";
+            writeConfig(MarkerStore.CLOUD_ASR_PROVIDER, providerId);
+            writeConfig(MarkerStore.CLOUD_ASR_API_URL, url);
+            writeConfig(MarkerStore.CLOUD_ASR_MODEL, model);
+            keyLayout.setError(key.isEmpty()
+                    ? getString(R.string.models_cloud_asr_key_required) : null);
+            settings.setCloudAsrApiKey(key, this::runOnUiThread, saved -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (saved) {
+                    snackbar(getString(R.string.models_cloud_asr_saved));
+                } else {
+                    keyLayout.setError(getString(R.string.pp_api_key_save_failed));
+                }
+            });
+        });
+    }
+
+    private void applyCloudProviderVisibility(String providerId, TextInputLayout urlLayout) {
+        boolean custom = CloudAsrProviders.PROVIDER_CUSTOM.equals(providerId);
+        urlLayout.setVisibility(custom ? View.VISIBLE : View.GONE);
     }
 
     private String currentLanguageTag() {

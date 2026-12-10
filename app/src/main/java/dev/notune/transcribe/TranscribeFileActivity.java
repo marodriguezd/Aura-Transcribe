@@ -65,6 +65,19 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private ScrollView resultArea;
     private TextView resultText;
     private Button copyButton;
+    private TextView engineNote;
+
+    // Cloud ASR (opt-in BYOK) state for the current operation. Resolved
+    // once per file on the decode thread; cloudActive flips off for the
+    // rest of the file on the first cloud failure, and cloudNotice
+    // records why the on-device engine ended up doing the work so the
+    // result screen can say so.
+    private static final int CLOUD_NOTICE_NONE = 0;
+    private static final int CLOUD_NOTICE_FELL_BACK = 1;
+    private static final int CLOUD_NOTICE_NOT_CONFIGURED = 2;
+    private volatile CloudAsrClient cloudClient;
+    private volatile boolean cloudActive = false;
+    private volatile int cloudNotice = CLOUD_NOTICE_NONE;
     private View resultActions;
     private Button saveSrtButton;
     private Button shareSrtButton;
@@ -173,6 +186,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         resultArea = findViewById(R.id.result_area);
         resultText = findViewById(R.id.txt_result);
         copyButton = findViewById(R.id.btn_copy);
+        engineNote = findViewById(R.id.txt_engine_note);
         resultActions = findViewById(R.id.result_actions);
         saveSrtButton = findViewById(R.id.btn_save_srt);
         shareSrtButton = findViewById(R.id.btn_share_srt);
@@ -248,6 +262,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
         cancelRequested.set(true);
         currentOpId = NEXT_OP.incrementAndGet();
         try { cancelTranscription(); } catch (Throwable ignored) { }
+        CloudAsrClient client = cloudClient;
+        if (client != null) client.cancelInFlight();
         PostProcessor.cancelAllFor(this);
     }
 
@@ -255,6 +271,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         invalidateCurrentOperation();
         progressArea.setVisibility(View.VISIBLE);
         resultArea.setVisibility(View.GONE);
+        if (engineNote != null) engineNote.setVisibility(View.GONE);
         resultActions.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
         findViewById(R.id.btn_cancel).setVisibility(View.GONE);
@@ -302,6 +319,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (latch != null) latch.countDown();
         decodeStarted = true;
         resultArea.setVisibility(View.GONE);
+        if (engineNote != null) engineNote.setVisibility(View.GONE);
+        copyButton.setVisibility(View.GONE);
         resultActions.setVisibility(View.GONE);
         progressArea.setVisibility(View.VISIBLE);
         progressBar.setVisibility(View.VISIBLE);
@@ -352,6 +371,17 @@ public class TranscribeFileActivity extends AppCompatActivity {
         saveSrtButton.setVisibility(hasSrt ? View.VISIBLE : View.GONE);
         shareSrtButton.setVisibility(hasSrt ? View.VISIBLE : View.GONE);
         resultText.setText(text);
+        if (engineNote != null) {
+            if (cloudNotice == CLOUD_NOTICE_FELL_BACK) {
+                engineNote.setText(getString(R.string.file_cloud_fallback));
+                engineNote.setVisibility(View.VISIBLE);
+            } else if (cloudNotice == CLOUD_NOTICE_NOT_CONFIGURED) {
+                engineNote.setText(getString(R.string.file_cloud_not_configured));
+                engineNote.setVisibility(View.VISIBLE);
+            } else {
+                engineNote.setVisibility(View.GONE);
+            }
+        }
     }
 
     /**
@@ -386,7 +416,9 @@ public class TranscribeFileActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
-                runOnUiThread(() -> statusText.setText(getString(R.string.file_transcribing)));
+                resolveCloudForOperation(opId);
+                runOnUiThread(() -> statusText.setText(getString(cloudActive
+                        ? R.string.file_cloud_transcribing : R.string.file_transcribing)));
                 decodeAndTranscribeStreaming(audioUri, opId);
             } catch (CancellationException e) {
             } catch (BoundedSourceCopy.SourceTooLargeException tooLarge) {
@@ -403,6 +435,42 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 showError(getString(R.string.file_error_decode));
             }
         }, "file-decode").start();
+    }
+
+    /**
+     * Resolves the cloud configuration for this operation on the decode
+     * thread (credential reads never happen on the main thread; the
+     * credential lane delivers through a latch). Cloud is used only when
+     * the user selected it in Models AND a complete configuration with
+     * an API key resolves; a selected-but-unconfigured cloud falls back
+     * to the on-device engine for the whole file with a notice.
+     */
+    private void resolveCloudForOperation(int opId) {
+        cloudActive = false;
+        cloudNotice = CLOUD_NOTICE_NONE;
+        cloudClient = null;
+        SettingsManager settings = new SettingsManager(this);
+        if (!settings.isCloudAsrEngineSelected()) return;
+
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<CloudAsrConfig> resolved = new AtomicReference<>(null);
+        settings.readCloudAsrConfig(Runnable::run, config -> {
+            resolved.set(config);
+            latch.countDown();
+        });
+        try {
+            latch.await(15, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (cancelRequested.get() || opId != currentOpId) return;
+        CloudAsrConfig config = resolved.get();
+        if (config != null && config.isConfigured()) {
+            cloudClient = new CloudAsrClient(config);
+            cloudActive = true;
+        } else {
+            cloudNotice = CLOUD_NOTICE_NOT_CONFIGURED;
+        }
     }
 
     private long queryDeclaredSize(Uri uri) {
@@ -600,12 +668,37 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 : FileAudioChunks.resample(source, length, sampleRate, TARGET_SAMPLE_RATE);
         if (pcm.length == 0) return;
 
-        // This chunk's slice of the source audio, for its SRT cue. The chunk
+        // This chunk's slice of the source audio, for its SRT cue,
+        // recorded before the cloud branch so a cloud-transcribed chunk
+        // gets its cue too (its text never reaches onTextTranscribed). The chunk
         // array is filled at the source rate, so length frames are
         // length/sampleRate seconds regardless of the resampling above.
         pendingCueStartMs = nextChunkStartMs;
         pendingCueDurationMs = Math.round(length * 1000.0 / sampleRate);
         nextChunkStartMs += pendingCueDurationMs;
+
+        if (cloudActive) {
+            // The existing 30-second chunk cadence doubles as the cloud
+            // request size: one 16 kHz mono WAV chunk is ~1 MB, far
+            // under every provider's per-request limit (enforced again
+            // in CloudAsrRequests.build). Any failure flips the rest of
+            // the file — starting with this chunk — back to the
+            // on-device engine, and the result screen says so.
+            try {
+                String text = cloudClient.transcribe(WavEncoder.encode(pcm, TARGET_SAMPLE_RATE));
+                if (text != null && !text.trim().isEmpty()) {
+                    chunkTexts.add(text.trim());
+                    srtCues.add(new SrtFormatter.Cue(pendingCueStartMs,
+                            pendingCueStartMs + pendingCueDurationMs, text.trim()));
+                }
+                return;
+            } catch (CloudAsrRequests.CloudAsrException e) {
+                Log.w(TAG, "Cloud transcription failed; falling back to the on-device "
+                        + "model for the rest of this file: " + e.getMessage());
+                cloudActive = false;
+                cloudNotice = CLOUD_NOTICE_FELL_BACK;
+            }
+        }
 
         CountDownLatch latch = new CountDownLatch(1);
         chunkError.set(null);

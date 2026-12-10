@@ -59,7 +59,12 @@ public class MarkerStoreTest {
                 "app_ui_language",
                 "dictation_history",
                 "notes",
-                "snippets"), Arrays.asList(MarkerStore.ALL));
+                "snippets",
+                "cloud_asr_engine",
+                "cloud_asr_provider",
+                "cloud_asr_api_url",
+                "cloud_asr_model",
+                "cloud_asr_api_key_enc"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test

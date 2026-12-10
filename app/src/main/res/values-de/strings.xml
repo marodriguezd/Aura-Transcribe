@@ -528,7 +528,6 @@
     <string name="nav_dictionary">Wörterbuch</string>
     <string name="nav_style">Stil</string>
     <string name="nav_settings">Einstellungen</string>
-
     <!-- Quick notes (scratchpad) and backup export/import -->
     <string name="notes_title">Notizen</string>
     <string name="notes_subtitle">Kurze Notizen, die auf diesem Gerät bleiben. Ein Diktat, das in der Zwischenablage landet — wenn kein Textfeld es aufnehmen kann — wird auch hier gespeichert.</string>
@@ -555,4 +554,16 @@
     <string name="backup_import_done">Sicherung wiederhergestellt</string>
     <string name="backup_import_invalid">Diese Datei ist keine gültige Aura-Sicherung</string>
     <string name="backup_io_error">Die Sicherungsdatei konnte nicht gelesen oder geschrieben werden</string>
+    <string name="models_cloud_asr_section">Transkriptions-Engine</string>
+    <string name="models_cloud_asr_desc">Wähle, wie Sprache in Text verwandelt wird. Das Modell auf dem Gerät ist der Standard und funktioniert vollständig offline.</string>
+    <string name="models_cloud_asr_disclosure">Auf dem Gerät: Audio verlässt dieses Telefon nie. Cloud: Das Audio wird an den Anbieter unten gesendet, damit er es transkribiert. Wähle die Cloud nur, wenn du das akzeptierst.</string>
+    <string name="models_cloud_asr_engine_local">Modell auf dem Gerät (Standard)</string>
+    <string name="models_cloud_asr_engine_cloud">Cloud-Anbieter (dein API-Schlüssel)</string>
+    <string name="models_cloud_asr_model">Transkriptionsmodell</string>
+    <string name="models_cloud_asr_save">Cloud-Einstellungen speichern</string>
+    <string name="models_cloud_asr_saved">Cloud-Transkriptionseinstellungen gespeichert</string>
+    <string name="models_cloud_asr_key_required">Gib den API-Schlüssel des Anbieters ein, um die Cloud-Transkription zu nutzen.</string>
+    <string name="file_cloud_transcribing">Transkription mit dem Cloud-Anbieter…</string>
+    <string name="file_cloud_fallback">Der Cloud-Anbieter konnte diese Datei nicht transkribieren, also wurde stattdessen das Modell auf dem Gerät verwendet.</string>
+    <string name="file_cloud_not_configured">Die Cloud-Transkription ist nicht vollständig konfiguriert, also wurde stattdessen das Modell auf dem Gerät verwendet.</string>
 </resources>

@@ -333,6 +333,122 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return credentialMigration(appContext, legacyPrefs(appContext)).forget();
     }
 
+    // ------------------------------------------------------- cloud ASR
+    //
+    // Optional BYOK transcription layer. The on-device engine is the
+    // default: the engine marker is absent (local) unless the user
+    // explicitly picks cloud in Models. The API key lives in its own
+    // SecureCredentialStore file (same AES-256-GCM + KeyStore machinery
+    // as the post-processing key, separate store instance) and is only
+    // ever read or written on the credential lane.
+
+    public static final String CLOUD_ASR_ENGINE_CLOUD = "cloud";
+
+    public boolean isCloudAsrEngineSelected() {
+        return CLOUD_ASR_ENGINE_CLOUD.equals(readMarker(MarkerStore.CLOUD_ASR_ENGINE));
+    }
+
+    public void setCloudAsrEngine(boolean cloud) {
+        writeMarker(MarkerStore.CLOUD_ASR_ENGINE, cloud ? CLOUD_ASR_ENGINE_CLOUD : "");
+    }
+
+    public String getCloudAsrProviderId() {
+        String value = readMarker(MarkerStore.CLOUD_ASR_PROVIDER);
+        return (value == null || value.isEmpty())
+                ? CloudAsrProviders.PROVIDER_OPENAI : value.trim();
+    }
+
+    public void setCloudAsrProviderId(String id) {
+        writeMarker(MarkerStore.CLOUD_ASR_PROVIDER,
+                (id == null || id.isEmpty()) ? CloudAsrProviders.PROVIDER_OPENAI : id);
+    }
+
+    public String getCloudAsrApiUrl() {
+        String value = readMarker(MarkerStore.CLOUD_ASR_API_URL);
+        return value == null ? "" : value;
+    }
+
+    public void setCloudAsrApiUrl(String url) {
+        writeMarker(MarkerStore.CLOUD_ASR_API_URL, url == null ? "" : url.trim());
+    }
+
+    /** The stored cloud model name, or the provider's default. */
+    public String getCloudAsrModelName() {
+        CloudAsrProviders.Provider provider =
+                CloudAsrProviders.providerById(getCloudAsrProviderId());
+        return CloudAsrConfig.resolveModel(provider, readMarker(MarkerStore.CLOUD_ASR_MODEL));
+    }
+
+    public void setCloudAsrModelName(String model) {
+        writeMarker(MarkerStore.CLOUD_ASR_MODEL, model == null ? "" : model.trim());
+    }
+
+    private static SecureCredentialStore cloudAsrStore(File filesDir) {
+        return new SecureCredentialStore(filesDir, new AndroidCredentialKeyProvider(),
+                MarkerStore.CLOUD_ASR_API_KEY_ENC);
+    }
+
+    private ApiKeyRead readCloudAsrApiKeyOnLane() {
+        SecureCredentialStore store = cloudAsrStore(appContext.getFilesDir());
+        if (!store.exists()) return ApiKeyRead.absent();
+        try {
+            String key = store.read();
+            return key != null ? ApiKeyRead.loaded(key) : ApiKeyRead.absent();
+        } catch (SecureCredentialStore.CredentialStoreException e) {
+            Log.e(TAG, "Stored cloud ASR API key could not be decrypted ("
+                    + e.getClass().getSimpleName() + "); re-enter it in Models");
+            return ApiKeyRead.unreadable();
+        }
+    }
+
+    public void readCloudAsrApiKey(Executor callbackExecutor, Consumer<ApiKeyRead> callback) {
+        if (callback == null) return;
+        CREDENTIAL_OPS.submitValue(this::readCloudAsrApiKeyOnLane, callbackExecutor,
+                result -> callback.accept(result != null ? result : ApiKeyRead.unreadable()));
+    }
+
+    public void setCloudAsrApiKey(String key, Executor callbackExecutor, ApiKeyCallback callback) {
+        boolean delete = (key == null || key.isEmpty());
+        CREDENTIAL_OPS.submit(
+                () -> {
+                    SecureCredentialStore store = cloudAsrStore(appContext.getFilesDir());
+                    if (delete) return store.delete();
+                    try {
+                        store.store(key);
+                        return true;
+                    } catch (SecureCredentialStore.CredentialStoreException e) {
+                        Log.e(TAG, "Cloud ASR API key could not be stored ("
+                                + e.getClass().getSimpleName() + ")");
+                        return false;
+                    }
+                },
+                callbackExecutor,
+                callback == null ? null : callback::onApiKeySaved);
+    }
+
+    /**
+     * Resolves the full cloud configuration (provider, endpoint, model
+     * and decrypted key) on the credential lane. The result is only
+     * usable when {@link CloudAsrConfig#isConfigured()} holds.
+     */
+    public void readCloudAsrConfig(Executor callbackExecutor, Consumer<CloudAsrConfig> callback) {
+        if (callback == null) return;
+        CREDENTIAL_OPS.submitValue(this::resolveCloudAsrConfigOnLane, callbackExecutor,
+                result -> callback.accept(result != null ? result
+                        : new CloudAsrConfig(null, "", "", "", null)));
+    }
+
+    private CloudAsrConfig resolveCloudAsrConfigOnLane() {
+        CloudAsrProviders.Provider provider =
+                CloudAsrProviders.providerById(getCloudAsrProviderId());
+        ApiKeyRead key = readCloudAsrApiKeyOnLane();
+        return new CloudAsrConfig(provider,
+                CloudAsrConfig.resolveBaseUrl(provider, getCloudAsrApiUrl()),
+                CloudAsrConfig.resolveModel(provider, readMarker(MarkerStore.CLOUD_ASR_MODEL)),
+                key.hasCredential() ? key.key() : "",
+                readMarker(MarkerStore.MODEL_LANGUAGE));
+    }
+
     public String getModelName() {
         String value = readMarker(MarkerStore.PP_MODEL);
         return (value == null || value.isEmpty()) ? DEFAULT_MODEL : value;

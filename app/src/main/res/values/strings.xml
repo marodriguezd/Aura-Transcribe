@@ -562,7 +562,6 @@
     <string name="nav_dictionary">Dictionary</string>
     <string name="nav_style">Style</string>
     <string name="nav_settings">Settings</string>
-
     <!-- Quick notes (scratchpad) and backup export/import -->
     <string name="notes_title">Notes</string>
     <string name="notes_subtitle">Quick notes kept on this device. A dictation that ends on the clipboard — when there is no text field to receive it — is saved here too.</string>
@@ -589,4 +588,16 @@
     <string name="backup_import_done">Backup restored</string>
     <string name="backup_import_invalid">That file is not a valid Aura backup</string>
     <string name="backup_io_error">Could not read or write the backup file</string>
+    <string name="models_cloud_asr_section">Transcription engine</string>
+    <string name="models_cloud_asr_desc">Choose how speech becomes text. The on-device model is the default and works fully offline.</string>
+    <string name="models_cloud_asr_disclosure">On-device: audio never leaves this phone. Cloud: the audio is sent to the provider below so it can be transcribed. Only choose cloud if you accept that.</string>
+    <string name="models_cloud_asr_engine_local">On-device model (default)</string>
+    <string name="models_cloud_asr_engine_cloud">Cloud provider (your API key)</string>
+    <string name="models_cloud_asr_model">Transcription model</string>
+    <string name="models_cloud_asr_save">Save cloud settings</string>
+    <string name="models_cloud_asr_saved">Cloud transcription settings saved</string>
+    <string name="models_cloud_asr_key_required">Enter the provider\'s API key to use cloud transcription.</string>
+    <string name="file_cloud_transcribing">Transcribing with the cloud provider…</string>
+    <string name="file_cloud_fallback">The cloud provider could not transcribe this file, so the on-device model was used instead.</string>
+    <string name="file_cloud_not_configured">Cloud transcription is not fully configured, so the on-device model was used instead.</string>
 </resources>
