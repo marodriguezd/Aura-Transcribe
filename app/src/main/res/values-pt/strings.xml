@@ -278,6 +278,32 @@
     <string name="cw_candidate_discarded">Candidata descartada</string>
     <string name="cw_pair_invalid">Um par de substituição precisa de texto dos dois lados de =&gt;</string>
     <string name="cw_pair_hint">Dica: se a Aura percebe sempre mal uma palavra, introduza um par como madriz =&gt; Madrid e a forma errada será substituída automaticamente.</string>
+    <string name="snip_card_button">Editar trechos</string>
+    <string name="snip_title">Trechos</string>
+    <string name="snip_subtitle">Diga uma frase de ativação ao ditar e a Aura insere o texto guardado: uma assinatura de e-mail, uma morada, uma resposta padrão. Funciona na bolha flutuante, com qualquer modelo, totalmente offline.</string>
+    <string name="snip_search_hint">Pesquisar trechos</string>
+    <string name="snip_empty">Ainda não há trechos. Adicione uma frase de ativação e o texto que ela deve inserir.</string>
+    <string name="snip_no_results">Nenhum trecho corresponde à pesquisa.</string>
+    <string name="snip_add_snippet">Adicionar trecho</string>
+    <string name="snip_add">Adicionar</string>
+    <string name="snip_add_title">Adicionar trecho</string>
+    <string name="snip_edit_title">Editar trecho</string>
+    <string name="snip_edit_snippet">Editar trecho</string>
+    <string name="snip_delete_snippet">Eliminar trecho</string>
+    <string name="snip_delete">Eliminar</string>
+    <string name="snip_delete_title">Eliminar trecho?</string>
+    <string name="snip_delete_message">“%1$s” e o seu texto serão removidos.</string>
+    <string name="snip_trigger_hint">Frase de ativação, ex.: a minha assinatura de e-mail</string>
+    <string name="snip_expansion_hint">Texto a inserir</string>
+    <string name="snip_save">Guardar</string>
+    <string name="snip_saved">Guardado</string>
+    <string name="snip_save_error">Falha ao guardar os trechos</string>
+    <string name="snip_deleted">Trecho eliminado</string>
+    <string name="snip_trigger_empty">Introduza uma frase de ativação</string>
+    <string name="snip_expansion_empty">Introduza o texto a inserir</string>
+    <string name="snip_trigger_too_long">As frases de ativação estão limitadas a 60 caracteres</string>
+    <string name="snip_expansion_too_long">O texto do trecho está limitado a 4000 caracteres</string>
+    <string name="snip_duplicate">Essa frase de ativação já existe</string>
 
     <!-- Build de depuração: o modelo é baixado no primeiro lançamento para manter o APK pequeno -->
     <string name="model_choice_title">Escolha o seu modelo de voz</string>
