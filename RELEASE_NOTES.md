@@ -1,9 +1,9 @@
 # Aura Transcribe v1.0.10
 
-1.0.10 completes the Wispr-Flow-inspired redesign of the whole interface, keeping everything on the device and free.
+Aura Transcribe 1.0.10 finishes the Wispr-inspired interface pass and turns model management into something the app does itself, while recognition stays fully on the device and free.
 
-The home screen now shows real dictation statistics, a short guide to start dictating anywhere, and today's dictations with tap to copy. Custom words become a searchable dictionary with an honest empty state, and each context — Personal, Work, Email or Other — can carry its own style, shown with a real example. The floating bubble gains two modes: a compact pill with just the waveform, and an expanded card where the live transcript grows as you speak on the streaming model, while the non-streaming model keeps honest states and never fakes partial text.
+The home screen shows real dictation statistics, a short guide to dictating anywhere, and today's dictations with tap to copy. The dictionary is searchable, and each style context — Personal, Work, Email or Other — carries its own profile with a real example. The floating bubble appears only over a focused text field, rests as a quiet square with the Aura mark, opens into a three-piece capsule whose waveform now reacts clearly to your voice, and always stays above the keyboard.
 
-The first-run dialog now lets you choose between the two recommended models, explaining which one streams live and which one suits the bubble best. Underneath, the speech engine moves to a newer transcribe-cpp release, the resting pill shows only a gently breathing waveform, and the remaining disk reads behind the interface move off the main thread.
+Models no longer need a browser. The nine speech models download inside the app with a progress notification, and every file is verified against its pinned SHA-256 before it is installed. On top of that, three packs pair a speech model with a small local language model for offline post-processing, sized to what your phone can actually run, and the per-surface suggestions now live under Recommended models.
 
-The release is verified by the same automated gates as every version: unit tests, translation and licence checks, native alignment, and a signed release dry run. Recognition stays fully offline; the local model and the optional post-processing keep their existing behaviour.
+Nothing about the promise changes: no account, no weekly limit, no cloud recognition. The release is verified by the project's automated gates — unit tests, translation and licence checks, native alignment and a signed dry run.

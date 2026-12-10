@@ -1,6 +1,6 @@
 # progress.md — 1.0.10: documentación al día y backlog técnico
 
-> **Estado: `1.0.10` EN CURSO en `feat/v1.0.10` (creada desde `main` `9a5c5e7`, con `1.0.9` ya mergeado vía PR `#29`). Objetivo: actualizar la documentación y cerrar el backlog técnico opcional.**
+> **Estado: `1.0.10` COMPLETA en `main` `deb103d` (última fusión: PR `#59`, packs ASR+LLM). En curso: el plan de arreglos de la auditoría completa del 10 dic 2026 (13 ramas, una a una). La publicación (tags `v1.0.9`/`v1.0.10` y release) sigue sin hacerse: la decide Miguel.**
 > Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7). El plan de `1.0.9` vive en `plan.md` como registro cerrado.
 > Este archivo es el **único tracker** de `1.0.10`: todo cambio actualiza §1, §2 y §6 en el mismo commit.
 
@@ -9,7 +9,7 @@
 ## 0. Cómo reanudar (leer primero)
 
 1. Lee `AGENTS.md` y este `progress.md` (§1 y `## 8. Siguiente acción exacta`).
-2. Comprueba estado real antes de tocar nada: `git status -sb`, `git branch -a`, `gh run list -b feat/v1.0.10 -L 5`.
+2. Comprueba estado real antes de tocar nada: `git status -sb`, `git branch -a`, `gh run list -b main -L 5`.
 3. Reglas no negociables:
    - **IME completamente fuera de alcance:** no modifiques `RustInputMethodService.java`, `ime_layout.xml`, `bg_ime_key.xml`, `bg_ime_record.xml` ni `bg_dictation_card.xml`.
    - **Stack nativo:** Java 17 + XML + M3 (`?attr/color*`) + vistas `Canvas` (sin Kotlin ni Compose, `minSdk = 26`, 8 locales completas).
@@ -22,16 +22,16 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **Cierre: bump a `1.0.10` (`versionCode 61`) + `CHANGELOG.md` + `RELEASE_NOTES.md` en PR a `main`; pendiente CI verde, release en seco y fusión.** |
-| Rama activa | `feat/version-1.0.10` (creada desde `main` `4e3091c`); la antigua `feat/v1.0.10` se fusionó en el PR `#30` y se borró |
-| Versión en `app/build.gradle.kts` | `1.0.10` (`versionCode 61`); bump hecho en el commit de cierre |
-| Baseline | `main` `4e3091c` (merge del PR `#31`; rediseño Wispr completo: Reference `#32`, Home `#34`, Dictionary + Style `#33`, Burbuja `#31`) |
-| Estado de CI (GitHub Actions) | **PR de cierre pendiente de crear** (la CI de `main` `4e3091c` está verde: run `48341876220`, ambos jobs `success`, APK debug enviado a Telegram). |
+| Fase actual | **`1.0.10` completa en `main`: todo el alcance está fusionado (documentación, backlog, motor `0.6.0`, rediseño Wispr, descargas en la app y packs). En curso: el plan de 13 ramas de la auditoría completa del 10 dic 2026, aprobado por Miguel y ejecutado rama a rama.** |
+| Rama activa | Sin rama única activa: `main` en `deb103d`; cada arreglo de la auditoría va en su propia rama `feat/*`/`fix/*`/`refactor/*` con su PR (esta actualización de documentación es la rama 12, `feat/audit-release-docs`) |
+| Versión en `app/build.gradle.kts` | `1.0.10` (`versionCode 61`); sin bump nuevo en el plan de auditoría |
+| Baseline | `main` `deb103d` (merge del PR `#59`; cadena completa del 10 dic: `#50` onda, `#55` glifos, `#56` burbuja sobre el teclado, `#57` fila fantasma, `#58` descargas en la app, `#59` packs) |
+| Estado de CI (GitHub Actions) | Verde en la fusión del PR `#59` (ambos jobs `success` a la primera); cada rama del plan se verifica en su PR antes de hablar de fusionarla |
 | Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
-| Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
-| Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
-| Trabajo actual | Descarga de modelos dentro de la app en `feat/in-app-model-download` (desde `main` `e591be3`): decisión explícita de Miguel (10 dic 2026) — los modelos conocidos se descargan en la app con notificación de progreso, aunque la app se conecte cuando el usuario lo pide; el reconocimiento sigue 100% en el dispositivo. Catálogo puro nuevo `ModelDownloadCatalog` (URL con revisión fijada + SHA-256 + tamaño de los 9 modelos, de `MODEL_LICENSE.md`) y `ModelDownloadService` (FGS `dataSync` en el único proceso, una descarga a la vez, verificación SHA-256 antes de instalar en `filesDir()/models/` como una importación más, cancelación y estados finales honestos; sin reanudación); los packs y el diálogo de modelos descargan en la app, la fila de la organización sigue en el navegador y la importación manual sigue sin verificar (documentado); ver §2.T y `docs/ui/in-app-model-download.md`. **Ya en `main` la descarga; sobre ella va `feat/model-packs-asr-llm`**: packs de verdad (ASR + LLM compañero) con el diseño aprobado por Miguel (decisión D69): catálogo LLM con pines `LlmDownloadCatalog`, servicio generalizado a dos destinos y cola de pack con activación al completar, política pura `ModelPacks`, UI de packs y renombre del diálogo anterior a «Modelos recomendados», posprocesado descargando desde el catálogo; ver §2.U y `docs/ui/model-packs-asr-llm.md`. |
+| Tags `v1.0.9` / `v1.0.10` | **NO creados**: la publicación (tags y release) es decisión pendiente de Miguel |
+| Dispositivo físico (`A059`) | Samsung A059 (Android 17); ronda de pruebas del 10 dic hecha con él; quedan pendientes las comprobaciones visuales de lo fusionado ese día (ver §8) y el backlog de hardware (§2.C) |
+| Trabajo actual | Auditoría completa del 10 dic 2026 sobre `main` `deb103d` (6 auditores en paralelo, uno por área; sin hallazgos críticos, 6 altos) y ejecución de su plan de 13 ramas aprobado por Miguel, una a una con su PR y su CI. Decisiones pendientes de Miguel: el aprendizaje de correcciones por accesibilidad (declarar `typeViewTextChanged`, con su revisión de privacidad, o retirar la maquinaria de observación, hoy inalcanzable) y la publicación (tags/release). |
 
 ---
 
@@ -303,6 +303,6 @@
 
 ## 8. Siguiente acción exacta
 
-1. Smoke en `A059` de la burbuja minimalista y del motor `0.6.0`.
-3. Probar el backlog de hardware (§2.C) en `A059`.
-4. Cerrar: bump a `1.0.10`, `CHANGELOG.md`, `RELEASE_NOTES.md`, release en seco y PR a `main`.
+1. Seguir el plan de la auditoría del 10 dic 2026 rama a rama (13 ramas; la 12, esta documentación, en curso): cada rama con su PR y su CI verde, y cada fusión hablada con Miguel antes de ejecutarla.
+2. Comprobaciones visuales en `A059` de lo fusionado el 10 dic: onda viva, glifos centrados, burbuja sobre el teclado, descarga de un modelo de principio a fin (con cancelación y modo avión) y packs de principio a fin; después, el backlog de hardware (§2.C).
+3. Cuando Miguel lo decida: tags `v1.0.9`/`v1.0.10` y release. Hasta entonces, ni tags ni publicación.
