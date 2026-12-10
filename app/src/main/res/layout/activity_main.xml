@@ -58,7 +58,11 @@
                  upsell, no account: Aura is 100% offline. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_home_stats"
-                style="@style/AuraCard">
+                style="@style/AuraCard"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/home_stats_open_insights"
+                app:rippleColor="?attr/colorPrimary">
 
                 <LinearLayout
                     android:layout_width="match_parent"
