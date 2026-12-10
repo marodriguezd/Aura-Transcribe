@@ -226,6 +226,7 @@
     <string name="pp_test_connection">Tester le post-traitement</string>
     <string name="pp_test_success">Le post-traitement fonctionne</string>
     <string name="pp_test_error">Échec du test de post-traitement : %1$s</string>
+    <string name="pp_lan_permission_denied">L\'accès au réseau local est désactivé, Android peut donc bloquer les connexions à un serveur de votre propre réseau</string>
     <string name="pp_not_configured_prompt">Le post-traitement IA n\'est pas configuré. Veuillez ajouter une clé API dans les paramètres.</string>
     <string name="pp_voice_edit_enable">Mode d\'édition vocale (modifier le texte sélectionné)</string>
     <string name="pp_app_rules_button">Règles de prompt par application</string>

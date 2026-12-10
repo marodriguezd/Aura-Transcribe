@@ -100,15 +100,6 @@ public final class LocalLlmBridge {
         unload();
     }
 
-    public static boolean isModelLoaded() {
-        if (!sNativeLoaded) return false;
-        try {
-            return nativeIsModelLoaded();
-        } catch (UnsatisfiedLinkError ignored) {
-            return false;
-        }
-    }
-
     static boolean isLibraryLoadedForTest() {
         return sNativeLoaded;
     }
@@ -138,25 +129,6 @@ public final class LocalLlmBridge {
         return Math.max(MIN_MAX_TOKENS, Math.min(MAX_MAX_TOKENS, maxTokens));
     }
 
-    public static String sanitizeOutput(String raw) {
-        if (raw == null || raw.isEmpty()) return "";
-        String stripped = ReasoningOutput.stripThinkBlocks(raw).trim();
-        if (isEmptyCodeFence(stripped)) return "";
-        return stripped;
-    }
-
-    private static boolean isEmptyCodeFence(String trimmed) {
-        if (!trimmed.startsWith("```") || !trimmed.endsWith("```") || trimmed.length() < 6) return false;
-        String inner = trimmed.substring(3, trimmed.length() - 3);
-        int newlineIdx = inner.indexOf('\n');
-        if (newlineIdx >= 0) {
-            String langLine = inner.substring(0, newlineIdx).trim();
-            String body = inner.substring(newlineIdx + 1).trim();
-            return !langLine.contains(" ") && body.isEmpty();
-        }
-        return inner.trim().isEmpty();
-    }
-
     private static native boolean nativeLoadModel(String modelPath, int threads, int contextSize);
 
     private static native String nativeGenerate(String systemPrompt, String userPrompt, int maxTokens);
@@ -164,6 +136,4 @@ public final class LocalLlmBridge {
     private static native void nativeCancel();
 
     private static native void nativeUnload();
-
-    private static native boolean nativeIsModelLoaded();
 }
