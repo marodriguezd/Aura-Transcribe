@@ -1,8 +1,10 @@
 package dev.notune.transcribe;
 
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.text.format.Formatter;
@@ -22,6 +24,7 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -47,51 +50,51 @@ public class ModelsActivity extends AppCompatActivity {
         NativeLibraries.ensureAsrLoaded(TAG, true);
     }
 
+    /**
+     * Display rows of the downloads dialog. The rows carry no URL: the
+     * downloadable models resolve through {@link ModelDownloadCatalog}
+     * (keyed by {@link ModelLanguageGrades#keyForLinkName}), which is
+     * the single source for URL, file name, size and pinned SHA-256, so
+     * a row can never drift from what the in-app download fetches and
+     * verifies. Only the last row — the Hugging Face organisation page,
+     * for models the catalog does not carry — still opens the browser.
+     */
     private static final class ModelLink {
         final String name;
         final int descRes;
         final String size;
-        final String url;
 
-        ModelLink(String name, int descRes, String size, String url) {
+        ModelLink(String name, int descRes, String size) {
             this.name = name;
             this.descRes = descRes;
             this.size = size;
-            this.url = url;
         }
     }
 
+    private static final String BROWSE_URL = "https://huggingface.co/handy-computer";
+
     private static final ModelLink[] MODEL_LINKS = {
-            new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB",
-                    "https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf/resolve/1c3f0d5378fdd358905cc410a93ed9e64f52d170/parakeet-tdt_ctc-110m-Q8_0.gguf"),
-            new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB",
-                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-q8_0.gguf"),
-            new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB",
-                    "https://huggingface.co/handy-computer/SenseVoiceSmall-gguf/resolve/ff8f085a8fa2e5ccae0e849ef19ebc6dc18e608b/SenseVoiceSmall-Q8_0.gguf"),
-            new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB",
-                    "https://huggingface.co/handy-computer/whisper-small-gguf/resolve/4afdc7942ecf1997f359deae48a63506b062eac4/whisper-small-Q8_0.gguf"),
+            new ModelLink("Parakeet TDT 110M", R.string.model_desc_parakeet110m, "135 MB"),
+            new ModelLink("Canary 180M Flash", R.string.model_desc_canary_180m, "210 MB"),
+            new ModelLink("SenseVoice Small", R.string.model_desc_sensevoice, "241 MB"),
+            new ModelLink("Whisper Small", R.string.model_desc_whisper_small, "257 MB"),
 
-            new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB",
-                    "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/53ce288f69326b415aeef030cfcb02a08a8096dd/nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf"),
-            new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB",
-                    "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/resolve/d8d8c32cb2017c57e5307767343e97870f8a7f53/parakeet-tdt-0.6b-v3-Q4_K_M.gguf"),
-            new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB",
-                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf"),
+            new ModelLink("Nemotron 3.5 Streaming 0.6B", R.string.model_desc_nemotron, "496 MB"),
+            new ModelLink("Parakeet TDT 0.6B v3 Q4", R.string.model_desc_parakeet_v3_q8, "485 MB"),
+            new ModelLink("Whisper Large-v3-Turbo", R.string.model_desc_whisper_turbo, "845 MB"),
 
-            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB",
-                    "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q8_0.gguf"),
-            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB",
-                    "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/7353b6040bdc1be9e5a3823d99d5fe12afe88264/cohere-transcribe-03-2026-Q4_K_M.gguf"),
-            new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, "",
-                    "https://huggingface.co/handy-computer"),
+            new ModelLink("Qwen3-ASR 0.6B", R.string.model_desc_qwen3_asr, "850 MB"),
+            new ModelLink("Cohere Transcribe 03-2026", R.string.model_desc_cohere_transcribe, "1.6 GB"),
+            new ModelLink("huggingface.co/handy-computer", R.string.model_desc_browse, ""),
     };
 
     /**
      * One entry of the recommended-packs dialog. Model entries are keyed
      * by their {@link ModelLanguageGrades} key and resolved against
-     * {@link #MODEL_LINKS} for name, size and URL, so the packs can
-     * never drift from the download-links table (the old pack table
-     * duplicated two URLs by hand). The two surface picks come first
+     * {@link #MODEL_LINKS} for name and size (and against
+     * {@link ModelDownloadCatalog} for the download itself), so the
+     * packs can never drift from the downloads table (the old pack
+     * table duplicated two URLs by hand). The two surface picks come first
      * (bubble, then keyboard), then the size/accuracy packs, then the
      * post-processing shortcut, which is not a model at all and keeps
      * its own title/description instead of a link's.
@@ -147,6 +150,32 @@ public class ModelsActivity extends AppCompatActivity {
     private TextView importText;
     private Button importButton;
     private Spinner languageSpinner;
+    private View downloadArea;
+    private ProgressBar downloadBar;
+    private TextView downloadText;
+
+    private ModelDownloadCatalog.Entry pendingDownloadEntry;
+    private String pendingDownloadName;
+    private ModelDownloadService.Status lastDownloadStatus = ModelDownloadService.Status.IDLE;
+
+    private final ActivityResultLauncher<String[]> downloadNotificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        if (pendingDownloadEntry == null) return;
+                        ModelDownloadCatalog.Entry entry = pendingDownloadEntry;
+                        String name = pendingDownloadName;
+                        pendingDownloadEntry = null;
+                        pendingDownloadName = null;
+                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
+                                : null;
+                        if (Boolean.FALSE.equals(granted)) {
+                            snackbar(getString(R.string.debug_model_notification_denied));
+                        }
+                        ModelDownloadService.startDownload(this, entry.key, name);
+                    });
+
+    private final ModelDownloadService.Listener downloadListener = this::applyDownloadSnapshot;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -171,6 +200,12 @@ public class ModelsActivity extends AppCompatActivity {
             pickModelLauncher.launch(new String[]{"*/*"});
         });
 
+        downloadArea = findViewById(R.id.download_area);
+        downloadBar = findViewById(R.id.download_progress);
+        downloadText = findViewById(R.id.txt_download);
+        findViewById(R.id.btn_download_cancel).setOnClickListener(
+                v -> ModelDownloadService.cancelDownload(this));
+
         findViewById(R.id.btn_model_links).setOnClickListener(v -> showLinksDialog());
         View btnPacks = findViewById(R.id.btn_recommended_packs);
         if (btnPacks != null) btnPacks.setOnClickListener(v -> showRecommendedPacksDialog());
@@ -190,6 +225,106 @@ public class ModelsActivity extends AppCompatActivity {
         });
 
         refreshList();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ModelDownloadService.addListener(downloadListener);
+        // Re-apply the current state: a download may have started or
+        // finished while this screen was not visible.
+        ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
+        lastDownloadStatus = snapshot.status;
+        applyDownloadSnapshot(snapshot);
+        if (snapshot.status == ModelDownloadService.Status.DONE) refreshList();
+    }
+
+    @Override
+    protected void onStop() {
+        ModelDownloadService.removeListener(downloadListener);
+        super.onStop();
+    }
+
+    /**
+     * Entry point of the in-app download for a catalog model, shared by
+     * the downloads dialog and the recommended packs. Refuses honestly
+     * when the file is already here or another download is running.
+     */
+    private void startCatalogDownload(ModelDownloadCatalog.Entry entry, String displayName) {
+        if (new File(modelsDir(), entry.fileName).exists()) {
+            snackbar(getString(R.string.model_download_already_have, displayName));
+            refreshList();
+            return;
+        }
+        ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
+        if (snapshot.isActive()) {
+            snackbar(getString(R.string.model_download_busy, snapshot.displayName));
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this,
+                        android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            pendingDownloadEntry = entry;
+            pendingDownloadName = displayName;
+            downloadNotificationPermissionLauncher.launch(
+                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
+            return;
+        }
+        ModelDownloadService.startDownload(this, entry.key, displayName);
+    }
+
+    /** Renders the download service state; snackbars fire on transitions. */
+    private void applyDownloadSnapshot(ModelDownloadService.Snapshot snapshot) {
+        if (downloadArea == null) return;
+        boolean transition = snapshot.status != lastDownloadStatus;
+        lastDownloadStatus = snapshot.status;
+        switch (snapshot.status) {
+            case DOWNLOADING:
+                downloadArea.setVisibility(View.VISIBLE);
+                downloadBar.setIndeterminate(snapshot.percent < 0);
+                downloadBar.setMax(100);
+                if (snapshot.percent >= 0) downloadBar.setProgress(snapshot.percent);
+                downloadText.setText(snapshot.percent >= 0
+                        ? getString(R.string.model_download_progress,
+                                snapshot.displayName, snapshot.percent)
+                        : getString(R.string.model_download_downloading, snapshot.displayName));
+                break;
+            case VERIFYING:
+                downloadArea.setVisibility(View.VISIBLE);
+                downloadBar.setIndeterminate(true);
+                downloadText.setText(
+                        getString(R.string.model_download_verifying, snapshot.displayName));
+                break;
+            case DONE:
+                downloadArea.setVisibility(View.GONE);
+                if (transition) {
+                    snackbar(getString(R.string.model_download_done, snapshot.displayName));
+                    refreshList();
+                }
+                break;
+            case ERROR:
+                downloadArea.setVisibility(View.GONE);
+                if (transition) {
+                    snackbar(getString(snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                    ? R.string.model_download_checksum_failed
+                                    : snapshot.failure == ModelDownloadService.Failure.SPACE
+                                            ? R.string.model_download_no_space
+                                            : R.string.model_download_failed,
+                            snapshot.displayName));
+                }
+                break;
+            case CANCELLED:
+                downloadArea.setVisibility(View.GONE);
+                if (transition) {
+                    snackbar(getString(R.string.model_download_cancelled, snapshot.displayName));
+                }
+                break;
+            case IDLE:
+            default:
+                downloadArea.setVisibility(View.GONE);
+                break;
+        }
     }
 
     private static final String[] LANGUAGE_TAGS = {
@@ -473,7 +608,7 @@ public class ModelsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Download link for a catalog model key, or null when absent. */
+    /** Display row for a catalog model key, or null when absent. */
     private static ModelLink linkForKey(String modelKey) {
         if (modelKey == null) return null;
         for (ModelLink link : MODEL_LINKS) {
@@ -530,7 +665,18 @@ public class ModelsActivity extends AppCompatActivity {
         });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_links_title)
-                .setAdapter(adapter, (d, which) -> openUrl(MODEL_LINKS[which].url))
+                .setAdapter(adapter, (d, which) -> {
+                    ModelLink link = MODEL_LINKS[which];
+                    ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(
+                            ModelLanguageGrades.keyForLinkName(link.name));
+                    if (entry != null) {
+                        startCatalogDownload(entry, link.name);
+                    } else {
+                        // The organisation page (models the catalog does
+                        // not carry) is the one row that still browses.
+                        openUrl(BROWSE_URL);
+                    }
+                })
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }
@@ -574,8 +720,12 @@ public class ModelsActivity extends AppCompatActivity {
                     if (pack.isPostProcessSettings) {
                         startActivity(new Intent(this, PostProcessSettingsActivity.class));
                     } else {
+                        ModelDownloadCatalog.Entry entry =
+                                ModelDownloadCatalog.forKey(pack.modelKey);
                         ModelLink link = linkForKey(pack.modelKey);
-                        if (link != null) openUrl(link.url);
+                        if (entry != null && link != null) {
+                            startCatalogDownload(entry, link.name);
+                        }
                     }
                 })
                 .setPositiveButton(android.R.string.ok, null)

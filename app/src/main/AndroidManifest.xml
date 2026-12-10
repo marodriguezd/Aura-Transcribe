@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -177,6 +178,16 @@
         <service
             android:name=".LiveSubtitleService"
             android:foregroundServiceType="mediaProjection"
+            android:exported="false" />
+
+        <!-- In-app speech-model downloads (the models screen and the
+             recommended packs). foregroundServiceType="dataSync" matches
+             what the service does (a user-requested file download) and
+             pairs with FOREGROUND_SERVICE_DATA_SYNC above; the download
+             runs in the app's only process, like everything else. -->
+        <service
+            android:name=".ModelDownloadService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <!-- Speech-to-text provider for other keyboards (SwiftKey, Gboard, …).
