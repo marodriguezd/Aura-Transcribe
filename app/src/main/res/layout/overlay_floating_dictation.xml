@@ -98,6 +98,34 @@
                     android:background="@drawable/bg_resting_badge"
                     android:importantForAccessibility="no"
                     android:visibility="gone" />
+
+                <!-- Resting paste badge: a transcript waiting on the
+                     clipboard is a small paste glyph in the start corner
+                     of the resting square, next to the Aura mark (Wispr
+                     Flow: standby icon plus a copy icon), never a glyph
+                     replacing the mark. Driven by
+                     OverlayPillPolicy.showsRestingPasteBadge; gone
+                     outside the resting state. Decorative: TalkBack
+                     announces the waiting transcript through the bubble's
+                     content description instead. -->
+                <FrameLayout
+                    android:id="@+id/floating_paste_badge"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="top|start"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_resting_paste_badge"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:padding="4dp"
+                        android:src="@drawable/ic_content_paste"
+                        app:tint="?attr/colorOnPrimary" />
+                </FrameLayout>
             </FrameLayout>
 
             <Space

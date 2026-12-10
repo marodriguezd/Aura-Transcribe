@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paste badge of the resting bubble: a transcript waiting on the
+     clipboard is a small primary disc carrying the paste glyph in the
+     start corner of the resting square, next to the Aura mark — the
+     standby icon plus a copy icon, as in Wispr Flow — instead of the
+     paste glyph replacing the mark. The stroke matches the pill's
+     inverse surface, like the error badge in the opposite corner, so
+     the disc reads as punched into the corner of the piece it sits on.
+     Primary is the bubble's own action colour (the [✓] circle), so the
+     badge reads as "something actionable is waiting". -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="?attr/colorPrimary" />
+    <stroke
+        android:width="1.5dp"
+        android:color="?attr/colorSurfaceInverse" />
+</shape>

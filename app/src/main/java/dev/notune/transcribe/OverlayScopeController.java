@@ -1,5 +1,6 @@
 package dev.notune.transcribe;
 
+import android.os.Build;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.view.View;
@@ -101,9 +102,12 @@ final class OverlayScopeController {
                 && OverlayScopePolicy.shouldShow(
                 service.isFieldScopeEnabled(),
                 FloatingDictationAccessibilityService.isEnabled(),
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
                 stateKnown,
                 service.isSessionActive(),
-                fieldFocused || service.mLastImeHeight > 0);
+                service.isTranscriptWaiting(),
+                fieldFocused,
+                service.mLastImeHeight > 0);
         if (!show && isHoldActive()) {
             scheduleHoldRecheck();
             return;
