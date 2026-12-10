@@ -103,6 +103,13 @@
             android:label="@string/cw_title"
             android:exported="false" />
 
+        <!-- Quick notes (scratchpad): manual notes plus the dictations
+             that ended on the clipboard with no usable text field. -->
+        <activity
+            android:name=".NotesActivity"
+            android:label="@string/notes_title"
+            android:exported="false" />
+
         <!-- Dictation insights: streaks, 28-day activity and totals computed
              on-device from the dictation history (home stats card entry) -->
         <activity
