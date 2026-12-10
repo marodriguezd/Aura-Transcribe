@@ -370,10 +370,18 @@ public class ModelsActivity extends AppCompatActivity {
         String deviceKey = ModelRecommendation.modelKeyFor(
                 ModelRecommendation.recommendForDevice(this));
 
-        addModelRow(getString(R.string.models_builtin),
-                getString(R.string.models_builtin_sub),
-                modelBadgeLine(ModelLanguageGrades.NEMOTRON, deviceKey),
-                null, active.isEmpty());
+        // Only real files get a row. There is no built-in model: the
+        // APK ships no GGUF (AGENTS.md §3), the first-run chooser says
+        // so ("No model is included") and downloads the picked model
+        // into this same directory, where it shows up as an ordinary
+        // file row with its truthful badges. The old synthetic
+        // "Included in the app" Nemotron row claimed possession of a
+        // model that is not on the phone — and with an empty
+        // active_model marker the engine's bundled-asset fallback has
+        // nothing to load — so it is gone. An empty marker now checks
+        // no row: no model is active until one is downloaded or
+        // imported, which is what the screen (and the first-run probe
+        // in MainActivity) should say.
         for (String name : names) {
             String size = Formatter.formatShortFileSize(
                     this, new File(modelsDir(), name).length());

@@ -55,7 +55,6 @@
     <string name="models_title">Речевые модели</string>
     <string name="models_section">Речевая модель</string>
     <string name="models_active_section">Активная модель</string>
-    <string name="models_builtin_sub">Встроена в приложение · 40 языков/регионов · стриминг · автоопределение</string>
     <string name="models_recommended_packs">Рекомендуемые пакеты</string>
     <string name="models_recommended_packs_title">Рекомендуемые пакеты моделей</string>
     <string name="model_desc_parakeet110m">Только английский, маленькая и быстрая</string>
@@ -74,7 +73,7 @@
     <string name="pack_pro_title">Настройки ИИ-постобработки</string>
     <string name="pack_pro_desc">Необязательная ИИ-обработка транскриптов: исправление, пунктуация и умное форматирование. Открывает настройки постобработки — это не речевая модель.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo для шумного аудио, сильных акцентов и транскрибации на 99 языках.</string>
-    <string name="models_desc">Встроенная модель работает сразу. Вы также можете импортировать любую скачанную модель GGUF для transcribe.cpp. Приложение остаётся полностью офлайн; загрузки выполняются в браузере. Голосовая клавиатура применяет смену модели после перезапуска.</string>
+    <string name="models_desc">Ни одна модель не входит в приложение: активная — это файл на этом телефоне: модель, выбранная при первом запуске, или любая скачанная модель GGUF для transcribe.cpp. Приложение остаётся полностью офлайн; загрузки выполняются в браузере. Голосовая клавиатура применяет смену модели после перезапуска.</string>
     <string name="models_loading">Загрузка модели…</string>
     <string name="models_import">Импортировать файл модели (.gguf)</string>
     <string name="models_importing">Импорт %1$s…</string>
