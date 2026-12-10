@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Arresto automatico dopo il silenzio</string>
     <string name="setting_auto_stop_desc">Chiudi la finestra di immissione vocale automaticamente ~2 secondi dopo la fine del parlato</string>
 
+    <string name="setting_dictation_cleanup">Pulisci la dettatura</string>
+    <string name="setting_dictation_cleanup_desc">Rimuove riempitivi (eh, mmm), parole ripetute e spazi extra e mette la maiuscola a inizio frase — sul dispositivo, prima della post-elaborazione IA facoltativa.</string>
+
     <string name="setting_subtitle_lines">Lunghezza sottotitoli</string>
     <string name="setting_subtitle_lines_desc">Quante righe mostrano i sottotitoli in tempo reale; il testo più vecchio scorre via</string>
     <string name="subtitle_lines_2">2 righe</string>
@@ -395,7 +398,7 @@
     <string name="floating_need_mic_body">Concedi l\'autorizzazione al microfono per usare la bolla di dettatura fluttuante.</string>
     <string name="floating_start_failed_body">Impossibile avviare la bolla fluttuante. Controlla le autorizzazioni di sovrapposizione e microfono.</string>
     <string name="accessibility_service_name">Inserimento dettatura di Aura Transcribe</string>
-    <string name="accessibility_service_description">Inserisce nel campo che stavi modificando il testo che hai appena dettato. Legge solo quel campo, non conserva nulla ed è facoltativo: senza, la dettatura viene copiata negli appunti.</string>
+    <string name="accessibility_service_description">Inserisce nel campo che stavi modificando il testo che hai appena dettato. Legge solo quel campo ed è facoltativo: senza, la dettatura viene copiata negli appunti. Se l\'apprendimento delle parole è attivo in Dizionario, una grafia corretta due volte viene aggiunta al tuo dizionario sul dispositivo; nulla lascia il telefono.</string>
     <string name="a11y_disclosure_title">Inserire automaticamente il testo dettato?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe può scrivere ciò che detti direttamente nel campo di testo che stai usando in un\'altra app. Android lo consente solo con l\'accesso Accessibilità, quindi decidi tu: ecco esattamente cosa comporta, prima che ti venga chiesto.</string>
     <string name="a11y_disclosure_what_title">Cosa può vedere l\'app</string>
