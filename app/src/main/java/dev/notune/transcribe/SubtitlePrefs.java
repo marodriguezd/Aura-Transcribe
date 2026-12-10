@@ -3,7 +3,7 @@ package dev.notune.transcribe;
 import android.content.Context;
 
 public final class SubtitlePrefs {
-    private static final String FILE_NAME = "subtitle_lines";
+    private static final String FILE_NAME = MarkerStore.SUBTITLE_LINES;
     public static final int DEFAULT_MAX_LINES = 4;
 
     private SubtitlePrefs() {}
@@ -16,7 +16,7 @@ public final class SubtitlePrefs {
         MarkerFileHelper.writeInt(ctx, FILE_NAME, lines);
     }
 
-    private static final String OVERLAY_Y_FILE = "subtitle_overlay_y";
+    private static final String OVERLAY_Y_FILE = MarkerStore.SUBTITLE_OVERLAY_Y;
     public static final int DEFAULT_OVERLAY_Y = 100;
 
     public static int getOverlayY(Context ctx) {
@@ -27,7 +27,7 @@ public final class SubtitlePrefs {
         MarkerFileHelper.writeInt(ctx, OVERLAY_Y_FILE, y);
     }
 
-    private static final String TRANSLATION_TARGET_FILE = "subtitle_translation_target";
+    private static final String TRANSLATION_TARGET_FILE = MarkerStore.SUBTITLE_TRANSLATION_TARGET;
 
     public static String getTranslationTarget(Context ctx) {
         String v = MarkerFileHelper.readString(ctx, TRANSLATION_TARGET_FILE, "");
@@ -39,7 +39,7 @@ public final class SubtitlePrefs {
                 SubtitleTranslationTargets.isValid(tag) ? tag : SubtitleTranslationTargets.AUTO);
     }
 
-    private static final String SOURCE_LANGUAGE_FILE = "subtitle_source_language";
+    private static final String SOURCE_LANGUAGE_FILE = MarkerStore.SUBTITLE_SOURCE_LANGUAGE;
 
     public static String getSourceLanguage(Context ctx) {
         String v = MarkerFileHelper.readString(ctx, SOURCE_LANGUAGE_FILE, "");

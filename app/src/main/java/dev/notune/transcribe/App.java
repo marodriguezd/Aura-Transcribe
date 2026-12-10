@@ -14,8 +14,8 @@ import java.util.concurrent.Executors;
 
 public class App extends Application {
     private static final String TAG = "App";
-    private static final String LANGUAGE_FILE = "model_language";
-    private static final String DEVICE_LANGUAGE_FILE = "device_language";
+    private static final String LANGUAGE_FILE = MarkerStore.MODEL_LANGUAGE;
+    private static final String DEVICE_LANGUAGE_FILE = MarkerStore.DEVICE_LANGUAGE;
 
     private static final ExecutorService MEMORY_TRIM_EXECUTOR =
             Executors.newSingleThreadExecutor(r -> {
@@ -33,9 +33,12 @@ public class App extends Application {
         DynamicColors.applyToActivitiesIfAvailable(this);
         AudioDeviceManager.primeMicMode(this);
 
-        // Runs synchronously in onCreate: every component reads these markers
-        // through Rust or SettingsManager, so the migrated values must already
-        // be on disk before any of them starts.
+        // Queued from onCreate, before the bootstrap thread starts: the
+        // migration itself runs asynchronously on SettingsManager's
+        // single-threaded credential lane, and SettingsManager refreshes
+        // its switch/provider caches when the migration completes, so an
+        // early reader can never pin pre-migration values for the whole
+        // process.
         try {
             SettingsManager.migrateIfNeeded(this);
         } catch (Exception t) {

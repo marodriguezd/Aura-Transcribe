@@ -352,6 +352,7 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     public void onDestroy() {
         if (sInstance == this) sInstance = null;
         cancelEditObservation();
+        mMainHandler.removeCallbacks(mFocusVerifyRunnable);
         mLearningExecutor.shutdown();
         clearLastFocusedNode();
         notifyAvailabilityListener();

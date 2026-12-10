@@ -65,6 +65,7 @@
     <string name="models_import_no_space">存储空间不足，无法导入此模型。</string>
     <string name="models_import_bad_title">不是 GGUF 模型</string>
     <string name="models_import_bad_body">请选择 transcribe.cpp 的 .gguf 模型文件。点击“模型下载地址”查看下载链接。</string>
+    <string name="models_import_unverified_note">手动导入的模型不会经过校验。只有在应用内下载的模型才会按其固定的校验和进行核对。</string>
     <string name="models_links">模型下载地址</string>
     <string name="models_links_title">模型下载</string>
     <string name="models_recommended_packs">推荐模型包</string>
@@ -83,6 +84,7 @@
     <string name="modelpack_status_missing_llm">只差清理模型 · %1$s</string>
     <string name="modelpack_status_missing_asr">只差语音模型 · %1$s</string>
     <string name="modelpack_status_needs_tier">适用于 %1$s 的手机</string>
+    <string name="modelpack_status_unverified">已有一个同名文件，但它不是经过校验的那个；安装时会将其替换</string>
     <string name="modelpack_tier_baseline">4 GB 内存或更少</string>
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>
@@ -123,6 +125,7 @@
     <string name="model_download_no_space">可用空间不足，无法下载 %1$s</string>
     <string name="models_delete">删除模型</string>
     <string name="models_delete_confirm">从应用存储中删除 %1$s？</string>
+    <string name="models_delete_failed">无法删除 %1$s</string>
     <string name="models_language_section">语言</string>
     <string name="models_language_desc">传递给模型的语言。“自动（设备语言）”默认使用手机当前语言。如果转写语言或文字不对，请明确选择您的语言。当前模型不支持的语言会被忽略。</string>
     <string name="models_language_auto">自动（检测语言）</string>
@@ -227,6 +230,7 @@
     <string name="pp_test_connection">测试后期处理</string>
     <string name="pp_test_success">后期处理工作正常</string>
     <string name="pp_test_error">后期处理测试失败：%1$s</string>
+    <string name="pp_lan_permission_denied">本地网络访问已关闭，因此 Android 可能会阻止连接到您自己网络中的服务器</string>
     <string name="pp_not_configured_prompt">AI 后期处理尚未配置。请在设置中添加 API 密钥。</string>
     <string name="pp_voice_edit_enable">语音编辑模式（编辑选中文本）</string>
     <string name="pp_app_rules_button">按应用提示词规则</string>
@@ -449,6 +453,7 @@
     <string name="pp_local_model_imported">已导入 %1$s</string>
     <string name="pp_local_model_import_failed">导入失败：%1$s</string>
     <string name="pp_local_model_selected">当前本地模型：%1$s</string>
+    <string name="pp_local_model_unverified">已存在但未经校验；点击进行检查</string>
     <string name="pp_local_model_delete_title">删除本地模型？</string>
     <string name="pp_local_model_delete_message">确定要从本地 LLM 存储中删除“%1$s”吗？</string>
     <string name="pp_local_model_deleted">已删除本地模型</string>

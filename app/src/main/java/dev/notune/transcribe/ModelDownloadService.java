@@ -45,9 +45,17 @@ import okhttp3.Response;
  * download at a time. A file lands in a {@code .part} temp file, is
  * verified against its catalog's pinned SHA-256 and only then renamed
  * into place; a hash mismatch discards the file. A file already present
- * with the catalog's exact size is never re-downloaded. There is no
+ * is never re-downloaded once it is proven against the pin (see
+ * {@link VerifiedInstalls}: the install mark, or an on-demand hash);
+ * name and size alone never count as verified. There is no
  * resume: an interrupted download restarts from zero, which the UI
  * states honestly.
+ *
+ * <p>The first-run chooser downloads through this same service via
+ * {@link #startDownloadAndActivate}: a single speech-model job that,
+ * on success, also writes the {@code active_model} marker, exactly as
+ * the old first-run engine in {@code MainActivity} did after its own
+ * verified download.
  *
  * <p>A <b>pack</b> ({@link ModelPacks}) is a queue of up to two jobs —
  * the speech model first, then the companion — run back to back under
@@ -179,6 +187,22 @@ public class ModelDownloadService extends Service {
         ContextCompat.startForegroundService(context, intent);
     }
 
+    /**
+     * Starts a single speech-model download that becomes the active
+     * model on success: the first-run flow, where the downloaded model
+     * is the one the engine must load right away. A plain
+     * {@link #startDownload} never activates anything.
+     */
+    public static void startDownloadAndActivate(Context context, String modelKey,
+                                                String displayName) {
+        ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(modelKey);
+        if (entry == null) return;
+        Intent intent = new Intent(context, ModelDownloadService.class);
+        putJob(intent, 1, Kind.ASR, modelKey, displayName);
+        intent.putExtra(EXTRA_ACTIVATE_ASR, entry.fileName);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
     /** Starts (or refuses, when busy) the download of a catalog companion LLM. */
     public static void startLlmDownload(Context context, String llmKey, String displayName) {
         Intent intent = new Intent(context, ModelDownloadService.class);
@@ -220,9 +244,9 @@ public class ModelDownloadService extends Service {
     }
 
     private volatile boolean cancelRequested;
+    private volatile boolean destroyed;
     private volatile Call currentCall;
     private volatile Thread worker;
-    private volatile Kind currentKind;
     private boolean channelCreated;
 
     @Nullable
@@ -256,7 +280,6 @@ public class ModelDownloadService extends Service {
         cancelRequested = false;
         currentCall = null;
         Job head = jobs.peek();
-        currentKind = head.kind;
         Snapshot initial = new Snapshot(
                 Status.DOWNLOADING, Failure.NONE, head.key, head.displayName,
                 head.kind, packTitle, 0);
@@ -299,8 +322,24 @@ public class ModelDownloadService extends Service {
 
     @Override
     public void onDestroy() {
+        // The worker can outlive this instance (e.g. still hashing a
+        // 2.5 GB file, where cancellation is only checked after the
+        // hash): mark the instance destroyed so its finish() never
+        // publishes, notifies or stopSelf()s over a newer instance.
+        destroyed = true;
         requestCancel();
         super.onDestroy();
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        // API 35+ caps dataSync foreground services at 6 h per 24 h;
+        // when the budget runs out the system calls this and crashes
+        // the app unless the service stops itself here.
+        Log.w(TAG, "Foreground service timeout triggered (type=" + fgsType
+                + ", startId=" + startId + ")");
+        requestCancel();
+        stopSelf(startId);
     }
 
     private void requestCancel() {
@@ -331,7 +370,6 @@ public class ModelDownloadService extends Service {
                           String activateAsr, String activateLlm) {
         Job job;
         while ((job = jobs.poll()) != null) {
-            currentKind = job.kind;
             boolean last = jobs.isEmpty();
             JobResult result = runJob(job, packTitle);
             if (result.outcome == Outcome.CANCELLED) {
@@ -348,10 +386,12 @@ public class ModelDownloadService extends Service {
                 Job next = jobs.peek();
                 publish(new Snapshot(Status.DOWNLOADING, Failure.NONE,
                         next.key, next.displayName, next.kind, packTitle, 0));
-                notifyProgress(next.displayName, 0);
+                notifyProgress(next.kind, packTitle, next.displayName, 0);
             }
         }
-        if (packTitle != null) activatePack(activateAsr, activateLlm);
+        if (activateAsr != null || activateLlm != null) {
+            activatePack(activateAsr, activateLlm);
+        }
         Job lastJob = lastCompleted;
         finish(new Snapshot(Status.DONE, Failure.NONE,
                 lastJob != null ? lastJob.key : null,
@@ -364,7 +404,7 @@ public class ModelDownloadService extends Service {
     /** Marks the pack's two pieces active; runs only on full success. */
     private void activatePack(String asrFile, String llmFile) {
         if (asrFile != null) {
-            MarkerFileHelper.writeString(this, "active_model", asrFile);
+            MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, asrFile);
         }
         if (llmFile != null) {
             new LocalLlmModelStore(getFilesDir()).setActiveModel(llmFile);
@@ -380,8 +420,13 @@ public class ModelDownloadService extends Service {
             if (!dir.exists() && !dir.mkdirs()) {
                 return new JobResult(Outcome.ERROR, Failure.STORAGE);
             }
-            if (dest.isFile() && dest.length() == job.sizeBytes) {
-                // Already here in its verified form: never re-download.
+            if (dest.isFile() && dest.length() == job.sizeBytes
+                    && VerifiedInstalls.ensureVerified(dest, job.sha256)) {
+                // Already here and proven against the pinned hash —
+                // the verified-install mark vouches for it, or the
+                // hash was just checked on demand: never re-download.
+                // A same-size file that fails the hash falls through
+                // and is downloaded (and replaced) like any other.
                 lastCompleted = job;
                 return new JobResult(Outcome.DONE, Failure.NONE);
             }
@@ -403,7 +448,7 @@ public class ModelDownloadService extends Service {
 
             publish(new Snapshot(Status.VERIFYING, Failure.NONE,
                     job.key, job.displayName, job.kind, packTitle, 100));
-            notifyProgress(job.displayName, -2);
+            notifyProgress(job.kind, packTitle, job.displayName, -2);
             String actualHash = FileSha256.sha256Hex(tmp);
             if (cancelRequested) {
                 deleteQuietly(tmp);
@@ -417,6 +462,10 @@ public class ModelDownloadService extends Service {
                 deleteQuietly(tmp);
                 return new JobResult(Outcome.ERROR, Failure.STORAGE);
             }
+            // The hash was verified just above: leave the mark that
+            // lets later "is it installed?" checks trust this file
+            // without hashing it again.
+            VerifiedInstalls.writeMark(dest, job.sha256);
             lastCompleted = job;
             return new JobResult(Outcome.DONE, Failure.NONE);
         } catch (Exception e) {
@@ -457,7 +506,7 @@ public class ModelDownloadService extends Service {
                                 lastPercent[0] = percent;
                                 publish(new Snapshot(Status.DOWNLOADING, Failure.NONE,
                                         job.key, job.displayName, job.kind, packTitle, percent));
-                                notifyProgress(job.displayName, percent);
+                                notifyProgress(job.kind, packTitle, job.displayName, percent);
                             }
                         });
                 if (cancelRequested) return Failure.NONE;
@@ -473,6 +522,10 @@ public class ModelDownloadService extends Service {
     }
 
     private void finish(Snapshot terminal) {
+        // A worker that outlived its destroyed instance must not
+        // publish its terminal state, post its final notification or
+        // stopSelf() over the instance that replaced it.
+        if (destroyed) return;
         publish(terminal);
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         notifyFinal(terminal);
@@ -511,10 +564,12 @@ public class ModelDownloadService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private PendingIntent contentPendingIntent() {
+    private PendingIntent contentPendingIntent(Kind kind, String packTitle) {
         // A companion download belongs to the post-processing screen;
-        // speech models and packs belong to the models screen.
-        Class<?> target = currentKind == Kind.LLM && current.packTitle == null
+        // speech models and packs belong to the models screen. The
+        // caller passes the job's own kind and pack title: reading
+        // shared mutable state here raced with the next download.
+        Class<?> target = kind == Kind.LLM && packTitle == null
                 ? PostProcessSettingsActivity.class
                 : ModelsActivity.class;
         Intent intent = new Intent(this, target);
@@ -524,7 +579,8 @@ public class ModelDownloadService extends Service {
     }
 
     /** percent: 0–100 progress, -1 indeterminate, -2 verifying. */
-    private Notification buildProgressNotification(String displayName, int percent) {
+    private Notification buildProgressNotification(Kind kind, String packTitle,
+                                                   String displayName, int percent) {
         String text;
         if (percent == -2) {
             text = getString(R.string.model_download_verifying, displayName);
@@ -539,7 +595,7 @@ public class ModelDownloadService extends Service {
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setContentIntent(contentPendingIntent())
+                .setContentIntent(contentPendingIntent(kind, packTitle))
                 .addAction(0, getString(R.string.model_download_cancel), cancelPendingIntent());
         if (percent >= 0) {
             builder.setProgress(100, percent, false);
@@ -551,18 +607,19 @@ public class ModelDownloadService extends Service {
 
     private void startForegroundWith(Snapshot snapshot) {
         ensureChannel();
-        Notification notification =
-                buildProgressNotification(snapshot.displayName, snapshot.percent);
+        Notification notification = buildProgressNotification(
+                snapshot.kind, snapshot.packTitle, snapshot.displayName, snapshot.percent);
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
     }
 
-    private void notifyProgress(String displayName, int percent) {
+    private void notifyProgress(Kind kind, String packTitle, String displayName, int percent) {
         if (!notificationsAllowed()) return;
         NotificationManager manager = notificationManager();
         if (manager == null) return;
         ensureChannel();
-        manager.notify(NOTIFICATION_ID, buildProgressNotification(displayName, percent));
+        manager.notify(NOTIFICATION_ID,
+                buildProgressNotification(kind, packTitle, displayName, percent));
     }
 
     private void notifyFinal(Snapshot snapshot) {
@@ -599,7 +656,7 @@ public class ModelDownloadService extends Service {
                 .setContentTitle(getString(R.string.app_name))
                 .setContentText(text)
                 .setAutoCancel(true)
-                .setContentIntent(contentPendingIntent())
+                .setContentIntent(contentPendingIntent(snapshot.kind, snapshot.packTitle))
                 .build();
         manager.notify(NOTIFICATION_ID, notification);
     }

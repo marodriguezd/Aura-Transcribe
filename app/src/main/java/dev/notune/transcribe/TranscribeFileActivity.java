@@ -43,6 +43,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class TranscribeFileActivity extends AppCompatActivity {
     private static final String TAG = "OfflineVoiceInput";
+    private static final String STATE_AUDIO_URI = "state_audio_uri";
+    private static final String STATE_RESULT_TEXT = "state_result_text";
     private static final int TARGET_SAMPLE_RATE = 16000;
     private static final int CHUNK_SECONDS = 30;
     private static final int MAX_DURATION_SECONDS = 30 * 60;
@@ -96,8 +98,38 @@ public class TranscribeFileActivity extends AppCompatActivity {
             return;
         }
 
+        // Recreation (rotation, theme change): a finished transcript is the
+        // one piece of work that cannot be recomputed cheaply, so it is
+        // restored verbatim from the saved state — guarded by the audio URI
+        // it belongs to — and the decode is not restarted. An in-flight
+        // decode cannot be restored: onDestroy cancels the native operation
+        // and drops the decoded chunks, so a recreation mid-decode falls
+        // through to the normal flow below and re-decodes the file from the
+        // start (the intent, and with it the audio URI, is redelivered).
+        if (savedInstanceState != null
+                && audioUri.toString().equals(savedInstanceState.getString(STATE_AUDIO_URI))) {
+            String restoredResult = savedInstanceState.getString(STATE_RESULT_TEXT);
+            if (restoredResult != null && !restoredResult.isEmpty()) {
+                showResult(restoredResult);
+                return;
+            }
+        }
+
         statusText.setText(getString(R.string.file_loading_model));
         initNative(this);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        Uri audioUri = getAudioUri();
+        if (audioUri != null) outState.putString(STATE_AUDIO_URI, audioUri.toString());
+        // Only a finished result is saved; see onCreate for what a
+        // recreation can and cannot restore.
+        if (resultArea != null && resultArea.getVisibility() == View.VISIBLE
+                && resultText != null) {
+            outState.putString(STATE_RESULT_TEXT, resultText.getText().toString());
+        }
     }
 
     private void applyInsets(View rootView) {

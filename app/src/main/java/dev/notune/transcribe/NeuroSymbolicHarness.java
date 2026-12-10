@@ -225,6 +225,168 @@ public final class NeuroSymbolicHarness {
         return new LocalPrompt(cleanSystem, userPrompt);
     }
 
+    // ------------------------------------------------------------------
+    // Local context budgeting: token estimation, fit and chunking.
+    //
+    // The native engine refuses a prompt that comes within
+    // ENGINE_CONTEXT_HEADROOM_TOKENS of the loaded context size, and the
+    // JNI layer maps that refusal to null, which postVerify then reports
+    // as an empty answer: without budgeting, a long dictation silently
+    // loses its LLM refinement. These helpers let the caller first raise
+    // the effective context (up to the bridge ceiling) and otherwise
+    // split the transcript into chunks that provably fit.
+    // ------------------------------------------------------------------
+
+    /** Conservative chars-per-token divisor: real tokenizers average
+     *  better than this, so an estimate built on it never under-counts
+     *  ordinary dictation text. */
+    static final double ESTIMATED_CHARS_PER_TOKEN = 2.0;
+
+    /** Fixed allowance for the chat-template special tokens the engine
+     *  wraps around the system and user messages. */
+    static final int CHAT_TEMPLATE_OVERHEAD_TOKENS = 16;
+
+    /** Headroom the native engine itself demands: it errors out when
+     *  prompt tokens + 8 exceed the loaded context size. */
+    static final int ENGINE_CONTEXT_HEADROOM_TOKENS = 8;
+
+    public static int estimateTokens(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        return (int) Math.ceil(text.length() / ESTIMATED_CHARS_PER_TOKEN);
+    }
+
+    public static int estimatePromptTokens(String systemPrompt, String userPrompt) {
+        return estimateTokens(systemPrompt) + estimateTokens(userPrompt)
+                + CHAT_TEMPLATE_OVERHEAD_TOKENS;
+    }
+
+    public static boolean promptFitsContext(int promptTokens, int maxTokens, int contextSize) {
+        return promptTokens + maxTokens + ENGINE_CONTEXT_HEADROOM_TOKENS <= contextSize;
+    }
+
+    /**
+     * The context size a request should load with: the configured size
+     * when the prompt already fits, otherwise the smallest 256-token step
+     * that fits, clamped to the bridge range (512–4096). Stepping keeps
+     * repeated long dictations on one loaded context size instead of
+     * reloading the model for every slightly different length.
+     */
+    public static int contextSizeForFit(int configuredContextSize, int promptTokens, int maxTokens) {
+        int configured = LocalLlmBridge.clampContextSize(configuredContextSize);
+        int needed = promptTokens + maxTokens + ENGINE_CONTEXT_HEADROOM_TOKENS;
+        if (needed <= configured) return configured;
+        int stepped = ((needed + 255) / 256) * 256;
+        return LocalLlmBridge.clampContextSize(Math.max(configured, stepped));
+    }
+
+    /** One piece of a split transcript. {@code separatorBefore} is the
+     *  separator that preceded this piece in the original text ("", " "
+     *  or "\n"), so concatenating separator + text over all chunks
+     *  reproduces the input exactly. */
+    public static final class TextChunk {
+        public final String text;
+        public final String separatorBefore;
+
+        public TextChunk(String text, String separatorBefore) {
+            this.text = text != null ? text : "";
+            this.separatorBefore = separatorBefore != null ? separatorBefore : "";
+        }
+    }
+
+    /**
+     * Splits {@code text} into chunks of at most {@code maxChunkChars}
+     * characters, preferring paragraph boundaries, then sentence
+     * boundaries, then word boundaries; a single word longer than the
+     * budget is hard-split. The input is expected to be whitespace
+     * normalized (single spaces, single "\n" between paragraphs), as
+     * {@link #preProcess} produces.
+     */
+    public static List<TextChunk> splitIntoChunks(String text, int maxChunkChars) {
+        List<TextChunk> chunks = new ArrayList<>();
+        if (text == null || text.isEmpty()) return chunks;
+        int budget = Math.max(1, maxChunkChars);
+        if (text.length() <= budget) {
+            chunks.add(new TextChunk(text, ""));
+            return chunks;
+        }
+        List<String[]> units = new ArrayList<>();
+        String[] paragraphs = text.split("\n", -1);
+        for (int i = 0; i < paragraphs.length; i++) {
+            if (paragraphs[i].isEmpty()) continue;
+            addParagraphUnits(units, paragraphs[i], i == 0 ? "" : "\n", budget);
+        }
+        StringBuilder current = null;
+        String currentSeparator = "";
+        for (String[] unit : units) {
+            if (current == null) {
+                current = new StringBuilder(unit[1]);
+                currentSeparator = unit[0];
+                continue;
+            }
+            if (current.length() + unit[0].length() + unit[1].length() <= budget) {
+                current.append(unit[0]).append(unit[1]);
+            } else {
+                chunks.add(new TextChunk(current.toString(), currentSeparator));
+                current = new StringBuilder(unit[1]);
+                currentSeparator = unit[0];
+            }
+        }
+        if (current != null) chunks.add(new TextChunk(current.toString(), currentSeparator));
+        if (!chunks.isEmpty()) {
+            TextChunk first = chunks.get(0);
+            chunks.set(0, new TextChunk(first.text, ""));
+        }
+        return chunks;
+    }
+
+    private static void addParagraphUnits(List<String[]> units, String paragraph,
+                                          String separatorBefore, int budget) {
+        if (paragraph.length() <= budget) {
+            units.add(new String[]{separatorBefore, paragraph});
+            return;
+        }
+        String[] sentences = paragraph.split("(?<=[.!?…])\\s+");
+        boolean first = true;
+        for (String sentence : sentences) {
+            if (sentence.isEmpty()) continue;
+            addSentenceUnits(units, sentence, first ? separatorBefore : " ", budget);
+            first = false;
+        }
+    }
+
+    private static void addSentenceUnits(List<String[]> units, String sentence,
+                                         String separatorBefore, int budget) {
+        String pendingSeparator = separatorBefore;
+        StringBuilder group = new StringBuilder();
+        for (String word : sentence.split(" ")) {
+            if (word.isEmpty()) continue;
+            if (word.length() > budget) {
+                if (group.length() > 0) {
+                    units.add(new String[]{pendingSeparator, group.toString()});
+                    group.setLength(0);
+                    pendingSeparator = " ";
+                }
+                for (int k = 0; k < word.length(); k += budget) {
+                    String piece = word.substring(k, Math.min(word.length(), k + budget));
+                    units.add(new String[]{k == 0 ? pendingSeparator : "", piece});
+                }
+                pendingSeparator = " ";
+                continue;
+            }
+            if (group.length() == 0) {
+                group.append(word);
+            } else if (group.length() + 1 + word.length() <= budget) {
+                group.append(' ').append(word);
+            } else {
+                units.add(new String[]{pendingSeparator, group.toString()});
+                pendingSeparator = " ";
+                group.setLength(0);
+                group.append(word);
+            }
+        }
+        if (group.length() > 0) units.add(new String[]{pendingSeparator, group.toString()});
+    }
+
     public static VerificationResult postVerify(String llmOutput,
                                                 PreResult pre,
                                                 DictationContext ctx,
