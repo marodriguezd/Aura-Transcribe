@@ -401,14 +401,24 @@ public class ModelDownloadService extends Service {
 
     private volatile Job lastCompleted;
 
-    /** Marks the pack's two pieces active; runs only on full success. */
+    /**
+     * Marks the pack's two pieces active and switches local
+     * post-processing on; runs only on full success.
+     */
     private void activatePack(String asrFile, String llmFile) {
         if (asrFile != null) {
             MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, asrFile);
         }
         if (llmFile != null) {
             new LocalLlmModelStore(getFilesDir()).setActiveModel(llmFile);
-            new SettingsManager(this).setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+            SettingsManager settings = new SettingsManager(this);
+            settings.setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+            // Selecting the companion and the local provider is not
+            // enough on its own: post-processing also has to be
+            // switched on, or the companion is never invoked and the
+            // pack silently behaves like a plain model download.
+            // ModelPacks promises a working pipeline, so turn it on.
+            settings.setPostProcessEnabled(true);
         }
     }
 
