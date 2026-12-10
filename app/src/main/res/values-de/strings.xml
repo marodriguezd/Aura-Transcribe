@@ -224,6 +224,7 @@
     <string name="pp_test_connection">Nachbearbeitung testen</string>
     <string name="pp_test_success">Nachbearbeitung funktioniert</string>
     <string name="pp_test_error">Nachbearbeitungstest fehlgeschlagen: %1$s</string>
+    <string name="pp_lan_permission_denied">Der Zugriff auf das lokale Netzwerk ist aus, daher kann Android Verbindungen zu einem Server in deinem eigenen Netzwerk blockieren</string>
     <string name="pp_not_configured_prompt">KI-Nachbearbeitung ist nicht konfiguriert. Bitte fügen Sie einen API-Schlüssel in den Einstellungen hinzu.</string>
     <string name="pp_voice_edit_enable">Sprachbearbeitungsmodus (markierten Text bearbeiten)</string>
     <string name="pp_app_rules_button">Prompt-Regeln pro App</string>
