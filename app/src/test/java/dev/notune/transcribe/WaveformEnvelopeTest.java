@@ -45,11 +45,59 @@ public class WaveformEnvelopeTest {
     }
 
     @Test
-    public void theTargetNeverExceedsTheInputLevel() {
-        for (int i = 0; i < WaveformEnvelope.BAR_COUNT; i++) {
-            float target = WaveformEnvelope.target(0.7f, i, WaveformEnvelope.BAR_COUNT, 1.3f);
-            assertTrue(target >= 0f);
-            assertTrue(target <= 0.7f + EPSILON);
+    public void theTargetStaysWithinTheUnitRange() {
+        float[] levels = {0.1f, 0.35f, 0.7f, 1f};
+        for (float level : levels) {
+            for (int i = 0; i < WaveformEnvelope.BAR_COUNT; i++) {
+                float target = WaveformEnvelope.target(level, i, WaveformEnvelope.BAR_COUNT, 1.3f);
+                assertTrue(target >= 0f);
+                assertTrue(target <= 1f + EPSILON);
+            }
+        }
+    }
+
+    @Test
+    public void shapingIsZeroAtSilence() {
+        assertEquals(0f, WaveformEnvelope.shape(0f), EPSILON);
+        assertEquals(0f, WaveformEnvelope.shape(-1f), EPSILON);
+    }
+
+    @Test
+    public void shapingExpandsQuietSpeech() {
+        // The old linear map drew engine level 0.2 at 20% of the bar range;
+        // the shaped map must put normal speech well into the visible range.
+        assertTrue(WaveformEnvelope.shape(0.05f) > 0.15f);
+        assertTrue(WaveformEnvelope.shape(0.2f) > 0.5f);
+        assertTrue(WaveformEnvelope.shape(0.2f) > 2f * 0.2f);
+    }
+
+    @Test
+    public void shapingIsMonotonicAndNeverPinsAtFullScale() {
+        float previous = WaveformEnvelope.shape(0f);
+        for (int step = 1; step <= 20; step++) {
+            float value = WaveformEnvelope.shape(step / 20f);
+            assertTrue(value > previous);
+            previous = value;
+        }
+        assertTrue(WaveformEnvelope.shape(1f) > 0.95f);
+        assertTrue(WaveformEnvelope.shape(1f) < 1f);
+    }
+
+    @Test
+    public void shapingCompressesTheTopEnd() {
+        float lowStep = WaveformEnvelope.shape(0.3f) - WaveformEnvelope.shape(0.1f);
+        float highStep = WaveformEnvelope.shape(0.9f) - WaveformEnvelope.shape(0.7f);
+        assertTrue(highStep < lowStep);
+    }
+
+    @Test
+    public void speechLevelTargetsBeatTheOldLinearMap() {
+        int centre = WaveformEnvelope.BAR_COUNT / 2;
+        for (int t = 0; t < 40; t++) {
+            float target = WaveformEnvelope.target(0.25f, centre,
+                    WaveformEnvelope.BAR_COUNT, t * 0.1f);
+            assertTrue(target > 0.4f);
+            assertTrue(target <= 1f + EPSILON);
         }
     }
 
