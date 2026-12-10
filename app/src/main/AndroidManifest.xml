@@ -103,6 +103,13 @@
             android:label="@string/cw_title"
             android:exported="false" />
 
+        <!-- Dictation insights: streaks, 28-day activity and totals computed
+             on-device from the dictation history (home stats card entry) -->
+        <activity
+            android:name=".InsightsActivity"
+            android:label="@string/insights_title"
+            android:exported="false" />
+
         <!-- Voice-triggered snippets editor (Wispr Flow parity) -->
         <activity
             android:name=".SnippetsActivity"
