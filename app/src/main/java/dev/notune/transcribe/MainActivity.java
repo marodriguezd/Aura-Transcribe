@@ -9,13 +9,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioGroup;
@@ -132,6 +135,10 @@ public class MainActivity extends AppCompatActivity {
     private TextView homeStatsDetailText;
     private LinearLayout homeHistoryList;
     private TextView homeHistoryEmptyText;
+    private EditText homeHistorySearch;
+    /** Full, unfiltered history as last loaded; the list renders a
+     *  search-filtered, day-grouped view of it (feat/history-complete). */
+    private List<DictationHistory.Entry> historyEntries = new ArrayList<>();
 
     // Bottom navigation, Style destination (feat/bottom-nav): the style
     // section moved here from PostProcessSettingsActivity so the Style
@@ -1014,6 +1021,23 @@ public class MainActivity extends AppCompatActivity {
         homeStatsDetailText = findViewById(R.id.text_home_stats_detail);
         homeHistoryList = findViewById(R.id.layout_home_history);
         homeHistoryEmptyText = findViewById(R.id.text_home_history_empty);
+        homeHistorySearch = findViewById(R.id.edit_home_history_search);
+        if (homeHistorySearch != null) {
+            homeHistorySearch.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    renderHistoryList();
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                }
+            });
+        }
 
         Button startButton = findViewById(R.id.btn_home_start_dictating);
         if (startButton != null) {
@@ -1043,27 +1067,86 @@ public class MainActivity extends AppCompatActivity {
 
     private void renderHistory(List<DictationHistory.Entry> entries) {
         if (homeStatsWordsText == null || homeHistoryList == null) return;
-        long totalWords = DictationHistory.totalWords(entries);
+        historyEntries = entries != null ? entries : new ArrayList<>();
+        long totalWords = DictationHistory.totalWords(historyEntries);
         homeStatsWordsText.setText(getString(R.string.home_stats_words,
                 NumberFormat.getIntegerInstance().format(totalWords)));
         List<DictationHistory.Entry> todayEntries =
-                DictationHistory.today(entries, System.currentTimeMillis());
+                DictationHistory.today(historyEntries, System.currentTimeMillis());
         homeStatsDetailText.setText(getString(R.string.home_stats_detail,
-                entries.size(), todayEntries.size()));
+                historyEntries.size(), todayEntries.size()));
+        renderHistoryList();
+    }
+
+    /**
+     * The full history (feat/history-complete): every stored entry, newest
+     * first, grouped under day headers (Today / Yesterday / date) and
+     * filtered by the search box. Stats above always describe the whole
+     * history, never the filtered view.
+     */
+    private void renderHistoryList() {
+        if (homeHistoryList == null || homeHistoryEmptyText == null) return;
+        String query = homeHistorySearch != null
+                ? homeHistorySearch.getText().toString() : "";
+        List<DictationHistory.Entry> visible =
+                DictationHistory.search(historyEntries, query);
 
         homeHistoryList.removeAllViews();
-        homeHistoryEmptyText.setVisibility(
-                todayEntries.isEmpty() ? View.VISIBLE : View.GONE);
+        if (visible.isEmpty()) {
+            homeHistoryEmptyText.setText(historyEntries.isEmpty()
+                    ? R.string.home_history_empty : R.string.home_history_no_results);
+            homeHistoryEmptyText.setVisibility(View.VISIBLE);
+            return;
+        }
+        homeHistoryEmptyText.setVisibility(View.GONE);
+
         LayoutInflater inflater = getLayoutInflater();
-        for (DictationHistory.Entry entry : todayEntries) {
+        long now = System.currentTimeMillis();
+        long previousDayStamp = Long.MIN_VALUE;
+        for (DictationHistory.Entry entry : visible) {
+            if (previousDayStamp == Long.MIN_VALUE
+                    || !DictationHistory.isSameDay(entry.timestampMillis, previousDayStamp)) {
+                previousDayStamp = entry.timestampMillis;
+                View header = inflater.inflate(
+                        R.layout.item_history_day, homeHistoryList, false);
+                ((TextView) header.findViewById(R.id.text_history_day))
+                        .setText(historyDayLabel(entry.timestampMillis, now));
+                homeHistoryList.addView(header);
+            }
             View row = inflater.inflate(R.layout.item_dictation, homeHistoryList, false);
             ((TextView) row.findViewById(R.id.text_dictation_text)).setText(entry.text);
             ((TextView) row.findViewById(R.id.text_dictation_time)).setText(
                     android.text.format.DateFormat.getTimeFormat(this)
                             .format(new java.util.Date(entry.timestampMillis)));
             row.setOnClickListener(v -> copyDictation(entry.text));
+            View deleteButton = row.findViewById(R.id.btn_dictation_delete);
+            if (deleteButton != null) {
+                deleteButton.setOnClickListener(v -> deleteHistoryEntry(entry));
+            }
             homeHistoryList.addView(row);
         }
+    }
+
+    private String historyDayLabel(long timestampMillis, long nowMillis) {
+        if (DictationHistory.isSameDay(timestampMillis, nowMillis)) {
+            return getString(R.string.home_history_today);
+        }
+        long yesterday = nowMillis - 24L * 60 * 60 * 1000;
+        if (DictationHistory.isSameDay(timestampMillis, yesterday)) {
+            return getString(R.string.home_history_yesterday);
+        }
+        return android.text.format.DateFormat.getDateFormat(this)
+                .format(new java.util.Date(timestampMillis));
+    }
+
+    /** Per-entry delete: store mutation and reload run off the UI thread. */
+    private void deleteHistoryEntry(DictationHistory.Entry entry) {
+        new Thread(() -> {
+            DictationHistory.deleteEntry(getFilesDir(), entry);
+            final List<DictationHistory.Entry> entries =
+                    DictationHistory.load(getFilesDir());
+            runOnUiThread(() -> renderHistory(entries));
+        }, "dictation-history-delete").start();
     }
 
     private void copyDictation(String text) {

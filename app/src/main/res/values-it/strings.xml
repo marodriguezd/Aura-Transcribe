@@ -448,6 +448,12 @@
     <string name="home_today_title">Oggi</string>
     <string name="home_history_empty">Ancora nessun dettato. Tocca la bolla e parla: le tue parole appariranno qui.</string>
     <string name="home_history_clear">Cancella cronologia</string>
+    <string name="home_history_title">Cronologia</string>
+    <string name="home_history_search_hint">Cerca nella cronologia</string>
+    <string name="home_history_no_results">Nessuna dettatura corrisponde alla tua ricerca.</string>
+    <string name="home_history_delete">Elimina voce</string>
+    <string name="home_history_today">Oggi</string>
+    <string name="home_history_yesterday">Ieri</string>
     <string name="settings_tab_appearance">Aspetto</string>
     <string name="settings_tab_voice">Voce</string>
     <string name="settings_tab_subtitles">Sottotitoli</string>
