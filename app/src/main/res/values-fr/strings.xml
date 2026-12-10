@@ -448,6 +448,12 @@
     <string name="home_today_title">Aujourd’hui</string>
     <string name="home_history_empty">Aucune dictée pour l’instant. Touchez la bulle et parlez : vos mots apparaîtront ici.</string>
     <string name="home_history_clear">Effacer l’historique</string>
+    <string name="home_history_title">Historique</string>
+    <string name="home_history_search_hint">Rechercher dans l\'historique</string>
+    <string name="home_history_no_results">Aucune dictée ne correspond à votre recherche.</string>
+    <string name="home_history_delete">Supprimer l\'entrée</string>
+    <string name="home_history_today">Aujourd\'hui</string>
+    <string name="home_history_yesterday">Hier</string>
     <string name="settings_tab_appearance">Apparence</string>
     <string name="settings_tab_voice">Voix</string>
     <string name="settings_tab_subtitles">Sous-titres</string>

@@ -8,35 +8,55 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Lightweight on-device history of finished dictations, feeding the Wispr-style
- * home (stats card + Today list). No new database, no SharedPreferences, no new
- * permissions: one marker-style file in {@code filesDir()}, written atomically
- * through {@link MarkerFileHelper}, exactly like the other plain markers.
+ * home (stats card + full, searchable history list). No new database, no
+ * SharedPreferences, no new permissions: one marker-style file in
+ * {@code filesDir()}, written atomically through {@link MarkerFileHelper},
+ * exactly like the other plain markers.
  *
  * <p>Format: one line per entry, newest first,
- * {@code <epochMillis>\t<base64(UTF-8 text)>}. Base64 keeps tabs and newlines
- * inside a dictation from breaking the line format, and malformed lines are
- * skipped on load instead of failing the whole history. The file is capped at
- * {@link #MAX_ENTRIES} entries and each text at {@link #MAX_TEXT_CHARS}
- * characters, so it stays small enough to rewrite whole on every dictation.
+ * {@code <epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>]]}.
+ * Base64 keeps tabs and newlines inside a dictation from breaking the line
+ * format, and malformed lines are skipped on load instead of failing the
+ * whole history. The two trailing fields are optional: files written before
+ * they existed load with a {@code null} surface and
+ * {@link #UNKNOWN_DURATION_MS}, and the writer only appends them when a
+ * surface or a duration is known, so old and new lines mix freely in one
+ * file. The file is capped at {@link #MAX_ENTRIES} entries and each text at
+ * {@link #MAX_TEXT_CHARS} characters; the whole load → prepend → write cycle
+ * stays cheap because recording runs on a background executor.
  *
- * <p>Only the floating overlay records into it (one line in
- * {@code FloatingOverlayService.deliverFinalText}); the IME, the voice popup
- * and file transcription do not feed the history yet. Recording runs on a
- * shared single-thread executor so the overlay callback stays O(1) and never
- * does disk I/O on the UI thread, and the whole load → prepend → write cycle
- * is serialized under {@link #RECORD_LOCK}: two dictations delivered back to
- * back can no longer read the same file state and silently overwrite each
- * other's entry.
+ * <p>Every surface that delivers a finished dictation records into it: the
+ * floating overlay ({@link #SURFACE_BUBBLE}), the voice popup
+ * ({@link #SURFACE_POPUP}), the system recognition service
+ * ({@link #SURFACE_SERVICE}) and file transcription ({@link #SURFACE_FILE}).
+ * The IME is the one exception: its delivery path lives entirely inside the
+ * frozen {@code RustInputMethodService} (and the Rust bridges), so it cannot
+ * be fed without touching a frozen file — see progress.md §2.AK. Recording
+ * runs on a shared single-thread executor so delivery callbacks stay O(1)
+ * and never do disk I/O on the UI thread, and the whole cycle is serialized
+ * under {@link #RECORD_LOCK}: two dictations delivered back to back can no
+ * longer read the same file state and silently overwrite each other's entry.
  */
 public final class DictationHistory {
     public static final String FILE_NAME = MarkerStore.DICTATION_HISTORY;
-    public static final int MAX_ENTRIES = 50;
+    public static final int MAX_ENTRIES = 500;
     public static final int MAX_TEXT_CHARS = 2000;
+
+    /** Surface tags stored in the optional third field of an entry line. */
+    public static final String SURFACE_BUBBLE = "bubble";
+    public static final String SURFACE_IME = "ime";
+    public static final String SURFACE_POPUP = "popup";
+    public static final String SURFACE_FILE = "file";
+    public static final String SURFACE_SERVICE = "service";
+
+    /** Duration value for entries whose surface did not measure one. */
+    public static final long UNKNOWN_DURATION_MS = -1L;
 
     /** Serializes the load → prepend → write cycle of {@link #record}. */
     private static final Object RECORD_LOCK = new Object();
@@ -56,14 +76,33 @@ public final class DictationHistory {
     public static final class Entry {
         public final long timestampMillis;
         public final String text;
+        /** Producing surface (one of the {@code SURFACE_*} tags), or null for
+         *  entries written before the field existed. */
+        public final String surface;
+        /** Dictation duration when the surface measured one, else
+         *  {@link #UNKNOWN_DURATION_MS}. */
+        public final long durationMs;
 
         public Entry(long timestampMillis, String text) {
+            this(timestampMillis, text, null, UNKNOWN_DURATION_MS);
+        }
+
+        public Entry(long timestampMillis, String text, String surface, long durationMs) {
             this.timestampMillis = timestampMillis;
             this.text = text;
+            this.surface = surface;
+            this.durationMs = durationMs;
         }
 
         public int wordCount() {
             return countWords(text);
+        }
+
+        /** Same stored entry: same timestamp and same text. */
+        boolean sameEntry(Entry other) {
+            return other != null
+                    && timestampMillis == other.timestampMillis
+                    && text.equals(other.text);
         }
     }
 
@@ -72,11 +111,17 @@ public final class DictationHistory {
      * text is ignored, so empty results never pollute the history.
      */
     public static void record(Context context, String text) {
+        record(context, text, null, UNKNOWN_DURATION_MS);
+    }
+
+    /** Records with the producing surface and, when known, its duration. */
+    public static void record(Context context, String text, String surface, long durationMs) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         final Context appContext = context.getApplicationContext();
         final String copy = text;
         RECORD_EXECUTOR.execute(
-                () -> record(appContext.getFilesDir(), copy, System.currentTimeMillis()));
+                () -> record(appContext.getFilesDir(), copy, System.currentTimeMillis(),
+                        surface, durationMs));
     }
 
     /**
@@ -87,6 +132,12 @@ public final class DictationHistory {
      * entries.
      */
     public static List<Entry> record(File filesDir, String text, long nowMillis) {
+        return record(filesDir, text, nowMillis, null, UNKNOWN_DURATION_MS);
+    }
+
+    /** Synchronous variant that also stores the surface and duration. */
+    public static List<Entry> record(File filesDir, String text, long nowMillis,
+                                     String surface, long durationMs) {
         synchronized (RECORD_LOCK) {
             List<Entry> entries = load(filesDir);
             if (text == null || text.trim().isEmpty()) return entries;
@@ -94,12 +145,32 @@ public final class DictationHistory {
             if (trimmed.length() > MAX_TEXT_CHARS) {
                 trimmed = trimmed.substring(0, MAX_TEXT_CHARS);
             }
-            entries.add(0, new Entry(nowMillis, trimmed));
+            entries.add(0, new Entry(nowMillis, trimmed, surface, durationMs));
             while (entries.size() > MAX_ENTRIES) {
                 entries.remove(entries.size() - 1);
             }
             write(filesDir, entries);
             return entries;
+        }
+    }
+
+    /**
+     * Removes the one stored entry matching {@code entry} (timestamp + text)
+     * and rewrites the file. Returns true when an entry was removed. Runs
+     * under {@link #RECORD_LOCK} so it cannot race a concurrent record.
+     */
+    public static boolean deleteEntry(File filesDir, Entry entry) {
+        if (filesDir == null || entry == null) return false;
+        synchronized (RECORD_LOCK) {
+            List<Entry> entries = load(filesDir);
+            for (int i = 0; i < entries.size(); i++) {
+                if (entries.get(i).sameEntry(entry)) {
+                    entries.remove(i);
+                    write(filesDir, entries);
+                    return true;
+                }
+            }
+            return false;
         }
     }
 
@@ -115,6 +186,25 @@ public final class DictationHistory {
         }
         entries.sort((a, b) -> Long.compare(b.timestampMillis, a.timestampMillis));
         return entries;
+    }
+
+    /**
+     * Entries whose text contains {@code query}, case-insensitive. A null or
+     * blank query returns every entry, so the home list can pass the raw
+     * search-box content. Order is preserved.
+     */
+    public static List<Entry> search(List<Entry> entries, String query) {
+        List<Entry> result = new ArrayList<>();
+        if (entries == null) return result;
+        if (query == null || query.trim().isEmpty()) {
+            result.addAll(entries);
+            return result;
+        }
+        String needle = query.trim().toLowerCase(Locale.ROOT);
+        for (Entry entry : entries) {
+            if (entry.text.toLowerCase(Locale.ROOT).contains(needle)) result.add(entry);
+        }
+        return result;
     }
 
     /** Words across all entries, for the home stats card. */
@@ -156,24 +246,35 @@ public final class DictationHistory {
 
     private static Entry parseLine(String line) {
         if (line == null) return null;
-        int tab = line.indexOf('\t');
-        if (tab <= 0) return null;
+        String[] fields = line.split("\t", -1);
+        if (fields.length < 2) return null;
         long timestamp;
         try {
-            timestamp = Long.parseLong(line.substring(0, tab));
+            timestamp = Long.parseLong(fields[0]);
         } catch (NumberFormatException e) {
             return null;
         }
-        String encoded = line.substring(tab + 1);
+        String encoded = fields[1];
         if (encoded.isEmpty()) return null;
+        String text;
         try {
             byte[] bytes = Base64.getDecoder().decode(encoded);
-            String text = new String(bytes, StandardCharsets.UTF_8);
-            if (text.trim().isEmpty()) return null;
-            return new Entry(timestamp, text);
+            text = new String(bytes, StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             return null;
         }
+        if (text.trim().isEmpty()) return null;
+        String surface = null;
+        long durationMs = UNKNOWN_DURATION_MS;
+        if (fields.length >= 3 && !fields[2].isEmpty()) surface = fields[2];
+        if (fields.length >= 4) {
+            try {
+                durationMs = Long.parseLong(fields[3]);
+            } catch (NumberFormatException e) {
+                durationMs = UNKNOWN_DURATION_MS;
+            }
+        }
+        return new Entry(timestamp, text, surface, durationMs);
     }
 
     private static void write(File filesDir, List<Entry> entries) {
@@ -182,8 +283,14 @@ public final class DictationHistory {
         for (Entry entry : entries) {
             sb.append(entry.timestampMillis).append('\t')
                     .append(Base64.getEncoder().encodeToString(
-                            entry.text.getBytes(StandardCharsets.UTF_8)))
-                    .append('\n');
+                            entry.text.getBytes(StandardCharsets.UTF_8)));
+            if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS) {
+                sb.append('\t').append(entry.surface != null ? entry.surface : "");
+                if (entry.durationMs != UNKNOWN_DURATION_MS) {
+                    sb.append('\t').append(entry.durationMs);
+                }
+            }
+            sb.append('\n');
         }
         MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString());
     }

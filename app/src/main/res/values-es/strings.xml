@@ -448,6 +448,12 @@
     <string name="home_today_title">Hoy</string>
     <string name="home_history_empty">Aún no hay dictados. Toca la burbuja y habla: tus palabras aparecerán aquí.</string>
     <string name="home_history_clear">Borrar historial</string>
+    <string name="home_history_title">Historial</string>
+    <string name="home_history_search_hint">Buscar en el historial</string>
+    <string name="home_history_no_results">Ningún dictado coincide con tu búsqueda.</string>
+    <string name="home_history_delete">Eliminar entrada</string>
+    <string name="home_history_today">Hoy</string>
+    <string name="home_history_yesterday">Ayer</string>
     <string name="settings_tab_appearance">Apariencia</string>
     <string name="settings_tab_voice">Voz</string>
     <string name="settings_tab_subtitles">Subtítulos</string>

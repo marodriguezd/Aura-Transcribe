@@ -1622,10 +1622,12 @@ public class FloatingOverlayService extends Service {
     }
 
     private void deliverFinalText(String text) {
-        // Wispr-style home (feat/wispr-home): the single hook that feeds the
-        // on-device dictation history. Runs on a background thread inside
-        // DictationHistory.record, so this callback stays O(1).
-        DictationHistory.record(getApplicationContext(), text);
+        // Wispr-style home (feat/wispr-home): the hook that feeds the
+        // on-device dictation history from this surface. Runs on a
+        // background thread inside DictationHistory.record, so this
+        // callback stays O(1).
+        DictationHistory.record(getApplicationContext(), text,
+                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS);
         resetTranscriptionState();
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
