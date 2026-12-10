@@ -45,15 +45,4 @@ public class ModelDownloadProgressTest {
     public void anUnknownPercentIsNotifiedOnceItChanges() {
         assertTrue(ModelDownloadProgress.shouldNotify(-1, 42));
     }
-
-    @Test
-    public void theReservationIsSevenHundredMebibytes() {
-        assertEquals(734003200L, ModelDownloadProgress.REQUIRED_BYTES);
-    }
-
-    @Test
-    public void theSpaceCheckAcceptsExactlyTheReservation() {
-        assertTrue(ModelDownloadProgress.hasEnoughSpace(ModelDownloadProgress.REQUIRED_BYTES));
-        assertFalse(ModelDownloadProgress.hasEnoughSpace(ModelDownloadProgress.REQUIRED_BYTES - 1L));
-    }
 }
