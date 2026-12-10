@@ -523,4 +523,31 @@
     <string name="nav_dictionary">Dicionário</string>
     <string name="nav_style">Estilo</string>
     <string name="nav_settings">Configurações</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">Notas</string>
+    <string name="notes_subtitle">Notas rápidas guardadas neste dispositivo. Um ditado que termina na área de transferência — quando nenhum campo de texto o pode receber — também é guardado aqui.</string>
+    <string name="notes_empty">Ainda não há notas. Os ditados copiados para a área de transferência aparecerão aqui, e pode adicionar os seus com o botão +.</string>
+    <string name="notes_add">Nova nota</string>
+    <string name="notes_add_title">Nova nota</string>
+    <string name="notes_edit_title">Editar nota</string>
+    <string name="notes_hint">Texto da nota</string>
+    <string name="notes_text_empty">A nota está vazia</string>
+    <string name="notes_saved">Nota guardada</string>
+    <string name="notes_deleted">Nota eliminada</string>
+    <string name="notes_copied">Copiado para a área de transferência</string>
+    <string name="notes_edit">Editar nota</string>
+    <string name="notes_delete">Eliminar nota</string>
+    <string name="notes_delete_title">Eliminar nota</string>
+    <string name="notes_delete_message">Eliminar esta nota? Não pode ser anulado.</string>
+    <string name="home_notes_desc">Notas rápidas neste dispositivo — e onde um ditado aterra quando só pode ser copiado.</string>
+    <string name="home_notes_open">Abrir notas</string>
+    <string name="backup_title">Cópia de segurança</string>
+    <string name="backup_desc">Exporte o seu dicionário, as candidatas aprendidas, os perfis de prompt e as definições para um único ficheiro JSON, ou restaure-os a partir de uma cópia. A sua chave de API de pós-processamento nunca é incluída.</string>
+    <string name="backup_export">Exportar cópia</string>
+    <string name="backup_import">Importar cópia</string>
+    <string name="backup_export_done">Cópia escrita</string>
+    <string name="backup_import_done">Cópia restaurada</string>
+    <string name="backup_import_invalid">Esse ficheiro não é uma cópia Aura válida</string>
+    <string name="backup_io_error">Não foi possível ler nem escrever o ficheiro de cópia</string>
 </resources>

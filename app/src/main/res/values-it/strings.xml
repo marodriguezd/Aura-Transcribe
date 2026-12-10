@@ -523,4 +523,31 @@
     <string name="nav_dictionary">Dizionario</string>
     <string name="nav_style">Stile</string>
     <string name="nav_settings">Impostazioni</string>
+
+    <!-- Quick notes (scratchpad) and backup export/import -->
+    <string name="notes_title">Note</string>
+    <string name="notes_subtitle">Note rapide conservate su questo dispositivo. Una dettatura che finisce negli appunti — quando nessun campo di testo può riceverla — viene salvata anche qui.</string>
+    <string name="notes_empty">Ancora nessuna nota. Le dettature copiate negli appunti appariranno qui, e puoi aggiungerne di tue con il pulsante +.</string>
+    <string name="notes_add">Nuova nota</string>
+    <string name="notes_add_title">Nuova nota</string>
+    <string name="notes_edit_title">Modifica nota</string>
+    <string name="notes_hint">Testo della nota</string>
+    <string name="notes_text_empty">La nota è vuota</string>
+    <string name="notes_saved">Nota salvata</string>
+    <string name="notes_deleted">Nota eliminata</string>
+    <string name="notes_copied">Copiato negli appunti</string>
+    <string name="notes_edit">Modifica nota</string>
+    <string name="notes_delete">Elimina nota</string>
+    <string name="notes_delete_title">Elimina nota</string>
+    <string name="notes_delete_message">Eliminare questa nota? Non si può annullare.</string>
+    <string name="home_notes_desc">Note rapide su questo dispositivo — e il posto dove finisce una dettatura quando può solo essere copiata.</string>
+    <string name="home_notes_open">Apri le note</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_desc">Esporta il dizionario, le candidate apprese, i profili di prompt e le impostazioni in un unico file JSON, oppure ripristinali da un backup. La tua chiave API di post-elaborazione non è mai inclusa.</string>
+    <string name="backup_export">Esporta backup</string>
+    <string name="backup_import">Importa backup</string>
+    <string name="backup_export_done">Backup scritto</string>
+    <string name="backup_import_done">Backup ripristinato</string>
+    <string name="backup_import_invalid">Quel file non è un backup Aura valido</string>
+    <string name="backup_io_error">Impossibile leggere o scrivere il file di backup</string>
 </resources>
