@@ -83,7 +83,7 @@
                         android:src="@drawable/ic_mic"
                         app:tint="?attr/colorOnSurfaceInverse" />
 
-                    <dev.notune.transcribe.WaveformView
+                    <com.marodriguezd.auratranscribe.WaveformView
                         android:id="@+id/floating_bubble_waveform"
                         android:layout_width="56dp"
                         android:layout_height="24dp"
@@ -199,7 +199,7 @@
                 android:background="@drawable/bg_status_dot"
                 android:importantForAccessibility="no" />
 
-            <dev.notune.transcribe.WaveformView
+            <com.marodriguezd.auratranscribe.WaveformView
                 android:id="@+id/floating_panel_waveform"
                 android:layout_width="28dp"
                 android:layout_height="18dp"

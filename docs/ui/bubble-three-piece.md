@@ -110,11 +110,11 @@ without a window:
 | `app/src/main/res/drawable/bg_pill_action_confirm.xml` | Comment only: filled primary circle, now also the spinner's home while processing. |
 | `app/src/main/res/drawable/bg_dictation_pill.xml` | Comment only: it is the centre piece now; the shadow margin replaces the old "no shadow" note. |
 | `app/src/main/res/values/dimens.xml` | `m3_elevation_level3` (6 dp) added. |
-| `app/src/main/java/dev/notune/transcribe/OverlayPillPolicy.java` | `RightCircle` enum (`HIDDEN` / `CONFIRM` / `SPINNER`) + `rightCircle(recording, resultPending)`. |
-| `app/src/main/java/dev/notune/transcribe/OverlayWindowGeometry.java` | `threePieceRowWidth` + `windowWidthForRow`. |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | `PILL_ROW_HEIGHT_DP` / `PILL_SHADOW_MARGIN_DP` / `PILL_PIECE_GAP_DP` constants; new view bindings; listeners on the wrappers; `updatePillActions` drives both circles + gaps from the policy; `updatePillGlyph` no longer owns the spinner; `applyRestingAppearance` / `applyPillAppearance` use window sizes and force the centre piece to 56 dp at rest; `measureBubbleWidth` measures the padded root; saved-position parsing and resting dock use the window width. |
-| `app/src/test/java/dev/notune/transcribe/OverlayPillPolicyTest.java` | 3 new tests: right circle per state. |
-| `app/src/test/java/dev/notune/transcribe/OverlayWindowGeometryTest.java` | 3 new tests: row width per visible piece, window width with shadow margin, resting window dock. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayPillPolicy.java` | `RightCircle` enum (`HIDDEN` / `CONFIRM` / `SPINNER`) + `rightCircle(recording, resultPending)`. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayWindowGeometry.java` | `threePieceRowWidth` + `windowWidthForRow`. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | `PILL_ROW_HEIGHT_DP` / `PILL_SHADOW_MARGIN_DP` / `PILL_PIECE_GAP_DP` constants; new view bindings; listeners on the wrappers; `updatePillActions` drives both circles + gaps from the policy; `updatePillGlyph` no longer owns the spinner; `applyRestingAppearance` / `applyPillAppearance` use window sizes and force the centre piece to 56 dp at rest; `measureBubbleWidth` measures the padded root; saved-position parsing and resting dock use the window width. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayPillPolicyTest.java` | 3 new tests: right circle per state. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayWindowGeometryTest.java` | 3 new tests: row width per visible piece, window width with shadow margin, resting window dock. |
 | `docs/ui/bubble-three-piece.md` | This doc. |
 | `progress.md` | §1 / §2.I / §6. |
 

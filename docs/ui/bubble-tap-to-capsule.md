@@ -108,9 +108,9 @@ floating card's own `bg_floating_card.xml` are byte-identical.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | `onRestingPillTap()` no longer opens the card in expanded mode; `onPillTap()` starts a session on the capsule when idle and keeps the mid-session expand only while recording; `toggleBubbleMode()` javadoc updated (the choice no longer decides the next session's start). |
-| `app/src/main/java/dev/notune/transcribe/OverlayBubbleMode.java` | `opensCardAtSessionStart` is now `false` in both modes; class and method javadoc record that the stored mode governs only the mode button and its mid-session apply. |
-| `app/src/test/java/dev/notune/transcribe/OverlayBubbleModeTest.java` | `onlyExpandedOpensTheCardAtSessionStart` → `noModeOpensTheCardAtSessionStart`; the stored-`expanded` case now asserts the value still parses as an explicit choice but no longer opens the card at session start. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | `onRestingPillTap()` no longer opens the card in expanded mode; `onPillTap()` starts a session on the capsule when idle and keeps the mid-session expand only while recording; `toggleBubbleMode()` javadoc updated (the choice no longer decides the next session's start). |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubbleMode.java` | `opensCardAtSessionStart` is now `false` in both modes; class and method javadoc record that the stored mode governs only the mode button and its mid-session apply. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubbleModeTest.java` | `onlyExpandedOpensTheCardAtSessionStart` → `noModeOpensTheCardAtSessionStart`; the stored-`expanded` case now asserts the value still parses as an explicit choice but no longer opens the card at session start. |
 | `docs/ui/bubble-tap-to-capsule.md` | This doc. |
 | `progress.md` | §1 / §2.L / §6. |
 
