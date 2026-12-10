@@ -32,6 +32,7 @@
 | Tags `v1.0.9` / `v1.0.10` | **NO creados**: la publicación (tags y release) es decisión pendiente de Miguel |
 | Dispositivo físico (`A059`) | Samsung A059 (Android 17); ronda de pruebas del 10 dic hecha con él; quedan pendientes las comprobaciones visuales de lo fusionado ese día (ver §8) y el backlog de hardware (§2.C) |
 | Trabajo actual | Auditoría completa del 10 dic 2026 sobre `main` `deb103d` (6 auditores en paralelo, uno por área; sin hallazgos críticos, 6 altos) y ejecución de su plan de 13 ramas aprobado por Miguel, una a una con su PR y su CI. Decisiones pendientes de Miguel: el aprendizaje de correcciones por accesibilidad (declarar `typeViewTextChanged`, con su revisión de privacidad, o retirar la maquinaria de observación, hoy inalcanzable) y la publicación (tags/release). |
+| Auditoría 2026-12-10 | Rama 13 del plan: `timeout-minutes` en todos los jobs de CI, en `ci/audit-workflow-timeouts` (desde `main` `deb103d`); ver §2.AG |
 
 ---
 
@@ -338,6 +339,12 @@
 - [x] `check_*.py` + `test_*.py` locales
 - [ ] PR y CI (la subida la hace el agente principal)
 - [ ] Sin comprobación visual en `A059`: no hay cambio visible; basta el humo de siempre (Inicio al volver de otra pantalla, un arranque de descarga por pantalla)
+
+### AG. Auditoría 2026-12-10: `timeout-minutes` en todos los jobs de CI
+- [x] Hallazgo de la auditoría completa (10 dic 2026): ningún job de CI definía `timeout-minutes`, así que un job colgado podía durar hasta el defecto de 360 min. Rama `ci/audit-workflow-timeouts` (rama 13 del plan de auditoría), desde `main` `deb103d`
+- [x] `timeout-minutes` añadido a los 4 jobs, junto a `runs-on` y sin ningún otro cambio en los workflows: `validate` 30 y `build` 60 en `.github/workflows/debug_telegram.yml`; `validate` 30 y `build-release` 60 en `.github/workflows/android_release.yml`
+- [x] `check_*.py` + `test_*.py` locales (incl. `check_release_workflow.py`, que sigue verde)
+- [ ] PR y CI (la subida la hace el agente principal por el editor web: los workflows no se suben por snapshot-push; verificación byte a byte contra la copia local de esta rama)
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
