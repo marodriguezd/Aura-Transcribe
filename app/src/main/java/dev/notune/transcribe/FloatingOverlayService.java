@@ -1660,10 +1660,12 @@ public class FloatingOverlayService extends Service {
         // re-enter this method, so nothing can expand twice.
         refreshSnippetsAsync();
         text = SnippetExpander.expand(text, mSnippets);
-        // Wispr-style home (feat/wispr-home): the single hook that feeds the
-        // on-device dictation history. Runs on a background thread inside
+        // Wispr-style home (feat/wispr-home): the hook that feeds the
+        // on-device dictation history from this surface, recording the
+        // final (expanded) text. Runs on a background thread inside
         // DictationHistory.record, so this callback stays O(1).
-        DictationHistory.record(getApplicationContext(), text);
+        DictationHistory.record(getApplicationContext(), text,
+                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS);
         resetTranscriptionState();
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);

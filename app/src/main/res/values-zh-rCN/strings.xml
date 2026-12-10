@@ -524,6 +524,12 @@
     <string name="home_today_title">今天</string>
     <string name="home_history_empty">还没有听写记录。点击浮动球开始说话，你的话会显示在这里。</string>
     <string name="home_history_clear">清除记录</string>
+    <string name="home_history_title">历史</string>
+    <string name="home_history_search_hint">搜索历史</string>
+    <string name="home_history_no_results">没有与搜索匹配的听写。</string>
+    <string name="home_history_delete">删除条目</string>
+    <string name="home_history_today">今天</string>
+    <string name="home_history_yesterday">昨天</string>
     <string name="settings_tab_appearance">外观</string>
     <string name="settings_tab_voice">语音</string>
     <string name="settings_tab_subtitles">字幕</string>
