@@ -67,6 +67,7 @@ public class PostProcessorTest {
         String key = "test-key";
         String model = "test-model";
         String prompt = "";
+        String defaultBuiltInBody = "";
         java.util.Map<String, String> appPrompts = new java.util.HashMap<>();
         boolean voiceEditEnabled = true;
         String voiceEditPrompt = "";
@@ -115,6 +116,14 @@ public class PostProcessorTest {
                 return appPrompts.get(appPackage);
             }
             return prompt;
+        }
+
+        @Override
+        public boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
+            // The fake's factory body is defaultBuiltInBody: the resolved
+            // body counts as the default built-in only while unmodified.
+            String body = getPromptBodyForApp(appPackage);
+            return body != null && body.trim().equals(defaultBuiltInBody.trim());
         }
 
         @Override
@@ -364,12 +373,18 @@ public class PostProcessorTest {
     @Test
     public void productionClientAppliesTimeoutGuarantees() {
         // The exact guarantee users get on device: 30 s to connect, 60 s
-        // read/write for the complete non-streaming response. Asserting the
-        // applied values is cheap in the harness; waiting out 60 s is not.
+        // read/write per phase, and a 90 s bound for the whole call — the
+        // per-phase timeouts alone let a byte-dripping server hold a
+        // dictation forever. No automatic retry: a re-sent POST can double
+        // the cost on a paid provider. Asserting the applied values is
+        // cheap in the harness; waiting out 90 s is not.
         OkHttpClient client = PostProcessor.buildProductionClient();
         assertEquals(30_000, client.connectTimeoutMillis());
         assertEquals(60_000, client.readTimeoutMillis());
         assertEquals(60_000, client.writeTimeoutMillis());
+        assertEquals(90_000, client.callTimeoutMillis());
+        assertFalse("a failed post-processing POST must not be re-sent",
+                client.retryOnConnectionFailure());
     }
 
     @Test
@@ -1447,6 +1462,92 @@ public class PostProcessorTest {
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Sel=[literal ${output} token] Cmd=[keep ${selected_text} literal]",
                 system);
+    }
+
+    @Test
+    public void cloudPathAppliesActiveStyleContextWhenNoAppPackage() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/v1").toString();
+        settings.prompt = "Global prompt: ${output}";
+        // What SettingsManager.getPromptBodyForApp("") returns while a
+        // style context is active: the context's profile body. The fake's
+        // map stands in for that resolution.
+        settings.appPrompts.put("", "Context prompt: ${output}");
+
+        // The no-context overload is what RecognizeActivity,
+        // VoiceRecognitionService and TranscribeFileActivity call: the
+        // active style context must still reach the provider.
+        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello",
+                callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:refined", outcome.get());
+        RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req);
+        String system = new JSONObject(req.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Context prompt: hello", system);
+
+        // With nothing resolved for the empty package, the same call falls
+        // back to the global profile, exactly as the resolution contract
+        // promises.
+        settings.appPrompts.remove("");
+        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        CountDownLatch done2 = new CountDownLatch(1);
+        AtomicReference<String> outcome2 = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("hello",
+                callback("ok:", "err:", outcome2, done2));
+        assertTrue(done2.await(5, TimeUnit.SECONDS));
+        RecordedRequest req2 = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(req2);
+        String system2 = new JSONObject(req2.getBody().readUtf8())
+                .getJSONArray("messages").getJSONObject(0).getString("content");
+        assertEquals("Global prompt: hello", system2);
+    }
+
+    @Test
+    public void localPathAppliesActiveStyleContextWhenNoAppPackage() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen.gguf";
+        settings.prompt = "Global=${output}";
+        settings.appPrompts.put("", "Ctx=${output}");
+
+        AtomicReference<String> capturedSystem = new AtomicReference<>();
+        AtomicReference<String> capturedUser = new AtomicReference<>();
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                capturedSystem.set(systemPrompt);
+                capturedUser.set(userPrompt);
+                return "Refined locally.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+        };
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process("hola mundo", callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("Ctx=hola mundo", capturedSystem.get());
+        assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
+        assertEquals("ok:Refined locally.", outcome.get());
     }
 
     @Test
