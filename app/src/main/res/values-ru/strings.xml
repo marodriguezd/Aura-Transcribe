@@ -73,7 +73,7 @@
     <string name="pack_pro_title">Настройки ИИ-постобработки</string>
     <string name="pack_pro_desc">Необязательная ИИ-обработка транскриптов: исправление, пунктуация и умное форматирование. Открывает настройки постобработки — это не речевая модель.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo для шумного аудио, сильных акцентов и транскрибации на 99 языках.</string>
-    <string name="models_desc">Ни одна модель не входит в приложение: активная — это файл на этом телефоне: модель, выбранная при первом запуске, или любая скачанная модель GGUF для transcribe.cpp. Приложение остаётся полностью офлайн; загрузки выполняются в браузере. Голосовая клавиатура применяет смену модели после перезапуска.</string>
+    <string name="models_desc" formatted="false">Ни одна модель не входит в приложение: активная — это файл на этом телефоне: модель, выбранная при первом запуске, или любая скачанная модель GGUF для transcribe.cpp. Загрузки выполняются прямо здесь, в приложении; распознавание на 100% выполняется на устройстве, и приложение выходит в сеть, только когда вы просите его загрузить модель. Голосовая клавиатура применяет смену модели после перезапуска.</string>
     <string name="models_loading">Загрузка модели…</string>
     <string name="models_import">Импортировать файл модели (.gguf)</string>
     <string name="models_importing">Импорт %1$s…</string>
@@ -83,8 +83,21 @@
     <string name="models_import_bad_title">Это не модель GGUF</string>
     <string name="models_import_bad_body">Выберите файл модели .gguf для transcribe.cpp. Нажмите «Где взять модели» для ссылок на скачивание.</string>
     <string name="models_links">Где взять модели</string>
-    <string name="models_links_title">Загрузки моделей (открыть в браузере)</string>
+    <string name="models_links_title">Загрузки моделей</string>
     <string name="models_no_browser">Не найден браузер для открытия ссылки.</string>
+    <string name="model_download_channel_name">Загрузки моделей</string>
+    <string name="model_download_channel_desc">Ход загрузки речевых моделей</string>
+    <string name="model_download_downloading">Загрузка %1$s…</string>
+    <string name="model_download_progress">Загрузка %1$s · %2$d%%</string>
+    <string name="model_download_verifying">Проверка %1$s…</string>
+    <string name="model_download_done">%1$s загружена — модель готова к работе</string>
+    <string name="model_download_failed">Не удалось загрузить %1$s</string>
+    <string name="model_download_checksum_failed">%1$s не прошла проверку контрольной суммы и была удалена</string>
+    <string name="model_download_cancelled">Загрузка %1$s отменена</string>
+    <string name="model_download_cancel">Отмена</string>
+    <string name="model_download_busy">%1$s уже загружается</string>
+    <string name="model_download_already_have">%1$s уже загружена</string>
+    <string name="model_download_no_space">Недостаточно свободного места для загрузки %1$s</string>
     <string name="models_delete">Удалить модель</string>
     <string name="models_delete_confirm">Удалить %1$s из хранилища приложения?</string>
     <string name="models_language_section">Язык</string>

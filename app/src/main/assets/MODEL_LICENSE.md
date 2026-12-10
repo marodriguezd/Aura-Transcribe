@@ -80,11 +80,14 @@ separately-licensed-data-asset scope described for Nemotron applies here.
 
 ## Other models linked from the model list
 
-The model list (`ModelsActivity`) also links seven further GGUF conversions
-that the app itself never downloads: the user follows the link, downloads the
-file in the browser and imports it. Each link is pinned to a Hugging Face
-revision (see `ModelsActivity.java`), and the revision, artifact SHA-256 and
-license below were verified against the Hugging Face API on 2026-12-09. The
+The model list (`ModelsActivity`) also offers seven further GGUF conversions,
+which the app itself downloads: the download runs in-app from the same pinned
+Hugging Face revision, and the file is verified against the SHA-256 recorded
+below before it is installed. The user can still download the file in the
+browser and import it manually instead; manual imports are not hash-verified.
+Each link is pinned to a Hugging Face revision (see `ModelsActivity.java`),
+and the revision, artifact SHA-256 and license below were verified against
+the Hugging Face API on 2026-12-09. The
 same no-bundling and separately-licensed-data-asset scope described for
 Nemotron applies to each of them: the weights are not MIT-licensed and are not
 relicensed by this repository.
