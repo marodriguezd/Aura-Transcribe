@@ -84,11 +84,11 @@
     <string name="model_desc_qwen3_asr">Most accurate option here: 30 languages with auto-detect (best in English and Spanish). No live partials: the text appears when you stop.</string>
     <string name="model_desc_cohere_transcribe">Highest local accuracy in 14 languages (Spanish included). Needs the language picked in Settings, ~1.6 GB, and no live partials.</string>
     <string name="model_desc_browse">Browse all transcribe.cpp models</string>
-    <string name="pack_ultralight_title">⚡ Ultralight Offline Pack (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Recommended for the floating bubble. No live streaming: each finished phrase is transcribed at once, which keeps the bubble fast and light.</string>
+    <string name="pack_keyboard_desc">Recommended for the voice keyboard (IME) and live dictation. Live streaming shows your words while you speak.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M for ultra-fast, low-memory 100% offline transcription.</string>
-    <string name="pack_pro_title">🏆 Pro Integrated Pack (Recommended)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud for maximum precision, technical terms, and smart formatting.</string>
-    <string name="pack_multilingual_title">🚀 Whisper Extended Pack</string>
+    <string name="pack_pro_title">AI post-processing settings</string>
+    <string name="pack_pro_desc">Optional AI cleanup for your transcripts: correction, punctuation and smart formatting. Opens the post-processing settings — not a speech model.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo for noisy audio, heavy accents, and 99-language transcription.</string>
     <string name="models_no_browser">No browser found to open the link.</string>
     <string name="models_delete">Delete model</string>
@@ -257,6 +257,8 @@
     <string name="model_grade_for">Grade for %1$s: %2$s</string>
     <string name="model_grade_unsupported">Not supported in %1$s</string>
     <string name="model_badge_recommended">Recommended</string>
+    <string name="model_badge_bubble">Best for the floating bubble</string>
+    <string name="model_badge_keyboard">Best for the IME and live dictation</string>
     <string name="model_badge_fastest">Fastest</string>
     <string name="model_badge_most_accurate">Most accurate</string>
     <string name="debug_model_title">Debug model required</string>

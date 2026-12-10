@@ -86,40 +86,60 @@ public class ModelsActivity extends AppCompatActivity {
                     "https://huggingface.co/handy-computer"),
     };
 
+    /**
+     * One entry of the recommended-packs dialog. Model entries are keyed
+     * by their {@link ModelLanguageGrades} key and resolved against
+     * {@link #MODEL_LINKS} for name, size and URL, so the packs can
+     * never drift from the download-links table (the old pack table
+     * duplicated two URLs by hand). The two surface picks come first
+     * (bubble, then keyboard), then the size/accuracy packs, then the
+     * post-processing shortcut, which is not a model at all and keeps
+     * its own title/description instead of a link's.
+     */
     private static final class RecommendedPack {
+        final String modelKey;
         final int titleRes;
         final int descRes;
-        final String actionUrl;
         final boolean isPostProcessSettings;
 
-        RecommendedPack(int titleRes, int descRes, String actionUrl, boolean isPostProcessSettings) {
+        RecommendedPack(String modelKey, int descRes) {
+            this.modelKey = modelKey;
+            this.titleRes = 0;
+            this.descRes = descRes;
+            this.isPostProcessSettings = false;
+        }
+
+        RecommendedPack(int titleRes, int descRes) {
+            this.modelKey = null;
             this.titleRes = titleRes;
             this.descRes = descRes;
-            this.actionUrl = actionUrl;
-            this.isPostProcessSettings = isPostProcessSettings;
+            this.isPostProcessSettings = true;
         }
     }
 
     private static final RecommendedPack[] RECOMMENDED_PACKS = {
             new RecommendedPack(
+                    ModelSurfaceRecommendation.BUBBLE_MODEL_KEY,
+                    R.string.pack_bubble_desc
+            ),
+            new RecommendedPack(
+                    ModelSurfaceRecommendation.KEYBOARD_MODEL_KEY,
+                    R.string.pack_keyboard_desc
+            ),
+            new RecommendedPack(
+                    ModelLanguageGrades.CANARY_180M,
+                    R.string.pack_ultralight_desc
+            ),
+            new RecommendedPack(
+                    ModelLanguageGrades.WHISPER_TURBO,
+                    R.string.pack_multilingual_desc
+            ),
+            new RecommendedPack(
                     R.string.pack_pro_title,
-                    R.string.pack_pro_desc,
-                    null,
-                    true
-            ),
-            new RecommendedPack(
-                    R.string.pack_ultralight_title,
-                    R.string.pack_ultralight_desc,
-                    "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-q8_0.gguf",
-                    false
-            ),
-            new RecommendedPack(
-                    R.string.pack_multilingual_title,
-                    R.string.pack_multilingual_desc,
-                    "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf",
-                    false
+                    R.string.pack_pro_desc
             )
     };
+
     private LinearLayout modelList;
     private TextView statusText;
     private View importArea;
@@ -343,19 +363,62 @@ public class ModelsActivity extends AppCompatActivity {
             active = "";
         }
 
+        // Surface/device badges make changing models later as guided as
+        // the first-run chooser: the rows say which model serves the
+        // bubble, which serves the keyboard, and which one this phone
+        // recommends. Computed once per refresh.
+        String deviceKey = ModelRecommendation.modelKeyFor(
+                ModelRecommendation.recommendForDevice(this));
+
         addModelRow(getString(R.string.models_builtin),
-                getString(R.string.models_builtin_sub), null, active.isEmpty());
+                getString(R.string.models_builtin_sub),
+                modelBadgeLine(ModelLanguageGrades.NEMOTRON, deviceKey),
+                null, active.isEmpty());
         for (String name : names) {
             String size = Formatter.formatShortFileSize(
                     this, new File(modelsDir(), name).length());
-            addModelRow(name, size, name, name.equals(active));
+            addModelRow(name, size,
+                    modelBadgeLine(
+                            ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
+                    name, name.equals(active));
         }
     }
 
-    private void addModelRow(String title, String subtitle, String fileName, boolean checked) {
+    /**
+     * Badge line for an installed-model row ("Best for the floating
+     * bubble · Recommended"), or null when the model carries no badge.
+     * Only the two surface models resolve from a file name (see
+     * {@link ModelSurfaceRecommendation}); other imports stay unbadged
+     * rather than guessed.
+     */
+    private String modelBadgeLine(String modelKey, String deviceKey) {
+        java.util.EnumSet<ModelSurfaceRecommendation.Badge> badges =
+                ModelSurfaceRecommendation.badgesFor(modelKey, deviceKey);
+        if (badges.isEmpty()) return null;
+        StringBuilder line = new StringBuilder();
+        for (ModelSurfaceRecommendation.Badge badge : badges) {
+            if (line.length() > 0) line.append(" · ");
+            line.append(getString(badge == ModelSurfaceRecommendation.Badge.FOR_BUBBLE
+                    ? R.string.model_badge_bubble
+                    : badge == ModelSurfaceRecommendation.Badge.FOR_KEYBOARD
+                            ? R.string.model_badge_keyboard
+                            : R.string.model_badge_recommended));
+        }
+        return line.toString();
+    }
+
+    private void addModelRow(String title, String subtitle, String badgeLine,
+                             String fileName, boolean checked) {
         View row = getLayoutInflater().inflate(R.layout.item_model, modelList, false);
         ((TextView) row.findViewById(R.id.txt_model_name)).setText(title);
         ((TextView) row.findViewById(R.id.txt_model_sub)).setText(subtitle);
+        TextView badgeView = row.findViewById(R.id.txt_model_badge);
+        if (badgeLine != null) {
+            badgeView.setText(badgeLine);
+            badgeView.setVisibility(View.VISIBLE);
+        } else {
+            badgeView.setVisibility(View.GONE);
+        }
 
         RadioButton radio = row.findViewById(R.id.radio_model);
         radio.setChecked(checked);
@@ -400,6 +463,17 @@ public class ModelsActivity extends AppCompatActivity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /** Download link for a catalog model key, or null when absent. */
+    private static ModelLink linkForKey(String modelKey) {
+        if (modelKey == null) return null;
+        for (ModelLink link : MODEL_LINKS) {
+            if (modelKey.equals(ModelLanguageGrades.keyForLinkName(link.name))) {
+                return link;
+            }
+        }
+        return null;
     }
 
     private interface LinkRowBinder {
@@ -454,13 +528,36 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private void showRecommendedPacksDialog() {
+        String languageTag = currentLanguageTag();
+        String recommendedKey = ModelRecommendation.modelKeyFor(
+                ModelRecommendation.recommendForDevice(this));
         ArrayAdapter<RecommendedPack> adapter = linkAdapter(RECOMMENDED_PACKS, (row, position) -> {
             RecommendedPack pack = RECOMMENDED_PACKS[position];
-            ((TextView) row.findViewById(R.id.txt_link_name)).setText(pack.titleRes);
-            ((TextView) row.findViewById(R.id.txt_link_size)).setText("");
+            ModelLink link = linkForKey(pack.modelKey);
+            TextView nameView = row.findViewById(R.id.txt_link_name);
+            TextView sizeView = row.findViewById(R.id.txt_link_size);
+            TextView gradeView = row.findViewById(R.id.txt_link_grade);
+            if (link != null) {
+                nameView.setText(link.name);
+                sizeView.setText(link.size);
+            } else {
+                nameView.setText(pack.titleRes);
+                sizeView.setText("");
+            }
             ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
-            // Packs are not models: no per-language grade applies.
-            row.findViewById(R.id.txt_link_grade).setVisibility(View.GONE);
+            // Model packs carry the same grade line as the download
+            // links (surface picks included); the post-processing
+            // shortcut is not a model and gets none.
+            String gradeLine = link != null
+                    ? ModelLanguageGrades.formatGradeLine(
+                            getResources(), languageTag, pack.modelKey, recommendedKey)
+                    : null;
+            if (gradeLine == null) {
+                gradeView.setVisibility(View.GONE);
+            } else {
+                gradeView.setText(gradeLine);
+                gradeView.setVisibility(View.VISIBLE);
+            }
         });
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.models_recommended_packs_title)
@@ -468,8 +565,9 @@ public class ModelsActivity extends AppCompatActivity {
                     RecommendedPack pack = RECOMMENDED_PACKS[which];
                     if (pack.isPostProcessSettings) {
                         startActivity(new Intent(this, PostProcessSettingsActivity.class));
-                    } else if (pack.actionUrl != null) {
-                        openUrl(pack.actionUrl);
+                    } else {
+                        ModelLink link = linkForKey(pack.modelKey);
+                        if (link != null) openUrl(link.url);
                     }
                 })
                 .setPositiveButton(android.R.string.ok, null)

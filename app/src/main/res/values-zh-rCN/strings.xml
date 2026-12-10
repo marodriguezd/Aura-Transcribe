@@ -80,11 +80,11 @@
     <string name="model_desc_qwen3_asr">这里最精确的选项：30 种语言自动识别（英语和西班牙语最佳）。没有实时中间结果：停下后才会出现文字。</string>
     <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 1.6 GB，且没有实时中间结果。</string>
     <string name="model_desc_browse">浏览全部 transcribe.cpp 模型</string>
-    <string name="pack_ultralight_title">⚡ 超轻离线包 (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">推荐用于悬浮气泡。无实时流式识别：每说完一句立即转写，气泡快速轻量。</string>
+    <string name="pack_keyboard_desc">推荐用于语音键盘（IME）和实时听写。实时流式识别会在你说话时同步显示文字。</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M，超快、低内存、100% 离线转写。</string>
-    <string name="pack_pro_title">🏆 专业集成包（推荐）</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix 云端，精度最高，支持专业术语和智能排版。</string>
-    <string name="pack_multilingual_title">🚀 Whisper 扩展包</string>
+    <string name="pack_pro_title">AI 后处理设置</string>
+    <string name="pack_pro_desc">可选的 AI 转写润色：纠错、标点和智能排版。打开后处理设置——这不是语音模型。</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo，适用于嘈杂音频、重口音和 99 种语言转录。</string>
     <string name="models_no_browser">未找到可打开链接的浏览器。</string>
     <string name="models_delete">删除模型</string>
@@ -243,6 +243,8 @@
     <string name="model_grade_for">%1$s评分：%2$s</string>
     <string name="model_grade_unsupported">不支持%1$s</string>
     <string name="model_badge_recommended">推荐</string>
+    <string name="model_badge_bubble">最适合悬浮气泡</string>
+    <string name="model_badge_keyboard">最适合输入法（IME）和实时听写</string>
     <string name="model_badge_fastest">最快</string>
     <string name="model_badge_most_accurate">最准确</string>
     <string name="debug_model_title">需要调试模型</string>
