@@ -68,11 +68,11 @@
     <string name="model_desc_qwen3_asr">Самый точный вариант: 30 языков с автоопределением (лучше всего для английского и испанского). Без промежуточных результатов: текст появляется, когда вы остановитесь.</string>
     <string name="model_desc_cohere_transcribe">Наивысшая локальная точность в 14 языках (включая испанский). Язык нужно выбрать в настройках, ~1,6 ГБ, без промежуточных результатов.</string>
     <string name="model_desc_browse">Все модели transcribe.cpp</string>
-    <string name="pack_ultralight_title">⚡ Сверхлегкий оффлайн пакет (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Рекомендуется для плавающего пузыря. Без потоковой передачи в реальном времени: каждая завершённая фраза транскрибируется целиком, поэтому пузырь остаётся быстрым и лёгким.</string>
+    <string name="pack_keyboard_desc">Рекомендуется для голосовой клавиатуры (IME) и живого диктанта. Потоковая передача в реальном времени показывает слова, пока вы говорите.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M для сверхбыстрой, экономной 100% оффлайн транскрипции.</string>
-    <string name="pack_pro_title">🏆 Профессиональный интегрированный пакет (Рекомендуется)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud для максимальной точности, технических терминов и умного форматирования.</string>
-    <string name="pack_multilingual_title">🚀 Расширенный пакет Whisper</string>
+    <string name="pack_pro_title">Настройки ИИ-постобработки</string>
+    <string name="pack_pro_desc">Необязательная ИИ-обработка транскриптов: исправление, пунктуация и умное форматирование. Открывает настройки постобработки — это не речевая модель.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo для шумного аудио, сильных акцентов и транскрибации на 99 языках.</string>
     <string name="models_desc">Встроенная модель работает сразу. Вы также можете импортировать любую скачанную модель GGUF для transcribe.cpp. Приложение остаётся полностью офлайн; загрузки выполняются в браузере. Голосовая клавиатура применяет смену модели после перезапуска.</string>
     <string name="models_loading">Загрузка модели…</string>
@@ -240,6 +240,8 @@
     <string name="model_grade_for">Оценка для %1$s: %2$s</string>
     <string name="model_grade_unsupported">Не поддерживается: %1$s</string>
     <string name="model_badge_recommended">Рекомендуется</string>
+    <string name="model_badge_bubble">Лучше для плавающего пузыря</string>
+    <string name="model_badge_keyboard">Лучше для клавиатуры IME и живого диктанта</string>
     <string name="model_badge_fastest">Самый быстрый</string>
     <string name="model_badge_most_accurate">Самый точный</string>
     <string name="debug_model_title">Требуется отладочная модель</string>
