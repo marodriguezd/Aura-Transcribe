@@ -250,7 +250,7 @@
     <string name="cw_card_subtitle">Remplace les mots mal reconnus qui sonnent comme vos termes. Fonctionne avec tous les modèles, entièrement hors ligne.</string>
     <string name="cw_card_button">Modifier les mots personnalisés</string>
     <string name="cw_title">Mots personnalisés</string>
-    <string name="cw_subtitle">Listez les mots que vous voulez voir reconnus correctement. Un mot de la transcription qui sonne comme l\'un de ceux-ci est remplacé par votre terme. Fonctionne avec tous les modèles vocaux ; entièrement hors ligne.</string>
+    <string name="cw_subtitle">Listez les mots que vous voulez voir reconnus correctement. Un mot de la transcription qui sonne comme l\'un de ceux-ci est remplacé par votre terme. Fonctionne avec tous les modèles vocaux ; entièrement hors ligne. Une paire écrite fausse =&gt; correcte remplace la forme fausse par la correcte.</string>
     <string name="cw_save">Enregistrer</string>
     <string name="cw_saved">Enregistré</string>
     <string name="cw_save_error">Échec de l\'enregistrement du dictionnaire</string>
@@ -271,6 +271,13 @@
     <string name="cw_word_empty">Saisissez un mot</string>
     <string name="cw_word_duplicate">Ce mot est déjà dans votre dictionnaire</string>
     <string name="cw_word_deleted">Mot supprimé</string>
+    <string name="cw_candidates_title">Mots qu\'Aura est en train d\'apprendre</string>
+    <string name="cw_candidates_subtitle">Vous avez corrigé ces mots après une dictée. Acceptez-en un pour l\'ajouter tout de suite à votre dictionnaire, ou écartez-le. Un mot est ajouté tout seul quand la même correction est vue deux fois.</string>
+    <string name="cw_candidate_discard">Écarter</string>
+    <string name="cw_candidate_accepted">Ajouté à votre dictionnaire</string>
+    <string name="cw_candidate_discarded">Candidat écarté</string>
+    <string name="cw_pair_invalid">Une paire de remplacement a besoin de texte des deux côtés de =&gt;</string>
+    <string name="cw_pair_hint">Astuce : si Aura comprend toujours mal un mot, saisissez une paire comme madriz =&gt; Madrid et la forme fausse sera remplacée automatiquement.</string>
     <string name="snip_card_button">Modifier les extraits</string>
     <string name="snip_title">Extraits</string>
     <string name="snip_subtitle">Prononcez une phrase déclencheur en dictant et Aura insère le texte enregistré à la place : une signature d\'e-mail, une adresse, une réponse type. Fonctionne avec la bulle flottante, avec tous les modèles, entièrement hors ligne.</string>

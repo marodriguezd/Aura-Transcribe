@@ -253,7 +253,7 @@
     <string name="cw_card_subtitle">替换听错的词语，纠正与您的术语发音相近的识别错误。适用于所有模型，完全离线。</string>
     <string name="cw_card_button">编辑自定义词语</string>
     <string name="cw_title">自定义词语</string>
-    <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。</string>
+    <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>
     <string name="cw_saved">已保存</string>
     <string name="cw_save_error">保存词典失败</string>
@@ -274,6 +274,13 @@
     <string name="cw_word_empty">请输入单词</string>
     <string name="cw_word_duplicate">该单词已在您的词典中</string>
     <string name="cw_word_deleted">单词已删除</string>
+    <string name="cw_candidates_title">Aura 正在学习的词语</string>
+    <string name="cw_candidates_subtitle">这些词语是您在听写后纠正过的。接受即可立即把它加入词典，也可以丢弃。同一个纠正出现两次时，词语会自动加入。</string>
+    <string name="cw_candidate_discard">丢弃</string>
+    <string name="cw_candidate_accepted">已加入您的词典</string>
+    <string name="cw_candidate_discarded">已丢弃该候选词</string>
+    <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
+    <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
     <string name="snip_card_button">编辑片段</string>
     <string name="snip_title">语音片段</string>
     <string name="snip_subtitle">听写时说出触发短语，Aura 就会插入保存的文本：电子邮件签名、地址、常用回复。适用于悬浮气泡、任何模型，完全离线。</string>

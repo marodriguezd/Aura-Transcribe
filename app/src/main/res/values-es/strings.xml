@@ -250,7 +250,7 @@
     <string name="cw_card_subtitle">Reemplaza palabras mal reconocidas que suenan como tus términos. Funciona con cualquier modelo, totalmente sin conexión.</string>
     <string name="cw_card_button">Editar palabras personalizadas</string>
     <string name="cw_title">Palabras personalizadas</string>
-    <string name="cw_subtitle">Lista las palabras que quieres que se reconozcan correctamente. Una palabra de la transcripción que suene como una de estas se reemplaza por tu término. Funciona con cualquier modelo de voz; totalmente sin conexión.</string>
+    <string name="cw_subtitle">Lista las palabras que quieres que se reconozcan correctamente. Una palabra de la transcripción que suene como una de estas se reemplaza por tu término. Funciona con cualquier modelo de voz; totalmente sin conexión. Un par escrito como errónea =&gt; correcta sustituye la forma errónea por la correcta.</string>
     <string name="cw_save">Guardar</string>
     <string name="cw_saved">Guardado</string>
     <string name="cw_save_error">No se pudo guardar el diccionario</string>
@@ -271,6 +271,13 @@
     <string name="cw_word_empty">Escribe una palabra</string>
     <string name="cw_word_duplicate">Esa palabra ya está en tu diccionario</string>
     <string name="cw_word_deleted">Palabra eliminada</string>
+    <string name="cw_candidates_title">Palabras que Aura está aprendiendo</string>
+    <string name="cw_candidates_subtitle">Corregiste estas palabras después de dictar. Acepta una para añadirla a tu diccionario ahora mismo, o descártala. Una palabra se añade sola cuando la misma corrección se ve dos veces.</string>
+    <string name="cw_candidate_discard">Descartar</string>
+    <string name="cw_candidate_accepted">Añadida a tu diccionario</string>
+    <string name="cw_candidate_discarded">Candidata descartada</string>
+    <string name="cw_pair_invalid">Un par de reemplazo necesita texto a ambos lados de =&gt;</string>
+    <string name="cw_pair_hint">Consejo: si Aura siempre entiende mal una palabra, introduce un par como madriz =&gt; Madrid y la forma incorrecta se reemplazará automáticamente.</string>
     <string name="snip_card_button">Editar fragmentos</string>
     <string name="snip_title">Fragmentos</string>
     <string name="snip_subtitle">Di una frase disparadora al dictar y Aura insertará el texto guardado: una firma de correo, una dirección, una respuesta habitual. Funciona en la burbuja flotante, con cualquier modelo y sin conexión.</string>
