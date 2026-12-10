@@ -64,8 +64,8 @@ public class FloatingOverlayService extends Service {
 
     public static final String ACTION_SHOW =
             "dev.notune.transcribe.action.SHOW_FLOATING";
-    private static final String BUBBLE_POS_MARKER = "floating_bubble_pos";
-    private static final String SNOOZE_MARKER = "floating_snoozed";
+    private static final String BUBBLE_POS_MARKER = MarkerStore.FLOATING_BUBBLE_POS;
+    private static final String SNOOZE_MARKER = MarkerStore.FLOATING_SNOOZED;
     /** Waveform alpha while the pill processes audio (Wispr photo _8: the wave
      * stays visible but faded next to the spinner, so the pill keeps its width
      * and reads as working, not idle). */
@@ -1404,7 +1404,7 @@ public class FloatingOverlayService extends Service {
         mStatusText.setText(getString(R.string.ime_listening));
         mCancelButton.setVisibility(View.VISIBLE);
         startPulseAnimation();
-        startRecording(new File(getFilesDir(), "auto_stop").exists(), mSession.sessionId());
+        startRecording(new File(getFilesDir(), MarkerStore.AUTO_STOP).exists(), mSession.sessionId());
         scheduleSessionLimit();
         applyOverlayIconTints();
         clampPillToScreen();

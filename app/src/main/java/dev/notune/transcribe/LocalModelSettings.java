@@ -214,7 +214,7 @@ final class LocalModelSettings {
                         .setItems(items, (d, which) -> {
                             if (host.isGone()) return;
                             if (which >= 0 && which < entries.length) {
-                                onRecommendedTapped(entries[which], installed);
+                                onRecommendedTapped(entries[which], installed, tier);
                             }
                         })
                         .setPositiveButton(android.R.string.ok, null)
@@ -233,6 +233,12 @@ final class LocalModelSettings {
                 .append(host.getString(descResFor(entry.key)));
         if (isInstalledVerified(entry, installed)) {
             text.append('\n').append(host.getString(R.string.modelpack_status_installed));
+        } else if (isPresentWithCatalogSize(entry, installed)) {
+            // Right name, right size, but never proven against the
+            // pinned hash in this install: say so instead of calling
+            // it installed. Tapping it routes through the download
+            // service, which hashes it on demand.
+            text.append('\n').append(host.getString(R.string.pp_local_model_unverified));
         } else {
             String fitNote = formatModelFitNote(
                     DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes));
@@ -241,7 +247,8 @@ final class LocalModelSettings {
         return text.toString();
     }
 
-    private static boolean isInstalledVerified(
+    /** A file with the catalog's name and exact size is on the phone. */
+    private static boolean isPresentWithCatalogSize(
             LlmDownloadCatalog.Entry entry, List<LocalLlmModelStore.ModelEntry> installed) {
         for (LocalLlmModelStore.ModelEntry model : installed) {
             if (model.name.equals(entry.fileName) && model.sizeBytes == entry.sizeBytes) {
@@ -251,8 +258,24 @@ final class LocalModelSettings {
         return false;
     }
 
+    /**
+     * "Installed" means verified: the file is present with the
+     * catalog's size AND carries a valid verified-install mark (see
+     * {@link VerifiedInstalls}). Name and size alone proved presence
+     * only — a same-size stranger used to be offered for selection
+     * here as if it were the pinned model.
+     */
+    private boolean isInstalledVerified(
+            LlmDownloadCatalog.Entry entry, List<LocalLlmModelStore.ModelEntry> installed) {
+        if (!isPresentWithCatalogSize(entry, installed)) return false;
+        File file = new File(
+                settings.getLocalLlmModelStore().getModelsDir(), entry.fileName);
+        return VerifiedInstalls.hasValidMark(file, entry.sha256);
+    }
+
     private void onRecommendedTapped(LlmDownloadCatalog.Entry entry,
-                                     List<LocalLlmModelStore.ModelEntry> installed) {
+                                     List<LocalLlmModelStore.ModelEntry> installed,
+                                     DeviceMemoryPolicy.RamTier tier) {
         if (isInstalledVerified(entry, installed)) {
             host.localModelExecutor.execute(() -> {
                 settings.getLocalLlmModelStore().setActiveModel(entry.fileName);
@@ -263,6 +286,18 @@ final class LocalModelSettings {
                     showSummaryAsync();
                 });
             });
+            return;
+        }
+        // Not verified (absent, wrong size, or present without a
+        // valid mark): the service path settles it — it hashes a
+        // present file on demand and only downloads what fails.
+        if (DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes)
+                == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
+            // The row already carries this fit note; a tap must not
+            // spend the user's data and storage on a download the
+            // local path would refuse to run (PostProcessor rejects
+            // TOO_LARGE models at use).
+            UiNotify.longToast(host, R.string.pp_local_model_fit_too_large);
             return;
         }
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
@@ -320,6 +355,7 @@ final class LocalModelSettings {
                 if (transition && !silent) {
                     UiNotify.longToast(host, host.getString(
                             R.string.model_download_done, snapshot.displayName));
+                    selectDownloadedModel(snapshot);
                 }
                 showSummaryAsync();
                 break;
@@ -346,6 +382,24 @@ final class LocalModelSettings {
             default:
                 break;
         }
+    }
+
+    /**
+     * A finished loose companion download becomes the active local
+     * model, like a manual import does: the user just waited for this
+     * file, so leaving it unselected — and making them reopen the
+     * dialog to tap it again — would be a second, hidden step. Only a
+     * completion observed live counts; a DONE snapshot seeded on
+     * entering the screen must not override a choice made since. The
+     * write is enqueued on the same single-thread executor the DONE
+     * branch's {@link #showSummaryAsync()} follows on, so the summary
+     * already shows the new active model.
+     */
+    private void selectDownloadedModel(ModelDownloadService.Snapshot snapshot) {
+        LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.forKey(snapshot.modelKey);
+        if (entry == null) return;
+        host.localModelExecutor.execute(() ->
+                settings.getLocalLlmModelStore().setActiveModel(entry.fileName));
     }
 
     private String querySafDisplayName(Uri uri) {

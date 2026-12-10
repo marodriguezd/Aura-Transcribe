@@ -21,7 +21,7 @@ import java.util.UUID;
 
 public final class LocalLlmModelStore {
     public static final String LLM_MODELS_DIR = "llm_models";
-    public static final String ACTIVE_MODEL_MARKER = "pp_local_model";
+    public static final String ACTIVE_MODEL_MARKER = MarkerStore.PP_LOCAL_MODEL;
     public static final int MIN_GGUF_BYTES = 24;
 
     public static final class ModelEntry {

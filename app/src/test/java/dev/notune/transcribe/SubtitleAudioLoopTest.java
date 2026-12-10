@@ -38,6 +38,20 @@ public class SubtitleAudioLoopTest {
     }
 
     @Test
+    public void aStaleLoopStopsEvenWhenANewSessionIsRecordingAgain() {
+        int sessionOne = 0;
+        assertTrue(SubtitleAudioLoop.shouldContinue(true, sessionOne, sessionOne));
+        assertFalse(SubtitleAudioLoop.shouldContinue(false, sessionOne, sessionOne));
+
+        int sessionTwo = SubtitleAudioLoop.nextGeneration(sessionOne);
+        assertEquals(sessionOne + 1, sessionTwo);
+        // The previous session's loop sees the bumped generation and
+        // exits although the new session already set the flag again.
+        assertFalse(SubtitleAudioLoop.shouldContinue(true, sessionOne, sessionTwo));
+        assertTrue(SubtitleAudioLoop.shouldContinue(true, sessionTwo, sessionTwo));
+    }
+
+    @Test
     public void conversionScalesOnlyTheValidRegionAndRewritesReusedBuffers() {
         short[] samples = {0, 32767, (short) -32768, 16384, 12345};
         float[] out = {-1f, -1f, -1f, -1f, -1f};
