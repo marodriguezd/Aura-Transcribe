@@ -49,6 +49,12 @@ import okhttp3.Response;
  * resume: an interrupted download restarts from zero, which the UI
  * states honestly.
  *
+ * <p>The first-run chooser downloads through this same service via
+ * {@link #startDownloadAndActivate}: a single speech-model job that,
+ * on success, also writes the {@code active_model} marker, exactly as
+ * the old first-run engine in {@code MainActivity} did after its own
+ * verified download.
+ *
  * <p>A <b>pack</b> ({@link ModelPacks}) is a queue of up to two jobs —
  * the speech model first, then the companion — run back to back under
  * the same progress notification. Only when every piece is in place
@@ -176,6 +182,22 @@ public class ModelDownloadService extends Service {
     public static void startDownload(Context context, String modelKey, String displayName) {
         Intent intent = new Intent(context, ModelDownloadService.class);
         putJob(intent, 1, Kind.ASR, modelKey, displayName);
+        ContextCompat.startForegroundService(context, intent);
+    }
+
+    /**
+     * Starts a single speech-model download that becomes the active
+     * model on success: the first-run flow, where the downloaded model
+     * is the one the engine must load right away. A plain
+     * {@link #startDownload} never activates anything.
+     */
+    public static void startDownloadAndActivate(Context context, String modelKey,
+                                                String displayName) {
+        ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(modelKey);
+        if (entry == null) return;
+        Intent intent = new Intent(context, ModelDownloadService.class);
+        putJob(intent, 1, Kind.ASR, modelKey, displayName);
+        intent.putExtra(EXTRA_ACTIVATE_ASR, entry.fileName);
         ContextCompat.startForegroundService(context, intent);
     }
 
@@ -365,7 +387,9 @@ public class ModelDownloadService extends Service {
                 notifyProgress(next.kind, packTitle, next.displayName, 0);
             }
         }
-        if (packTitle != null) activatePack(activateAsr, activateLlm);
+        if (activateAsr != null || activateLlm != null) {
+            activatePack(activateAsr, activateLlm);
+        }
         Job lastJob = lastCompleted;
         finish(new Snapshot(Status.DONE, Failure.NONE,
                 lastJob != null ? lastJob.key : null,
