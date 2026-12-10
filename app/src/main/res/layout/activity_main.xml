@@ -238,7 +238,10 @@
     <!-- Style destination (feat/bottom-nav): the style section moved here
          from the post-processing screen, so Style owns it. The
          post-processing screen keeps provider, API key, prompt editor and
-         local LLM only. -->
+         local LLM only. feat/style-screen-wispr: the card below is only the
+         context header (what the context is for, whether it is the active
+         one, and the Use-this-style action); the style choice itself lives
+         in the single card list under it — no dropdown any more. -->
     <ScrollView
         android:id="@+id/scroll_style"
         android:layout_width="match_parent"
@@ -332,57 +335,17 @@
                     android:padding="16dp">
 
                     <TextView
-                        android:id="@+id/txt_style_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="?attr/colorOnSurface" />
-
-                    <TextView
-                        android:id="@+id/txt_style_desc"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:layout_marginBottom="4dp" />
-
-                    <TextView
                         android:id="@+id/txt_style_applies"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:layout_marginBottom="12dp" />
-
-                    <TextView
-                        android:id="@+id/txt_style_example"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/colorSurfaceContainerHighest"
-                        android:padding="12dp"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurface" />
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/layout_style_profile"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
-
-                        <AutoCompleteTextView
-                            android:id="@+id/dropdown_style_profile"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="@string/pp_style_change"
-                            android:inputType="none" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                        android:textColor="?attr/colorOnSurface"
+                        android:layout_marginBottom="4dp" />
 
                     <TextView
                         android:id="@+id/txt_style_active"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -391,7 +354,7 @@
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="12dp"
                         android:minHeight="@dimen/min_touch_target"
                         android:text="@string/pp_style_use_context" />
                 </LinearLayout>

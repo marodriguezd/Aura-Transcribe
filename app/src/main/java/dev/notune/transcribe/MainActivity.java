@@ -19,13 +19,10 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.ArrayAdapter;
-import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
@@ -42,6 +39,7 @@ import androidx.core.widget.ImageViewCompat;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
@@ -196,10 +194,20 @@ public class MainActivity extends AppCompatActivity {
     // key, prompt editor and local LLM only. Style state lives in the same
     // marker files as before (pp_style_contexts, pp_active_style_context,
     // pp_prompts), so both screens used to read one source of truth and
-    // now this one does. Tapping a preset card applies that profile
-    // immediately as the global active profile (MainActivity has no Save
-    // button); the per-context dropdown and "Use this style" keep their
-    // previous direct-write behaviour.
+    // now this one does.
+    //
+    // feat/style-screen-wispr: one choice surface per context. The slim
+    // context card only says what the viewed context is for, whether it
+    // is the active dictation context, and carries the "Use this style"
+    // action; the style itself is picked in the card list below it — one
+    // card per profile with the same example sentence in that tone, the
+    // resolved one marked with a primary stroke and a check. Tapping a
+    // card writes the viewed context's rule at once (MainActivity has no
+    // Save button; this is the direct write the old "Change style"
+    // dropdown performed — the dropdown is gone). Before this branch the
+    // cards instead set the global profile; the global profile is now
+    // only the fallback a context without a rule resolves to, and it is
+    // still picked in the post-processing screen's prompt editor.
     private SettingsManager styleSettings;
     private StyleContexts styleContexts;
     private final Map<String, String> styleRules = new HashMap<>();
@@ -209,13 +217,9 @@ public class MainActivity extends AppCompatActivity {
     private String activeStyleContext;
     private boolean styleLoaded;
     private MaterialButtonToggleGroup toggleStyleContext;
-    private TextView txtStyleTitle;
-    private TextView txtStyleDesc;
     private TextView txtStyleApplies;
-    private TextView txtStyleExample;
     private TextView txtStyleActive;
     private Button btnStyleUse;
-    private AutoCompleteTextView dropdownStyleProfile;
     private LinearLayout layoutPresetCards;
 
     @Override
@@ -299,46 +303,22 @@ public class MainActivity extends AppCompatActivity {
         styleSettings = new SettingsManager(this);
         styleContexts = new StyleContexts(getFilesDir());
         toggleStyleContext = findViewById(R.id.toggle_style_context);
-        txtStyleTitle = findViewById(R.id.txt_style_title);
-        txtStyleDesc = findViewById(R.id.txt_style_desc);
         txtStyleApplies = findViewById(R.id.txt_style_applies);
-        txtStyleExample = findViewById(R.id.txt_style_example);
         txtStyleActive = findViewById(R.id.txt_style_active);
         btnStyleUse = findViewById(R.id.btn_style_use);
-        dropdownStyleProfile = findViewById(R.id.dropdown_style_profile);
         layoutPresetCards = findViewById(R.id.layout_preset_cards);
         if (toggleStyleContext == null) {
             return;
         }
-        dropdownStyleProfile.setEnabled(false);
         toggleStyleContext.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (!isChecked) return;
             String context = contextForButtonId(checkedId);
             if (context == null || context.equals(selectedStyleContext)) return;
             selectedStyleContext = context;
             refreshStyleCard();
+            rebuildStyleCards();
         });
         btnStyleUse.setOnClickListener(v -> toggleActiveStyleContext());
-        dropdownStyleProfile.setOnItemClickListener((parent, view, position, id) -> {
-            if (position < 0 || position >= promptProfileIds.size()) return;
-            final String profileId = promptProfileIds.get(position);
-            final String context = selectedStyleContext;
-            runStyleIo(() -> {
-                final boolean saved = styleContexts.putRule(context, profileId);
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    if (saved) {
-                        styleRules.put(context, profileId);
-                        refreshStyleCard();
-                        UiNotify.shortToast(this, getString(
-                                R.string.pp_style_saved_for, styleContextLabel(context)));
-                    } else {
-                        UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
-                        refreshStyleCard();
-                    }
-                });
-            });
-        });
     }
 
     /** Marker-file I/O for the Style destination, off the main thread. */
@@ -373,9 +353,8 @@ public class MainActivity extends AppCompatActivity {
                         toggleStyleContext.check(buttonIdForContext(activeContext));
                     }
                 }
-                rebuildStyleDropdown();
                 refreshStyleCard();
-                rebuildPresetCards();
+                rebuildStyleCards();
                 styleLoaded = true;
             });
         });
@@ -468,14 +447,16 @@ public class MainActivity extends AppCompatActivity {
         return styleSettings.getPromptProfileLabel(id);
     }
 
+    /**
+     * The slim context card: what the viewed context is for, which context
+     * (if any) is active for dictation, and the Use/Stop button label.
+     * The style itself is shown — and picked — in the card list
+     * ({@link #rebuildStyleCards()}), so this card no longer repeats the
+     * resolved profile's name, description or example.
+     */
     private void refreshStyleCard() {
-        if (txtStyleTitle == null || promptProfileIds.isEmpty()) return;
-        String resolvedId = StyleContexts.resolveProfileId(styleRules, selectedStyleContext,
-                activePromptProfileId, new HashSet<>(promptProfileIds));
-        txtStyleTitle.setText(promptLabel(resolvedId));
-        txtStyleDesc.setText(styleDescRes(resolvedId));
+        if (txtStyleApplies == null || promptProfileIds.isEmpty()) return;
         txtStyleApplies.setText(styleAppliesRes(selectedStyleContext));
-        txtStyleExample.setText(styleExampleRes(resolvedId));
         if (activeStyleContext == null) {
             txtStyleActive.setText(R.string.pp_style_active_none);
             btnStyleUse.setText(R.string.pp_style_use_context);
@@ -486,29 +467,36 @@ public class MainActivity extends AppCompatActivity {
                     ? R.string.pp_style_stop_using_context
                     : R.string.pp_style_use_context);
         }
-        dropdownStyleProfile.setText(promptLabel(resolvedId), false);
-        dropdownStyleProfile.setEnabled(true);
     }
 
     /**
-     * One radio card per prompt profile (built-ins first, then the user's
-     * own prompts), each with its name, short description and the same
-     * example sentence formatted in that style — the Wispr Flow Personal
-     * Style screen, adapted. Tapping a card applies that profile at once
-     * as the global active profile; the radio marks the active profile.
+     * The single style choice surface: one card per prompt profile
+     * (built-ins first, then the user's own prompts), each with its name,
+     * short description and the same example sentence formatted in that
+     * style — the Wispr Flow Personal Style screen, adapted. The cards
+     * belong to the context being viewed: the card for the profile that
+     * context resolves to (its own rule, else the global profile) is
+     * marked with a primary stroke and a check, and tapping a card
+     * writes that context's rule at once — the direct write the removed
+     * "Change style" dropdown used to perform.
      */
-    private void rebuildPresetCards() {
+    private void rebuildStyleCards() {
         if (layoutPresetCards == null) return;
         layoutPresetCards.removeAllViews();
         if (promptProfileIds.isEmpty()) return;
+        String resolvedId = StyleContexts.resolveProfileId(styleRules, selectedStyleContext,
+                activePromptProfileId, new HashSet<>(promptProfileIds));
         LayoutInflater inflater = LayoutInflater.from(this);
         float density = getResources().getDisplayMetrics().density;
         for (String id : promptProfileIds) {
             final String profileId = id;
             View cardView = inflater.inflate(R.layout.item_preset_card, layoutPresetCards, false);
             MaterialCardView card = (MaterialCardView) cardView;
-            boolean selected = profileId.equals(activePromptProfileId);
+            boolean selected = profileId.equals(resolvedId);
             card.setStrokeWidth((int) (density * (selected ? 2 : 1) + 0.5f));
+            card.setStrokeColor(ColorStateList.valueOf(MaterialColors.getColor(card,
+                    selected ? androidx.appcompat.R.attr.colorPrimary
+                            : com.google.android.material.R.attr.colorOutlineVariant)));
             card.setContentDescription(promptLabel(profileId));
             ((TextView) cardView.findViewById(R.id.txt_preset_title))
                     .setText(promptLabel(profileId));
@@ -516,33 +504,42 @@ public class MainActivity extends AppCompatActivity {
                     .setText(styleDescRes(profileId));
             ((TextView) cardView.findViewById(R.id.txt_preset_example))
                     .setText(styleExampleRes(profileId));
-            ((RadioButton) cardView.findViewById(R.id.radio_preset_selected))
-                    .setChecked(selected);
-            cardView.setOnClickListener(v -> applyPresetProfile(profileId));
+            ImageView check = cardView.findViewById(R.id.img_preset_selected);
+            ImageViewCompat.setImageTintList(check, ColorStateList.valueOf(
+                    MaterialColors.getColor(check,
+                            androidx.appcompat.R.attr.colorPrimary)));
+            check.setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+            cardView.setOnClickListener(v -> applyStyleCardToContext(profileId));
             layoutPresetCards.addView(cardView);
         }
     }
 
-    /** Applies a preset card's profile immediately as the global profile. */
-    private void applyPresetProfile(final String profileId) {
-        if (profileId == null || profileId.equals(activePromptProfileId)) return;
+    /**
+     * Writes the tapped card's profile as the viewed context's rule, at
+     * once (no Save button on this screen). A context that only resolves
+     * through the global fallback gets its own explicit rule this way;
+     * tapping the card the context already points to does nothing.
+     */
+    private void applyStyleCardToContext(final String profileId) {
+        if (profileId == null || profileId.equals(styleRules.get(selectedStyleContext))) {
+            return;
+        }
+        final String context = selectedStyleContext;
         runStyleIo(() -> {
-            styleSettings.setActivePromptProfileId(profileId);
+            final boolean saved = styleContexts.putRule(context, profileId);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                activePromptProfileId = profileId;
-                rebuildPresetCards();
-                refreshStyleCard();
+                if (saved) {
+                    styleRules.put(context, profileId);
+                    rebuildStyleCards();
+                    UiNotify.shortToast(this, getString(
+                            R.string.pp_style_saved_for, styleContextLabel(context)));
+                } else {
+                    UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                    rebuildStyleCards();
+                }
             });
         });
-    }
-
-    private void rebuildStyleDropdown() {
-        if (dropdownStyleProfile == null) return;
-        String[] labels = new String[promptProfileIds.size()];
-        for (int i = 0; i < labels.length; i++) labels[i] = promptLabel(promptProfileIds.get(i));
-        dropdownStyleProfile.setAdapter(new ArrayAdapter<>(
-                this, android.R.layout.simple_list_item_1, labels));
     }
 
     private void bindHeaderActions() {
