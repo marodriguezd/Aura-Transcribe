@@ -571,11 +571,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindMarkerSwitches() {
-        bindMarkerSwitch(R.id.switch_auto_record, "auto_record", false);
-        bindMarkerSwitch(R.id.switch_select_transcription, "select_transcription", false);
-        bindMarkerSwitch(R.id.switch_pause_audio, "pause_audio", false);
-        bindMarkerSwitch(R.id.switch_record_background, "stop_on_hide", true);
-        bindMarkerSwitch(R.id.switch_auto_stop, "auto_stop", false);
+        bindMarkerSwitch(R.id.switch_auto_record, MarkerStore.AUTO_RECORD, false);
+        bindMarkerSwitch(R.id.switch_select_transcription, MarkerStore.SELECT_TRANSCRIPTION, false);
+        bindMarkerSwitch(R.id.switch_pause_audio, MarkerStore.PAUSE_AUDIO, false);
+        bindMarkerSwitch(R.id.switch_record_background, MarkerStore.STOP_ON_HIDE, true);
+        bindMarkerSwitch(R.id.switch_auto_stop, MarkerStore.AUTO_STOP, false);
     }
 
     private void setupSubtitleLines() {
@@ -1115,10 +1115,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearHistory() {
-        new Thread(() -> {
+        MarkerIo.executor().execute(() -> {
             MarkerFileHelper.delete(this, DictationHistory.FILE_NAME);
             runOnUiThread(this::refreshHistory);
-        }, "dictation-history-clear").start();
+        });
     }
 
     private void bindMarkerSwitch(int switchId, String fileName, boolean inverted) {
@@ -1126,8 +1126,7 @@ public class MainActivity extends AppCompatActivity {
         sw.setChecked(MarkerFileHelper.exists(this, fileName) != inverted);
         sw.setOnCheckedChangeListener((buttonView, isChecked) -> {
             boolean shouldExist = isChecked != inverted;
-            new Thread(() -> MarkerFileHelper.setExists(this, fileName, shouldExist),
-                    "marker-write").start();
+            MarkerIo.setExistsAsync(this, fileName, shouldExist);
         });
     }
 
@@ -1383,14 +1382,14 @@ public class MainActivity extends AppCompatActivity {
             if (cancelDebugModelDownload.get()) throw new CancellationException();
             if (!tmp.renameTo(dest)) throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
 
-            MarkerFileHelper.writeString(appContext, "active_model", choice.name);
+            MarkerFileHelper.writeString(appContext, MarkerStore.ACTIVE_MODEL, choice.name);
             if (cancelDebugModelDownload.get()) {
-                MarkerFileHelper.delete(appContext, "active_model");
+                MarkerFileHelper.delete(appContext, MarkerStore.ACTIVE_MODEL);
                 dest.delete();
                 throw new CancellationException();
             }
             if (!choice.name.equals(
-                    MarkerFileHelper.readString(appContext, "active_model", ""))) {
+                    MarkerFileHelper.readString(appContext, MarkerStore.ACTIVE_MODEL, ""))) {
                 dest.delete();
                 throw new IOException(appContext.getString(R.string.debug_model_rename_failed));
             }
