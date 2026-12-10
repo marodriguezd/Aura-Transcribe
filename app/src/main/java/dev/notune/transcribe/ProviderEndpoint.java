@@ -7,6 +7,7 @@ package dev.notune.transcribe;
 final class ProviderEndpoint {
     private static final String CHAT_COMPLETIONS = "/chat/completions";
     private static final String MODELS = "/models";
+    private static final String AUDIO_TRANSCRIPTIONS = "/audio/transcriptions";
 
     private ProviderEndpoint() {
     }
@@ -17,6 +18,10 @@ final class ProviderEndpoint {
 
     static String models(String configuredUrl) {
         return resolve(configuredUrl, MODELS);
+    }
+
+    static String audioTranscriptions(String configuredUrl) {
+        return resolve(configuredUrl, AUDIO_TRANSCRIPTIONS);
     }
 
     private static String resolve(String configuredUrl, String path) {

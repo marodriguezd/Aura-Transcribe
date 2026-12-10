@@ -457,4 +457,16 @@
     <string name="nav_dictionary">Словарь</string>
     <string name="nav_style">Стиль</string>
     <string name="nav_settings">Настройки</string>
+    <string name="models_cloud_asr_section">Движок транскрипции</string>
+    <string name="models_cloud_asr_desc">Выберите, как речь превращается в текст. Модель на устройстве используется по умолчанию и работает полностью офлайн.</string>
+    <string name="models_cloud_asr_disclosure">На устройстве: аудио никогда не покидает этот телефон. Облако: аудио отправляется указанному ниже провайдеру, чтобы он его транскрибировал. Выбирайте облако, только если вы с этим согласны.</string>
+    <string name="models_cloud_asr_engine_local">Модель на устройстве (по умолчанию)</string>
+    <string name="models_cloud_asr_engine_cloud">Облачный провайдер (ваш API-ключ)</string>
+    <string name="models_cloud_asr_model">Модель транскрипции</string>
+    <string name="models_cloud_asr_save">Сохранить настройки облака</string>
+    <string name="models_cloud_asr_saved">Настройки облачной транскрипции сохранены</string>
+    <string name="models_cloud_asr_key_required">Введите API-ключ провайдера, чтобы использовать облачную транскрипцию.</string>
+    <string name="file_cloud_transcribing">Транскрипция у облачного провайдера…</string>
+    <string name="file_cloud_fallback">Облачный провайдер не смог транскрибировать этот файл, поэтому была использована модель на устройстве.</string>
+    <string name="file_cloud_not_configured">Облачная транскрипция настроена не полностью, поэтому была использована модель на устройстве.</string>
 </resources>

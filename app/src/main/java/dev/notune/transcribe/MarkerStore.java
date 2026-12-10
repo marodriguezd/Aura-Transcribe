@@ -53,6 +53,15 @@ final class MarkerStore {
     static final String PP_API_KEY_LEGACY = "pp_api_key";
     static final String PP_API_KEY_MIGRATED = "pp_api_key_migrated";
 
+    // Optional cloud ASR (BYOK): engine choice, provider, endpoint and
+    // model are plain markers; the API key file belongs to
+    // SecureCredentialStore under its own name (see PP_API_KEY_ENC note).
+    static final String CLOUD_ASR_ENGINE = "cloud_asr_engine";
+    static final String CLOUD_ASR_PROVIDER = "cloud_asr_provider";
+    static final String CLOUD_ASR_API_URL = "cloud_asr_api_url";
+    static final String CLOUD_ASR_MODEL = "cloud_asr_model";
+    static final String CLOUD_ASR_API_KEY_ENC = "cloud_asr_api_key_enc";
+
     // Subtitle, overlay, appearance and history files.
     static final String SUBTITLE_TRANSLATION_TARGET = "subtitle_translation_target";
     static final String SUBTITLE_SOURCE_LANGUAGE = "subtitle_source_language";
@@ -109,7 +118,12 @@ final class MarkerStore {
             FLOATING_BUBBLE_MODE,
             THEME_MODE,
             APP_UI_LANGUAGE,
-            DICTATION_HISTORY
+            DICTATION_HISTORY,
+            CLOUD_ASR_ENGINE,
+            CLOUD_ASR_PROVIDER,
+            CLOUD_ASR_API_URL,
+            CLOUD_ASR_MODEL,
+            CLOUD_ASR_API_KEY_ENC
     };
 
     private MarkerStore() {
