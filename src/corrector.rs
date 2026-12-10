@@ -4,11 +4,30 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 pub use aura_core::bigram::*;
+pub use aura_core::cleanup::*;
 pub use aura_core::context::*;
 pub use aura_core::corrector::*;
 pub use aura_core::phonetic::*;
 
 pub const CUSTOM_WORDS_FILE: &str = "custom_words";
+
+pub const DICTATION_CLEANUP_FILE: &str = "dictation_cleanup";
+
+/// Whether the deterministic dictation cleanup runs on final dictation
+/// text. Same flag semantics as `SettingsManager.readFlagMarker` on the
+/// Java side: an absent or empty marker means ON (cleanup is the default),
+/// `0` or `false` means the user turned it off in Settings.
+pub fn cleanup_enabled() -> bool {
+    let dir = FILES_DIR.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let Some(dir) = dir else { return true };
+    match std::fs::read_to_string(dir.join(DICTATION_CLEANUP_FILE)) {
+        Ok(raw) => {
+            let value = raw.trim();
+            value.is_empty() || (value != "0" && !value.eq_ignore_ascii_case("false"))
+        }
+        Err(_) => true,
+    }
+}
 
 static CACHE: Lazy<Mutex<Option<CachedDict>>> = Lazy::new(|| Mutex::new(None));
 
@@ -254,6 +273,21 @@ mod tests {
     fn empty_input_passthrough() {
         let d = dict_single(&["Madrid"]);
         assert_eq!(correct("", &d), "");
+    }
+
+    #[test]
+    fn cleanup_marker_defaults_on_and_honours_opt_out() {
+        let dir =
+            std::env::temp_dir().join(format!("aura_cleanup_marker_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        set_files_dir(&dir);
+        // Absent marker: cleanup is on by default.
+        assert!(cleanup_enabled());
+        std::fs::write(dir.join(DICTATION_CLEANUP_FILE), "0").expect("write marker");
+        assert!(!cleanup_enabled());
+        std::fs::write(dir.join(DICTATION_CLEANUP_FILE), "1").expect("write marker");
+        assert!(cleanup_enabled());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

@@ -33,6 +33,9 @@
     <string name="setting_auto_stop">Auto-Stopp bei Stille</string>
     <string name="setting_auto_stop_desc">Spracheingabe-Popup automatisch ~2 Sekunden nach dem Sprechende beenden</string>
 
+    <string name="setting_dictation_cleanup">Diktat bereinigen</string>
+    <string name="setting_dictation_cleanup_desc">Entfernt Füllwörter (äh, ähm), Wortwiederholungen und überflüssige Leerzeichen und schreibt Satzanfänge groß — auf dem Gerät, vor der optionalen KI-Nachbearbeitung.</string>
+
     <string name="setting_subtitle_lines">Untertitellänge</string>
     <string name="setting_subtitle_lines_desc">Wie viele Zeilen die Live-Untertitel anzeigen; älterer Text scrollt weg</string>
     <string name="subtitle_lines_2">2 Zeilen</string>
@@ -247,7 +250,7 @@
     <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie Ihre Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
     <string name="cw_title">Eigene Wörter</string>
-    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch Ihren Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline.</string>
+    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch Ihren Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Speichern des Wörterbuchs fehlgeschlagen</string>
@@ -268,6 +271,13 @@
     <string name="cw_word_empty">Geben Sie ein Wort ein</string>
     <string name="cw_word_duplicate">Dieses Wort ist bereits in Ihrem Wörterbuch</string>
     <string name="cw_word_deleted">Wort gelöscht</string>
+    <string name="cw_candidates_title">Wörter, die Aura gerade lernt</string>
+    <string name="cw_candidates_subtitle">Du hast diese Wörter nach dem Diktieren korrigiert. Übernimm eines, um es sofort in dein Wörterbuch aufzunehmen, oder verwerfe es. Ein Wort wird von selbst aufgenommen, wenn dieselbe Korrektur zweimal vorkommt.</string>
+    <string name="cw_candidate_discard">Verwerfen</string>
+    <string name="cw_candidate_accepted">Zum Wörterbuch hinzugefügt</string>
+    <string name="cw_candidate_discarded">Kandidat verworfen</string>
+    <string name="cw_pair_invalid">Ein Ersetzungspaar braucht Text auf beiden Seiten von =&gt;</string>
+    <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
@@ -369,7 +379,7 @@
     <string name="floating_need_mic_body">Erteile die Mikrofonberechtigung, um die schwebende Diktierblase zu verwenden.</string>
     <string name="floating_start_failed_body">Die schwebende Blase konnte nicht gestartet werden. Prüfe die Überlagerungs- und Mikrofonberechtigungen.</string>
     <string name="accessibility_service_name">Aura Transcribe Diktat-Einfügung</string>
-    <string name="accessibility_service_description">Fügt den gerade diktierten Text in das Feld ein, das du bearbeitet hast. Liest nur dieses Feld, speichert nichts und ist optional: ohne sie wird das Diktat stattdessen in die Zwischenablage kopiert.</string>
+    <string name="accessibility_service_description">Fügt den gerade diktierten Text in das Feld ein, das du bearbeitet hast. Liest nur dieses Feld und ist optional: ohne sie wird das Diktat stattdessen in die Zwischenablage kopiert. Ist das Wortlernen im Wörterbuch aktiviert, wird eine zweimal korrigierte Schreibweise deinem Wörterbuch auf dem Gerät hinzugefügt; nichts verlässt das Telefon.</string>
     <string name="a11y_disclosure_title">Diktierten Text automatisch einfügen?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe kann das Diktierte direkt in das Textfeld schreiben, das du gerade in einer anderen App verwendest. Android erlaubt das nur mit Bedienungshilfen-Zugriff, deshalb entscheidest du: hier steht genau, was das bedeutet, bevor du gefragt wirst.</string>
     <string name="a11y_disclosure_what_title">Was die App sehen kann</string>

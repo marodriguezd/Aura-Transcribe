@@ -31,6 +31,7 @@ public class MarkerStoreTest {
                 "pause_audio",
                 "stop_on_hide",
                 "auto_stop",
+                "dictation_cleanup",
                 "model_language",
                 "device_language",
                 "model_translate",

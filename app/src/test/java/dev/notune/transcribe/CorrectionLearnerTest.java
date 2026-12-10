@@ -124,6 +124,49 @@ public class CorrectionLearnerTest {
     }
 
     @Test
+    public void parseCustomWordsKeepsPairLinesAsSingleEntries() {
+        java.util.Set<String> entries = CorrectionLearner.parseCustomWords(
+                "# comment\nMadrid\nmadriz => Madrid\nNew York");
+        assertEquals(3, entries.size());
+        assertTrue(entries.contains("madriz => Madrid"));
+        assertTrue(entries.contains("Madrid"));
+        assertTrue(entries.contains("New York"));
+    }
+
+    @Test
+    public void parsePairSplitsValidPairsAndRejectsBrokenOnes() {
+        String[] pair = CorrectionLearner.parsePair("madriz => Madrid");
+        assertEquals("madriz", pair[0]);
+        assertEquals("Madrid", pair[1]);
+
+        String[] tight = CorrectionLearner.parsePair("nueva york=>New York");
+        assertEquals("nueva york", tight[0]);
+        assertEquals("New York", tight[1]);
+
+        assertTrue(CorrectionLearner.isPairLine("madriz => Madrid"));
+        assertNull(CorrectionLearner.parsePair("Madrid"));
+        assertNull(CorrectionLearner.parsePair("=> Madrid"));
+        assertNull(CorrectionLearner.parsePair("madriz =>"));
+        assertNull(CorrectionLearner.parsePair("=>"));
+        assertNull(CorrectionLearner.parsePair("# madriz => Madrid"));
+        assertNull(CorrectionLearner.parsePair(null));
+        assertFalse(CorrectionLearner.isPairLine("Madrid"));
+    }
+
+    @Test
+    public void promoteCandidateAddsTheWordAndClearsTheCandidate() {
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
+
+        assertTrue(learner.promoteCandidate("Nemotron"));
+        assertEquals("Nemotron", customWords());
+        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
+
+        assertFalse(learner.promoteCandidate("Nemotron"));
+        assertFalse(learner.promoteCandidate("NeverSeen"));
+    }
+
+    @Test
     public void removeCandidateClearsThePendingCountOnce() {
         learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
         assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
