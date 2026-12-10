@@ -122,6 +122,7 @@
     <string name="model_download_no_space">Espace libre insuffisant pour télécharger %1$s</string>
     <string name="models_delete">Supprimer le modèle</string>
     <string name="models_delete_confirm">Supprimer %1$s du stockage de l\'application ?</string>
+    <string name="models_delete_failed">Impossible de supprimer %1$s</string>
     <string name="models_language_section">Langue</string>
     <string name="models_language_desc">La langue transmise au modèle. « Automatique » laisse le modèle décider. Si la parole est transcrite dans la mauvaise langue ou le mauvais alphabet, choisissez votre langue explicitement. Les langues non prises en charge par le modèle actif sont ignorées.</string>
     <string name="models_language_auto">Auto (détecter la langue)</string>

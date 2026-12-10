@@ -123,6 +123,7 @@
     <string name="model_download_no_space">可用空间不足，无法下载 %1$s</string>
     <string name="models_delete">删除模型</string>
     <string name="models_delete_confirm">从应用存储中删除 %1$s？</string>
+    <string name="models_delete_failed">无法删除 %1$s</string>
     <string name="models_language_section">语言</string>
     <string name="models_language_desc">传递给模型的语言。“自动（设备语言）”默认使用手机当前语言。如果转写语言或文字不对，请明确选择您的语言。当前模型不支持的语言会被忽略。</string>
     <string name="models_language_auto">自动（检测语言）</string>

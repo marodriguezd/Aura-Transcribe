@@ -122,6 +122,7 @@
     <string name="model_download_no_space">Недостаточно свободного места для загрузки %1$s</string>
     <string name="models_delete">Удалить модель</string>
     <string name="models_delete_confirm">Удалить %1$s из хранилища приложения?</string>
+    <string name="models_delete_failed">Не удалось удалить %1$s</string>
     <string name="models_language_section">Язык</string>
     <string name="models_language_desc">Язык, передаваемый модели. «Автоматически» позволяет модели решать сама. Если речь распознаётся не на том языке или не в том алфавите, выберите язык явно. Языки, не поддерживаемые активной моделью, игнорируются.</string>
     <string name="models_language_auto">Авто (определять язык)</string>
