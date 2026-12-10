@@ -3,14 +3,14 @@
 # ============================================================================
 # Every rule below exists because a concrete mechanism in this app depends on a
 # name that R8 would otherwise rename or remove. Nothing here disables shrinking
-# globally. Keep this file minimal: a broad `-keep class dev.notune.transcribe.**`
+# globally. Keep this file minimal: a broad `-keep class com.marodriguezd.auratranscribe.**`
 # would defeat the whole point of enabling R8.
 
 # ----------------------------------------------------------------------------
 # 1. JNI entry points
 # ----------------------------------------------------------------------------
 # Native methods are looked up by exact symbol name
-# (Java_dev_notune_transcribe_<Class>_<method>) by both ART and our Rust
+# (Java_com_marodriguezd_auratranscribe_<Class>_<method>) by both ART and our Rust
 # `#[no_mangle]` exports. Renaming them silently breaks the JNI handshake.
 -keepclasseswithmembernames,allowoptimization,includedescriptorclasses class * {
     native <methods>;
@@ -23,7 +23,7 @@
 # `env.call_method(obj, "<name>", "<signature>", ..)`. The lookup is by string at
 # call time, so the *names* (not the classes) must survive obfuscation. These are
 # the complete callback surfaces; adding a new JNI callback means adding it here.
--keepclassmembers class dev.notune.transcribe.** {
+-keepclassmembers class com.marodriguezd.auratranscribe.** {
     public void onStatusUpdate(java.lang.String);
     public void onStatusUpdate(java.lang.String, int);
     public void onTextTranscribed(java.lang.String, int);
@@ -48,7 +48,7 @@
 #   - res/xml/method.xml        -> android:settingsActivity="…MainActivity"
 #   - res/xml/recognition_service.xml and accessibility_service_config.xml
 #     reference string resources only, so no class rule is needed for them.
--keep class dev.notune.transcribe.MainActivity { <init>(...); }
+-keep class com.marodriguezd.auratranscribe.MainActivity { <init>(...); }
 
 # IME and AccessibilityService subclasses are instantiated by the framework from
 # the manifest and receive additional framework-only entry points; keep their

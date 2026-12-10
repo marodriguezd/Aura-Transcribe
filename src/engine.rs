@@ -678,7 +678,7 @@ pub fn unload_if_idle() -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_dev_notune_transcribe_AsrEngineBridge_nativeUnloadIfIdle(
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeUnloadIfIdle(
     mut env: JNIEnv,
     _class: jni::objects::JClass,
 ) -> jni::sys::jboolean {

@@ -20,12 +20,14 @@ licenseReport {
 }
 
 android {
-    namespace = "dev.notune.transcribe"
-    // Android 17 (API 37). The Java namespace intentionally stays
-    // `dev.notune.transcribe`: it is an internal, source-level name that the
-    // JNI symbol contract (Java_dev_notune_transcribe_*) and every
-    // #[no_mangle] entry point in src/*.rs depend on. The *runtime* package the
-    // platform sees is `applicationId` below.
+    namespace = "com.marodriguezd.auratranscribe"
+    // Android 17 (API 37). The app identity is `com.marodriguezd.auratranscribe`
+    // (Miguel's standard pattern across his apps): the Java namespace here, the
+    // `applicationId` below and the JNI symbol contract
+    // (Java_com_marodriguezd_auratranscribe_* and every #[no_mangle] entry point
+    // in src/*.rs) all hang on this one name — never change one without the
+    // others. It replaced the inherited fork names (`dev.notune.transcribe` /
+    // `com.auratranscribe.app`) in the 2026-12-10 identity rename.
     compileSdk = 37
     // Single source of truth for the NDK (P0.4): this exact version is what
     // CI installs (`.github/workflows/*.yml` -> sdkmanager ndk;28.2.13676358)
@@ -33,7 +35,7 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "com.auratranscribe.app"
+        applicationId = "com.marodriguezd.auratranscribe"
         minSdk = 26
         targetSdk = 37
         // JUnit4 instrumentation tests (currently the AndroidKeyStore seam of

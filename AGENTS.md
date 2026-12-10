@@ -1,7 +1,7 @@
 # AGENTS.md — Implementation Contract for AI Assistants
 
 > Repository: `Aura-Transcribe` (fork of `notune/android_transcribe_app`)
-> Runtime package: `com.auratranscribe.app` (internal Java/JNI namespace: `dev.notune.transcribe`)
+> Runtime package and internal Java/JNI namespace: `com.marodriguezd.auratranscribe` (one identity since the 2026-12-10 rename; before it, runtime `com.auratranscribe.app` over namespace `dev.notune.transcribe`)
 > Version in `app/build.gradle.kts`: `1.0.10` (`versionCode 61`). Check tags/releases before assuming a version is published.
 > Language: `AGENTS.md` is written in **English**. Multilingual product support (ES+EN phonetic encoder with seseo/yeísmo and `ñ`→`ny`, diacritics folding, 8 UI locales, 40 ASR locales) is an intentional core feature — never strip non-English phonetic rules or locale fixtures.
 
@@ -79,7 +79,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 ## 4. Code Conventions & Critical Subsystem Contracts
 
-### 4.1 JNI Boundary (`Java_dev_notune_transcribe_<Class>_<method>`)
+### 4.1 JNI Boundary (`Java_com_marodriguezd_auratranscribe_<Class>_<method>`)
 - **Strict parity:** Every Java `native` declaration and Rust `#[no_mangle] pub unsafe extern "system" fn` export (**37 declarations/exports**, including the 8 `LocalLlmBridge` ones in `crates/aura-llm`) is checked by `scripts/check_jni_parity.py`. Never rename/add/remove one side without the other. Keep JNI symbols covered in `app/proguard-rules.pro`.
 - **Load order:** Every surface holding `native` methods runs `System.loadLibrary("c++_shared")` (inside `try/catch (UnsatisfiedLinkError)`) followed by its own engine: `System.loadLibrary("android_transcribe_app")` for the ASR surfaces, `System.loadLibrary("aura_llm")` for `LocalLlmBridge` (`ensureLoaded()`, so the LLM library stays unloaded until local post-processing is actually used).
 - **Callbacks:** Keep exact method names/signatures on Java targets: `onStatusUpdate(String)` / `(String, int)`, `onTextTranscribed(String)` / `(String, int)`, `onAudioLevel(float)` / `(float, int)`, `onRmsChanged(float)`, `onSubtitleText(String, boolean)`, `onPartialText(String)` / `(String, int)`, `onAutoStop()` / `(int)`.
@@ -149,7 +149,7 @@ Aura Transcribe performs **100% offline on-device speech recognition** in Rust (
 
 - **DO NOT:** change JNI callback signatures without updating all surfaces; cache `model_language` in `Engine`; drop `catch_unwind`/poison recovery in `transcribe_shared`; add x86/armeabi-v7a ABIs without CPU feature gating; store credentials in plaintext or read them on the UI thread; use literal newlines in `pp_default_prompt`; bundle the speech model into the APK/AAB again; commit secrets or large binaries (`scripts/check_repo_hygiene.py`).
 - **DO:** keep `kotlin-stdlib` `1.8.22` constraint; add UI strings to all 8 `values*/strings.xml` locales (verified by `scripts/check_translations.py`); write markers via `MarkerFileHelper`; keep `lintDebug` clean (`abortOnError = true`, justify any new suppressions in place).
-- **Adding a new JNI surface:** `static` load order (`c++_shared` → `android_transcribe_app`), Java `native` methods + matching `Java_dev_notune_transcribe_<Class>_<method>` exports in `src/<mod>.rs` (`lib.rs` `pub mod`), register in `AndroidManifest.xml` (no `android:process`), update `app/proguard-rules.pro` if invoked reflectively/by name, keep `scripts/check_jni_parity.py` green.
+- **Adding a new JNI surface:** `static` load order (`c++_shared` → `android_transcribe_app`), Java `native` methods + matching `Java_com_marodriguezd_auratranscribe_<Class>_<method>` exports in `src/<mod>.rs` (`lib.rs` `pub mod`), register in `AndroidManifest.xml` (no `android:process`), update `app/proguard-rules.pro` if invoked reflectively/by name, keep `scripts/check_jni_parity.py` green.
 - **Known limits:** No arm64 device/emulator exists in GitHub Actions (JVM unit tests run in CI; `:app:assembleDebugAndroidTest` compiles instrumentation tests without executing them on hardware). Hardware Bluetooth routing and foldable/tablet runtime behavior require physical device smoke testing.
 - **Commits:** Conventional imperative English without trailing period (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `refactor:`, `build:`).
 

@@ -95,9 +95,9 @@ the card without changing the persisted mode.
 
 | File | Change |
 |---|---|
-| `app/src/main/java/dev/notune/transcribe/OverlayBubbleMode.java` | **New.** Mode policy + marker contract. |
-| `app/src/test/java/dev/notune/transcribe/OverlayBubbleModeTest.java` | **New.** Pure JUnit: parse defaults, round-trip, toggle, both `opens…` rules. |
-| `app/src/main/java/dev/notune/transcribe/FloatingOverlayService.java` | Mode load/save (executor), mode button + `toggleBubbleMode` / `updateModeButton`, compact session start, `mLastPartial` retain + restore on `expandPanel`, card opens on `stopRecordingSession`, dimmed waveform while BUSY, partial-state reset in `resetTranscriptionState` / `startRecordingSession`, `floating_mode_button` in `CHROME_VIEW_IDS`. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubbleMode.java` | **New.** Mode policy + marker contract. |
+| `app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubbleModeTest.java` | **New.** Pure JUnit: parse defaults, round-trip, toggle, both `opens…` rules. |
+| `app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java` | Mode load/save (executor), mode button + `toggleBubbleMode` / `updateModeButton`, compact session start, `mLastPartial` retain + restore on `expandPanel`, card opens on `stopRecordingSession`, dimmed waveform while BUSY, partial-state reset in `resetTranscriptionState` / `startRecordingSession`, `floating_mode_button` in `CHROME_VIEW_IDS`. |
 | `app/src/main/res/layout/overlay_floating_dictation.xml` | `floating_mode_button` (borderless, 48 dp) in the action strip. |
 | `app/src/main/res/values*/strings.xml` (8 locales) | `floating_bubble_mode_compact`, `floating_bubble_mode_expanded`. |
 | `docs/ui/wispr-bubble.md` | This doc. |

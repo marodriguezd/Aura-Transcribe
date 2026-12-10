@@ -33,7 +33,7 @@ FILES = [
     "MODEL_LICENSE.md",
     "MODEL_NOTICE.md",
     "app/build.gradle.kts",
-    "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java",
     "app/src/main/assets/LICENSE",
     "app/src/main/assets/THIRD_PARTY_NOTICES.md",
     "app/src/main/assets/MODEL_LICENSE.md",
@@ -298,7 +298,7 @@ class GateTest(unittest.TestCase):
 
     def test_unpinned_runtime_url_rejected(self) -> None:
         self.rewrite(
-            "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java",
+            "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java",
             f"/resolve/{PIN}/",
             "/resolve/main/",
         )
@@ -306,7 +306,7 @@ class GateTest(unittest.TestCase):
 
     def test_model_hash_change_rejected(self) -> None:
         self.rewrite(
-            "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java",
+            "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java",
             MODEL_SHA,
             "0" * 64,
         )
@@ -314,7 +314,7 @@ class GateTest(unittest.TestCase):
 
     def test_unpinned_parakeet_url_rejected(self) -> None:
         self.rewrite(
-            "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java",
+            "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java",
             f"/resolve/{PARAKEET_PIN}/",
             "/resolve/main/",
         )

@@ -87,7 +87,7 @@
         android:clickable="true"
         android:focusable="true">
 
-        <dev.notune.transcribe.MicLevelView
+        <com.marodriguezd.auratranscribe.MicLevelView
             android:id="@+id/ime_mic_level"
             android:layout_width="132dp"
             android:layout_height="132dp"

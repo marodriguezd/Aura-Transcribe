@@ -331,7 +331,7 @@ def check_model_pin(root: Path) -> None:
     # gate watches that single source; a second copy in a UI class is
     # what this check used to police and must not come back.
     catalog = read(
-        root, "app/src/main/java/dev/notune/transcribe/ModelDownloadCatalog.java"
+        root, "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java"
     )
     if f"{MODEL_REPO}/resolve/main" in catalog:
         fail(

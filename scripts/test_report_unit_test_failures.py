@@ -29,16 +29,16 @@ def write_case(directory: Path, name: str, body: str) -> Path:
 
 
 FAILING_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="dev.notune.transcribe.ExampleTest" tests="2" failures="1" errors="1">
-  <testcase classname="dev.notune.transcribe.ExampleTest" name="testFails">
+<testsuite name="com.marodriguezd.auratranscribe.ExampleTest" tests="2" failures="1" errors="1">
+  <testcase classname="com.marodriguezd.auratranscribe.ExampleTest" name="testFails">
     <failure message="expected:&lt;1&gt; but was:&lt;2&gt;">java.lang.AssertionError: expected:&lt;1&gt; but was:&lt;2&gt;
-    at dev.notune.transcribe.ExampleTest.testFails(ExampleTest.java:42)</failure>
+    at com.marodriguezd.auratranscribe.ExampleTest.testFails(ExampleTest.java:42)</failure>
   </testcase>
-  <testcase classname="dev.notune.transcribe.ExampleTest" name="testErrors">
+  <testcase classname="com.marodriguezd.auratranscribe.ExampleTest" name="testErrors">
     <error message="boom 100%">java.lang.IllegalStateException: boom 100%
-    at dev.notune.transcribe.ExampleTest.testErrors(ExampleTest.java:7)</error>
+    at com.marodriguezd.auratranscribe.ExampleTest.testErrors(ExampleTest.java:7)</error>
   </testcase>
-  <testcase classname="dev.notune.transcribe.ExampleTest" name="testPasses"/>
+  <testcase classname="com.marodriguezd.auratranscribe.ExampleTest" name="testPasses"/>
 </testsuite>
 """
 
@@ -77,9 +77,9 @@ class ReporterTest(unittest.TestCase):
 
         self.assertEqual(0, code)
         self.assertIn(
-            "::error title=dev.notune.transcribe.ExampleTest.testFails::", output)
+            "::error title=com.marodriguezd.auratranscribe.ExampleTest.testFails::", output)
         self.assertIn(
-            "::error title=dev.notune.transcribe.ExampleTest.testErrors::", output)
+            "::error title=com.marodriguezd.auratranscribe.ExampleTest.testErrors::", output)
         self.assertNotIn("testPasses", output)
         self.assertIn("2 failing test(s)", output)
 
