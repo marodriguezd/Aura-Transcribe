@@ -29,6 +29,7 @@
 | Estado de CI (GitHub Actions) | **PR de cierre pendiente de crear** (la CI de `main` `4e3091c` está verde: run `48341876220`, ambos jobs `success`, APK debug enviado a Telegram). |
 | Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
+| Auditoría 2026-12-10 | Rama 13 del plan: `timeout-minutes` en todos los jobs de CI, en `ci/audit-workflow-timeouts` (desde `main` `deb103d`); ver §2.V |
 | Tag `v1.0.9` | **NO creado**: pendiente de publicación cuando el usuario lo pida |
 | Dispositivo físico (`A059`) | Conectado en `127.0.0.1:5555` (Android 17) para el backlog de hardware |
 | Trabajo actual | Descarga de modelos dentro de la app en `feat/in-app-model-download` (desde `main` `e591be3`): decisión explícita de Miguel (10 dic 2026) — los modelos conocidos se descargan en la app con notificación de progreso, aunque la app se conecte cuando el usuario lo pide; el reconocimiento sigue 100% en el dispositivo. Catálogo puro nuevo `ModelDownloadCatalog` (URL con revisión fijada + SHA-256 + tamaño de los 9 modelos, de `MODEL_LICENSE.md`) y `ModelDownloadService` (FGS `dataSync` en el único proceso, una descarga a la vez, verificación SHA-256 antes de instalar en `filesDir()/models/` como una importación más, cancelación y estados finales honestos; sin reanudación); los packs y el diálogo de modelos descargan en la app, la fila de la organización sigue en el navegador y la importación manual sigue sin verificar (documentado); ver §2.T y `docs/ui/in-app-model-download.md`. **Ya en `main` la descarga; sobre ella va `feat/model-packs-asr-llm`**: packs de verdad (ASR + LLM compañero) con el diseño aprobado por Miguel (decisión D69): catálogo LLM con pines `LlmDownloadCatalog`, servicio generalizado a dos destinos y cola de pack con activación al completar, política pura `ModelPacks`, UI de packs y renombre del diálogo anterior a «Modelos recomendados», posprocesado descargando desde el catálogo; ver §2.U y `docs/ui/model-packs-asr-llm.md`. |
@@ -217,6 +218,12 @@
 - [x] `check_*.py` + `test_*.py` locales
 - [ ] PR y CI (la subida la hace el agente principal tras rebasar sobre `main`)
 - [ ] Comprobación en `A059` (ver `docs/ui/model-packs-asr-llm.md` §7)
+
+### V. Auditoría 2026-12-10: `timeout-minutes` en todos los jobs de CI
+- [x] Hallazgo de la auditoría completa (10 dic 2026): ningún job de CI definía `timeout-minutes`, así que un job colgado podía durar hasta el defecto de 360 min. Rama `ci/audit-workflow-timeouts` (rama 13 del plan de auditoría), desde `main` `deb103d`
+- [x] `timeout-minutes` añadido a los 4 jobs, junto a `runs-on` y sin ningún otro cambio en los workflows: `validate` 30 y `build` 60 en `.github/workflows/debug_telegram.yml`; `validate` 30 y `build-release` 60 en `.github/workflows/android_release.yml`
+- [x] `check_*.py` + `test_*.py` locales (incl. `check_release_workflow.py`, que sigue verde)
+- [ ] PR y CI (la subida la hace el agente principal por el editor web: los workflows no se suben por snapshot-push; verificación byte a byte contra la copia local de esta rama)
 
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
