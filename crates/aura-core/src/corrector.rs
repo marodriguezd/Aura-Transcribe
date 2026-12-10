@@ -20,19 +20,32 @@ pub struct Term {
     pub bigram_norm: f64,
 }
 
+/// A replacement pair parsed from a `wrong => right` dictionary line: the
+/// `wrong` side is matched with the same rules as a plain term, and a match
+/// is replaced by `right` exactly as written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pair {
+    pub wrong: Term,
+    pub right: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dictionary {
     pub single: Vec<Term>,
     pub multi: HashMap<usize, Vec<Term>>,
+    /// Replacement pairs, keyed by the word count of the wrong side.
+    pub pairs: HashMap<usize, Vec<Pair>>,
 }
 
 impl Dictionary {
     pub fn is_empty(&self) -> bool {
-        self.single.is_empty() && self.multi.is_empty()
+        self.single.is_empty() && self.multi.is_empty() && self.pairs.is_empty()
     }
 
     pub fn len(&self) -> usize {
-        self.single.len() + self.multi.values().map(|v| v.len()).sum::<usize>()
+        self.single.len()
+            + self.multi.values().map(|v| v.len()).sum::<usize>()
+            + self.pairs.values().map(|v| v.len()).sum::<usize>()
     }
 }
 
@@ -62,9 +75,26 @@ pub fn build_ephemeral_terms(terms: &[String]) -> Vec<Term> {
 pub fn parse_dict(raw: &str) -> Dictionary {
     let mut single = Vec::new();
     let mut multi: HashMap<usize, Vec<Term>> = HashMap::new();
+    let mut pairs: HashMap<usize, Vec<Pair>> = HashMap::new();
     for line in raw.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some((wrong, right)) = trimmed.split_once("=>") {
+            let wrong = wrong.trim();
+            let right = right.trim();
+            if wrong.is_empty() || right.is_empty() {
+                continue;
+            }
+            let Some(term) = build_term(wrong) else {
+                continue;
+            };
+            let word_count = wrong.split_whitespace().count();
+            pairs.entry(word_count).or_default().push(Pair {
+                wrong: term,
+                right: right.to_string(),
+            });
             continue;
         }
         let Some(term) = build_term(trimmed) else {
@@ -77,12 +107,16 @@ pub fn parse_dict(raw: &str) -> Dictionary {
             single.push(term);
         }
     }
-    Dictionary { single, multi }
+    Dictionary {
+        single,
+        multi,
+        pairs,
+    }
 }
 
-fn best_match(word_lower: &str, terms: &[Term], ephemeral: bool) -> Option<String> {
-    if let Some(t) = terms.iter().find(|t| t.lower == word_lower) {
-        return Some(t.text.clone());
+fn best_match(word_lower: &str, terms: &[Term], ephemeral: bool) -> Option<usize> {
+    if let Some(idx) = terms.iter().position(|t| t.lower == word_lower) {
+        return Some(idx);
     }
     let key = phonetic_key(word_lower);
     let key_chars = key.chars().count();
@@ -134,15 +168,21 @@ fn best_match(word_lower: &str, terms: &[Term], ephemeral: bool) -> Option<Strin
             best = Some((dist, neg, idx));
         }
     }
-    best.map(|(_, _, idx)| terms[idx].text.clone())
+    best.map(|(_, _, idx)| idx)
 }
 
 pub fn best_term(word_lower: &str, terms: &[Term]) -> Option<String> {
-    best_match(word_lower, terms, false)
+    best_match(word_lower, terms, false).map(|idx| terms[idx].text.clone())
 }
 
 pub fn best_term_ephemeral(word_lower: &str, terms: &[Term]) -> Option<String> {
-    best_match(word_lower, terms, true)
+    best_match(word_lower, terms, true).map(|idx| terms[idx].text.clone())
+}
+
+/// Finds the replacement pair whose wrong side best matches `joined`
+/// (already lowercased), using the same exact/phonetic rules as plain terms.
+fn best_pair<'a>(joined: &str, pairs: &'a [Pair], wrong_terms: &[Term]) -> Option<&'a Pair> {
+    best_match(joined, wrong_terms, false).map(|idx| &pairs[idx])
 }
 
 pub fn apply_case(term: &str, original: &str) -> String {
@@ -222,7 +262,25 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
         }
     }
 
-    let max_window = dict.multi.keys().copied().max().unwrap_or(0);
+    // Wrong sides of the replacement pairs, prebuilt once so the loop can run
+    // the ordinary term matcher over them and map a hit back to its pair.
+    let pair_terms: HashMap<usize, Vec<Term>> = dict
+        .pairs
+        .iter()
+        .map(|(count, ps)| {
+            (
+                *count,
+                ps.iter().map(|p| p.wrong.clone()).collect::<Vec<Term>>(),
+            )
+        })
+        .collect();
+    let max_window = dict
+        .multi
+        .keys()
+        .copied()
+        .max()
+        .unwrap_or(0)
+        .max(pair_terms.keys().copied().max().unwrap_or(0));
     let mut output: Vec<String> = segments
         .iter()
         .map(|s| match s {
@@ -230,26 +288,56 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
         })
         .collect();
 
+    // True when the words at positions `i..i + window` are separated only by
+    // whitespace, so a multi-word match may span them.
+    let contiguous = |i: usize, window: usize| -> bool {
+        (word_indices[i] + 1..word_indices[i + window - 1]).all(|idx| match &segments[idx] {
+            Segment::Sep(sep) => sep.chars().all(char::is_whitespace),
+            Segment::Word(_) => true,
+        })
+    };
+    // Writes `replacement` over the whole span of `window` words starting at
+    // word position `i`: the text lands in the first word's segment and the
+    // remaining word segments and the whitespace between them are blanked,
+    // because the right side of a pair may have a different word count.
+    let replace_span = |output: &mut Vec<String>, i: usize, window: usize, replacement: &str| {
+        output[word_indices[i]] = replacement.to_string();
+        for j in 1..window {
+            let seg_idx = word_indices[i + j];
+            output[seg_idx] = String::new();
+            for k in (word_indices[i + j - 1] + 1)..seg_idx {
+                if let Segment::Sep(_) = &segments[k] {
+                    output[k] = String::new();
+                }
+            }
+        }
+    };
+
     let mut i = 0;
     while i < words.len() {
         let mut matched = false;
         if max_window >= 2 {
             let upper = max_window.min(words.len() - i);
             for window in (2..=upper).rev() {
-                let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) else {
-                    continue;
-                };
-                let contiguous =
-                    (word_indices[i] + 1..word_indices[i + window - 1]).all(|idx| match &segments
-                        [idx]
-                    {
-                        Segment::Sep(sep) => sep.chars().all(char::is_whitespace),
-                        Segment::Word(_) => true,
-                    });
-                if !contiguous {
+                if !contiguous(i, window) {
                     continue;
                 }
                 let joined = words[i..i + window].join(" ");
+                // An explicit pair wins over a plain multi-word term.
+                if let (Some(pairs), Some(wrong_terms)) =
+                    (dict.pairs.get(&window), pair_terms.get(&window))
+                {
+                    if let Some(pair) = best_pair(&joined, pairs, wrong_terms) {
+                        let right = pair.right.clone();
+                        replace_span(&mut output, i, window, &right);
+                        matched = true;
+                        i += window;
+                        break;
+                    }
+                }
+                let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) else {
+                    continue;
+                };
                 if let Some(term) = best_term(&joined, candidates) {
                     for (j, tw) in term.split_whitespace().enumerate() {
                         let seg_idx = word_indices[i + j];
@@ -268,6 +356,16 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
         }
 
         let w = &words[i];
+        // A single-word pair also wins over the plain term and the ephemeral
+        // context terms, and its right side is emitted exactly as written.
+        if let (Some(pairs), Some(wrong_terms)) = (dict.pairs.get(&1), pair_terms.get(&1)) {
+            if let Some(pair) = best_pair(w, pairs, wrong_terms) {
+                let right = pair.right.clone();
+                replace_span(&mut output, i, 1, &right);
+                i += 1;
+                continue;
+            }
+        }
         let matched_term = best_term(w, &dict.single).or_else(|| {
             (!ephemeral.is_empty())
                 .then(|| best_term_ephemeral(w, ephemeral))
@@ -425,6 +523,71 @@ mod tests {
             ),
             "probando Nemotron con JNI y GGUF para Álvaro en Málaga usando Q5_K_M"
         );
+    }
+
+    #[test]
+    fn pair_exact_match_outputs_right_side() {
+        let d = parse_dict("madriz => Madrid");
+        assert_eq!(correct("I live in madriz", &d), "I live in Madrid");
+    }
+
+    #[test]
+    fn pair_phonetic_match_outputs_right_side() {
+        let d = parse_dict("madris => Madrid");
+        assert_eq!(correct("I live in madriz", &d), "I live in Madrid");
+    }
+
+    #[test]
+    fn pair_right_side_is_exact_even_in_allcaps_context() {
+        let d = parse_dict("madriz => Madrid");
+        assert_eq!(correct("MADRIZ is great", &d), "Madrid is great");
+    }
+
+    #[test]
+    fn pair_wins_over_plain_term() {
+        let d = parse_dict("madrid\nmadriz => Madrid");
+        assert_eq!(correct("visiting madriz", &d), "visiting Madrid");
+    }
+
+    #[test]
+    fn pair_multiword_wrong_side_with_longer_right_side() {
+        let d = parse_dict("nueva york => New York City");
+        assert_eq!(
+            correct("vivo en nueva york hoy", &d),
+            "vivo en New York City hoy"
+        );
+    }
+
+    #[test]
+    fn pair_multiword_wrong_side_with_shorter_right_side() {
+        let d = parse_dict("New York City => NYC");
+        assert_eq!(correct("I love new york city", &d), "I love NYC");
+    }
+
+    #[test]
+    fn pair_does_not_span_punctuation() {
+        let d = parse_dict("nueva york => Nueva York");
+        assert_eq!(correct("vi nueva. york ayer", &d), "vi nueva. york ayer");
+    }
+
+    #[test]
+    fn invalid_pair_lines_are_ignored() {
+        let d = parse_dict("=> Madrid\nfoo =>\n=>");
+        assert!(d.is_empty());
+        assert_eq!(correct("foo madrid", &d), "foo madrid");
+    }
+
+    #[test]
+    fn comment_line_with_arrow_is_not_a_pair() {
+        let d = parse_dict("# madriz => Madrid");
+        assert!(d.is_empty());
+    }
+
+    #[test]
+    fn pair_only_dictionary_is_not_empty() {
+        let d = parse_dict("madriz => Madrid");
+        assert!(!d.is_empty());
+        assert_eq!(d.len(), 1);
     }
 
     #[test]

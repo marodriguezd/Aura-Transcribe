@@ -136,6 +136,27 @@ public final class CorrectionLearner {
         }
     }
 
+    /**
+     * Promotes a pending candidate into the custom words right away (the
+     * Dictionary screen's Accept action), without waiting for the second
+     * sighting {@link #recordObservation} requires. Returns false when the
+     * word is not a pending candidate or the dictionary write fails.
+     */
+    public boolean promoteCandidate(String word) {
+        if (filesDir == null || word == null || word.trim().isEmpty()) return false;
+        String candidate = word.trim();
+        synchronized (IO_LOCK) {
+            Map<String, Integer> candidates = loadCandidatesLocked();
+            if (!candidates.containsKey(candidate)) return false;
+            if (!loadCustomWordsSetLocked().contains(candidate)
+                    && !appendCustomWordLocked(candidate)) {
+                return false;
+            }
+            candidates.remove(candidate);
+            return saveCandidatesLocked(candidates);
+        }
+    }
+
     public boolean removeCandidate(String word) {
         if (filesDir == null || word == null || word.trim().isEmpty()) return false;
         synchronized (IO_LOCK) {
@@ -163,6 +184,32 @@ public final class CorrectionLearner {
             if (!trimmed.isEmpty() && !trimmed.startsWith("#")) words.add(trimmed);
         }
         return words;
+    }
+
+    /**
+     * Splits a dictionary line into a replacement pair. A line of the form
+     * {@code wrong => right} (the syntax the Rust corrector applies: the
+     * wrong form, matched exactly or phonetically, is replaced by the right
+     * form verbatim) returns {@code {wrong, right}}; any other line —
+     * including a pair with an empty side or a {@code #} comment — returns
+     * null. A pair line is a single entry everywhere else: {@link
+     * #parseCustomWords} keeps it whole and the Dictionary screen edits it
+     * as one row.
+     */
+    public static String[] parsePair(String line) {
+        if (line == null) return null;
+        String trimmed = line.trim();
+        if (trimmed.startsWith("#")) return null;
+        int arrow = trimmed.indexOf("=>");
+        if (arrow < 0) return null;
+        String wrong = trimmed.substring(0, arrow).trim();
+        String right = trimmed.substring(arrow + 2).trim();
+        if (wrong.isEmpty() || right.isEmpty()) return null;
+        return new String[]{wrong, right};
+    }
+
+    public static boolean isPairLine(String line) {
+        return parsePair(line) != null;
     }
 
     private Set<String> loadCustomWordsSetLocked() {
