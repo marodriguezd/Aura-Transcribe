@@ -206,6 +206,11 @@
     <string name="pp_style_active_none">Nenhum contexto ativo: a usar o seu estilo global</string>
     <string name="pp_style_activated_for">Estilo ativado para %1$s</string>
     <string name="pp_style_deactivated">Estilo de contexto desativado: a usar o seu estilo global</string>
+    <string name="pp_style_use_auto">Escolher o estilo automaticamente pela app</string>
+    <string name="pp_style_stop_auto">Parar o estilo automático</string>
+    <string name="pp_style_active_auto">Ativo para o ditado: Automático (pela app)</string>
+    <string name="pp_style_auto_activated">Estilo automático ativo — a app onde dita escolhe o estilo</string>
+    <string name="pp_style_auto_explains">Automático escolhe o estilo pela app onde dita: as apps de mensagens usam Pessoal, o chat de trabalho usa Trabalho, as apps de e-mail usam E-mail e tudo o resto usa Outros. Uma regra para uma app específica continua a ter prioridade.</string>
     <string name="pp_prompt_new">Novo</string>
     <string name="pp_prompt_delete">Eliminar</string>
     <string name="pp_prompt_reset">Restaurar</string>

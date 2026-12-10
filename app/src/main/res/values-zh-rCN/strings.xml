@@ -209,6 +209,11 @@
     <string name="pp_style_active_none">未启用任何情境——使用全局风格</string>
     <string name="pp_style_activated_for">已为%1$s启用风格</string>
     <string name="pp_style_deactivated">已关闭情境风格——使用全局风格</string>
+    <string name="pp_style_use_auto">按应用自动选择风格</string>
+    <string name="pp_style_stop_auto">停止自动风格</string>
+    <string name="pp_style_active_auto">听写时启用：自动（按应用）</string>
+    <string name="pp_style_auto_activated">自动风格已开启 — 由您听写所在的应用选择风格</string>
+    <string name="pp_style_auto_explains">自动模式会根据您听写所在的应用选择风格：聊天应用使用“个人”，工作聊天使用“工作”，邮件应用使用“邮件”，其余应用使用“其他”。为某个具体应用设置的规则仍然优先。</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
     <string name="pp_prompt_reset">恢复</string>

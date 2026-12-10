@@ -160,11 +160,13 @@ public class MainActivity extends AppCompatActivity {
     private String activePromptProfileId;
     private String selectedStyleContext = StyleContexts.PERSONAL;
     private String activeStyleContext;
+    private boolean styleContextAuto;
     private boolean styleLoaded;
     private MaterialButtonToggleGroup toggleStyleContext;
     private TextView txtStyleApplies;
     private TextView txtStyleActive;
     private Button btnStyleUse;
+    private Button btnStyleAuto;
     private LinearLayout layoutPresetCards;
 
     @Override
@@ -250,6 +252,7 @@ public class MainActivity extends AppCompatActivity {
         txtStyleApplies = findViewById(R.id.txt_style_applies);
         txtStyleActive = findViewById(R.id.txt_style_active);
         btnStyleUse = findViewById(R.id.btn_style_use);
+        btnStyleAuto = findViewById(R.id.btn_style_auto);
         layoutPresetCards = findViewById(R.id.layout_preset_cards);
         if (toggleStyleContext == null) {
             return;
@@ -263,6 +266,9 @@ public class MainActivity extends AppCompatActivity {
             rebuildStyleCards();
         });
         btnStyleUse.setOnClickListener(v -> toggleActiveStyleContext());
+        if (btnStyleAuto != null) {
+            btnStyleAuto.setOnClickListener(v -> toggleStyleAuto());
+        }
     }
 
     /** Marker-file I/O for the Style destination, off the main thread. */
@@ -279,6 +285,7 @@ public class MainActivity extends AppCompatActivity {
             final List<String> ids = styleSettings.getPromptProfileIds();
             final Map<String, String> rules = styleContexts.loadAll();
             final String activeContext = styleContexts.getActiveContext();
+            final boolean autoContext = styleContexts.isAutoActive();
             final String activeProfile = styleSettings.getActivePromptProfileId();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -290,6 +297,7 @@ public class MainActivity extends AppCompatActivity {
                 styleRules.clear();
                 if (rules != null) styleRules.putAll(rules);
                 activeStyleContext = activeContext;
+                styleContextAuto = autoContext;
                 activePromptProfileId = activeProfile;
                 if (activeContext != null && StyleContexts.isValidContext(activeContext)) {
                     selectedStyleContext = activeContext;
@@ -337,11 +345,45 @@ public class MainActivity extends AppCompatActivity {
                 btnStyleUse.setEnabled(true);
                 if (saved) {
                     activeStyleContext = turningOff ? null : context;
+                    // Pinning (or clearing) a context replaces Automatic:
+                    // both live in the same marker.
+                    if (!turningOff) styleContextAuto = false;
                     refreshStyleCard();
                     UiNotify.shortToast(this, turningOff
                             ? getString(R.string.pp_style_deactivated)
                             : getString(R.string.pp_style_activated_for,
                                     styleContextLabel(context)));
+                } else {
+                    UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
+                    refreshStyleCard();
+                }
+            });
+        });
+    }
+
+    /**
+     * Turns the Automatic context mode on or off. Automatic stores the
+     * {@code auto} value in the same active-context marker, so turning a
+     * context on by hand replaces it and the resolution classifies each
+     * dictation's target app instead (see {@link AppCategoryClassifier}).
+     */
+    private void toggleStyleAuto() {
+        final boolean turningOff = styleContextAuto;
+        btnStyleAuto.setEnabled(false);
+        runStyleIo(() -> {
+            final boolean saved = turningOff
+                    ? styleContexts.setActiveContext(null)
+                    : styleContexts.setActiveAuto();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnStyleAuto.setEnabled(true);
+                if (saved) {
+                    styleContextAuto = !turningOff;
+                    if (!turningOff) activeStyleContext = null;
+                    refreshStyleCard();
+                    UiNotify.shortToast(this, turningOff
+                            ? getString(R.string.pp_style_deactivated)
+                            : getString(R.string.pp_style_auto_activated));
                 } else {
                     UiNotify.shortToast(this, R.string.pp_prompt_save_failed);
                     refreshStyleCard();
@@ -401,7 +443,15 @@ public class MainActivity extends AppCompatActivity {
     private void refreshStyleCard() {
         if (txtStyleApplies == null || promptProfileIds.isEmpty()) return;
         txtStyleApplies.setText(styleAppliesRes(selectedStyleContext));
-        if (activeStyleContext == null) {
+        if (btnStyleAuto != null) {
+            btnStyleAuto.setText(styleContextAuto
+                    ? R.string.pp_style_stop_auto
+                    : R.string.pp_style_use_auto);
+        }
+        if (styleContextAuto) {
+            txtStyleActive.setText(R.string.pp_style_active_auto);
+            btnStyleUse.setText(R.string.pp_style_use_context);
+        } else if (activeStyleContext == null) {
             txtStyleActive.setText(R.string.pp_style_active_none);
             btnStyleUse.setText(R.string.pp_style_use_context);
         } else {
