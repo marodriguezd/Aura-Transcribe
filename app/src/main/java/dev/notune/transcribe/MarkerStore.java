@@ -66,6 +66,7 @@ final class MarkerStore {
     static final String APP_UI_LANGUAGE = "app_ui_language";
     static final String DICTATION_HISTORY = "dictation_history";
     static final String NOTES = "notes";
+    static final String SNIPPETS = "snippets";
 
     static final String[] ALL = {
             PP_ENABLED,
@@ -113,7 +114,8 @@ final class MarkerStore {
             THEME_MODE,
             APP_UI_LANGUAGE,
             DICTATION_HISTORY,
-            NOTES
+            NOTES,
+            SNIPPETS
     };
 
     private MarkerStore() {

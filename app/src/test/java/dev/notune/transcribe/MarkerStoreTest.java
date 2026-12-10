@@ -58,7 +58,8 @@ public class MarkerStoreTest {
                 "theme_mode",
                 "app_ui_language",
                 "dictation_history",
-                "notes"), Arrays.asList(MarkerStore.ALL));
+                "notes",
+                "snippets"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test
