@@ -4,6 +4,21 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Added
+- **Model downloads inside the app.** The nine speech models of `ModelDownloadCatalog` (pinned revision, exact size and SHA-256 for each, taken from `MODEL_LICENSE.md`) now download from the Models screen instead of sending the user to a browser: `ModelDownloadService` (a `dataSync` foreground service in the single process, one download at a time) writes a `.part` file, verifies its SHA-256 and only then installs it into `filesDir()/models/` like a manual import, with progress and cancel in both the notification and the screen. There is no resume — a cancelled or failed download starts over, and the screen says so. Recognition stays 100% on-device; the app connects only to fetch a model the user asked for.
+- **Real model packs: a speech model plus a local companion.** A pack pairs an ASR model with a small GGUF language model for local post-processing, and installing one is a queue of up to two downloads (ASR, then LLM into `filesDir()/llm_models/`) that activates — `active_model`, `pp_local_model` and the local provider — only when every piece is in place. `ModelPacks` defines three: **Ligero** (Canary 180M Flash + Qwen3-0.6B, for baseline phones), **Estándar**, the recommended one (Nemotron 3.5 + Qwen3-1.7B; on a baseline phone the companion steps down to Qwen3-0.6B and the card announces that before installing), and **Calidad** (Parakeet V3 + SmolLM3-3B, whose card warns that the companion has no German). Each piece reports its own state on the card — installed, missing with its size, or present but not the verified file — and the four companions of `LlmDownloadCatalog` (Qwen3-0.6B / 1.7B / 4B and SmolLM3-3B, all Q4_K_M, Apache-2.0, pinned and hashed) also replace the old browser links in the post-processing screen, which now downloads them in the app too. S1-mini stays out of the packs: its current release is English-only and follows its own built-in instructions rather than the app's prompts.
+
+### Changed
+- **A livelier dictation waveform.** The capsule wave barely moved at normal voice levels, so `WaveformEnvelope.shape` now applies a ×1.75 gain with soft saturation (`1 − exp(−2.2 × level × 1.75)`): ordinary speech fills roughly 44–82 % of the pill height instead of a flat line, and the bars sit closer together (`WaveformView.GAP_RATIO` 0.85 → 0.65). `WaveformView` is overlay-only, so the keyboard's wave is unchanged.
+- **The per-surface suggestions are now called "Recommended models".** With real packs on the Models screen, the dialog that recommends one model for the bubble and another for the keyboard was renamed in all 8 locales (`btn_recommended_models`); its content — bubble: Parakeet V3, keyboard: Nemotron 3.5 — is unchanged.
+
+### Fixed
+- **The capsule's ✕ and ✓ sat off-centre in their circles.** The two glyphs were drawn with a measured (+8, +8) dp ink offset inside their 48 dp circles; they are now plain 20 × 20 dp `ImageView`s centred by `layout_gravity="center"` with no padding, in `overlay_floating_dictation.xml` only (the keyboard keeps its own layout), and the pending-paste badge glyph shrank to a centred 10 × 10 dp.
+- **The bubble could slide under the keyboard.** The floating pill is now clamped so its bottom edge always rests at least 16 dp above the keyboard's top edge (`OverlayWindowGeometry.clampYAboveKeyboard`), and the clamp is applied on every path that positions it — drag, edge snap, the saved position, the caret anchor and the start of a session. On API 26–29 without Accessibility access there is no keyboard signal to clamp against, and that limit is documented rather than papered over.
+
+### Removed
+- **The phantom "Included in the app" model row.** The Models list synthesised a "Nemotron 3.5 — Included in the app" entry even though no model has been bundled since 1.0.7 and the row's file never existed; `ModelsActivity.refreshList` no longer creates it, and the dead `models_builtin` / `models_builtin_sub` strings are gone from all 8 locales.
+
 ## [1.0.10] - 2026-12-09 (versionCode 61)
 
 ### Added
