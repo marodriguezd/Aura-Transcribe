@@ -68,11 +68,11 @@
     <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
     <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~1,6 GB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
-    <string name="pack_ultralight_title">⚡ Pacchetto Ultraleggero Offline (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Consigliato per la bolla flottante. Nessuno streaming in diretta: ogni frase conclusa viene trascritta in una volta sola, per una bolla veloce e leggera.</string>
+    <string name="pack_keyboard_desc">Consigliato per la tastiera vocale (IME) e la dettatura in diretta. Lo streaming in diretta mostra le tue parole mentre parli.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per trascrizione 100% offline, ultra-veloce e a basso consumo.</string>
-    <string name="pack_pro_title">🏆 Pacchetto Pro Integrato (Consigliato)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud per massima precisione, termini tecnici e formattazione intelligente.</string>
-    <string name="pack_multilingual_title">🚀 Pacchetto Whisper Esteso</string>
+    <string name="pack_pro_title">Impostazioni di post-elaborazione IA</string>
+    <string name="pack_pro_desc">Pulizia IA opzionale delle trascrizioni: correzione, punteggiatura e formattazione intelligente. Apre le impostazioni di post-elaborazione — non è un modello vocale.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo per audio rumoroso, accenti marcati e trascrizione in 99 lingue.</string>
     <string name="models_desc">Il modello integrato funziona subito. Puoi anche importare qualsiasi modello GGUF di transcribe.cpp che hai scaricato. L\'app resta completamente offline; i download avvengono nel browser. La tastiera vocale applica un cambio di modello dopo il riavvio.</string>
     <string name="models_loading">Caricamento del modello…</string>
@@ -240,6 +240,8 @@
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
     <string name="model_grade_unsupported">Non supportato in %1$s</string>
     <string name="model_badge_recommended">Consigliato</string>
+    <string name="model_badge_bubble">Ideale per la bolla flottante</string>
+    <string name="model_badge_keyboard">Ideale per IME e dettatura dal vivo</string>
     <string name="model_badge_fastest">Il più veloce</string>
     <string name="model_badge_most_accurate">Il più preciso</string>
     <string name="debug_model_title">Modello di debug richiesto</string>
