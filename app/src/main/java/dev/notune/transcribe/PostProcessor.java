@@ -53,6 +53,7 @@ public class PostProcessor {
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
     private static final int READ_TIMEOUT_SECONDS = 60;
     private static final int WRITE_TIMEOUT_SECONDS = 60;
+    private static final int CALL_TIMEOUT_SECONDS = 90;
     public static final int MAX_RESPONSE_BODY_BYTES = 1024 * 1024;
     private static volatile OkHttpClient sharedClient;
     private static final Object CLIENT_LOCK = new Object();
@@ -308,10 +309,15 @@ public class PostProcessor {
         default DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
-        default boolean isUsingDefaultBuiltInPromptForApp(String appPackage) {
-            String body = getPromptBodyForApp(appPackage);
-            return body == null || body.trim().isEmpty();
-        }
+        /**
+         * Whether the prompt resolved for {@code appPackage} is the shipped
+         * default built-in prompt with its factory body unmodified. This
+         * decides whether the local path may use the compact harness prompt,
+         * so it must be answered from the resolved profile, never guessed
+         * from the body alone (an empty or custom body is not the default).
+         * Every implementation must state its own semantics.
+         */
+        boolean isUsingDefaultBuiltInPromptForApp(String appPackage);
     }
 
     private static OkHttpClient getSharedClient() {
@@ -333,6 +339,13 @@ public class PostProcessor {
                 .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                // A total bound for the whole call: the per-phase timeouts
+                // alone let a server that drips bytes hold a dictation on
+                // "Processing…" forever. No automatic retry either — a
+                // re-sent POST can double the cost on a paid provider, and
+                // the caller already falls back to the raw transcript.
+                .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
                 .connectionPool(new ConnectionPool(5, 5, TimeUnit.MINUTES))
                 .build();
     }
@@ -532,9 +545,13 @@ public class PostProcessor {
 
     private RenderedMessages buildRenderedMessages(String rawText, DictationContext context,
                                                    boolean forceRequest) {
-        String resolvedPrompt = (context != null && !context.getAppPackage().isEmpty())
-                ? settings.getPromptBodyForApp(context.getAppPackage())
-                : settings.getActivePromptBody();
+        // Always resolve through getPromptBodyForApp, even with no package:
+        // the resolution itself degrades per-app rule -> active style
+        // context -> global profile, so surfaces that dictate without a
+        // package (voice popup, recognition service, file transcription)
+        // still get the user's active style context.
+        String resolvedPrompt = settings.getPromptBodyForApp(
+                context != null ? context.getAppPackage() : "");
         String systemInstruction = PromptTemplate.select(
                 resolvedPrompt,
                 context,
@@ -570,9 +587,10 @@ public class PostProcessor {
             String fallbackText = rawText;
             try {
                 final String appPackage = context != null ? context.getAppPackage() : "";
-                final String resolvedPrompt = !appPackage.isEmpty()
-                        ? settings.getPromptBodyForApp(appPackage)
-                        : settings.getActivePromptBody();
+                // Same rule as the cloud path: always resolve through
+                // getPromptBodyForApp so the active style context applies
+                // on surfaces that dictate without an app package too.
+                final String resolvedPrompt = settings.getPromptBodyForApp(appPackage);
                 final String voiceEditPrompt = settings.getVoiceEditPrompt();
                 final boolean isVoiceEditMode = !forceRequest
                         && context != null
