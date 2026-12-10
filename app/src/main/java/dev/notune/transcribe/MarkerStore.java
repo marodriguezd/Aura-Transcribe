@@ -74,6 +74,7 @@ final class MarkerStore {
     static final String THEME_MODE = "theme_mode";
     static final String APP_UI_LANGUAGE = "app_ui_language";
     static final String DICTATION_HISTORY = "dictation_history";
+    static final String SNIPPETS = "snippets";
 
     static final String[] ALL = {
             PP_ENABLED,
@@ -121,6 +122,7 @@ final class MarkerStore {
             THEME_MODE,
             APP_UI_LANGUAGE,
             DICTATION_HISTORY,
+            SNIPPETS,
             CLOUD_ASR_ENGINE,
             CLOUD_ASR_PROVIDER,
             CLOUD_ASR_API_URL,
