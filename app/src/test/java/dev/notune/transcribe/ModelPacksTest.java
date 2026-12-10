@@ -98,15 +98,84 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void pairFitIsTheLooseLlmContractAppliedToTheCompanion() {
-        // The loose local-LLM path keeps its own meaning; the pair fit
-        // must be the same policy on the companion size, not a new scale.
+    public void pairFitIsTheDeviceMemoryScaleAppliedToTheCombinedFootprint() {
+        // The pair fit is not a second scale: it is evaluateModelFit
+        // on the sum of both files, for every catalogued pair of
+        // pieces. (This replaces the pre-audit contract, which judged
+        // the companion alone and let the speech model's weight pass
+        // uncounted.)
         for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
-            for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
-                assertEquals(DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes),
-                        ModelPacks.pairFit(tier, entry.sizeBytes));
+            for (ModelDownloadCatalog.Entry asr : ModelDownloadCatalog.entries()) {
+                for (LlmDownloadCatalog.Entry llm : LlmDownloadCatalog.entries()) {
+                    assertEquals(
+                            DeviceMemoryPolicy.evaluateModelFit(
+                                    tier, asr.sizeBytes + llm.sizeBytes),
+                            ModelPacks.pairFit(tier, asr.sizeBytes, llm.sizeBytes));
+                }
             }
         }
+    }
+
+    @Test
+    public void aSpeechModelThatAloneExceedsTheTierDoomsThePair() {
+        // Cohere (1,558,162,944 B, ~1,486 MiB) alone is past the
+        // BASELINE tight cap: no companion choice can rescue the pair,
+        // not even an empty one.
+        ModelDownloadCatalog.Entry cohere =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
+        assertNotNull(cohere);
+        assertEquals(DeviceMemoryPolicy.ModelFit.TOO_LARGE,
+                ModelPacks.pairFit(BASELINE, cohere.sizeBytes, 0L));
+        // The caps apply to the sum: a speech model exactly at the
+        // FITS cap fits with no companion, and one byte of companion
+        // already makes the pair tight.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS,
+                ModelPacks.pairFit(BASELINE,
+                        DeviceMemoryPolicy.BASELINE_FITS_MAX_BYTES, 0L));
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING,
+                ModelPacks.pairFit(BASELINE,
+                        DeviceMemoryPolicy.BASELINE_FITS_MAX_BYTES, 1L));
+    }
+
+    @Test
+    public void lightPairFitsBaselineAsAWhole() {
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        // 615,153,024 B combined (~587 MiB), just under the 600 MiB
+        // BASELINE fits cap: the lightest pair still fits whole.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
+    }
+
+    @Test
+    public void standardOnMidIsAvailableButTightAsAPair() {
+        // Judged on the companion alone (1,107,409,472 B) the Standard
+        // pair used to read FITS on MID; judged as a pair
+        // (1,603,240,992 B, ~1,529 MiB) it is past the 1,200 MiB fits
+        // cap and honestly tight — still offered, never refused.
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        assertEquals(LlmDownloadCatalog.QWEN3_17B, resolved.llmKey);
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
+    }
+
+    @Test
+    public void degradedStandardOnBaselineIsTightAsAPair() {
+        ModelPacks.ResolvedPack resolved =
+                ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
+        assertEquals(ModelPacks.Availability.AVAILABLE_DEGRADED, resolved.availability);
+        // Nemotron + the 0.6B companion is 892,536,992 B (~851 MiB)
+        // combined: offered degraded, but tight on a BASELINE phone,
+        // and the resolution now says so instead of FITS.
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
+    }
+
+    @Test
+    public void qualityOnHighFitsAsAPair() {
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        // 2,400,730,816 B combined (~2,290 MiB), under the 2,400 MiB
+        // HIGH fits cap.
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
     }
 
     @Test
@@ -164,6 +233,62 @@ public class ModelPacksTest {
         ModelPacks.PackState full = ModelPacks.evaluate(light, asrFiles, llmFiles);
         assertTrue(full.allInstalled());
         assertEquals(0L, full.missingBytes);
+    }
+
+    @Test
+    public void pieceStateWithMarksDemandsTheVerifiedInstallMark() {
+        Map<String, Long> files = new HashMap<>();
+        files.put("exact.gguf", 100L);
+        files.put("wrong-size.gguf", 99L);
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        verified.add("exact.gguf");
+        verified.add("wrong-size.gguf");
+
+        // Size match + valid mark: installed. Size match without the
+        // mark: present but unverified — presence is not identity.
+        assertEquals(ModelPacks.PieceState.INSTALLED,
+                ModelPacks.pieceState("exact.gguf", 100L, files, verified));
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED,
+                ModelPacks.pieceState("exact.gguf", 100L, files,
+                        new java.util.HashSet<>()));
+        // A mark never rescues a wrong size.
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED,
+                ModelPacks.pieceState("wrong-size.gguf", 100L, files, verified));
+        // A null set keeps the size-only reading for legacy callers.
+        assertEquals(ModelPacks.PieceState.INSTALLED,
+                ModelPacks.pieceState("exact.gguf", 100L, files, null));
+    }
+
+    @Test
+    public void evaluateWithMarksCountsUnmarkedPiecesAsMissing() {
+        ModelDownloadCatalog.Entry canary =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.CANARY_180M);
+        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        ModelPacks.ResolvedPack light = ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE);
+
+        Map<String, Long> asrFiles = new HashMap<>();
+        Map<String, Long> llmFiles = new HashMap<>();
+        asrFiles.put(canary.fileName, canary.sizeBytes);
+        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+
+        // Both pieces present with the exact catalog sizes but no
+        // verified-install marks: the pack is not installed, and both
+        // pieces count as missing bytes (installing checks/replaces).
+        ModelPacks.PackState unmarked = ModelPacks.evaluate(light, asrFiles, llmFiles,
+                new java.util.HashSet<>(), new java.util.HashSet<>());
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED, unmarked.asrState);
+        assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED, unmarked.llmState);
+        assertFalse(unmarked.allInstalled());
+        assertEquals(light.totalBytes(), unmarked.missingBytes);
+
+        java.util.Set<String> asrVerified = new java.util.HashSet<>();
+        asrVerified.add(canary.fileName);
+        java.util.Set<String> llmVerified = new java.util.HashSet<>();
+        llmVerified.add(qwen06.fileName);
+        ModelPacks.PackState marked = ModelPacks.evaluate(
+                light, asrFiles, llmFiles, asrVerified, llmVerified);
+        assertTrue(marked.allInstalled());
+        assertEquals(0L, marked.missingBytes);
     }
 
     @Test

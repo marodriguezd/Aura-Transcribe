@@ -1,10 +1,7 @@
 package dev.notune.transcribe;
 
-/** Progress and space policy of the verified speech-model download. */
+/** Progress policy of the verified model downloads in the service. */
 final class ModelDownloadProgress {
-
-    /** Space reserved on disk before a download starts (700 MiB). */
-    static final long REQUIRED_BYTES = 700L * 1024 * 1024;
 
     private ModelDownloadProgress() {}
 
@@ -18,9 +15,5 @@ final class ModelDownloadProgress {
     static boolean shouldNotify(int percent, int lastPercent) {
         return percent != lastPercent
                 && (percent < 0 || percent % 2 == 0 || percent == 100);
-    }
-
-    static boolean hasEnoughSpace(long availableBytes) {
-        return availableBytes >= REQUIRED_BYTES;
     }
 }
