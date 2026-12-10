@@ -281,14 +281,10 @@
     <string name="model_badge_keyboard">Лучше для клавиатуры IME и живого диктанта</string>
     <string name="model_badge_fastest">Самый быстрый</string>
     <string name="model_badge_most_accurate">Самый точный</string>
-    <string name="debug_model_title">Требуется отладочная модель</string>
-    <string name="debug_model_body">Эта отладочная сборка не включает речевую модель. Скачать сейчас (~%1$s)? Рекомендуется подключение к Wi-Fi.</string>
-    <string name="debug_model_download">Скачать</string>
     <string name="debug_model_cancel">Отмена</string>
     <string name="debug_model_downloading">Загрузка модели…</string>
     <string name="debug_model_downloaded">Модель загружена</string>
     <string name="debug_model_error">Ошибка загрузки: %1$s</string>
-    <string name="debug_model_retry">Повторить</string>
     <string name="debug_model_cancelled">Загрузка модели отменена</string>
     <string name="debug_model_notification_denied">Разрешение на уведомления отклонено; загрузка продолжится без уведомления о прогрессе.</string>
     <string name="debug_model_no_space">Недостаточно свободного места для загрузки модели</string>

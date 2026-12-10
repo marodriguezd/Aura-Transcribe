@@ -6,7 +6,6 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.database.Cursor;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -15,7 +14,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -300,18 +298,8 @@ public class TranscribeFileActivity extends AppCompatActivity {
     }
 
     private long queryDeclaredSize(Uri uri) {
-        try (Cursor cursor = getContentResolver().query(
-                uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int index = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (index >= 0 && !cursor.isNull(index)) {
-                    long size = cursor.getLong(index);
-                    if (size > 0) return size;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return -1L;
+        long size = ModelImportHelper.queryFileSize(getContentResolver(), uri);
+        return size > 0 ? size : -1L;
     }
 
     private void showError(String message) {

@@ -1,12 +1,8 @@
 package dev.notune.transcribe;
 
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.OpenableColumns;
 import android.text.format.Formatter;
 import android.util.Log;
 import android.view.View;
@@ -24,7 +20,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -163,38 +158,29 @@ public class ModelsActivity extends AppCompatActivity {
     private ProgressBar downloadBar;
     private TextView downloadText;
 
-    private ModelDownloadCatalog.Entry pendingDownloadEntry;
-    private String pendingDownloadName;
     private ModelDownloadService.Status lastDownloadStatus = ModelDownloadService.Status.IDLE;
 
+    private final NotificationPermissionFlow catalogDownloadPermission =
+            new NotificationPermissionFlow();
     private final ActivityResultLauncher<String[]> downloadNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-                        if (pendingDownloadEntry == null) return;
-                        ModelDownloadCatalog.Entry entry = pendingDownloadEntry;
-                        String name = pendingDownloadName;
-                        pendingDownloadEntry = null;
-                        pendingDownloadName = null;
-                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
-                                : null;
-                        if (Boolean.FALSE.equals(granted)) {
+                        Runnable start = catalogDownloadPermission.takePending();
+                        if (start == null) return;
+                        if (NotificationPermissionFlow.wasDenied(result)) {
                             snackbar(getString(R.string.debug_model_notification_denied));
                         }
-                        ModelDownloadService.startDownload(this, entry.key, name);
+                        start.run();
                     });
 
-    private Runnable pendingPackStart;
+    private final NotificationPermissionFlow packDownloadPermission =
+            new NotificationPermissionFlow();
     private final ActivityResultLauncher<String[]> packNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-                        Runnable start = pendingPackStart;
-                        pendingPackStart = null;
+                        Runnable start = packDownloadPermission.takePending();
                         if (start == null) return;
-                        Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                                ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
-                                : null;
-                        if (Boolean.FALSE.equals(granted)) {
+                        if (NotificationPermissionFlow.wasDenied(result)) {
                             snackbar(getString(R.string.debug_model_notification_denied));
                         }
                         start.run();
@@ -327,17 +313,8 @@ public class ModelsActivity extends AppCompatActivity {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
             return;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(this,
-                        android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            pendingDownloadEntry = entry;
-            pendingDownloadName = displayName;
-            downloadNotificationPermissionLauncher.launch(
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
-            return;
-        }
-        ModelDownloadService.startDownload(this, entry.key, displayName);
+        catalogDownloadPermission.startOrRequest(this, downloadNotificationPermissionLauncher,
+                () -> ModelDownloadService.startDownload(this, entry.key, displayName));
     }
 
     /** Renders the download service state; snackbars fire on transitions. */
@@ -919,16 +896,7 @@ public class ModelsActivity extends AppCompatActivity {
                 llmKey, llm != null ? llm.displayName : null,
                 asr != null ? asr.fileName : null,
                 llm != null ? llm.fileName : null);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(this,
-                        android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            pendingPackStart = start;
-            packNotificationPermissionLauncher.launch(
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
-            return;
-        }
-        start.run();
+        packDownloadPermission.startOrRequest(this, packNotificationPermissionLauncher, start);
     }
 
     /** Activates an already-installed pack without downloading anything. */
@@ -1189,27 +1157,12 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private String queryDisplayName(Uri uri) {
-        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
-            if (c != null && c.moveToFirst()) {
-                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0) return c.getString(idx);
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to query display name", e);
-        }
-        return uri.getLastPathSegment();
+        String name = ModelImportHelper.queryDisplayName(getContentResolver(), uri);
+        return name != null ? name : uri.getLastPathSegment();
     }
 
     private long querySize(Uri uri) {
-        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
-            if (c != null && c.moveToFirst()) {
-                int idx = c.getColumnIndex(OpenableColumns.SIZE);
-                if (idx >= 0 && !c.isNull(idx)) return c.getLong(idx);
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to query size", e);
-        }
-        return -1;
+        return ModelImportHelper.queryFileSize(getContentResolver(), uri);
     }
 
     private static String sanitizeModelFileName(String name) {

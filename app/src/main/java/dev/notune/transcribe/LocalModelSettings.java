@@ -1,8 +1,6 @@
 package dev.notune.transcribe;
 
-import android.database.Cursor;
 import android.net.Uri;
-import android.provider.OpenableColumns;
 import android.text.format.Formatter;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -248,7 +246,7 @@ final class LocalModelSettings {
     }
 
     /** A file with the catalog's name and exact size is on the phone. */
-    private static boolean isPresentWithCatalogSize(
+    static boolean isPresentWithCatalogSize(
             LlmDownloadCatalog.Entry entry, List<LocalLlmModelStore.ModelEntry> installed) {
         for (LocalLlmModelStore.ModelEntry model : installed) {
             if (model.name.equals(entry.fileName) && model.sizeBytes == entry.sizeBytes) {
@@ -403,32 +401,13 @@ final class LocalModelSettings {
     }
 
     private String querySafDisplayName(Uri uri) {
-        try (Cursor cursor = host.getContentResolver().query(
-                uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0) {
-                    String raw = cursor.getString(idx);
-                    if (raw != null) {
-                        int slash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
-                        return (slash >= 0 ? raw.substring(slash + 1) : raw).trim();
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
+        String raw = ModelImportHelper.queryDisplayName(host.getContentResolver(), uri);
+        if (raw == null) return null;
+        int slash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
+        return (slash >= 0 ? raw.substring(slash + 1) : raw).trim();
     }
 
     private long querySafFileSize(Uri uri) {
-        try (Cursor cursor = host.getContentResolver().query(
-                uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int idx = cursor.getColumnIndex(OpenableColumns.SIZE);
-                if (idx >= 0 && !cursor.isNull(idx)) return cursor.getLong(idx);
-            }
-        } catch (Exception ignored) {
-        }
-        return -1L;
+        return ModelImportHelper.queryFileSize(host.getContentResolver(), uri);
     }
 }

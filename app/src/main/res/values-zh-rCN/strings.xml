@@ -284,14 +284,10 @@
     <string name="model_badge_keyboard">最适合输入法（IME）和实时听写</string>
     <string name="model_badge_fastest">最快</string>
     <string name="model_badge_most_accurate">最准确</string>
-    <string name="debug_model_title">需要调试模型</string>
-    <string name="debug_model_body">此调试版本不含语音模型。现在下载（约 %1$s）吗？建议使用 Wi-Fi。</string>
-    <string name="debug_model_download">下载</string>
     <string name="debug_model_cancel">取消</string>
     <string name="debug_model_downloading">正在下载模型…</string>
     <string name="debug_model_downloaded">模型已下载</string>
     <string name="debug_model_error">下载失败：%1$s</string>
-    <string name="debug_model_retry">重试</string>
     <string name="debug_model_cancelled">模型下载已取消</string>
     <string name="debug_model_notification_denied">通知权限被拒绝；下载将在没有进度通知的情况下继续。</string>
     <string name="debug_model_no_space">存储空间不足，无法下载模型</string>
