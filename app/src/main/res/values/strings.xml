@@ -126,6 +126,7 @@
     <string name="model_download_no_space">Not enough free storage to download %1$s</string>
     <string name="models_delete">Delete model</string>
     <string name="models_delete_confirm">Delete %1$s from the app\'s storage?</string>
+    <string name="models_delete_failed">Could not delete %1$s</string>
     <string name="models_language_section">Language</string>
     <string name="models_language_desc">The language passed to the model. “Auto (device language)” uses your phone\'s current language by default. If speech is transcribed in the wrong language or script, pick your language explicitly. Languages the active model doesn\'t support are ignored.</string>
     <string name="models_language_auto">Auto (detect language)</string>
