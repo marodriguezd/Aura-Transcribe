@@ -68,11 +68,11 @@
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
     <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~1,6 GB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
-    <string name="pack_ultralight_title">⚡ Pack Ultraligero Offline (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
+    <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para transcripción 100% offline, ultrarrápida y de bajo consumo.</string>
-    <string name="pack_pro_title">🏆 Pack Pro Integrado (Recomendado)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud para máxima precisión, términos técnicos y formato inteligente.</string>
-    <string name="pack_multilingual_title">🚀 Pack Whisper Extendido</string>
+    <string name="pack_pro_title">Ajustes de posprocesado con IA</string>
+    <string name="pack_pro_desc">Limpieza opcional con IA para tus transcripciones: corrección, puntuación y formato inteligente. Abre los ajustes de posprocesado; no es un modelo de voz.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
     <string name="models_desc">El modelo integrado funciona al instante. También puedes importar cualquier modelo GGUF de transcribe.cpp que hayas descargado. La app permanece totalmente sin conexión; las descargas se hacen en tu navegador. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
     <string name="models_loading">Cargando modelo…</string>
@@ -239,6 +239,8 @@
     <string name="model_grade_for">Nota para %1$s: %2$s</string>
     <string name="model_grade_unsupported">No compatible con %1$s</string>
     <string name="model_badge_recommended">Recomendado</string>
+    <string name="model_badge_bubble">Mejor para la burbuja flotante</string>
+    <string name="model_badge_keyboard">Mejor para el IME y el dictado en vivo</string>
     <string name="model_badge_fastest">El más rápido</string>
     <string name="model_badge_most_accurate">El más preciso</string>
     <string name="debug_model_title">Modelo de depuración requerido</string>

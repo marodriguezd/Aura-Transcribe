@@ -68,11 +68,11 @@
     <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand tu t\'arrêtes.</string>
     <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les réglages, ~1,6 Go, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
-    <string name="pack_ultralight_title">⚡ Pack Ultraléger Hors Ligne (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Recommandé pour la bulle flottante. Pas de streaming en direct : chaque phrase terminée est transcrite d\'un coup, pour une bulle rapide et légère.</string>
+    <string name="pack_keyboard_desc">Recommandé pour le clavier vocal (IME) et la dictée en direct. Le streaming en direct affiche vos mots pendant que vous parlez.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M pour une transcription 100% hors ligne ultra-rapide et économe.</string>
-    <string name="pack_pro_title">🏆 Pack Pro Intégré (Recommandé)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud pour une précision maximale, des termes techniques et un formatage intelligent.</string>
-    <string name="pack_multilingual_title">🚀 Pack Whisper Étendu</string>
+    <string name="pack_pro_title">Réglages du post-traitement IA</string>
+    <string name="pack_pro_desc">Nettoyage IA optionnel de vos transcriptions : correction, ponctuation et formatage intelligent. Ouvre les réglages de post-traitement — ce n\'est pas un modèle vocal.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo pour audio bruyant, accents prononcés et transcription en 99 langues.</string>
     <string name="models_desc">Le modèle intégré fonctionne immédiatement. Vous pouvez aussi importer n\'importe quel modèle GGUF transcribe.cpp téléchargé. L\'application reste entièrement hors ligne ; les téléchargements passent par votre navigateur. Le clavier vocal prend en compte un changement de modèle après son redémarrage.</string>
     <string name="models_loading">Chargement du modèle…</string>
@@ -239,6 +239,8 @@
     <string name="model_grade_for">Note pour %1$s : %2$s</string>
     <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
     <string name="model_badge_recommended">Recommandé</string>
+    <string name="model_badge_bubble">Idéal pour la bulle flottante</string>
+    <string name="model_badge_keyboard">Idéal pour l\'IME et la dictée en direct</string>
     <string name="model_badge_fastest">Le plus rapide</string>
     <string name="model_badge_most_accurate">Le plus précis</string>
     <string name="debug_model_title">Modèle de débogage requis</string>
