@@ -208,12 +208,14 @@ public final class BackupArchive {
         if (!root.has("version")) {
             throw new BackupFormatException("missing version");
         }
-        int version;
-        try {
-            version = root.getInt("version");
-        } catch (JSONException e) {
+        // The version must be a JSON number: JSONObject.getInt coerces a
+        // numeric string ("1") to an int, which would let a mistyped or
+        // hand-edited document through the format check.
+        Object versionValue = root.opt("version");
+        if (!(versionValue instanceof Number)) {
             throw new BackupFormatException("version is not a number");
         }
+        int version = ((Number) versionValue).intValue();
         if (version != FORMAT_VERSION) {
             throw new BackupFormatException("unsupported version " + version);
         }
