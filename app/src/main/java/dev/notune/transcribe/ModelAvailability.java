@@ -3,7 +3,7 @@ package dev.notune.transcribe;
 import java.io.File;
 
 final class ModelAvailability {
-    static final String ACTIVE_MODEL_MARKER = "active_model";
+    static final String ACTIVE_MODEL_MARKER = MarkerStore.ACTIVE_MODEL;
     static final String MODELS_DIR = "models";
 
     private ModelAvailability() {

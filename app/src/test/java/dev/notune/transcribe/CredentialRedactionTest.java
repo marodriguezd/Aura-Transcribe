@@ -21,6 +21,36 @@ public class CredentialRedactionTest {
     }
 
     @Test
+    public void aGroqKeyIsRedacted() {
+        assertEquals("auth failed for [redacted] on this account",
+                CredentialRedaction.redact(
+                        "auth failed for gsk_AbC123-_xyz on this account"));
+    }
+
+    @Test
+    public void anOpenRouterKeyIsRedacted() {
+        assertEquals("[redacted] was rejected",
+                CredentialRedaction.redact("sk-or-v1-0123456789abcdef was rejected"));
+    }
+
+    @Test
+    public void aLabelledApiKeyValueIsRedacted() {
+        assertEquals("provider said api_key: [redacted] is wrong",
+                CredentialRedaction.redact(
+                        "provider said api_key: abcdef0123456789XYZ is wrong"));
+        assertEquals("api-key=[redacted] expired",
+                CredentialRedaction.redact("api-key=ZWxhZGRpbjpvcGVuIHNlc2FtZQ expired"));
+    }
+
+    @Test
+    public void aShortWordAfterAnApiKeyLabelIsNotRedacted() {
+        assertEquals("api key: invalid",
+                CredentialRedaction.redact("api key: invalid"));
+        assertEquals("your api_key is missing",
+                CredentialRedaction.redact("your api_key is missing"));
+    }
+
+    @Test
     public void whitespaceCollapses() {
         assertEquals("bad request",
                 CredentialRedaction.redact("  bad \n\t request  "));

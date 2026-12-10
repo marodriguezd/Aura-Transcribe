@@ -242,16 +242,16 @@ public class CustomWordsActivity extends AppCompatActivity {
     }
 
     private String loadWords() {
-        return MarkerFileHelper.readString(this, "custom_words", "");
+        return MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "");
     }
 
     private boolean saveWords(String content) {
         String trimmed = content.trim();
         if (trimmed.isEmpty()) {
-            MarkerFileHelper.delete(this, "custom_words");
-            return MarkerFileHelper.readString(this, "custom_words", "").isEmpty();
+            MarkerFileHelper.delete(this, MarkerStore.CUSTOM_WORDS);
+            return MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "").isEmpty();
         }
-        MarkerFileHelper.writeString(this, "custom_words", trimmed);
-        return trimmed.equals(MarkerFileHelper.readString(this, "custom_words", null));
+        MarkerFileHelper.writeString(this, MarkerStore.CUSTOM_WORDS, trimmed);
+        return trimmed.equals(MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, null));
     }
 }
