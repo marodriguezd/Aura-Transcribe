@@ -397,7 +397,7 @@
     <string name="floating_need_mic_body">Grant microphone permission to use the floating dictation bubble.</string>
     <string name="floating_start_failed_body">The floating bubble could not start. Check overlay and microphone permissions.</string>
     <string name="accessibility_service_name">Aura Transcribe dictation insertion</string>
-    <string name="accessibility_service_description">Puts the text you just dictated into the text field you were editing. It reads only that field, stores nothing, and is optional: without it, dictation is copied to the clipboard instead.</string>
+    <string name="accessibility_service_description">Puts the text you just dictated into the text field you were editing. It reads only that field and is optional: without it, dictation is copied to the clipboard instead. If word learning is on in Dictionary, a spelling you correct twice is added to your on-device dictionary; nothing ever leaves the phone.</string>
 
     <!-- Prominent in-app disclosure for the optional Accessibility service.
          Shown as its own screen right before the user is sent to Android's
