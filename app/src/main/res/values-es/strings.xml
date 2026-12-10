@@ -124,6 +124,7 @@
     <string name="model_download_no_space">No hay espacio libre suficiente para descargar %1$s</string>
     <string name="models_delete">Eliminar modelo</string>
     <string name="models_delete_confirm">¿Eliminar %1$s del almacenamiento de la app?</string>
+    <string name="models_delete_failed">No se pudo eliminar %1$s</string>
     <string name="models_language_section">Idioma</string>
     <string name="models_language_desc">El idioma que se pasa al modelo. «Automático» deja que el modelo decida. Si el habla se transcribe en el idioma o alfabeto equivocado, elige tu idioma explícitamente. Los idiomas que el modelo activo no admite se ignoran.</string>
     <string name="models_language_auto">Auto (detectar idioma)</string>

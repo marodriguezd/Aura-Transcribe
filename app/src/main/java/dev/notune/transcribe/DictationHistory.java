@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Calendar;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Lightweight on-device history of finished dictations, feeding the Wispr-style
@@ -25,13 +27,27 @@ import java.util.List;
  * <p>Only the floating overlay records into it (one line in
  * {@code FloatingOverlayService.deliverFinalText}); the IME, the voice popup
  * and file transcription do not feed the history yet. Recording runs on a
- * short-lived background thread so the overlay callback stays O(1) and never
- * does disk I/O on the UI thread.
+ * shared single-thread executor so the overlay callback stays O(1) and never
+ * does disk I/O on the UI thread, and the whole load → prepend → write cycle
+ * is serialized under {@link #RECORD_LOCK}: two dictations delivered back to
+ * back can no longer read the same file state and silently overwrite each
+ * other's entry.
  */
 public final class DictationHistory {
     public static final String FILE_NAME = MarkerStore.DICTATION_HISTORY;
     public static final int MAX_ENTRIES = 50;
     public static final int MAX_TEXT_CHARS = 2000;
+
+    /** Serializes the load → prepend → write cycle of {@link #record}. */
+    private static final Object RECORD_LOCK = new Object();
+
+    /** One reusable writer thread for every recorded dictation. */
+    private static final ExecutorService RECORD_EXECUTOR =
+            Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "dictation-history");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     private DictationHistory() {
     }
@@ -59,28 +75,32 @@ public final class DictationHistory {
         if (context == null || text == null || text.trim().isEmpty()) return;
         final Context appContext = context.getApplicationContext();
         final String copy = text;
-        new Thread(() -> record(appContext.getFilesDir(), copy, System.currentTimeMillis()),
-                "dictation-history").start();
+        RECORD_EXECUTOR.execute(
+                () -> record(appContext.getFilesDir(), copy, System.currentTimeMillis()));
     }
 
     /**
      * Synchronous variant used by {@link #record(Context, String)} and by
      * tests: prepends the dictation, caps the list and rewrites the file.
-     * Returns the stored entries, newest first.
+     * Returns the stored entries, newest first. The full cycle runs under
+     * {@link #RECORD_LOCK} so concurrent callers cannot lose each other's
+     * entries.
      */
     public static List<Entry> record(File filesDir, String text, long nowMillis) {
-        List<Entry> entries = load(filesDir);
-        if (text == null || text.trim().isEmpty()) return entries;
-        String trimmed = text.trim();
-        if (trimmed.length() > MAX_TEXT_CHARS) {
-            trimmed = trimmed.substring(0, MAX_TEXT_CHARS);
+        synchronized (RECORD_LOCK) {
+            List<Entry> entries = load(filesDir);
+            if (text == null || text.trim().isEmpty()) return entries;
+            String trimmed = text.trim();
+            if (trimmed.length() > MAX_TEXT_CHARS) {
+                trimmed = trimmed.substring(0, MAX_TEXT_CHARS);
+            }
+            entries.add(0, new Entry(nowMillis, trimmed));
+            while (entries.size() > MAX_ENTRIES) {
+                entries.remove(entries.size() - 1);
+            }
+            write(filesDir, entries);
+            return entries;
         }
-        entries.add(0, new Entry(nowMillis, trimmed));
-        while (entries.size() > MAX_ENTRIES) {
-            entries.remove(entries.size() - 1);
-        }
-        write(filesDir, entries);
-        return entries;
     }
 
     /** Loads the stored entries, newest first. Never null, never throws. */
