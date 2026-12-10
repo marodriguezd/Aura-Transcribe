@@ -7,6 +7,7 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -23,9 +24,11 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,16 +36,24 @@ import java.util.concurrent.Executors;
 /**
  * Dictionary screen (Wispr Flow Dictionary, adapted): a searchable list of
  * custom words with a + button to add one and edit/delete per row, instead of
- * the previous single multi-line text field. The storage format and the
- * phonetic correction engine ({@link CorrectionLearner}) are untouched: words
- * are still stored one per line in the {@code custom_words} marker and the
- * ES+EN phonetic matching (seseo/yeísmo, ñ→ny) keeps working as before.
+ * the previous single multi-line text field. Words are still stored one per
+ * line in the {@code custom_words} marker and the ES+EN phonetic matching
+ * (seseo/yeísmo, ñ→ny) keeps working as before; a line may also be a
+ * replacement pair ({@code wrong => right}), edited as a single row, which
+ * the Rust corrector applies verbatim. Below the list, the pending
+ * auto-learn candidates from {@link CorrectionLearner} can be accepted into
+ * the dictionary or discarded instead of staying invisible until the second
+ * sighting promotes them.
  */
 public class CustomWordsActivity extends AppCompatActivity {
     private SettingsManager settings;
     private final Set<String> words = new LinkedHashSet<>();
+    private final Map<String, Integer> candidates = new LinkedHashMap<>();
     private String query = "";
     private LinearLayout listContainer;
+    private LinearLayout listCandidates;
+    private TextView txtCandidatesTitle;
+    private TextView txtCandidatesSubtitle;
     private TextView txtEmpty;
     private TextView txtNoResults;
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -67,6 +78,9 @@ public class CustomWordsActivity extends AppCompatActivity {
         MaterialSwitch switchAutoLearn = findViewById(R.id.switch_auto_learn_words);
         TextInputEditText editSearch = findViewById(R.id.edit_search);
         listContainer = findViewById(R.id.list_words);
+        listCandidates = findViewById(R.id.list_candidates);
+        txtCandidatesTitle = findViewById(R.id.txt_candidates_title);
+        txtCandidatesSubtitle = findViewById(R.id.txt_candidates_subtitle);
         txtEmpty = findViewById(R.id.txt_empty);
         txtNoResults = findViewById(R.id.txt_no_results);
         FloatingActionButton fabAdd = findViewById(R.id.fab_add_word);
@@ -99,6 +113,8 @@ public class CustomWordsActivity extends AppCompatActivity {
             final boolean autoLearn = settings.isAutoLearnWordsEnabled();
             final String loaded = loadWords();
             final Set<String> parsed = CorrectionLearner.parseCustomWords(loaded);
+            final Map<String, Integer> loadedCandidates =
+                    new CorrectionLearner(getFilesDir()).loadCandidates();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 switchAutoLearn.setChecked(autoLearn);
@@ -107,9 +123,12 @@ public class CustomWordsActivity extends AppCompatActivity {
                         bgExecutor.execute(() -> settings.setAutoLearnWordsEnabled(isChecked)));
                 words.clear();
                 words.addAll(parsed);
+                candidates.clear();
+                candidates.putAll(loadedCandidates);
                 editSearch.setEnabled(true);
                 fabAdd.setEnabled(true);
                 renderList();
+                renderCandidates();
             });
         });
     }
@@ -131,6 +150,60 @@ public class CustomWordsActivity extends AppCompatActivity {
             btnDelete.setOnClickListener(v -> confirmDeleteWord(word));
             listContainer.addView(row);
         }
+    }
+
+    private void renderCandidates() {
+        if (listCandidates == null) return;
+        listCandidates.removeAllViews();
+        boolean hasCandidates = !candidates.isEmpty();
+        txtCandidatesTitle.setVisibility(hasCandidates ? View.VISIBLE : View.GONE);
+        txtCandidatesSubtitle.setVisibility(hasCandidates ? View.VISIBLE : View.GONE);
+        listCandidates.setVisibility(hasCandidates ? View.VISIBLE : View.GONE);
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (String candidate : candidates.keySet()) {
+            View row = inflater.inflate(R.layout.item_candidate, listCandidates, false);
+            TextView txtCandidate = row.findViewById(R.id.txt_candidate);
+            txtCandidate.setText(candidate);
+            Button btnAccept = row.findViewById(R.id.btn_accept_candidate);
+            btnAccept.setOnClickListener(v -> acceptCandidate(candidate));
+            Button btnDiscard = row.findViewById(R.id.btn_discard_candidate);
+            btnDiscard.setOnClickListener(v -> discardCandidate(candidate));
+            listCandidates.addView(row);
+        }
+    }
+
+    private void acceptCandidate(final String candidate) {
+        bgExecutor.execute(() -> {
+            final boolean promoted = new CorrectionLearner(getFilesDir()).promoteCandidate(candidate);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (promoted) {
+                    candidates.remove(candidate);
+                    words.add(candidate);
+                    renderList();
+                    renderCandidates();
+                    UiNotify.shortToast(this, R.string.cw_candidate_accepted);
+                } else {
+                    UiNotify.shortToast(this, R.string.cw_save_error);
+                }
+            });
+        });
+    }
+
+    private void discardCandidate(final String candidate) {
+        bgExecutor.execute(() -> {
+            final boolean removed = new CorrectionLearner(getFilesDir()).removeCandidate(candidate);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (removed) {
+                    candidates.remove(candidate);
+                    renderCandidates();
+                    UiNotify.shortToast(this, R.string.cw_candidate_discarded);
+                } else {
+                    UiNotify.shortToast(this, R.string.cw_save_error);
+                }
+            });
+        });
     }
 
     private List<String> visibleWords() {
@@ -162,6 +235,7 @@ public class CustomWordsActivity extends AppCompatActivity {
 
         new MaterialAlertDialogBuilder(this)
                 .setTitle(isEdit ? R.string.cw_edit_title : R.string.cw_add_title)
+                .setMessage(R.string.cw_pair_hint)
                 .setView(container)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(isEdit ? R.string.cw_save : R.string.cw_add, (dialog, which) -> {
@@ -169,6 +243,13 @@ public class CustomWordsActivity extends AppCompatActivity {
                     String typed = input.getText() != null ? input.getText().toString().trim() : "";
                     if (typed.isEmpty() || typed.contains("\n")) {
                         UiNotify.shortToast(this, R.string.cw_word_empty);
+                        return;
+                    }
+                    String[] pair = CorrectionLearner.parsePair(typed);
+                    if (pair != null) {
+                        typed = pair[0] + " => " + pair[1];
+                    } else if (typed.contains("=>")) {
+                        UiNotify.shortToast(this, R.string.cw_pair_invalid);
                         return;
                     }
                     for (String word : words) {
