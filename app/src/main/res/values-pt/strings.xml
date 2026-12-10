@@ -55,7 +55,6 @@
     <string name="models_title">Modelos de voz</string>
     <string name="models_section">Modelo de voz</string>
     <string name="models_active_section">Modelo ativo</string>
-    <string name="models_builtin_sub">Incluído no app · 40 idiomas/regiões · streaming · detecção automática</string>
     <string name="models_recommended_packs">Pacotes recomendados</string>
     <string name="models_recommended_packs_title">Pacotes de modelos recomendados</string>
     <string name="model_desc_parakeet110m">Somente inglês, pequeno e rápido</string>
@@ -74,7 +73,7 @@
     <string name="pack_pro_title">Definições de pós-processamento com IA</string>
     <string name="pack_pro_desc">Limpeza opcional com IA das suas transcrições: correção, pontuação e formatação inteligente. Abre as definições de pós-processamento — não é um modelo de voz.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para áudio com ruído, sotaques fortes e transcrição em 99 idiomas.</string>
-    <string name="models_desc">O modelo integrado funciona imediatamente. Você também pode importar qualquer modelo GGUF do transcribe.cpp que tenha baixado. O app permanece totalmente offline; os downloads acontecem no seu navegador. O teclado de voz aplica uma troca de modelo após reiniciar.</string>
+    <string name="models_desc">Nenhum modelo vem incluído no app: o ativo é um arquivo neste telefone — o que você escolheu na primeira execução, ou qualquer modelo GGUF do transcribe.cpp que tenha baixado. O app permanece totalmente offline; os downloads acontecem no seu navegador. O teclado de voz aplica uma troca de modelo após reiniciar.</string>
     <string name="models_loading">Carregando modelo…</string>
     <string name="models_import">Importar arquivo de modelo (.gguf)</string>
     <string name="models_importing">Importando %1$s…</string>
