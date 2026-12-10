@@ -68,11 +68,11 @@
     <string name="model_desc_qwen3_asr">Die genaueste Option: 30 Sprachen mit automatischer Erkennung (am besten für Englisch und Spanisch). Keine Live-Teilresultate: der Text erscheint, wenn du aufhörst.</string>
     <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~1,6 GB, keine Live-Teilresultate.</string>
     <string name="model_desc_browse">Alle transcribe.cpp-Modelle durchstöbern</string>
-    <string name="pack_ultralight_title">⚡ Ultraleichtes Offline-Paket (&lt;500 MB)</string>
+    <string name="pack_bubble_desc">Empfohlen für die schwebende Blase. Kein Live-Streaming: Jeder fertige Satz wird am Stück transkribiert – das hält die Blase schnell und leicht.</string>
+    <string name="pack_keyboard_desc">Empfohlen für die Sprachtastatur (IME) und Live-Diktate. Live-Streaming zeigt deine Worte, während du sprichst.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M für ultraschnelle, speicherschonende 100% Offline-Transkription.</string>
-    <string name="pack_pro_title">🏆 Pro Integriertes Paket (Empfohlen)</string>
-    <string name="pack_pro_desc">Nemotron 3.5 ASR 0.6B + AI Fix Cloud für maximale Präzision, technische Begriffe und intelligente Formatierung.</string>
-    <string name="pack_multilingual_title">🚀 Whisper Erweitertes Paket</string>
+    <string name="pack_pro_title">Einstellungen zur KI-Nachbearbeitung</string>
+    <string name="pack_pro_desc">Optionale KI-Bereinigung deiner Transkripte: Korrektur, Zeichensetzung und intelligente Formatierung. Öffnet die Einstellungen zur Nachbearbeitung – kein Sprachmodell.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo für lautes Audio, starke Akzente und Transkription in 99 Sprachen.</string>
     <string name="models_desc">Das integrierte Modell funktioniert sofort. Du kannst auch jedes heruntergeladene transcribe.cpp-GGUF-Modell importieren. Die App bleibt vollständig offline; Downloads laufen über deinen Browser. Die Sprach-Tastatur übernimmt einen Modellwechsel nach ihrem Neustart.</string>
     <string name="models_loading">Modell wird geladen…</string>
@@ -240,6 +240,8 @@
     <string name="model_grade_for">Note für %1$s: %2$s</string>
     <string name="model_grade_unsupported">In %1$s nicht unterstützt</string>
     <string name="model_badge_recommended">Empfohlen</string>
+    <string name="model_badge_bubble">Am besten für die schwebende Blase</string>
+    <string name="model_badge_keyboard">Am besten für IME und Live-Diktat</string>
     <string name="model_badge_fastest">Am schnellsten</string>
     <string name="model_badge_most_accurate">Am genauesten</string>
     <string name="debug_model_title">Debug-Modell erforderlich</string>
