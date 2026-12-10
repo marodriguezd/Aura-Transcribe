@@ -70,6 +70,10 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         new Provider(PROVIDER_LOCAL_LLM, "On-Device GGUF (Local)", null, ""),
         new Provider("groq", "Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
         new Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        new Provider("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
+                "gemini-3.8-flash"),
+        new Provider("anthropic", "Anthropic", "https://api.anthropic.com/v1", "claude-haiku-4-5"),
+        new Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
         new Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b"),
         new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1",
                 "meta-llama/llama-3.3-70b-instruct"),
@@ -646,6 +650,21 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public void setAutoLearnWordsEnabled(boolean enabled) {
         writeMarker(MarkerStore.AUTO_LEARN_WORDS, enabled ? "1" : "0");
+    }
+
+    /**
+     * Deterministic dictation cleanup (fillers, accidental repetitions,
+     * punctuation spacing, sentence capitalization) runs in the Rust
+     * engine on final dictation text, on by default; the engine reads this
+     * same marker directly, with the same flag semantics as
+     * {@link #readFlagMarker}: absent means on.
+     */
+    public boolean isDictationCleanupEnabled() {
+        return readFlagMarker(MarkerStore.DICTATION_CLEANUP);
+    }
+
+    public void setDictationCleanupEnabled(boolean enabled) {
+        writeMarker(MarkerStore.DICTATION_CLEANUP, enabled ? "1" : "0");
     }
 
     public boolean isFloatingFieldScopeEnabled() {
