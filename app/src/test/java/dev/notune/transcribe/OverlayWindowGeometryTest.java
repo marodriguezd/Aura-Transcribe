@@ -90,6 +90,66 @@ public class OverlayWindowGeometryTest {
     }
 
     @Test
+    public void theKeyboardClampIsThePlainClampWithoutAKeyboard() {
+        assertEquals(500, OverlayWindowGeometry.clampYAboveKeyboard(500, 120, 1920, 48, 0, 24));
+        assertEquals(48, OverlayWindowGeometry.clampYAboveKeyboard(10, 120, 1920, 48, 0, 24));
+        assertEquals(1800, OverlayWindowGeometry.clampYAboveKeyboard(2000, 120, 1920, 48, 0, 24));
+        assertEquals(1800, OverlayWindowGeometry.clampYAboveKeyboard(2000, 120, 1920, 48, -100, 24));
+    }
+
+    @Test
+    public void theKeyboardClampLiftsACoveredBubbleAboveTheKeyboard() {
+        int targetY = OverlayWindowGeometry.clampYAboveKeyboard(
+                1500, 120, 1920, 48, 600, 24);
+        assertEquals(1176, targetY);
+        // The bottom edge lands exactly one margin above the keyboard top.
+        assertEquals(1920 - 600 - 24, targetY + 120);
+    }
+
+    @Test
+    public void theKeyboardClampLeavesAnUncoveredBubbleAlone() {
+        assertEquals(500, OverlayWindowGeometry.clampYAboveKeyboard(
+                500, 120, 1920, 48, 600, 24));
+        // Resting exactly at the ceiling is already legal.
+        assertEquals(1176, OverlayWindowGeometry.clampYAboveKeyboard(
+                1176, 120, 1920, 48, 600, 24));
+    }
+
+    @Test
+    public void theKeyboardClampStillRespectsTheStatusBarAndTheScreenBottom() {
+        // Above the status bar stays above it, keyboard or not.
+        assertEquals(48, OverlayWindowGeometry.clampYAboveKeyboard(10, 120, 1920, 48, 600, 24));
+        // A keyboard taller than the screen leaves the bubble at the
+        // status-bar floor instead of pushing it off the top.
+        assertEquals(100, OverlayWindowGeometry.clampYAboveKeyboard(
+                500, 200, 1000, 100, 900, 50));
+    }
+
+    @Test
+    public void theKeyboardClampKeepsTheBubbleWholeOnAShortScreen() {
+        // Bubble taller than the space above the keyboard: the floor
+        // wins and the bubble stays fully reachable at the top.
+        int targetY = OverlayWindowGeometry.clampYAboveKeyboard(
+                700, 300, 800, 40, 600, 24);
+        assertEquals(40, targetY);
+    }
+
+    @Test
+    public void theEffectiveBottomInsetIsTheNavigationBarWithoutAKeyboard() {
+        assertEquals(80, OverlayWindowGeometry.effectiveBottomInset(80, 0, 24));
+        assertEquals(80, OverlayWindowGeometry.effectiveBottomInset(80, -100, 24));
+        assertEquals(0, OverlayWindowGeometry.effectiveBottomInset(0, 0, 24));
+    }
+
+    @Test
+    public void theEffectiveBottomInsetCountsTheKeyboardAndItsMargin() {
+        assertEquals(624, OverlayWindowGeometry.effectiveBottomInset(80, 600, 24));
+        assertEquals(600, OverlayWindowGeometry.effectiveBottomInset(0, 600, 0));
+        // A navigation inset taller than the keyboard keeps winning.
+        assertEquals(900, OverlayWindowGeometry.effectiveBottomInset(900, 600, 24));
+    }
+
+    @Test
     public void theThreePieceRowGrowsOneCircleAndOneGapPerVisibleEndPiece() {
         int circle = 144; // 48 dp at 3x density
         int gap = 24; // 8 dp at 3x density

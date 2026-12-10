@@ -28,6 +28,38 @@ final class OverlayWindowGeometry {
         return currentY;
     }
 
+    /** {@link #clampY} with a visible keyboard as an extra ceiling: the
+     * bubble's bottom edge stays at least {@code margin} above the
+     * keyboard's top edge, wherever the placement came from (a saved
+     * spot, a drag, a snap, a session start). The event-driven lift
+     * ({@link #calculateImeAvoidanceY}) only fires when the keyboard's
+     * height changes; this clamp is what every placement applies so a
+     * bubble placed while the keyboard is already up never lands under
+     * it. A keyboard so tall that even the status-bar floor would
+     * overlap it leaves the bubble at the floor: reachable beats the
+     * margin. Without a keyboard ({@code imeHeight <= 0}) this is
+     * exactly {@link #clampY}. */
+    static int clampYAboveKeyboard(int y, int bubbleHeight, int screenHeight,
+                                   int statusBarHeight, int imeHeight, int margin) {
+        int clamped = clampY(y, bubbleHeight, screenHeight, statusBarHeight);
+        if (imeHeight <= 0) return clamped;
+        int maxY = Math.max(0, screenHeight - bubbleHeight);
+        int floor = Math.min(statusBarHeight, maxY);
+        int ceiling = Math.max(floor,
+                screenHeight - imeHeight - Math.max(0, margin) - bubbleHeight);
+        return Math.min(clamped, ceiling);
+    }
+
+    /** The bottom inset an anchor must respect: the navigation bar's,
+     * or the keyboard's (plus its margin) when the keyboard is the
+     * taller obstruction. Without a keyboard this is the navigation
+     * inset alone, so anchoring behaves exactly as before. */
+    static int effectiveBottomInset(int navBarInset, int imeHeight, int imeMargin) {
+        int nav = Math.max(0, navBarInset);
+        if (imeHeight <= 0) return nav;
+        return Math.max(nav, imeHeight + Math.max(0, imeMargin));
+    }
+
     /** Width of the three-piece pill row in pixels: the centre piece plus one
      * circle and one gap per visible end piece ([X] left, [✓] / spinner
      * right). The gaps are part of the row, so the window that wraps it
