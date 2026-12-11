@@ -1,0 +1,7 @@
+Aura Transcribe 1.1.0
+
+Le plus grand pas depuis le lancement de l'application : un passage complet de sécurité et de fiabilité, et des fonctions de dictée qui comblent l'écart avec les grands claviers cloud — avec une reconnaissance toujours entièrement sur votre appareil et gratuite.
+
+La dictée se nettoie désormais toute seule pendant que vous parlez : les hésitations et les répétitions accidentelles sont supprimées de manière déterministe sur l'appareil, et le style suit l'application dans laquelle vous écrivez. Le dictionnaire apprend de vos corrections sur toutes les surfaces, prend en charge les paires de remplacement et vous permet de revoir ce qu'il a appris. Vous disposez aussi d'extraits déclenchés par la voix, d'un historique complet et interrogeable, d'un écran de statistiques, de notes rapides, d'une sauvegarde des réglages exportable et importable, et de l'export de sous-titres SubRip.
+
+Un changement honnête : l'application utilise désormais l'identité com.marodriguezd.auratranscribe, Android l'installe donc comme une nouvelle application à côté de la précédente au lieu de la mettre à jour sur place. Les modèles téléchargés et les réglages ne sont pas transférés.

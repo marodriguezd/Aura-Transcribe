@@ -29,7 +29,7 @@ The application functions across multiple Android integration points, providing 
 - **Audio File Transcription:** Transcribes pre-recorded audio files directly on-device, with an optional bring-your-own-key cloud engine (OpenAI, Groq, Gemini, or a custom OpenAI-compatible endpoint) that falls back to on-device transcription on any failure.
 - **Multi-Device Audio Routing:** Dynamically detects and routes audio from internal microphones, USB audio interfaces, and Bluetooth headsets (SCO and BLE Audio) with automatic switching and manual overrides.
 - **Language Coverage:**
-  - **User Interface:** Available in 8 languages (English base, German, Spanish, French, Italian, Portuguese, Russian, and Simplified Chinese).
+  - **User Interface:** Available in 6 languages (English base, Spanish, German, French, Italian, and Simplified Chinese).
   - **Speech Recognition:** The Nemotron streaming model supports 40 language-locales natively with streaming auto-detection; 33 regional locales are directly selectable from the language picker. Additional user-imported GGUF models (e.g., Whisper) can support up to 99 languages.
 - **Optional Text Post-Processing:** Configurable formatting and cleanup using a downloaded on-device language model or external OpenAI-compatible API providers (OpenAI, Groq, Gemini, Anthropic, DeepSeek, Cerebras, OpenRouter, Mistral, Together, Ollama, or a custom endpoint), driven by a built-in prompt plus your own named prompts, which you can create and delete.
 
