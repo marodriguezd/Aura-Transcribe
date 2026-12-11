@@ -330,7 +330,7 @@ public class LiveSubtitleService extends Service {
         mLastPartialTranslateTimeMs = 0L;
         resetTranslationState();
         mTranslationMode = !SubtitleTranslationTargets.AUTO.equals(mTranslationTarget);
-        mTranslator = mTranslationMode ? new OnDeviceSubtitleTranslator() : null;
+        mTranslator = mTranslationMode ? new UnavailableSubtitleTranslator() : null;
 
         View closeBtn = mOverlayView.findViewById(R.id.btn_close_subs);
         closeBtn.setOnClickListener(v -> {
@@ -627,7 +627,7 @@ public class LiveSubtitleService extends Service {
         long now = System.currentTimeMillis();
         resolveSource(text);
         String sourceCode = mSessionResolvedSourceCode;
-        String targetCode = SubtitleTranslationTargets.mlKitCode(mTranslationTarget);
+        String targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget);
 
         String contextPrefix = mSubtitleContextWindow.effectiveContextPrefix(sourceCode, now);
         String cached = mSubtitleContextWindow.getCached(sourceCode, targetCode,
@@ -683,7 +683,7 @@ public class LiveSubtitleService extends Service {
         long now = System.currentTimeMillis();
         resolveSource(text);
         String sourceCode = mSessionResolvedSourceCode;
-        String targetCode = SubtitleTranslationTargets.mlKitCode(mTranslationTarget);
+        String targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget);
         String contextPrefix = mSubtitleContextWindow.effectiveContextPrefix(sourceCode, now);
         String cached = mSubtitleContextWindow.getCached(sourceCode, targetCode,
                 contextPrefix, text);
@@ -786,7 +786,7 @@ public class LiveSubtitleService extends Service {
         final String sourceCode = SourceLanguageResolver.resolve(
                 job.text, mSubtitleSourceLanguage, mModelLanguage, mSessionResolvedSourceCode);
         if (sourceCode != null) mSessionResolvedSourceCode = sourceCode;
-        final String targetCode = SubtitleTranslationTargets.mlKitCode(mTranslationTarget);
+        final String targetCode = SubtitleTranslationTargets.languageCode(mTranslationTarget);
         final long now = System.currentTimeMillis();
         final String contextPrefix = (mSubtitleContextWindow != null)
                 ? mSubtitleContextWindow.effectiveContextPrefix(sourceCode, now) : "";

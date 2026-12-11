@@ -105,26 +105,30 @@ class GateTest(unittest.TestCase):
         self.assertIn("consistent", result.stdout)
 
     # -- application license --------------------------------------------
-    def test_gpl_root_license_rejected(self) -> None:
+    def test_mit_root_license_rejected(self) -> None:
         (self.root / "LICENSE").write_text(
-            "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n",
+            "MIT License\n\nCopyright (c) 2025 Noah Mühl\n",
             encoding="utf-8",
         )
         self.sync_copy("app/src/main/assets/LICENSE")
-        self.assert_rejected("LICENSE is missing 'MIT License'")
+        self.assert_rejected("LICENSE is missing 'GNU GENERAL PUBLIC LICENSE'")
 
     def test_missing_upstream_copyright_rejected(self) -> None:
-        self.rewrite("LICENSE", "Copyright (c) 2025 Noah Mühl", "Copyright (c) Someone Else")
-        self.sync_copy("app/src/main/assets/LICENSE")
-        self.assert_rejected("Copyright (c) 2025 Noah")
+        self.rewrite(
+            "THIRD_PARTY_NOTICES.md",
+            "Copyright (c) 2025 Noah Mühl",
+            "Copyright (c) Someone Else",
+        )
+        self.sync_copy("app/src/main/assets/THIRD_PARTY_NOTICES.md")
+        self.assert_rejected("THIRD_PARTY_NOTICES.md is missing 'Copyright (c) 2025 Noah")
 
     def test_cargo_license_mismatch_rejected(self) -> None:
-        self.rewrite("Cargo.toml", 'license = "MIT"', 'license = "GPL-3.0-only"')
-        self.assert_rejected("Cargo.toml must declare license = \"MIT\"")
+        self.rewrite("Cargo.toml", 'license = "GPL-3.0-only"', 'license = "MIT"')
+        self.assert_rejected("Cargo.toml must declare license = \"GPL-3.0-only\"")
 
     def test_core_cargo_license_mismatch_rejected(self) -> None:
         self.rewrite(
-            "crates/aura-core/Cargo.toml", 'license = "MIT"', 'license = "Apache-2.0"'
+            "crates/aura-core/Cargo.toml", 'license = "GPL-3.0-only"', 'license = "Apache-2.0"'
         )
         self.assert_rejected("crates/aura-core/Cargo.toml must declare license")
 
@@ -132,10 +136,10 @@ class GateTest(unittest.TestCase):
     def test_stale_badge_in_readme_rejected(self) -> None:
         self.rewrite(
             "README.md",
+            "[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)",
             "[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)",
-            "[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)",
         )
-        self.assert_rejected("README.md is missing '[![License: MIT]")
+        self.assert_rejected("README.md is missing '[![License: GPL v3]")
 
     def test_cc_by_claim_rejected(self) -> None:
         path = self.root / "README.md"
@@ -145,9 +149,9 @@ class GateTest(unittest.TestCase):
         )
         self.assert_rejected("still declares 'CC-BY 4.0'")
 
-    def test_about_without_mit_rejected(self) -> None:
-        self.rewrite("ABOUT.md", "MIT License", "proprietary terms")
-        self.assert_rejected("ABOUT.md is missing 'MIT License'")
+    def test_about_without_gpl_rejected(self) -> None:
+        self.rewrite("ABOUT.md", "GPL-3.0", "proprietary terms")
+        self.assert_rejected("ABOUT.md is missing 'GPL-3.0'")
 
     # -- model documents -------------------------------------------------
     def test_model_claimed_as_mit_rejected(self) -> None:

@@ -3,8 +3,10 @@
 
 Policy encoded here:
 
-* the application source code is **MIT** (root ``LICENSE``), unchanged from
-  upstream, and every publication surface says so;
+* the application source code is **GPL-3.0-only** (root ``LICENSE`` carries
+  the GPL-3.0 text), and every publication surface says so; the fork's
+  upstream-derived parts remain **MIT**, with the upstream license text and
+  copyright preserved verbatim in ``licenses/UPSTREAM-MIT.txt``;
 * the Nemotron GGUF the app downloads is **OpenMDW-1.1**, never described as
   MIT, and its agreement plus the upstream ``NOTICE`` ship with the app;
 * the Parakeet GGUF the app can download is **CC-BY-4.0**, with its verbatim
@@ -89,14 +91,13 @@ LICENSE_TEXTS = [
     "LLVM-exception.txt", "libc++-NOTICE.txt",
     "OpenMDW-1.1.txt", "CC-BY-4.0.txt",
 ]
-MIT_BADGE = (
-    "[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)"
+GPL_BADGE = (
+    "[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)"
 )
-# Phrases that must never describe the application code again.
+# Phrases that must never describe the application code. (Downloadable
+# models may be CC-BY-4.0; the application code is GPL-3.0-only, never
+# CC-BY.)
 FORBIDDEN_CLAIMS = (
-    "GPL-3.0",
-    "GPLv3",
-    "GNU General Public License",
     "CC-BY 4.0",
     "CC BY 4.0",
     "CC-BY-4.0",
@@ -165,28 +166,26 @@ def reject_forbidden(where: str, text: str, extra: tuple[str, ...] = (),
 
 def check_application_license(root: Path) -> None:
     license_text = read(root, "LICENSE")
-    require_phrase("LICENSE", license_text, "MIT License")
-    require_phrase("LICENSE", license_text, "Copyright (c) 2025 Noah Mühl")
-    require_phrase("LICENSE", license_text, "Permission is hereby granted, free of charge")
-    require_phrase("LICENSE", license_text, 'THE SOFTWARE IS PROVIDED "AS IS"')
-    reject_forbidden("LICENSE", license_text)
+    require_phrase("LICENSE", license_text, "GNU GENERAL PUBLIC LICENSE")
+    require_phrase("LICENSE", license_text, "Version 3, 29 June 2007")
+    reject_forbidden("LICENSE", license_text, claims=("MIT License",))
 
     for rel in READMES:
         content = read(root, rel)
-        require_phrase(rel, content, MIT_BADGE)
+        require_phrase(rel, content, GPL_BADGE)
         reject_forbidden(rel, content)
         for link in ("THIRD_PARTY_NOTICES.md", "MODEL_LICENSE.md"):
             require_phrase(rel, content, link)
 
-    if cargo_license(root, "Cargo.toml") != "MIT":
-        fail('Cargo.toml must declare license = "MIT"')
-    if cargo_license(root, "crates/aura-core/Cargo.toml") != "MIT":
-        fail('crates/aura-core/Cargo.toml must declare license = "MIT"')
-    if cargo_license(root, "crates/aura-llm/Cargo.toml") != "MIT":
-        fail('crates/aura-llm/Cargo.toml must declare license = "MIT"')
+    if cargo_license(root, "Cargo.toml") != "GPL-3.0-only":
+        fail('Cargo.toml must declare license = "GPL-3.0-only"')
+    if cargo_license(root, "crates/aura-core/Cargo.toml") != "GPL-3.0-only":
+        fail('crates/aura-core/Cargo.toml must declare license = "GPL-3.0-only"')
+    if cargo_license(root, "crates/aura-llm/Cargo.toml") != "GPL-3.0-only":
+        fail('crates/aura-llm/Cargo.toml must declare license = "GPL-3.0-only"')
 
     about = read(root, "ABOUT.md")
-    require_phrase("ABOUT.md", about, "MIT License")
+    require_phrase("ABOUT.md", about, "GPL-3.0")
     reject_forbidden("ABOUT.md", about)
 
 
@@ -241,8 +240,13 @@ def check_model_documents(root: Path) -> None:
         require_phrase("THIRD_PARTY_NOTICES.md", flat, phrase)
     for name in LICENSE_TEXTS:
         require_phrase("THIRD_PARTY_NOTICES.md", notices, name)
+    # The notices carry the license scope itself: GPL-3.0 for the fork's
+    # code and the combined work, the upstream MIT grant preserved for the
+    # upstream-derived parts.
+    for phrase in ("GPL-3.0", "Copyright (c) 2025 Noah Mühl", "UPSTREAM-MIT.txt"):
+        require_phrase("THIRD_PARTY_NOTICES.md", flat, phrase)
     reject_forbidden("THIRD_PARTY_NOTICES.md", notices, extra=("bench.wav", "FLEURS"),
-                     claims=MODEL_FORBIDDEN_CLAIMS)
+                     claims=())
 
     # The agreement must be the upstream file, not a retyped paraphrase.
     agreement = read_bytes(root, "licenses/OpenMDW-1.1.txt")
@@ -384,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run(args.root.resolve())
     print("License metadata and packaged notice copies are consistent.")
-    print("Scope: MIT application code + OpenMDW-1.1 and CC-BY-4.0 models, all documented.")
+    print("Scope: GPL-3.0 application code (upstream parts MIT, preserved) + OpenMDW-1.1 and CC-BY-4.0 models, all documented.")
     print(
         "Reminder: this check does not replace a complete resolved-dependency "
         "SBOM/license scan or a legal review."
