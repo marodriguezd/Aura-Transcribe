@@ -496,7 +496,15 @@ public class FloatingOverlayService extends Service {
         returnToSavedSpot();
     }
 
-    private int currentImeHeight() {
+    /** The IME height the WindowManager metrics report right now
+     * (API 30+), independent of this window's own insets: the
+     * corroborating reading for the keyboard signal, used by the
+     * scope corroboration in {@link #handleImeVisibility} and by
+     * {@link OverlayScopeController}. Package-private for the
+     * controller, like the other scope inputs it reads here. Zero
+     * when the query is unavailable (API 26–29, no window manager)
+     * or fails. */
+    int currentImeHeight() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || mWindowManager == null) return 0;
         try {
             return mWindowManager.getCurrentWindowMetrics()
@@ -2525,6 +2533,23 @@ public class FloatingOverlayService extends Service {
         if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) return;
         boolean keyboardOpened = mLastImeHeight == 0 && imeHeight > 0;
         boolean keyboardClosed = mLastImeHeight > 0 && imeHeight == 0;
+        if (keyboardClosed && !FloatingDictationAccessibilityService.isEnabled()
+                && currentImeHeight() > 0) {
+            // Without accessibility this window's own insets are the
+            // only keyboard sensor, and they can report the IME gone
+            // while it is still up: the keyboard belongs to the app
+            // underneath, and the platform can redispatch a zero to a
+            // non-focusable overlay that is not its input target
+            // (observed on One UI). The WindowManager metrics still
+            // see the keyboard raised, so the zero is spurious: keep
+            // the cached height and ignore the event whole — no hide
+            // is scheduled and no placement reacts to a close that did
+            // not happen. A genuine close corroborates as zero too
+            // and takes the normal path below. With accessibility
+            // enabled, focus events are the truth and this query stays
+            // out of the way, exactly as before.
+            return;
+        }
         mLastImeHeight = imeHeight;
         if (keyboardOpened) confirmFieldFocusOnKeyboardOpen();
         if (!FloatingDictationAccessibilityService.isEnabled()) {
