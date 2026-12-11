@@ -89,8 +89,7 @@ pub fn fast_sum_squares(samples: &[f32]) -> f32 {
 
     #[cfg(not(target_arch = "aarch64"))]
     {
-        let chunks = samples.chunks_exact(8);
-        let remainder = chunks.remainder();
+        let (chunks, remainder) = samples.as_chunks::<8>();
         let mut sums = [0.0f32; 8];
 
         for chunk in chunks {

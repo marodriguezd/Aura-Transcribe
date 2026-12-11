@@ -54,6 +54,12 @@ pub struct VoiceSessionSlot {
     state: Mutex<Option<VoiceSessionState>>,
 }
 
+impl Default for VoiceSessionSlot {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl VoiceSessionSlot {
     pub const fn new() -> Self {
         Self {
@@ -516,7 +522,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         let obj = target_ref.as_obj();
 
         if engine::get_engine().is_none() {
-            if let Err(_) = engine::ensure_loaded(&mut env, obj) {
+            if engine::ensure_loaded(&mut env, obj).is_err() {
                 crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
                 return;
             }

@@ -5,6 +5,9 @@ use crate::voice_session::VoiceSessionSlot;
 
 static FLOATING_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_initNative(
     env: JNIEnv,
@@ -14,6 +17,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverl
     FLOATING_STATE.init(env, service);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_cleanupNative(
     _env: JNIEnv,
@@ -22,6 +28,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverl
     FLOATING_STATE.cleanup(true);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_setEphemeralContext(
     mut env: JNIEnv,
@@ -31,6 +40,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverl
     crate::jni_util::set_ephemeral_context_from_jstring(&mut env, context);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_startRecording(
     env: JNIEnv,
@@ -38,9 +50,12 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverl
     auto_stop: jni::sys::jboolean,
     session_id: jni::sys::jint,
 ) {
-    FLOATING_STATE.start(env, auto_stop != 0, session_id as i32, false);
+    FLOATING_STATE.start(env, auto_stop != 0, session_id, false);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_stopRecording(
     env: JNIEnv,
@@ -49,6 +64,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverl
     FLOATING_STATE.stop(env);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_FloatingOverlayService_cancelRecording(
     env: JNIEnv,
