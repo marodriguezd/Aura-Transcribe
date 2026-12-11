@@ -101,6 +101,7 @@
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
     <string name="models_desc" formatted="false">Ningún modelo viene incluido en la app: el activo es un archivo en este teléfono — el que elegiste en el primer arranque, o cualquier modelo GGUF de transcribe.cpp que hayas descargado. Las descargas se hacen aquí mismo, en la app; el reconocimiento es 100% en el dispositivo y la app solo se conecta cuando tú le pides descargar un modelo. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
     <string name="models_loading">Cargando modelo…</string>
+    <string name="models_status_problem">El modelo de voz ha tenido un problema. Prueba a elegir el modelo de nuevo o a descargarlo otra vez.</string>
     <string name="models_import">Importar archivo de modelo (.gguf)</string>
     <string name="models_importing">Importando %1$s…</string>
     <string name="models_import_done">%1$s importado</string>
