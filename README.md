@@ -20,25 +20,26 @@ The application functions across multiple Android integration points, providing 
 
 ## Key Features
 
-- **On-Device Speech Recognition:** Transcription runs 100% locally using a quantized [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) model (Q4_K_M GGUF), with a Parakeet V3 option for the floating bubble. Audio recordings never leave your device.
+- **On-Device Speech Recognition:** Transcription runs 100% locally on quantized GGUF models. No model is bundled: the app downloads the one you pick from a pinned catalogue of nine — [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) for live streaming dictation, Parakeet V3, Whisper, Qwen3-ASR, Cohere and others — verifying each file's SHA-256 before installing it. Audio recordings never leave your device; the single opt-in exception is cloud transcription of audio files (see *Privacy and Processing Behavior*).
 - **System-Wide Voice Typing:** Responds to Android's `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` to supply a bottom-sheet dictation panel in compatible keyboards (such as Microsoft SwiftKey) and browser voice fields.
 - **Dedicated Input Method Editor (IME):** Includes a standalone voice keyboard for one-tap dictation across apps using standard input method switching.
 - **Voice Recognition Service:** Implements the system `SpeechRecognizer` service API for third-party keyboard and app integrations.
 - **Floating Dictation Overlay:** Provides a draggable microphone overlay (`SYSTEM_ALERT_WINDOW`) for dictation from any screen. When enabled, an optional Accessibility Service (`FloatingDictationAccessibilityService`) inserts transcribed text directly into the focused field of the active application. If accessibility access is not granted, text is copied to the clipboard.
 - **Real-Time Live Subtitles:** Captions internal device audio streams (podcasts, media playback, video calls) locally via the system MediaProjection API, with optional on-device translation of finalized captions using Google ML Kit.
-- **Audio File Transcription:** Transcribes pre-recorded audio files directly on-device.
+- **Audio File Transcription:** Transcribes pre-recorded audio files directly on-device, with an optional bring-your-own-key cloud engine (OpenAI, Groq, Gemini, or a custom OpenAI-compatible endpoint) that falls back to on-device transcription on any failure.
 - **Multi-Device Audio Routing:** Dynamically detects and routes audio from internal microphones, USB audio interfaces, and Bluetooth headsets (SCO and BLE Audio) with automatic switching and manual overrides.
 - **Language Coverage:**
   - **User Interface:** Available in 8 languages (English base, German, Spanish, French, Italian, Portuguese, Russian, and Simplified Chinese).
-  - **Speech Recognition:** The default Nemotron model supports 40 language-locales natively with streaming auto-detection; 33 regional locales are directly selectable from the language picker. Additional user-imported GGUF models (e.g., Whisper) can support up to 99 languages.
-- **Optional Text Post-Processing:** Configurable formatting and cleanup using external OpenAI-compatible API providers (OpenAI, Groq, Cerebras, OpenRouter, Mistral, Together, Ollama), driven by a built-in prompt plus your own named prompts, which you can create and delete.
+  - **Speech Recognition:** The Nemotron streaming model supports 40 language-locales natively with streaming auto-detection; 33 regional locales are directly selectable from the language picker. Additional user-imported GGUF models (e.g., Whisper) can support up to 99 languages.
+- **Optional Text Post-Processing:** Configurable formatting and cleanup using a downloaded on-device language model or external OpenAI-compatible API providers (OpenAI, Groq, Gemini, Anthropic, DeepSeek, Cerebras, OpenRouter, Mistral, Together, Ollama, or a custom endpoint), driven by a built-in prompt plus your own named prompts, which you can create and delete.
 
 ---
 
 ## Privacy and Processing Behavior
 
-- **Speech Recognition is 100% Local:** All acoustic model inference, audio processing, and transcription are executed entirely on your device. Microphone input and audio files are never uploaded to remote servers.
+- **Speech Recognition is 100% Local:** All acoustic model inference, audio processing, and transcription are executed entirely on your device by default. Microphone input is never uploaded to remote servers; audio files are uploaded only if you explicitly enable the optional cloud transcription engine described below.
 - **Optional Remote Text Post-Processing:** AI post-processing is **disabled by default**. If you choose to enable an external API provider (such as Groq or OpenAI), only the recognized **text** (never audio) is transmitted to your configured endpoint (HTTPS for remote providers; cleartext HTTP is permitted only to loopback localhost/127.0.0.1 for a local Ollama server). API keys are stored locally in the application's private storage.
+- **Optional Cloud Transcription of Audio Files:** The file-transcription surface can optionally use a cloud speech provider with your own API key (OpenAI, Groq, Gemini, or a custom OpenAI-compatible endpoint). It is **off by default** — the on-device model is the default engine — and when enabled, the audio of the files you transcribe is sent to the provider you configured. Any failure falls back to on-device transcription, and the result screen says so. Live dictation surfaces never use the cloud engine.
 - **Offline Mode:** When post-processing is turned off, no text is sent over the network.
 - **Release Telemetry and Logging:** In release builds, logging of raw transcription text and sensitive error details is stripped.
 
@@ -173,12 +174,12 @@ native build and no Android SDK.
 
 ### Model delivery
 
-Neither artifact carries the speech model. The GGUF is an OpenMDW-1.1 data asset,
+Neither artifact carries the speech model. The GGUF is a separately licensed data asset,
 so packaging it would tie the app's download size and its licence surface to one
 model; v1.0.6 and earlier shipped it in the APK base module and in a
-`:model_assets` install-time asset pack. The app now imports a `.gguf` from its
-model list, or downloads one of the two verified GGUFs offered on first run, and the
-catalog offers the alternative ASR models (Qwen3-ASR, Cohere Transcribe) by link.
+`:model_assets` install-time asset pack. The app now downloads models in-app from
+its pinned catalogue of nine (revision, exact size and SHA-256 verified for each),
+and the model list also imports any other `.gguf` the user brings.
 
 The `MODEL_LICENSE.md` and `MODEL_NOTICE.md` documents still ship inside both
 artifacts, so the terms of the model the user picks travel with the app.
@@ -229,11 +230,11 @@ The speech model is a separately licensed data asset, so it is never packaged:
 
 - neither the **Release APK** nor the **Release AAB** carries a GGUF, and there is
   no Play Asset Delivery asset pack either;
-- the app offers two verified GGUF downloads on first run (Nemotron 3.5 or Parakeet V3), and
-  the model list imports any other `.gguf` the user brings;
-- the model list links the alternative ASR models (Qwen3-ASR 0.6B, Cohere
-  Transcribe) straight to their Hugging Face repositories, so a different
-  accuracy/size trade-off needs no new build of the app.
+- on first run the app offers the verified downloads recommended for the device
+  (Nemotron 3.5 or Parakeet V3), and the Models screen downloads any of the nine
+  catalogue models in-app — each pinned by revision and verified by SHA-256 —
+  so a different accuracy/size trade-off needs no new build of the app;
+- the model list also imports any other `.gguf` the user brings.
 
 `MODEL_LICENSE.md`, `MODEL_NOTICE.md` and `licenses/OpenMDW-1.1.txt` still ship
 in both artifacts (`assets/…` in the APK, `base/assets/…` in the AAB), and
@@ -258,6 +259,6 @@ Subsequent additions and architectural changes in this fork—including multi-de
 
 ### Third-Party Credits
 
-- **Speech Model Architecture:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA, quantized to GGUF (Q4_K_M) by [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (model terms: OpenMDW-1.1; see [MODEL_LICENSE.md](MODEL_LICENSE.md)). An optional [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) model is also offered for the floating bubble.
+- **Speech Model Architecture:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) by NVIDIA, quantized to GGUF (Q4_K_M) by [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (model terms: OpenMDW-1.1; see [MODEL_LICENSE.md](MODEL_LICENSE.md)). The catalogue also offers [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) and seven further downloadable models, each under its own terms (see [MODEL_LICENSE.md](MODEL_LICENSE.md)).
 - **Inference Kernels:** [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) and [ggml](https://github.com/ggerganov/ggml) by CJ Pais and Georgi Gerganov.
 - **Audio Capture:** [cpal](https://github.com/RustAudio/cpal) (Cross-Platform Audio Library).
