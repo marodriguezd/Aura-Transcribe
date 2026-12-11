@@ -4,6 +4,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Fixed
+- **The first-run model chooser could appear twice.** After picking a speech model and granting the notification permission, the chooser showed again on top of the just-started download: starting the download service is asynchronous, so when the screen resumed after the permission answer the service had not published its first active snapshot yet, and the model probe — finding no model file on disk — presented the chooser a second time. Picking again was harmless (the running download ignored it), but the duplicate prompt is gone: once a first-run download is handed off, the probe stays quiet until the service reports the outcome.
+
 ## [1.1.0] - 2026-12-11 (versionCode 62)
 
 ### Added
