@@ -48,7 +48,7 @@
     <string name="subtitle_source_language_saved">Idioma del audio guardado</string>
 
     <string name="setting_subtitle_translation">Traducción de subtítulos</string>
-    <string name="setting_subtitle_translation_desc">Traduce los subtítulos en directo tras reconocerlos. «Auto (idioma original)» conserva el idioma hablado. Al elegir un idioma fijo, la primera vez se descarga un paquete pequeño (Google Play Services; la traducción en sí es local y funciona sin conexión después).</string>
+    <string name="setting_subtitle_translation_desc">Traduce los subtítulos en directo tras reconocerlos. «Auto (idioma original)» conserva el idioma hablado. La traducción necesita un motor en el dispositivo que esta versión aún no incluye, así que por ahora los subtítulos se quedan en el idioma original.</string>
     <string name="subtitle_translation_auto">Auto (idioma original)</string>
     <string name="live_subs_title">Subtítulos en directo</string>
     <string name="live_subs_desc">Elige el idioma de los subtítulos y, a continuación, inicia el subtitulado del audio de tu dispositivo.</string>
@@ -95,7 +95,7 @@
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
     <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
     <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
-    <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para transcripción 100% offline, ultrarrápida y de bajo consumo.</string>
+    <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para una transcripción 100% sin conexión, ultrarrápida y con muy poca memoria.</string>
     <string name="pack_pro_title">Ajustes de posprocesado con IA</string>
     <string name="pack_pro_desc">Limpieza opcional con IA para tus transcripciones: corrección, puntuación y formato inteligente. Abre los ajustes de posprocesado; no es un modelo de voz.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
@@ -120,7 +120,7 @@
     <string name="model_download_verifying">Verificando %1$s…</string>
     <string name="model_download_done">%1$s descargado: listo para usar</string>
     <string name="model_download_failed">La descarga de %1$s ha fallado</string>
-    <string name="model_download_checksum_failed">%1$s no superó la verificación de checksum y se descartó</string>
+    <string name="model_download_checksum_failed">%1$s no superó la verificación de su suma de verificación y se descartó</string>
     <string name="model_download_cancelled">Descarga de %1$s cancelada</string>
     <string name="model_download_cancel">Cancelar</string>
     <string name="model_download_busy">%1$s ya se está descargando</string>
@@ -130,21 +130,21 @@
     <string name="models_delete_confirm">¿Eliminar %1$s del almacenamiento de la app?</string>
     <string name="models_delete_failed">No se pudo eliminar %1$s</string>
     <string name="models_language_section">Idioma</string>
-    <string name="models_language_desc">El idioma que se pasa al modelo. «Automático» deja que el modelo decida. Si el habla se transcribe en el idioma o alfabeto equivocado, elige tu idioma explícitamente. Los idiomas que el modelo activo no admite se ignoran.</string>
+    <string name="models_language_desc">El idioma que se pasa al modelo. «Auto (detectar idioma)» usa por defecto el idioma actual de tu teléfono. Si el habla se transcribe en el idioma o alfabeto equivocado, elige tu idioma explícitamente. Los idiomas que el modelo activo no admite se ignoran.</string>
     <string name="models_language_auto">Auto (detectar idioma)</string>
     <string name="models_language_saved">Idioma guardado</string>
     <string name="models_translate">Traducir al inglés</string>
     <string name="models_translate_desc">Para modelos compatibles (p. ej. Whisper): el habla en cualquier idioma se convierte en texto en inglés, también en los subtítulos en directo. Los demás modelos lo ignoran.</string>
     <string name="btn_models">Gestionar modelos de voz</string>
     <string name="models_threads_section">Hilos de CPU</string>
-    <string name="models_threads_desc">Hilos usados para la transcripción. «Automático» elige un valor según la CPU de este dispositivo. Si la transcripción es lenta, prueba otros valores; más hilos no siempre es más rápido.</string>
+    <string name="models_threads_desc">Hilos usados para la transcripción. «Automático» elige un valor según la CPU de este dispositivo. Si la transcripción es lenta, prueba otros valores; tener más hilos no siempre es más rápido.</string>
     <string name="models_threads_auto">Automático</string>
     <string name="models_stream_latency_section">Latencia de streaming</string>
     <string name="models_stream_latency_desc">Tamaño de segmento para los modelos de streaming (Nemotron). Los segmentos más pequeños muestran los resultados parciales en vivo antes mientras hablas, a costa de un poco de precisión. «Equilibrado» es el valor por defecto del modelo.</string>
-    <string name="models_stream_latency_balanced">Equilibrado (1,12 s)</string>
+    <string name="models_stream_latency_balanced">Equilibrada (1,12 s)</string>
     <string name="models_stream_latency_fast">Rápido (560 ms)</string>
     <string name="models_stream_latency_faster">Más rápido (160 ms)</string>
-    <string name="models_stream_latency_lowest">Mínimo (80 ms)</string>
+    <string name="models_stream_latency_lowest">Mínima (80 ms)</string>
     <string name="models_backend_section">Motor de inferencia</string>
     <string name="models_backend_desc">La inferencia se ejecuta en la CPU, con aceleración ARM NEON, dot-product y fp16. Es el único motor que implementa la aplicación, así que es la única opción disponible aquí. La aceleración por NPU (NNAPI) y GPU (Vulkan) no está implementada.</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
@@ -237,7 +237,7 @@
     <string name="pp_test_success">El posprocesado funciona</string>
     <string name="pp_test_error">Falló la prueba de posprocesado: %1$s</string>
     <string name="pp_lan_permission_denied">El acceso a la red local está desactivado, así que Android puede bloquear la conexión con un servidor de tu propia red</string>
-    <string name="pp_not_configured_prompt">El postprocesado IA no está configurado. Añade una clave API en ajustes.</string>
+    <string name="pp_not_configured_prompt">El posprocesado con IA no está configurado. Añade una clave API en los ajustes.</string>
     <string name="pp_voice_edit_enable">Modo de edición por voz (editar texto seleccionado)</string>
     <string name="pp_app_rules_button">Reglas de prompt por aplicación</string>
     <string name="pp_app_rules_title">Reglas de prompt por aplicación</string>
@@ -278,7 +278,7 @@
     <string name="cw_word_duplicate">Esa palabra ya está en tu diccionario</string>
     <string name="cw_word_deleted">Palabra eliminada</string>
     <string name="cw_candidates_title">Palabras que Aura está aprendiendo</string>
-    <string name="cw_candidates_subtitle">Corregiste estas palabras después de dictar. Acepta una para añadirla a tu diccionario ahora mismo, o descártala. Una palabra se añade sola cuando la misma corrección se ve dos veces.</string>
+    <string name="cw_candidates_subtitle">Corregiste estas palabras después de dictar. Acepta una para añadirla a tu diccionario ahora mismo, o descártala. Una palabra se añade automáticamente cuando la misma corrección se repite dos veces.</string>
     <string name="cw_candidate_discard">Descartar</string>
     <string name="cw_candidate_accepted">Añadida a tu diccionario</string>
     <string name="cw_candidate_discarded">Candidata descartada</string>
@@ -286,9 +286,9 @@
     <string name="cw_pair_hint">Consejo: si Aura siempre entiende mal una palabra, introduce un par como madriz =&gt; Madrid y la forma incorrecta se reemplazará automáticamente.</string>
     <string name="snip_card_button">Editar fragmentos</string>
     <string name="snip_title">Fragmentos</string>
-    <string name="snip_subtitle">Di una frase disparadora al dictar y Aura insertará el texto guardado: una firma de correo, una dirección, una respuesta habitual. Funciona en la burbuja flotante, con cualquier modelo y sin conexión.</string>
+    <string name="snip_subtitle">Di una frase de activación mientras dictas y Aura insertará en su lugar el texto guardado: una firma de correo, una dirección, una respuesta habitual. Funciona en la burbuja flotante, con cualquier modelo y sin conexión.</string>
     <string name="snip_search_hint">Buscar fragmentos</string>
-    <string name="snip_empty">Aún no hay fragmentos. Añade una frase disparadora y el texto que debe insertar.</string>
+    <string name="snip_empty">Aún no hay fragmentos. Añade una frase de activación y el texto que debe insertar.</string>
     <string name="snip_no_results">Ningún fragmento coincide con tu búsqueda.</string>
     <string name="snip_add_snippet">Añadir fragmento</string>
     <string name="snip_add">Añadir</string>
@@ -299,21 +299,21 @@
     <string name="snip_delete">Eliminar</string>
     <string name="snip_delete_title">¿Eliminar fragmento?</string>
     <string name="snip_delete_message">«%1$s» y su texto se eliminarán.</string>
-    <string name="snip_trigger_hint">Frase disparadora, p. ej. mi firma de correo</string>
+    <string name="snip_trigger_hint">Frase de activación, p. ej. mi firma de correo</string>
     <string name="snip_expansion_hint">Texto a insertar</string>
     <string name="snip_save">Guardar</string>
     <string name="snip_saved">Guardado</string>
     <string name="snip_save_error">No se pudieron guardar los fragmentos</string>
     <string name="snip_deleted">Fragmento eliminado</string>
-    <string name="snip_trigger_empty">Escribe una frase disparadora</string>
+    <string name="snip_trigger_empty">Escribe una frase de activación</string>
     <string name="snip_expansion_empty">Escribe el texto a insertar</string>
-    <string name="snip_trigger_too_long">Las frases disparadoras tienen un máximo de 60 caracteres</string>
+    <string name="snip_trigger_too_long">Las frases de activación tienen un máximo de 60 caracteres</string>
     <string name="snip_expansion_too_long">El texto del fragmento tiene un máximo de 4000 caracteres</string>
-    <string name="snip_duplicate">Esa frase disparadora ya existe</string>
+    <string name="snip_duplicate">Esa frase de activación ya existe</string>
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
-    <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones pesan parecido; elige la que encaje con cómo usas la app.</string>
+    <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones tienen un tamaño parecido; elige la que mejor encaje con cómo usas la app.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
     <string name="model_grade_for">Nota para %1$s: %2$s</string>
@@ -328,7 +328,7 @@
     <string name="debug_model_downloaded">Modelo descargado</string>
     <string name="debug_model_error">Error de descarga: %1$s</string>
     <string name="debug_model_cancelled">Descarga del modelo cancelada</string>
-    <string name="debug_model_notification_denied">Se denegaron las notificaciones; la descarga continuará sin notificación de progreso.</string>
+    <string name="debug_model_notification_denied">Permiso de notificaciones denegado; la descarga continuará sin notificación de progreso.</string>
     <string name="debug_model_no_space">No hay suficiente espacio libre para descargar el modelo</string>
 
     <!-- P2.4 (2026-08-03): strings de UI migradas desde Java/layouts -->
@@ -337,7 +337,7 @@
     <string name="ime_listening">Escuchando…</string>
     <string name="ime_processing">Procesando…</string>
     <string name="ime_refining">Refinando…</string>
-    <string name="ime_ai_fix_toggle">Corrección IA</string>
+    <string name="ime_ai_fix_toggle">Corrección con IA</string>
     <string name="ime_no_mic_permission">Sin permiso de micrófono: concédelo en la app</string>
     <string name="ime_open_app_for_permission">Abre la app para conceder el permiso</string>
     <string name="ime_error_loading_keyboard">Error al cargar el teclado: %1$s</string>
@@ -371,7 +371,7 @@
     <string name="subs_overlay_required">El permiso de superposición es necesario para los subtítulos</string>
     <string name="subs_screen_capture_denied">Captura de pantalla denegada</string>
     <string name="subs_waiting_for_audio">Esperando audio…</string>
-    <string name="subs_notification_active">Subtítulos en vivo activos</string>
+    <string name="subs_notification_active">Subtítulos en directo activos</string>
     <string name="subs_notification_recording">Grabando audio interno…</string>
     <string name="subs_notification_stop">Detener</string>
     <string name="subs_save_last_session_srt">Guardar subtítulos de la última sesión (.srt)</string>
@@ -381,7 +381,7 @@
     <string name="ime_cancelled">Transcripción cancelada</string>
     <string name="file_cancelled">Transcripción cancelada</string>
     <string name="debug_model_cannot_create_dir">No se pudo crear el directorio de modelos</string>
-    <string name="debug_model_checksum_mismatch">Checksum incorrecto: se esperaba %1$s, se obtuvo %2$s</string>
+    <string name="debug_model_checksum_mismatch">Suma de verificación incorrecta: se esperaba %1$s, se obtuvo %2$s</string>
     <string name="debug_model_rename_failed">No se pudo renombrar el archivo de modelo descargado</string>
     <string name="debug_model_http_error">HTTP %1$d</string>
     <string name="debug_model_unknown_reason">desconocido</string>
@@ -390,7 +390,7 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Burbuja flotante de dictado por voz</string>
-    <string name="floating_bubble_processing">Transcribiendo: toca la burbuja para verlo</string>
+    <string name="floating_bubble_processing">Transcribiendo: toca la burbuja para verla</string>
     <string name="floating_bubble_paste">Pega la transcripción del portapapeles</string>
     <string name="floating_bubble_no_accessibility">El acceso de accesibilidad está desactivado: los resultados se copian al portapapeles</string>
     <string name="floating_hint_no_accessibility">Accesibilidad desactivada: los resultados van al portapapeles</string>
@@ -403,7 +403,7 @@
     <string name="floating_notification_show">Mostrar burbuja</string>
     <string name="floating_notification_hidden_body">Burbuja oculta: toca para mostrarla</string>
     <string name="floating_action_insert">Insertar</string>
-    <string name="floating_hint_tap_or_hold">Toca para dictar · mantén la burbuja para hablar</string>
+    <string name="floating_hint_tap_or_hold">Toca para dictar · mantén pulsada la burbuja para hablar</string>
     <string name="floating_session_limit_warning">Queda 1 minuto de dictado</string>
     <string name="floating_action_more">Más acciones</string>
     <string name="floating_bubble_mode_compact">Burbuja compacta</string>
@@ -439,8 +439,8 @@
     <string name="a11y_disclosure_no_settings">No se pudieron abrir los ajustes de Android en este dispositivo.</string>
     <string name="a11y_copied_to_clipboard">Copiado al portapapeles: pégalo donde quieras</string>
     <string name="accessibility_paste_failed">Error al pegar texto</string>
-    <string name="floating_card_title">Dictado Flotante y Accesibilidad</string>
-    <string name="floating_card_subtitle">Burbuja flotante tipo Whisperflow con pegado automático por Accesibilidad.</string>
+    <string name="floating_card_title">Dictado flotante y accesibilidad</string>
+    <string name="floating_card_subtitle">Burbuja flotante estilo Wispr Flow con pegado automático mediante accesibilidad.</string>
     <string name="switch_floating_field_scope">Mostrar solo en campos de texto</string>
     <string name="desc_floating_field_scope">La burbuja aparece cuando enfocas un campo de texto en otra app y se aparta en el resto de casos. Requiere acceso de accesibilidad.</string>
     <string name="btn_overlay_permission">Permiso de superposición</string>
@@ -452,7 +452,7 @@
     <string name="mic_mode_auto">Automático (Bluetooth / USB si está conectado)</string>
     <string name="mic_mode_bluetooth">Preferir micrófono Bluetooth</string>
     <string name="mic_mode_builtin">Solo micrófono interno del teléfono</string>
-    <string name="mic_connected_label">Dispositivos detectados:</string>
+    <string name="mic_connected_label">Dispositivos conectados:</string>
 
     <!-- Microphone Diagnostics & Sound Test -->
     <string name="mic_test_title">Diagnóstico y prueba de micrófono</string>
@@ -478,9 +478,9 @@
     <string name="pp_local_models_import">Importar GGUF</string>
     <string name="pp_local_models_recommended">Recomendados</string>
     <string name="pp_local_models_recommended_title">Modelos LLM locales recomendados</string>
-    <string name="pp_local_model_desc_qwen3_06b">Recomendado para 4 GB+ RAM · Q4_K_M (~400 MB) — limpieza rápida y los presets Formal/Informal en móviles pequeños</string>
-    <string name="pp_local_model_desc_qwen3_17b">Opcional para 6 GB+ RAM · Q4_K_M (~1,0 GB) — mejor puntuación, listas y autocorrecciones</string>
-    <string name="pp_local_model_desc_qwen3_4b">Opcional para 8 GB+ RAM · Q4_K_M (~2,5 GB) — ideal para edición por voz y dictado en otros idiomas</string>
+    <string name="pp_local_model_desc_qwen3_06b">Predeterminado para 4 GB+ de RAM · Q4_K_M (~400 MB) — limpieza rápida y los estilos Formal/Informal en móviles pequeños</string>
+    <string name="pp_local_model_desc_qwen3_17b">Opcional para 6 GB+ de RAM · Q4_K_M (~1,0 GB) — mejor puntuación, listas y autocorrecciones</string>
+    <string name="pp_local_model_desc_qwen3_4b">Opcional para 8 GB+ de RAM · Q4_K_M (~2,5 GB) — ideal para edición por voz y dictado en otros idiomas</string>
     <string name="pp_local_model_fit_tight">RAM ajustada — puede ir más lento o descargarse antes</string>
     <string name="pp_local_model_fit_too_large">Demasiado grande para la RAM de este dispositivo — omitido para evitar cierres</string>
     <string name="pp_local_model_too_large_error">El modelo GGUF seleccionado es demasiado grande para la RAM de este dispositivo</string>

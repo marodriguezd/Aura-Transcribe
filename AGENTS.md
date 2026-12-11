@@ -54,8 +54,9 @@ Do not invent enforcement that is not listed. The main enforcement families:
   ASR for **file transcription only** (§11.4). Live dictation has no cloud
   path: the live audio is owned by the Rust session and no PCM route to Java
   exists.
-- UI locales: 8 — EN base + ES, DE, FR, IT, PT, RU, ZH
-  (`res/values-zh-rCN`). ASR coverage is per model (§9).
+- UI locales: 6 — EN base + ES, DE, FR, IT, ZH (`res/values-zh-rCN`);
+  the set is closed (the maintainer's cross-project standard) and PT/RU
+  were removed on 2026-12-11. ASR coverage is per model (§9).
 
 ## 2. The single-process invariant
 
@@ -523,7 +524,7 @@ cards), SETTINGS (everything else, grouped Appearance / Voice / Subtitles
   `DynamicColors.wrapContextIfAvailable`).
 - Minimum touch target **48 dp × 48 dp** everywhere (never
   `android:minWidth/Height="0dp"`), and respect `TouchExploration`.
-- **Every new or changed UI string lands in all 8 locales in the same
+- **Every new or changed UI string lands in all 6 locales in the same
   change.** FR/IT apostrophes are escaped (`\'`) — an unescaped one fails
   aapt in CI; a literal `%` in a string needs `formatted="false"`. The
   shipped prompt strings (`pp_default_prompt`, `pp_style_formal`,

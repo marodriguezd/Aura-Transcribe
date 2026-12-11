@@ -139,7 +139,7 @@ python3 scripts/check_release_workflow.py      # Release workflow publishing gua
 python3 scripts/check_release_notes.py         # Release notes word count and version check
 python3 scripts/check_jni_parity.py            # Java native declarations <-> Rust JNI exports
 python3 scripts/check_repo_hygiene.py          # Repository hygiene and secret scan
-python3 scripts/check_translations.py          # Translation parity across the 8 locales
+python3 scripts/check_translations.py          # Translation parity across the 6 locales
 cargo fmt --all -- --check                     # Rust formatting
 ```
 
