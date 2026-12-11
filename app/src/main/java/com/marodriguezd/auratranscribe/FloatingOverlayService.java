@@ -38,7 +38,6 @@ import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -105,8 +104,6 @@ public class FloatingOverlayService extends Service {
     private Button mCancelButton;
     private Button mModeButton;
     private ImageView mCloseButton;
-    private ScrollView mPartialScroll;
-    private TextView mPartialText;
     private View mRecordRow;
     private ImageView mBubbleIcon;
     private ImageView mPillCancel;
@@ -138,7 +135,6 @@ public class FloatingOverlayService extends Service {
     public static final int PILL_SHADOW_MARGIN_DP = 8;
     /** Gap between the [X] circle, the centre pill and the [✓] circle. */
     public static final int PILL_PIECE_GAP_DP = 8;
-    private static final int MAX_BODY_LINES = 6;
     private static final long DELIVERY_CONFIRM_HOLD_MS = 700L;
     private static final long DELIVERY_CONFIRM_FADE_MS = 180L;
     private static final long PILL_CONFIRM_HOLD_MS = 1100L;
@@ -201,11 +197,13 @@ public class FloatingOverlayService extends Service {
      * stored "expanded" — written solely by the mode button, so always an
      * explicit user choice — switches a session to the card. */
     private OverlayBubbleMode.Mode mBubbleMode = OverlayBubbleMode.Mode.COMPACT;
-    /** Latest real partial of the running session, or null. Kept while the
-     * card is closed in compact mode, so expanding mid-session shows the
-     * partials received so far instead of an empty record row. Never
-     * synthesised: only onPartialText writes it, so a non-streaming model
-     * (Parakeet V3) leaves it null and the card honestly shows no live text. */
+    /** Latest real partial of the running session, or null. Recorded as
+     * session data only: since 2026-12-11 the floating card never renders
+     * transcript text (waveform and state glyphs only, Miguel's design
+     * call), so nothing paints this — it is kept because the delivery and
+     * history paths treat the latest partial as the session's fallback
+     * text. Never synthesised: only onPartialText writes it, so a
+     * non-streaming model (Parakeet V3) leaves it null. */
     private String mLastPartial = null;
     private String mLastStatus = "Ready";
     private String mLastRawTranscript = null;
@@ -397,9 +395,6 @@ public class FloatingOverlayService extends Service {
         mCancelButton = mOverlayView.findViewById(R.id.floating_cancel_button);
         mModeButton = mOverlayView.findViewById(R.id.floating_mode_button);
         mCloseButton = mOverlayView.findViewById(R.id.floating_close_button);
-        mPartialScroll = mOverlayView.findViewById(R.id.floating_partial_scroll);
-        mPartialText = mOverlayView.findViewById(R.id.floating_partial_text);
-
         mRecordRow = mOverlayView.findViewById(R.id.floating_record_row);
         mRecordCircle = mOverlayView.findViewById(R.id.floating_record_circle);
         mBubbleIcon = mOverlayView.findViewById(R.id.floating_bubble_icon);
@@ -788,14 +783,6 @@ public class FloatingOverlayService extends Service {
             }
         });
 
-        if (mPartialText != null) {
-            mPartialText.setOnLongClickListener(v -> {
-                String text = mTranscribedResult;
-                if (text == null || text.trim().isEmpty()) return false;
-                return copyTranscriptToClipboard(text);
-            });
-        }
-
         if (mStopButton != null) {
             mStopButton.setOnClickListener(v -> {
                 if (mSession.isRecording()) stopRecordingSession();
@@ -987,12 +974,9 @@ public class FloatingOverlayService extends Service {
         resizeWindow(true);
         if (!wasVisible) animatePanelIn();
 
-        // Expanding mid-session restores the live text received so far (compact
-        // mode retains it while the card is closed); never invents it — a
-        // non-streaming session has no partial and keeps the record row.
-        if (mSession.isRecording() && mTranscribedResult == null && mLastPartial != null) {
-            showBodyText(mLastPartial, true);
-        }
+        // Expanding mid-session shows the record row like any other card
+        // state: the partials received so far stay recorded in mLastPartial
+        // as session data, but the card renders no transcript text.
 
         updatePillGlyph();
     }
@@ -1006,7 +990,7 @@ public class FloatingOverlayService extends Service {
         mPanelRoot.setVisibility(View.GONE);
         mBubbleRoot.setVisibility(View.VISIBLE);
 
-        clearPartialText();
+        resetBodyToRecordRow();
         mTranscribedResult = null;
         if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
@@ -1416,7 +1400,7 @@ public class FloatingOverlayService extends Service {
         } catch (Throwable ignored) { }
         mInsertButton.setVisibility(View.GONE);
 
-        clearPartialText();
+        resetBodyToRecordRow();
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(R.string.ime_tap_to_stop);
         mStatusText.setText(getString(R.string.ime_listening));
@@ -1482,7 +1466,7 @@ public class FloatingOverlayService extends Service {
         if (mProgress != null) mProgress.setVisibility(View.GONE);
         if (mHintText != null) mHintText.setText(idleHintRes());
         if (mStatusText != null) mStatusText.setText(status);
-        clearPartialText();
+        resetBodyToRecordRow();
         scheduleInactivityTimer();
         mScope.apply();
     }
@@ -1542,76 +1526,31 @@ public class FloatingOverlayService extends Service {
         mMainHandler.postDelayed(mSnoozeReturnRunnable, delayMs);
     }
 
-    private void clearPartialText() {
-        if (mPartialText != null) mPartialText.setText("");
-        if (mPartialScroll != null) {
-            mPartialScroll.setVisibility(View.GONE);
-
-            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
-            if (lp != null && lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
-                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                mPartialScroll.setLayoutParams(lp);
-            }
-        }
-
+    /** The card body holds only the record row since the transcript text
+     * rendering was removed (2026-12-11): resetting the body means the
+     * record row is back and the header stop is re-derived. */
+    private void resetBodyToRecordRow() {
         if (mRecordRow != null) mRecordRow.setVisibility(View.VISIBLE);
         updateStopButtonVisibility();
     }
 
+    /** Hides the body (the record row) while a delivery confirmation owns
+     * the card; the header stop is re-derived for the hidden body. */
     private void hideBodyContent() {
-        if (mPartialText != null) mPartialText.setText("");
-        if (mPartialScroll != null) mPartialScroll.setVisibility(View.GONE);
         if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
         updateStopButtonVisibility();
     }
 
+    /** The header stop is visible exactly while a session is recording.
+     * Until 2026-12-11 it was gated on the body showing the live
+     * transcript (the first partial hid the record row, the body's other
+     * stop); with no transcript rendering, the record row stays on screen
+     * for the whole session and the header stop simply mirrors the
+     * recording state, so a stop surface is always visible in the open
+     * card while dictating. */
     private void updateStopButtonVisibility() {
         if (mStopButton == null) return;
-        boolean bodyShowsTranscript = mPartialScroll != null
-                && mPartialScroll.getVisibility() == View.VISIBLE;
-        mStopButton.setVisibility(mSession.isRecording() && bodyShowsTranscript
-                ? View.VISIBLE : View.GONE);
-    }
-
-    private void showBodyText(String text, boolean pinToNewest) {
-        if (mPartialText == null || mPartialScroll == null) return;
-
-        boolean needsLayout = mPartialScroll.getWidth() <= 0;
-        mPartialText.setText(text);
-
-        if (mRecordRow != null) mRecordRow.setVisibility(View.GONE);
-        mPartialScroll.setVisibility(View.VISIBLE);
-
-        updateStopButtonVisibility();
-        resizeBodyToText();
-        if (needsLayout) mPartialScroll.post(this::resizeBodyToText);
-        if (pinToNewest) mPartialScroll.post(() -> mPartialScroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    private void resizeBodyToText() {
-        if (mPartialText == null || mPartialScroll == null) return;
-        int width = mPartialScroll.getWidth() - mPartialScroll.getPaddingLeft()
-                - mPartialScroll.getPaddingRight();
-
-        if (width <= 0) return;
-        try {
-            mPartialText.measure(
-                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            android.text.Layout layout = mPartialText.getLayout();
-            if (layout == null || layout.getLineCount() <= 0) return;
-
-            int lineHeight = layout.getLineBottom(0) - layout.getLineTop(0);
-            int targetHeight = Math.min(layout.getHeight(),
-                    MAX_BODY_LINES * Math.max(1, lineHeight));
-            ViewGroup.LayoutParams lp = mPartialScroll.getLayoutParams();
-            if (lp == null || lp.height == targetHeight) return;
-            lp.height = targetHeight;
-            mPartialScroll.setLayoutParams(lp);
-            mPartialScroll.post(this::keepPanelAboveBottom);
-        } catch (Throwable t) {
-            Log.w(TAG, "Failed to size the card body", t);
-        }
+        mStopButton.setVisibility(mSession.isRecording() ? View.VISIBLE : View.GONE);
     }
 
     private void keepPanelAboveBottom() {
@@ -1736,9 +1675,11 @@ public class FloatingOverlayService extends Service {
         }
 
         mStatusText.setText(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
-        showBodyText(text, false);
 
-        if (mPartialText != null) mPartialText.announceForAccessibility(text);
+        // The card shows no transcript text (2026-12-11); the result waits
+        // in mTranscribedResult behind the Insert action. TalkBack still
+        // hears the delivered text once, announced from the status line.
+        if (mStatusText != null) mStatusText.announceForAccessibility(text);
         mInsertButton.setVisibility(View.VISIBLE);
         scheduleInactivityTimer();
         mScope.apply();
@@ -1855,7 +1796,6 @@ public class FloatingOverlayService extends Service {
         }
         expandPanel();
         mStatusText.setText(deliveryStatusRes(OverlayDelivery.statusFor(delivery)));
-        showBodyText(text, false);
         if (mInsertButton != null) mInsertButton.setVisibility(View.VISIBLE);
         updatePillGlyph();
     }
@@ -2300,7 +2240,7 @@ public class FloatingOverlayService extends Service {
     private static final int[] CHROME_VIEW_IDS = {
             R.id.floating_panel_root, R.id.floating_status_text, R.id.floating_progress,
             R.id.floating_pp_toggle, R.id.floating_cancel_button, R.id.floating_hint,
-            R.id.floating_partial_text, R.id.floating_partial_scroll, R.id.floating_record_row,
+            R.id.floating_record_row,
             R.id.floating_record_circle, R.id.floating_insert_button, R.id.floating_action_strip,
             R.id.floating_more_button, R.id.floating_mode_button,
     };
@@ -2984,12 +2924,11 @@ public class FloatingOverlayService extends Service {
             if (!mSession.isRecording() || text == null || text.trim().isEmpty()) return;
             // Only the engine ever produces a partial, and only a streaming
             // model (Nemotron 3.5) does — a non-streaming model (Parakeet V3)
-            // never reaches this callback, so nothing here can fake live text.
+            // never reaches this callback, so nothing here can fake one.
+            // The partial is recorded as session data only: the floating
+            // card renders no transcript text (2026-12-11), so there is
+            // nothing to paint here, in compact or expanded mode alike.
             mLastPartial = text;
-            // In compact mode the card is closed on purpose: retain the
-            // partial and show it when the user expands, instead of writing
-            // into a hidden panel.
-            if (isPanelVisible()) showBodyText(text, true);
         });
     }
 

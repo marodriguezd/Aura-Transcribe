@@ -61,6 +61,7 @@
     <string name="models_active_section">当前模型</string>
     <string name="models_desc" formatted="false">应用不包含任何模型：当前使用的模型是本机上的一个文件——您在首次运行时选择的模型，或任何已下载的 transcribe.cpp GGUF 模型。下载直接在应用内进行；识别 100% 在设备上进行，应用仅在您要求下载模型时才会联网。语音键盘在重启后采用新模型。</string>
     <string name="models_loading">正在加载模型…</string>
+    <string name="models_status_problem">语音模型出现问题。请尝试重新选择该模型，或重新下载一次。</string>
     <string name="models_import">导入模型文件 (.gguf)</string>
     <string name="models_importing">正在导入 %1$s…</string>
     <string name="models_import_done">已导入 %1$s</string>
