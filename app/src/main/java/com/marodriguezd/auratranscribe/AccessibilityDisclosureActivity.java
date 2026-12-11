@@ -23,7 +23,14 @@ public class AccessibilityDisclosureActivity extends AppCompatActivity {
         if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
 
         MaterialButton continueButton = findViewById(R.id.btn_disclosure_continue);
-        if (continueButton != null) continueButton.setOnClickListener(v -> openAccessibilitySettings());
+        if (continueButton != null) continueButton.setOnClickListener(v -> {
+            if (RestrictedSettingsGuide.showIfNeeded(this,
+                    RestrictedSettingsGuide.Target.ACCESSIBILITY,
+                    this::openAccessibilitySettings, null)) {
+                return;
+            }
+            openAccessibilitySettings();
+        });
 
         MaterialButton declineButton = findViewById(R.id.btn_disclosure_decline);
         if (declineButton != null) declineButton.setOnClickListener(v -> finish());

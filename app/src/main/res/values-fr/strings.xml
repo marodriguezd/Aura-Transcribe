@@ -410,6 +410,15 @@
     <string name="floating_bubble_mode_expanded">Carte étendue</string>
     <string name="floating_overlay_permission_title">Autorisation de superposition requise</string>
     <string name="floating_overlay_permission_msg">Veuillez accorder l\'autorisation Afficher par-dessus d\'autres applications pour utiliser la bulle flottante de dictée.</string>
+    <string name="restricted_guide_title">Une étape de plus demandée par Android</string>
+    <string name="restricted_guide_intro">Aura a été installée en dehors de Google Play, donc Android bloque cette autorisation tant que vous n\'avez pas autorisé une fois les paramètres restreints. Cela prend moins d\'une minute :</string>
+    <string name="restricted_guide_step1">1. Ouvrez la page d\'infos de l\'application Aura (bouton ci-dessous).</string>
+    <string name="restricted_guide_step2">2. Touchez les trois points (⋮) en haut à droite, choisissez « Autoriser les paramètres restreints » et confirmez avec votre code PIN ou votre empreinte.</string>
+    <string name="restricted_guide_step3_overlay">3. Revenez ici et réactivez la bulle : Android vous laissera alors autoriser « Afficher au-dessus des autres applications ».</string>
+    <string name="restricted_guide_step3_accessibility">3. Revenez ici et continuez : Android vous laissera alors activer le service d\'accessibilité d\'Aura.</string>
+    <string name="restricted_guide_open_app_info">Ouvrir les infos de l\'app</string>
+    <string name="restricted_guide_continue">C\'est fait — continuer</string>
+    <string name="restricted_guide_later">Pas maintenant</string>
     <string name="floating_service_name">Superposition de dictée flottante</string>
     <string name="floating_service_description">Bulle flottante pour la dictée vocale rapide et panneau de superposition.</string>
     <string name="floating_notification_stop">Arrêter</string>

@@ -842,9 +842,14 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (!Settings.canDrawOverlays(this)) {
+                switchFloatingMode.setChecked(false);
+                if (RestrictedSettingsGuide.showIfNeeded(this,
+                        RestrictedSettingsGuide.Target.OVERLAY,
+                        this::openOverlayPermissionSettings, null)) {
+                    return;
+                }
                 UiNotify.longToast(this, R.string.floating_overlay_permission_msg);
                 openOverlayPermissionSettings();
-                switchFloatingMode.setChecked(false);
                 return;
             }
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -891,7 +896,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void bindPermissionButtons(Button btnOverlayPerm, Button btnAccessibilityPerm) {
-        if (btnOverlayPerm != null) btnOverlayPerm.setOnClickListener(v -> openOverlayPermissionSettings());
+        if (btnOverlayPerm != null) btnOverlayPerm.setOnClickListener(v -> {
+            if (RestrictedSettingsGuide.showIfNeeded(this,
+                    RestrictedSettingsGuide.Target.OVERLAY,
+                    this::openOverlayPermissionSettings, null)) {
+                return;
+            }
+            openOverlayPermissionSettings();
+        });
         if (btnAccessibilityPerm != null) {
             btnAccessibilityPerm.setOnClickListener(v -> {
                 try {
