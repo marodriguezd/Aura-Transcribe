@@ -453,6 +453,9 @@ fn run_stream_worker(
     }
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_initNative(
     env: JNIEnv,
@@ -673,6 +676,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
     });
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_cleanupNative(
     _env: JNIEnv,
@@ -688,6 +694,9 @@ thread_local! {
     static PUSH_BUFFER: RefCell<Vec<f32>> = RefCell::new(Vec::with_capacity(4096));
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_pushAudio(
     env: JNIEnv,
@@ -724,7 +733,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
         if !state.has_speech {
             if is_sound {
                 state.segment.clear();
-                state.segment.extend(state.preroll.drain(..));
+                state.segment.append(&mut state.preroll);
                 state.segment.extend_from_slice(slice);
                 state.has_speech = true;
                 state.silence_run = 0;

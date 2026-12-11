@@ -4,32 +4,29 @@
 > `notune/android_transcribe_app` (Offline Voice Input by Noah Mühl, upstream
 > v0.1.18 / commit `d95e3a7e5555fa7309975751dc790e2c96387a28`).
 > Identity: `applicationId` and Java/JNI namespace are both
-> `com.marodriguezd.auratranscribe` (renamed 2026-12-10; the pre-rename ids
-> `com.auratranscribe.app` / `dev.notune.transcribe` survive only in history).
+> `com.marodriguezd.auratranscribe`.
 > Version on `main`: **1.1.0 / versionCode 62** (`app/build.gradle.kts`).
 > Last published release: **1.1.0** (pre-release, 2026-12-11, tag `v1.1.0`);
 > promotion to Latest awaits the maintainer's device test — publishing is
 > the maintainer's decision, never an agent's.
-> This manual was rewritten from the code on 2026-12-11 (`main` at `94b7487`).
 > When this file and the code disagree, the code wins and this file is the bug.
 
 ## 0. How to read this manual
 
-Every rule carries its enforcement — the machine that makes it fail when
-broken — in an **Enforced by** note, or is explicitly marked
-**Discipline only** (no machine check exists; a human or agent must hold it).
-Do not invent enforcement that is not listed. The main enforcement families:
+Every rule names its enforcement in an **Enforced by** note, or is marked
+**Discipline only**. Do not invent enforcement that is not listed. The one
+verification command is the gauntlet:
 
-- Python gates in `scripts/check_*.py`, each with its own unit tests in
-  `scripts/test_*.py`, run in the validate job of both CI workflows.
-- JVM unit tests under `app/src/test/`, run in CI as `./gradlew testDebugUnitTest`.
-- Rust unit tests, run in CI as `cargo test --workspace`.
-- Gradle self-verifying tasks (`verifyNativeAlignmentGate`,
-  `verifyNativeBuildDecision`) and the hard lint gate (`:app:lintDebug`).
-- CI structure: `.github/workflows/debug_telegram.yml` (validate + debug
-  build + Telegram delivery) and `.github/workflows/android_release.yml`
-  (validate + signed release). A run is green only when **both** jobs
-  (validate, then build) finish `success` on the exact head being judged.
+```
+scripts/gauntlet.sh        # GRADLE_CMD=<gradle route> to override ./gradlew
+```
+
+It runs, in order: `cargo fmt --check` → `cargo clippy -D warnings` →
+`cargo test --workspace` → every Python gate in `scripts/` (each with its
+own tests) → the Gradle license report, JVM tests and native gates. Both
+CI workflows' validate jobs run exactly this script; a run is green only
+when **both** jobs (validate, then build) finish `success` on the exact
+head being judged.
 
 ## 1. Product facts (verified against the code)
 
@@ -39,11 +36,11 @@ Do not invent enforcement that is not listed. The main enforcement families:
   **Enforced by:** dependency set in `app/build.gradle.kts` +
   `gradle/libs.versions.toml` (reviewed in CI builds); the no-account /
   no-telemetry posture itself is **discipline only**.
-- Surfaces (all declared in `app/src/main/AndroidManifest.xml`, 11
-  activities): voice keyboard (IME, `RustInputMethodService`), system
-  recognition service (`VoiceRecognitionService`), dictation popup
-  (`RecognizeActivity`), floating dictation bubble (`FloatingOverlayService`
-  + optional `FloatingDictationAccessibilityService`), live subtitles
+- Surfaces (11 activities in `app/src/main/AndroidManifest.xml`): voice
+  keyboard (IME, `RustInputMethodService`), system recognition service
+  (`VoiceRecognitionService`), dictation popup (`RecognizeActivity`),
+  floating dictation bubble (`FloatingOverlayService` + optional
+  `FloatingDictationAccessibilityService`), live subtitles
   (`LiveSubtitleService`, MediaProjection), audio-file transcription
   (`TranscribeFileActivity`), plus Models, Insights, Notes, Snippets,
   Dictionary, Style and Settings screens under `MainActivity`'s bottom
@@ -54,9 +51,9 @@ Do not invent enforcement that is not listed. The main enforcement families:
   ASR for **file transcription only** (§11.4). Live dictation has no cloud
   path: the live audio is owned by the Rust session and no PCM route to Java
   exists.
-- UI locales: 6 — EN base + ES, DE, FR, IT, ZH (`res/values-zh-rCN`);
-  the set is closed (the maintainer's cross-project standard) and PT/RU
-  were removed on 2026-12-11. ASR coverage is per model (§9).
+- UI locales: 6 — EN base + ES, DE, FR, IT, ZH (`res/values-zh-rCN`); the
+  set is closed (the maintainer's cross-project standard). ASR coverage is
+  per model (§9).
 
 ## 2. The single-process invariant
 
@@ -66,9 +63,8 @@ surface shares one microphone stream (`voice_session.rs`) and one global
 engine instance, and settings are files (§10) precisely so that whichever
 component starts first sees the same state.
 
-**Enforced by:** `scripts/check_repo_hygiene.py` (check 5: the manifest is
-scanned for `android:process`), with its own tests in
-`scripts/test_check_repo_hygiene.py`; run in both workflows' validate jobs.
+**Enforced by:** `scripts/check_repo_hygiene.py` (check 5), with its own
+tests in `scripts/test_check_repo_hygiene.py`.
 
 ## 3. Stack and pinned versions
 
@@ -91,13 +87,13 @@ scanned for `android:process`), with its own tests in
 | Android NDK | 28.2.13676358 | `app/build.gradle.kts` (`ndkVersion`) |
 | cargo-ndk | 4.1.2 | CI workflows only |
 
-Version bumps are deliberate, maintainer-approved changes; the project's
-standing rule is the latest **fully stable** version, never a preview.
-**Enforced by:** the CI builds themselves for everything the compiler,
-linker or Gradle resolves. Two exceptions are **discipline only**: the NDK
-version exists in three copies (`ndkVersion` + both workflows'
-`sdkmanager` installs) with only a code comment keeping them in sync, and
-the cargo-ndk pin lives only in the workflows.
+Version bumps are deliberate, maintainer-approved changes; the standing
+rule is the latest **fully stable** version, never a preview.
+**Enforced by:** the CI builds for everything the compiler, linker or
+Gradle resolves; the NDK version's three copies (`ndkVersion` + both
+workflows' `sdkmanager` installs) by `scripts/check_repo_hygiene.py`
+(check 7). **Discipline only:** the cargo-ndk pin lives only in the
+workflows.
 
 ## 4. Native build wiring and packaging gates
 
@@ -125,12 +121,11 @@ the cargo-ndk pin lives only in the workflows.
   `res/xml/data_extraction_rules.xml` + `res/xml/backup_rules.xml` exclude
   everything.
 
-**Enforced by:** Gradle tasks `checkNativeAlignment` (every packaged
-`.so` has PT_LOAD alignment ≥ 16384 and all three required libs are
-present), `verifyNativeAlignmentGate` and `verifyNativeBuildDecision`
-(self-verifying task logic), all wired into `check` and run as explicit CI
-steps in both workflows; the lint gate above. **Discipline only:**
-`allowBackup` and the extraction rules (no script asserts them).
+**Enforced by:** Gradle tasks `checkNativeAlignment`,
+`verifyNativeAlignmentGate` and `verifyNativeBuildDecision`, wired into
+`check` and run as explicit CI steps in both workflows; the lint gate
+above; `scripts/check_repo_hygiene.py` (check 8) for `allowBackup` and
+the extraction rules.
 
 ## 5. Model delivery: nothing is bundled
 
@@ -155,8 +150,7 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
   (32 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
-  **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`,
-  CI steps in both workflows.
+  **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
 - **Load order.** ASR surfaces load through
   `NativeLibraries.ensureAsrLoaded(tag, warn)`: `c++_shared` first, then
   `android_transcribe_app`, inside `try/catch (Throwable)`. The LLM library
@@ -164,23 +158,29 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
   stays unloaded until local post-processing is actually used; its
   cancel/unload entry points are no-ops when not loaded.
   **Discipline only** (the pattern is uniform in code; no test pins it).
-- **Callbacks Rust invokes by name — keep names and signatures exact:**
+- **Callbacks Rust invokes by name — names and signatures are pinned:**
   `onStatusUpdate(String)` / `(String, int)`, `onTextTranscribed(String, int)`,
-  `onAudioLevel(float)` / `(float, int)`, `onRmsChanged(float, int)`,
-  `onSubtitleText(String, boolean)`, `onPartialText(String, int)`,
-  `onAutoStop(int)`. Stale callbacks are dropped by generation guards:
+  `onPartialText(String, int)`, `onAudioLevel(float, int)`,
+  `onRmsChanged(float, int)`, `onSubtitleText(String, boolean)`,
+  `onAutoStop(int)`, and the recognition-service family
+  `onResults(String, int)`, `onError(int, int)`, `onReadyForSpeech(int)`,
+  `onBeginningOfSpeech(int)`, `onEndOfSpeech(int)` — 13 pairs, all funnelled
+  through `jni_util::call_and_clear`. (Single-arg `onAudioLevel(float)` and
+  `onError(String)` declarations exist in Java but are internal listeners,
+  never invoked from Rust.) Stale callbacks are dropped by generation guards:
   integer `sessionId` in `RecognizeActivity`, `RustInputMethodService` and
   `FloatingOverlayService`; a monotonic `opId` (`AtomicInteger`) plus
   `isFinishing()/isDestroyed()` checks in `TranscribeFileActivity`.
-  **Discipline only:** the parity script covers `native` declarations, not
-  callback targets — renaming a callback compiles fine and breaks at
-  runtime. (Proposed guardrail, §16.)
+  **Enforced by:** `scripts/check_jni_callbacks.py` (extracts the
+  name+signature literals from the Rust tree and asserts the matching Java
+  declarations), with its own tests.
 - **Safety.** `src/jni_util.rs` clears pending JNI exceptions;
   `engine::transcribe_shared` wraps execution in `panic::catch_unwind`
   with poisoned-`Mutex` recovery. Never drop those layers, never panic
   inside `cpal` callbacks, and no `.unwrap()`/`.expect()` across the JNI
   boundary. **Enforced by:** Rust unit tests (`cargo test --workspace` in
-  CI) for the covered paths; the blanket rule is **discipline only**.
+  the gauntlet) for the covered paths; the blanket rule is
+  **discipline only**.
 
 ## 7. Rust ↔ Java module map (documentation only — nothing pins this table)
 
@@ -199,7 +199,8 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 | `crates/aura-llm` | `LocalLlmBridge`, `LocalLlmModelStore` | isolated `libaura_llm.so`, lazily loaded; models in `filesDir()/llm_models/` |
 
 Rust code (`src/`, `crates/`) is out of scope for changes unless the
-maintainer expressly asks. `cargo fmt --all -- --check` runs in CI.
+maintainer expressly asks. `cargo fmt --all -- --check` and
+`cargo clippy -- -D warnings` run in the gauntlet.
 
 ## 8. The dictation pipeline (one fixed shape)
 
@@ -321,7 +322,7 @@ exists in this project) — device verification covers it.
   reformat or drop a name; register new names in `MarkerStore` (and its
   test) in the same change.
   **Enforced by:** `MarkerStoreTest` (`testMarkerNamesAreTheFrozenContract`)
-  and `MarkerFileHelperTest`, run in CI.
+  and `MarkerFileHelperTest`, run in the gauntlet.
 - Markers Rust reads directly: `model_language`, `device_language`,
   `model_translate`, `active_model`, `model_threads`,
   `stream_context_right`, `hardware_backend`, `subtitle_source_language`
@@ -498,8 +499,9 @@ Do not modify `RustInputMethodService.java`, `res/layout/ime_layout.xml`,
 exception ever granted was the mechanical package rename (PR #84),
 expressly ordered by the maintainer. The IME does not record into
 `DictationHistory`.
-**Discipline only** — no machine check guards these files. (Proposed
-guardrail, §16.)
+**Enforced by:** `scripts/check_repo_hygiene.py` (check 6: the five files
+are pinned by SHA-256; updating a pin in the same change is the explicit,
+reviewable act of unfreezing).
 
 ### 11.6 Home and navigation
 
@@ -531,15 +533,16 @@ cards), SETTINGS (everything else, grouped Appearance / Voice / Subtitles
   `pp_style_casual`, `pp_style_very_casual`) must stay single XML lines
   with `\n` escapes: AAPT2 collapses literal newlines.
 - No un-desugared JDK 11+ APIs (`List.of()`/`Set.of()` and friends) in
-  app code.
+  app code. No Kotlin sources under `app/src/`.
 
 **Enforced by:** `scripts/check_translations.py` — every locale must have
 exactly the base's translatable string names (missing or extra names
-fail), no blank values, and identical format-placeholder sets; English-echo
-values only warn. aapt runs inside the CI builds, and `:app:lintDebug` is
-a hard gate (§4). **Discipline only:** the 48 dp rule, the hex rule, the
-R-class rule and the desugaring rule (lint catches individual cases, no
-gate asserts the rules themselves).
+fail), no blank values, and identical format-placeholder sets; the
+no-Kotlin rule by `scripts/check_repo_hygiene.py` (check 9). aapt runs
+inside the CI builds, and `:app:lintDebug` is a hard gate (§4).
+**Discipline only:** the 48 dp rule, the hex rule, the R-class rule and
+the desugaring rule (lint catches individual cases, no gate asserts the
+rules themselves).
 
 ## 13. Legal and packaging verification
 
@@ -571,28 +574,24 @@ gate asserts the rules themselves).
   naming) — per-model licence detail belongs in `MODEL_LICENSE.md`, not
   in the About text.
 
-**Enforced by:** `scripts/check_license_docs.py` (+ its own tests) in both
-workflows' validate jobs, and `scripts/verify_artifact_notices.py` on the
-built artifacts ("Verify debug APK notices" / "Verify release APK/AAB").
+**Enforced by:** `scripts/check_license_docs.py` (+ its own tests) in the
+gauntlet, and `scripts/verify_artifact_notices.py` on the built artifacts
+("Verify debug APK notices" / "Verify release APK/AAB").
 
 ## 14. CI and release pipeline
 
 - **`debug_telegram.yml`** ("Debug APK → Telegram"): runs on push to
-  `main`/`feat/**`, on pull requests and on `workflow_dispatch`. The
-  validate job runs, in order: `cargo fmt --check`, Rust workspace tests,
-  the Python gates of §0 (licence docs, release-workflow guards, Cargo
-  licence inventory, translations, JNI parity, release notes, signing
-  verifier, repo hygiene — with their own unit tests where they exist),
-  the Gradle licence
-  report, JVM unit tests, and the two Gradle self-verifying tasks. The
-  build job then runs `assembleDebug`, compiles the instrumented tests
+  `main`/`feat/**`, on pull requests and on `workflow_dispatch`. Its
+  validate job runs the gauntlet (§0); the build job then runs
+  `assembleDebug`, compiles the instrumented tests
   (`:app:assembleDebugAndroidTest`, hard gate), `lintDebug`,
   `checkNativeAlignment` and the artifact-notice verification. The debug
   APK is sent to the maintainer's Telegram on every non-PR run; on PRs
   both Telegram steps are skipped.
 - **`android_release.yml`**: runs on `v*` tag pushes and on
   `workflow_dispatch`, whose `validation_only` input is boolean and
-  defaults to `true`. Publishing is guarded by one literal condition —
+  defaults to `true`. Its validate job also runs the gauntlet.
+  Publishing is guarded by one literal condition —
   `startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.validation_only == false)`
   — on exactly the Create Release, Upload APK and Upload AAB steps; the
   tag must equal `v<versionName>` from Gradle. Signing identity is
@@ -608,8 +607,8 @@ built artifacts ("Verify debug APK notices" / "Verify release APK/AAB").
 - **Release policy (maintainer's standing rule):** every release is a
   **pre-release** until the maintainer has tested it thoroughly on a real
   device; nothing becomes Latest without that test and his explicit
-  go-ahead. Version staging for 1.1.0: debug build closed first, then a
-  release-build smoke test, then publish.
+  go-ahead. The workflow creates the release as a **draft** pre-release;
+  publishing the draft is the maintainer's manual step.
 
 **Enforced by:** `scripts/check_release_workflow.py` (asserts the
 workflow's guard structure, the single Create Release step, the
@@ -617,18 +616,17 @@ workflow's guard structure, the single Create Release step, the
 commands elsewhere in the file) and `scripts/check_release_notes.py`
 (word range; every version token in the file must be the version being
 published — a missing CHANGELOG entry only warns), both with their own
-tests and both run in the two workflows. The pre-release policy is
+tests and both run in the gauntlet. The pre-release policy is
 **discipline only** — it is the maintainer's call at publish time.
 
 ## 15. Working rules for agents in this repository
 
-- **Local verification is limited to the Python gates:**
-  `python3 scripts/check_*.py` and `python3 scripts/test_*.py`, plus
-  `cargo fmt --all -- --check`. Do **not** run `./gradlew`, `cargo build`,
-  `cargo check`, `cargo ndk` or `cargo test` in the maintainer's
-  agent environment — real compilation, lint, JVM/Rust tests and signing
-  verification happen in GitHub Actions. (This is an environment rule for
-  this workspace, not a property of the project.)
+- **Verification is the gauntlet (§0)** — one command, identical locally
+  and in CI. In this workspace the Gradle phase goes through the
+  maintainer's local route: `GRADLE_CMD=~/workspace/gradle-ns.sh
+  scripts/gauntlet.sh`. Real compilation, lint, JVM/Rust tests and
+  signing verification happen in GitHub Actions; the Python gates and
+  `cargo fmt --check` also run locally.
 - **Branch flow:** every task lands on its own
   `feat/*`/`fix/*`/`refactor/*`/`chore/*`/`docs/*` branch with its own
   pull request. Pushing the branch and opening the PR needs no separate
@@ -640,8 +638,9 @@ tests and both run in the two workflows. The pre-release policy is
   (`progress.md`), `PROGRESS.md`, `plan.md` and `docs/test-contract.md`
   live in the gitignored `internal/` folder of the working clone, never
   in this repository. When `internal/progress.md` exists, read its §1 and
-  its closing section (the tracker's §8, next exact action) before making changes, and
-  update it in the same working session as any code or layout change.
+  its closing section (the tracker's §8, next exact action) before making
+  changes, and update it in the same working session as any code or
+  layout change.
 - **Frozen surfaces:** the IME (§11.5) and Rust (§7) are out of scope
   unless the maintainer expressly asks. Never weaken or `@Ignore` an
   existing test to make a change pass.
@@ -651,22 +650,28 @@ documents and other local-only paths out of git (§5). The rest of this
 section is **discipline only** — it is the working agreement, and CI
 cannot hold it for you.
 
-## 16. Discipline-only inventory and proposed guardrails
+## 16. Discipline-only inventory
 
-Honest list of load-bearing rules that today rest on discipline alone,
-with the smallest machine check that could hold each. Adding one is a
-small PR of its own (gate + its tests), maintainer-approved:
+Honest list of load-bearing rules that still rest on discipline alone.
+Everything mechanizable that used to sit here — JNI callback
+names/signatures (§6), the frozen-IME hashes (§11.5), the NDK version
+sync (§3) and the `allowBackup`/extraction-rules posture (§4) — gained
+its gate with the gauntlet; what remains has no known cheap machine
+check:
 
-1. **JNI callback names/signatures (§6)** — a script could extract the
-   callback literals Rust invokes and assert each exists in Java with the
-   stated arity.
-2. **Frozen IME files (§11.5)** — a hygiene-style check could hash the
-   five files, with the hash update being the explicit, reviewable act of
-   unfreezing.
-3. **NDK version sync (§3)** — `check_release_workflow.py`-style textual
-   assertion across `app/build.gradle.kts` and both workflows.
-4. **`allowBackup` / extraction rules (§4)** — a manifest assertion next
-   to the `android:process` check in `scripts/check_repo_hygiene.py`.
-Already closed from this list: the single-process invariant (§2) gained
-its gate in `check_repo_hygiene.py` together with this rewrite; the
-README privacy/catalogue debt was closed in PR #94.
+1. **JNI load order (§6)** — the pattern is uniform in code; no test
+   pins it.
+2. **Pipeline routing (§8)** — the fixed shape is enforced where a
+   surface has tests; surfaces without tests hold it by discipline.
+3. **Download/activation flow internals (§9)** — no Robolectric/Mockito
+   exists in this project; device verification covers it.
+4. **Device-verified behaviour (§11)** — One UI inset quirks, real focus
+   events, Bluetooth routing on hardware, the file-transcription
+   activity flow.
+5. **Subtitle lag constants (§11.2)** — changing them safely needs
+   device testing, not a gate.
+6. **"Rust never sees an API key" (§10)** — holds because no credential
+   filename exists in the Rust tree.
+7. **No-account / no-telemetry posture (§1)** and the **pre-release
+   policy (§14)** — product commitments, held by the maintainer.
+8. **The cargo-ndk pin (§3)** — lives only in the workflows.

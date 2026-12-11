@@ -110,6 +110,9 @@ fn call_partial(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
     call_text(env, obj, "onPartialText", text, session_id);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_initNative(
     env: JNIEnv,
@@ -128,6 +131,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
     engine::preload_in_background(&target_ref);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_startListening(
     mut env: JNIEnv,
@@ -155,7 +161,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
     }
 
     let shared = Arc::new(Endpoint {
-        session_id: session_id as i32,
+        session_id,
         audio_buffer: Mutex::new(Vec::new()),
         total_pushed: AtomicUsize::new(0),
         last_level_sent_ms: AtomicU64::new(0),
@@ -222,6 +228,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
     });
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_stopListening(
     _env: JNIEnv,
@@ -237,6 +246,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
     }
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(
     _env: JNIEnv,
@@ -255,6 +267,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
     *guard = None;
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_destroyNative(
     env: JNIEnv,
@@ -430,12 +445,10 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
         return;
     }
 
-    if engine::get_engine().is_none() {
-        if engine::ensure_loaded(&mut env, target).is_err() {
-            call_error(&mut env, target, ERROR_SERVER, shared.session_id);
-            clear_session(&shared);
-            return;
-        }
+    if engine::get_engine().is_none() && engine::ensure_loaded(&mut env, target).is_err() {
+        call_error(&mut env, target, ERROR_SERVER, shared.session_id);
+        clear_session(&shared);
+        return;
     }
 
     // The streaming/batch decision and the buffer claim happen under

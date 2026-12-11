@@ -28,6 +28,9 @@ fn cancel_flag(cancel_slot: &Mutex<Option<Arc<AtomicBool>>>) {
     }
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_initNative(
     env: JNIEnv,
@@ -76,6 +79,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
     engine::preload_in_background(&target_ref);
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_cleanupNative(
     _env: JNIEnv,
@@ -86,6 +92,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
     }
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_transcribeAudio(
     mut env: JNIEnv,
@@ -163,7 +172,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
             if cancelled.load(Ordering::SeqCst) {
                 return;
             }
-            if let Err(_) = engine::ensure_loaded(&mut env, obj) {
+            if engine::ensure_loaded(&mut env, obj).is_err() {
                 return;
             }
         }
@@ -202,6 +211,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
     });
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_cancelTranscription(
     _env: JNIEnv,

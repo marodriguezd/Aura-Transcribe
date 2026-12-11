@@ -13,6 +13,19 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   and the root `LICENSE` now carries the GPL-3.0 text.
 
 ### Changed
+- **One gauntlet command now runs every verification.** `scripts/gauntlet.sh`
+  — format check, clippy with warnings as errors, the Rust and JVM test
+  suites, and every Python guardrail — is the single command locally and
+  in CI: both workflows' validate jobs call it verbatim instead of
+  keeping their own step lists. Four rules that previously rested on
+  discipline alone gained machine gates in `scripts/check_repo_hygiene.py`
+  and the new `scripts/check_jni_callbacks.py`: the frozen IME files are
+  pinned by SHA-256, the NDK version must agree across Gradle and both
+  workflows, the backup posture (`allowBackup` off, every domain
+  excluded) is asserted, Kotlin sources are forbidden under `app/src/`,
+  and the JNI callback names/signatures Rust invokes are pinned against
+  the Java declarations. AGENTS.md now references the mechanisms instead
+  of restating them.
 - **The six remaining UI locales were reviewed and corrected.** A
   native-level pass over Spanish, German, French, Italian and Simplified
   Chinese (and the English base): one form of address per language,

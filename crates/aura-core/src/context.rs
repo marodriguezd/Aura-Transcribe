@@ -79,7 +79,7 @@ pub fn extract_ephemeral_terms(context: &str, max_terms: usize) -> Vec<String> {
 
     let mut candidates: Vec<Candidate> = dedup.into_values().collect();
     if candidates.len() > max_terms {
-        candidates.sort_by(|a, b| b.pos.cmp(&a.pos));
+        candidates.sort_by_key(|a| std::cmp::Reverse(a.pos));
         candidates.truncate(max_terms);
     }
     candidates.sort_by_key(|c| c.pos);
