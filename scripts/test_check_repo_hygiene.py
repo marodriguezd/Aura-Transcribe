@@ -170,6 +170,25 @@ class RunChecksTest(unittest.TestCase):
         self.assertEqual(len(violations), 1)
         self.assertIn("keystore policy", violations[0])
 
+    def test_manifest_without_process_attribute_passes(self):
+        self._track(
+            "app/src/main/AndroidManifest.xml",
+            b'<manifest><application><service android:name=".S" />'
+            b"</application></manifest>\n",
+        )
+        self.assertEqual(hyg.run_checks(self.root), [])
+
+    def test_manifest_with_process_attribute_is_reported(self):
+        self._track(
+            "app/src/main/AndroidManifest.xml",
+            b'<manifest><application><service android:name=".S" '
+            b'android:process=":remote" /></application></manifest>\n',
+        )
+        violations = hyg.run_checks(self.root)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("android:process", violations[0])
+        self.assertIn("single-process", violations[0])
+
     def test_multiple_violations_all_reported(self):
         self._track(".omg/state.json", b"{}\n")
         self._track("local.properties", b"sdk.dir=/tmp\n")
