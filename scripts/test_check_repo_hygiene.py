@@ -196,5 +196,86 @@ class RunChecksTest(unittest.TestCase):
         self.assertEqual(len(violations), 2)
 
 
+class KotlinSourceTest(unittest.TestCase):
+    def test_kotlin_under_app_src_is_flagged(self):
+        self.assertTrue(hyg.is_kotlin_source("app/src/main/java/com/x/Foo.kt"))
+        self.assertTrue(hyg.is_kotlin_source("app/src/test/java/com/x/FooTest.kt"))
+
+    def test_gradle_scripts_and_java_are_allowed(self):
+        self.assertFalse(hyg.is_kotlin_source("app/build.gradle.kts"))
+        self.assertFalse(hyg.is_kotlin_source("build.gradle.kts"))
+        self.assertFalse(hyg.is_kotlin_source("app/src/main/java/com/x/Foo.java"))
+
+
+class FrozenImeTest(unittest.TestCase):
+    def test_matching_hashes_pass(self):
+        self.assertEqual(hyg.find_frozen_violations(dict(hyg.FROZEN_FILE_HASHES)), [])
+
+    def test_changed_file_is_reported(self):
+        hashes = dict(hyg.FROZEN_FILE_HASHES)
+        path = "app/src/main/res/layout/ime_layout.xml"
+        hashes[path] = "0" * 64
+        violations = hyg.find_frozen_violations(hashes)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("ime_layout.xml", violations[0])
+        self.assertIn("frozen", violations[0])
+
+    def test_missing_file_is_reported(self):
+        violations = hyg.find_frozen_violations({})
+        self.assertEqual(len(violations), len(hyg.FROZEN_FILE_HASHES))
+
+
+class NdkSyncTest(unittest.TestCase):
+    GRADLE = 'android {\n    ndkVersion = "28.2.13676358"\n}\n'
+    WORKFLOW = 'run: "$SDKM" --install "ndk;28.2.13676358"\n'
+
+    def _workflows(self, text):
+        return {p: text for p in hyg.WORKFLOW_PATHS}
+
+    def test_in_sync_passes(self):
+        self.assertEqual(
+            hyg.find_ndk_violations(self.GRADLE, self._workflows(self.WORKFLOW)), []
+        )
+
+    def test_workflow_mismatch_is_reported(self):
+        bad = 'run: "$SDKM" --install "ndk;27.0.0"\n'
+        violations = hyg.find_ndk_violations(self.GRADLE, self._workflows(bad))
+        self.assertEqual(len(violations), len(hyg.WORKFLOW_PATHS))
+        self.assertIn("ndk;27.0.0", violations[0])
+
+    def test_missing_gradle_declaration_is_reported(self):
+        violations = hyg.find_ndk_violations("android {}\n", self._workflows(self.WORKFLOW))
+        self.assertEqual(len(violations), 1)
+        self.assertIn("ndkVersion", violations[0])
+
+
+class BackupPostureTest(unittest.TestCase):
+    MANIFEST = '<application android:allowBackup="false" />\n'
+    RULES = "".join(
+        '<exclude domain="%s" path="." />\n' % d for d in hyg.BACKUP_DOMAINS
+    )
+    EXTRACTION = RULES + RULES  # cloud-backup + device-transfer sections
+
+    def test_full_posture_passes(self):
+        self.assertEqual(
+            hyg.find_backup_violations(self.MANIFEST, self.EXTRACTION, self.RULES), []
+        )
+
+    def test_backup_enabled_is_reported(self):
+        violations = hyg.find_backup_violations(
+            '<application android:allowBackup="true" />\n', self.EXTRACTION, self.RULES
+        )
+        self.assertTrue(any("allowBackup" in v for v in violations))
+
+    def test_missing_domain_exclude_is_reported(self):
+        partial = self.RULES.replace('<exclude domain="file" path="." />\n', "")
+        violations = hyg.find_backup_violations(self.MANIFEST, self.EXTRACTION, partial)
+        self.assertTrue(any('"file"' in v for v in violations))
+
+    def test_extraction_needs_both_sections(self):
+        violations = hyg.find_backup_violations(self.MANIFEST, self.RULES, self.RULES)
+        self.assertEqual(len(violations), len(hyg.BACKUP_DOMAINS))
+
+
 if __name__ == "__main__":
     unittest.main()
