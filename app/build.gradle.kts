@@ -205,9 +205,8 @@ android {
     }
 
     // Source sets — the Rust-built .so files land in jniLibs via cargo-ndk.
-    // The bundled speech model is included only in release builds; debug builds
-    // ship without it to keep the APK under Telegram's 50 MB file-size limit.
-    // The app downloads the model from Hugging Face on first run in debug mode.
+    // No build variant bundles a speech model: models are downloaded in-app
+    // from the pinned catalogue (see AGENTS.md §5).
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
