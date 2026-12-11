@@ -15,7 +15,7 @@ public class SubtitleTranslationTargetsTest {
     @Test
     public void autoIsTheOnlyNoTranslationValue() {
         assertTrue(SubtitleTranslationTargets.isValid(SubtitleTranslationTargets.AUTO));
-        assertNull(SubtitleTranslationTargets.mlKitCode(SubtitleTranslationTargets.AUTO));
+        assertNull(SubtitleTranslationTargets.languageCode(SubtitleTranslationTargets.AUTO));
         assertTrue(SubtitleTranslationTargets.isValidSource(SubtitleTranslationTargets.AUTO));
     }
 
@@ -35,14 +35,14 @@ public class SubtitleTranslationTargetsTest {
     }
 
     @Test
-    public void mlKitCodesCoverTheShippedUiLocales() {
+    public void languageCodesCoverTheShippedUiLocales() {
         List<String> shipped = Arrays.asList("en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT", "ru-RU");
         for (String tag : shipped) {
             assertEquals(tag, SubtitleTranslationTargets.primaryTag(tag),
-                    SubtitleTranslationTargets.mlKitCode(tag));
+                    SubtitleTranslationTargets.languageCode(tag));
         }
-        assertNull(SubtitleTranslationTargets.mlKitCode("xx-XX"));
-        assertNull(SubtitleTranslationTargets.mlKitCode(null));
+        assertNull(SubtitleTranslationTargets.languageCode("xx-XX"));
+        assertNull(SubtitleTranslationTargets.languageCode(null));
     }
 
     @Test

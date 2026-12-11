@@ -33,7 +33,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     private static final String STATE_WAITING_OVERLAY = "state_waiting_overlay_permission";
     private static final String STATE_PROJECTION_STARTED = "state_projection_started";
     private MediaProjectionManager mProjectionManager;
-    private OnDeviceSubtitleTranslator mPrewarmTranslator;
     private boolean mWaitingForOverlayPermission = false;
     private boolean mProjectionStarted = false;
 
@@ -86,7 +85,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         findViewById(R.id.btn_live_subs_start).setOnClickListener(v -> beginSubtitleFlow());
         findViewById(R.id.btn_save_subtitle_srt).setOnClickListener(
                 v -> srtSaveLauncher.launch("subtitles.srt"));
-        prewarmTranslator();
     }
 
     @Override
@@ -159,36 +157,6 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         }
     }
 
-    private void prewarmTranslator() {
-        String target = SubtitlePrefs.getTranslationTarget(this);
-        String targetCode = SubtitleTranslationTargets.mlKitCode(target);
-        if (targetCode == null) return;
-
-        String source = SubtitlePrefs.getSourceLanguage(this);
-        String sourceCode = SubtitleTranslationTargets.primaryTag(source);
-        OnDeviceSubtitleTranslator translator = prewarmTranslatorInstance();
-        if (sourceCode == null) {
-            translator.prewarm("en", targetCode, null);
-            translator.prewarm("zh", targetCode, null);
-        } else {
-            translator.prewarm(sourceCode, targetCode, null);
-        }
-    }
-
-    private OnDeviceSubtitleTranslator prewarmTranslatorInstance() {
-        if (mPrewarmTranslator == null) mPrewarmTranslator = new OnDeviceSubtitleTranslator();
-        return mPrewarmTranslator;
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (mPrewarmTranslator != null) {
-            mPrewarmTranslator.cancelAll();
-            mPrewarmTranslator = null;
-        }
-        super.onDestroy();
-    }
-
     /** Copies the stored session .srt into the document the user picked. */
     private void writeStoredSrtTo(Uri uri) {
         new Thread(() -> {
@@ -240,8 +208,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 Snackbar.make(findViewById(android.R.id.content),
                         getString(R.string.subtitle_source_language_saved), Snackbar.LENGTH_LONG).show();
 
-                prewarmTranslator();
-            }
+                    }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
@@ -271,8 +238,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 SubtitlePrefs.setTranslationTarget(LiveSubtitleActivity.this, tag);
                 Snackbar.make(findViewById(android.R.id.content),
                         getString(R.string.subtitle_translation_saved), Snackbar.LENGTH_LONG).show();
-                prewarmTranslator();
-            }
+                    }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {

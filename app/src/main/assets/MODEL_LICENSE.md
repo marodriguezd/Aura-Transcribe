@@ -27,8 +27,8 @@ each obligation is satisfied in the distributed application.
   for each model that list links to. No MIT terms are asserted
   over either GGUF, and neither model license is asserted over the application
   code.
-- **Third-party libraries** (AndroidX, Material, OkHttp, Google Play Services,
-  ML Kit, `transcribe-cpp`, `ggml`, `cpal`, libc++ and the Rust crate graph)
+- **Third-party libraries** (AndroidX, Material, OkHttp,
+  `transcribe-cpp`, `ggml`, `cpal`, libc++ and the Rust crate graph)
   keep their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The GGUF is a separately licensed data asset that is downloaded or imported at

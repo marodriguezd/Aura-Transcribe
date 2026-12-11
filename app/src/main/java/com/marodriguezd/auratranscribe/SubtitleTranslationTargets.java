@@ -26,7 +26,7 @@ public final class SubtitleTranslationTargets {
         return tag != null && (tag.equals(AUTO) || TAGS.contains(tag));
     }
 
-    public static String mlKitCode(String tag) {
+    public static String languageCode(String tag) {
         String primary = primaryTag(tag);
         if (primary == null) return null;
         switch (primary) {

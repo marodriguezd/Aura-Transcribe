@@ -7,8 +7,9 @@
 > `com.marodriguezd.auratranscribe` (renamed 2026-12-10; the pre-rename ids
 > `com.auratranscribe.app` / `dev.notune.transcribe` survive only in history).
 > Version on `main`: **1.1.0 / versionCode 62** (`app/build.gradle.kts`).
-> Last published release: **1.0.4**. The `v1.1.0` tag has **not** been created;
-> publishing is the maintainer's decision, never an agent's.
+> Last published release: **1.1.0** (pre-release, 2026-12-11, tag `v1.1.0`);
+> promotion to Latest awaits the maintainer's device test — publishing is
+> the maintainer's decision, never an agent's.
 > This manual was rewritten from the code on 2026-12-11 (`main` at `94b7487`).
 > When this file and the code disagree, the code wins and this file is the bug.
 
@@ -80,7 +81,6 @@ scanned for `android:process`), with its own tests in
 | Java | 17 only — **no Kotlin source, no Jetpack Compose** | `app/build.gradle.kts` (`VERSION_17`) |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
-| ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 1.8.22 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
 | Rust | edition 2021, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
@@ -426,10 +426,15 @@ device-verified — **discipline only** at that layer.
 - **MediaProjection order (Android 14+) is mandatory:** consent intent →
   `startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)` →
   `getMediaProjection()`. Any setup failure stops the service.
-- Translation is optional and on-device (ML Kit): it reads the
-  `subtitle_translation_target` marker (never `model_translate`), runs a
-  serial FIFO queue with an LRU cache, and falls back to the original text
-  when Play Services or the language pack is unavailable.
+- Translation is optional and engine-backed: it reads the
+  `subtitle_translation_target` marker (never `model_translate`) and runs
+  through the `SubtitleTranslator` interface with a serial FIFO queue and
+  an LRU cache, falling back to the original text whenever the engine
+  reports unavailability. Since the GPL-3.0 relicense (§13) the only
+  engine in the build is `UnavailableSubtitleTranslator` — the
+  proprietary ML Kit engine was removed, so translation mode currently
+  always falls back — and a free replacement (Bergamot / Firefox
+  Translations, MPL-2.0) is planned behind the same interface.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
   `MAX_CUES = 500`) and persisted at session end to
   `filesDir()/last_subtitle_session.srt`, which the activity offers to
@@ -537,10 +542,14 @@ gate asserts the rules themselves).
 
 ## 13. Legal and packaging verification
 
-- App source is **MIT** (`LICENSE`, Copyright (c) 2025 Noah Mühl, preserved
-  unchanged from upstream and duplicated as `licenses/UPSTREAM-MIT.txt`;
-  `license = "MIT"` in all three `Cargo.toml` files). **The models are
-  not MIT and are never relicensed:** Nemotron is OpenMDW-1.1; Parakeet
+- App source is **GPL-3.0-only** (root `LICENSE` carries the GPL-3.0
+  text; `license = "GPL-3.0-only"` in all three `Cargo.toml` files). The
+  upstream-derived parts remain **MIT**: Copyright (c) 2025 Noah Mühl,
+  preserved verbatim in `licenses/UPSTREAM-MIT.txt` (the notices' §5
+  inventories the byte-identical files). No proprietary dependency may
+  be (re)introduced — that constraint is why ML Kit Translate was
+  removed in the relicense. **The models are not GPL and are never
+  relicensed:** Nemotron is OpenMDW-1.1; Parakeet
   TDT 0.6B v3, Parakeet TDT CTC 110M and Canary 180M are CC-BY-4.0;
   SenseVoice uses the FunASR model licence; Whisper Small, Qwen3-ASR and
   Cohere are Apache-2.0; Whisper Large-v3-Turbo is MIT per its conversion
@@ -556,7 +565,7 @@ gate asserts the rules themselves).
   to their packaged copies under `app/src/main/assets/`, and the built
   APK/AAB must contain them at their exact delivery paths, byte-identical
   to the repo sources. Never distribute audio fixtures.
-- `ABOUT.md` must contain "MIT License" and must not contain the
+- `ABOUT.md` must contain "GPL-3.0" and must not contain the
   forbidden-claims strings the gate carries (among them any CC-BY-4.0
   naming) — per-model licence detail belongs in `MODEL_LICENSE.md`, not
   in the About text.
@@ -657,9 +666,6 @@ small PR of its own (gate + its tests), maintainer-approved:
    assertion across `app/build.gradle.kts` and both workflows.
 4. **`allowBackup` / extraction rules (§4)** — a manifest assertion next
    to the `android:process` check in `scripts/check_repo_hygiene.py`.
-5. **README's privacy section** does not yet mention the opt-in cloud ASR
-   (§11.4) or the 9-model catalogue — a documentation debt to close in a
-   README pass, not a code defect.
-
 Already closed from this list: the single-process invariant (§2) gained
-its gate in `check_repo_hygiene.py` together with this rewrite.
+its gate in `check_repo_hygiene.py` together with this rewrite; the
+README privacy/catalogue debt was closed in PR #94.
