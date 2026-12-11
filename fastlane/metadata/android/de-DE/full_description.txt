@@ -1,0 +1,17 @@
+Aura Transcribe ist eine Sprache-zu-Text-App und ein Spracheingabedienst für Android, die vollständig auf dem Gerät arbeitet. Die Spracherkennung läuft zu 100 % lokal auf der CPU Ihres Geräts — mit einer Rust-Engine und GGML-Inferenzkernen — ganz ohne Netzwerkverbindung. Keine Konten, keine Telemetrie: Ihre Audiodaten verlassen das Gerät standardmäßig nicht.
+
+Es ist kein Sprachmodell in der App enthalten. Beim ersten Start wählen Sie eines aus einem festgelegten Katalog von neun Modellen — Nemotron 3.5 ASR Streaming 0.6B für Live-Diktate, Parakeet V3, Whisper, Qwen3-ASR, Cohere und weitere — und die App lädt es herunter, wobei sie vor der Installation die SHA-256-Prüfsumme verifiziert. Fertige Pakete kombinieren ein Sprachmodell mit einem begleitenden Sprachmodell zur Textbereinigung vollständig auf dem Gerät.
+
+Oberflächen:
+• Sprachtastatur (IME) für Diktate per Fingertipp in jeder App
+• System-Spracheingabe (RecognizerIntent und SpeechRecognizer-Dienst) für kompatible Tastaturen und Apps
+• Schwebende Diktatblase mit barrierefreiheit-gestütztem automatischem Einfügen (sonst Zwischenablage)
+• Live-Untertitel für Geräteaudio (Podcasts, Medien, Videoanrufe) über MediaProjection
+• Transkription von Audiodateien (bis 30 Minuten), mit SRT-Export
+• Benutzerdefiniertes Wörterbuch, Textbausteine, Diktatverlauf, Notizen und Stile pro App
+
+Zwei optionale Ausnahmen existieren, beide standardmäßig deaktiviert und beide mit Ihrem eigenen API-Schlüssel: Ein OpenAI-kompatibler Dienst (oder ein heruntergeladenes Sprachmodell auf dem Gerät) kann den erkannten Text nachbearbeiten — gesendet wird nur Text, niemals Audio — und ein Cloud-Sprachdienst kann Audiodateien transkribieren, wenn Sie ihn ausdrücklich für diese Oberfläche auswählen. Jeder Cloud-Fehler fällt auf die Erkennung auf dem Gerät zurück, und die App weist darauf hin.
+
+Voraussetzungen: Android 8.0 (API 26) oder neuer, arm64-v8a-Gerät mit ARMv8.2-A-CPU (dotprod + fp16).
+
+Aura Transcribe ist freie Software (GPL-3.0), ein unabhängiger Fork von Offline Voice Input von Noah Mühl (MIT). Die herunterladbaren Sprachmodelle behalten ihre eigenen Lizenzen, die im Dokument MODEL_LICENSE der App verzeichnet sind.
