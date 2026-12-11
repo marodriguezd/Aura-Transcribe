@@ -1310,7 +1310,27 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     public void onStatusUpdate(String status) {
-        runOnUiThread(() -> statusText.setText(status));
+        // The engine's status strings are free-form English; only the
+        // known happy states are fit to show. Errors and anything
+        // unrecognised become one friendly line (ModelStatusText), and
+        // the raw status goes to the log instead of the screen.
+        ModelStatusText.Kind kind = ModelStatusText.classify(status);
+        if (kind == ModelStatusText.Kind.PROBLEM) {
+            Log.w(TAG, "Engine reported a model problem: " + status);
+        }
+        final int resId;
+        switch (kind) {
+            case READY:
+                resId = R.string.status_ready;
+                break;
+            case LOADING:
+                resId = R.string.models_loading;
+                break;
+            default:
+                resId = R.string.models_status_problem;
+                break;
+        }
+        runOnUiThread(() -> statusText.setText(resId));
     }
 
     private native void reloadModelNative(ModelsActivity activity);
