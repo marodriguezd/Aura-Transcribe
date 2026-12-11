@@ -1,0 +1,17 @@
+Aura Transcribe es una aplicación de voz a texto y un servicio de entrada de voz para Android que funciona en el propio dispositivo. El reconocimiento de voz se ejecuta 100 % en local, en la CPU de tu móvil — con un motor en Rust y núcleos de inferencia GGML — sin necesidad de conexión a la red. Sin cuentas y sin telemetría: tu audio no sale del dispositivo por defecto.
+
+La app no incluye ningún modelo de voz. Al usarla por primera vez eliges uno de un catálogo fijado de nueve modelos — Nemotron 3.5 ASR Streaming 0.6B para el dictado en directo, Parakeet V3, Whisper, Qwen3-ASR, Cohere y otros — y la app lo descarga verificando su SHA-256 antes de instalarlo. Los packs preparados combinan un modelo de voz con un modelo de lenguaje acompañante para limpiar el texto sin salir del dispositivo.
+
+Superficies:
+• Teclado de voz (IME) para dictar con un toque en cualquier app
+• Dictado por voz del sistema (RecognizerIntent y servicio SpeechRecognizer) para teclados y apps compatibles
+• Burbuja flotante de dictado con pegado automático asistido por accesibilidad (o portapapeles si no)
+• Subtítulos en vivo del audio del dispositivo (podcasts, multimedia, videollamadas) mediante MediaProjection
+• Transcripción de archivos de audio (hasta 30 minutos), con exportación SRT
+• Diccionario personalizado, fragmentos, historial de dictados, notas y estilos por app
+
+Existen dos excepciones opcionales, ambas desactivadas por defecto y ambas con tu propia clave API: un servicio compatible con OpenAI (o un modelo de lenguaje descargado en el dispositivo) puede posprocesar el texto transcrito — solo se envía texto, nunca audio — y un servicio de voz en la nube puede transcribir archivos de audio cuando lo seleccionas expresamente para esa superficie. Cualquier fallo de la nube vuelve a la transcripción en el dispositivo, y la app lo indica.
+
+Requisitos: Android 8.0 (API 26) o posterior, dispositivo arm64-v8a con CPU ARMv8.2-A (dotprod + fp16).
+
+Aura Transcribe es software libre (GPL-3.0), un fork independiente de Offline Voice Input de Noah Mühl (MIT). Los modelos de voz descargables conservan sus propias licencias, registradas en el documento MODEL_LICENSE de la app.

@@ -1,0 +1,17 @@
+Aura Transcribe è un'applicazione di trascrizione vocale e un servizio di input vocale per Android che funziona interamente sul dispositivo. Il riconoscimento vocale viene eseguito al 100 % in locale sulla CPU del dispositivo — con un motore in Rust e kernel di inferenza GGML — senza bisogno di una connessione di rete. Nessun account, nessuna telemetria: per impostazione predefinita l'audio non lascia mai il dispositivo.
+
+Nessun modello vocale è incluso nell'app. Al primo utilizzo ne scegli uno da un catalogo fissato di nove modelli — Nemotron 3.5 ASR Streaming 0.6B per la dettatura in diretta, Parakeet V3, Whisper, Qwen3-ASR, Cohere e altri — e l'app lo scarica verificandone il SHA-256 prima dell'installazione. I pacchetti pronti abbinano un modello vocale a un modello linguistico di supporto per la pulizia del testo interamente sul dispositivo.
+
+Superfici:
+• Tastiera vocale (IME) per dettare con un tocco in qualsiasi app
+• Dettatura vocale di sistema (RecognizerIntent e servizio SpeechRecognizer) per tastiere e app compatibili
+• Bolla di dettatura flottante con incolla automatico assistito dall'accessibilità (in alternativa, appunti)
+• Sottotitoli in tempo reale dell'audio del dispositivo (podcast, contenuti multimediali, videochiamate) tramite MediaProjection
+• Trascrizione di file audio (fino a 30 minuti), con esportazione SRT
+• Dizionario personalizzato, frammenti, cronologia delle dettature, note e stili per app
+
+Esistono due eccezioni facoltative, entrambe disattivate per impostazione predefinita ed entrambe con la tua chiave API: un servizio compatibile con OpenAI (o un modello linguistico scaricato sul dispositivo) può post-elaborare il testo trascritto — viene inviato solo il testo, mai l'audio — e un servizio vocale cloud può trascrivere file audio quando lo selezioni esplicitamente per quella superficie. Qualsiasi errore del cloud ripiega sulla trascrizione sul dispositivo, e l'app lo segnala.
+
+Requisiti: Android 8.0 (API 26) o successivo, dispositivo arm64-v8a con CPU ARMv8.2-A (dotprod + fp16).
+
+Aura Transcribe è software libero (GPL-3.0), un fork indipendente di Offline Voice Input di Noah Mühl (MIT). I modelli vocali scaricabili mantengono le proprie licenze, registrate nel documento MODEL_LICENSE dell'app.

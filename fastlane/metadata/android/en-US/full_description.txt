@@ -1,0 +1,17 @@
+Aura Transcribe is an on-device speech-to-text application and voice input service for Android. Speech recognition runs 100% locally on your device CPU — powered by Rust and GGML inference kernels — without requiring a network connection. No accounts, no telemetry: your audio never leaves your device by default.
+
+No speech model is bundled with the app. On first use you pick one from a pinned catalogue of nine models — Nemotron 3.5 ASR Streaming 0.6B for live streaming dictation, Parakeet V3, Whisper, Qwen3-ASR, Cohere and others — and the app downloads it, verifying the file's SHA-256 before installing it. Ready-made packs pair a speech model with a companion language model for fully on-device text cleanup.
+
+Surfaces:
+• Voice keyboard (IME) for one-tap dictation in any app
+• System voice typing (RecognizerIntent and SpeechRecognizer service) for compatible keyboards and apps
+• Floating dictation bubble with optional accessibility-assisted auto-paste (clipboard fallback otherwise)
+• Live subtitles for device audio (podcasts, media, video calls) via MediaProjection
+• Audio file transcription (up to 30 minutes), with SRT export
+• Custom dictionary, snippets, dictation history, notes and per-app style rules
+
+Two opt-in exceptions exist, both off by default and both bring-your-own-key: an OpenAI-compatible service (or a downloaded on-device language model) can post-process transcribed text — only text is sent, never audio — and a cloud speech service can transcribe audio files when you explicitly select it for that surface. Any cloud failure falls back to on-device transcription, and the app says so.
+
+Requirements: Android 8.0 (API 26) or later, arm64-v8a device with an ARMv8.2-A CPU (dotprod + fp16).
+
+Aura Transcribe is free and open-source software (GPL-3.0), an independent fork of Offline Voice Input by Noah Mühl (MIT). The downloadable speech models keep their own licences, recorded in the app's MODEL_LICENSE document.
