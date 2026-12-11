@@ -410,6 +410,15 @@
     <string name="floating_bubble_mode_expanded">Cartão expandido</string>
     <string name="floating_overlay_permission_title">Permissão de sobreposição necessária</string>
     <string name="floating_overlay_permission_msg">Conceda a permissão Sobrepor a outros aplicativos para usar a bolha flutuante de ditado.</string>
+    <string name="restricted_guide_title">Um passo extra do Android</string>
+    <string name="restricted_guide_intro">A Aura foi instalada fora da Google Play, por isso o Android bloqueia esta permissão até permitir as definições restritas uma vez. Demora menos de um minuto:</string>
+    <string name="restricted_guide_step1">1. Abra a página de informações da aplicação Aura (botão abaixo).</string>
+    <string name="restricted_guide_step2">2. Toque nos três pontos (⋮) no canto superior direito, escolha «Permitir definições restritas» e confirme com o PIN ou impressão digital.</string>
+    <string name="restricted_guide_step3_overlay">3. Volte aqui e ative a bolha outra vez: o Android já o deixará permitir «Mostrar sobre outras aplicações».</string>
+    <string name="restricted_guide_step3_accessibility">3. Volte aqui e continue: o Android já o deixará ativar o serviço de acessibilidade da Aura.</string>
+    <string name="restricted_guide_open_app_info">Abrir informações da app</string>
+    <string name="restricted_guide_continue">Já feito — continuar</string>
+    <string name="restricted_guide_later">Agora não</string>
     <string name="floating_service_name">Sobreposição de ditado flutuante</string>
     <string name="floating_service_description">Bolha flutuante para ditado de voz rápido e painel sobreposto.</string>
     <string name="floating_notification_stop">Parar</string>

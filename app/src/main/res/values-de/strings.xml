@@ -410,6 +410,15 @@
     <string name="floating_bubble_mode_expanded">Erweiterte Karte</string>
     <string name="floating_overlay_permission_title">Überlagerungsberechtigung erforderlich</string>
     <string name="floating_overlay_permission_msg">Bitte erteilen Sie die Berechtigung Über anderen Apps anzeigen, um die schwebende Diktierblase zu verwenden.</string>
+    <string name="restricted_guide_title">Ein zusätzlicher Schritt von Android</string>
+    <string name="restricted_guide_intro">Aura wurde von außerhalb von Google Play installiert, daher blockiert Android diese Berechtigung, bis du einmalig eingeschränkte Einstellungen zulässt. Das dauert weniger als eine Minute:</string>
+    <string name="restricted_guide_step1">1. Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
+    <string name="restricted_guide_step2">2. Tippe oben rechts auf die drei Punkte (⋮), wähle „Eingeschränkte Einstellungen zulassen“ und bestätige mit PIN oder Fingerabdruck.</string>
+    <string name="restricted_guide_step3_overlay">3. Komm hierher zurück und schalte die Blase erneut ein: Android lässt dich nun „Über anderen Apps einblenden“ erlauben.</string>
+    <string name="restricted_guide_step3_accessibility">3. Komm hierher zurück und fahre fort: Android lässt dich nun den Bedienungshilfen-Dienst von Aura einschalten.</string>
+    <string name="restricted_guide_open_app_info">App-Info öffnen</string>
+    <string name="restricted_guide_continue">Schon erledigt — weiter</string>
+    <string name="restricted_guide_later">Nicht jetzt</string>
     <string name="floating_service_name">Schwebendes Diktat-Overlay</string>
     <string name="floating_service_description">Schwebende Blase für schnelle Spracheingabe und Overlay-Bedienfeld.</string>
     <string name="floating_notification_stop">Beenden</string>

@@ -410,6 +410,15 @@
     <string name="floating_bubble_mode_expanded">Tarjeta expandida</string>
     <string name="floating_overlay_permission_title">Permiso de superposición requerido</string>
     <string name="floating_overlay_permission_msg">Concede el permiso de Mostrar sobre otras aplicaciones para usar la burbuja flotante de dictado.</string>
+    <string name="restricted_guide_title">Un paso extra de Android</string>
+    <string name="restricted_guide_intro">Aura se instaló desde fuera de Google Play, así que Android bloquea este permiso hasta que permitas los ajustes restringidos una vez. Lleva menos de un minuto:</string>
+    <string name="restricted_guide_step1">1. Abre la ficha de la app de Aura (botón de abajo).</string>
+    <string name="restricted_guide_step2">2. Toca los tres puntos (⋮) de arriba a la derecha, elige «Permitir ajustes restringidos» y confirma con tu PIN o huella.</string>
+    <string name="restricted_guide_step3_overlay">3. Vuelve aquí y activa la burbuja otra vez: Android ya te dejará permitir «Mostrar sobre otras aplicaciones».</string>
+    <string name="restricted_guide_step3_accessibility">3. Vuelve aquí y continúa: Android ya te dejará activar el servicio de accesibilidad de Aura.</string>
+    <string name="restricted_guide_open_app_info">Abrir la ficha de la app</string>
+    <string name="restricted_guide_continue">Ya lo hice — continuar</string>
+    <string name="restricted_guide_later">Ahora no</string>
     <string name="floating_service_name">Superposición de dictado flotante</string>
     <string name="floating_service_description">Burbuja flotante para dictado de voz rápido y panel superpuesto.</string>
     <string name="floating_notification_stop">Detener</string>

@@ -410,6 +410,15 @@
     <string name="floating_bubble_mode_expanded">Развёрнутая карточка</string>
     <string name="floating_overlay_permission_title">Требуется разрешение на наложение</string>
     <string name="floating_overlay_permission_msg">Предоставьте разрешение на отображение поверх других приложений для использования плавающего пузыря диктовки.</string>
+    <string name="restricted_guide_title">Один дополнительный шаг Android</string>
+    <string name="restricted_guide_intro">Aura установлена не из Google Play, поэтому Android блокирует это разрешение, пока вы один раз не разрешите ограниченные настройки. Это займёт меньше минуты:</string>
+    <string name="restricted_guide_step1">1. Откройте страницу сведений о приложении Aura (кнопка ниже).</string>
+    <string name="restricted_guide_step2">2. Нажмите три точки (⋮) в правом верхнем углу, выберите «Разрешить ограниченные настройки» и подтвердите PIN-кодом или отпечатком пальца.</string>
+    <string name="restricted_guide_step3_overlay">3. Вернитесь сюда и снова включите всплывающий индикатор: теперь Android позволит разрешить «Поверх других приложений».</string>
+    <string name="restricted_guide_step3_accessibility">3. Вернитесь сюда и продолжите: теперь Android позволит включить службу специальных возможностей Aura.</string>
+    <string name="restricted_guide_open_app_info">Открыть сведения о приложении</string>
+    <string name="restricted_guide_continue">Уже сделано — продолжить</string>
+    <string name="restricted_guide_later">Не сейчас</string>
     <string name="floating_service_name">Плавающий оверлей диктовки</string>
     <string name="floating_service_description">Плавающий пузырек для быстрого голосового ввода и панель управления.</string>
     <string name="floating_notification_stop">Остановить</string>

@@ -438,6 +438,15 @@
     <string name="floating_bubble_mode_expanded">Expanded card</string>
     <string name="floating_overlay_permission_title">Overlay Permission Required</string>
     <string name="floating_overlay_permission_msg">Please grant Display Over Other Apps permission to use the floating dictation bubble.</string>
+    <string name="restricted_guide_title">One extra step from Android</string>
+    <string name="restricted_guide_intro">Aura was installed from outside Google Play, so Android blocks this permission until you allow restricted settings once. It takes less than a minute:</string>
+    <string name="restricted_guide_step1">1. Open Aura\'s app info page (button below).</string>
+    <string name="restricted_guide_step2">2. Tap the three dots (⋮) in the top-right corner, choose \"Allow restricted settings\" and confirm with your PIN or fingerprint.</string>
+    <string name="restricted_guide_step3_overlay">3. Come back here and turn the bubble on again: Android will now let you allow \"Display over other apps\".</string>
+    <string name="restricted_guide_step3_accessibility">3. Come back here and continue: Android will now let you turn on Aura\'s accessibility service.</string>
+    <string name="restricted_guide_open_app_info">Open app info</string>
+    <string name="restricted_guide_continue">Already done — continue</string>
+    <string name="restricted_guide_later">Not now</string>
     <string name="floating_service_name">Floating Dictation Overlay</string>
     <string name="floating_service_description">Floating bubble for quick voice dictation and overlay panel.</string>
     <string name="floating_notification_stop">Stop</string>
