@@ -72,6 +72,27 @@ public class TranscribeFileActivity extends AppCompatActivity {
     // rest of the file on the first cloud failure, and cloudNotice
     // records why the on-device engine ended up doing the work so the
     // result screen can say so.
+    //
+    // Pipeline-shape note (see RefinementStage): the pipeline's stages
+    // are meant to be interchangeable behind one contract, and the
+    // refinement stage already is (RefinementStages). The ASR stage of
+    // THIS surface is not behind an AsrStage contract yet, deliberately:
+    // its two engines run on different execution models — the cloud
+    // client is a synchronous request/response the decode thread calls
+    // inline, while the on-device engine is an asynchronous JNI call
+    // whose result arrives in onTextTranscribed under the pendingChunk
+    // latch, with the opId guard, the cue bookkeeping and the wait loop
+    // all living here. A common contract would have to own that whole
+    // decode-loop state, so unifying this surface is a documented next
+    // step (progress.md §2.AW), not something to fake with a thin
+    // wrapper around only the cloud branch.
+    //
+    // Live dictation is a harder boundary, not a missing case: its
+    // audio is captured and owned by the Rust session (voice_session.rs)
+    // and never reaches Java as PCM, so no Java-side stage — cloud or
+    // otherwise — can serve live ASR today. Wiring it would need a new
+    // audio path out of the native session; until then the cloud engine
+    // serves only this file surface, by design.
     private static final int CLOUD_NOTICE_NONE = 0;
     private static final int CLOUD_NOTICE_FELL_BACK = 1;
     private static final int CLOUD_NOTICE_NOT_CONFIGURED = 2;

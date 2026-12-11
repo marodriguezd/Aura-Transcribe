@@ -421,11 +421,18 @@ public class PostProcessor {
                                       final PostProcessCallback callback, boolean forceRequest) {
         if (validator != null && !validator.getAsBoolean()) return;
 
-        if (SettingsManager.PROVIDER_LOCAL_LLM.equals(settings.getProviderId())) {
-            runLocalLlmRequest(rawText, safeContext, callback, forceRequest);
-            return;
-        }
+        // The one routing point of the pipeline's refinement stage:
+        // RefinementStages resolves the configured provider to the stage
+        // that serves this request (on-device LLM, cloud provider, or no
+        // refinement), so every surface and every local/cloud combination
+        // flows through the same contract instead of branching here.
+        RefinementStages.resolve(settings.getProviderId())
+                .refine(this, rawText, safeContext, forceRequest, callback);
+    }
 
+    /** Stage entry point for {@link CloudRefinementStage}. */
+    void runCloudStage(final String rawText, final DictationContext safeContext,
+                       final PostProcessCallback callback, boolean forceRequest) {
         settings.readApiKey(continuationExecutor(), credential -> {
             if (validator != null && !validator.getAsBoolean()) return;
             boolean providerAvailable = SettingsManager.isProviderAvailable(settings.getProviderId());
@@ -439,6 +446,24 @@ public class PostProcessor {
                     credential != null
                             && credential.status() == ApiKeyRead.Status.UNREADABLE);
         });
+    }
+
+    /**
+     * Stage entry point for {@link NoRefinementStage}: the configured
+     * provider is not in the catalogue, so nothing may refine. An
+     * ordinary dictation delivers the raw transcript; a forced
+     * (diagnostic) run reports the provider as unavailable instead of
+     * sending traffic to a provider that no longer exists. These are
+     * exactly the outcomes the cloud path produced for an unavailable
+     * provider before the stage routing existed.
+     */
+    void runUnavailableStage(final String rawText, final PostProcessCallback callback,
+                             boolean forceRequest) {
+        if (forceRequest) {
+            dispatchToUi(() -> callback.onError(UNAVAILABLE_PROVIDER_ERROR));
+        } else {
+            dispatchToUi(() -> callback.onSuccess(rawText));
+        }
     }
 
     private void runRequest(final String rawText, final DictationContext context,
@@ -574,9 +599,10 @@ public class PostProcessor {
         return new RenderedMessages(cleanSystem, userPrompt);
     }
 
-    private void runLocalLlmRequest(final String rawText, final DictationContext context,
-                                    final PostProcessCallback callback,
-                                    final boolean forceRequest) {
+    /** Stage entry point for {@link LocalLlmRefinementStage}. */
+    void runLocalLlmRequest(final String rawText, final DictationContext context,
+                            final PostProcessCallback callback,
+                            final boolean forceRequest) {
         final LocalRequestHandle handle = new LocalRequestHandle(localRunner);
         LOCAL_REQUESTS.put(handle, owner != null ? owner : LOCAL_NO_OWNER);
 
@@ -921,7 +947,11 @@ public class PostProcessor {
 
     private void startFetchModels(final ModelsCallback callback) {
         if (validator != null && !validator.getAsBoolean()) return;
-        if (SettingsManager.PROVIDER_LOCAL_LLM.equals(settings.getProviderId())) {
+        // The model list belongs to the cloud stage; the local stage has
+        // no remote list to fetch. The provider-to-backend mapping is the
+        // resolver's, here as everywhere else.
+        if (RefinementStages.resolve(settings.getProviderId()).kind()
+                == RefinementStage.Kind.LOCAL_LLM) {
             dispatchToUi(() -> callback.onError(MISSING_LOCAL_MODEL_ERROR));
             return;
         }
