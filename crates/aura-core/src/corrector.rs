@@ -5,6 +5,9 @@ use crate::phonetic::{levenshtein_distance, phonetic_key};
 
 pub const MAX_PHONETIC_DISTANCE: usize = 2;
 
+/// A word's precomputed bigram counts paired with its vector norm.
+type WordBigrams = (HashMap<(char, char), u32>, f64);
+
 const EPHEMERAL_MIN_CHARS_DIST_1: usize = 5;
 const EPHEMERAL_MIN_CHARS_DIST_2: usize = 7;
 const EPHEMERAL_MIN_COSINE_DIST_1: f64 = 0.35;
@@ -125,7 +128,7 @@ fn best_match(word_lower: &str, terms: &[Term], ephemeral: bool) -> Option<usize
     }
 
     let mut best: Option<(usize, f64, usize)> = None;
-    let mut word_bigrams: Option<(HashMap<(char, char), u32>, f64)> = None;
+    let mut word_bigrams: Option<WordBigrams> = None;
 
     for (idx, t) in terms.iter().enumerate() {
         if ephemeral && t.key_chars < 3 {
