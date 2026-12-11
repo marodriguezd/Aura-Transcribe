@@ -60,3 +60,10 @@ __pycache__/
 .pytest_cache/
 *.lock
 !Cargo.lock
+
+# Internal working documents (agent trackers and plans) live locally
+# only — the public repo carries the product documentation.
+internal/
+/progress.md
+/PROGRESS.md
+/plan.md
