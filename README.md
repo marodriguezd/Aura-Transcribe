@@ -2,9 +2,9 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--37)-blue.svg)](https://developer.android.com)
 [![Architecture](https://img.shields.io/badge/ABI-arm64--v8a-orange.svg)](#requirements--compatibility)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-The application source code is licensed under MIT. Third-party components keep their own terms, and the speech models the app downloads are **not** MIT: Nemotron is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1) and Parakeet under its own Creative Commons terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
+The application source code is licensed under the GNU General Public License v3.0 only (GPL-3.0-only). Aura is a fork of an MIT-licensed upstream: the upstream-derived parts remain under the MIT License, whose text and copyright are preserved in [licenses/UPSTREAM-MIT.txt](licenses/UPSTREAM-MIT.txt). Third-party components keep their own terms, and the speech models the app downloads are **not** GPL: Nemotron is distributed under the OpenMDW License Agreement 1.1 (OpenMDW-1.1) and Parakeet under its own Creative Commons terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [MODEL_LICENSE.md](MODEL_LICENSE.md).
 
 Aura Transcribe is an on-device speech-to-text application and voice input service for Android. Powered by Rust, ARM NEON SIMD optimizations, and GGML inference kernels, it performs speech recognition locally on the device CPU without requiring an active network connection.
 
@@ -25,7 +25,7 @@ The application functions across multiple Android integration points, providing 
 - **Dedicated Input Method Editor (IME):** Includes a standalone voice keyboard for one-tap dictation across apps using standard input method switching.
 - **Voice Recognition Service:** Implements the system `SpeechRecognizer` service API for third-party keyboard and app integrations.
 - **Floating Dictation Overlay:** Provides a draggable microphone overlay (`SYSTEM_ALERT_WINDOW`) for dictation from any screen. When enabled, an optional Accessibility Service (`FloatingDictationAccessibilityService`) inserts transcribed text directly into the focused field of the active application. If accessibility access is not granted, text is copied to the clipboard.
-- **Real-Time Live Subtitles:** Captions internal device audio streams (podcasts, media playback, video calls) locally via the system MediaProjection API, with optional on-device translation of finalized captions using Google ML Kit.
+- **Real-Time Live Subtitles:** Captions internal device audio streams (podcasts, media playback, video calls) locally via the system MediaProjection API, with optional translation of finalized captions. The proprietary ML Kit translation engine was removed for the GPL-3.0 relicense, so translation currently reports unavailable and captions stay in the original language; a free replacement engine is planned.
 - **Audio File Transcription:** Transcribes pre-recorded audio files directly on-device, with an optional bring-your-own-key cloud engine (OpenAI, Groq, Gemini, or a custom OpenAI-compatible endpoint) that falls back to on-device transcription on any failure.
 - **Multi-Device Audio Routing:** Dynamically detects and routes audio from internal microphones, USB audio interfaces, and Bluetooth headsets (SCO and BLE Audio) with automatic switching and manual overrides.
 - **Language Coverage:**
@@ -256,6 +256,8 @@ in both artifacts (`assets/…` in the APK, `base/assets/…` in the AAB), and
 This repository is an independent fork of [Offline Voice Input](https://github.com/notune/android_transcribe_app) (`notune/android_transcribe_app`), originally created by Noah Mühl and based on upstream release [v0.1.18](https://github.com/notune/android_transcribe_app/commit/d95e3a7e5555fa7309975751dc790e2c96387a28).
 
 Subsequent additions and architectural changes in this fork—including multi-device audio routing, floating dictation overlays, optional remote text post-processing, and multi-surface integrations—were developed independently and are not associated with the original upstream author.
+
+This fork's own code — and the combined work — is distributed under the GNU General Public License v3.0 only (GPL-3.0-only). The upstream-derived parts remain under the MIT License, preserved verbatim in [licenses/UPSTREAM-MIT.txt](licenses/UPSTREAM-MIT.txt).
 
 ### Third-Party Credits
 

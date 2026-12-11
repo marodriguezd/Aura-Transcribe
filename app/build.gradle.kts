@@ -295,13 +295,6 @@ dependencies {
     // OpenAI-compatible /chat/completions endpoint.
     implementation(libs.okhttp)
 
-    // Live-subtitle translation (fork addition): on-device text translation
-    // (ML Kit). Language packs are downloaded through Google Play Services on
-    // first use; the actual translation runs fully on-device and works offline
-    // afterwards. On devices without Play Services the translator falls back
-    // to showing the original subtitle text (see OnDeviceSubtitleTranslator).
-    implementation(libs.mlkit.translate)
-
     // One-time compatibility migration for API keys saved by v0.1.19–v0.1.21
     // in EncryptedSharedPreferences. New writes go through the encrypted
     // SecureCredentialStore (AES-256-GCM + AndroidKeyStore); this dependency is
@@ -736,7 +729,7 @@ fun missingRequiredProjectLibs(presentLibNames: List<String>): List<String> =
 /**
  * Runs [verifier] over every project library (labeled with its file name) and
  * over every merged dependency library (labeled by the caller, e.g.
- * `debug/arm64-v8a/libtranslate_jni.so`), collecting failures instead of
+ * `debug/arm64-v8a/libunrelated_dependency.so`), collecting failures instead of
  * stopping at the first one.
  *
  * The report fails when a required project library is absent or when the
@@ -875,7 +868,7 @@ fun runNativeAlignmentGate(workDir: File) {
     val engine = "libandroid_transcribe_app.so"
     val llmEngine = "libaura_llm.so"
     val cppShared = "libc++_shared.so"
-    val unrelated = "libtranslate_jni.so"
+    val unrelated = "libunrelated_dependency.so"
 
     val lib: (String) -> File = { name ->
         File(workDir, name).apply {
@@ -913,7 +906,7 @@ fun runNativeAlignmentGate(workDir: File) {
     )
 
     // 5. All required project libraries present and aligned: pass, and the dependency
-    //    libraries from the merged output keep being verified (mlkit-translate
+    //    libraries from the merged output keep being verified (dependency-library
     //    regression coverage).
     expectNativeAlignmentOutcome(
         "all project libraries present", listOf(lib(engine), lib(llmEngine), lib(cppShared)),

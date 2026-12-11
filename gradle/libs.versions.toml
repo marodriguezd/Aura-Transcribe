@@ -10,11 +10,6 @@ androidxAppcompat = "1.8.0"
 androidxActivity = "1.13.0"
 material = "1.14.0"
 okhttp = "4.12.0"
-# 17.0.3 is the first release whose arm64-v8a libtranslate_jni.so is 16 KB
-# page-size aligned. 17.0.2 ships a 4 KB-aligned ELF, which cannot be loaded on
-# a 16 KB-page Android 17 device. Do not downgrade; checkNativeAlignment fails
-# the build if this regresses.
-mlkitTranslate = "17.0.3"
 securityCrypto = "1.1.0-alpha06"
 junit = "4.13.2"
 json = "20240303"
@@ -29,7 +24,6 @@ androidx-activity = { module = "androidx.activity:activity", version.ref = "andr
 material = { module = "com.google.android.material:material", version.ref = "material" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
-mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 junit = { module = "junit:junit", version.ref = "junit" }
 json = { module = "org.json:json", version.ref = "json" }

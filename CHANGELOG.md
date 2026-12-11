@@ -4,6 +4,23 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Added
+- **The application is now GPL-3.0.** The fork's own code — and the combined
+  work — is distributed under the GNU General Public License v3.0 only
+  (GPL-3.0-only), replacing MIT as the application's license. The
+  upstream-derived parts remain under the MIT License: Noah Mühl's copyright
+  and the MIT text are preserved verbatim in `licenses/UPSTREAM-MIT.txt`,
+  and the root `LICENSE` now carries the GPL-3.0 text.
+
+### Removed
+- **The ML Kit translation engine is gone.** Google's proprietary ML Kit
+  Translate SDK (and the Play Services modules only it pulled in) cannot
+  ship inside a GPL-3.0 work, so live-subtitle translation currently
+  reports unavailable and captions stay in the original language — the same
+  fallback ML Kit itself used on devices without Play Services. A free
+  replacement (Bergamot / Firefox Translations, MPL-2.0) is planned behind
+  the existing `SubtitleTranslator` interface.
+
 ## [1.1.0] - 2026-12-11 (versionCode 62)
 
 ### Added
