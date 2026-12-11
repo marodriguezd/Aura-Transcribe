@@ -76,7 +76,7 @@ fn strip_think_blocks(input: &str) -> String {
 
     if let Some(first_close) = lower.find(close_tag) {
         let first_open = lower.find(open_tag);
-        if first_open.map_or(true, |o| first_close < o) {
+        if first_open.is_none_or(|o| first_close < o) {
             cursor = first_close + close_tag.len();
         }
     }

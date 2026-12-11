@@ -103,6 +103,9 @@ fn jni_guard<'local, T>(
     })
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeLoadModel(
     mut env: JNIEnv,
@@ -126,6 +129,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
     })
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeGenerate(
     mut env: JNIEnv,
@@ -164,6 +170,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
     )
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeCancel(
     mut env: JNIEnv,
@@ -172,6 +181,9 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
     jni_guard(&mut env, "nativeCancel", (), |_| engine::cancel());
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeUnload(
     mut env: JNIEnv,
