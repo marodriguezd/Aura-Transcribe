@@ -1,6 +1,6 @@
-# progress.md — 1.0.10: documentación al día y backlog técnico
+# progress.md — 1.1.0: release preparada, publicación pendiente de Miguel
 
-> **Estado: `1.0.10` COMPLETA en `main` `deb103d` (última fusión: PR `#59`, packs ASR+LLM). En curso: el plan de arreglos de la auditoría completa del 10 dic 2026 (13 ramas, una a una). La publicación (tags `v1.0.9`/`v1.0.10` y release) sigue sin hacerse: la decide Miguel.**
+> **Estado: `1.1.0` PREPARADA en la rama `release/1.1.0` sobre `main` `acc92b0` (última fusión: PR `#84`, renombrado de identidad). La 1.0.10 quedó como numeración interna sin publicar; la última release pública es la 1.0.4. La publicación (tag `v1.1.0` como PRE-RELEASE) espera las comprobaciones de Miguel en `A059` y su orden expresa.**
 > Reglas permanentes del repositorio: `AGENTS.md` (§4 y §7). El plan de `1.0.9` vive en `plan.md` como registro cerrado.
 > Este archivo es el **único tracker** de `1.0.10`: todo cambio actualiza §1, §2 y §6 en el mismo commit.
 
@@ -22,16 +22,16 @@
 
 | Campo | Valor |
 |---|---|
-| Fase actual | **`1.0.10` completa en `main`: todo el alcance está fusionado (documentación, backlog, motor `0.6.0`, rediseño Wispr, descargas en la app y packs). En curso: el plan de 13 ramas de la auditoría completa del 10 dic 2026, aprobado por Miguel y ejecutado rama a rama.** |
-| Rama activa | Sin rama única activa: `main` en `deb103d`; cada arreglo de la auditoría va en su propia rama `feat/*`/`fix/*`/`refactor/*` con su PR (esta actualización de documentación es la rama 12, `feat/audit-release-docs`) |
-| Versión en `app/build.gradle.kts` | `1.0.10` (`versionCode 61`); sin bump nuevo en el plan de auditoría |
-| Baseline | `main` `deb103d` (merge del PR `#59`; cadena completa del 10 dic: `#50` onda, `#55` glifos, `#56` burbuja sobre el teclado, `#57` fila fantasma, `#58` descargas en la app, `#59` packs) |
+| Fase actual | **`1.1.0` preparada (rama `release/1.1.0`): bump a `versionCode 62`, `RELEASE_NOTES.md` y `CHANGELOG.md` al día. Todo el alcance está en `main`: auditoría completa y sus 13 ramas, corrección del aprendizaje (PR `#73`), los diez bloques de paridad con Wispr Flow (PRs `#74`–`#83`) y el renombrado de identidad (PR `#84`). Pendiente solo la publicación.** |
+| Rama activa | `release/1.1.0` (preparación de la release, desde `main` `acc92b0`); su PR y CI los gestiona el agente principal |
+| Versión en `app/build.gradle.kts` | `1.1.0` (`versionCode 62`), preparada en esta rama; aún sin publicar |
+| Baseline | `main` `acc92b0` (merge del PR `#84`, renombrado de identidad; cadena del 10 dic: auditoría `#60`–`#72`, `#73` aprendizaje, bloques `#74`–`#83`, `#84` identidad) |
 | Estado de CI (GitHub Actions) | Verde en la fusión del PR `#59` (ambos jobs `success` a la primera); cada rama del plan se verifica en su PR antes de hablar de fusionarla |
 | Motor ASR | `transcribe-cpp` `0.6.0` (actualizado desde `0.1.3`; misma familia que Handy `v0.10.3`) |
 | Motor LLM local | `llama-cpp-2` / `llama-cpp-sys-2` `=0.1.161` (biblioteca propia `libaura_llm.so`, independiente de Handy) |
-| Tags `v1.0.9` / `v1.0.10` | **NO creados**: la publicación (tags y release) es decisión pendiente de Miguel |
+| Tags / release | `v1.0.9` y `v1.0.10` **nunca se crearon** (numeración interna sin publicar; la última release pública es la `1.0.4`). Tag `v1.1.0` **pendiente de la orden de Miguel**, y saldrá como **PRE-RELEASE** por su política global |
 | Dispositivo físico (`A059`) | Samsung A059 (Android 17); ronda de pruebas del 10 dic hecha con él; quedan pendientes las comprobaciones visuales de lo fusionado ese día (ver §8) y el backlog de hardware (§2.C) |
-| Trabajo actual | Auditoría completa del 10 dic 2026 sobre `main` `deb103d` (6 auditores en paralelo, uno por área; sin hallazgos críticos, 6 altos) y su plan de 13 ramas, fusionadas las 13 en el orden aprobado por Miguel. Decisión de Miguel (10 dic 2026): el aprendizaje de correcciones se queda y se arregla — es paridad con Wispr Flow —; rama `fix/correction-learner-activation` en curso (ver §2.AH). Pendiente solo la publicación (tags/release). |
+| Trabajo actual | Preparación de la release `1.1.0` (ver §2.AT): bump de versión, notas de release solo de esta versión con el aviso honesto de la nueva identidad, y promoción del `CHANGELOG`. Después: comprobaciones de Miguel en `A059` y, con su orden, el tag `v1.1.0` como pre-release. |
 | Auditoría 2026-12-10 | Rama 13 del plan: `timeout-minutes` en todos los jobs de CI, en `ci/audit-workflow-timeouts` (desde `main` `deb103d`); ver §2.AG |
 
 ---
@@ -502,6 +502,14 @@
 - [ ] PR y CI (la subida la hace el agente principal)
 - [ ] Comprobación en `A059` pendiente (la debe hacer Miguel, sin accesibilidad, como usa él la app): abrir una app con un campo escribible y el teclado visible — la burbuja aparece y SE QUEDA mientras el teclado está abierto (sin desaparecer al momento ni tras unos segundos); cerrar el teclado de verdad — la burbuja se retira tras el retardo breve habitual; reabrir el teclado — la burbuja vuelve. Repetir en más de una app (p. ej. WhatsApp y el navegador) porque el cero espurio depende de la shell y de la app de debajo.
 
+### AT. Preparación de la release 1.1.0
+- [x] Origen: decisión de Miguel (10 dic 2026) — la última release pública es la 1.0.4 y la numeración interna llegó a 1.0.10 sin publicar ninguna; el salto acumulado desde la 1.0.4 (auditoría completa, bloques de paridad con Wispr y renombrado de identidad) es una 1.1.0, no un 1.0.11.
+- [x] Bump en `app/build.gradle.kts`: `versionName "1.1.0"` y `versionCode 62`, con la línea de la 62 al frente del bloque de comentarios de versiones, en su mismo estilo.
+- [x] `RELEASE_NOTES.md` reescrito solo para la 1.1.0 (125–250 palabras, puerta `check_release_notes.py`): titulares breves y el aviso honesto de la nueva identidad `com.marodriguezd.auratranscribe` — se instala como app NUEVA junto a la anterior, sin migración automática de modelos ni ajustes — y la promesa intacta: reconocimiento en el dispositivo y gratis; el ASR en la nube es BYOK opcional y solo para transcripción de archivos.
+- [x] `CHANGELOG.md`: el contenido de `[Unreleased]` pasa a `## [1.1.0] - 2026-12-11 (versionCode 62)` y queda un `[Unreleased]` vacío encima; ninguna sección antigua se ha reescrito.
+- [ ] PR y CI (la subida la hace el agente principal). El tag `v1.1.0` y la release se crean SOLO cuando Miguel lo ordene, y como PRE-RELEASE por su política global.
+- [ ] Comprobaciones en `A059` de todo lo fusionado el 10 dic (listas por bloque en §2.AH–§2.AS) antes de publicar.
+
 ### G. Cierre
 - [ ] Tests puros de la lógica nueva
 - [ ] `cargo fmt --all -- --check` + `scripts/check_*.py` + `scripts/test_*.py`
@@ -601,6 +609,7 @@
 | 2026-12-11 | Etapas intercambiables del pipeline (`refactor/unified-pipeline`, desde `main` `acc92b0`) | Estándar de Miguel: forma fija voz → ASR → refinado → entrega con etapas intercambiables. Contrato `RefinementStage` + resolver único `RefinementStages` (`NONE` / `LOCAL_LLM` / `CLOUD`); `PostProcessor` enruta sin bifurcar y conserva motores, fallbacks, timeouts y prompts; packs documentados como configuración prefijada de las dos etapas (`PackDef` = ASR + compañero `LOCAL_LLM`); frontera `AsrStage` de la superficie de archivos y ASR en directo por API documentadas en código y en §2.AW; tests nuevos `RefinementStagesTest` | **PASS** local (`check_*.py` + `test_*.py`, 16/16); PR y CI pendientes (agente principal); sin cambio de comportamiento. |
 | 2026-12-11 | Burbuja solo con la onda + estado amable en Modelos (`fix/bubble-waveform-and-model-status`, desde `main` `acc92b0`) | Decisión de Miguel: la tarjeta flotante ya no pinta el texto parcial en directo (vistas `floating_partial_*` y su renderizado retirados; `mLastPartial` se sigue registrando como dato de sesión y el stop de cabecera se muestra exactamente mientras se graba); `ModelStatusText` puro + test nuevo clasifica los estados reales del motor (`engine.rs`) y `ModelsActivity` muestra `status_ready` / `models_loading` / la nueva `models_status_problem` en 8 locales, con la cadena cruda a `Log.w`; JNI y Rust sin tocar | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes (agente principal); comprobación en `A059` pendiente (ver §2.AU). |
 | 2026-12-11 | Parpadeo de la burbuja sin accesibilidad (`fix/bubble-visibility-sensor`, desde `main` `acc92b0`) | Causa raíz: sin accesibilidad el único sensor del teclado es el listener de insets de la propia ventana overlay no enfocable, que puede reportar IME = 0 con el teclado abierto (típico One UI) y la burbuja se ocultaba sin retorno. Arreglo solo en el sensor: `handleImeVisibility` corrobora un cierre con `currentImeHeight()` antes de reaccionar (cero espurio → evento ignorado, caché intacta) y `OverlayScopeController.apply()` acepta cualquiera de las dos lecturas vía la regla pura nueva `OverlayScopePolicy.keyboardVisible` (+ test); política, rama de accesibilidad, `HIDE_DELAY_MS`, precedencias y anclaje intactos (ver §2.AX) | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes (agente principal); comprobación en `A059` pendiente (ver §2.AX). |
+| 2026-12-11 | Preparación de la release 1.1.0 (`release/1.1.0`, desde `main` `acc92b0`) | Decisión de Miguel: la próxima versión pública es la 1.1.0 (última pública: 1.0.4; la 1.0.10 fue numeración interna sin publicar). Bump a `versionName "1.1.0"` / `versionCode 62` con su línea en el bloque de comentarios del gradle; `RELEASE_NOTES.md` reescrito solo para la 1.1.0 con el aviso honesto de la nueva identidad (instalación como app nueva, sin migración de modelos ni ajustes) y la promesa on-device/gratis explícita; `CHANGELOG.md` promueve `[Unreleased]` a `## [1.1.0] - 2026-12-11 (versionCode 62)` con un `[Unreleased]` vacío encima; §1, §2.AT, esta fila y §8 actualizados en el mismo commit | **PASS** local (`check_*.py` + `test_*.py`); PR y CI pendientes (agente principal); tag `v1.1.0` y release pendientes de la orden de Miguel, como PRE-RELEASE. |
 
 ---
 
@@ -614,6 +623,5 @@
 
 ## 8. Siguiente acción exacta
 
-1. Plan de la auditoría del 10 dic 2026 cerrado: las 13 ramas están fusionadas en el orden aprobado por Miguel, cada una con su CI verde. Trabajo en curso: `fix/correction-learner-activation` (ver §2.AH) — su PR con CI verde y la fusión hablada con Miguel.
-2. Comprobaciones visuales en `A059` de lo fusionado el 10 dic: onda viva, glifos centrados, burbuja sobre el teclado, descarga de un modelo de principio a fin (con cancelación y modo avión) y packs de principio a fin; después, el backlog de hardware (§2.C).
-3. Cuando Miguel lo decida: tags `v1.0.9`/`v1.0.10` y release. Hasta entonces, ni tags ni publicación.
+1. Comprobaciones de Miguel en `A059` de todo lo fusionado el 10 dic (auditoría, bloques §2.AH–§2.AS y esta preparación): aprendizaje de correcciones en la burbuja, snippets, limpieza determinista, historial completo, estilo automático, notas y backup export/import, insights, exportación SRT, ASR en la nube BYOK con una clave real, y la instalación de la identidad `com.marodriguezd.auratranscribe` como app nueva (modelos y ajustes se configuran de nuevo).
+2. Cuando Miguel dé la orden: tag `v1.1.0` y release como **PRE-RELEASE** (política global de Miguel: toda release sale como pre-release hasta que él la ha probado a fondo; ninguna queda como Latest sin su prueba y su visto bueno). Hasta esa orden, ni tag ni publicación.
