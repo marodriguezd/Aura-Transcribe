@@ -521,11 +521,9 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
         };
         let obj = target_ref.as_obj();
 
-        if engine::get_engine().is_none() {
-            if engine::ensure_loaded(&mut env, obj).is_err() {
-                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-                return;
-            }
+        if engine::get_engine().is_none() && engine::ensure_loaded(&mut env, obj).is_err() {
+            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+            return;
         }
 
         if let Some(eng_arc) = engine::get_engine() {
