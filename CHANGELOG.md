@@ -12,6 +12,22 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   and the MIT text are preserved verbatim in `licenses/UPSTREAM-MIT.txt`,
   and the root `LICENSE` now carries the GPL-3.0 text.
 
+### Added
+- **F-Droid preparation (not yet submitted).** A full viability audit
+  and submission draft now live in `fdroid/`: the licence front is clean
+  (GPL-3.0, no proprietary dependency), the in-app model downloads
+  follow an established pattern in the F-Droid main repo (user-initiated,
+  pinned, SHA-256 verified — cf. Whisper, Scrib, Sherpr), and the draft
+  recipe builds the Rust+GGML native stack the documented way (rustup
+  srclib, exact NDK pin, `timeout` headroom), volunteering the
+  `NonFreeNet` anti-feature for the off-by-default BYOK cloud options.
+  Fastlane store metadata (title, descriptions, 1.1.0 changelog,
+  screenshots) is in place for the six UI locales under
+  `fastlane/metadata/android/`. Two questions only a test build can
+  settle remain open — SDK platform 37 availability and buildserver
+  memory — and are recorded in the audit. The submission to fdroiddata
+  is a separate, later step.
+
 ### Changed
 - **One gauntlet command now runs every verification.** `scripts/gauntlet.sh`
   — format check, clippy with warnings as errors, the Rust and JVM test

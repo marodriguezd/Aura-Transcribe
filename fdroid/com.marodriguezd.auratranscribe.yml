@@ -1,0 +1,61 @@
+# DRAFT fdroiddata recipe for Aura Transcribe — prepared 2026-12-12.
+# This file lives in the app repository as a draft; the submission to
+# fdroiddata is a separate, later step and copies it from here.
+Categories:
+  - Multimedia
+License: GPL-3.0-only
+AuthorName: Miguel Angel Rodriguez
+WebSite: https://github.com/marodriguezd/Aura-Transcribe
+SourceCode: https://github.com/marodriguezd/Aura-Transcribe
+IssueTracker: https://github.com/marodriguezd/Aura-Transcribe/issues
+Changelog: https://github.com/marodriguezd/Aura-Transcribe/blob/main/CHANGELOG.md
+
+# The app contains OFF-by-default, bring-your-own-key options to send
+# transcribed TEXT (post-processing) or audio FILES (file transcription
+# only) to a user-configured cloud endpoint, and it downloads its speech
+# models from Hugging Face on user request. The on-device core needs
+# neither. Volunteered per the Inclusion Policy's disclosure rule; see
+# fdroid/README.md in this repository for the full audit.
+AntiFeatures:
+  - NonFreeNet
+
+RepoType: git
+Repo: https://github.com/marodriguezd/Aura-Transcribe.git
+
+Builds:
+  - versionName: 1.1.0
+    versionCode: 62
+    commit: v1.1.0
+    # Two GGML/llama.cpp-class native builds plus the Rust workspace;
+    # the default 7200s may be tight on a loaded buildserver.
+    timeout: 10800
+    sudo:
+      - apt-get update
+      - apt-get install -y cmake ninja-build pkg-config libclang-dev
+        build-essential
+    srclibs:
+      # Pin as evidenced in a production build log (Delta Chat,
+      # 2025-11); verify the current srclib version at submission time.
+      - rustup@1.25.1
+    subdir: app
+    gradle:
+      - yes
+    prebuild:
+      # cargo-ndk is what the Gradle cargoNdkBuild tasks invoke; it is
+      # installed from crates.io at the exact CI pin (4.1.2, --locked).
+      # The toolchain matches the app: stable + the Android target.
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - rustup-init.sh -y --default-toolchain stable --target
+        aarch64-linux-android
+      - cargo install cargo-ndk --version 4.1.2 --locked
+    # Without a keystore in the tree the release build is unsigned,
+    # which is exactly what F-Droid signs itself.
+    output: build/outputs/apk/release/app-release-unsigned.apk
+    # Exact pin, not bare r28: fdroidserver would otherwise choose the
+    # point release itself.
+    ndk: 28.2.13676358
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.1.0
+CurrentVersionCode: 62
