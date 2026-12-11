@@ -2,7 +2,7 @@
 name = "aura-llm"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-only"
 description = "Isolated on-device llama.cpp GGUF inference engine and JNI bridge for Aura Transcribe"
 
 [lib]

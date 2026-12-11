@@ -1,24 +1,30 @@
 # Third-Party Notices and License Scope
 
 This file states which parts of Aura Transcribe are covered by which terms. The
-repository-root `LICENSE` applies **MIT** to the application source code, except
-where a component below is explicitly identified as third-party material under
-separate terms. **This file does not relicense third-party content.**
+repository-root `LICENSE` applies the **GPL-3.0** to the application source code
+as a combined work, except where a component below is explicitly identified as
+third-party material under separate terms — the upstream-derived code among it,
+which remains under its original MIT terms. **This file does not relicense
+third-party content.**
 
-## 1. Upstream application code (MIT)
+## 1. Application code (GPL-3.0) and upstream code (MIT)
 
 Aura Transcribe is an independent fork of [Offline Voice Input](https://github.com/notune/android_transcribe_app), based on upstream release [v0.1.18 / commit d95e3a7e5555fa7309975751dc790e2c96387a28](https://github.com/notune/android_transcribe_app/commit/d95e3a7e5555fa7309975751dc790e2c96387a28), originally created by Noah Mühl.
 
 - The upstream MIT license and its original copyright notice
-  (`Copyright (c) 2025 Noah Mühl`) are preserved unchanged in the root
-  [`LICENSE`](LICENSE) and duplicated verbatim as
-  [`licenses/UPSTREAM-MIT.txt`](licenses/UPSTREAM-MIT.txt).
-- Fork-authored code is distributed under the same MIT terms. No upstream
-  notice was removed, renamed or reattributed, and no upstream code was
-  relicensed.
+  (`Copyright (c) 2025 Noah Mühl`) are preserved unchanged in
+  [`licenses/UPSTREAM-MIT.txt`](licenses/UPSTREAM-MIT.txt), and they continue
+  to cover the upstream-derived parts of the codebase (§5 inventories the
+  files that remain byte-identical to upstream). No upstream notice was
+  removed, renamed or reattributed.
+- Fork-authored code, and the combined work as a whole, are distributed
+  under the **GNU General Public License v3.0 only (GPL-3.0-only)**: the
+  root [`LICENSE`](LICENSE) carries the GPL-3.0 text and ships inside every
+  APK/AAB at `assets/LICENSE`, alongside this file.
 - The MIT condition — retain the copyright notice and permission notice in
-  copies or substantial portions — is satisfied by shipping `LICENSE` inside
-  every APK/AAB at `assets/LICENSE`, alongside this file.
+  copies or substantial portions — is satisfied by shipping
+  `licenses/UPSTREAM-MIT.txt` inside every APK/AAB at
+  `assets/licenses/UPSTREAM-MIT.txt`, alongside this file.
 
 ## 2. Speech-recognition models (not MIT)
 
@@ -140,7 +146,7 @@ not MIT, and not relicensed by this repository.
 
 **Resolved Rust inventory, regenerated 2026-10-19:** 122 resolved package
 entries, 0 missing both `license` and `license-file` metadata, 3 with composite
-expressions outside the reviewed allowlist. The workspace crates report `MIT`.
+expressions outside the reviewed allowlist. The workspace crates report `GPL-3.0-only`.
 The three flagged entries are target-specific and are **not** Android build
 inputs: `r-efi` (`MIT OR Apache-2.0 OR LGPL-2.1-or-later`) and `wasip2` /
 `wit-bindgen` (`Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT`). They
@@ -150,8 +156,8 @@ targets, so the inventory is metadata, not proof of what ships in the APK.
 
 ## 4. Android runtime dependencies
 
-The resolved `:app:releaseRuntimeClasspath` inventory contains **97 modules**,
-regenerated 2026-10-19:
+The resolved `:app:releaseRuntimeClasspath` inventory contained **97 modules**
+when regenerated 2026-10-19:
 
 | Declared license | Modules |
 |---|---|
@@ -160,13 +166,13 @@ regenerated 2026-10-19:
 | ML Kit Terms of Service | 2 |
 | Blank manifest field (reconciled below) | 1 |
 
-AndroidX, Material Components, OkHttp, Kotlin standard-library artifacts and
-Google Play Services are Apache-2.0. Three Google Play Services modules declare
-the [Android SDK terms](https://developer.android.com/studio/terms.html); the two
-ML Kit modules declare the [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms),
-and Google ML Kit has separate [usage and attribution guidelines](https://developers.google.com/ml-kit/language/translation/translation-terms).
-Those provider terms are **not** replaced by the application's MIT license and
-must be evaluated by whoever redistributes the app.
+The 2026-12 GPL-3.0 relicense removed the only proprietary entries in that
+inventory: the 2 ML Kit modules and the 3 Google Play Services modules
+declaring the Android SDK terms, which entered the graph solely as ML Kit's
+transitives (no other `com.google.android.gms` dependency is declared).
+No module in the resolved runtime graph is now distributed under proprietary
+terms — that was a precondition of the relicense (§1) — and the table above
+is regenerated with the next license report.
 
 One metadata inconsistency was reconciled manually: `org.jspecify:jspecify:1.0.0`
 has a blank license-name field in its manifest while its POM declares
