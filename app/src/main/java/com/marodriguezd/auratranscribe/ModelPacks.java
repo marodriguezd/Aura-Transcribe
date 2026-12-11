@@ -27,6 +27,16 @@ import java.util.Set;
  *       PT/ZH/AR/RU but <b>not German</b>; its card carries that note.</li>
  * </ul>
  *
+ * <p>In pipeline terms a pack is not a separate world from the loose
+ * models: it is a preset <em>configuration</em> of the pipeline's two
+ * stages &mdash; its speech model serves the ASR stage and its
+ * companion serves the refinement stage through
+ * {@link LocalLlmRefinementStage}. Installing a pack configures both
+ * stages at once (the speech model becomes the active model, the
+ * companion the active local LLM and the provider {@code local_llm});
+ * picking a loose speech model, a loose LLM and the local provider by
+ * hand assembles exactly the same pairing manually.
+ *
  * <p>Fit is judged with the same {@link DeviceMemoryPolicy} scale
  * the loose local LLM already uses, applied to the pair's combined
  * footprint: both models live in the one process, so the two file

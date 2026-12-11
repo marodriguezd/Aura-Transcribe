@@ -325,28 +325,17 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
+        <!-- The card body is the record row alone: the floating card never
+             renders transcript text (Miguel's design call, 2026-12-11) —
+             while dictating, the card and the pill show the waveform and
+             the state glyphs/controls only. The engine's partials are
+             still recorded by the service as session data; they are
+             simply never painted here. -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="4dp">
-
-            <ScrollView
-                android:id="@+id/floating_partial_scroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fillViewport="true"
-                android:overScrollMode="never"
-                android:scrollbars="none"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/floating_partial_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurface" />
-            </ScrollView>
 
             <LinearLayout
                 android:id="@+id/floating_record_row"
