@@ -2,8 +2,8 @@
 <resources>
     <string name="welcome_subtitle">Vollständig offline, privat und schnell.</string>
 
-    <string name="section_ime">Alternative: Sprach-Tastatur</string>
-    <string name="desc_ime">Lieber eine eigene Tastatur? Aktiviere die Offline-Voice-Input-Tastatur und wechsle über den Tastaturumschalter zu ihr, wenn du Spracheingabe als eigene Tastatur nutzen möchtest.</string>
+    <string name="section_ime">Alternative: Sprachtastatur</string>
+    <string name="desc_ime">Lieber eine eigene Tastatur? Aktiviere die Aura-Transcribe-Tastatur und wechsle über den Tastaturumschalter zu ihr, wenn du Spracheingabe als eigene Tastatur nutzen möchtest.</string>
     <string name="btn_ime_settings">Tastatureinstellungen öffnen</string>
 
     <string name="section_subs">Live-Untertitel</string>
@@ -15,20 +15,20 @@
     <string name="subs_advanced_copy">Befehl kopieren</string>
     <string name="subs_advanced_copied">Befehl kopiert</string>
 
-    <string name="status_checking">Prüfe Modelldaten…</string>
+    <string name="status_checking">Modelldaten werden geprüft…</string>
     <string name="status_ready">Bereit</string>
     <string name="section_settings">Einstellungen</string>
     <string name="setting_auto_record">Aufnahme automatisch starten</string>
     <string name="setting_auto_record_desc">Aufnahme automatisch beginnen, wenn die Tastatur geöffnet wird</string>
 
     <string name="setting_select_transcription">Transkription markieren</string>
-    <string name="setting_select_transcription_desc">Transkribierten Text markieren, damit er mit einem einzigen Löschen entfernt werden kann</string>
+    <string name="setting_select_transcription_desc">Transkribierten Text markieren, damit er mit einem einzigen Druck auf die Rücktaste gelöscht werden kann</string>
 
     <string name="setting_pause_audio">Audio pausieren</string>
     <string name="setting_pause_audio_desc">Audio während der Aufnahme pausieren</string>
 
     <string name="setting_record_background">Im Hintergrund aufnehmen</string>
-    <string name="setting_record_background_desc">Aufnahme fortsetzen, wenn die Sprach-Tastatur ausgeblendet ist; der Text wird bei Rückkehr eingefügt</string>
+    <string name="setting_record_background_desc">Aufnahme fortsetzen, wenn die Sprachtastatur ausgeblendet ist; der Text wird bei Rückkehr eingefügt</string>
 
     <string name="setting_auto_stop">Auto-Stopp bei Stille</string>
     <string name="setting_auto_stop_desc">Spracheingabe-Popup automatisch ~2 Sekunden nach dem Sprechende beenden</string>
@@ -43,12 +43,12 @@
     <string name="subtitle_lines_all">Alle</string>
 
     <string name="setting_subtitle_source_language">Audiosprache</string>
-    <string name="setting_subtitle_source_language_desc">Im Audio gesprochene Sprache. „Auto“ erkennt sie pro Abschnitt. Eine feste Sprache hilft bei kurzen oder mehrdeutigen Sätzen.</string>
+    <string name="setting_subtitle_source_language_desc">Im Audio gesprochene Sprache. „Auto“ erkennt sie pro Abschnitt. Eine feste Sprache hilft bei kurzen oder mehrdeutigen Ausschnitten.</string>
     <string name="subtitle_source_language_auto">Auto (erkennen)</string>
     <string name="subtitle_source_language_saved">Audiosprache gespeichert</string>
 
     <string name="setting_subtitle_translation">Untertitel-Übersetzung</string>
-    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Bei Wahl einer festen Sprache wird beim ersten Mal ein kleines Sprachpaket heruntergeladen (Google Play Services; die Übersetzung selbst läuft auf dem Gerät und funktioniert danach offline).</string>
+    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Für die Übersetzung ist eine Engine auf dem Gerät nötig, die dieser Build noch nicht enthält; die Untertitel bleiben daher vorerst in der Originalsprache.</string>
     <string name="subtitle_translation_auto">Auto (Originalsprache)</string>
     <string name="live_subs_title">Live-Untertitel</string>
     <string name="live_subs_desc">Wähle die Untertitelsprache und starte dann die Untertitelung des Geräteaudios.</string>
@@ -62,7 +62,7 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Empfohlene Modelle</string>
     <string name="modelpack_dialog_title">Modellpakete</string>
-    <string name="modelpack_light_title">Light-Paket</string>
+    <string name="modelpack_light_title">Leicht-Paket</string>
     <string name="modelpack_standard_title">Standard-Paket</string>
     <string name="modelpack_quality_title">Qualitäts-Paket</string>
     <string name="modelpack_pieces">%1$s für Diktate · %2$s für die lokale Nachbearbeitung</string>
@@ -74,7 +74,7 @@
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
     <string name="modelpack_status_needs_tier">Für Handys mit %1$s</string>
-    <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte; beim Installieren wird sie ersetzt</string>
+    <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte Datei; beim Installieren wird sie ersetzt</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
@@ -97,9 +97,9 @@
     <string name="pack_keyboard_desc">Empfohlen für die Sprachtastatur (IME) und Live-Diktate. Live-Streaming zeigt deine Worte, während du sprichst.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M für ultraschnelle, speicherschonende 100% Offline-Transkription.</string>
     <string name="pack_pro_title">Einstellungen zur KI-Nachbearbeitung</string>
-    <string name="pack_pro_desc">Optionale KI-Bereinigung deiner Transkripte: Korrektur, Zeichensetzung und intelligente Formatierung. Öffnet die Einstellungen zur Nachbearbeitung – kein Sprachmodell.</string>
+    <string name="pack_pro_desc">Optionale KI-Nachbearbeitung deiner Transkripte: Korrektur, Zeichensetzung und intelligente Formatierung. Öffnet die Einstellungen zur Nachbearbeitung – kein Sprachmodell.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo für lautes Audio, starke Akzente und Transkription in 99 Sprachen.</string>
-    <string name="models_desc" formatted="false">Kein Modell ist in der App enthalten: Das aktive Modell ist eine Datei auf diesem Telefon — das Modell, das du beim ersten Start gewählt hast, oder ein beliebiges heruntergeladenes transcribe.cpp-GGUF-Modell. Downloads laufen direkt hier in der App; die Erkennung läuft zu 100 % auf dem Gerät und die App geht nur online, wenn du sie ein Modell herunterladen lässt. Die Sprach-Tastatur übernimmt einen Modellwechsel nach ihrem Neustart.</string>
+    <string name="models_desc" formatted="false">Kein Modell ist in der App enthalten: Das aktive Modell ist eine Datei auf diesem Telefon — das Modell, das du beim ersten Start gewählt hast, oder ein beliebiges heruntergeladenes transcribe.cpp-GGUF-Modell. Downloads laufen direkt hier in der App; die Erkennung läuft zu 100 % auf dem Gerät und die App geht nur online, wenn du sie ein Modell herunterladen lässt. Die Sprachtastatur übernimmt einen Modellwechsel nach ihrem Neustart.</string>
     <string name="models_loading">Modell wird geladen…</string>
     <string name="models_status_problem">Beim Sprachmodell ist ein Problem aufgetreten. Wähle das Modell erneut aus oder lade es noch einmal herunter.</string>
     <string name="models_import">Modelldatei importieren (.gguf)</string>
@@ -133,8 +133,8 @@
     <string name="models_language_desc">Die an das Modell übergebene Sprache. „Automatisch“ lässt das Modell entscheiden. Wird Sprache in der falschen Sprache oder Schrift transkribiert, wähle deine Sprache explizit. Sprachen, die das aktive Modell nicht unterstützt, werden ignoriert.</string>
     <string name="models_language_auto">Auto (Sprache erkennen)</string>
     <string name="models_language_saved">Sprache gespeichert</string>
-    <string name="models_translate">In Englisch übersetzen</string>
-    <string name="models_translate_desc">Für Modelle, die es unterstützen (z. B. Whisper): Sprache in beliebiger Sprache wird zu englischem Text, auch bei Live-Untertiteln. Andere Modelle ignorieren dies.</string>
+    <string name="models_translate">Ins Englische übersetzen</string>
+    <string name="models_translate_desc">Für Modelle, die es unterstützen (z. B. Whisper): Gesprochenes in beliebiger Sprache wird zu englischem Text, auch bei Live-Untertiteln. Andere Modelle ignorieren dies.</string>
     <string name="btn_models">Sprachmodelle verwalten</string>
     <string name="models_threads_section">CPU-Threads</string>
     <string name="models_threads_desc">Threads für die Transkription. „Automatisch“ wählt einen Wert passend zur CPU dieses Geräts. Ist die Transkription langsam, probiere andere Werte; mehr Threads sind nicht immer schneller.</string>
@@ -167,7 +167,7 @@
     <string name="voice_test_failed">Spracheingabe konnte auf diesem Gerät nicht gestartet werden.</string>
 
     <string name="voice_help_title">Einrichtung der Spracheingabe</string>
-    <string name="voice_help_body">So funktioniert es\n• Öffne eine beliebige App und tippe auf das Mikrofon einer unterstützten Tastatur/App. Ein kleines Panel erscheint, du sprichst, tippst zum Stoppen, und der Text wird eingefügt. (Aktiviere „Auto-Stopp bei Stille“ in den Einstellungen, damit es von selbst stoppt.)\n\nWelche Tastaturen öffnen das Sprach-Panel\n• Microsoft SwiftKey (nicht Open Source) und die Sprachsuche auf Websites öffnen das Panel direkt.\n• AnySoftKeyboard ist der Open-Source-Weg zum Panel: Seine Mikrofontaste öffnet es, solange auf deinem System keine Sprach-Tastatur aktiviert ist.\n\nAndere Open-Source-Tastaturen\n• HeliBoard, FlorisBoard, OpenBoard, Fossify Keyboard und Unexpected Keyboard öffnen das Panel nicht: Ihre Mikrofontaste wechselt stattdessen zur „Aura Transcribe“-Tastatur. Aktiviere sie einmal (siehe „Alternative: Sprach-Tastatur“), sprich dort und kehre über deren Tastaturwechsel-Taste zurück. FUTO Keyboard bringt eine eigene Spracheingabe mit.\n• Gboard nutzt nur Googles eigene Spracheingabe und kann diese App gar nicht verwenden.\n\nFalls SwiftKeys eigene Spracheingabe öffnet\n• Einstellungen → Rich-Eingabe → „Multimodale Spracheingabe“ deaktivieren.\n• Tippe dann erneut auf das Mikrofon und wähle „Aura Transcribe“.\n\nFalls Android fragt, welche App verwendet werden soll\n• Wähle „Aura Transcribe“ und tippe auf „Immer“.\n\nFalls immer eine andere App öffnet\n• Öffne Einstellungen → Apps → diese App → „Standardmäßig öffnen“ → Standardeinstellungen löschen, und versuche es erneut.</string>
+    <string name="voice_help_body">So funktioniert es\n• Öffne eine beliebige App und tippe auf das Mikrofon einer unterstützten Tastatur/App. Ein kleines Panel erscheint, du sprichst, tippst zum Stoppen, und der Text wird eingefügt. (Aktiviere „Auto-Stopp bei Stille“ in den Einstellungen, damit es von selbst stoppt.)\n\nWelche Tastaturen öffnen das Sprach-Panel\n• Microsoft SwiftKey (nicht Open Source) und die Sprachsuche auf Websites öffnen das Panel direkt.\n• AnySoftKeyboard ist der Open-Source-Weg zum Panel: Seine Mikrofontaste öffnet es, solange auf deinem System keine Sprachtastatur aktiviert ist.\n\nAndere Open-Source-Tastaturen\n• HeliBoard, FlorisBoard, OpenBoard, Fossify Keyboard und Unexpected Keyboard öffnen das Panel nicht: Ihre Mikrofontaste wechselt stattdessen zur „Aura Transcribe“-Tastatur. Aktiviere sie einmal (siehe „Alternative: Sprachtastatur“), sprich dort und kehre über deren Tastaturwechsel-Taste zurück. FUTO Keyboard bringt eine eigene Spracheingabe mit.\n• Gboard nutzt nur Googles eigene Spracheingabe und kann diese App gar nicht verwenden.\n\nFalls SwiftKeys eigene Spracheingabe öffnet\n• Einstellungen → Rich-Eingabe → „Multimodale Spracheingabe“ deaktivieren.\n• Tippe dann erneut auf das Mikrofon und wähle „Aura Transcribe“.\n\nFalls Android fragt, welche App verwendet werden soll\n• Wähle „Aura Transcribe“ und tippe auf „Immer“.\n\nFalls immer eine andere App öffnet\n• Öffne Einstellungen → Apps → diese App → „Standardmäßig öffnen“ → Standardeinstellungen löschen, und versuche es erneut.</string>
     <string name="pp_card_title">KI-Nachbearbeitung</string>
     <string name="pp_card_subtitle">Transkriptionen mit einem OpenAI-kompatiblen LLM verfeinern.</string>
     <string name="pp_card_button">Einstellungen zur Nachbearbeitung</string>
@@ -176,7 +176,7 @@
     <string name="pp_api_url">Basis-URL (OpenAI-kompatibel)</string>
     <string name="pp_api_key">API-Schlüssel</string>
     <string name="pp_api_key_required">Gib einen API-Schlüssel ein, um die Nachbearbeitung zu verwenden.</string>
-    <string name="pp_api_key_save_failed">Der API-Schlüssel konnte nicht gesichert gespeichert werden. Bitte versuche es erneut.</string>
+    <string name="pp_api_key_save_failed">Der API-Schlüssel konnte nicht sicher gespeichert werden. Bitte versuche es erneut.</string>
     <string name="pp_model">Modellname</string>
     <string name="pp_refresh_models">Verfügbare Modelle abrufen</string>
     <string name="pp_models_loaded">Modelle geladen — tippe auf das Feld, um eines zu wählen</string>
@@ -237,11 +237,11 @@
     <string name="pp_test_success">Nachbearbeitung funktioniert</string>
     <string name="pp_test_error">Nachbearbeitungstest fehlgeschlagen: %1$s</string>
     <string name="pp_lan_permission_denied">Der Zugriff auf das lokale Netzwerk ist aus, daher kann Android Verbindungen zu einem Server in deinem eigenen Netzwerk blockieren</string>
-    <string name="pp_not_configured_prompt">KI-Nachbearbeitung ist nicht konfiguriert. Bitte fügen Sie einen API-Schlüssel in den Einstellungen hinzu.</string>
+    <string name="pp_not_configured_prompt">KI-Nachbearbeitung ist nicht konfiguriert. Bitte füge einen API-Schlüssel in den Einstellungen hinzu.</string>
     <string name="pp_voice_edit_enable">Sprachbearbeitungsmodus (markierten Text bearbeiten)</string>
     <string name="pp_app_rules_button">Prompt-Regeln pro App</string>
     <string name="pp_app_rules_title">Prompt-Regeln pro App</string>
-    <string name="pp_app_rules_empty">Noch keine App-Regeln vorhanden. Fügen Sie eine Regel hinzu, um in einer bestimmten App einen eigenen Prompt zu verwenden.</string>
+    <string name="pp_app_rules_empty">Noch keine App-Regeln vorhanden. Füge eine Regel hinzu, um in einer bestimmten App einen eigenen Prompt zu verwenden.</string>
     <string name="pp_app_rules_add">Regel hinzufügen</string>
     <string name="pp_app_rule_add_title">App-Regel hinzufügen</string>
     <string name="pp_app_rule_package_hint">App-Paketname (z. B. com.whatsapp)</string>
@@ -253,17 +253,17 @@
 
     <!-- Benutzerwörterbuch (Fork-Zusatz): phonetische Nachbearbeitung -->
     <string name="cw_card_title">Eigene Wörter</string>
-    <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie Ihre Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
+    <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie deine Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
     <string name="cw_title">Eigene Wörter</string>
-    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch Ihren Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
+    <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch deinen Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
-    <string name="cw_save_error">Speichern des Wörterbuchs fehlgeschlagen</string>
+    <string name="cw_save_error">Das Wörterbuch konnte nicht gespeichert werden</string>
     <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
     <string name="cw_search_hint">Wörter suchen</string>
-    <string name="cw_empty">Noch keine eigenen Wörter. Fügen Sie Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
-    <string name="cw_no_results">Kein Wort passt zu Ihrer Suche.</string>
+    <string name="cw_empty">Noch keine eigenen Wörter. Füge Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
+    <string name="cw_no_results">Kein Wort passt zu deiner Suche.</string>
     <string name="cw_add_word">Wort hinzufügen</string>
     <string name="cw_add">Hinzufügen</string>
     <string name="cw_add_title">Wort hinzufügen</string>
@@ -272,10 +272,10 @@
     <string name="cw_delete_word">Wort löschen</string>
     <string name="cw_delete">Löschen</string>
     <string name="cw_delete_title">Wort löschen?</string>
-    <string name="cw_delete_message">„%1$s“ wird aus Ihrem Wörterbuch entfernt.</string>
+    <string name="cw_delete_message">„%1$s“ wird aus deinem Wörterbuch entfernt.</string>
     <string name="cw_word_hint">Wort</string>
-    <string name="cw_word_empty">Geben Sie ein Wort ein</string>
-    <string name="cw_word_duplicate">Dieses Wort ist bereits in Ihrem Wörterbuch</string>
+    <string name="cw_word_empty">Gib ein Wort ein</string>
+    <string name="cw_word_duplicate">Dieses Wort ist bereits in deinem Wörterbuch</string>
     <string name="cw_word_deleted">Wort gelöscht</string>
     <string name="cw_candidates_title">Wörter, die Aura gerade lernt</string>
     <string name="cw_candidates_subtitle">Du hast diese Wörter nach dem Diktieren korrigiert. Übernimm eines, um es sofort in dein Wörterbuch aufzunehmen, oder verwerfe es. Ein Wort wird von selbst aufgenommen, wenn dieselbe Korrektur zweimal vorkommt.</string>
@@ -286,7 +286,7 @@
     <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
     <string name="snip_card_button">Snippets bearbeiten</string>
     <string name="snip_title">Snippets</string>
-    <string name="snip_subtitle">Sage beim Diktieren eine Auslösephrase, und Aura fügt stattdessen den gespeicherten Text ein: eine E-Mail-Signatur, eine Adresse, eine Standardantwort. Funktioniert in der schwebenden Blase, mit jedem Modell, vollständig offline.</string>
+    <string name="snip_subtitle">Sag beim Diktieren eine Auslösephrase, und Aura fügt stattdessen den gespeicherten Text ein: eine E-Mail-Signatur, eine Adresse, eine Standardantwort. Funktioniert in der schwebenden Blase, mit jedem Modell, vollständig offline.</string>
     <string name="snip_search_hint">Snippets suchen</string>
     <string name="snip_empty">Noch keine Snippets. Füge eine Auslösephrase und den einzufügenden Text hinzu.</string>
     <string name="snip_no_results">Keine Snippets entsprechen deiner Suche.</string>
@@ -334,7 +334,7 @@
     <!-- P2.4 (2026-08-03): aus Java/Layouts migrierte UI-Strings -->
     <string name="ime_tap_to_record">Tippen zum Aufnehmen</string>
     <string name="ime_tap_to_stop">Tippen zum Beenden</string>
-    <string name="ime_listening">Höre zu…</string>
+    <string name="ime_listening">Ich höre zu…</string>
     <string name="ime_processing">Verarbeite…</string>
     <string name="ime_refining">Verfeinere…</string>
     <string name="ime_ai_fix_toggle">KI-Korrektur</string>
@@ -346,14 +346,14 @@
     <string name="ime_cd_enter">Eingabe</string>
     <string name="ime_cd_backspace">Rücktaste</string>
     <string name="rec_mic_permission_required">Mikrofonberechtigung erforderlich.\nErteile sie in der Haupt-App.</string>
-    <string name="rec_listening_tap_stop">Höre zu… (tippen zum Beenden)</string>
+    <string name="rec_listening_tap_stop">Ich höre zu… (tippen zum Beenden)</string>
     <string name="rec_processing">Verarbeite…</string>
-    <string name="rec_refining">Verbessere…</string>
+    <string name="rec_refining">Verfeinere…</string>
     <string name="file_preparing">Vorbereiten…</string>
     <string name="file_loading_model">Modell wird geladen…</string>
     <string name="file_decoding_audio">Audio wird dekodiert…</string>
-    <string name="file_transcribing">Transkribiere…</string>
-    <string name="file_refining">Verbessere…</string>
+    <string name="file_transcribing">Wird transkribiert…</string>
+    <string name="file_refining">Verfeinere…</string>
     <string name="file_copied">In die Zwischenablage kopiert</string>
     <string name="file_save_srt">Untertitel speichern (.srt)</string>
     <string name="file_share_srt">Untertitel teilen (.srt)</string>
@@ -370,9 +370,9 @@
     <string name="subs_enable_overlay_settings">Bitte aktiviere die Overlay-Berechtigung in den Einstellungen</string>
     <string name="subs_overlay_required">Overlay-Berechtigung für Untertitel erforderlich</string>
     <string name="subs_screen_capture_denied">Bildschirmaufnahme verweigert</string>
-    <string name="subs_waiting_for_audio">Warte auf Audio…</string>
+    <string name="subs_waiting_for_audio">Warten auf Audio…</string>
     <string name="subs_notification_active">Live-Untertitel aktiv</string>
-    <string name="subs_notification_recording">Nimm internes Audio auf…</string>
+    <string name="subs_notification_recording">Internes Audio wird aufgenommen…</string>
     <string name="subs_notification_stop">Stopp</string>
     <string name="subs_save_last_session_srt">Untertitel der letzten Sitzung speichern (.srt)</string>
     <string name="action_close">Schließen</string>
@@ -390,11 +390,11 @@
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
     <string name="floating_bubble_description">Schwebende Sprachdiktat-Blase</string>
-    <string name="floating_bubble_processing">Transkribiere — tippe auf die Blase, um es zu sehen</string>
+    <string name="floating_bubble_processing">Wird transkribiert — tippe auf die Blase, um es zu sehen</string>
     <string name="floating_bubble_paste">Transkript aus der Zwischenablage einfügen</string>
     <string name="floating_bubble_no_accessibility">Bedienungshilfen sind aus — Ergebnisse werden in die Zwischenablage kopiert</string>
     <string name="floating_hint_no_accessibility">Bedienungshilfen aus — Ergebnisse gehen in die Zwischenablage</string>
-    <string name="floating_status_idle">Tippen Sie auf die Blase, um zu sprechen</string>
+    <string name="floating_status_idle">Tippe auf die Blase, um zu sprechen</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
     <string name="floating_status_inserted">✓ Eingefügt</string>
@@ -408,8 +408,8 @@
     <string name="floating_action_more">Weitere Aktionen</string>
     <string name="floating_bubble_mode_compact">Kompakte Blase</string>
     <string name="floating_bubble_mode_expanded">Erweiterte Karte</string>
-    <string name="floating_overlay_permission_title">Überlagerungsberechtigung erforderlich</string>
-    <string name="floating_overlay_permission_msg">Bitte erteilen Sie die Berechtigung Über anderen Apps anzeigen, um die schwebende Diktierblase zu verwenden.</string>
+    <string name="floating_overlay_permission_title">Overlay-Berechtigung erforderlich</string>
+    <string name="floating_overlay_permission_msg">Bitte erteile die Berechtigung „Über anderen Apps anzeigen“, um die schwebende Diktierblase zu verwenden.</string>
     <string name="restricted_guide_title">Ein zusätzlicher Schritt von Android</string>
     <string name="restricted_guide_intro">Aura wurde von außerhalb von Google Play installiert, daher blockiert Android diese Berechtigung, bis du einmalig eingeschränkte Einstellungen zulässt. Das dauert weniger als eine Minute:</string>
     <string name="restricted_guide_step1">1. Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
@@ -439,12 +439,12 @@
     <string name="a11y_disclosure_no_settings">Die Android-Einstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
     <string name="a11y_copied_to_clipboard">In die Zwischenablage kopiert – füge es dort ein, wo du willst</string>
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
-    <string name="floating_card_title">Schwebendes Diktat &amp; Barrierefreiheit</string>
-    <string name="floating_card_subtitle">Schwebende Blase im Whisperflow-Stil mit automatischer Einfügung.</string>
+    <string name="floating_card_title">Schwebendes Diktat &amp; Bedienungshilfen</string>
+    <string name="floating_card_subtitle">Schwebende Blase im Wispr Flow-Stil mit automatischer Einfügung.</string>
     <string name="switch_floating_field_scope">Nur in Textfeldern anzeigen</string>
     <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
-    <string name="btn_overlay_permission">Überlagerungsberechtigung</string>
-    <string name="btn_accessibility_permission">Barrierefreiheit-Berechtigung</string>
+    <string name="btn_overlay_permission">Overlay-Berechtigung</string>
+    <string name="btn_accessibility_permission">Bedienungshilfen-Berechtigung</string>
 
     <!-- Audioeingang & Mikrofone -->
     <string name="section_audio_input">Audioeingang &amp; Mikrofone</string>
@@ -466,7 +466,7 @@
     <!-- App UI language (auto = follow system) -->
     <string name="setting_language">App-Sprache</string>
     <string name="language_auto">Automatisch (System)</string>
-    <string name="ime_subtype_voice">Sprache</string>
+    <string name="ime_subtype_voice">Spracheingabe</string>
     <!-- On-device LLM post-processing (local_llm) -->
     <string name="pp_local_model_label">Lokales GGUF-Modell</string>
     <string name="pp_local_model_none">Kein GGUF-Modell ausgewählt</string>
@@ -478,7 +478,7 @@
     <string name="pp_local_models_import">GGUF importieren</string>
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
-    <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Bereinigung und die Formell/Locker-Presets auf kleinen Geräten</string>
+    <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Nachbearbeitung und die Formell/Locker-Presets auf kleinen Geräten</string>
     <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · Q4_K_M (~1,0 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>
@@ -488,7 +488,7 @@
     <string name="pp_local_model_imported">%1$s importiert</string>
     <string name="pp_local_model_import_failed">Import fehlgeschlagen: %1$s</string>
     <string name="pp_local_model_selected">Aktives lokales Modell: %1$s</string>
-    <string name="pp_local_model_unverified">Vorhanden, aber nicht verifiziert; tippe, um sie zu prüfen</string>
+    <string name="pp_local_model_unverified">Vorhanden, aber nicht verifiziert; tippe, um es zu prüfen</string>
     <string name="pp_local_model_delete_title">Lokales Modell löschen?</string>
     <string name="pp_local_model_delete_message">„%1$s“ aus dem lokalen LLM-Speicher löschen?</string>
     <string name="pp_local_model_deleted">Lokales Modell gelöscht</string>

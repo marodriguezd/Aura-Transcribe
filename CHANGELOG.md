@@ -12,7 +12,24 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   and the MIT text are preserved verbatim in `licenses/UPSTREAM-MIT.txt`,
   and the root `LICENSE` now carries the GPL-3.0 text.
 
+### Changed
+- **The six remaining UI locales were reviewed and corrected.** A
+  native-level pass over Spanish, German, French, Italian and Simplified
+  Chinese (and the English base): one form of address per language,
+  recurring terms made consistent (post-processing, the bubble, checksums,
+  live subtitles), real mistranslations fixed — among them the
+  model-language “Auto” description and “floating” rendered as
+  “mobile” in Italian — leftover English removed, and the
+  subtitle-translation description no longer promises the removed ML Kit
+  download.
+
 ### Removed
+- **Portuguese and Russian UI locales are gone.** The app's language set is
+  now the maintainer's closed cross-project standard — English, Spanish,
+  German, French, Italian and Simplified Chinese — and the six remaining
+  locales were reviewed and corrected in the same pass. (Subtitle
+  translation targets are a product feature, not UI locales, and are
+  unaffected.)
 - **The ML Kit translation engine is gone.** Google's proprietary ML Kit
   Translate SDK (and the Play Services modules only it pulled in) cannot
   ship inside a GPL-3.0 work, so live-subtitle translation currently
