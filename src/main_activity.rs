@@ -3,6 +3,9 @@ use crate::jni_util::JvmGlobalRef;
 use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_MainActivity_initNative(
     env: JNIEnv,

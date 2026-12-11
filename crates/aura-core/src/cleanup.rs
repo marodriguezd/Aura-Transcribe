@@ -269,11 +269,7 @@ fn capitalize_sentences(text: &str) -> String {
             out.push(c);
             let next = chars.get(idx + 1).copied().unwrap_or('\0');
             let decimal = prev.is_numeric() && next.is_numeric();
-            if c == '.' && (ABBREVIATIONS.contains(&word_buf.as_str()) || decimal) {
-                cap_next = false;
-            } else {
-                cap_next = true;
-            }
+            cap_next = !(c == '.' && (ABBREVIATIONS.contains(&word_buf.as_str()) || decimal));
             word_buf.clear();
         } else if c == '\n' {
             out.push(c);

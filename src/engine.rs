@@ -677,9 +677,12 @@ pub fn unload_if_idle() -> bool {
     true
 }
 
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeUnloadIfIdle(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: jni::objects::JClass,
 ) -> jni::sys::jboolean {
     let unloaded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(unload_if_idle))

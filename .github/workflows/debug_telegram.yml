@@ -40,17 +40,30 @@ jobs:
       uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       with:
         targets: aarch64-linux-android
-
-    - name: Rust format check (hard gate)
-      run: cargo fmt --all -- --check
+        components: clippy
 
     - name: Install native build dependencies
       run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libasound2-dev build-essential libclang-dev
 
-    - name: Rust workspace tests (hard gate)
-      run: |
-        set -o pipefail
-        cargo test --workspace 2>&1 | tee cargo_test.log
+    - name: Set up Python
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: '3.11'
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.1
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.4.1
+    # The gauntlet is the single verification command: format, clippy,
+    # the Rust and JVM test suites and every Python guardrail live in
+    # scripts/gauntlet.sh — the same command locally and in CI, so the
+    # two can never drift apart again.
+    - name: Run the gauntlet (hard gate)
+      run: scripts/gauntlet.sh
 
     - name: Report Rust test failure details
       if: failure()
@@ -62,92 +75,13 @@ jobs:
         echo '```' >> $GITHUB_STEP_SUMMARY
         cat cargo_test.log || true
 
-    - name: Set up Python
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-      with:
-        python-version: '3.11'
-
-    # License-scope gate: MIT application code, OpenMDW-1.1 model, model
-    # documents packaged byte-identically, runtime download pinned to a
-    # verified revision. Runs on every pull request, so a stale badge or a false
-    # CC-BY attribution cannot land again.
-    - name: License scope and notice consistency (hard gate)
-      run: |
-        python3 scripts/test_check_license_docs.py
-        python3 scripts/check_license_docs.py
-
-    # Publishing-guard gate: the release workflow's manual dispatch must stay
-    # validation-only and its single publishing step must stay tag-gated.
-    - name: Validate release publishing guards (hard gate)
-      run: |
-        python3 scripts/test_check_release_workflow.py
-        python3 scripts/check_release_workflow.py
-
-    - name: Cargo dependency license inventory
-      run: |
-        python3 scripts/test_report_cargo_licenses.py
-        python3 scripts/report_cargo_licenses.py --output build/reports/cargo-licenses.md
-
-    - name: Check translations (i18n parity gate)
-      run: python3 scripts/check_translations.py
-
-    - name: Test Telegram helper
-      run: python3 scripts/test_send_telegram.py
-
-    # Pure Python, no Android SDK: proves the notice-set verifier still
-    # rejects a missing, misplaced, truncated or stale document. Same gate the
-    # release workflow runs, so a regression is caught on the pull request
-    # instead of on the release tag.
-    - name: Test the artifact notice verifier (hard gate)
-      run: python3 scripts/test_verify_artifact_notices.py
-
-    # JNI integrity gate: every Java `native` declaration must have its Rust
-    # export and vice versa. This is the drift that silently killed the overlay
-    # capture (a `pushAudioDirect` declaration whose Rust export was deleted).
-    - name: Check JNI parity (hard gate)
-      run: python3 scripts/check_jni_parity.py
-
-    - name: Test the JNI parity gate (hard gate)
-      run: python3 scripts/test_check_jni_parity.py
-
-    # Release-notes gate: enforces the 125-250 word limit, single version
-    # header, and no accumulated past-release history in RELEASE_NOTES.md.
-    - name: Check release notes (hard gate)
-      run: python3 scripts/check_release_notes.py
-
-    - name: Test the release-notes gate (hard gate)
-      run: python3 scripts/test_check_release_notes.py
-
-    # Signing-identity gate: pure Python with synthetic fingerprints, no keystore
-    # and no SDK involved (same gate as the release workflow's validate job).
-    - name: Test the signing-identity verifier (hard gate)
-      run: python3 scripts/test_verify_signing_identity.py
-
-    # Repository-hygiene gate: fails if agent-session state, build outputs,
-    # models, oversized files or secret-shaped tokens are tracked (same gate as
-    # the release workflow's validate job).
-    - name: Check repository hygiene (hard gate)
-      run: |
-        python3 scripts/test_check_repo_hygiene.py
-        python3 scripts/check_repo_hygiene.py
-
-    # The unit-test step below is a hard gate whose Gradle log is not
-    # published, so this reporter is what makes a red run diagnosable from the
-    # checks API. Its own tests are pure Python and run without the SDK.
-    - name: Test the unit-test failure reporter (hard gate)
-      run: python3 scripts/test_report_unit_test_failures.py
-
-    - name: Set up JDK 17
-      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.1
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4.4.1
-
-    - name: Generate resolved Gradle dependency license report
-      run: ./gradlew --no-parallel :app:generateLicenseReport
+    # Turns the JUnit XML Gradle just wrote into annotations and a job-summary
+    # block: the failed class/method and its assertion, instead of a bare
+    # "exit code 1". Falls back to the tail of the Gradle log when the failure
+    # happened before any test ran (compilation, dependency resolution).
+    - name: Report unit test failure details
+      if: failure()
+      run: python3 scripts/report_unit_test_failures.py
 
     - name: Upload dependency license inventories
       if: always()
@@ -159,38 +93,6 @@ jobs:
           build/reports/cargo-licenses.md
         if-no-files-found: error
         retention-days: 30
-
-    # `set -o pipefail` is load-bearing: without it the step's exit status is
-    # `tee`'s, so a failing test run reported success and the "hard gate" gated
-    # nothing.
-    - name: Run unit tests (hard gate)
-      id: unit_tests
-      run: |
-        set -e -o pipefail
-        ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle_test.log
-
-    # Turns the JUnit XML Gradle just wrote into annotations and a job-summary
-    # block: the failed class/method and its assertion, instead of a bare
-    # "exit code 1". Falls back to the tail of the Gradle log when the failure
-    # happened before any test ran (compilation, dependency resolution).
-    - name: Report unit test failure details
-      if: failure() && steps.unit_tests.outcome == 'failure'
-      run: python3 scripts/report_unit_test_failures.py
-
-    # Drives the real native-alignment logic — the exact required-library rule
-    # the artifact gate (`checkNativeAlignment` in the build job) uses — against
-    # synthetic inputs: no native build, no SDK, no model download.
-    - name: Verify native-alignment gate logic (hard gate)
-      run: |
-        set -e -o pipefail
-        ./gradlew :app:verifyNativeAlignmentGate 2>&1 | tee gradle_native_gate.log
-
-    # Drives the real native task-selection predicate (`needsNativeBuild`)
-    # against synthetic task-name sets: no native build, no SDK.
-    - name: Verify native task selection gate logic (hard gate)
-      run: |
-        set -e -o pipefail
-        ./gradlew :app:verifyNativeBuildDecision 2>&1 | tee gradle_native_build_gate.log
 
     - name: Alert Validation Failure to Telegram
       if: failure() && github.event_name != 'pull_request'
