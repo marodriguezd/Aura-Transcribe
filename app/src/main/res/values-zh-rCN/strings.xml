@@ -425,6 +425,15 @@
     <string name="floating_bubble_mode_expanded">展开卡片</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
+    <string name="restricted_guide_title">Android 需要多做一步</string>
+    <string name="restricted_guide_intro">Aura 是从 Google Play 以外安装的,因此 Android 会阻止此权限,直到您允许一次受限设置。不到一分钟即可完成:</string>
+    <string name="restricted_guide_step1">1. 打开 Aura 的应用信息页面(下方按钮)。</string>
+    <string name="restricted_guide_step2">2. 点按右上角的三个点 (⋮),选择“允许受限设置”,并用 PIN 或指纹确认。</string>
+    <string name="restricted_guide_step3_overlay">3. 回到这里重新开启悬浮气泡:Android 现在会允许您开启“显示在其他应用上层”。</string>
+    <string name="restricted_guide_step3_accessibility">3. 回到这里继续:Android 现在会允许您开启 Aura 的无障碍服务。</string>
+    <string name="restricted_guide_open_app_info">打开应用信息</string>
+    <string name="restricted_guide_continue">已完成 — 继续</string>
+    <string name="restricted_guide_later">暂不</string>
     <string name="floating_service_name">悬浮听写覆盖层</string>
     <string name="floating_service_description">用于快速语音听写和悬浮面板的气泡。</string>
     <string name="floating_notification_stop">停止</string>

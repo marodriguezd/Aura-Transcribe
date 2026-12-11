@@ -99,6 +99,15 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     private void beginSubtitleFlow() {
         if (Settings.canDrawOverlays(this)) {
             startProjection();
+        } else if (RestrictedSettingsGuide.showIfNeeded(this,
+                RestrictedSettingsGuide.Target.OVERLAY,
+                () -> {
+                    mWaitingForOverlayPermission = true;
+                    openOverlaySettings();
+                },
+                () -> mWaitingForOverlayPermission = false)) {
+            // Guide shown: the flow resumes from onResume when the
+            // user continues to the permission screen and grants it.
         } else {
             mWaitingForOverlayPermission = true;
             openOverlaySettings();
