@@ -80,6 +80,20 @@ public class OverlayScopePolicyTest {
     }
 
     @Test
+    public void aCorroboratingReadingKeepsTheKeyboardVisible() {
+        // The height cached from the overlay window's own insets can
+        // be a spurious zero (the platform redispatches IME = 0 to a
+        // non-focusable overlay while the keyboard is still up) or an
+        // open event can be lost entirely: the live WindowManager
+        // metrics reading then still reports the keyboard raised, and
+        // either reading alone is enough to count it visible.
+        assertTrue(OverlayScopePolicy.keyboardVisible(0, 800));
+        assertTrue(OverlayScopePolicy.keyboardVisible(800, 0));
+        assertTrue(OverlayScopePolicy.keyboardVisible(800, 800));
+        assertFalse(OverlayScopePolicy.keyboardVisible(0, 0));
+    }
+
+    @Test
     public void snoozeHidesOnlyAnIdlePill() {
         assertTrue(OverlayScopePolicy.shouldHideForSnooze(true, false));
         assertFalse(OverlayScopePolicy.shouldHideForSnooze(true, true));
