@@ -35,7 +35,7 @@
     <string name="setting_auto_stop_desc">End the voice input popup automatically ~2 seconds after you stop speaking</string>
 
     <string name="setting_dictation_cleanup">Clean up dictation</string>
-    <string name="setting_dictation_cleanup_desc">Remove filler words (um, uh, eh), repeated words and stray spaces, and capitalise sentences — on-device, before the optional AI post-processing.</string>
+    <string name="setting_dictation_cleanup_desc">Remove filler words (um, uh, eh), repeated words and stray spaces, and capitalize sentences — on-device, before the optional AI post-processing.</string>
 
     <string name="setting_subtitle_lines">Subtitle length</string>
     <string name="setting_subtitle_lines_desc">How many lines the live subtitles show; older text scrolls away</string>
@@ -49,7 +49,7 @@
     <string name="subtitle_source_language_saved">Audio language saved</string>
 
     <string name="setting_subtitle_translation">Subtitle translation</string>
-    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Choosing a fixed language downloads a small pack on first use (Google Play Services; the translation itself is on-device and works offline afterwards).</string>
+    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Translation needs an on-device engine that this build does not include yet, so subtitles stay in the original language for now.</string>
     <string name="subtitle_translation_auto">Auto (original language)</string>
     <string name="live_subs_title">Live subtitles</string>
     <string name="live_subs_desc">Choose the subtitle language, then start captioning your device audio.</string>
@@ -99,7 +99,7 @@
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
-    <string name="models_recommended_packs_title">Recommended models</string>
+    <string name="models_recommended_packs_title">Recommended packs</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (210 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>
@@ -134,7 +134,7 @@
     <string name="models_delete_confirm">Delete %1$s from the app\'s storage?</string>
     <string name="models_delete_failed">Could not delete %1$s</string>
     <string name="models_language_section">Language</string>
-    <string name="models_language_desc">The language passed to the model. “Auto (device language)” uses your phone\'s current language by default. If speech is transcribed in the wrong language or script, pick your language explicitly. Languages the active model doesn\'t support are ignored.</string>
+    <string name="models_language_desc">The language passed to the model. “Auto (detect language)” uses your phone\'s current language by default. If speech is transcribed in the wrong language or script, pick your language explicitly. Languages the active model doesn\'t support are ignored.</string>
     <string name="models_language_auto">Auto (detect language)</string>
     <string name="models_language_saved">Language saved</string>
     <string name="models_translate">Translate to English</string>
@@ -278,7 +278,7 @@
     <string name="cw_save_error">Failed to save the dictionary</string>
     <string name="cw_auto_learn_enable">Auto-learn corrected words</string>
     <string name="cw_search_hint">Search words</string>
-    <string name="cw_empty">No custom words yet. Add names, places and terms you want recognised correctly.</string>
+    <string name="cw_empty">No custom words yet. Add names, places and terms you want recognized correctly.</string>
     <string name="cw_no_results">No words match your search.</string>
     <string name="cw_add_word">Add word</string>
     <string name="cw_add">Add</string>
@@ -448,7 +448,7 @@
     <string name="restricted_guide_continue">Already done — continue</string>
     <string name="restricted_guide_later">Not now</string>
     <string name="floating_service_name">Floating Dictation Overlay</string>
-    <string name="floating_service_description">Floating bubble for quick voice dictation and overlay panel.</string>
+    <string name="floating_service_description">Floating bubble and overlay panel for quick voice dictation.</string>
     <string name="floating_notification_stop">Stop</string>
     <string name="floating_need_mic_body">Grant microphone permission to use the floating dictation bubble.</string>
     <string name="floating_start_failed_body">The floating bubble could not start. Check overlay and microphone permissions.</string>
@@ -474,7 +474,7 @@
     <string name="a11y_copied_to_clipboard">Copied to clipboard — paste it where you want it</string>
     <string name="accessibility_paste_failed">Failed to paste text</string>
     <string name="floating_card_title">Floating Dictation &amp; Accessibility</string>
-    <string name="floating_card_subtitle">Whisperflow-style floating bubble with direct Accessibility auto-paste.</string>
+    <string name="floating_card_subtitle">Wispr Flow-style floating bubble with automatic paste via the accessibility service.</string>
     <string name="switch_floating_field_scope">Show only in text fields</string>
     <string name="desc_floating_field_scope">The bubble appears when you focus a text field in another app and steps aside otherwise. Requires Accessibility access.</string>
     <string name="btn_overlay_permission">Overlay Permission</string>

@@ -4,14 +4,14 @@
 
     <string name="section_ime">Alternativa: tastiera vocale</string>
     <string name="desc_ime">Preferisci una tastiera dedicata? Attiva la tastiera Aura Transcribe, poi passa a essa dal selettore delle tastiere quando vuoi l\'immissione vocale come tastiera a sé.</string>
-    <string name="btn_ime_settings">Apri impostazioni tastiera</string>
+    <string name="btn_ime_settings">Apri le impostazioni della tastiera</string>
 
     <string name="section_subs">Sottotitoli in tempo reale</string>
     <string name="desc_subs">Mostra i sottotitoli per qualsiasi audio riprodotto sul dispositivo. Dopo l\'avvio, scegli \'Condividi tutto lo schermo\' per risultati migliori.</string>
     <string name="btn_subs_start">Avvia sottotitoli in tempo reale</string>
     <string name="btn_subs_advanced">Salta la finestra di autorizzazione (avanzato)</string>
     <string name="subs_advanced_title">Salta la finestra di cattura schermo</string>
-    <string name="subs_advanced_body">Android mostra di solito una finestra «Avviare registrazione o trasmissione?» a ogni avvio dei sottotitoli. Gli utenti esperti possono approvarla una volta tramite adb; poi i sottotitoli si avviano all\'istante:\n\n1. Attiva le opzioni sviluppatore e il debug USB, e collega il dispositivo a un computer con adb.\n\n2. Esegui:\n\n%1$s\n\nEcco fatto: l\'impostazione sopravvive ai riavvii e il debug USB può poi essere disattivato. L\'app in sé non cambia: Android concede semplicemente la finestra automaticamente.\n\nPer annullare:\n\n%2$s\n\nNota: ciò si basa su un comportamento non documentato di Android (l\'app-op PROJECT_MEDIA). Su alcuni dispositivi (es. certe versioni Xiaomi/Samsung) potrebbe non funzionare o essere reimpostato dal sistema; la finestra normale resta sempre il ripiego.</string>
+    <string name="subs_advanced_body">Android mostra di solito una finestra «Avviare registrazione o trasmissione?» a ogni avvio dei sottotitoli. Gli utenti esperti possono approvarla una volta tramite adb; poi i sottotitoli si avviano all\'istante:\n\n1. Attiva le opzioni sviluppatore e il debug USB, e collega il dispositivo a un computer con adb installato.\n\n2. Esegui:\n\n%1$s\n\nEcco fatto: l\'impostazione sopravvive ai riavvii e il debug USB può poi essere disattivato. L\'app in sé non cambia: Android concede semplicemente la finestra automaticamente.\n\nPer annullare:\n\n%2$s\n\nNota: ciò si basa su un comportamento non documentato di Android (l\'app-op PROJECT_MEDIA). Su alcuni dispositivi (es. certe versioni Xiaomi/Samsung) potrebbe non funzionare o essere reimpostato dal sistema; la finestra normale resta sempre il ripiego.</string>
     <string name="subs_advanced_copy">Copia comando</string>
     <string name="subs_advanced_copied">Comando copiato</string>
 
@@ -22,7 +22,7 @@
     <string name="setting_auto_record_desc">Inizia a registrare automaticamente all\'apertura della tastiera</string>
 
     <string name="setting_select_transcription">Seleziona trascrizione</string>
-    <string name="setting_select_transcription_desc">Evidenzia il testo trascritto così da poterlo eliminare con un solo tasto indietro</string>
+    <string name="setting_select_transcription_desc">Evidenzia il testo trascritto così da poterlo eliminare con un solo tocco del tasto Backspace</string>
 
     <string name="setting_pause_audio">Metti in pausa l\'audio</string>
     <string name="setting_pause_audio_desc">Metti in pausa l\'audio durante la registrazione</string>
@@ -48,10 +48,10 @@
     <string name="subtitle_source_language_saved">Lingua dell\'audio salvata</string>
 
     <string name="setting_subtitle_translation">Traduzione sottotitoli</string>
-    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in diretta dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. Scegliendo una lingua fissa, al primo utilizzo viene scaricato un piccolo pacchetto (Google Play Services; la traduzione stessa è on-device e poi funziona offline).</string>
+    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in tempo reale dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. La traduzione richiede un motore sul dispositivo che questa versione non include ancora, quindi per ora i sottotitoli restano nella lingua originale.</string>
     <string name="subtitle_translation_auto">Auto (lingua originale)</string>
-    <string name="live_subs_title">Sottotitoli in diretta</string>
-    <string name="live_subs_desc">Scegli la lingua dei sottotitoli, poi avvia i sottotitoli dell\'audio del dispositivo.</string>
+    <string name="live_subs_title">Sottotitoli in tempo reale</string>
+    <string name="live_subs_desc">Scegli la lingua dei sottotitoli, poi inizia a sottotitolare l\'audio del dispositivo.</string>
     <string name="subtitle_translation_saved">Traduzione sottotitoli salvata</string>
     <string name="subs_translation_unavailable">La traduzione dei sottotitoli non è disponibile su questo dispositivo; viene mostrata la lingua originale.</string>
 
@@ -95,7 +95,7 @@
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_bubble_desc">Consigliato per la bolla flottante. Nessuno streaming in diretta: ogni frase conclusa viene trascritta in una volta sola, per una bolla veloce e leggera.</string>
     <string name="pack_keyboard_desc">Consigliato per la tastiera vocale (IME) e la dettatura in diretta. Lo streaming in diretta mostra le tue parole mentre parli.</string>
-    <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per trascrizione 100% offline, ultra-veloce e a basso consumo.</string>
+    <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M per una trascrizione 100% offline, ultra-veloce e a basso consumo di memoria.</string>
     <string name="pack_pro_title">Impostazioni di post-elaborazione IA</string>
     <string name="pack_pro_desc">Pulizia IA opzionale delle trascrizioni: correzione, punteggiatura e formattazione intelligente. Apre le impostazioni di post-elaborazione — non è un modello vocale.</string>
     <string name="pack_multilingual_desc">Whisper Large-v3-Turbo per audio rumoroso, accenti marcati e trascrizione in 99 lingue.</string>
@@ -120,7 +120,7 @@
     <string name="model_download_verifying">Verifica di %1$s…</string>
     <string name="model_download_done">%1$s scaricato: pronto all\'uso</string>
     <string name="model_download_failed">Download di %1$s non riuscito</string>
-    <string name="model_download_checksum_failed">%1$s non ha superato la verifica del checksum ed è stato eliminato</string>
+    <string name="model_download_checksum_failed">%1$s non ha superato la verifica della somma di controllo ed è stato eliminato</string>
     <string name="model_download_cancelled">Download di %1$s annullato</string>
     <string name="model_download_cancel">Annulla</string>
     <string name="model_download_busy">%1$s è già in download</string>
@@ -175,7 +175,7 @@
     <string name="pp_provider">Fornitore</string>
     <string name="pp_api_url">URL di base (compatibile con OpenAI)</string>
     <string name="pp_api_key">Chiave API</string>
-    <string name="pp_api_key_required">Inserisci una chiave API per usare il post-processing.</string>
+    <string name="pp_api_key_required">Inserisci una chiave API per usare la post-elaborazione.</string>
     <string name="pp_api_key_save_failed">Impossibile salvare in modo sicuro la chiave API. Riprova.</string>
     <string name="pp_model">Nome del modello</string>
     <string name="pp_refresh_models">Ottieni i modelli disponibili</string>
@@ -188,7 +188,7 @@
     <string name="pp_prompt_casual_name">Informale</string>
     <string name="pp_prompt_very_casual_name">Molto informale</string>
     <string name="pp_style_section">Stile</string>
-    <string name="pp_style_english_only">Le regole di stile si applicano solo ai dettati in inglese.</string>
+    <string name="pp_style_english_only">Le regole di stile si applicano solo alle dettature in inglese.</string>
     <string name="pp_style_context_personal">Personale</string>
     <string name="pp_style_context_work">Lavoro</string>
     <string name="pp_style_context_email">Email</string>
@@ -233,9 +233,9 @@
     <string name="pp_prompt_save_failed">Impossibile salvare il prompt</string>
     <string name="pp_save">Salva</string>
     <string name="pp_saved">Impostazioni salvate</string>
-    <string name="pp_test_connection">Testa il post-processing</string>
-    <string name="pp_test_success">Il post-processing funziona</string>
-    <string name="pp_test_error">Test del post-processing fallito: %1$s</string>
+    <string name="pp_test_connection">Testa la post-elaborazione</string>
+    <string name="pp_test_success">La post-elaborazione funziona</string>
+    <string name="pp_test_error">Test della post-elaborazione fallito: %1$s</string>
     <string name="pp_lan_permission_denied">L\'accesso alla rete locale è disattivato, quindi Android potrebbe bloccare le connessioni a un server sulla tua rete</string>
     <string name="pp_not_configured_prompt">La post-elaborazione IA non è configurata. Aggiungi una chiave API nelle impostazioni.</string>
     <string name="pp_voice_edit_enable">Modalità modifica vocale (modifica testo selezionato)</string>
@@ -286,7 +286,7 @@
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
     <string name="snip_card_button">Modifica frammenti</string>
     <string name="snip_title">Frammenti</string>
-    <string name="snip_subtitle">Pronuncia una frase di attivazione mentre detti e Aura inserisce il testo salvato: una firma e-mail, un indirizzo, una risposta standard. Funziona con la bolla fluttuante, con qualsiasi modello, interamente offline.</string>
+    <string name="snip_subtitle">Pronuncia una frase di attivazione mentre detti e Aura inserisce il testo salvato: una firma e-mail, un indirizzo, una risposta standard. Funziona con la bolla flottante, con qualsiasi modello, interamente offline.</string>
     <string name="snip_search_hint">Cerca frammenti</string>
     <string name="snip_empty">Ancora nessun frammento. Aggiungi una frase di attivazione e il testo da inserire.</string>
     <string name="snip_no_results">Nessun frammento corrisponde alla ricerca.</string>
@@ -313,14 +313,14 @@
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
-    <string name="model_choice_body">Nessun modello è incluso. I due consigli pesano più o meno uguale; scegli in base a come usi l\'app.</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming dal vivo · ideale per la bolla flottante</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming dal vivo · ideale per IME e dettatura dal vivo</string>
+    <string name="model_choice_body">Nessun modello è incluso. I due modelli consigliati pesano più o meno lo stesso; scegli quello più adatto a come usi l\'app.</string>
+    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
+    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
     <string name="model_grade_unsupported">Non supportato in %1$s</string>
     <string name="model_badge_recommended">Consigliato</string>
     <string name="model_badge_bubble">Ideale per la bolla flottante</string>
-    <string name="model_badge_keyboard">Ideale per IME e dettatura dal vivo</string>
+    <string name="model_badge_keyboard">Ideale per IME e dettatura in diretta</string>
     <string name="model_badge_fastest">Il più veloce</string>
     <string name="model_badge_most_accurate">Il più preciso</string>
     <string name="debug_model_cancel">Annulla</string>
@@ -336,7 +336,7 @@
     <string name="ime_tap_to_stop">Tocca per fermare</string>
     <string name="ime_listening">In ascolto…</string>
     <string name="ime_processing">Elaborazione…</string>
-    <string name="ime_refining">Ottimizzazione…</string>
+    <string name="ime_refining">Perfezionamento…</string>
     <string name="ime_ai_fix_toggle">Correzione IA</string>
     <string name="ime_no_mic_permission">Nessun permesso microfono: concedilo nell\'app</string>
     <string name="ime_open_app_for_permission">Apri l\'app per concedere il permesso</string>
@@ -348,12 +348,12 @@
     <string name="rec_mic_permission_required">Permesso microfono richiesto.\nConcedilo nell\'app principale.</string>
     <string name="rec_listening_tap_stop">In ascolto… (tocca per fermare)</string>
     <string name="rec_processing">Elaborazione…</string>
-    <string name="rec_refining">Ottimizzazione…</string>
+    <string name="rec_refining">Perfezionamento…</string>
     <string name="file_preparing">Preparazione…</string>
     <string name="file_loading_model">Caricamento del modello…</string>
     <string name="file_decoding_audio">Decodifica dell\'audio…</string>
     <string name="file_transcribing">Trascrizione…</string>
-    <string name="file_refining">Ottimizzazione…</string>
+    <string name="file_refining">Perfezionamento…</string>
     <string name="file_copied">Copiato negli appunti</string>
     <string name="file_save_srt">Salva sottotitoli (.srt)</string>
     <string name="file_share_srt">Condividi sottotitoli (.srt)</string>
@@ -381,7 +381,7 @@
     <string name="ime_cancelled">Trascrizione annullata</string>
     <string name="file_cancelled">Trascrizione annullata</string>
     <string name="debug_model_cannot_create_dir">Impossibile creare la cartella dei modelli</string>
-    <string name="debug_model_checksum_mismatch">Checksum non corrispondente: atteso %1$s, ottenuto %2$s</string>
+    <string name="debug_model_checksum_mismatch">Somma di controllo non corrispondente: attesa %1$s, ottenuta %2$s</string>
     <string name="debug_model_rename_failed">Impossibile rinominare il file del modello scaricato</string>
     <string name="debug_model_http_error">HTTP %1$d</string>
     <string name="debug_model_unknown_reason">sconosciuto</string>
@@ -389,7 +389,7 @@
     <string name="file_error_too_large">Il file audio è troppo grande per essere importato (dimensione massima 1 GB). Scegli un file più piccolo.</string>
 
     <!-- Floating dictation overlay & Accessibility auto-paste -->
-    <string name="floating_bubble_description">Bolla fluttuante per dettatura vocale</string>
+    <string name="floating_bubble_description">Bolla flottante per dettatura vocale</string>
     <string name="floating_bubble_processing">Trascrizione… tocca la bolla per vederla</string>
     <string name="floating_bubble_paste">Incolla la trascrizione dagli appunti</string>
     <string name="floating_bubble_no_accessibility">L\'accesso Accessibilità è disattivato: i risultati vengono copiati negli appunti</string>
@@ -408,19 +408,19 @@
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_bubble_mode_compact">Bolla compatta</string>
     <string name="floating_bubble_mode_expanded">Scheda espansa</string>
-    <string name="floating_overlay_permission_title">Autorizzazione sovrapposizione richiesta</string>
+    <string name="floating_overlay_permission_title">Autorizzazione di sovrapposizione richiesta</string>
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="restricted_guide_title">Un passaggio in più richiesto da Android</string>
     <string name="restricted_guide_intro">Aura è stata installata al di fuori di Google Play, quindi Android blocca questa autorizzazione finché non consenti una volta le impostazioni con restrizioni. Ci vuole meno di un minuto:</string>
     <string name="restricted_guide_step1">1. Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
     <string name="restricted_guide_step2">2. Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
-    <string name="restricted_guide_step3_overlay">3. Torna qui e riattiva la bolla: Android ti permetterà di consentire «Mostra sopra le altre app».</string>
+    <string name="restricted_guide_step3_overlay">3. Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
     <string name="restricted_guide_step3_accessibility">3. Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
     <string name="restricted_guide_open_app_info">Apri info app</string>
     <string name="restricted_guide_continue">Fatto — continua</string>
     <string name="restricted_guide_later">Non ora</string>
-    <string name="floating_service_name">Sovrapposizione di dettatura mobile</string>
-    <string name="floating_service_description">Bolla mobile per la dettatura vocale rapida e pannello sovrapposto.</string>
+    <string name="floating_service_name">Sovrapposizione di dettatura fluttuante</string>
+    <string name="floating_service_description">Bolla fluttuante per la dettatura vocale rapida e il pannello in sovrapposizione.</string>
     <string name="floating_notification_stop">Ferma</string>
     <string name="floating_need_mic_body">Concedi l\'autorizzazione al microfono per usare la bolla di dettatura fluttuante.</string>
     <string name="floating_start_failed_body">Impossibile avviare la bolla fluttuante. Controlla le autorizzazioni di sovrapposizione e microfono.</string>
@@ -439,12 +439,12 @@
     <string name="a11y_disclosure_no_settings">Impossibile aprire le impostazioni di Android su questo dispositivo.</string>
     <string name="a11y_copied_to_clipboard">Copiato negli appunti: incollalo dove vuoi</string>
     <string name="accessibility_paste_failed">Impossibile incollare il testo</string>
-    <string name="floating_card_title">Dettatura Fluttuante e Accessibilità</string>
-    <string name="floating_card_subtitle">Bolla fluttuante stile Whisperflow con incolla automatico via Accessibilità.</string>
+    <string name="floating_card_title">Dettatura flottante e accessibilità</string>
+    <string name="floating_card_subtitle">Bolla flottante stile Wispr Flow con incolla automatico via Accessibilità.</string>
     <string name="switch_floating_field_scope">Mostra solo nei campi di testo</string>
     <string name="desc_floating_field_scope">La bolla compare quando attivi un campo di testo in un\'altra app e si ritira altrimenti. Richiede l\'accesso Accessibilità.</string>
-    <string name="btn_overlay_permission">Autorizzazione Sovrapposizione</string>
-    <string name="btn_accessibility_permission">Autorizzazione Accessibilità</string>
+    <string name="btn_overlay_permission">Autorizzazione di sovrapposizione</string>
+    <string name="btn_accessibility_permission">Autorizzazione di accessibilità</string>
 
     <!-- Ingresso audio e microfoni -->
     <string name="section_audio_input">Ingresso audio e microfoni</string>
@@ -481,7 +481,7 @@
     <string name="pp_local_model_desc_qwen3_06b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida e i preset Formale/Informale sui telefoni piccoli</string>
     <string name="pp_local_model_desc_qwen3_17b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura, elenchi e autocorrezioni migliori</string>
     <string name="pp_local_model_desc_qwen3_4b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,5 GB) — ideale per le modifiche vocali e la dettatura in altre lingue</string>
-    <string name="pp_local_model_fit_tight">RAM limitata — potrebbe essere più lento o scaricarsi prima</string>
+    <string name="pp_local_model_fit_tight">RAM limitata — potrebbe essere più lento o essere scaricato prima</string>
     <string name="pp_local_model_fit_too_large">Troppo grande per la RAM di questo dispositivo — ignorato per evitare crash</string>
     <string name="pp_local_model_too_large_error">Il modello GGUF selezionato è troppo grande per la RAM di questo dispositivo</string>
     <string name="pp_local_model_importing">Importazione modello GGUF…</string>
@@ -497,7 +497,7 @@
     <!-- Wispr-style home (feat/wispr-home) -->
     <string name="home_stats_words">%1$s parole</string>
     <string name="home_stats_spoken_so_far">pronunciate finora</string>
-    <string name="home_stats_detail">%1$d dettati · %2$d oggi</string>
+    <string name="home_stats_detail">%1$d dettature · %2$d oggi</string>
     <string name="home_stats_open_insights">Vedi le statistiche</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>
@@ -521,7 +521,7 @@
     <string name="home_start_steps">Apri un’app → tocca un campo di testo → tocca la bolla → parla</string>
     <string name="home_start_button">Mostra la bolla</string>
     <string name="home_today_title">Oggi</string>
-    <string name="home_history_empty">Ancora nessun dettato. Tocca la bolla e parla: le tue parole appariranno qui.</string>
+    <string name="home_history_empty">Ancora nessuna dettatura. Tocca la bolla e parla: le tue parole appariranno qui.</string>
     <string name="home_history_clear">Cancella cronologia</string>
     <string name="home_history_title">Cronologia</string>
     <string name="home_history_search_hint">Cerca nella cronologia</string>

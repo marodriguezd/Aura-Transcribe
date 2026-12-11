@@ -18,12 +18,10 @@ public final class LocalePrefs {
     public static final String ES = "es";
     public static final String FR = "fr";
     public static final String IT = "it";
-    public static final String PT = "pt";
-    public static final String RU = "ru";
     public static final String ZH_HANS = "zh-Hans";
 
     public static final List<String> SUPPORTED = Collections.unmodifiableList(
-            Arrays.asList(EN, ES, DE, FR, IT, PT, RU, ZH_HANS));
+            Arrays.asList(EN, ES, DE, FR, IT, ZH_HANS));
     private static final Map<String, String> NATIVE_NAMES;
     static {
         Map<String, String> names = new LinkedHashMap<>();
@@ -32,8 +30,6 @@ public final class LocalePrefs {
         names.put(DE, "Deutsch");
         names.put(FR, "Français");
         names.put(IT, "Italiano");
-        names.put(PT, "Português");
-        names.put(RU, "Русский");
         names.put(ZH_HANS, "中文（简体）");
         NATIVE_NAMES = Collections.unmodifiableMap(names);
     }
