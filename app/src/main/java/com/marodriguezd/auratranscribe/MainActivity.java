@@ -1398,6 +1398,18 @@ public class MainActivity extends AppCompatActivity {
             // the chooser on top of it.
             return;
         }
+        if (pendingFirstRunKey != null) {
+            // A first-run download has been handed to the service but
+            // its first active snapshot has not been published yet:
+            // starting the service is asynchronous, so the snapshot
+            // above can still read idle in the gap between the
+            // permission answer and onResume. The outcome arrives via
+            // onFirstRunDownloadState, which clears the key on every
+            // terminal state; probing here in the meantime would only
+            // re-show the chooser on top of the running download.
+            statusText.setText(R.string.debug_model_downloading);
+            return;
+        }
         if (modelChooserShowing) return;
 
         if (modelProbeInFlight) return;

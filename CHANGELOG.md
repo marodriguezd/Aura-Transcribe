@@ -7,6 +7,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 ### Added
 - **A step-by-step guide past Android's restricted-settings wall.** Aura is installed from outside Google Play, and since Android 13 such installs cannot be granted "Display over other apps" or an accessibility service until the user opens the app's info page, taps the overflow menu and chooses "Allow restricted settings" — a detour the system never explains, which left the bubble switch and the accessibility flow apparently broken. When the app detects a sideloaded install on Android 13+, the floating-bubble switch, the overlay-permission button, the live-subtitle flow and the accessibility disclosure now first show a short guide: the three steps in order, one button that deep-links to the app info page, and a continue button that goes straight to the permission screen once restricted settings are allowed. Store installs and older Android versions keep the previous direct flow. New strings in all 8 locales.
 
+### Fixed
+- **The first-run model chooser could appear twice.** After picking a speech model and granting the notification permission, the chooser showed again on top of the just-started download: starting the download service is asynchronous, so when the screen resumed after the permission answer the service had not published its first active snapshot yet, and the model probe — finding no model file on disk — presented the chooser a second time. Picking again was harmless (the running download ignored it), but the duplicate prompt is gone: once a first-run download is handed off, the probe stays quiet until the service reports the outcome.
+
 ## [1.1.0] - 2026-12-11 (versionCode 62)
 
 ### Added
