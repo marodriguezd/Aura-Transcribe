@@ -18,6 +18,10 @@ Checks (all cheap, no network, no SDK):
      private key blocks) anywhere in tracked text files. A line carrying the
      inline marker ``hygiene-ignore:fake-token`` is skipped — the sanctioned
      escape hatch for test fixtures that must contain a token-shaped literal.
+  5. Single-process invariant: ``app/src/main/AndroidManifest.xml`` must not
+     declare ``android:process`` on any component. Every surface shares one
+     process, one microphone stream and one engine instance; a split process
+     would silently break that contract, so the manifest itself is gated.
 
 Exit status: 0 when clean, 1 on any violation.
 """
@@ -141,6 +145,28 @@ def find_secret(text):
     return None
 
 
+MANIFEST_PATH = "app/src/main/AndroidManifest.xml"
+
+PROCESS_ATTRIBUTE = re.compile(r"android:process\s*=")
+
+
+def find_manifest_violations(text):
+    """Returns single-process violations found in the app manifest text.
+
+    The app is single-process by design (see AGENTS.md): no component may
+    declare ``android:process``. Returns human-readable violation strings.
+    """
+    violations = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if PROCESS_ATTRIBUTE.search(line):
+            violations.append(
+                "tracked file '%s' line %d declares android:process; the app "
+                "is single-process and no component may split into its own "
+                "process" % (MANIFEST_PATH, lineno)
+            )
+    return violations
+
+
 def is_binary(path):
     """Best-effort binary detection: NUL byte in the first 8 KiB."""
     try:
@@ -180,14 +206,17 @@ def run_checks(repo_root):
             if not is_binary(full):
                 try:
                     with open(full, "r", encoding="utf-8", errors="replace") as handle:
-                        secret = find_secret(handle.read())
+                        text = handle.read()
                 except OSError as exc:
                     violations.append("cannot read tracked file '%s': %s" % (path, exc))
                     continue
+                secret = find_secret(text)
                 if secret:
                     violations.append(
                         "tracked file '%s' %s (possible committed secret)" % (path, secret)
                     )
+                if path == MANIFEST_PATH:
+                    violations.extend(find_manifest_violations(text))
     return violations
 
 
