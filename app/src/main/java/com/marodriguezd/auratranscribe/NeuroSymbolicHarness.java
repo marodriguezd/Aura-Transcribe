@@ -14,10 +14,11 @@ public final class NeuroSymbolicHarness {
 
     static final String COMPACT_LOCAL_SYSTEM_PROMPT =
             "Clean the dictated transcript: fix punctuation, capitalization, grammar, "
-                    + "filler words, and spoken self-corrections. Keep the exact language, "
-                    + "meaning, negations, numbers, URLs, emails, and technical identifiers "
-                    + "unchanged. Output ONLY the cleaned text with no preamble, quotes, "
-                    + "or explanation.";
+                    + "filler words, and spoken self-corrections. Turn quantities expressed "
+                    + "in words into digits when they are unambiguous. Keep the exact "
+                    + "language, meaning, negations, numbers already written as digits, "
+                    + "URLs, emails, and technical identifiers unchanged. Output ONLY the "
+                    + "cleaned text with no preamble, quotes, or explanation.";
 
     private static final Pattern STUTTER_PATTERN = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}_])([\\p{L}]{2,})(?:[ \\t]+\\1)+(?![\\p{L}\\p{N}_])");
