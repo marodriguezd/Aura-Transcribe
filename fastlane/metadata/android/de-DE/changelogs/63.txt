@@ -1,0 +1,7 @@
+Aura Transcribe 1.1.1
+
+Die Version zu Lizenz und Sprachen. Die App ist jetzt freie Software unter der GNU General Public License (GPL-3.0), und die Oberfläche spricht genau sechs Sprachen — Englisch, Spanisch, Deutsch, Französisch, Italienisch und vereinfachtes Chinesisch —, jede von Anfang bis Ende überprüft.
+
+Die proprietäre ML-Kit-Übersetzungsengine ist entfernt, weil sie nicht in einem GPL-Werk ausgeliefert werden darf: Live-Untertitel bleiben vorerst in der Originalsprache, die App weist klar darauf hin, dass Übersetzung nicht verfügbar ist, und eine freie Ersatzengine (Bergamot, aus Firefox Translations) ist geplant. Portugiesisch und Russisch verlassen die Sprachenliste; ein Gerät, das eine dieser Sprachen gewählt hatte, fällt auf automatisch zurück.
+
+Das Repository erhält außerdem die F-Droid-Vorbereitung (Audit, Rezeptentwurf, Store-Metadaten und Icon). Dieser Build aktualisiert die vorherige Version an Ort und Stelle: Modelle, Verlauf und Einstellungen bleiben erhalten.
