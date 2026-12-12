@@ -160,6 +160,18 @@ public class FloatingOverlayService extends Service {
     private boolean mSurfaceResting = false;
     private int mPreImeY = -1;
     int mLastImeHeight = 0;
+
+    // TEMPORARY on-device diagnostic probe (fix/bubble-ime-visibility):
+    // logs the no-accessibility keyboard-signal chain end to end so a
+    // real show/hide cycle on the A059 shows which link fails. Removed
+    // by the fix commit on this branch; never ships.
+    static final String IME_PROBE_TAG = "AuraImeProbe";
+    private int mProbeLastMetricsBottom = -1;
+    private boolean mProbeLastMetricsVisible;
+
+    static void probeIme(String msg) {
+        Log.i(IME_PROBE_TAG, msg);
+    }
     private boolean mHoldArmed = false;
     private final Runnable mHoldStartRunnable = this::beginHoldRecording;
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
@@ -507,8 +519,15 @@ public class FloatingOverlayService extends Service {
     int currentImeHeight() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || mWindowManager == null) return 0;
         try {
-            return mWindowManager.getCurrentWindowMetrics()
-                    .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
+            WindowInsets insets = mWindowManager.getCurrentWindowMetrics().getWindowInsets();
+            int bottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            boolean visible = insets.isVisible(WindowInsets.Type.ime());
+            if (bottom != mProbeLastMetricsBottom || visible != mProbeLastMetricsVisible) {
+                mProbeLastMetricsBottom = bottom;
+                mProbeLastMetricsVisible = visible;
+                probeIme("metrics ime bottom=" + bottom + " visible=" + visible);
+            }
+            return bottom;
         } catch (Throwable t) {
             return 0;
         }
@@ -1855,8 +1874,13 @@ public class FloatingOverlayService extends Service {
 
     private void attachWindowInsetsListener() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mOverlayView != null) {
+            if (mParams != null) {
+                probeIme("attach insets listener fitInsetsTypes=" + mParams.getFitInsetsTypes());
+            }
             mOverlayView.setOnApplyWindowInsetsListener((v, insets) -> {
                 int imeHeight = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                probeIme("insets-listener ime bottom=" + imeHeight
+                        + " visible=" + insets.isVisible(WindowInsets.Type.ime()));
                 handleImeVisibility(imeHeight);
                 return insets;
             });
@@ -2530,7 +2554,11 @@ public class FloatingOverlayService extends Service {
 
     private void handleImeVisibility(int imeHeight) {
         if (mIsDestroyed || mWindowManager == null || mOverlayView == null || mParams == null) return;
-        if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) return;
+        probeIme("handleImeVisibility arg=" + imeHeight + " last=" + mLastImeHeight);
+        if (Math.abs(mLastImeHeight - imeHeight) < 15 && (imeHeight == 0 || mLastImeHeight > 0)) {
+            probeIme("branch=debounce-drop");
+            return;
+        }
         boolean keyboardOpened = mLastImeHeight == 0 && imeHeight > 0;
         boolean keyboardClosed = mLastImeHeight > 0 && imeHeight == 0;
         if (keyboardClosed && !FloatingDictationAccessibilityService.isEnabled()
@@ -2548,9 +2576,12 @@ public class FloatingOverlayService extends Service {
             // and takes the normal path below. With accessibility
             // enabled, focus events are the truth and this query stays
             // out of the way, exactly as before.
+            probeIme("branch=close-VETOED");
             return;
         }
         mLastImeHeight = imeHeight;
+        probeIme("branch=" + (keyboardOpened ? "OPEN" : keyboardClosed ? "CLOSE" : "adjust")
+                + " last=" + mLastImeHeight);
         if (keyboardOpened) confirmFieldFocusOnKeyboardOpen();
         if (!FloatingDictationAccessibilityService.isEnabled()) {
             // Without accessibility there are no focus events, so the
