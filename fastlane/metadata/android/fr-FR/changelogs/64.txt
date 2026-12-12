@@ -1,0 +1,5 @@
+Aura Transcribe 1.1.2
+
+Un correctif ciblé pour la bulle flottante lorsque le service d'accessibilité est désactivé. Sur certains téléphones, la bulle pouvait apparaître tard ou pas du tout, et une fois affichée, elle ne disparaissait jamais — pas même de retour à l'écran d'accueil. Ces téléphones ne transmettent jamais les événements d'affichage et de masquage du clavier à une fenêtre flottante ; la bulle vérifie donc désormais directement l'état du clavier, plusieurs fois par seconde : elle apparaît quand un champ de texte et son clavier surgissent, et elle part quand le clavier part.
+
+Rien d'autre ne change : la reconnaissance reste entièrement sur votre appareil, et cette version met à jour la précédente sur place — modèles, historique et réglages sont conservés.

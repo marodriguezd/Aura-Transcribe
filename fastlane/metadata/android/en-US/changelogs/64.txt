@@ -1,0 +1,5 @@
+Aura Transcribe 1.1.2
+
+A focused fix for the floating bubble when the accessibility service is off. On some phones the bubble could appear late or not at all, and once shown it never left — not even back at the home screen. Those phones never deliver keyboard show/hide events to a floating window, so the bubble now checks the keyboard state directly, several times a second: it appears when a text field and its keyboard come up, and it leaves when the keyboard does.
+
+Nothing else changes: recognition stays fully on your device, and this build updates the previous release in place — models, history and settings carry over.
