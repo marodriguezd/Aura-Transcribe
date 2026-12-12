@@ -26,7 +26,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   `fastlane/metadata/android/`. Two questions only a test build can
   settle remain open — SDK platform 37 availability and buildserver
   memory — and are recorded in the audit. The submission to fdroiddata
-  is a separate, later step.
+  is a separate, later step. The 512×512 store icon has since been
+  exported from the launcher vector into the fastlane metadata, so the
+  submission is now a single step away.
 
 ### Changed
 - **One gauntlet command now runs every verification.** `scripts/gauntlet.sh`
