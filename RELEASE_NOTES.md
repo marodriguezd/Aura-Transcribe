@@ -1,7 +1,7 @@
-# Aura Transcribe v1.1.0
+# Aura Transcribe v1.1.1
 
-Aura Transcribe 1.1.0 is the biggest step since the app first shipped: a full security and reliability hardening pass, a set of dictation features that close the gap with the big cloud keyboards, and a new name under the hood — with recognition still fully on your device and free.
+Aura Transcribe 1.1.1 is the licensing and language release: the app is now free software under the GNU General Public License, its interface speaks exactly six languages, and every one of them has been reviewed end to end. Recognition is unchanged — still fully on your device, and still free.
 
-Dictation now cleans itself up as you speak: fillers and accidental repetitions are removed deterministically on the device, and the style context follows the app you are writing in. The dictionary learns from your corrections on every surface, supports replacement pairs, and lets you review what it learned. You also get voice-triggered snippets, a complete searchable history, an insights screen with streaks and activity, quick notes, a settings backup you can export and import, and SubRip subtitle export for file transcription and live subtitles. Post-processing gains native Gemini, Anthropic and DeepSeek presets, and file transcription can optionally use your own cloud API key — live dictation never leaves the phone.
+Two changes you can see. The proprietary ML Kit translation engine is gone, because it cannot ship inside a GPL work: live subtitles stay in the original language for now, the app says plainly that translation is unavailable, and a free replacement engine is planned. And Portuguese and Russian have left the interface language list; if your phone had one of them selected, the app falls back to automatic language detection.
 
-One honest change: the app now uses the identity com.marodriguezd.auratranscribe, so Android installs it as a new app alongside the previous one rather than updating it in place. Downloaded models and settings do not carry over; you set them up once more on first launch.
+Behind the scenes, the repository now carries a full F-Droid viability audit, a draft store recipe and finished store metadata, so a future F-Droid edition is a single step away. This build updates the previous release in place: your downloaded models, history and settings carry over untouched.
