@@ -4,6 +4,8 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-12 (versionCode 63)
+
 ### Added
 - **The application is now GPL-3.0.** The fork's own code — and the combined
   work — is distributed under the GNU General Public License v3.0 only
@@ -12,7 +14,6 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   and the MIT text are preserved verbatim in `licenses/UPSTREAM-MIT.txt`,
   and the root `LICENSE` now carries the GPL-3.0 text.
 
-### Added
 - **F-Droid preparation (not yet submitted).** A full viability audit
   and submission draft now live in `fdroid/`: the licence front is clean
   (GPL-3.0, no proprietary dependency), the in-app model downloads
@@ -68,6 +69,7 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   fallback ML Kit itself used on devices without Play Services. A free
   replacement (Bergamot / Firefox Translations, MPL-2.0) is planned behind
   the existing `SubtitleTranslator` interface.
+
 
 ## [1.1.0] - 2026-12-11 (versionCode 62)
 
