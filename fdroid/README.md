@@ -143,9 +143,13 @@ What the official docs and production build logs establish:
 
 ## 6. Open items before submission (not blockers for this preparation)
 
-- **Store icon**: the app ships an adaptive icon only (vector). Export
-  a 512×512 PNG of the launcher icon into
-  `fastlane/metadata/android/en-US/images/icon.png` before submitting.
+- **Store icon**: done 2026-12-12 — `fastlane/metadata/android/en-US/
+  images/icon.png` is a 512×512 PNG rendered from the adaptive icon's
+  vector sources (background radial gradient + foreground ring, pulse
+  arcs and microphone), stroke-only paths rendered without fill, per
+  the design. If the on-device launcher icon ever shows a solid black
+  disc inside the ring instead, the vector's default fill is the cause
+  and both the vector and this export should be revisited together.
 - **Recipe iterations** to expect at submission: the rustup srclib pin
   (drafted at the version evidenced in a Nov 2025 production log),
   `LIBCLANG_PATH` for bindgen, possible `CARGO_BUILD_JOBS` tuning, and
@@ -157,8 +161,9 @@ What the official docs and production build logs establish:
 
 - `fastlane/metadata/android/` — title, short and full descriptions
   and the 1.1.0 changelog for the six UI locales (en-US source;
-  es-ES, de-DE, fr-FR, it-IT, zh-CN translations), plus en-US phone
-  screenshots from the existing `.screenshots/` set.
+  es-ES, de-DE, fr-FR, it-IT, zh-CN translations), en-US phone
+  screenshots from the existing `.screenshots/` set, and the 512×512
+  store icon rendered from the launcher vector (added 2026-12-12).
 - `fdroid/` — this audit and the draft recipe.
 - `README.md` — one stale line corrected (the UI language list still
   named the two locales removed by the closed-set standard, PR #96).
