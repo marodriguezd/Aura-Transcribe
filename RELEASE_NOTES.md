@@ -1,7 +1,7 @@
-# Aura Transcribe v1.1.1
+# Aura Transcribe v1.1.2
 
-Aura Transcribe 1.1.1 is the licensing and language release: the app is now free software under the GNU General Public License, its interface speaks exactly six languages, and every one of them has been reviewed end to end. Recognition is unchanged — still fully on your device, and still free.
+Aura Transcribe 1.1.2 is a focused fix for the floating bubble when the accessibility service is off. On some phones the bubble could appear late or not at all, and once it was on screen it stayed there even after the keyboard closed or you went back to the home screen. The cause is now understood and fixed: those phones never deliver keyboard show and hide events to a floating window like Aura's, so the bubble was listening for a signal that never arrives.
 
-Two changes you can see. The proprietary ML Kit translation engine is gone, because it cannot ship inside a GPL work: live subtitles stay in the original language for now, the app says plainly that translation is unavailable, and a free replacement engine is planned. And Portuguese and Russian have left the interface language list; if your phone had one of them selected, the app falls back to automatic language detection.
+The bubble now checks the keyboard state directly, several times a second, and follows it faithfully: it appears when a text field and its keyboard come up, and it leaves when the keyboard does. If your phone did deliver those events, nothing changes for you; the direct check and the events now agree, and the guard against flicker stays in place.
 
-Behind the scenes, the repository now carries a full F-Droid viability audit, a draft store recipe and finished store metadata, so a future F-Droid edition is a single step away. This build updates the previous release in place: your downloaded models, history and settings carry over untouched.
+Nothing else changes in this build. Recognition is still fully on your device, your downloaded models, history and settings carry over, and the update installs in place over the previous release.

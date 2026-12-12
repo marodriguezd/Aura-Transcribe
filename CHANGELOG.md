@@ -4,6 +4,8 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-13 (versionCode 64)
+
 ### Fixed
 - **The floating bubble now follows the keyboard without the
   accessibility service.** Its only keyboard sensor was the overlay
