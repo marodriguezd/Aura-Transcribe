@@ -1,0 +1,5 @@
+Aura Transcribe 1.1.2
+
+Una correzione mirata per la bolla fluttuante quando il servizio di accessibilità è disattivato. Su alcuni telefoni la bolla poteva apparire in ritardo o non apparire affatto e, una volta visibile, non spariva più — nemmeno tornati alla schermata iniziale. Quei telefoni non consegnano mai gli eventi di comparsa e scomparsa della tastiera a una finestra fluttuante, così ora la bolla controlla direttamente lo stato della tastiera, più volte al secondo: appare quando compare un campo di testo con la sua tastiera e se ne va quando la tastiera se ne va.
+
+Non cambia nient'altro: il riconoscimento resta interamente sul tuo dispositivo e questa build aggiorna la precedente sul posto — modelli, cronologia e impostazioni si conservano.

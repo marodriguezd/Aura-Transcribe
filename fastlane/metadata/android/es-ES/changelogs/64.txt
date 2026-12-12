@@ -1,0 +1,5 @@
+Aura Transcribe 1.1.2
+
+Un arreglo centrado en la burbuja flotante cuando el servicio de accesibilidad está desactivado. En algunos teléfonos la burbuja podía aparecer tarde o no aparecer, y una vez visible nunca se retiraba, ni siquiera al volver a la pantalla de inicio. Esos teléfonos nunca entregan los avisos de mostrar y ocultar el teclado a una ventana flotante, así que la burbuja ahora consulta directamente el estado del teclado, varias veces por segundo: aparece cuando surge un campo de texto con su teclado, y se retira cuando el teclado se va.
+
+Nada más cambia: el reconocimiento sigue siendo íntegramente en tu dispositivo, y esta build actualiza la anterior en el sitio: los modelos, el historial y los ajustes se conservan.
