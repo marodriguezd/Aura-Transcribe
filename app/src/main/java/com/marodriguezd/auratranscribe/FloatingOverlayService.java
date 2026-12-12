@@ -160,6 +160,24 @@ public class FloatingOverlayService extends Service {
     private boolean mSurfaceResting = false;
     private int mPreImeY = -1;
     int mLastImeHeight = 0;
+
+    /** Cadence of the no-accessibility keyboard poll (see
+     * {@link #pollImeHeight}): fast enough that the bubble tracks the
+     * keyboard within a fraction of a second, slow enough that the
+     * WindowManager metrics query stays negligible. */
+    private static final long IME_POLL_INTERVAL_MS = 400L;
+    private boolean mImePollerRunning;
+    private final Runnable mImePoller = new Runnable() {
+        @Override
+        public void run() {
+            if (mIsDestroyed) {
+                mImePollerRunning = false;
+                return;
+            }
+            pollImeHeight();
+            if (mMainHandler != null) mMainHandler.postDelayed(this, IME_POLL_INTERVAL_MS);
+        }
+    };
     private boolean mHoldArmed = false;
     private final Runnable mHoldStartRunnable = this::beginHoldRecording;
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
@@ -507,8 +525,12 @@ public class FloatingOverlayService extends Service {
     int currentImeHeight() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || mWindowManager == null) return 0;
         try {
-            return mWindowManager.getCurrentWindowMetrics()
-                    .getWindowInsets().getInsets(WindowInsets.Type.ime()).bottom;
+            WindowInsets insets = mWindowManager.getCurrentWindowMetrics().getWindowInsets();
+            // The height counts only while the IME inset is visible:
+            // a dismissed keyboard can keep reporting its last frame
+            // height, and a height without visibility is not a keyboard.
+            if (!insets.isVisible(WindowInsets.Type.ime())) return 0;
+            return insets.getInsets(WindowInsets.Type.ime()).bottom;
         } catch (Throwable t) {
             return 0;
         }
@@ -1856,10 +1878,12 @@ public class FloatingOverlayService extends Service {
     private void attachWindowInsetsListener() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mOverlayView != null) {
             mOverlayView.setOnApplyWindowInsetsListener((v, insets) -> {
-                int imeHeight = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                int imeHeight = insets.isVisible(WindowInsets.Type.ime())
+                        ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
                 handleImeVisibility(imeHeight);
                 return insets;
             });
+            startImePoller();
         }
     }
 
@@ -2277,6 +2301,8 @@ public class FloatingOverlayService extends Service {
         FloatingDictationAccessibilityService.setFocusListener(null);
         FloatingDictationAccessibilityService.setCaretMoveListener(null);
         FloatingDictationAccessibilityService.setAvailabilityListener(null);
+        if (mMainHandler != null) mMainHandler.removeCallbacks(mImePoller);
+        mImePollerRunning = false;
         cancelInactivityTimer();
         cancelAnimators();
         if (mBubbleRoot != null) {
@@ -2526,6 +2552,32 @@ public class FloatingOverlayService extends Service {
             updateWindowLayout();
         }
         updatePillGlyph();
+    }
+
+    /** Starts the no-accessibility keyboard poll, once. The poll is
+     * the primary keyboard sensor: this window's own insets listener
+     * cannot be relied on, because the platform may never dispatch
+     * IME insets to a non-focusable overlay at all (device-verified
+     * on the Nothing Phone 3a, whose overlay window's fit types
+     * exclude the IME: the listener stayed silent through a whole
+     * show/hide cycle while the metrics tracked the keyboard
+     * exactly). Where the listener does fire it stays as a fast path;
+     * the poll's readings agree with it or are dropped as unchanged. */
+    private void startImePoller() {
+        if (mImePollerRunning || mMainHandler == null) return;
+        mImePollerRunning = true;
+        mMainHandler.postDelayed(mImePoller, IME_POLL_INTERVAL_MS);
+    }
+
+    /** One poll tick. Without accessibility the WindowManager metrics
+     * are the keyboard truth, so a change against the cached height
+     * goes through the same path the insets listener feeds. With
+     * accessibility enabled, focus events are the truth and the poll
+     * stays out of the way. */
+    private void pollImeHeight() {
+        if (FloatingDictationAccessibilityService.isEnabled()) return;
+        int imeHeight = currentImeHeight();
+        if (imeHeight != mLastImeHeight) handleImeVisibility(imeHeight);
     }
 
     private void handleImeVisibility(int imeHeight) {
