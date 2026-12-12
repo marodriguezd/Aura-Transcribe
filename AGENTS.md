@@ -373,11 +373,18 @@ exists in this project) — device verification covers it.
 - **Visibility scope** (`OverlayScopePolicy.shouldShow`): an active
   session or a waiting transcript always wins; with accessibility, the
   pill follows text-field focus; without accessibility, the signal is the
-  visible keyboard. Two sensors must agree before a close is believed:
-  `keyboardVisible(insetsHeight, metricsHeight)` corroborates the insets
-  listener with an independent `WindowManager` metrics reading
-  (`currentImeHeight()`, API 30+; on API 26–29 there is no second signal
-  and the pill stays). Hiding is `View.GONE` on the attached window after
+  visible keyboard. The primary sensor is the `WindowManager` metrics
+  reading (`currentImeHeight()`, API 30+), sampled by a 400 ms poll
+  (`IME_POLL_INTERVAL_MS`) for as long as the overlay lives and fed
+  through `handleImeVisibility`; the height counts only while the IME
+  inset is visible. The overlay window's own insets listener is merely a
+  fast path where the platform dispatches IME insets to it at all —
+  device-verified silent on the Nothing Phone 3a (the window's fit types
+  exclude the IME), which is why the poll exists. A listener-reported
+  close is still corroborated against the metrics before it is believed
+  (`keyboardVisible(insetsHeight, metricsHeight)`; a metrics reading
+  that still shows the keyboard vetoes the close). On API 26–29 there is
+  no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
   running so reappearing is instant.
 - **Push-to-talk and caps:** holding the pill records after
