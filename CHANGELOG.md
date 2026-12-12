@@ -4,6 +4,21 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Fixed
+- **The floating bubble now follows the keyboard without the
+  accessibility service.** Its only keyboard sensor was the overlay
+  window's own insets listener, which some devices never dispatch IME
+  insets to at all (verified on the Nothing Phone 3a: the listener
+  stayed silent through a whole keyboard show/hide cycle), so the
+  bubble could appear late or not at all — and once shown, it never
+  hid, not even back at the launcher. The no-accessibility route now
+  polls the WindowManager metrics every 400 ms and feeds changes
+  through the same visibility path; the metrics reading also counts
+  the keyboard height only while the IME inset is actually visible.
+  The insets listener remains as a fast path where it fires, and a
+  listener-reported close is still corroborated against the metrics
+  before it hides the bubble.
+
 ## [1.1.1] - 2026-12-12 (versionCode 63)
 
 ### Added

@@ -2,7 +2,6 @@ package com.marodriguezd.auratranscribe;
 
 import android.os.Build;
 import android.os.Handler;
-import android.util.Log;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.animation.AccelerateInterpolator;
@@ -57,11 +56,7 @@ final class OverlayScopeController {
         holdUntil = 0L;
     }
 
-    // TEMPORARY probe field (see FloatingOverlayService.IME_PROBE_TAG).
-    private String mProbeLastApply;
-
     void scheduleHide() {
-        Log.i(FloatingOverlayService.IME_PROBE_TAG, "scheduleHide posted");
         Handler handler = service.mMainHandler;
         if (handler == null) return;
         handler.removeCallbacks(hideRunnable);
@@ -124,14 +119,6 @@ final class OverlayScopeController {
                 service.isTranscriptWaiting(),
                 fieldFocused,
                 keyboardVisible);
-        String probeState = "show=" + show + " kbVis=" + keyboardVisible
-                + " cached=" + service.mLastImeHeight
-                + " field=" + fieldFocused + " known=" + stateKnown
-                + " a11y=" + accessibilityReady;
-        if (!probeState.equals(mProbeLastApply)) {
-            mProbeLastApply = probeState;
-            Log.i(FloatingOverlayService.IME_PROBE_TAG, "scope apply " + probeState);
-        }
         if (!show && isHoldActive()) {
             scheduleHoldRecheck();
             return;
