@@ -172,6 +172,21 @@ public class FloatingOverlayService extends Service {
     static void probeIme(String msg) {
         Log.i(IME_PROBE_TAG, msg);
     }
+
+    private boolean mProbeSamplerStarted;
+    private final Runnable mProbeSampler = new Runnable() {
+        @Override
+        public void run() {
+            currentImeHeight();
+            if (mMainHandler != null && !mIsDestroyed) mMainHandler.postDelayed(this, 1000L);
+        }
+    };
+
+    private void startProbeSampler() {
+        if (mProbeSamplerStarted || mMainHandler == null) return;
+        mProbeSamplerStarted = true;
+        mMainHandler.postDelayed(mProbeSampler, 1000L);
+    }
     private boolean mHoldArmed = false;
     private final Runnable mHoldStartRunnable = this::beginHoldRecording;
     private final Runnable mSessionWarningRunnable = this::showSessionLimitWarning;
@@ -1877,6 +1892,7 @@ public class FloatingOverlayService extends Service {
             if (mParams != null) {
                 probeIme("attach insets listener fitInsetsTypes=" + mParams.getFitInsetsTypes());
             }
+            startProbeSampler();
             mOverlayView.setOnApplyWindowInsetsListener((v, insets) -> {
                 int imeHeight = insets.getInsets(WindowInsets.Type.ime()).bottom;
                 probeIme("insets-listener ime bottom=" + imeHeight
