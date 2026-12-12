@@ -44,6 +44,13 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 64 = v1.1.2 (2026-12-13): the floating bubble
+        // without accessibility now follows the keyboard on devices
+        // whose platform never dispatches IME insets to the overlay
+        // window (device-verified on the Nothing Phone 3a): a 400 ms
+        // WindowManager metrics poll feeds the same visibility path,
+        // and the metrics height counts only while the IME inset is
+        // visible. Updates 1.1.1 in place: same identity, same key.
         // versionCode 63 = v1.1.1 (2026-12-12): the GPL-3.0 relicense
         // reaches a published build (ML Kit Translate removed; subtitle
         // translation reports unavailable until the free Bergamot engine
@@ -96,8 +103,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 63
-        versionName = "1.1.1"
+        versionCode = 64
+        versionName = "1.1.2"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is

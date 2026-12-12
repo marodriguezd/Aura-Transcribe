@@ -1,0 +1,5 @@
+Aura Transcribe 1.1.2
+
+Ein gezielter Fix für die schwebende Blase bei ausgeschaltetem Bedienungshilfedienst. Auf manchen Geräten erschien die Blase spät oder gar nicht, und einmal sichtbar, verschwand sie nie wieder — nicht einmal auf dem Startbildschirm. Diese Geräte liefern die Ereignisse zum Ein- und Ausblenden der Tastatur nie an ein schwebendes Fenster; die Blase prüft den Tastaturzustand daher jetzt direkt, mehrmals pro Sekunde: Sie erscheint, sobald ein Textfeld samt Tastatur auftaucht, und sie geht, wenn die Tastatur geht.
+
+Sonst ändert sich nichts: Die Erkennung bleibt vollständig auf Ihrem Gerät, und dieser Build aktualisiert die vorherige Version an Ort und Stelle — Modelle, Verlauf und Einstellungen bleiben erhalten.
