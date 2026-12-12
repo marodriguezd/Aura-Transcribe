@@ -44,6 +44,13 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 63 = v1.1.1 (2026-12-12): the GPL-3.0 relicense
+        // reaches a published build (ML Kit Translate removed; subtitle
+        // translation reports unavailable until the free Bergamot engine
+        // lands), the UI language set closes to the six reviewed locales
+        // (Portuguese and Russian removed), and the F-Droid preparation
+        // (audit, draft recipe, fastlane metadata, store icon) lands in
+        // the repo. Updates 1.1.0 in place: same identity, same key.
         // versionCode 62 = v1.1.0 (2026-12-11): first public release since
         // 1.0.4 — audit hardening, the ten Wispr-parity blocks (snippets,
         // dictionary v2, full history, deterministic cleanup on by default,
@@ -89,8 +96,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 62
-        versionName = "1.1.0"
+        versionCode = 63
+        versionName = "1.1.1"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
