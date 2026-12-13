@@ -5,6 +5,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 ## [Unreleased]
 
 ### Added
+- **Your dictionary now catches first-time mishearings.** Alongside
+  the replacement pairs, the Dictionary screen has a terms list:
+  names, brands and jargon with their correct spelling, added by hand.
+  The dictionary stage matches dictated words against the terms with
+  the same phonetic rules as the pairs, so a known term is written
+  correctly the first time it is misheard — no correction needs to
+  exist first. Pairs stay sovereign where both could claim a word,
+  and plain words you already kept in the dictionary move into the
+  new terms list automatically.
 - **Dictated number phrases become digits, deterministically.** The
   on-device cleanup now rewrites unambiguous quantities spelled out as
   words — "mil novecientos ochenta y dos" becomes "1982", "one
