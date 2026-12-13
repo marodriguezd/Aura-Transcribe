@@ -587,7 +587,11 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 boolean isPassword = targetNode.isPassword();
                 String targetPkg = packageOf(targetNode);
                 String ownPkg = ownPackageName();
-                cancelEditObservation();
+                // A correction still pending on the previous insertion
+                // is evaluated, not discarded, before this insertion
+                // supersedes its window; flushing first also keeps the
+                // paste's own text-changed event out of the old window.
+                flushEditObservation();
                 if (setClipboardSafely(this, text)
                         && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
@@ -721,16 +725,23 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     private void startEditObservation(String insertedText, String targetPackage) {
         if (insertedText == null || insertedText.trim().isEmpty()) return;
+        // The outgoing window is evaluated before it is superseded:
+        // a correction the debounce has not flushed yet still teaches.
+        flushEditObservation();
         synchronized (mEditLock) {
-            mMainHandler.removeCallbacks(mEditDebounceRunnable);
-            if (mEditObservation != null) mEditObservation.cancel();
-            // The accessibility path observes patiently (a longer,
-            // edit-restarted window): a correction made after re-reading
-            // the inserted text still teaches. The IME's own observer
-            // keeps the default window — that file is frozen.
+            // The accessibility path observes for the field session,
+            // not for a span of seconds: the old insertion-anchored
+            // deadline (30 s, slid only by an edit that had already
+            // landed) silently dropped every correction made after
+            // re-reading the text at a human pace. The window is
+            // session-anchored — this service ends it by evaluating on
+            // window-state change or supersession, or cancelling on
+            // unbind — and the 30 s survives only as the post-edit
+            // slide. The IME's own observer keeps the default window —
+            // that file is frozen.
             mEditObservation = new CorrectionLearner.ObservationWindow(
                     insertedText, targetPackage, SystemClock.elapsedRealtime(),
-                    CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true);
+                    CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true, true);
         }
     }
 
