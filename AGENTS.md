@@ -144,10 +144,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 36/36 and is a test, not a hope.** Every Java `native`
+- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (32 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -204,10 +204,11 @@ maintainer expressly asks. `cargo fmt --all -- --check` and
 
 ## 8. The dictation pipeline (one fixed shape)
 
-**voice → ASR → deterministic cleanup → optional refinement → delivery.**
-Every surface walks the same shape; stages are interchangeable local/API
-behind a common contract, and a pack, an ASR model or an LLM model is a
-*configuration* of these stages, never a different pipeline.
+**voice → ASR → deterministic cleanup → optional refinement → dictionary
+→ delivery.** Every surface walks the same shape; stages are
+interchangeable local/API behind a common contract, and a pack, an ASR
+model or an LLM model is a *configuration* of these stages, never a
+different pipeline.
 
 1. **ASR (Rust).** The active model transcribes; Nemotron streams partials,
    Parakeet and the batch models emit finals only. Batch pieces are
@@ -217,11 +218,8 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
    established by the first confident piece) and re-runs a confidently
    mismatched piece exactly once with that language forced; translate
    runs and the streaming path are exempt.
-2. **Dictionary correction (Rust, `aura-core`).** Custom words, replacement
-   pairs (`wrong => right`) and CorrectionLearner candidates apply through
-   the phonetic corrector (§7).
-3. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
-   `engine.rs` (`correct_or_raw`) after the corrector and before any
+2. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
+   `engine.rs` (`correct_or_raw`) to the raw ASR final, before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
    marker: absent/empty = **ON**, `0`/`false` = off. Its transforms are
    filler/repetition removal, spacing and capitalization, the spoken
@@ -266,9 +264,34 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
      as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
-5. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
-   fallback, or the surface's own field. Snippets expand after refinement
-   (bubble surface). Every delivered final is recorded in the on-device
+5. **Dictionary correction (Java `FinalDictionaryStage` over the Rust
+   corrector, final text stage).** Custom words, replacement pairs
+   (`wrong => right`, multi-word sides included) and CorrectionLearner
+   pairs apply through the phonetic corrector (§7) — relocated here from
+   its old position right after the ASR, so the user's corrections are
+   sovereign over the final text: the learner builds its pairs from
+   edits to the *delivered* text, and learning and application now meet
+   on those same final forms (capitalisation and punctuation as
+   delivered), whether or not a refinement ran. The one shared
+   implementation is `FinalDictionaryStage.apply`, backed by
+   `AsrEngineBridge.nativeCorrectText` → the engine's persistent
+   dictionary (`custom_words`); it runs at each dictation surface's
+   delivery funnel (bubble `deliverFinalText`, popup `deliverResult`,
+   recognition service `postResults`) immediately before snippet
+   expansion, and is a no-op when the dictionary is empty (its only
+   gate, as before). The IME's funnel (`commitFinalText` inside
+   `RustInputMethodService`) runs the stage too: the maintainer
+   expressly unfroze the IME for this wiring (§11.5), with the frozen
+   pin refreshed in the same change. One documented exception: the
+   non-dictation pipelines (live
+   subtitles, file transcription) never enter this stage — the engine
+   still applies the corrector inside them, where it is already their
+   last text transform. Ephemeral context terms, an ASR-time
+   disambiguation aid, are not part of this stage: it applies the
+   persistent dictionary only.
+6. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
+   fallback, or the surface's own field. Snippets expand after the
+   dictionary stage (bubble surface). Every delivered final is recorded in the on-device
    history (500 entries, `DictationHistory`) by the overlay, popup,
    recognition service and file surfaces — **not** by the IME (§11.5).
    Clipboard-landed dictations are also recorded into Notes so they
@@ -278,8 +301,9 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
 `PostProcessConfigurationGuardTest`, `NeuroSymbolicHarnessTest` (incl. the
 compact-prompt digit rule), `PromptProfilesTest`, `PromptResolutionTest`,
 `PromptTemplateTest`, `SnippetExpanderTest`, `CorrectionLearnerTest`,
+`FinalDictionaryStageTest`, `AsrEngineBridgeTest`,
 `DictationHistoryTest`; Rust tests in `crates/aura-core` for the
-corrector/cleanup stages. The fixed shape itself is the contract this
+corrector/cleanup stages (incl. the final-stage phrase-pair battery). The fixed shape itself is the contract this
 section states; routing all surfaces through it is **discipline only**
 where a surface has no test (the file surface's engine choice is §11.4).
 
@@ -521,9 +545,12 @@ Do not modify `RustInputMethodService.java`, `res/layout/ime_layout.xml`,
 `res/drawable/bg_ime_key.xml`, `res/drawable/bg_ime_record.xml` or
 `res/drawable/bg_dictation_card.xml` (today referenced only by
 `ime_layout.xml`). Floating-card work uses the dedicated
-`overlay_floating_dictation.xml` / `bg_floating_card.xml`. The only
-exception ever granted was the mechanical package rename (PR #84),
-expressly ordered by the maintainer. The IME does not record into
+`overlay_floating_dictation.xml` / `bg_floating_card.xml`. Exceptions
+granted so far, each expressly ordered by the maintainer with the
+affected pin refreshed in the same change: the mechanical package
+rename (PR #84), snippet expansion in the IME (PR #109), the
+localised IME status (PR #115) and the final dictionary stage wiring
+in `commitFinalText`. The IME does not record into
 `DictationHistory`.
 **Enforced by:** `scripts/check_repo_hygiene.py` (check 6: the five files
 are pinned by SHA-256; updating a pin in the same change is the explicit,
