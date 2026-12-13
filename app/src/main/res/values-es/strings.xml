@@ -366,6 +366,7 @@
     <string name="rec_listening_tap_stop">Escuchando… (toca para detener)</string>
     <string name="rec_processing">Procesando…</string>
     <string name="rec_refining">Refinando…</string>
+    <string name="rec_cancelled">Cancelado</string>
     <string name="file_preparing">Preparando…</string>
     <string name="file_loading_model">Cargando modelo…</string>
     <string name="file_decoding_audio">Decodificando audio…</string>
@@ -382,12 +383,14 @@
     <string name="file_error_no_speech">Error: no se detectó voz en el archivo de audio</string>
     <string name="file_error_decode">Error: no se pudo decodificar el archivo de audio.</string>
     <string name="file_error_timeout">Se agotó el tiempo de espera para un segmento de transcripción</string>
+    <string name="file_error_transcription_failed">La transcripción falló. El modelo de voz informó de un problema; inténtalo de nuevo o elige otro modelo.</string>
     <string name="subs_grant_overlay_permission">Concede el permiso \'Mostrar sobre otras apps\'</string>
     <string name="subs_enable_overlay_app_settings">Activa \'Mostrar sobre otras apps\' en los ajustes de la app</string>
     <string name="subs_enable_overlay_settings">Activa el permiso de superposición en los ajustes</string>
     <string name="subs_overlay_required">El permiso de superposición es necesario para los subtítulos</string>
     <string name="subs_screen_capture_denied">Captura de pantalla denegada</string>
     <string name="subs_waiting_for_audio">Esperando audio…</string>
+    <string name="subs_status_problem">Subtítulos detenidos: el modelo de voz tuvo un problema</string>
     <string name="subs_notification_active">Subtítulos en directo activos</string>
     <string name="subs_notification_recording">Grabando audio interno…</string>
     <string name="subs_notification_stop">Detener</string>
@@ -396,6 +399,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_stop">Detener</string>
     <string name="ime_cancelled">Transcripción cancelada</string>
+    <string name="ime_status_problem">Algo salió mal</string>
     <string name="file_cancelled">Transcripción cancelada</string>
     <string name="debug_model_cannot_create_dir">No se pudo crear el directorio de modelos</string>
     <string name="debug_model_checksum_mismatch">Suma de verificación incorrecta: se esperaba %1$s, se obtuvo %2$s</string>
@@ -414,6 +418,7 @@
     <string name="floating_status_idle">Toca la burbuja para hablar</string>
     <string name="floating_status_transcribing">Transcribiendo…</string>
     <string name="floating_status_ready">Listo</string>
+    <string name="floating_status_problem">Algo salió mal</string>
     <string name="floating_status_inserted">✓ Insertado</string>
     <string name="floating_status_copied">✓ Copiado: mantén pulsado para pegar</string>
     <string name="floating_dismiss_description">Ocultar la burbuja por ahora</string>
