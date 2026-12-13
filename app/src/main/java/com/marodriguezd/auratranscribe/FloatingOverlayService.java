@@ -1270,7 +1270,12 @@ public class FloatingOverlayService extends Service {
     }
 
     private void saveBubblePosition() {
-        mPendingBubblePosition.set(mBubbleX + "," + mBubbleY);
+        // Every save funnels through here, including ones that land while
+        // the keyboard displaces the bubble (destroy, settle, shrink):
+        // persist the resting Y (mPreImeY while displaced), never the
+        // keyboard-avoidance Y currently painted in mBubbleY.
+        mPendingBubblePosition.set(OverlayBubblePosition.format(
+                mBubbleX, OverlayBubblePosition.restingY(mBubbleY, mPreImeY)));
         if (mPositionWriter != null && !mPositionWriter.isShutdown()) {
             mPositionWriter.execute(mWriteBubblePosition);
         }
