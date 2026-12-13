@@ -355,8 +355,8 @@ where a surface has no test (the file surface's engine choice is §11.4).
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
 - **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Qwen3-1.7B (≈1.20 GB, MID; on BASELINE
-  its companion degrades to Qwen3-0.6B), Calidad = Parakeet V3 + SmolLM3-3B
+  BASELINE), Estándar = Nemotron + Qwen3-0.6B (≈893 MB, MID; on BASELINE
+  the same pair is offered, tight), Calidad = Parakeet V3 + SmolLM3-3B
   (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /
