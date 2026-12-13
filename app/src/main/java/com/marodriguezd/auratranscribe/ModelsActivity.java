@@ -610,6 +610,13 @@ public class ModelsActivity extends AppCompatActivity
     private void setupCloudAsrControls() {
         Spinner engineSpinner = findViewById(R.id.spinner_cloud_engine);
         if (engineSpinner == null) return;
+        // The cloud engine's only consumer is file transcription: link
+        // straight to it from the card that configures it.
+        View openFile = findViewById(R.id.btn_cloud_open_file);
+        if (openFile != null) {
+            openFile.setOnClickListener(v ->
+                    startActivity(new Intent(this, TranscribeFileActivity.class)));
+        }
         View cloudArea = findViewById(R.id.cloud_asr_area);
         Spinner providerSpinner = findViewById(R.id.spinner_cloud_provider);
         TextInputLayout urlLayout = findViewById(R.id.layout_cloud_api_url);
