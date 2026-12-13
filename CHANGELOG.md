@@ -96,6 +96,17 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   device language) and, on a clear mismatch, transcribes that stretch
   once more with the expected language set. Ordinary dictation in the
   expected language is untouched.
+- **Corrections you make after dictating are learned again.** The
+  floating bubble watches the field it dictated into for a correction
+  to learn from, but the watch ran on a 30-second clock that started
+  at the insertion — re-read the text, think, and fix it a minute
+  later, and the correction was silently dropped, so the dictionary
+  never learned anything. The watch now lasts as long as the field
+  session it belongs to (it ends when you leave the field's window or
+  dictate again), and a correction still pending when the next
+  dictation lands is counted instead of discarded. The two-sighting
+  rule is unchanged: the same correction seen twice joins the
+  dictionary.
 - **"Borra eso" now takes back the dictation before it.** The spoken
   scratch command used to work only inside a single dictation, where
   it drops the last sentence; dictated on its own, after the previous
