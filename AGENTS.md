@@ -279,10 +279,11 @@ different pipeline.
    delivery funnel (bubble `deliverFinalText`, popup `deliverResult`,
    recognition service `postResults`) immediately before snippet
    expansion, and is a no-op when the dictionary is empty (its only
-   gate, as before). Two documented exceptions: the IME's funnel is
-   `commitFinalText` inside the frozen `RustInputMethodService`
-   (§11.5), so the IME dictation path takes no final dictionary stage
-   until an unfreeze is granted; and the non-dictation pipelines (live
+   gate, as before). The IME's funnel (`commitFinalText` inside
+   `RustInputMethodService`) runs the stage too: the maintainer
+   expressly unfroze the IME for this wiring (§11.5), with the frozen
+   pin refreshed in the same change. One documented exception: the
+   non-dictation pipelines (live
    subtitles, file transcription) never enter this stage — the engine
    still applies the corrector inside them, where it is already their
    last text transform. Ephemeral context terms, an ASR-time
@@ -544,9 +545,12 @@ Do not modify `RustInputMethodService.java`, `res/layout/ime_layout.xml`,
 `res/drawable/bg_ime_key.xml`, `res/drawable/bg_ime_record.xml` or
 `res/drawable/bg_dictation_card.xml` (today referenced only by
 `ime_layout.xml`). Floating-card work uses the dedicated
-`overlay_floating_dictation.xml` / `bg_floating_card.xml`. The only
-exception ever granted was the mechanical package rename (PR #84),
-expressly ordered by the maintainer. The IME does not record into
+`overlay_floating_dictation.xml` / `bg_floating_card.xml`. Exceptions
+granted so far, each expressly ordered by the maintainer with the
+affected pin refreshed in the same change: the mechanical package
+rename (PR #84), snippet expansion in the IME (PR #109), the
+localised IME status (PR #115) and the final dictionary stage wiring
+in `commitFinalText`. The IME does not record into
 `DictationHistory`.
 **Enforced by:** `scripts/check_repo_hygiene.py` (check 6: the five files
 are pinned by SHA-256; updating a pin in the same change is the explicit,
