@@ -204,33 +204,16 @@ impl Engine {
         task: Option<transcribe_cpp::Task>,
     ) -> Result<String, String> {
         let mut guard = self.lang_guard(task);
-        if samples.len() <= MAX_RUN_SAMPLES {
-            return self.run_guarded(&samples, task, &mut guard);
-        }
+        transcribe_pieces(&samples, |piece| self.run_guarded(piece, task, &mut guard))
+    }
 
-        let mut text = String::new();
-        let mut rest: &[f32] = &samples;
-        while !rest.is_empty() {
-            let take = if rest.len() <= MAX_RUN_SAMPLES {
-                rest.len()
-            } else {
-                crate::audio::find_quietest_split(
-                    rest,
-                    MAX_RUN_SAMPLES - SPLIT_SEARCH_SAMPLES,
-                    MAX_RUN_SAMPLES,
-                )
-            };
-            let piece = self.run_guarded(&rest[..take], task, &mut guard)?;
-            let piece = piece.trim();
-            if !piece.is_empty() {
-                if !text.is_empty() {
-                    text.push(' ');
-                }
-                text.push_str(piece);
-            }
-            rest = &rest[take..];
-        }
-        Ok(text)
+    /// Re-run a whole buffer with one language forced, piece by piece:
+    /// the streaming guard's retry. The output is accepted as it comes
+    /// back — no second guard pass, exactly like the batch guard
+    /// accepts its forced re-run of a single piece. The task is the
+    /// engine's own, as in a dictation stream.
+    fn transcribe_forced(&mut self, samples: &[f32], tag: &str) -> Result<String, String> {
+        transcribe_pieces(samples, |piece| self.run_with_task_forced(piece, None, tag))
     }
 
     /// The script guard for one batch call. Translate runs are excluded:
@@ -289,6 +272,35 @@ impl Engine {
         };
         guard.observe(&text);
         Ok(text)
+    }
+
+    /// The language guard for a finished streaming session — the batch
+    /// guard's twin. A native-detect model running on Auto decides the
+    /// language per session, and a short or ambiguous dictation can
+    /// flip scripts («hola coma…» coming back in Greek letters); the
+    /// stream was created with no language to force, so the remedy is
+    /// the batch one: check the final's dominant script and, on a
+    /// confident mismatch, re-run the retained session audio exactly
+    /// once with the expected language forced, accepting that output.
+    /// The retry runs before `correct_or_raw`, so the cleanup's spoken
+    /// commands see the corrected language. Live partials are not
+    /// revisited — only the delivered final is. Subtitle streams are
+    /// exempt: their sessions are unbounded and their finals are
+    /// emitted progressively. A failed retry keeps the streamed text —
+    /// the guard must never make a session worse than no guard at all.
+    fn guard_stream_final(
+        &mut self,
+        surface: StreamSurface,
+        text: String,
+        session_audio: &[f32],
+    ) -> String {
+        if surface != StreamSurface::Dictation || session_audio.is_empty() {
+            return text;
+        }
+        let guard = self.lang_guard(None);
+        guard_stream_text(&guard, text, |tag| {
+            self.transcribe_forced(session_audio, tag)
+        })
     }
 
     fn run_with_task(
@@ -411,10 +423,22 @@ impl Engine {
         let mut last_emitted = String::new();
         let mut cadence_ms: u64 = 0;
         let mut chunk: Vec<f32> = Vec::with_capacity(4096);
+        // Dictation sessions retain their audio so the language guard
+        // can re-run the session once if the final comes back in the
+        // wrong script (see `guard_stream_final`). Sessions are capped
+        // (60 s on the recognition service, 300 s on the voice-session
+        // surfaces), so the copy stays under ~19 MB — the streaming
+        // pump keeps an equivalent copy for its batch fallback.
+        // Subtitle streams are live and unbounded: they retain nothing
+        // and stay exempt from the guard.
+        let mut session_audio: Vec<f32> = Vec::new();
         let mut stopping = false;
         loop {
             chunk.clear();
             drain(&mut chunk);
+            if surface == StreamSurface::Dictation {
+                session_audio.extend_from_slice(&chunk);
+            }
             if !chunk.is_empty() {
                 total_fed += chunk.len();
                 stream
@@ -444,6 +468,12 @@ impl Engine {
                     .map_err(|e| format!("stream finalize: {}", e))?;
                 let t = stream.text();
                 let final_text = t.display().trim().to_string();
+                // The stream holds the session's mutable borrow until
+                // it is dropped, and the guard's forced re-run needs
+                // the session — so the stream ends here, before the
+                // guard runs. Nothing below uses it again.
+                drop(stream);
+                let final_text = self.guard_stream_final(surface, final_text, &session_audio);
                 let audio_secs = total_fed as f64 / 16_000.0;
                 let wall_secs = started.elapsed().as_secs_f64();
                 let rtf = if audio_secs > 0.0 {
@@ -547,6 +577,74 @@ fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
             msg,
             hint
         );
+    }
+}
+
+/// Split a buffer into cold-run pieces of at most `MAX_RUN_SAMPLES`,
+/// cutting at the quietest point near the cap, run each piece and join
+/// the non-empty outputs with single spaces. Shared by the guarded
+/// batch path and the streaming guard's forced re-run, so both split a
+/// long buffer the same way.
+fn transcribe_pieces(
+    samples: &[f32],
+    mut run_piece: impl FnMut(&[f32]) -> Result<String, String>,
+) -> Result<String, String> {
+    if samples.len() <= MAX_RUN_SAMPLES {
+        return run_piece(samples);
+    }
+
+    let mut text = String::new();
+    let mut rest: &[f32] = samples;
+    while !rest.is_empty() {
+        let take = if rest.len() <= MAX_RUN_SAMPLES {
+            rest.len()
+        } else {
+            crate::audio::find_quietest_split(
+                rest,
+                MAX_RUN_SAMPLES - SPLIT_SEARCH_SAMPLES,
+                MAX_RUN_SAMPLES,
+            )
+        };
+        let piece = run_piece(&rest[..take])?;
+        let piece = piece.trim();
+        if !piece.is_empty() {
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(piece);
+        }
+        rest = &rest[take..];
+    }
+    Ok(text)
+}
+
+/// Decide a finished stream's fate under the language guard, running
+/// `retry` (the forced re-run of the retained session audio) only on a
+/// confident script mismatch. Split from `Engine::guard_stream_final`
+/// so the decision is testable without a model.
+fn guard_stream_text(
+    guard: &LangGuard,
+    text: String,
+    mut retry: impl FnMut(&str) -> Result<String, String>,
+) -> String {
+    match guard.check(&text) {
+        GuardAction::NoRetry => text,
+        GuardAction::RetryWith(tag) => {
+            log::warn!(
+                "asr language guard: stream final script mismatches the expected \
+                 language; re-running the session once with '{tag}' forced"
+            );
+            match retry(&tag) {
+                Ok(retried) => retried,
+                Err(e) => {
+                    log::warn!(
+                        "asr language guard: forced stream re-run failed ({e}); \
+                         keeping the streamed text"
+                    );
+                    text
+                }
+            }
+        }
     }
 }
 
@@ -1092,6 +1190,119 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    // The exact output of the device round that motivated the streaming
+    // guard: Spanish speech («hola coma prueba punto») delivered by a
+    // native-detect model in Greek letters.
+    const GREEK_FLIP: &str = "Όλα κόμμα preva";
+    const SPANISH_FINAL: &str = "hola coma prueba punto";
+
+    #[test]
+    fn stream_guard_retries_a_greek_flip_with_the_device_language() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let seen_tag = RefCell::new(String::new());
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |tag| {
+            *seen_tag.borrow_mut() = tag.to_string();
+            Ok(SPANISH_FINAL.to_string())
+        });
+        assert_eq!(seen_tag.borrow().as_str(), "es-ES");
+        assert_eq!(text, SPANISH_FINAL);
+    }
+
+    #[test]
+    fn stream_guard_retries_a_greek_flip_with_the_pinned_language() {
+        let guard = LangGuard::new(Some("es".to_string()), None);
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |tag| {
+            assert_eq!(tag, "es");
+            Ok(SPANISH_FINAL.to_string())
+        });
+        assert_eq!(text, SPANISH_FINAL);
+    }
+
+    #[test]
+    fn stream_guard_keeps_the_streamed_text_when_the_retry_fails() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |_| {
+            Err("model gone".to_string())
+        });
+        assert_eq!(text, GREEK_FLIP);
+    }
+
+    #[test]
+    fn stream_guard_leaves_a_matching_final_untouched() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let retried = std::cell::Cell::new(false);
+        let text = guard_stream_text(&guard, SPANISH_FINAL.to_string(), |_| {
+            retried.set(true);
+            Ok("unreachable".to_string())
+        });
+        assert_eq!(text, SPANISH_FINAL);
+        assert!(!retried.get());
+    }
+
+    #[test]
+    fn stream_guard_without_any_language_stays_silent() {
+        // Auto with no device prior: nothing to expect, nothing to force.
+        let guard = LangGuard::new(None, None);
+        let retried = std::cell::Cell::new(false);
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |_| {
+            retried.set(true);
+            Ok("unreachable".to_string())
+        });
+        assert_eq!(text, GREEK_FLIP);
+        assert!(!retried.get());
+    }
+
+    #[test]
+    fn pieces_run_a_short_buffer_in_one_piece() {
+        let samples = vec![0.25f32; 32_000];
+        let calls = RefCell::new(0usize);
+        let text = transcribe_pieces(&samples, |piece| {
+            *calls.borrow_mut() += 1;
+            assert_eq!(piece.len(), 32_000);
+            Ok("hola".to_string())
+        })
+        .expect("one piece runs");
+        assert_eq!(text, "hola");
+        assert_eq!(*calls.borrow(), 1);
+    }
+
+    #[test]
+    fn pieces_split_a_long_buffer_at_the_cap_and_join_with_spaces() {
+        let samples = vec![0.5f32; MAX_RUN_SAMPLES + 160_000];
+        let lengths = RefCell::new(Vec::new());
+        let text = transcribe_pieces(&samples, |piece| {
+            lengths.borrow_mut().push(piece.len());
+            Ok("pieza".to_string())
+        })
+        .expect("pieces run");
+        let lengths = lengths.borrow();
+        assert_eq!(lengths.len(), 2);
+        assert!(lengths.iter().all(|&len| len <= MAX_RUN_SAMPLES));
+        assert_eq!(lengths.iter().sum::<usize>(), samples.len());
+        assert_eq!(text, "pieza pieza");
+    }
+
+    #[test]
+    fn pieces_skip_empty_outputs_and_propagate_errors() {
+        let samples = vec![0.5f32; MAX_RUN_SAMPLES + 160_000];
+        let call = RefCell::new(0usize);
+        let text = transcribe_pieces(&samples, |_| {
+            let mut call = call.borrow_mut();
+            *call += 1;
+            Ok(if *call == 1 {
+                String::new()
+            } else {
+                "hola".to_string()
+            })
+        })
+        .expect("pieces run");
+        assert_eq!(text, "hola");
+
+        let failing = transcribe_pieces(&samples[..100], |_| Err("boom".to_string()));
+        assert_eq!(failing, Err("boom".to_string()));
+    }
 
     #[test]
     fn asr_busy_guard_tracks_active_clients_and_blocks_idle_unload() {
