@@ -5,6 +5,14 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 ## [Unreleased]
 
 ### Added
+- **History now shows what the recognizer heard.** Each history entry
+  keeps the raw transcript alongside the delivered text whenever the
+  pipeline changed it, and tapping "Show raw transcript" on an entry
+  in the Home history compares the two — what the speech recognizer
+  produced versus what refinement, the dictionary and your snippets
+  made of it. Entries dictated before this change simply show no
+  comparison, and dictations the pipeline left untouched carry no
+  redundant copy.
 - **Your dictionary now catches first-time mishearings.** Alongside
   the replacement pairs, the Dictionary screen has a terms list:
   names, brands and jargon with their correct spelling, added by hand.
