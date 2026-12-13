@@ -16,6 +16,7 @@ import java.util.Set;
 public final class CorrectionLearner {
     public static final String CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS;
     public static final String CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES;
+    public static final String ORIGINS_FILE = MarkerStore.CUSTOM_WORDS_ORIGINS;
     public static final int MIN_PROMOTIONS = 2;
     public static final int MAX_CANDIDATES = 200;
     /** Most words a single multi-word fold correction may span. */
@@ -225,6 +226,7 @@ public final class CorrectionLearner {
                 }
                 if (!appendCustomWordLocked(candidate)) continue;
                 existingWords.add(candidate);
+                recordLearnedOriginLocked(candidate);
                 if (candidates.remove(candidate) != null) changed = true;
                 promoted = true;
             }
@@ -256,13 +258,63 @@ public final class CorrectionLearner {
         synchronized (IO_LOCK) {
             Map<String, Integer> candidates = loadCandidatesLocked();
             if (!candidates.containsKey(candidate)) return false;
-            if (!loadCustomWordsSetLocked().contains(candidate)
-                    && !appendCustomWordLocked(candidate)) {
+            boolean alreadyInDictionary = loadCustomWordsSetLocked().contains(candidate);
+            if (!alreadyInDictionary && !appendCustomWordLocked(candidate)) {
                 return false;
             }
+            if (!alreadyInDictionary) recordLearnedOriginLocked(candidate);
             candidates.remove(candidate);
             return saveCandidatesLocked(candidates);
         }
+    }
+
+    /**
+     * The dictionary entries the learner itself put there, as opposed
+     * to the ones the user typed. Origins live in their own sidecar
+     * file (one entry per line, the entry's exact dictionary text): the
+     * {@code custom_words} file is the Rust corrector's contract and
+     * gains no annotation, so existing dictionaries — and older app
+     * versions reading them — are untouched. A missing sidecar simply
+     * means every entry counts as added by hand.
+     */
+    public Set<String> loadLearnedOrigins() {
+        if (filesDir == null) return Collections.emptySet();
+        synchronized (IO_LOCK) {
+            return loadLearnedOriginsLocked();
+        }
+    }
+
+    /** Drops the learned origin of entries that left the dictionary. */
+    public int forgetLearnedOrigins(Collection<String> entries) {
+        if (filesDir == null || entries == null || entries.isEmpty()) return 0;
+        synchronized (IO_LOCK) {
+            Set<String> origins = loadLearnedOriginsLocked();
+            int removed = 0;
+            for (String entry : entries) {
+                if (entry != null && origins.remove(entry.trim())) removed++;
+            }
+            if (removed > 0) saveLearnedOriginsLocked(origins);
+            return removed;
+        }
+    }
+
+    private Set<String> loadLearnedOriginsLocked() {
+        return parseCustomWords(
+                MarkerFileHelper.readStringFromFile(filesDir, ORIGINS_FILE, ""));
+    }
+
+    private void recordLearnedOriginLocked(String entry) {
+        Set<String> origins = loadLearnedOriginsLocked();
+        if (origins.add(entry)) saveLearnedOriginsLocked(origins);
+    }
+
+    private void saveLearnedOriginsLocked(Set<String> origins) {
+        StringBuilder sb = new StringBuilder();
+        for (String origin : origins) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(origin);
+        }
+        MarkerFileHelper.writeStringToFile(filesDir, ORIGINS_FILE, sb.toString());
     }
 
     public boolean removeCandidate(String word) {

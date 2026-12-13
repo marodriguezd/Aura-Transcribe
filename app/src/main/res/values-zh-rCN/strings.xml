@@ -289,6 +289,7 @@
     <string name="cw_candidate_discard">丢弃</string>
     <string name="cw_candidate_accepted">已加入您的词典</string>
     <string name="cw_candidate_discarded">已丢弃该候选词</string>
+    <string name="cw_origin_learned">从你的纠正中学到的</string>
     <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
     <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
     <string name="snip_card_button">编辑片段</string>

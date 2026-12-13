@@ -286,6 +286,7 @@
     <string name="cw_candidate_discard">Scarta</string>
     <string name="cw_candidate_accepted">Aggiunta al tuo dizionario</string>
     <string name="cw_candidate_discarded">Candidata scartata</string>
+    <string name="cw_origin_learned">Imparata dalle tue correzioni</string>
     <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
     <string name="snip_card_button">Modifica frammenti</string>

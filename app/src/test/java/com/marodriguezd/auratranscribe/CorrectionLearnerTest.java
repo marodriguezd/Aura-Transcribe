@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -33,6 +34,10 @@ public class CorrectionLearnerTest {
 
     private String customWords() {
         return MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, "");
+    }
+
+    private String originsFile() {
+        return MarkerFileHelper.readStringFromFile(filesDir, CorrectionLearner.ORIGINS_FILE, "");
     }
 
     private void assertPromotesOnSecondOccurrence(String heard, String fixed) {
@@ -246,6 +251,61 @@ public class CorrectionLearnerTest {
         assertFalse(expired.onEdit("usando Qwen hoy", t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
         assertTrue(expired.isExpired(t0 + CorrectionLearner.OBSERVATION_WINDOW_MS + 1L));
         assertNull(expired.consumeForEvaluation());
+    }
+
+    @Test
+    public void promotionRecordsTheLearnedOriginBesideAnUntouchedDictionary() throws Exception {
+        assertTrue(learner.loadLearnedOrigins().isEmpty());
+
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
+        assertTrue(learner.loadLearnedOrigins().isEmpty());
+        learner.recordObservation("otro nemotrón aquí", "otro Nemotron aquí");
+
+        assertEquals(Collections.singleton("nemotrón => Nemotron"),
+                learner.loadLearnedOrigins());
+        // The dictionary file itself carries no annotation: the Rust
+        // corrector reads it exactly as before.
+        assertEquals("nemotrón => Nemotron", customWords());
+        assertEquals("nemotrón => Nemotron", originsFile());
+    }
+
+    @Test
+    public void acceptingACandidateRecordsItsOriginButAHandWordKeepsNone() {
+        learner.recordObservation("usa antigravity ya", "usa Antigravity ya");
+        assertTrue(learner.promoteCandidate("antigravity => Antigravity"));
+        assertEquals(Collections.singleton("antigravity => Antigravity"),
+                learner.loadLearnedOrigins());
+
+        // A candidate whose word is already in the dictionary by hand
+        // (as a bare word) teaches nothing more when observed again.
+        learner.recordObservation("prueba qwen ahora", "prueba Qwen ahora");
+        MarkerFileHelper.writeStringToFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE, "Qwen");
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("otro qwen aquí", "otro Qwen aquí"));
+        assertEquals(Collections.singleton("antigravity => Antigravity"),
+                learner.loadLearnedOrigins());
+    }
+
+    @Test
+    public void acceptingACandidateAlreadyTypedByHandRecordsNoOrigin() {
+        learner.recordObservation("prueba qwen ahora", "prueba Qwen ahora");
+        // The user typed the very same pair into the dictionary by hand
+        // before accepting the candidate.
+        MarkerFileHelper.writeStringToFile(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE,
+                "qwen => Qwen");
+        assertTrue(learner.promoteCandidate("qwen => Qwen"));
+        assertTrue(learner.loadLearnedOrigins().isEmpty());
+    }
+
+    @Test
+    public void learnedOriginsCanBeForgottenWhenTheWordLeaves() {
+        learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
+        learner.recordObservation("otro nemotrón aquí", "otro Nemotron aquí");
+        assertEquals(1, learner.forgetLearnedOrigins(
+                Collections.singletonList("nemotrón => Nemotron")));
+        assertTrue(learner.loadLearnedOrigins().isEmpty());
+        assertEquals(0, learner.forgetLearnedOrigins(
+                Collections.singletonList("nemotrón => Nemotron")));
     }
 
     @Test
