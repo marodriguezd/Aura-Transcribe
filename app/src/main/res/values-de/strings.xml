@@ -315,7 +315,8 @@
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
-    <string name="model_choice_body">Es ist kein Modell enthalten. Beide Empfehlungen wiegen ähnlich viel; wähle die passende für deine Nutzung.</string>
+    <string name="model_choice_body">Es ist kein Modell enthalten. Beginne mit dem für dein Telefon empfohlenen Paket — Diktat und lokale Nachbearbeitung zusammen eingerichtet — oder wähle unten ein einzelnes Sprachmodell.</string>
+    <string name="model_choice_pack_badge">Für dein Telefon empfohlen</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
     <string name="model_grade_for">Note für %1$s: %2$s</string>
