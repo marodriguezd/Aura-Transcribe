@@ -303,6 +303,17 @@
     <string name="cw_origin_learned">从你的纠正中学到的</string>
     <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
     <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
+    <string name="cw_terms_title">术语</string>
+    <string name="cw_terms_subtitle">带有正确拼写的名称、品牌和行话。当听写的词听起来像其中某个术语时，Aura 会改为写出该术语——即使是第一次听错、在任何纠正存在之前。</string>
+    <string name="cw_terms_empty">还没有术语。添加你希望被准确写出的名称和词语。</string>
+    <string name="cw_terms_add">添加术语</string>
+    <string name="cw_term_add_title">添加术语</string>
+    <string name="cw_term_edit_title">编辑术语</string>
+    <string name="cw_term_hint">术语</string>
+    <string name="cw_term_invalid">术语只是正确拼写——如需替换，请在上方列表中添加 madriz =&gt; Madrid 这样的词对</string>
+    <string name="cw_term_delete_title">删除术语？</string>
+    <string name="cw_term_delete_message">“%1$s”将从你的术语中移除。</string>
+    <string name="cw_term_deleted">术语已删除</string>
     <string name="snip_card_button">编辑片段</string>
     <string name="snip_title">片段</string>
     <string name="snip_subtitle">听写时说出触发短语，Aura 就会插入保存的文本：电子邮件签名、地址、常用回复。适用于悬浮气泡、任何模型，完全离线。</string>

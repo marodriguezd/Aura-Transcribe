@@ -316,6 +316,17 @@
     <string name="cw_origin_learned">Learned from your corrections</string>
     <string name="cw_pair_invalid">A replacement pair needs text on both sides of =&gt;</string>
     <string name="cw_pair_hint">Tip: if Aura always mishears a word, enter a pair like madriz =&gt; Madrid and the wrong form will be replaced automatically.</string>
+    <string name="cw_terms_title">Terms</string>
+    <string name="cw_terms_subtitle">Names, brands and jargon with their correct spelling. When a dictated word sounds like one of these, Aura writes the term instead — even the first time it is misheard, before any correction exists.</string>
+    <string name="cw_terms_empty">No terms yet. Add the names and words you want written exactly right.</string>
+    <string name="cw_terms_add">Add term</string>
+    <string name="cw_term_add_title">Add term</string>
+    <string name="cw_term_edit_title">Edit term</string>
+    <string name="cw_term_hint">Term</string>
+    <string name="cw_term_invalid">A term is just the correct spelling — for a replacement, add a pair like madriz =&gt; Madrid to the list above</string>
+    <string name="cw_term_delete_title">Delete term?</string>
+    <string name="cw_term_delete_message">“%1$s” will be removed from your terms.</string>
+    <string name="cw_term_deleted">Term deleted</string>
     <string name="snip_card_button">Edit snippets</string>
     <string name="snip_title">Snippets</string>
     <string name="snip_subtitle">Say a trigger phrase while dictating and Aura inserts the saved text instead: an email signature, an address, a standard reply. Works on the floating bubble, with any model, fully offline.</string>
