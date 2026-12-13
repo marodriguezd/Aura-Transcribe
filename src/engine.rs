@@ -552,22 +552,34 @@ fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
 
 fn correct_or_raw(text: String, use_ephemeral: bool, dictation: bool) -> String {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let corrected = if use_ephemeral {
-            crate::corrector::correct_if_enabled(&text)
+        if dictation {
+            // Dictation: the dictionary corrector no longer runs here. It
+            // is the pipeline's LAST text stage, applied on the Java side
+            // (FinalDictionaryStage, over this module's corrector through
+            // AsrEngineBridge.nativeCorrectText) at each surface's
+            // delivery funnel — after the deterministic cleanup below and
+            // after any LLM post-processing — so the user's corrections
+            // are sovereign over the final text and a model can never
+            // reintroduce a word the user always corrects. Only the
+            // cleanup (aura_core::cleanup, the always-on on-device
+            // counterpart of Wispr's cloud cleanup) runs in the engine
+            // now; the Settings toggle writes the `dictation_cleanup`
+            // marker, absent means on.
+            if crate::corrector::cleanup_enabled() {
+                crate::corrector::clean_dictation(&text)
+            } else {
+                text.clone()
+            }
         } else {
-            crate::corrector::correct_persistent_only(&text)
-        };
-        // Deterministic cleanup (aura_core::cleanup) is the always-on,
-        // on-device counterpart of Wispr's cloud cleanup: it runs on final
-        // dictation text only — subtitles keep their own display pipeline
-        // and file transcription stays verbatim — after the dictionary
-        // corrector and before the optional LLM post-processing, which
-        // receives the already-cleaned text. The Settings toggle writes
-        // the `dictation_cleanup` marker; absent means on.
-        if dictation && crate::corrector::cleanup_enabled() {
-            crate::corrector::clean_dictation(&corrected)
-        } else {
-            corrected
+            // Non-dictation pipelines (live subtitles, file transcription)
+            // keep the corrector here: nothing runs after it there — no
+            // cleanup, no refinement stage — so it is already their last
+            // text transform, and their behaviour is unchanged.
+            if use_ephemeral {
+                crate::corrector::correct_if_enabled(&text)
+            } else {
+                crate::corrector::correct_persistent_only(&text)
+            }
         }
     }))
     .unwrap_or_else(|_| {
@@ -789,6 +801,55 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
         let _ = env.exception_clear();
     }
     unloaded.into()
+}
+
+/// The relocated final dictionary stage's native seam: applies the
+/// persistent dictionary (custom words and `wrong => right` pairs, the
+/// same file the engine's corrector reads) to a finished dictation text.
+/// The Java side calls this after any post-processing, at each surface's
+/// delivery funnel, so the correction learner — which observes the
+/// delivered text — and this application see the same final forms. Any
+/// failure returns the input unchanged: a dictionary problem must never
+/// cost the user their dictation.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeCorrectText(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+    text: jni::objects::JString,
+) -> jni::sys::jstring {
+    // The JavaStr returned by get_string borrows `text`; scope it into an
+    // owned String first so the error path below may move `text`.
+    let input = {
+        match env.get_string(&text) {
+            Ok(s) => Some(String::from(s)),
+            Err(_) => None,
+        }
+    };
+    let input = match input {
+        Some(s) => s,
+        None => {
+            crate::jni_util::clear_exception(&mut env, "nativeCorrectText get_string");
+            return text.into_raw();
+        }
+    };
+    let corrected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::corrector::correct_persistent_only(&input)
+    }))
+    .unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeCorrectText panicked; returning input");
+        input.clone()
+    });
+    match env.new_string(&corrected) {
+        Ok(s) => s.into_raw(),
+        Err(_) => {
+            crate::jni_util::clear_exception(&mut env, "nativeCorrectText new_string");
+            text.into_raw()
+        }
+    }
 }
 
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {

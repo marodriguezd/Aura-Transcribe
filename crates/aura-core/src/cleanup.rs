@@ -1,5 +1,8 @@
-//! Deterministic cleanup of final dictation text, applied on-device after
-//! the phonetic corrector and before the optional LLM post-processing.
+//! Deterministic cleanup of final dictation text, applied on-device to
+//! the raw ASR final, before the optional LLM post-processing. The
+//! dictionary corrector is not part of this stage: for dictation it runs
+//! last — after any post-processing — as the pipeline's final text stage,
+//! so this stage's input shapes are the ASR's own, uncorrected forms.
 //!
 //! Wispr Flow's cloud cleanup is always on; this is Aura's deterministic,
 //! offline counterpart for the part that can be decided without a language
