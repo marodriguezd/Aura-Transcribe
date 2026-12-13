@@ -46,7 +46,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   clean-up, so a clean-up could bring back a word you always correct.
   It now runs as the final step of every dictation, after any
   clean-up, in the exact form your corrections were learned from.
-  What you teach Aura sticks.
+  Dictation from the voice keyboard passes through the same final
+  stage, so your corrections apply there too. What you teach Aura
+  sticks.
 
 ### Fixed
 - **A long dictation can no longer flip language halfway through.**

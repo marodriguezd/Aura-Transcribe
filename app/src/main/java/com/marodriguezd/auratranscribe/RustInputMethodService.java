@@ -818,15 +818,21 @@ public class RustInputMethodService extends InputMethodService {
     }
 
     private void commitFinalText(String text) {
-        // Snippets expand exactly once, here, on the final dictated
+        // The final dictionary stage runs first, here, on the finished
         // text: every commit path converges on this method (raw
         // transcript, post-processing success, post-processing error and
         // the post-processing toggle-off retry of the raw transcript),
-        // and expanding after any post-processing — the same stage the
-        // bubble's deliverFinalText applies — keeps the saved text
-        // verbatim, so a model never rewrites an expansion. Partials
-        // never pass through here, so they are never expanded. The
-        // expansion runs before the trailing space is appended and
+        // so the dictionary is the last word on every one of them,
+        // after any refinement — the same stage the bubble's
+        // deliverFinalText applies.
+        text = FinalDictionaryStage.apply(text);
+        // Snippets expand exactly once, here, on the final dictated
+        // text: expanding after the dictionary stage and any
+        // post-processing — the same stages the bubble's
+        // deliverFinalText applies — keeps the saved text verbatim, so
+        // neither a model nor the corrector ever rewrites an expansion.
+        // Partials never pass through here, so they are never expanded.
+        // The expansion runs before the trailing space is appended and
         // before the edit-observation window opens, so the learner
         // compares against the text that was actually inserted.
         // flushPendingText re-commits the already-expanded
