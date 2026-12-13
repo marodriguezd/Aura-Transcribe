@@ -217,7 +217,11 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
 3. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
    `engine.rs` (`correct_or_raw`) after the corrector and before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
-   marker: absent/empty = **ON**, `0`/`false` = off.
+   marker: absent/empty = **ON**, `0`/`false` = off. Its transforms are
+   filler/repetition removal, spacing and capitalization, the spoken
+   punctuation/break commands and scratch-that, and number-word→digit
+   conversion of unambiguous ES/EN cardinal compositions (two words or
+   more; lone number words and guarded literal uses stay words).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in

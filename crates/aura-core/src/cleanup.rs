@@ -32,6 +32,17 @@
 //!   opening still pending in the same text, and "scratch that" only
 //!   fires at the very end of the text and only when an earlier sentence
 //!   survives it, so it can never erase a whole dictation.
+//! * number words that compose an unambiguous quantity are rewritten as
+//!   digits (see [`convert_numbers`]): ES/EN cardinal compositions of
+//!   two or more words (`mil novecientos ochenta y dos` → `1982`,
+//!   "one thousand two hundred" → `1200`, "twenty-three" → `23`). A lone
+//!   number word always stays a word (`tengo dos coches`,
+//!   `hay cien personas`, `mil gracias`) — the same convention written
+//!   style follows — and a composition a guard marks as literal or
+//!   partial stays untouched: thanks idioms (`dos mil gracias`,
+//!   "a thousand thanks"), decimal heads (`mil doscientos coma cinco`,
+//!   "one thousand point five") and dangling compositions
+//!   (`veinte treinta`). Ordinals are not cardinals and never convert.
 //!
 //! Spoken self-correction (`el martes, no, el jueves`) is intentionally NOT
 //! handled: the same surface pattern is legitimate enumeration, ordering
@@ -720,6 +731,409 @@ fn resolve_commands(tokens: &[Token]) -> Vec<Token> {
     out
 }
 
+/// Words that block a number conversion when they follow the phrase:
+/// decimal markers (the phrase is the integer part of a spelled-out
+/// decimal) and the effusive-thanks idioms.
+const NUMBER_BLOCK_NEXT: &[&str] = &[
+    "coma",
+    "punto",
+    "point", // decimal readings
+    "gracias",
+    "perdones",
+    "disculpas",
+    "thanks", // thanks idioms
+];
+
+/// ES single-token cardinals below one hundred: units, the irregular
+/// teens and the fused twenties (accented and unaccented spellings).
+/// Zero is deliberately absent: it never composes (`mil cero` is not a
+/// quantity), so it can only ever be a literal word.
+fn es_small(w: &str) -> Option<u32> {
+    Some(match w {
+        "uno" | "una" => 1,
+        "dos" => 2,
+        "tres" => 3,
+        "cuatro" => 4,
+        "cinco" => 5,
+        "seis" => 6,
+        "siete" => 7,
+        "ocho" => 8,
+        "nueve" => 9,
+        "diez" => 10,
+        "once" => 11,
+        "doce" => 12,
+        "trece" => 13,
+        "catorce" => 14,
+        "quince" => 15,
+        "dieciséis" | "dieciseis" => 16,
+        "diecisiete" => 17,
+        "dieciocho" => 18,
+        "diecinueve" => 19,
+        "veinte" => 20,
+        "veintiuno" | "veintiuna" | "veintiún" | "veintiun" => 21,
+        "veintidós" | "veintidos" => 22,
+        "veintitrés" | "veintitres" => 23,
+        "veinticuatro" => 24,
+        "veinticinco" => 25,
+        "veintiséis" | "veintiseis" => 26,
+        "veintisiete" => 27,
+        "veintiocho" => 28,
+        "veintinueve" => 29,
+        _ => return None,
+    })
+}
+
+/// ES round tens: complete on their own and the only heads that take
+/// the `y` connector (`treinta y cinco`).
+fn es_tens(w: &str) -> Option<u32> {
+    Some(match w {
+        "treinta" => 30,
+        "cuarenta" => 40,
+        "cincuenta" => 50,
+        "sesenta" => 60,
+        "setenta" => 70,
+        "ochenta" => 80,
+        "noventa" => 90,
+        _ => return None,
+    })
+}
+
+/// ES hundred words: (value, complete). `cien` is complete — no tail may
+/// follow inside its group; `ciento` requires a tail; the rest take an
+/// optional tail.
+fn es_hundred(w: &str) -> Option<(u32, bool)> {
+    Some(match w {
+        "cien" => (100, true),
+        "ciento" => (100, false),
+        "doscientos" | "doscientas" => (200, false),
+        "trescientos" | "trescientas" => (300, false),
+        "cuatrocientos" | "cuatrocientas" => (400, false),
+        "quinientos" | "quinientas" => (500, false),
+        "seiscientos" | "seiscientas" => (600, false),
+        "setecientos" | "setecientas" => (700, false),
+        "ochocientos" | "ochocientas" => (800, false),
+        "novecientos" | "novecientas" => (900, false),
+        _ => return None,
+    })
+}
+
+fn es_unit(w: &str) -> Option<u32> {
+    es_small(w).filter(|v| *v < 10)
+}
+
+/// Parses an ES tail (1–99) at word `i`: a single small cardinal, or a
+/// round ten joined by `y` to a unit. Returns (value, end word index).
+fn parse_es_tail(words: &[String], i: usize) -> Option<(u32, usize)> {
+    let w = words.get(i)?.as_str();
+    if let Some(t) = es_tens(w) {
+        if words.get(i + 1).map(String::as_str) == Some("y") {
+            if let Some(u) = words.get(i + 2).and_then(|n| es_unit(n)) {
+                return Some((t + u, i + 3));
+            }
+        }
+        return Some((t, i + 1));
+    }
+    es_small(w).map(|v| (v, i + 1))
+}
+
+/// Parses an ES group (1–999) at word `i`: an optional hundred part
+/// plus an optional tail, or a tail alone.
+fn parse_es_group(words: &[String], i: usize) -> Option<(u32, usize)> {
+    if let Some((h, complete)) = es_hundred(words.get(i)?.as_str()) {
+        if complete {
+            return Some((h, i + 1)); // cien: no tail may follow
+        }
+        if words[i] == "ciento" {
+            let (t, end) = parse_es_tail(words, i + 1)?;
+            return Some((h + t, end));
+        }
+        if let Some((t, end)) = parse_es_tail(words, i + 1) {
+            return Some((h + t, end));
+        }
+        return Some((h, i + 1));
+    }
+    parse_es_tail(words, i)
+}
+
+/// Parses a full ES cardinal at word `i`: a group, optionally acting as
+/// the multiplier of `mil`, plus an optional remainder group
+/// (`dos mil quinientos` → 2500).
+fn parse_es(words: &[String], i: usize) -> Option<(u32, usize)> {
+    let g1 = parse_es_group(words, i);
+    let after_g1 = g1.map(|(_, e)| e).unwrap_or(i);
+    if words.get(after_g1).map(String::as_str) == Some("mil") {
+        let mult = g1.map(|(v, _)| v).unwrap_or(1);
+        let mut total = mult * 1000;
+        let mut end = after_g1 + 1;
+        if let Some((g2, e2)) = parse_es_group(words, end) {
+            total += g2;
+            end = e2;
+        }
+        return (total <= 999_999).then_some((total, end));
+    }
+    g1
+}
+
+/// EN single-token cardinals from one to nineteen.
+fn en_small(w: &str) -> Option<u32> {
+    Some(match w {
+        "one" => 1,
+        "two" => 2,
+        "three" => 3,
+        "four" => 4,
+        "five" => 5,
+        "six" => 6,
+        "seven" => 7,
+        "eight" => 8,
+        "nine" => 9,
+        "ten" => 10,
+        "eleven" => 11,
+        "twelve" => 12,
+        "thirteen" => 13,
+        "fourteen" => 14,
+        "fifteen" => 15,
+        "sixteen" => 16,
+        "seventeen" => 17,
+        "eighteen" => 18,
+        "nineteen" => 19,
+        _ => return None,
+    })
+}
+
+fn en_unit(w: &str) -> Option<u32> {
+    en_small(w).filter(|v| *v < 10)
+}
+
+/// EN round tens: complete on their own, or joined (space or hyphen) to
+/// a unit (`twenty three`, "twenty-three").
+fn en_tens(w: &str) -> Option<u32> {
+    Some(match w {
+        "twenty" => 20,
+        "thirty" => 30,
+        "forty" => 40,
+        "fifty" => 50,
+        "sixty" => 60,
+        "seventy" => 70,
+        "eighty" => 80,
+        "ninety" => 90,
+        _ => return None,
+    })
+}
+
+/// Parses an EN tail (1–99) at word `i`.
+fn parse_en_tail(words: &[String], i: usize) -> Option<(u32, usize)> {
+    let w = words.get(i)?.as_str();
+    if let Some(t) = en_tens(w) {
+        if let Some(u) = words.get(i + 1).and_then(|n| en_unit(n)) {
+            return Some((t + u, i + 2));
+        }
+        return Some((t, i + 1));
+    }
+    en_small(w).map(|v| (v, i + 1))
+}
+
+/// Parses an EN group (1–999) at word `i`: `[unit|a] hundred` with an
+/// optional tail (with or without the British `and`), or a tail alone.
+fn parse_en_group(words: &[String], i: usize) -> Option<(u32, usize)> {
+    let mult = if words.get(i + 1).map(String::as_str) == Some("hundred") {
+        if words[i] == "a" {
+            Some(1)
+        } else {
+            en_unit(&words[i])
+        }
+    } else {
+        None
+    };
+    if let Some(m) = mult {
+        let base = m * 100;
+        if words.get(i + 2).map(String::as_str) == Some("and") {
+            if let Some((t, e)) = parse_en_tail(words, i + 3) {
+                return Some((base + t, e));
+            }
+        }
+        if let Some((t, e)) = parse_en_tail(words, i + 2) {
+            return Some((base + t, e));
+        }
+        return Some((base, i + 2));
+    }
+    parse_en_tail(words, i)
+}
+
+/// What may follow `thousand`: a full group, or `and` plus a sub-hundred
+/// tail ("one thousand and five").
+fn parse_en_after_thousand(words: &[String], j: usize) -> Option<(u32, usize)> {
+    if words.get(j).map(String::as_str) == Some("and") {
+        if let Some((t, e)) = parse_en_tail(words, j + 1) {
+            return Some((t, e));
+        }
+    }
+    parse_en_group(words, j)
+}
+
+/// Parses a full EN cardinal at word `i`, mirroring [`parse_es`]:
+/// `[group] thousand [group]`, with `a thousand` as multiplier one.
+fn parse_en(words: &[String], i: usize) -> Option<(u32, usize)> {
+    if words.get(i).map(String::as_str) == Some("a")
+        && words.get(i + 1).map(String::as_str) == Some("thousand")
+    {
+        let mut total = 1000;
+        let mut end = i + 2;
+        if let Some((g, e)) = parse_en_after_thousand(words, end) {
+            total += g;
+            end = e;
+        }
+        return Some((total, end));
+    }
+    let g1 = parse_en_group(words, i);
+    let after_g1 = g1.map(|(_, e)| e).unwrap_or(i);
+    if words.get(after_g1).map(String::as_str) == Some("thousand") {
+        let mult = g1.map(|(v, _)| v).unwrap_or(1);
+        let mut total = mult * 1000;
+        let mut end = after_g1 + 1;
+        if let Some((g, e)) = parse_en_after_thousand(words, end) {
+            total += g;
+            end = e;
+        }
+        return (total <= 999_999).then_some((total, end));
+    }
+    g1
+}
+
+/// Any cardinal word of either language (including the non-composing
+/// zero and the bare scales): used by the guards, where a neighbouring
+/// cardinal means the candidate phrase is a fragment of a larger or
+/// malformed composition and must stay literal.
+fn is_cardinal_word(w: &str) -> bool {
+    es_small(w).is_some()
+        || es_tens(w).is_some()
+        || es_hundred(w).is_some()
+        || w == "mil"
+        || w == "cero"
+        || en_small(w).is_some()
+        || en_tens(w).is_some()
+        || w == "hundred"
+        || w == "thousand"
+        || w == "zero"
+}
+
+fn is_connector(w: &str) -> bool {
+    w == "y" || w == "and"
+}
+
+/// The separator run between two phrase words must be plain whitespace
+/// or a single hyphen ("twenty-three"); punctuation or a line break
+/// ends the quantity reading.
+fn joiner_ok(tokens: &[Token], from: usize, to: usize) -> bool {
+    let mut joined = String::new();
+    for t in &tokens[from + 1..to] {
+        match t {
+            Token::Sep(s) => joined.push_str(s),
+            Token::Word(_) => return false,
+        }
+    }
+    !joined.is_empty() && (joined.chars().all(|c| c == ' ' || c == '\t') || joined == "-")
+}
+
+/// Decides whether the parsed phrase spanning word indices
+/// `start..end` may be rewritten as digits. Every guard is a way the
+/// phrase could be literal, partial or ambiguous; any doubt keeps the
+/// words.
+fn number_span_ok(
+    tokens: &[Token],
+    word_pos: &[usize],
+    words: &[String],
+    start: usize,
+    end: usize,
+) -> bool {
+    // Only compositions convert: a lone number word stays a word.
+    if end - start < 2 {
+        return false;
+    }
+    for k in start..end - 1 {
+        if !joiner_ok(tokens, word_pos[k], word_pos[k + 1]) {
+            return false;
+        }
+    }
+    if start > 0 {
+        let prev = words[start - 1].as_str();
+        // The scan starts phrases at their first word, so a cardinal (or
+        // a connector hanging off one) right before means this candidate
+        // is the tail of a composition that did not parse as a whole.
+        if is_cardinal_word(prev) {
+            return false;
+        }
+        if is_connector(prev) && start > 1 && is_cardinal_word(&words[start - 2]) {
+            return false;
+        }
+    }
+    if end < words.len() {
+        let next = words[end].as_str();
+        if NUMBER_BLOCK_NEXT.contains(&next) || is_cardinal_word(next) {
+            return false;
+        }
+        if is_connector(next) && end + 1 < words.len() && is_cardinal_word(&words[end + 1]) {
+            return false;
+        }
+        // Hyperbole with a spelled-out round thousand: "dos mil veces",
+        // "a thousand times" — the count is rhetoric, not a quantity.
+        if (words[end - 1] == "mil" && next == "veces")
+            || (words[end - 1] == "thousand" && next == "times")
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Rewrites unambiguous ES/EN cardinal compositions as digits (see the
+/// module docs). Runs after [`resolve_commands`], so spoken-command
+/// phrases (`dos puntos`, `punto y coma`) have already claimed their
+/// words and only the surviving literal text is considered.
+fn convert_numbers(tokens: &[Token]) -> Vec<Token> {
+    let mut word_pos: Vec<usize> = Vec::new();
+    let mut words: Vec<String> = Vec::new();
+    for (idx, t) in tokens.iter().enumerate() {
+        if let Token::Word(w) = t {
+            word_pos.push(idx);
+            words.push(w.to_lowercase());
+        }
+    }
+    if words.is_empty() {
+        return tokens.to_vec();
+    }
+    // (first word index, end word index exclusive, value)
+    let mut spans: Vec<(usize, usize, u32)> = Vec::new();
+    let mut p = 0;
+    while p < words.len() {
+        let parsed = parse_es(&words, p).or_else(|| parse_en(&words, p));
+        match parsed {
+            Some((value, end)) if number_span_ok(tokens, &word_pos, &words, p, end) => {
+                spans.push((p, end, value));
+                p = end;
+            }
+            _ => p += 1,
+        }
+    }
+    if spans.is_empty() {
+        return tokens.to_vec();
+    }
+    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    let mut ti = 0;
+    let mut sp = 0;
+    while ti < tokens.len() {
+        if sp < spans.len() && word_pos[spans[sp].0] == ti {
+            let (_, e, v) = spans[sp];
+            out.push(Token::Word(v.to_string()));
+            ti = word_pos[e - 1] + 1;
+            sp += 1;
+        } else {
+            out.push(tokens[ti].clone());
+            ti += 1;
+        }
+    }
+    out
+}
+
 fn join(tokens: &[Token]) -> String {
     let mut s = String::new();
     for t in tokens {
@@ -822,6 +1236,7 @@ pub fn clean_dictation(text: &str) -> String {
     let tokens = remove_fillers(&tokenize(text));
     let tokens = collapse_repetitions(&tokens);
     let tokens = resolve_commands(&tokens);
+    let tokens = convert_numbers(&tokens);
     let spaced = normalize_spacing(&join(&tokens));
     let capitalized = capitalize_sentences(&spaced);
     let cleaned = capitalized.trim_end().to_string();
@@ -1217,6 +1632,136 @@ mod tests {
     fn spoken_commands_are_idempotent() {
         let once = clean_dictation("hola coma qué tal punto y aparte nuevo tema punto");
         assert_eq!(clean_dictation(&once), once);
+    }
+
+    // ---- Number words → digits ------------------------------------------
+
+    #[test]
+    fn number_compositions_convert_es() {
+        check(
+            "ciento veinticinco personas vinieron",
+            "125 personas vinieron",
+        );
+        check(
+            "estamos en el año mil novecientos ochenta y dos",
+            "Estamos en el año 1982",
+        );
+        // The maintainer's original case, verbatim.
+        check("mil novecientos ochenta y cuatro", "1984");
+        check("cuesta dos mil quinientos euros", "Cuesta 2500 euros");
+        check("vinieron treinta y cinco personas", "Vinieron 35 personas");
+        check("había doscientos cinco asistentes", "Había 205 asistentes");
+        check(
+            "una ciudad de cien mil habitantes",
+            "Una ciudad de 100000 habitantes",
+        );
+        check("página novecientos noventa y nueve", "Página 999");
+        check("estamos en dos mil veinticuatro", "Estamos en 2024");
+        check("el año dos mil", "El año 2000");
+        check("cuesta mil doscientos euros", "Cuesta 1200 euros");
+        check("hay veinte mil personas aquí", "Hay 20000 personas aquí");
+        check("había ciento una personas", "Había 101 personas");
+        // Unaccented ASR spelling of the teen.
+        check("el año mil dieciseis", "El año 1016");
+    }
+
+    #[test]
+    fn number_compositions_convert_en() {
+        check("twenty-three people came", "23 people came");
+        check(
+            "it costs one thousand two hundred dollars",
+            "It costs 1200 dollars",
+        );
+        check("one hundred and five pages", "105 pages");
+        check("one hundred five pages", "105 pages");
+        check("in two thousand twenty-four we trust", "In 2024 we trust");
+        check("three hundred sixty-five days", "365 days");
+        check("a hundred and fifty people came", "150 people came");
+        check("two hundred thousand people", "200000 people");
+    }
+
+    #[test]
+    fn number_conversion_leaves_digits_and_surroundings_untouched() {
+        check(
+            "tengo 25 años y treinta y cinco días",
+            "Tengo 25 años y 35 días",
+        );
+        let once = clean_dictation("mil novecientos ochenta y dos");
+        assert_eq!(clean_dictation(&once), once);
+    }
+
+    #[test]
+    fn lone_number_words_stay_words() {
+        // One-word quantities follow written style and stay words; this
+        // is also what keeps the idioms below safe without a blocklist.
+        check("tengo dos coches", "Tengo dos coches");
+        check("hay cien personas", "Hay cien personas");
+        check("había doscientos asistentes", "Había doscientos asistentes");
+        check("el capítulo uno termina", "El capítulo uno termina");
+        check("mil gracias por todo", "Mil gracias por todo");
+        check("te doy mil gracias", "Te doy mil gracias");
+        check("una vez más", "Una vez más");
+        check("cien por cien natural", "Cien por cien natural");
+        check("las mil y una noches", "Las mil y una noches");
+    }
+
+    #[test]
+    fn number_idioms_and_partials_stay_words() {
+        // Thanks idioms with a composed round thousand stay rhetoric.
+        check(
+            "dos mil gracias por el aviso",
+            "Dos mil gracias por el aviso",
+        );
+        check(
+            "a thousand thanks for everything",
+            "A thousand thanks for everything",
+        );
+        check("one thousand thanks", "One thousand thanks");
+        check("dos mil veces te lo dije", "Dos mil veces te lo dije");
+        check("a thousand times I told you", "A thousand times I told you");
+        // Dangling or doubled compositions are partial: nothing converts.
+        check("veinte treinta personas", "Veinte treinta personas");
+        check("dos mil mil", "Dos mil mil");
+        check("mil doscientos trescientos", "Mil doscientos trescientos");
+        check(
+            "treinta y cinco y seis personas",
+            "Treinta y cinco y seis personas",
+        );
+        // A dictated sequence keeps its words (and its repetition).
+        check("dos dos cuatro", "Dos dos cuatro");
+    }
+
+    #[test]
+    fn number_decimal_heads_stay_words() {
+        // The comma command already fired, leaving ", cinco" behind; the
+        // cardinal that follows blocks the head's conversion, so the
+        // spelled-out decimal is not corrupted into "1200, cinco".
+        check("mil doscientos coma cinco", "Mil doscientos, cinco");
+        check("one thousand point five", "One thousand point five");
+    }
+
+    #[test]
+    fn ordinals_never_convert() {
+        check("en primer lugar quedó", "En primer lugar quedó");
+        check("llegó en tercer lugar", "Llegó en tercer lugar");
+        check("the first time we met", "The first time we met");
+    }
+
+    #[test]
+    fn number_conversion_respects_the_dos_puntos_boundary() {
+        // The colon command claimed "dos puntos" nowhere here (it was
+        // blocked as a literal), and a lone "dos" stays a word — the
+        // existing literal battery is untouched. A composed quantity in
+        // the same spot IS a quantity and converts, without ever
+        // becoming a colon.
+        check(
+            "le dieron dos puntos de sutura",
+            "Le dieron dos puntos de sutura",
+        );
+        check(
+            "le dieron treinta y cinco puntos de sutura",
+            "Le dieron 35 puntos de sutura",
+        );
     }
 
     #[test]
