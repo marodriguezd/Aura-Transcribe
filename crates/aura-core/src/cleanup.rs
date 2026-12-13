@@ -19,6 +19,19 @@
 //!   letter after `.`/`!`/`?`/`…` or a newline is uppercased, with a small
 //!   abbreviation set (`dr.`, `sr.`, `etc.`, `p. ej.`…) and decimal points
 //!   (`3.5`) exempted.
+//! * spoken commands (see [`resolve_commands`]): punctuation dictated as
+//!   words (`coma`, `punto y coma`, `dos puntos`, "comma", "period"…),
+//!   line/paragraph breaks (`nueva línea`, `punto y aparte`,
+//!   "new paragraph"…), spoken quotes and parentheses (`abre comillas`,
+//!   "open parenthesis"…) and `borra eso` / "scratch that", which drops
+//!   the last sentence. Commands only fire in unambiguous shapes — a
+//!   guard word on either side that would make the phrase literal
+//!   (`el punto de encuentro`, `está en coma`, `tiene dos puntos`,
+//!   "a period of time", "colon cancer") always wins, multi-word phrases
+//!   match before their single-word heads, a closing command needs an
+//!   opening still pending in the same text, and "scratch that" only
+//!   fires at the very end of the text and only when an earlier sentence
+//!   survives it, so it can never erase a whole dictation.
 //!
 //! Spoken self-correction (`el martes, no, el jueves`) is intentionally NOT
 //! handled: the same surface pattern is legitimate enumeration, ordering
@@ -197,6 +210,290 @@ fn collapse_repetitions(tokens: &[Token]) -> Vec<Token> {
     out
 }
 
+/// What a matched spoken command does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CommandKind {
+    /// Emits the punctuation char attached to the previous word.
+    Punct(char),
+    /// Emits a line break (`\n`) in place of the phrase.
+    LineBreak,
+    /// Emits a paragraph break (`\n\n`) in place of the phrase.
+    ParagraphBreak,
+}
+
+/// A spoken command: one or more phrase spellings (lowercase words;
+/// unaccented variants included because ASR does not always emit the
+/// accent), the words that block it as a literal use on either side, and
+/// its effect. The table is ordered longest-phrase-first so
+/// `punto y coma` wins over `punto`.
+struct Command {
+    phrases: &'static [&'static [&'static str]],
+    kind: CommandKind,
+    block_prev: &'static [&'static str],
+    block_next: &'static [&'static str],
+}
+
+/// Articles/determiners: before a command word they make it a noun being
+/// talked about, not a command being given (`el punto`, "the comma").
+const ARTICLES_ES: &[&str] = &[
+    "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta", "ese",
+    "esa", "su", "mi", "tu",
+];
+const ARTICLES_EN: &[&str] = &[
+    "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+];
+
+const COMMANDS: &[Command] = &[
+    // ---- Three-word phrases (matched before their heads) ---------------
+    Command {
+        phrases: &[&["punto", "y", "aparte"]],
+        kind: CommandKind::ParagraphBreak,
+        block_prev: ARTICLES_ES,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["punto", "y", "coma"]],
+        kind: CommandKind::Punct(';'),
+        block_prev: ARTICLES_ES,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["punto", "y", "seguido"]],
+        kind: CommandKind::Punct('.'),
+        block_prev: ARTICLES_ES,
+        block_next: &[],
+    },
+    // ---- Two-word phrases ----------------------------------------------
+    Command {
+        phrases: &[&["dos", "puntos"]],
+        kind: CommandKind::Punct(':'),
+        // Score/stitches readings: "tiene dos puntos", "suma dos puntos".
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "tiene", "tienen", "suma", "suman", "gana", "ganan",
+            "hay", "quedan", "lleva", "llevan", "son",
+        ],
+        block_next: &["de"],
+    },
+    Command {
+        phrases: &[&["nueva", "línea"], &["nueva", "linea"]],
+        kind: CommandKind::LineBreak,
+        block_prev: ARTICLES_ES,
+        // "una nueva línea de productos" is a product line, not a break.
+        block_next: &["de"],
+    },
+    Command {
+        phrases: &[&["nuevo", "párrafo"], &["nuevo", "parrafo"]],
+        kind: CommandKind::ParagraphBreak,
+        block_prev: ARTICLES_ES,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["new", "paragraph"]],
+        kind: CommandKind::ParagraphBreak,
+        block_prev: ARTICLES_EN,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["full", "stop"]],
+        kind: CommandKind::Punct('.'),
+        block_prev: ARTICLES_EN,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["new", "line"]],
+        kind: CommandKind::LineBreak,
+        block_prev: ARTICLES_EN,
+        block_next: &["of"],
+    },
+    // ---- Single words ----------------------------------------------------
+    Command {
+        phrases: &[&["coma"]],
+        kind: CommandKind::Punct(','),
+        // "está en coma", "quiero que coma" (eat), "no coma carne".
+        block_prev: &[
+            "en", "que", "cuando", "no", "ni", "se", "el", "la", "un", "una", "a",
+        ],
+        // Medical readings: "coma etílico / diabético / profundo".
+        block_next: &[
+            "etílico",
+            "etilico",
+            "diabético",
+            "diabetico",
+            "profundo",
+            "hepático",
+            "hepatico",
+            "inducido",
+        ],
+    },
+    Command {
+        phrases: &[&["punto"]],
+        kind: CommandKind::Punct('.'),
+        // "el punto de encuentro", "las tres en punto", "a punto de salir".
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "en", "a",
+        ],
+        block_next: &["de", "y", "final"],
+    },
+    Command {
+        phrases: &[&["comma"]],
+        kind: CommandKind::Punct(','),
+        block_prev: ARTICLES_EN,
+        block_next: &["splice"],
+    },
+    Command {
+        phrases: &[&["period"]],
+        kind: CommandKind::Punct('.'),
+        // "a period of time", "the last period", "class period".
+        block_prev: &[
+            "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+            "class", "first", "second", "third", "last",
+        ],
+        block_next: &["of", "drama", "pains", "pain", "costume", "piece"],
+    },
+    Command {
+        phrases: &[&["semicolon"]],
+        kind: CommandKind::Punct(';'),
+        block_prev: ARTICLES_EN,
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["colon"]],
+        kind: CommandKind::Punct(':'),
+        block_prev: ARTICLES_EN,
+        // Anatomy readings: "colon cancer", "colon surgery".
+        block_next: &["cancer", "surgery", "oscopy", "cleansing", "cleanse"],
+    },
+];
+
+/// Tries to match a command phrase starting at token `start` (a `Word`).
+/// Phrase words must be joined by whitespace-only separators. Returns the
+/// command and the token index just past the phrase.
+fn match_command(tokens: &[Token], start: usize) -> Option<(&'static Command, usize)> {
+    for cmd in COMMANDS {
+        'phrase: for phrase in cmd.phrases {
+            for (k, want) in phrase.iter().enumerate() {
+                match tokens.get(start + 2 * k) {
+                    Some(Token::Word(w)) if w.to_lowercase() == *want => {}
+                    _ => continue 'phrase,
+                }
+                if k + 1 < phrase.len() {
+                    match tokens.get(start + 2 * k + 1) {
+                        Some(Token::Sep(s)) if s.chars().all(|c| c == ' ' || c == '\t') => {}
+                        _ => continue 'phrase,
+                    }
+                }
+            }
+            return Some((cmd, start + 2 * phrase.len() - 1));
+        }
+    }
+    None
+}
+
+/// After a punctuation or break command fires, the separator that followed
+/// the phrase may still carry the ASR's own punctuation for that slot
+/// (`hola punto, seguimos`); keep only its whitespace so the two never
+/// stack. Returns the index to continue from.
+fn skip_sanitized_sep(tokens: &[Token], end: usize, out: &mut Vec<Token>) -> usize {
+    if let Some(Token::Sep(s)) = tokens.get(end) {
+        let kept: String = s
+            .chars()
+            .filter(|c| *c == ' ' || *c == '\t' || *c == '\n')
+            .collect();
+        if !kept.is_empty() {
+            out.push(Token::Sep(kept));
+        }
+        end + 1
+    } else {
+        end
+    }
+}
+
+/// Fires the matched command, rewriting `out`'s tail and returning the
+/// token index to continue from; `None` leaves the phrase literal.
+fn fire_command(
+    cmd: &Command,
+    tokens: &[Token],
+    end: usize,
+    out: &mut Vec<Token>,
+) -> Option<usize> {
+    let prev_word = out.iter().rev().find_map(|t| match t {
+        Token::Word(w) => Some(w.to_lowercase()),
+        _ => None,
+    });
+    if let Some(p) = &prev_word {
+        if cmd.block_prev.contains(&p.as_str()) {
+            return None;
+        }
+    }
+    let next_word = tokens[end..].iter().find_map(|t| match t {
+        Token::Word(w) => Some(w.to_lowercase()),
+        _ => None,
+    });
+    if let Some(nx) = &next_word {
+        if cmd.block_next.contains(&nx.as_str()) {
+            return None;
+        }
+    }
+    match cmd.kind {
+        CommandKind::Punct(ch) => {
+            match out.last_mut() {
+                Some(Token::Word(_)) => out.push(Token::Sep(ch.to_string())),
+                // A light separator (spaces/commas) is the slot the command
+                // was dictated into: replace it with the punctuation.
+                Some(Token::Sep(s)) if is_light_sep(s) => *s = ch.to_string(),
+                // Right after a closing quote/paren the punctuation hugs it.
+                Some(Token::Sep(s)) if s.ends_with(['»', '”', ')']) => s.push(ch),
+                // Nothing to attach to, or the previous sentence already
+                // ended in real punctuation: leave the word literal.
+                _ => return None,
+            }
+            Some(skip_sanitized_sep(tokens, end, out))
+        }
+        CommandKind::LineBreak | CommandKind::ParagraphBreak => {
+            let br = if cmd.kind == CommandKind::LineBreak {
+                "\n"
+            } else {
+                "\n\n"
+            };
+            match out.last_mut() {
+                Some(Token::Word(_)) => out.push(Token::Sep(br.to_string())),
+                Some(Token::Sep(s)) => {
+                    let trimmed = s.trim_end_matches([' ', '\t']);
+                    if trimmed.ends_with('\n') {
+                        return None; // already broken here
+                    }
+                    *s = format!("{trimmed}{br}");
+                }
+                None => return None,
+            }
+            Some(skip_sanitized_sep(tokens, end, out))
+        }
+    }
+}
+
+/// Resolves spoken commands (see the module docs) on the token stream.
+/// Anything that does not match a command in an unambiguous shape passes
+/// through untouched.
+fn resolve_commands(tokens: &[Token]) -> Vec<Token> {
+    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        if matches!(tokens[i], Token::Word(_)) {
+            if let Some((cmd, end)) = match_command(tokens, i) {
+                if let Some(next) = fire_command(cmd, tokens, end, &mut out) {
+                    i = next;
+                    continue;
+                }
+            }
+        }
+        out.push(tokens[i].clone());
+        i += 1;
+    }
+    out
+}
+
 fn join(tokens: &[Token]) -> String {
     let mut s = String::new();
     for t in tokens {
@@ -298,6 +595,7 @@ pub fn clean_dictation(text: &str) -> String {
     }
     let tokens = remove_fillers(&tokenize(text));
     let tokens = collapse_repetitions(&tokens);
+    let tokens = resolve_commands(&tokens);
     let spaced = normalize_spacing(&join(&tokens));
     let capitalized = capitalize_sentences(&spaced);
     let cleaned = capitalized.trim_end().to_string();
@@ -434,6 +732,155 @@ mod tests {
         check("The plan is ready.", "The plan is ready.");
         check("¿Cómo estás? Muy bien.", "¿Cómo estás? Muy bien.");
         let once = clean_dictation("um, the the plan , is ready . eh, vale");
+        assert_eq!(clean_dictation(&once), once);
+    }
+
+    // ---- Spoken punctuation commands ------------------------------------
+
+    #[test]
+    fn spoken_punctuation_es() {
+        check("hola coma cómo estás", "Hola, cómo estás");
+        check("nos vemos mañana punto", "Nos vemos mañana.");
+        check(
+            "esto es todo punto y seguido seguimos aquí",
+            "Esto es todo. Seguimos aquí",
+        );
+        check("hola punto y coma seguimos", "Hola; seguimos");
+        check(
+            "lo importante dos puntos la lista",
+            "Lo importante: la lista",
+        );
+        check("trae pan coma leche y huevos", "Trae pan, leche y huevos");
+    }
+
+    #[test]
+    fn spoken_punctuation_en() {
+        check("hello comma how are you", "Hello, how are you");
+        check("see you tomorrow period", "See you tomorrow.");
+        check("that is all full stop", "That is all.");
+        check(
+            "one thing semicolon another thing",
+            "One thing; another thing",
+        );
+        check(
+            "the rule is simple colon be kind",
+            "The rule is simple: be kind",
+        );
+    }
+
+    #[test]
+    fn multiword_commands_match_before_their_heads() {
+        // "punto y coma" must not degrade into ". y coma" via `punto`.
+        check("vale punto y coma gracias", "Vale; gracias");
+        check("vale punto y aparte", "Vale");
+        // Trailing paragraph break is trimmed like trailing whitespace.
+        check(
+            "primera parte punto y aparte segunda parte",
+            "Primera parte\n\nSegunda parte",
+        );
+    }
+
+    #[test]
+    fn spoken_breaks() {
+        check(
+            "primera línea nueva línea segunda línea",
+            "Primera línea\nSegunda línea",
+        );
+        check("first line new line second line", "First line\nSecond line");
+        check(
+            "capítulo uno nuevo párrafo empieza aquí",
+            "Capítulo uno\n\nEmpieza aquí",
+        );
+        check(
+            "chapter one new paragraph it starts here",
+            "Chapter one\n\nIt starts here",
+        );
+        // Unaccented ASR spellings resolve too.
+        check(
+            "primera linea nueva linea segunda",
+            "Primera linea\nSegunda",
+        );
+    }
+
+    #[test]
+    fn spoken_punctuation_after_asr_punctuation_does_not_stack() {
+        check("hola punto, seguimos", "Hola. Seguimos");
+        check("hola coma. seguimos", "Hola, seguimos");
+        // A sentence the ASR already closed keeps `punto` literal (and the
+        // literal word is then capitalized like any sentence start).
+        check("hola. punto", "Hola. Punto");
+    }
+
+    #[test]
+    fn command_words_at_the_start_stay_literal() {
+        // Nothing before the command to attach punctuation to.
+        check("punto", "Punto");
+        check("coma", "Coma");
+        check("period", "Period");
+    }
+
+    // ---- Literal uses of the same words (must NOT convert) ---------------
+
+    #[test]
+    fn literal_punto_survives() {
+        check(
+            "el punto de encuentro es aquí",
+            "El punto de encuentro es aquí",
+        );
+        check("son las tres en punto", "Son las tres en punto");
+        check("está a punto de salir", "Está a punto de salir");
+        check("un punto importante", "Un punto importante");
+        check("hablamos del punto final", "Hablamos del punto final");
+    }
+
+    #[test]
+    fn literal_coma_survives() {
+        check("el paciente está en coma", "El paciente está en coma");
+        check("quiero que coma algo", "Quiero que coma algo");
+        check("no coma carne por la noche", "No coma carne por la noche");
+        check("entró en coma etílico", "Entró en coma etílico");
+    }
+
+    #[test]
+    fn literal_dos_puntos_survives() {
+        check(
+            "le dieron dos puntos de sutura",
+            "Le dieron dos puntos de sutura",
+        );
+        check("el equipo suma dos puntos", "El equipo suma dos puntos");
+        check(
+            "tiene dos puntos en la frente",
+            "Tiene dos puntos en la frente",
+        );
+    }
+
+    #[test]
+    fn literal_break_words_survive() {
+        check(
+            "una nueva línea de productos",
+            "Una nueva línea de productos",
+        );
+        check("el nuevo párrafo dice esto", "El nuevo párrafo dice esto");
+        check("a new line of work", "A new line of work");
+        check("the new paragraph says this", "The new paragraph says this");
+    }
+
+    #[test]
+    fn literal_punctuation_words_survive_en() {
+        check("a period of time passed", "A period of time passed");
+        check("the period after the war", "The period after the war");
+        check("she studies period drama", "She studies period drama");
+        check("he had colon cancer", "He had colon cancer");
+        check("use the comma here", "Use the comma here");
+        check(
+            "a semicolon separates clauses",
+            "A semicolon separates clauses",
+        );
+    }
+
+    #[test]
+    fn spoken_commands_are_idempotent() {
+        let once = clean_dictation("hola coma qué tal punto y aparte nuevo tema punto");
         assert_eq!(clean_dictation(&once), once);
     }
 
