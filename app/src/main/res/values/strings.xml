@@ -83,6 +83,9 @@
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_quality_title">Quality pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
+    <string name="modelpack_why_light">Why this pack: the lightest pair — quick dictation of finished phrases and basic local cleanup, even on modest phones.</string>
+    <string name="modelpack_why_standard">Why this pack: live dictation that shows your words as you speak, with strong all-round local cleanup.</string>
+    <string name="modelpack_why_quality">Why this pack: the most accurate dictation for finished phrases and recordings, with the largest cleanup model.</string>
     <string name="modelpack_degraded_note">On this phone the cleanup model is %1$s — the full one needs more RAM.</string>
     <string name="modelpack_quality_no_german">The cleanup model does not cover German.</string>
     <string name="modelpack_recommended_line">Recommended for your phone · %1$s</string>

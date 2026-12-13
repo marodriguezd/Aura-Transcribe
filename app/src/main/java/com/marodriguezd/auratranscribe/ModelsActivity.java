@@ -1010,6 +1010,10 @@ public class ModelsActivity extends AppCompatActivity {
     private String packDescText(ModelPacks.PackState state, String asrName, String llmName) {
         StringBuilder text = new StringBuilder(
                 getString(R.string.modelpack_pieces, asrName, llmName));
+        // What the pair is for, not just what it contains: the gain
+        // (live or finished-phrase dictation, cleanup strength) is the
+        // reason to pick one pack over another.
+        text.append(' ').append(getString(packWhyRes(state.resolved.def.id)));
         if (state.resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             // Said before installing, never after a silent failure.
             text.append(' ').append(getString(R.string.modelpack_degraded_note, llmName));
@@ -1146,6 +1150,18 @@ public class ModelsActivity extends AppCompatActivity {
             sizes.put(entry.name, entry.sizeBytes);
         }
         return sizes;
+    }
+
+    private static int packWhyRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_why_light;
+            case STANDARD:
+                return R.string.modelpack_why_standard;
+            case QUALITY:
+            default:
+                return R.string.modelpack_why_quality;
+        }
     }
 
     private static int packTitleRes(ModelPacks.PackId id) {
