@@ -253,7 +253,8 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
      *  Deliberately NOT a MarkerStore name — the frozen registry is
      *  not touched for a throwaway evaluation switch; the file is
      *  created and removed by hand over ADB during the measurement. */
-    boolean isEvalThinkingMarkerPresent() {
+    @Override
+    public boolean isEvalThinkingMarkerPresent() {
         return new File(appContext.getFilesDir(), "eval_thinking").exists();
     }
 

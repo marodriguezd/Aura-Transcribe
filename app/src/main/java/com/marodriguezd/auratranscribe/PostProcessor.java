@@ -311,6 +311,9 @@ public class PostProcessor {
         default String getLocalModelPath() { return ""; }
         default int getLocalThreads() { return DeviceMemoryPolicy.BASELINE_THREADS; }
         default int getLocalContextSize() { return DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE; }
+        /** EVALUATION ONLY (eval branch, never merged): whether the
+         *  eval_thinking marker file is present in filesDir. */
+        default boolean isEvalThinkingMarkerPresent() { return false; }
         default DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
