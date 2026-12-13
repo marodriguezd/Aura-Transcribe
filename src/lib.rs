@@ -5,6 +5,7 @@ pub mod engine;
 pub mod floating;
 pub mod ime;
 pub mod jni_util;
+pub mod lang_guard;
 pub mod main_activity;
 pub mod models;
 pub mod recog_service;
