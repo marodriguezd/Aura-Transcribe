@@ -582,4 +582,5 @@
     <string name="pp_open_style">Abrir la pestaña Estilo</string>
     <string name="models_cloud_asr_open_file">Transcribir un archivo</string>
     <string name="file_engine_change">Cambiar el motor</string>
+    <string name="models_advanced_section">Avanzado</string>
 </resources>

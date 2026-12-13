@@ -582,4 +582,5 @@
     <string name="pp_open_style">Apri la scheda Stile</string>
     <string name="models_cloud_asr_open_file">Trascrivi un file</string>
     <string name="file_engine_change">Cambia motore</string>
+    <string name="models_advanced_section">Avanzate</string>
 </resources>

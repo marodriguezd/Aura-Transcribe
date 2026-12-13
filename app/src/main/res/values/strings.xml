@@ -616,4 +616,5 @@
     <string name="pp_open_style">Open the Style tab</string>
     <string name="models_cloud_asr_open_file">Transcribe a file</string>
     <string name="file_engine_change">Change engine</string>
+    <string name="models_advanced_section">Advanced</string>
 </resources>

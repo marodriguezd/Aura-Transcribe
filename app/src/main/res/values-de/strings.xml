@@ -582,4 +582,5 @@
     <string name="pp_open_style">Tab „Stil“ öffnen</string>
     <string name="models_cloud_asr_open_file">Eine Datei transkribieren</string>
     <string name="file_engine_change">Engine wechseln</string>
+    <string name="models_advanced_section">Erweitert</string>
 </resources>

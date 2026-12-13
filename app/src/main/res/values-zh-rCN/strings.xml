@@ -603,4 +603,5 @@
     <string name="pp_open_style">打开“样式”标签页</string>
     <string name="models_cloud_asr_open_file">转录文件</string>
     <string name="file_engine_change">更换引擎</string>
+    <string name="models_advanced_section">高级</string>
 </resources>
