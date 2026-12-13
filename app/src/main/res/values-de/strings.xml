@@ -576,4 +576,6 @@
     <string name="file_cloud_transcribing">Transkription mit dem Cloud-Anbieter…</string>
     <string name="file_cloud_fallback">Der Cloud-Anbieter konnte diese Datei nicht transkribieren, also wurde stattdessen das Modell auf dem Gerät verwendet.</string>
     <string name="file_cloud_not_configured">Die Cloud-Transkription ist nicht vollständig konfiguriert, also wurde stattdessen das Modell auf dem Gerät verwendet.</string>
+    <string name="models_llm_section">Lokale Sprachmodelle</string>
+    <string name="models_llm_desc">Der Begleiter auf dem Gerät, der Diktate verfeinert, wenn die Nachbearbeitung den lokalen Anbieter nutzt. Wird wie die Sprachmodelle in der App heruntergeladen und geprüft.</string>
 </resources>
