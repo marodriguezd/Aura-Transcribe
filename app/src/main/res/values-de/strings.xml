@@ -583,4 +583,7 @@
     <string name="models_cloud_asr_open_file">Eine Datei transkribieren</string>
     <string name="file_engine_change">Engine wechseln</string>
     <string name="models_advanced_section">Erweitert</string>
+    <string name="models_section_local">Lokale Modelle</string>
+    <string name="models_section_api">API-Modelle</string>
+    <string name="models_section_engine">Engine-Einstellungen</string>
 </resources>

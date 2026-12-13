@@ -583,4 +583,7 @@
     <string name="models_cloud_asr_open_file">Transcrire un fichier</string>
     <string name="file_engine_change">Changer de moteur</string>
     <string name="models_advanced_section">Avancé</string>
+    <string name="models_section_local">Modèles locaux</string>
+    <string name="models_section_api">Modèles d\'API</string>
+    <string name="models_section_engine">Réglages du moteur</string>
 </resources>
