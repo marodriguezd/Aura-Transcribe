@@ -185,6 +185,53 @@ public class ModelPacksTest {
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.recommendedPackForTier(HIGH));
     }
 
+    private static String asrFile(String key) {
+        return ModelDownloadCatalog.forKey(key).fileName;
+    }
+
+    private static String llmFile(String key) {
+        return LlmDownloadCatalog.forKey(key).fileName;
+    }
+
+    @Test
+    public void activePackRecognisesEachInstalledPair() {
+        assertEquals(ModelPacks.PackId.LIGHT, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.CANARY_180M),
+                llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
+        assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.QWEN3_17B), MID));
+        assertEquals(ModelPacks.PackId.QUALITY, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.PARAKEET_V3),
+                llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
+    }
+
+    @Test
+    public void activePackCountsTheDegradedCompanionAsThePack() {
+        // On BASELINE the Standard pack's honest form pairs Nemotron
+        // with the small companion: that running pair is the pack.
+        assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
+        // The full companion active on that same tier is a manual
+        // pairing the pack never resolves to there: not the pack.
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.QWEN3_17B), BASELINE));
+    }
+
+    @Test
+    public void activePackRejectsManualPairsAndMissingPieces() {
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
+        assertNull(ModelPacks.activePack("", llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+        assertNull(ModelPacks.activePack(asrFile(ModelLanguageGrades.CANARY_180M), "", MID));
+        assertNull(ModelPacks.activePack(null, null, MID));
+        assertNull(ModelPacks.activePack("imported.gguf",
+                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+    }
+
     @Test
     public void pieceStateIsConservativeAboutIdentity() {
         Map<String, Long> files = new HashMap<>();

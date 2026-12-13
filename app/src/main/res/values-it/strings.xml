@@ -72,6 +72,7 @@
     <string name="modelpack_degraded_note">Su questo telefono il modello di pulizia è %1$s: quello completo richiede più RAM.</string>
     <string name="modelpack_quality_no_german">Il modello di pulizia non copre il tedesco.</string>
     <string name="modelpack_recommended_line">Consigliato per il tuo telefono · %1$s</string>
+    <string name="modelpack_active_line">Pacchetto attivo: %1$s</string>
     <string name="modelpack_status_installed">Installato</string>
     <string name="modelpack_status_install">Installa pacchetto</string>
     <string name="modelpack_status_missing_llm">Manca solo il modello di pulizia · %1$s</string>

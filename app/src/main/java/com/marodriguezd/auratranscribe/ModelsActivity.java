@@ -703,6 +703,19 @@ public class ModelsActivity extends AppCompatActivity {
             String deviceKey = ModelRecommendation.modelKeyFor(
                     ModelRecommendation.recommendForDevice(this));
 
+            // The active pack, when the running pair is one: the two
+            // active pieces must be a pack's pair and the local provider
+            // must be the selected stage — a pack is a pipeline
+            // configuration, so a pair left behind by a provider switch
+            // is a manual assembly, not the active pack.
+            SettingsManager settings = new SettingsManager(this);
+            String activeLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                    settings.getProviderId())
+                    ? new LocalLlmModelStore(getFilesDir()).getActiveModelName() : "";
+            ModelPacks.PackId activePackId = ModelPacks.activePack(
+                    active, activeLlm, settings.getDeviceRamTier());
+
+            final ModelPacks.PackId activePackFinal = activePackId;
             final String activeFinal = active;
             final List<String> namesFinal = names;
             runOnUiThread(() -> {
@@ -727,6 +740,14 @@ public class ModelsActivity extends AppCompatActivity {
                             modelBadgeLine(
                                     ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
                             name, name.equals(activeFinal));
+                }
+                TextView packView = findViewById(R.id.txt_active_pack);
+                if (activePackFinal != null) {
+                    packView.setText(getString(R.string.modelpack_active_line,
+                            getString(packTitleRes(activePackFinal))));
+                    packView.setVisibility(View.VISIBLE);
+                } else {
+                    packView.setVisibility(View.GONE);
                 }
             });
         });
