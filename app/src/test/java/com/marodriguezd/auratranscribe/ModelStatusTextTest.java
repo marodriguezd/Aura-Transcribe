@@ -39,6 +39,19 @@ public class ModelStatusTextTest {
     }
 
     @Test
+    public void sessionStatesAreNotModelStates() {
+        // "Transcribing..." and "Canceled" are dictation-session states,
+        // not model-load states: surfaces that receive them map them to
+        // their own localised lines BEFORE consulting this classifier,
+        // whose PROBLEM verdict would otherwise mislabel live work as a
+        // model failure.
+        assertEquals(ModelStatusText.Kind.PROBLEM,
+                ModelStatusText.classify("Transcribing..."));
+        assertEquals(ModelStatusText.Kind.PROBLEM,
+                ModelStatusText.classify("Canceled"));
+    }
+
+    @Test
     public void unrecognisedAndMissingAreProblems() {
         assertEquals(ModelStatusText.Kind.PROBLEM,
                 ModelStatusText.classify("some raw engine sentence"));
