@@ -266,12 +266,16 @@
     <string name="cw_card_subtitle">Sostituisce le parole riconosciute male che suonano come i tuoi termini. Funziona con ogni modello, completamente offline.</string>
     <string name="cw_card_button">Modifica parole personalizzate</string>
     <string name="dict_candidates_pending">%1$d parole apprese da rivedere</string>
+
     <string name="cw_title">Parole personalizzate</string>
     <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline. Una coppia scritta come sbagliata =&gt; giusta sostituisce la forma sbagliata con quella giusta.</string>
     <string name="cw_save">Salva</string>
     <string name="cw_saved">Salvato</string>
     <string name="cw_save_error">Salvataggio del dizionario non riuscito</string>
     <string name="cw_auto_learn_enable">Impara automaticamente le parole corrette</string>
+    <string name="cw_auto_learn_desc">Aura impara quando correggi una parola subito dopo averla dettata: la correzione viene ricordata ed entra nel tuo dizionario quando si ripete due volte. Nelle altre app può vedere le tue correzioni solo mentre la tastiera Aura o il servizio di accessibilità sono attivi; le modifiche che fai in Note le insegnano sempre.</string>
+    <string name="cw_auto_learn_status_active">L\'apprendimento è attivo in questo momento.</string>
+    <string name="cw_auto_learn_status_no_surface">Attivo, ma al momento non osserva le altre app: passa alla tastiera Aura o attiva il servizio di accessibilità in modo che Aura possa vedere lì le tue correzioni.</string>
     <string name="cw_search_hint">Cerca parole</string>
     <string name="cw_empty">Ancora nessuna parola personalizzata. Aggiungi nomi, luoghi e termini da riconoscere correttamente.</string>
     <string name="cw_no_results">Nessuna parola corrisponde alla ricerca.</string>
@@ -293,6 +297,7 @@
     <string name="cw_candidate_discard">Scarta</string>
     <string name="cw_candidate_accepted">Aggiunta al tuo dizionario</string>
     <string name="cw_candidate_discarded">Candidata scartata</string>
+    <string name="cw_origin_learned">Imparata dalle tue correzioni</string>
     <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
     <string name="snip_card_button">Modifica frammenti</string>

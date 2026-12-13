@@ -282,12 +282,16 @@
     <string name="cw_card_subtitle">Replace misrecognized words that sound like your terms. Works with every model, fully offline.</string>
     <string name="cw_card_button">Edit custom words</string>
     <string name="dict_candidates_pending">%1$d learned words to review</string>
+
     <string name="cw_title">Custom words</string>
     <string name="cw_subtitle">List words you want recognized correctly. A word in the transcript that sounds like one of these is replaced with your term. Works with any speech model; fully offline. A pair written as wrong =&gt; right replaces the wrong form with the right one.</string>
     <string name="cw_save">Save</string>
     <string name="cw_saved">Saved</string>
     <string name="cw_save_error">Failed to save the dictionary</string>
     <string name="cw_auto_learn_enable">Auto-learn corrected words</string>
+    <string name="cw_auto_learn_desc">Aura learns when you correct a word right after dictating: the correction is remembered and joins your dictionary when it happens twice. In other apps it can only see your corrections while the Aura keyboard or the accessibility service is active; edits you make in Notes always teach it.</string>
+    <string name="cw_auto_learn_status_active">Learning is active right now.</string>
+    <string name="cw_auto_learn_status_no_surface">On, but not watching other apps right now: switch to the Aura keyboard or turn on the accessibility service so Aura can see your corrections there.</string>
     <string name="cw_search_hint">Search words</string>
     <string name="cw_empty">No custom words yet. Add names, places and terms you want recognized correctly.</string>
     <string name="cw_no_results">No words match your search.</string>
@@ -309,6 +313,7 @@
     <string name="cw_candidate_discard">Discard</string>
     <string name="cw_candidate_accepted">Added to your dictionary</string>
     <string name="cw_candidate_discarded">Candidate discarded</string>
+    <string name="cw_origin_learned">Learned from your corrections</string>
     <string name="cw_pair_invalid">A replacement pair needs text on both sides of =&gt;</string>
     <string name="cw_pair_hint">Tip: if Aura always mishears a word, enter a pair like madriz =&gt; Madrid and the wrong form will be replaced automatically.</string>
     <string name="snip_card_button">Edit snippets</string>

@@ -41,6 +41,7 @@ public class MarkerStoreTest {
                 "hardware_backend",
                 "custom_words",
                 "custom_words_candidates",
+                "custom_words_origins",
                 "pp_local_model",
                 "pp_style_contexts",
                 "pp_active_style_context",

@@ -266,12 +266,16 @@
     <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie deine Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
     <string name="dict_candidates_pending">%1$d gelernte Wörter zu prüfen</string>
+
     <string name="cw_title">Eigene Wörter</string>
     <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch deinen Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Das Wörterbuch konnte nicht gespeichert werden</string>
     <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
+    <string name="cw_auto_learn_desc">Aura lernt, wenn du ein Wort direkt nach dem Diktieren korrigierst: Die Korrektur wird gespeichert und beim zweiten Mal in dein Wörterbuch übernommen. In anderen Apps kann Aura deine Korrekturen nur sehen, solange die Aura-Tastatur oder der Bedienungshilfedienst aktiv ist; Änderungen in Notizen lehren Aura immer.</string>
+    <string name="cw_auto_learn_status_active">Lernen ist gerade aktiv.</string>
+    <string name="cw_auto_learn_status_no_surface">Eingeschaltet, beobachtet andere Apps aber gerade nicht: Wechsle zur Aura-Tastatur oder aktiviere den Bedienungshilfedienst, damit Aura deine Korrekturen dort sehen kann.</string>
     <string name="cw_search_hint">Wörter suchen</string>
     <string name="cw_empty">Noch keine eigenen Wörter. Füge Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
     <string name="cw_no_results">Kein Wort passt zu deiner Suche.</string>
@@ -293,6 +297,7 @@
     <string name="cw_candidate_discard">Verwerfen</string>
     <string name="cw_candidate_accepted">Zum Wörterbuch hinzugefügt</string>
     <string name="cw_candidate_discarded">Kandidat verworfen</string>
+    <string name="cw_origin_learned">Aus deinen Korrekturen gelernt</string>
     <string name="cw_pair_invalid">Ein Ersetzungspaar braucht Text auf beiden Seiten von =&gt;</string>
     <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
     <string name="snip_card_button">Snippets bearbeiten</string>

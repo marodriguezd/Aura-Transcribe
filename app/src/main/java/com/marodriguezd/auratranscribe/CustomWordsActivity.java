@@ -1,6 +1,7 @@
 package com.marodriguezd.auratranscribe;
 
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -48,10 +49,12 @@ import java.util.concurrent.Executors;
 public class CustomWordsActivity extends AppCompatActivity {
     private SettingsManager settings;
     private final Set<String> words = new LinkedHashSet<>();
+    private final Set<String> learnedOrigins = new LinkedHashSet<>();
     private final Map<String, Integer> candidates = new LinkedHashMap<>();
     private String query = "";
     private LinearLayout listContainer;
     private LinearLayout listCandidates;
+    private TextView txtAutoLearnStatus;
     private TextView txtCandidatesTitle;
     private TextView txtCandidatesSubtitle;
     private TextView txtEmpty;
@@ -76,6 +79,7 @@ public class CustomWordsActivity extends AppCompatActivity {
         if (toolbar != null) toolbar.setNavigationOnClickListener(v -> finish());
 
         MaterialSwitch switchAutoLearn = findViewById(R.id.switch_auto_learn_words);
+        txtAutoLearnStatus = findViewById(R.id.txt_auto_learn_status);
         TextInputEditText editSearch = findViewById(R.id.edit_search);
         listContainer = findViewById(R.id.list_words);
         listCandidates = findViewById(R.id.list_candidates);
@@ -115,14 +119,21 @@ public class CustomWordsActivity extends AppCompatActivity {
             final Set<String> parsed = CorrectionLearner.parseCustomWords(loaded);
             final Map<String, Integer> loadedCandidates =
                     new CorrectionLearner(getFilesDir()).loadCandidates();
+            final Set<String> loadedOrigins =
+                    new CorrectionLearner(getFilesDir()).loadLearnedOrigins();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 switchAutoLearn.setChecked(autoLearn);
                 switchAutoLearn.setEnabled(true);
-                switchAutoLearn.setOnCheckedChangeListener((buttonView, isChecked) ->
-                        bgExecutor.execute(() -> settings.setAutoLearnWordsEnabled(isChecked)));
+                renderAutoLearnStatus(switchAutoLearn);
+                switchAutoLearn.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                    bgExecutor.execute(() -> settings.setAutoLearnWordsEnabled(isChecked));
+                    renderAutoLearnStatus(switchAutoLearn);
+                });
                 words.clear();
                 words.addAll(parsed);
+                learnedOrigins.clear();
+                learnedOrigins.addAll(loadedOrigins);
                 candidates.clear();
                 candidates.putAll(loadedCandidates);
                 editSearch.setEnabled(true);
@@ -131,6 +142,34 @@ public class CustomWordsActivity extends AppCompatActivity {
                 renderCandidates();
             });
         });
+    }
+
+    /**
+     * The honest state of the auto-learn switch: on is not enough — the
+     * learner can only watch edits through the accessibility service or
+     * the Aura keyboard (plus the app's own Notes), so when neither
+     * surface is live the screen says so instead of letting the user
+     * believe corrections are being learned.
+     */
+    private void renderAutoLearnStatus(MaterialSwitch switchAutoLearn) {
+        if (txtAutoLearnStatus == null) return;
+        if (!switchAutoLearn.isChecked()) {
+            txtAutoLearnStatus.setVisibility(View.GONE);
+            return;
+        }
+        boolean observing = FloatingDictationAccessibilityService.isEnabled()
+                || isAuraKeyboardSelected();
+        txtAutoLearnStatus.setText(observing
+                ? R.string.cw_auto_learn_status_active
+                : R.string.cw_auto_learn_status_no_surface);
+        txtAutoLearnStatus.setVisibility(View.VISIBLE);
+    }
+
+    private boolean isAuraKeyboardSelected() {
+        String current = Settings.Secure.getString(
+                getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        return current != null && current.startsWith(getPackageName())
+                && current.contains(RustInputMethodService.class.getSimpleName());
     }
 
     private void renderList() {
@@ -144,6 +183,8 @@ public class CustomWordsActivity extends AppCompatActivity {
             View row = inflater.inflate(R.layout.item_custom_word, listContainer, false);
             TextView txtWord = row.findViewById(R.id.txt_word);
             txtWord.setText(word);
+            TextView txtOrigin = row.findViewById(R.id.txt_origin);
+            txtOrigin.setVisibility(learnedOrigins.contains(word) ? View.VISIBLE : View.GONE);
             ImageButton btnEdit = row.findViewById(R.id.btn_edit_word);
             btnEdit.setOnClickListener(v -> showWordDialog(word));
             ImageButton btnDelete = row.findViewById(R.id.btn_delete_word);
@@ -180,6 +221,7 @@ public class CustomWordsActivity extends AppCompatActivity {
                 if (promoted) {
                     candidates.remove(candidate);
                     words.add(candidate);
+                    learnedOrigins.add(candidate);
                     renderList();
                     renderCandidates();
                     UiNotify.shortToast(this, R.string.cw_candidate_accepted);
@@ -291,13 +333,18 @@ public class CustomWordsActivity extends AppCompatActivity {
         bgExecutor.execute(() -> {
             final boolean saved = saveWords(content);
             if (saved && !removed.isEmpty()) {
-                new CorrectionLearner(getFilesDir()).removeCandidates(removed);
+                CorrectionLearner learner = new CorrectionLearner(getFilesDir());
+                learner.removeCandidates(removed);
+                // A deleted or edited-away entry loses its learned
+                // origin with it; its replacement counts as by hand.
+                learner.forgetLearnedOrigins(removed);
             }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (saved) {
                     words.clear();
                     words.addAll(updated);
+                    learnedOrigins.removeAll(removed);
                     renderList();
                     if (toastSaved) UiNotify.shortToast(this, R.string.cw_saved);
                 } else {
