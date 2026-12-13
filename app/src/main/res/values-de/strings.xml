@@ -66,6 +66,9 @@
     <string name="modelpack_standard_title">Standard-Paket</string>
     <string name="modelpack_quality_title">Qualitäts-Paket</string>
     <string name="modelpack_pieces">%1$s für Diktate · %2$s für die lokale Nachbearbeitung</string>
+    <string name="modelpack_why_light">Warum dieses Paket: das leichteste Paar — schnelles Diktat fertiger Sätze und einfache lokale Nachbearbeitung, auch auf bescheidenen Geräten.</string>
+    <string name="modelpack_why_standard">Warum dieses Paket: Live-Diktat, das Ihre Wörter beim Sprechen zeigt, mit starker, ausgewogener lokaler Nachbearbeitung.</string>
+    <string name="modelpack_why_quality">Warum dieses Paket: das genaueste Diktat für fertige Sätze und Aufnahmen, mit dem größten Nachbearbeitungsmodell.</string>
     <string name="modelpack_degraded_note">Auf diesem Handy ist das Nachbearbeitungsmodell %1$s — das volle braucht mehr RAM.</string>
     <string name="modelpack_quality_no_german">Das Nachbearbeitungsmodell deckt kein Deutsch ab.</string>
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>

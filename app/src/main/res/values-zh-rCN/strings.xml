@@ -80,6 +80,9 @@
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_quality_title">质量包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>
+    <string name="modelpack_why_light">为何选此包：最轻量的组合，快速听写完整句子并做基础本地清理，低配手机也能流畅运行。</string>
+    <string name="modelpack_why_standard">为何选此包：实时听写，说话时即时显示文字，并提供强大均衡的本地清理。</string>
+    <string name="modelpack_why_quality">为何选此包：对完整句子和录音听写最准确，并配有最大的清理模型。</string>
     <string name="modelpack_degraded_note">在这部手机上，清理模型为 %1$s：完整版需要更多内存。</string>
     <string name="modelpack_quality_no_german">清理模型不支持德语。</string>
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
