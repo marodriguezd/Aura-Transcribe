@@ -7,21 +7,22 @@
   text field the user is currently focused on, and to report whether such a field
   currently has focus (a single boolean the floating bubble uses to appear only
   next to a text field — see OverlayScopePolicy). It has one further, tightly
-  windowed purpose: for ten seconds after it inserts dictated text, it may read
-  that same field's edited text to notice a single-word correction the user
-  makes (CorrectionLearner). No window content, text or package name leaves
-  the device.
+  windowed purpose: while the field session that received an insertion lasts,
+  it may read that same field's edited text to notice a single-word correction
+  the user makes (CorrectionLearner). No window content, text or package name
+  leaves the device.
 
   Compared with the previous configuration:
     * typeViewTextChanged was added. It is the one event that carries the
       field's edited text, and the CorrectionLearner observation window on
       this surface could never fire without it — the handler existed but
       Android never delivered the event. It is consumed narrowly: events are
-      ignored unless an observation window is open (ten seconds after an
-      insertion, same package only), a password or non-editable source
-      cancels the window, and the only possible outcome is one corrected
-      word joining the on-device dictionary when the same correction is
-      seen twice and word learning is on in Dictionary.
+      ignored unless an observation window is open (opened by an insertion
+      into a field and closed when that field's session ends, same package
+      only), a password or non-editable source cancels the window, and the
+      only possible outcome is one corrected word joining the on-device
+      dictionary when the same correction is seen twice and word learning
+      is on in Dictionary.
     * typeViewClicked was removed. The service needs to know which editable node
       has input focus (typeViewFocused), to drop a remembered node when the
       window changes (typeWindowStateChanged), and — since 1.0.7 — to notice that
