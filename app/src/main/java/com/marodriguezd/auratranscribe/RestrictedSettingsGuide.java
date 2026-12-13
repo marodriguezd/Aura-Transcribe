@@ -8,6 +8,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -72,16 +75,28 @@ public final class RestrictedSettingsGuide {
     public static boolean showIfNeeded(Activity activity, Target target,
                                        Runnable onContinue, Runnable onDismiss) {
         if (!appliesTo(activity)) return false;
-        String message = activity.getString(R.string.restricted_guide_intro)
-                + "\n\n" + activity.getString(R.string.restricted_guide_step1)
-                + "\n" + activity.getString(R.string.restricted_guide_step2)
-                + "\n" + activity.getString(target == Target.OVERLAY
-                        ? R.string.restricted_guide_step3_overlay
-                        : R.string.restricted_guide_step3_accessibility);
+        // The guide is its own screen now (piece 4.3): an intro plus the
+        // three steps as numbered rows in a dedicated layout, instead of
+        // one concatenated paragraph in a stock message dialog. The
+        // actions and the dismiss contract are unchanged.
+        View content = LayoutInflater.from(activity)
+                .inflate(R.layout.dialog_restricted_settings_guide, null);
+        TextView intro = content.findViewById(R.id.txt_guide_intro);
+        if (intro != null) intro.setText(R.string.restricted_guide_intro);
+        TextView step1 = content.findViewById(R.id.txt_guide_step1);
+        if (step1 != null) step1.setText(R.string.restricted_guide_step1);
+        TextView step2 = content.findViewById(R.id.txt_guide_step2);
+        if (step2 != null) step2.setText(R.string.restricted_guide_step2);
+        TextView step3 = content.findViewById(R.id.txt_guide_step3);
+        if (step3 != null) {
+            step3.setText(target == Target.OVERLAY
+                    ? R.string.restricted_guide_step3_overlay
+                    : R.string.restricted_guide_step3_accessibility);
+        }
         boolean[] acted = {false};
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.restricted_guide_title)
-                .setMessage(message)
+                .setView(content)
                 .setPositiveButton(R.string.restricted_guide_open_app_info, (d, w) -> {
                     acted[0] = true;
                     openAppInfo(activity);
