@@ -36,20 +36,66 @@ public class CorrectionLearnerTest {
     }
 
     private void assertPromotesOnSecondOccurrence(String heard, String fixed) {
+        String key = CorrectionLearner.pairCandidateKey(heard, fixed);
         assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
                 learner.recordObservation("probando " + heard + " hoy", "probando " + fixed + " hoy"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get(key));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
                 learner.recordObservation("usando " + heard + " ahora", "usando " + fixed + " ahora"));
-        assertFalse(learner.loadCandidates().containsKey(fixed));
+        assertFalse(learner.loadCandidates().containsKey(key));
     }
 
     @Test
     public void phoneticAndTypoCorrectionsPromoteAndAppendInCustomWordsFormat() {
         assertPromotesOnSecondOccurrence("nemotrón", "Nemotron");
-        assertEquals("Nemotron", customWords());
+        assertEquals("nemotrón => Nemotron", customWords());
 
         assertPromotesOnSecondOccurrence("quén", "Qwen");
-        assertEquals("Nemotron\nQwen", customWords());
+        assertEquals("nemotrón => Nemotron\nquén => Qwen", customWords());
+    }
+
+    @Test
+    public void extractCorrectionPairReturnsBothForms() {
+        String[] pair = CorrectionLearner.extractCorrectionPair(
+                "probando nemotrón hoy", "probando Nemotron hoy");
+        assertEquals("nemotrón", pair[0]);
+        assertEquals("Nemotron", pair[1]);
+        assertNull(CorrectionLearner.extractCorrectionPair(
+                "the cat slept", "the dog slept"));
+        assertNull(CorrectionLearner.extractCorrectionPair(null, "anything"));
+    }
+
+    @Test
+    public void pairCandidateKeysAreValidatedAndCanonicalized() throws IOException {
+        Files.write(new File(filesDir, CorrectionLearner.CANDIDATES_FILE).toPath(),
+                ("madriz=>Madrid=1\n"
+                        + "broken => =3\n"
+                        + "=> Madrid=2\n"
+                        + "Nemotron=1\n").getBytes(StandardCharsets.UTF_8));
+        Map<String, Integer> candidates = learner.loadCandidates();
+        assertEquals(2, candidates.size());
+        assertEquals(Integer.valueOf(1), candidates.get("madriz => Madrid"));
+        assertEquals(Integer.valueOf(1), candidates.get("Nemotron"));
+        assertTrue(CorrectionLearner.isValidPairCandidateKey("madriz => Madrid"));
+        assertFalse(CorrectionLearner.isValidPairCandidateKey("Madrid"));
+        assertFalse(CorrectionLearner.isValidPairCandidateKey("madriz => "));
+    }
+
+    @Test
+    public void legacyWordCandidatesStillPromoteAsBareWords() throws IOException {
+        Files.write(new File(filesDir, CorrectionLearner.CANDIDATES_FILE).toPath(),
+                "Nemotron=1".getBytes(StandardCharsets.UTF_8));
+        assertTrue(learner.promoteCandidate("Nemotron"));
+        assertEquals("Nemotron", customWords());
+    }
+
+    @Test
+    public void pairAlreadyInTheDictionaryTeachesNothing() throws IOException {
+        Files.write(new File(filesDir, CorrectionLearner.CUSTOM_WORDS_FILE).toPath(),
+                "madriz => Madrid".getBytes(StandardCharsets.UTF_8));
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("vives en madriz ya", "vives en Madrid ya"));
+        assertTrue(learner.loadCandidates().isEmpty());
     }
 
     @Test
@@ -60,7 +106,7 @@ public class CorrectionLearnerTest {
                 learner.recordObservation("using antigravity today", "using Antigravity today"));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
                 learner.recordObservation("open antigravity now", "open Antigravity now"));
-        assertEquals("Antigravity", customWords());
+        assertEquals("antigravity => Antigravity", customWords());
     }
 
     @Test
@@ -105,7 +151,7 @@ public class CorrectionLearnerTest {
                 learner.recordObservation("usando qwen hoy", "usando Qwen hoy"));
         assertEquals(CorrectionLearner.Outcome.PROMOTED,
                 learner.recordObservation("probando qwen ahora", "probando Qwen ahora"));
-        assertEquals("# comment\nNemotron\nqwen\nQwen", customWords());
+        assertEquals("# comment\nNemotron\nqwen\nqwen => Qwen", customWords());
     }
 
     @Test
@@ -117,10 +163,10 @@ public class CorrectionLearnerTest {
         }
         Map<String, Integer> candidates = learner.loadCandidates();
         assertEquals(CorrectionLearner.MAX_CANDIDATES, candidates.size());
-        assertFalse(candidates.containsKey("Word0x"));
-        assertFalse(candidates.containsKey("Word24x"));
-        assertTrue(candidates.containsKey("Word25x"));
-        assertTrue(candidates.containsKey("Word" + (total - 1) + "x"));
+        assertFalse(candidates.containsKey("word0x => Word0x"));
+        assertFalse(candidates.containsKey("word24x => Word24x"));
+        assertTrue(candidates.containsKey("word25x => Word25x"));
+        assertTrue(candidates.containsKey("word" + (total - 1) + "x => Word" + (total - 1) + "x"));
     }
 
     @Test
@@ -156,23 +202,23 @@ public class CorrectionLearnerTest {
     @Test
     public void promoteCandidateAddsTheWordAndClearsTheCandidate() {
         learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
-        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("nemotrón => Nemotron"));
 
-        assertTrue(learner.promoteCandidate("Nemotron"));
-        assertEquals("Nemotron", customWords());
-        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
+        assertTrue(learner.promoteCandidate("nemotrón => Nemotron"));
+        assertEquals("nemotrón => Nemotron", customWords());
+        assertFalse(learner.loadCandidates().containsKey("nemotrón => Nemotron"));
 
-        assertFalse(learner.promoteCandidate("Nemotron"));
+        assertFalse(learner.promoteCandidate("nemotrón => Nemotron"));
         assertFalse(learner.promoteCandidate("NeverSeen"));
     }
 
     @Test
     public void removeCandidateClearsThePendingCountOnce() {
         learner.recordObservation("probando nemotrón hoy", "probando Nemotron hoy");
-        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("Nemotron"));
-        assertTrue(learner.removeCandidate("Nemotron"));
-        assertFalse(learner.loadCandidates().containsKey("Nemotron"));
-        assertFalse(learner.removeCandidate("Nemotron"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("nemotrón => Nemotron"));
+        assertTrue(learner.removeCandidate("nemotrón => Nemotron"));
+        assertFalse(learner.loadCandidates().containsKey("nemotrón => Nemotron"));
+        assertFalse(learner.removeCandidate("nemotrón => Nemotron"));
     }
 
     @Test
