@@ -56,6 +56,7 @@ public class MarkerStoreTest {
                 "floating_bubble_pos",
                 "floating_snoozed",
                 "floating_bubble_mode",
+                "floating_tutorial_seen",
                 "theme_mode",
                 "app_ui_language",
                 "dictation_history",

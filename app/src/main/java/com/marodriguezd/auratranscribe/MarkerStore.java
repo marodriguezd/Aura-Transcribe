@@ -76,6 +76,7 @@ final class MarkerStore {
     static final String FLOATING_BUBBLE_POS = "floating_bubble_pos";
     static final String FLOATING_SNOOZED = "floating_snoozed";
     static final String FLOATING_BUBBLE_MODE = "floating_bubble_mode";
+    static final String FLOATING_TUTORIAL_SEEN = "floating_tutorial_seen";
     static final String THEME_MODE = "theme_mode";
     static final String APP_UI_LANGUAGE = "app_ui_language";
     static final String DICTATION_HISTORY = "dictation_history";
@@ -126,6 +127,7 @@ final class MarkerStore {
             FLOATING_BUBBLE_POS,
             FLOATING_SNOOZED,
             FLOATING_BUBBLE_MODE,
+            FLOATING_TUTORIAL_SEEN,
             THEME_MODE,
             APP_UI_LANGUAGE,
             DICTATION_HISTORY,

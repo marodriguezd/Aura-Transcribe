@@ -62,6 +62,10 @@ public class MainActivity extends AppCompatActivity {
     private String selectedModelKey;
     /** First-run download this screen is waiting on, or null. */
     private String pendingFirstRunKey;
+    /** Pack chosen in the first-run chooser, awaiting its start, or null. */
+    private ModelPacks.ResolvedPack selectedFirstRunPack;
+    /** Title of the first-run pack download this screen waits on, or null. */
+    private String pendingFirstRunPackTitle;
     private boolean modelChooserShowing;
 
     private final ActivityResultLauncher<Intent> voiceTestLauncher =
@@ -201,7 +205,8 @@ public class MainActivity extends AppCompatActivity {
     private Button voiceTryButton;
     private Button startSubsButton;
 
-    private TextView dictionaryCandidatesText;
+    /** Dictionary card: pending CorrectionLearner candidates count. */
+    private TextView dictCandidatesText;
 
     // Wispr-style home (feat/wispr-home): stats card + Today list.
     private TextView homeStatsWordsText;
@@ -260,6 +265,7 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNav(savedInstanceState);
         setupStyleSection();
         bindHomeHistory();
+        bindSetupCard();
         bindMarkerSwitches();
         setupSubtitleLines();
         setupLanguageSpinner();
@@ -634,14 +640,37 @@ public class MainActivity extends AppCompatActivity {
         startSubsButton.setOnClickListener(v ->
                 startActivity(new Intent(this, LiveSubtitleActivity.class)));
 
-        findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
+        dictCandidatesText = findViewById(R.id.text_dict_candidates);
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
-        dictionaryCandidatesText = findViewById(R.id.txt_dictionary_candidates);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
         openOnClick(R.id.btn_home_notes, NotesActivity.class);
         openOnClick(R.id.btn_snippets, SnippetsActivity.class);
         bindBackupActions();
+    }
+
+    /**
+     * The Dictionary card advertises pending learned candidates, so a
+     * word the learner is holding never stays invisible until the user
+     * happens to open the dictionary screen (piece 3.6; the candidates
+     * themselves are reviewed in CustomWordsActivity). The candidates
+     * file is read off the UI thread.
+     */
+    private void refreshDictCandidates() {
+        if (dictCandidatesText == null) return;
+        new Thread(() -> {
+            final int count = new CorrectionLearner(getFilesDir()).loadCandidates().size();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || dictCandidatesText == null) return;
+                if (count > 0) {
+                    dictCandidatesText.setText(
+                            getString(R.string.dict_candidates_pending, count));
+                    dictCandidatesText.setVisibility(View.VISIBLE);
+                } else {
+                    dictCandidatesText.setVisibility(View.GONE);
+                }
+            });
+        }, "dict-candidates").start();
     }
 
     private void bindBackupActions() {
@@ -806,9 +835,10 @@ public class MainActivity extends AppCompatActivity {
 
         updateVoiceInputStatus();
         refreshFloatingModeControls();
+        refreshSetupCard();
         refreshMicModeControls();
         refreshHistory();
-        refreshDictionaryCandidates();
+        refreshDictCandidates();
 
         maybeDownloadDebugModel();
         // A custom prompt created or deleted in the post-processing screen
@@ -882,6 +912,67 @@ public class MainActivity extends AppCompatActivity {
         }
 
         refreshFloatingModeControls();
+    }
+
+    // Set-up checklist on Home (piece 4.5): the model, the overlay
+    // permission and — as an optional extra — Accessibility, each row
+    // leading to the flow that completes it. The card hides itself
+    // once the two essentials are in place; the Accessibility row is
+    // an extra offered while the card is up, not a requirement (its
+    // permanent home is the floating card in Settings).
+    private View setupCard;
+    private TextView setupModelBadge;
+    private TextView setupOverlayBadge;
+    private TextView setupAccessibilityBadge;
+
+    private void bindSetupCard() {
+        setupCard = findViewById(R.id.card_home_setup);
+        setupModelBadge = findViewById(R.id.badge_setup_model);
+        setupOverlayBadge = findViewById(R.id.badge_setup_overlay);
+        setupAccessibilityBadge = findViewById(R.id.badge_setup_accessibility);
+        if (setupCard == null) return;
+
+        View modelRow = findViewById(R.id.row_setup_model);
+        if (modelRow != null) modelRow.setOnClickListener(v -> {
+            if (!ModelAvailability.isModelReady(getFilesDir())) {
+                startActivity(new Intent(this, ModelsActivity.class));
+            }
+        });
+        View overlayRow = findViewById(R.id.row_setup_overlay);
+        if (overlayRow != null) overlayRow.setOnClickListener(v -> {
+            if (Settings.canDrawOverlays(this)) return;
+            if (RestrictedSettingsGuide.showIfNeeded(this,
+                    RestrictedSettingsGuide.Target.OVERLAY,
+                    this::openOverlayPermissionSettings, null)) {
+                return;
+            }
+            openOverlayPermissionSettings();
+        });
+        View accessibilityRow = findViewById(R.id.row_setup_accessibility);
+        if (accessibilityRow != null) accessibilityRow.setOnClickListener(v -> {
+            if (FloatingDictationAccessibilityService.isEnabled()) return;
+            try {
+                startActivity(new Intent(this, AccessibilityDisclosureActivity.class));
+            } catch (RuntimeException t) {
+                Log.e(TAG, "Error opening the accessibility disclosure", t);
+            }
+        });
+        refreshSetupCard();
+    }
+
+    private void refreshSetupCard() {
+        if (setupCard == null) return;
+        boolean modelReady = ModelAvailability.isModelReady(getFilesDir());
+        boolean overlayGranted = Settings.canDrawOverlays(this);
+        boolean accessibilityOn = FloatingDictationAccessibilityService.isEnabled();
+        markSetupRow(setupModelBadge, modelReady, "1");
+        markSetupRow(setupOverlayBadge, overlayGranted, "2");
+        markSetupRow(setupAccessibilityBadge, accessibilityOn, "3");
+        setupCard.setVisibility(modelReady && overlayGranted ? View.GONE : View.VISIBLE);
+    }
+
+    private void markSetupRow(TextView badge, boolean done, String number) {
+        if (badge != null) badge.setText(done ? "✓" : number);
     }
 
     private void refreshFloatingModeControls() {
@@ -1157,24 +1248,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void showSubsAdvancedDialog() {
-        String allowCmd = "adb shell appops set --user 0 " + getPackageName()
-                + " PROJECT_MEDIA allow";
-        String resetCmd = "adb shell appops set --user 0 " + getPackageName()
-                + " PROJECT_MEDIA default";
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.subs_advanced_title)
-                .setMessage(getString(R.string.subs_advanced_body, allowCmd, resetCmd))
-                .setPositiveButton(android.R.string.ok, null)
-                .setNeutralButton(R.string.subs_advanced_copy, (d, w) -> {
-                    android.content.ClipboardManager cm =
-                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", allowCmd));
-                    snackbar(getString(R.string.subs_advanced_copied));
-                })
-                .show();
-    }
-
     private void showHelpDialog() {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.voice_help_title)
@@ -1236,29 +1309,6 @@ public class MainActivity extends AppCompatActivity {
         // Honest zero state until the first load lands.
         renderHistory(new ArrayList<>());
         refreshHistory();
-    }
-
-    /**
-     * Surfaces pending correction-learning candidates on the Dictionary
-     * card: until now a candidate only existed if the user happened to
-     * open the Dictionary screen, so silent learning looked like no
-     * learning. The count line appears only while candidates wait.
-     */
-    private void refreshDictionaryCandidates() {
-        if (dictionaryCandidatesText == null) return;
-        new Thread(() -> {
-            final int count = new CorrectionLearner(getFilesDir()).loadCandidates().size();
-            runOnUiThread(() -> {
-                if (dictionaryCandidatesText == null) return;
-                if (count > 0) {
-                    dictionaryCandidatesText.setText(
-                            getString(R.string.cw_card_candidates, count));
-                    dictionaryCandidatesText.setVisibility(View.VISIBLE);
-                } else {
-                    dictionaryCandidatesText.setVisibility(View.GONE);
-                }
-            });
-        }, "dictionary-candidates-load").start();
     }
 
     /** Loads the history off the UI thread; the file is small but disk I/O
@@ -1417,6 +1467,12 @@ public class MainActivity extends AppCompatActivity {
                     && snapshot.packTitle == null) {
                 pendingFirstRunKey = snapshot.modelKey;
             }
+            if (snapshot.packTitle != null) {
+                // A pack install is running (from here or from the
+                // Models screen): wait on it the same way, so its
+                // completion still loads the engine.
+                pendingFirstRunPackTitle = snapshot.packTitle;
+            }
             return;
         }
         if (pendingFirstRunDownload) {
@@ -1532,8 +1588,79 @@ public class MainActivity extends AppCompatActivity {
                 requestNotificationPermissionThenStartDownload();
             });
         }
+        bindFirstRunPackCard(content, dialog, languageTag);
         modelChooserShowing = true;
         dialog.show();
+    }
+
+    /**
+     * The chooser's first card: this phone's recommended pack
+     * ({@link ModelPacks#recommendedPackForTier}), offered as the
+     * principal option above the two loose models. Picking it runs the
+     * existing pack download, which activates both pieces and switches
+     * local post-processing on — the first run lands on a complete
+     * pipeline instead of a bare speech model. The card hides itself
+     * if the pack cannot be resolved from the catalogs.
+     */
+    private void bindFirstRunPackCard(View content, AlertDialog dialog,
+                                      String languageTag) {
+        View card = content.findViewById(R.id.model_option_pack);
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        ModelPacks.ResolvedPack pack = ModelPacks.resolve(
+                ModelPacks.recommendedPackForTier(tier), tier);
+        ModelDownloadCatalog.Entry asr = pack != null
+                ? ModelDownloadCatalog.forKey(pack.def.asrKey) : null;
+        LlmDownloadCatalog.Entry llm = pack != null
+                ? LlmDownloadCatalog.forKey(pack.llmKey) : null;
+        if (pack == null || asr == null || llm == null) {
+            card.setVisibility(View.GONE);
+            return;
+        }
+        ((TextView) content.findViewById(R.id.model_option_pack_label))
+                .setText(getString(packTitleRes(pack.def.id))
+                        + " · " + formatModelSize(pack.totalBytes()));
+        ((TextView) content.findViewById(R.id.model_option_pack_badge))
+                .setText(R.string.model_choice_pack_badge);
+        ((TextView) content.findViewById(R.id.model_option_pack_desc))
+                .setText(packWhyRes(pack.def.id));
+        TextView gradeView = content.findViewById(R.id.model_option_pack_grade);
+        String gradeLine = ModelLanguageGrades.formatGradeLine(
+                getResources(), languageTag, pack.def.asrKey, null);
+        if (gradeLine == null) {
+            gradeView.setVisibility(View.GONE);
+        } else {
+            gradeView.setText(gradeLine);
+            gradeView.setVisibility(View.VISIBLE);
+        }
+        card.setOnClickListener(v -> {
+            selectedFirstRunPack = pack;
+            dialog.dismiss();
+            requestNotificationPermissionThenStartDownload();
+        });
+    }
+
+    private static int packTitleRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_light_title;
+            case STANDARD:
+                return R.string.modelpack_standard_title;
+            case QUALITY:
+            default:
+                return R.string.modelpack_quality_title;
+        }
+    }
+
+    private static int packWhyRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_why_light;
+            case STANDARD:
+                return R.string.modelpack_why_standard;
+            case QUALITY:
+            default:
+                return R.string.modelpack_why_quality;
+        }
     }
 
     private static String formatModelSize(long bytes) {
@@ -1560,6 +1687,11 @@ public class MainActivity extends AppCompatActivity {
      * Cancel action.
      */
     private void startFirstRunDownload() {
+        if (selectedFirstRunPack != null) {
+            startFirstRunPackDownload(selectedFirstRunPack);
+            selectedFirstRunPack = null;
+            return;
+        }
         ModelDownloadCatalog.Entry entry =
                 ModelDownloadCatalog.forKey(selectedModelKey);
         if (entry == null) return;
@@ -1569,8 +1701,31 @@ public class MainActivity extends AppCompatActivity {
         ModelDownloadService.startDownloadAndActivate(this, entry.key, null);
     }
 
+    /**
+     * Hands the chosen pack to the download service: both pieces
+     * download in order and, on full success, the service activates
+     * the pair and switches local post-processing on (the pack
+     * contract). Pieces already on the phone in verified form are
+     * skipped by the service itself, so both keys always go in.
+     */
+    private void startFirstRunPackDownload(ModelPacks.ResolvedPack pack) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(pack.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(pack.llmKey);
+        if (asr == null || llm == null) return;
+        if (ModelDownloadService.snapshot().isActive()) return;
+        pendingFirstRunPackTitle = getString(packTitleRes(pack.def.id));
+        statusText.setText(R.string.debug_model_downloading);
+        ModelDownloadService.startPackDownload(this, pendingFirstRunPackTitle,
+                pack.def.asrKey, null, pack.llmKey, null,
+                asr.fileName, llm.fileName);
+    }
+
     /** States of the first-run download this screen is waiting on. */
     private void onFirstRunDownloadState(ModelDownloadService.Snapshot snapshot) {
+        if (pendingFirstRunPackTitle != null) {
+            onFirstRunPackState(snapshot);
+            return;
+        }
         if (isDestroyed() || pendingFirstRunKey == null
                 || snapshot.kind != ModelDownloadService.Kind.ASR
                 || !pendingFirstRunKey.equals(snapshot.modelKey)) {
@@ -1596,6 +1751,41 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case CANCELLED:
                 pendingFirstRunKey = null;
+                statusText.setText(R.string.debug_model_cancelled);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * States of the first-run pack download: the queue's snapshots
+     * carry the pack title and walk both pieces (speech model first,
+     * companion second), so any snapshot with a pack title belongs to
+     * the wait; only the terminal states settle it.
+     */
+    private void onFirstRunPackState(ModelDownloadService.Snapshot snapshot) {
+        if (isDestroyed() || snapshot.packTitle == null) return;
+        switch (snapshot.status) {
+            case DOWNLOADING:
+            case VERIFYING:
+                statusText.setText(R.string.debug_model_downloading);
+                break;
+            case DONE:
+                pendingFirstRunPackTitle = null;
+                statusText.setText(R.string.debug_model_downloaded);
+                initNative(this);
+                break;
+            case ERROR:
+                pendingFirstRunPackTitle = null;
+                onModelDownloadFailed(getString(
+                        snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                ? R.string.model_download_checksum_failed
+                                : R.string.model_download_failed,
+                        snapshot.displayName));
+                break;
+            case CANCELLED:
+                pendingFirstRunPackTitle = null;
                 statusText.setText(R.string.debug_model_cancelled);
                 break;
             default:

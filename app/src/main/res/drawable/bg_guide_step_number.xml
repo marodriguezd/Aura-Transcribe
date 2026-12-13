@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Number badge of the restricted-settings guide: a filled circle in
+     the container colour, the step numeral centred on it. Decorative —
+     the step text beside it carries the meaning. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="?attr/colorPrimaryContainer" />
+</shape>

@@ -53,6 +53,142 @@
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="12dp"/>
 
+            <!-- Set-up checklist (piece 4.5): what is still missing
+                 before Aura can dictate anywhere — a speech model and
+                 the overlay permission, plus Accessibility as an
+                 optional extra. The card hides itself once the two
+                 essentials are in place; MainActivity refreshes it on
+                 every resume. All state was already queryable; this
+                 card is presentation and navigation only. -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_home_setup"
+                style="@style/AuraCard"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setup_card_title"
+                        android:textAppearance="?attr/textAppearanceTitleLarge"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setup_card_subtitle"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="8dp"/>
+
+                    <LinearLayout
+                        android:id="@+id/row_setup_model"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/setup_step_model"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <TextView
+                            android:id="@+id/badge_setup_model"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_guide_step_number"
+                            android:gravity="center"
+                            android:importantForAccessibility="no"
+                            android:text="1"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="?attr/colorOnPrimaryContainer" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:text="@string/setup_step_model"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_setup_overlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/setup_step_overlay"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <TextView
+                            android:id="@+id/badge_setup_overlay"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_guide_step_number"
+                            android:gravity="center"
+                            android:importantForAccessibility="no"
+                            android:text="2"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="?attr/colorOnPrimaryContainer" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:text="@string/setup_step_overlay"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/row_setup_accessibility"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="@string/setup_step_accessibility"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <TextView
+                            android:id="@+id/badge_setup_accessibility"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_guide_step_number"
+                            android:gravity="center"
+                            android:importantForAccessibility="no"
+                            android:text="3"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textColor="?attr/colorOnPrimaryContainer" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:text="@string/setup_step_accessibility"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Wispr-style home (feat/wispr-home): stats, start dictating and
                  Today live in the Home destination now; no weekly limit, no
                  upsell, no account: Aura is 100% offline. -->
@@ -279,12 +415,12 @@
                         android:layout_marginBottom="16dp"/>
 
                     <TextView
-                        android:id="@+id/txt_dictionary_candidates"
+                        android:id="@+id/text_dict_candidates"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="16dp"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorPrimary"
+                        android:layout_marginBottom="16dp"
                         android:visibility="gone"/>
 
                     <com.google.android.material.button.MaterialButton
@@ -701,6 +837,14 @@
                         android:layout_marginTop="8dp"
                         android:text="@string/btn_accessibility_permission"/>
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/desc_floating_accessibility_gain"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginTop="8dp"/>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -907,13 +1051,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/btn_subs_start"/>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_subs_advanced"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/btn_subs_advanced"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
