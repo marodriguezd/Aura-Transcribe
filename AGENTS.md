@@ -210,14 +210,24 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
 *configuration* of these stages, never a different pipeline.
 
 1. **ASR (Rust).** The active model transcribes; Nemotron streams partials,
-   Parakeet and the batch models emit finals only.
+   Parakeet and the batch models emit finals only. Batch pieces are
+   independent cold runs, so `lang_guard` checks each finished piece's
+   dominant script against the expected language (pinned model language,
+   else subtitle source, else the device-language prior, else the family
+   established by the first confident piece) and re-runs a confidently
+   mismatched piece exactly once with that language forced; translate
+   runs and the streaming path are exempt.
 2. **Dictionary correction (Rust, `aura-core`).** Custom words, replacement
    pairs (`wrong => right`) and CorrectionLearner candidates apply through
    the phonetic corrector (§7).
 3. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
    `engine.rs` (`correct_or_raw`) after the corrector and before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
-   marker: absent/empty = **ON**, `0`/`false` = off.
+   marker: absent/empty = **ON**, `0`/`false` = off. Its transforms are
+   filler/repetition removal, spacing and capitalization, the spoken
+   punctuation/break commands and scratch-that, and number-word→digit
+   conversion of unambiguous ES/EN cardinal compositions (two words or
+   more; lone number words and guarded literal uses stay words).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -245,6 +255,15 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
      (`IdleUnloadCoordinator`). The compact local prompt must keep the
      number-words→digits rule and protect only numbers already written as
      digits — the full prompt and the compact prompt state the same rules.
+   - **On-device generation never enables reasoning** (the maintainer's
+     budget rule: a phone's memory and compute are not spent on thinking
+     passes for cleanup tasks). Every system prompt assembled for the
+     local engine carries the `/no_think` directive — appended in
+     `NeuroSymbolicHarness.buildLocalPrompt`, the only local prompt
+     assembly point, for whichever model is loaded, never keyed to a
+     model family — and the engine's think-block stripping
+     (`crates/aura-llm` sanitize + Java `ReasoningOutput`) remains only
+     as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
 5. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard

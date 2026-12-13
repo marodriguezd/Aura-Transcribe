@@ -8,6 +8,7 @@ use jni::JNIEnv;
 
 use crate::assets;
 use crate::jni_util::JvmGlobalRef;
+use crate::lang_guard::{GuardAction, LangGuard};
 
 const ACTIVE_MODEL_FILE: &str = "active_model";
 
@@ -156,12 +157,24 @@ impl Engine {
         })
     }
 
-    fn subtitle_language(&mut self) -> Option<String> {
-        let tag = self
-            .lang_file
+    /// The pinned model language, when one is set (an `auto` value or a
+    /// missing file means none). Re-read on every call, like
+    /// `effective_language`, so a settings change applies without a reload.
+    fn pinned_language(&self) -> Option<String> {
+        read_config(&self.lang_file).filter(|s| !s.eq_ignore_ascii_case("auto"))
+    }
+
+    /// The subtitle source language, when one is set (never the fallback
+    /// chain — `subtitle_language` adds that on top).
+    fn subtitle_source_language(&self) -> Option<String> {
+        self.lang_file
             .parent()
             .and_then(|dir| read_config(&dir.join(SUBTITLE_SOURCE_LANGUAGE_FILE)))
-            .filter(|tag| !tag.eq_ignore_ascii_case("auto"));
+            .filter(|tag| !tag.eq_ignore_ascii_case("auto"))
+    }
+
+    fn subtitle_language(&mut self) -> Option<String> {
+        let tag = self.subtitle_source_language();
         tag.or_else(|| self.effective_language())
     }
 
@@ -190,8 +203,9 @@ impl Engine {
         samples: Vec<f32>,
         task: Option<transcribe_cpp::Task>,
     ) -> Result<String, String> {
+        let mut guard = self.lang_guard(task);
         if samples.len() <= MAX_RUN_SAMPLES {
-            return self.run_with_task(&samples, task);
+            return self.run_guarded(&samples, task, &mut guard);
         }
 
         let mut text = String::new();
@@ -206,7 +220,7 @@ impl Engine {
                     MAX_RUN_SAMPLES,
                 )
             };
-            let piece = self.run_with_task(&rest[..take], task)?;
+            let piece = self.run_guarded(&rest[..take], task, &mut guard)?;
             let piece = piece.trim();
             if !piece.is_empty() {
                 if !text.is_empty() {
@@ -219,18 +233,99 @@ impl Engine {
         Ok(text)
     }
 
+    /// The script guard for one batch call. Translate runs are excluded:
+    /// their output language is by design not the source language. The
+    /// fixed tag is the pinned model language when one is set, else —
+    /// for subtitle runs — the subtitle source language; the device
+    /// language rides along as the prior and the fallback force tag.
+    fn lang_guard(&self, task: Option<transcribe_cpp::Task>) -> LangGuard {
+        if task.unwrap_or(self.task) != transcribe_cpp::Task::Transcribe {
+            return LangGuard::inactive();
+        }
+        let fixed = self.pinned_language().or_else(|| {
+            if task.is_some() {
+                self.subtitle_source_language()
+            } else {
+                None
+            }
+        });
+        let device = self
+            .device_lang
+            .clone()
+            .filter(|tag| !tag.eq_ignore_ascii_case("auto"));
+        LangGuard::new(fixed, device)
+    }
+
+    /// Run one batch piece and apply the script guard to its output: on
+    /// a confident script mismatch, re-run the piece exactly once with
+    /// the expected language forced and accept that output
+    /// unconditionally. A failed retry keeps the original text — the
+    /// guard must never make a piece worse than no guard at all.
+    fn run_guarded(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        guard: &mut LangGuard,
+    ) -> Result<String, String> {
+        let text = self.run_with_task(samples, task)?;
+        let text = match guard.check(&text) {
+            GuardAction::NoRetry => text,
+            GuardAction::RetryWith(tag) => {
+                log::warn!(
+                    "asr language guard: piece script mismatches the expected \
+                     language; re-running it once with '{tag}' forced"
+                );
+                match self.run_with_task_forced(samples, task, &tag) {
+                    Ok(retried) => retried,
+                    Err(e) => {
+                        log::warn!(
+                            "asr language guard: forced re-run failed ({e}); \
+                             keeping the original piece"
+                        );
+                        text
+                    }
+                }
+            }
+        };
+        guard.observe(&text);
+        Ok(text)
+    }
+
     fn run_with_task(
         &mut self,
         samples: &[f32],
         task: Option<transcribe_cpp::Task>,
     ) -> Result<String, String> {
+        self.run_with_task_hint(samples, task, None)
+    }
+
+    fn run_with_task_forced(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        forced: &str,
+    ) -> Result<String, String> {
+        self.run_with_task_hint(samples, task, Some(forced.to_string()))
+    }
+
+    fn run_with_task_hint(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        forced: Option<String>,
+    ) -> Result<String, String> {
         let is_subtitle = task == Some(transcribe_cpp::Task::Transcribe);
         let task = task.unwrap_or(self.task);
 
-        let mut hint = if is_subtitle {
-            self.subtitle_language()
-        } else {
-            self.effective_language()
+        let mut hint = match forced {
+            Some(tag) => Some(tag),
+            None => {
+                if is_subtitle {
+                    self.subtitle_language()
+                } else {
+                    self.effective_language()
+                }
+            }
         };
         loop {
             let opts = transcribe_cpp::RunOptions {
