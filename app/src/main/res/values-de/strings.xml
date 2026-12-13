@@ -72,6 +72,7 @@
     <string name="modelpack_degraded_note">Auf diesem Handy ist das Nachbearbeitungsmodell %1$s — das volle braucht mehr RAM.</string>
     <string name="modelpack_quality_no_german">Das Nachbearbeitungsmodell deckt kein Deutsch ab.</string>
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>
+    <string name="modelpack_active_line">Aktives Paket: %1$s</string>
     <string name="modelpack_status_installed">Installiert</string>
     <string name="modelpack_status_install">Paket installieren</string>
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
