@@ -281,6 +281,17 @@ public class PostProcessSettingsActivity extends AppCompatActivity
             if (position < 0 || position >= promptProfileIds.size()) return;
             selectPrompt(promptProfileIds.get(position));
         });
+        View btnOpenStyle = findViewById(R.id.btn_open_style);
+        if (btnOpenStyle != null) {
+            btnOpenStyle.setOnClickListener(v -> {
+                Intent intent = new Intent(this, MainActivity.class);
+                intent.putExtra(MainActivity.EXTRA_DESTINATION,
+                        MainDestinations.Destination.STYLE.name());
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(intent);
+            });
+        }
         btnPromptNew.setOnClickListener(v -> createPromptProfile());
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());

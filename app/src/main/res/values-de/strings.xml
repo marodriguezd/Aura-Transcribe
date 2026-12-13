@@ -578,4 +578,6 @@
     <string name="file_cloud_not_configured">Die Cloud-Transkription ist nicht vollständig konfiguriert, also wurde stattdessen das Modell auf dem Gerät verwendet.</string>
     <string name="models_llm_section">Lokale Sprachmodelle</string>
     <string name="models_llm_desc">Der Begleiter auf dem Gerät, der Diktate verfeinert, wenn die Nachbearbeitung den lokalen Anbieter nutzt. Wird wie die Sprachmodelle in der App heruntergeladen und geprüft.</string>
+    <string name="pp_prompts_explainer">Das hier gewählte Profil ist die Basis. Ein Stilkontext (Tab „Stil“) kann es für Persönlich, Arbeit, E-Mail oder Sonstiges ersetzen, und eine App-Regel unten ersetzt beides für diese App.</string>
+    <string name="pp_open_style">Tab „Stil“ öffnen</string>
 </resources>
