@@ -41,6 +41,14 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   fetched fresh from the Models screen.
 
 ### Fixed
+- **Status lines now speak your language everywhere.** The Settings
+  voice-model card showed the engine's raw English status ("Ready",
+  "Loading model...", error details) while the Models screen already
+  showed the same states translated. Every surface that receives an
+  engine status — the Settings card, the dictation popup, the
+  file-transcription screen, the floating card and the live-subtitle
+  view — now shows a translated line for each state, and engine error
+  details go to the log instead of the screen.
 - **A long dictation can no longer flip language halfway through.**
   When a model detects the language by itself, each stretch of a long
   recording is transcribed independently, and a short or ambiguous
