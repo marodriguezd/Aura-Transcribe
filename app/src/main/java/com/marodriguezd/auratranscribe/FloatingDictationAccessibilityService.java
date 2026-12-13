@@ -639,8 +639,13 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         synchronized (mEditLock) {
             mMainHandler.removeCallbacks(mEditDebounceRunnable);
             if (mEditObservation != null) mEditObservation.cancel();
+            // The accessibility path observes patiently (a longer,
+            // edit-restarted window): a correction made after re-reading
+            // the inserted text still teaches. The IME's own observer
+            // keeps the default window — that file is frozen.
             mEditObservation = new CorrectionLearner.ObservationWindow(
-                    insertedText, targetPackage, SystemClock.elapsedRealtime());
+                    insertedText, targetPackage, SystemClock.elapsedRealtime(),
+                    CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true);
         }
     }
 

@@ -249,6 +249,31 @@ public class CorrectionLearnerTest {
     }
 
     @Test
+    public void extendedWindowAcceptsLateEditsAndSlidesWithEachEdit() {
+        long t0 = 1_000L;
+        CorrectionLearner.ObservationWindow sliding =
+                new CorrectionLearner.ObservationWindow("probando nemotrón hoy",
+                        "com.example.app", t0,
+                        CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true);
+        // A first correction long after the default window has closed.
+        assertTrue(sliding.onEdit("probando Nemotr hoy", t0 + 25_000L));
+        // The deadline slid with that edit: 50 s after the insertion is
+        // still inside, because it is 25 s after the last edit.
+        assertTrue(sliding.onEdit("probando Nemotron hoy", t0 + 50_000L));
+        assertFalse(sliding.isExpired(t0 + 79_999L));
+        assertTrue(sliding.isExpired(t0 + 80_001L));
+        assertFalse(sliding.onEdit("probando Nemotron hoy", t0 + 80_001L));
+
+        CorrectionLearner.ObservationWindow fixed =
+                new CorrectionLearner.ObservationWindow("probando nemotrón hoy",
+                        "com.example.app", t0,
+                        CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, false);
+        assertTrue(fixed.onEdit("probando Nemotr hoy", t0 + 25_000L));
+        assertFalse(fixed.onEdit("probando Nemotron hoy", t0 + 31_000L));
+        assertTrue(fixed.isExpired(t0 + 31_000L));
+    }
+
+    @Test
     public void toStringNeverLeaksUserWords() {
         CorrectionLearner.ObservationWindow window =
                 new CorrectionLearner.ObservationWindow("secret_token_xyz", "com.example.app", 0L);
