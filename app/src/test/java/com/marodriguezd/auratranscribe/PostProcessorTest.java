@@ -275,6 +275,35 @@ public class PostProcessorTest {
     }
 
     @Test
+    public void cloudRequestCarriesTheSharedTemperatureAndNoLocalDirective() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/").toString();
+        settings.prompt = "Just fix grammar.";
+        server.enqueue(new MockResponse().setBody(completionJson("fixed")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("raw text",
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:fixed", outcome.get());
+
+        RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(request);
+        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        // One temperature standard on both refinement paths: the cloud
+        // payload pins the same low value the local sampler uses,
+        // instead of inheriting the provider's default.
+        assertEquals(PostProcessor.CLOUD_TEMPERATURE,
+                body.getDouble("temperature"), 0.0001);
+        assertEquals(0.2, body.getDouble("temperature"), 0.0001);
+        // The /no_think directive belongs to the local engine path
+        // only; a cloud request must never carry it.
+        assertFalse(body.toString().contains("/no_think"));
+    }
+
+    @Test
     public void withoutOutputMarkerTranscriptGoesAsUserMessage() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
