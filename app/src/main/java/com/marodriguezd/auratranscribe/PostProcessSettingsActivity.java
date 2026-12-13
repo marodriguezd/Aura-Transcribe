@@ -37,7 +37,8 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class PostProcessSettingsActivity extends AppCompatActivity {
+public class PostProcessSettingsActivity extends AppCompatActivity
+        implements LocalModelSettings.Host {
     private static final String[] COMMON_APP_PACKAGES = new String[] {
             "com.whatsapp",
             "org.telegram.messenger",
@@ -134,6 +135,48 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
     }
 
+    // ------------------------------------------------ LocalModelSettings.Host
+
+    @Override
+    public android.content.Context context() {
+        return this;
+    }
+
+    @Override
+    public java.util.concurrent.ExecutorService ioExecutor() {
+        return localModelExecutor;
+    }
+
+    @Override
+    public Handler mainHandler() {
+        return mainHandler;
+    }
+
+    @Override
+    public void setManageEnabled(boolean enabled) {
+        if (btnManageLocalModels != null) btnManageLocalModels.setEnabled(enabled);
+    }
+
+    @Override
+    public void launchModelPicker() {
+        pickLocalModelLauncher.launch(new String[]{"*/*"});
+    }
+
+    @Override
+    public void startDownloadWithPermission(Runnable start) {
+        startLlmDownloadWithPermission(start);
+    }
+
+    @Override
+    public void onModelSummary(String summary, boolean hasValidModel) {
+        setLocalModelSummary(summary, hasValidModel);
+    }
+
+    @Override
+    public void onModelProgressText(String text) {
+        setLocalModelProgressText(text);
+    }
+
     /** Progress text only; never touches the model's validity flag. */
     void setLocalModelProgressText(String text) {
         if (txtLocalModelSummary != null) txtLocalModelSummary.setText(text);
@@ -154,7 +197,8 @@ public class PostProcessSettingsActivity extends AppCompatActivity {
         super.onStop();
     }
 
-    boolean isGone() {
+    @Override
+    public boolean isGone() {
         return isFinishing() || isDestroyed();
     }
 

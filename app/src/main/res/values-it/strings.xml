@@ -576,4 +576,6 @@
     <string name="file_cloud_transcribing">Trascrizione con il fornitore cloud…</string>
     <string name="file_cloud_fallback">Il fornitore cloud non ha potuto trascrivere questo file, quindi è stato usato il modello sul dispositivo.</string>
     <string name="file_cloud_not_configured">La trascrizione cloud non è configurata del tutto, quindi è stato usato il modello sul dispositivo.</string>
+    <string name="models_llm_section">Modelli linguistici locali</string>
+    <string name="models_llm_desc">Il compagno sul dispositivo che rifinisce la dettatura quando la post-elaborazione usa il fornitore locale. Scaricato e verificato nell\'app, come i modelli vocali.</string>
 </resources>

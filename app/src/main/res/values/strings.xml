@@ -610,4 +610,6 @@
     <string name="file_cloud_transcribing">Transcribing with the cloud provider…</string>
     <string name="file_cloud_fallback">The cloud provider could not transcribe this file, so the on-device model was used instead.</string>
     <string name="file_cloud_not_configured">Cloud transcription is not fully configured, so the on-device model was used instead.</string>
+    <string name="models_llm_section">Local language models</string>
+    <string name="models_llm_desc">The on-device companion that refines dictation when post-processing uses the local provider. Downloaded and verified inside the app, like the speech models.</string>
 </resources>

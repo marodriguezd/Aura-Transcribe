@@ -597,4 +597,6 @@
     <string name="file_cloud_transcribing">正在使用云服务商转写…</string>
     <string name="file_cloud_fallback">云服务商无法转写此文件，因此改用了设备上的模型。</string>
     <string name="file_cloud_not_configured">云端转写尚未完整配置，因此改用了设备上的模型。</string>
+    <string name="models_llm_section">本地语言模型</string>
+    <string name="models_llm_desc">当后处理使用本地提供商时，在设备上润色听写文本的伙伴模型。与语音模型一样，在应用内下载并校验。</string>
 </resources>

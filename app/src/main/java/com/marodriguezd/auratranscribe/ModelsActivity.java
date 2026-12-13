@@ -1,8 +1,11 @@
 package com.marodriguezd.auratranscribe;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.Formatter;
 import android.util.Log;
 import android.view.View;
@@ -35,8 +38,11 @@ import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class ModelsActivity extends AppCompatActivity {
+public class ModelsActivity extends AppCompatActivity
+        implements LocalModelSettings.Host {
     private static final String TAG = "ModelsActivity";
     private static final long FREE_SPACE_MARGIN = 64L * 1024 * 1024;
 
@@ -191,6 +197,42 @@ public class ModelsActivity extends AppCompatActivity {
 
     private final ModelDownloadService.Listener downloadListener = this::applyDownloadSnapshot;
 
+    // ------------------------------------------------ local LLM hosting
+    //
+    // The Models screen also hosts the local language-model management
+    // (LocalModelSettings) since 1.2: it is a model, and this is where
+    // users look for it. The post-processing screen keeps its own host
+    // instance as the secondary access.
+
+    private final ExecutorService llmIoExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "local-llm-models-io");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Handler llmMainHandler = new Handler(Looper.getMainLooper());
+
+    private final NotificationPermissionFlow llmDownloadPermission =
+            new NotificationPermissionFlow();
+    private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        Runnable start = llmDownloadPermission.takePending();
+                        if (start == null) return;
+                        if (NotificationPermissionFlow.wasDenied(result)) {
+                            snackbar(getString(R.string.debug_model_notification_denied));
+                        }
+                        start.run();
+                    });
+
+    private final ActivityResultLauncher<String[]> pickLlmLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && localModels != null) localModels.importUri(uri);
+            });
+
+    private LocalModelSettings localModels;
+    private TextView txtLlmSummary;
+    private View btnManageLlm;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -226,7 +268,20 @@ public class ModelsActivity extends AppCompatActivity {
         View btnModels = findViewById(R.id.btn_recommended_models);
         if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
 
+        localModels = new LocalModelSettings(new SettingsManager(this), this);
+        txtLlmSummary = findViewById(R.id.txt_llm_summary);
+        btnManageLlm = findViewById(R.id.btn_manage_llm);
+        if (btnManageLlm != null) {
+            btnManageLlm.setOnClickListener(v -> localModels.showModelsDialog());
+        }
+
         loadConfigAndSetup();
+    }
+
+    @Override
+    protected void onDestroy() {
+        llmIoExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     private static final String[] CONFIG_KEYS = {
@@ -290,8 +345,20 @@ public class ModelsActivity extends AppCompatActivity {
         // finished while this screen was not visible.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         lastDownloadStatus = snapshot.status;
-        applyDownloadSnapshot(snapshot);
+        if (isLlmSnapshot(snapshot)) {
+            // A loose companion download belongs to the LLM section;
+            // seed it silently, like the post-processing screen does.
+            if (localModels != null) localModels.onDownloadState(snapshot, true);
+        } else {
+            applyDownloadSnapshot(snapshot);
+        }
         if (snapshot.status == ModelDownloadService.Status.DONE) refreshList();
+        if (localModels != null) localModels.showSummaryAsync();
+    }
+
+    /** A loose companion (LLM) download, not a pack and not an ASR model. */
+    private static boolean isLlmSnapshot(ModelDownloadService.Snapshot snapshot) {
+        return snapshot.kind == ModelDownloadService.Kind.LLM && snapshot.packTitle == null;
     }
 
     @Override
@@ -328,6 +395,11 @@ public class ModelsActivity extends AppCompatActivity {
     /** Renders the download service state; snackbars fire on transitions. */
     private void applyDownloadSnapshot(ModelDownloadService.Snapshot snapshot) {
         if (downloadArea == null) return;
+        if (isLlmSnapshot(snapshot)) {
+            lastDownloadStatus = snapshot.status;
+            if (localModels != null) localModels.onDownloadState(snapshot, false);
+            return;
+        }
         boolean transition = snapshot.status != lastDownloadStatus;
         lastDownloadStatus = snapshot.status;
         switch (snapshot.status) {
@@ -1334,4 +1406,51 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private native void reloadModelNative(ModelsActivity activity);
+
+    // ------------------------------------------------ LocalModelSettings.Host
+
+    @Override
+    public Context context() {
+        return this;
+    }
+
+    @Override
+    public ExecutorService ioExecutor() {
+        return llmIoExecutor;
+    }
+
+    @Override
+    public Handler mainHandler() {
+        return llmMainHandler;
+    }
+
+    @Override
+    public boolean isGone() {
+        return isFinishing() || isDestroyed();
+    }
+
+    @Override
+    public void setManageEnabled(boolean enabled) {
+        if (btnManageLlm != null) btnManageLlm.setEnabled(enabled);
+    }
+
+    @Override
+    public void launchModelPicker() {
+        pickLlmLauncher.launch(new String[]{"*/*"});
+    }
+
+    @Override
+    public void startDownloadWithPermission(Runnable start) {
+        llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
+    }
+
+    @Override
+    public void onModelSummary(String summary, boolean hasValidModel) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(summary);
+    }
+
+    @Override
+    public void onModelProgressText(String text) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(text);
+    }
 }
