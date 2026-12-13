@@ -33,6 +33,19 @@ public final class CorrectionLearner {
 
     public static String extractSingleWordCorrection(String originalInserted,
                                                      String observedEdited) {
+        String[] pair = extractCorrectionPair(originalInserted, observedEdited);
+        return pair != null ? pair[1] : null;
+    }
+
+    /**
+     * The full correction behind {@link #extractSingleWordCorrection}:
+     * {@code {heardForm, correctedForm}} when the observed edit changes
+     * exactly one word into a plausible correction of it, null otherwise.
+     * Learning records the pair (see {@link #recordObservation}), because
+     * the wrong form is what a future dictation needs pinned down.
+     */
+    public static String[] extractCorrectionPair(String originalInserted,
+                                                 String observedEdited) {
         if (originalInserted == null || observedEdited == null) return null;
         List<String> orig = tokenize(originalInserted), obs = tokenize(observedEdited);
         int m = orig.size(), n = obs.size();
@@ -72,7 +85,25 @@ public final class CorrectionLearner {
             if (matches == 0) return null;
         }
         return oldWord != null && newWord != null && isValidCandidateWord(newWord)
-                && isPlausibleCorrection(oldWord, newWord) ? newWord : null;
+                && isPlausibleCorrection(oldWord, newWord)
+                ? new String[]{oldWord, newWord} : null;
+    }
+
+    /** Canonical candidates-file key (and dictionary line) for a pair. */
+    public static String pairCandidateKey(String wrongForm, String rightForm) {
+        return wrongForm + " => " + rightForm;
+    }
+
+    /**
+     * Whether a candidates-file key is a learnable pair: it parses as a
+     * {@code wrong => right} line and both sides are valid candidate
+     * words. Pair keys are stored in the same candidates file as plain
+     * words (which never contain {@code =}), so old readers skip pair
+     * lines and new readers keep accepting legacy word-only files.
+     */
+    public static boolean isValidPairCandidateKey(String key) {
+        String[] pair = parsePair(key);
+        return pair != null && isValidCandidateWord(pair[0]) && isValidCandidateWord(pair[1]);
     }
 
     public static boolean isValidCandidateWord(String word) {
@@ -103,14 +134,27 @@ public final class CorrectionLearner {
         return dist <= Math.max(3, maxLen / 2) && dist < maxLen;
     }
 
+    /**
+     * Records one observed correction as a pair candidate
+     * ({@code heard => corrected}). The pair — not just the corrected
+     * word — is what gets learned: on the {@link #MIN_PROMOTIONS}th
+     * sighting the pair line joins the dictionary, where the Rust
+     * corrector applies it to the exact mishearing. A correction whose
+     * pair is already in the dictionary, or whose corrected word is
+     * already a dictionary word on its own (the phonetic corrector
+     * already maps the mishearing to it), teaches nothing and is
+     * ignored. Legacy word-only candidates recorded by older versions
+     * keep loading and promoting as bare words.
+     */
     public Outcome recordObservation(String originalInserted, String observedEdited) {
         if (filesDir == null) return Outcome.IGNORED;
-        String candidate = extractSingleWordCorrection(originalInserted, observedEdited);
-        if (candidate == null) return Outcome.IGNORED;
+        String[] pair = extractCorrectionPair(originalInserted, observedEdited);
+        if (pair == null) return Outcome.IGNORED;
+        String candidate = pairCandidateKey(pair[0], pair[1]);
         synchronized (IO_LOCK) {
             Set<String> existingWords = loadCustomWordsSetLocked();
             Map<String, Integer> candidates = loadCandidatesLocked();
-            if (existingWords.contains(candidate)) {
+            if (existingWords.contains(candidate) || existingWords.contains(pair[1])) {
                 if (candidates.remove(candidate) != null) saveCandidatesLocked(candidates);
                 return Outcome.IGNORED;
             }
@@ -232,7 +276,12 @@ public final class CorrectionLearner {
             int eq = trimmed.lastIndexOf('=');
             if (eq <= 0 || eq >= trimmed.length() - 1) continue;
             String word = trimmed.substring(0, eq).trim();
-            if (!isValidCandidateWord(word)) continue;
+            if (isValidPairCandidateKey(word)) {
+                String[] pair = parsePair(word);
+                word = pairCandidateKey(pair[0], pair[1]);
+            } else if (!isValidCandidateWord(word)) {
+                continue;
+            }
             try {
                 int count = Integer.parseInt(trimmed.substring(eq + 1).trim());
                 if (count > 0) {
