@@ -580,4 +580,6 @@
     <string name="models_llm_desc">Il compagno sul dispositivo che rifinisce la dettatura quando la post-elaborazione usa il fornitore locale. Scaricato e verificato nell\'app, come i modelli vocali.</string>
     <string name="pp_prompts_explainer">Il profilo scelto qui è la base. Un contesto di stile (scheda Stile) può sostituirlo per Personale, Lavoro, Email o Altro, e una regola per app qui sotto sostituisce entrambi per quell\'app.</string>
     <string name="pp_open_style">Apri la scheda Stile</string>
+    <string name="models_cloud_asr_open_file">Trascrivi un file</string>
+    <string name="file_engine_change">Cambia motore</string>
 </resources>

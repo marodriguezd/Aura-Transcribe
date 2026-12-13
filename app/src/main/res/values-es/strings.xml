@@ -580,4 +580,6 @@
     <string name="models_llm_desc">El compañero en el dispositivo que refina el dictado cuando el posprocesado usa el proveedor local. Se descarga y se verifica dentro de la app, como los modelos de voz.</string>
     <string name="pp_prompts_explainer">El perfil elegido aquí es la base. Un contexto de estilo (pestaña Estilo) puede sustituirlo para Personal, Trabajo, Correo u Otro, y una regla por app de abajo sustituye a ambos para esa app.</string>
     <string name="pp_open_style">Abrir la pestaña Estilo</string>
+    <string name="models_cloud_asr_open_file">Transcribir un archivo</string>
+    <string name="file_engine_change">Cambiar el motor</string>
 </resources>

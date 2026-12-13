@@ -325,6 +325,15 @@
                             android:minHeight="@dimen/min_touch_target"
                             android:text="@string/models_cloud_asr_save"/>
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_cloud_open_file"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/min_touch_target"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/models_cloud_asr_open_file"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
