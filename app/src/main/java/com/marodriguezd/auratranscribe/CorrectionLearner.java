@@ -21,6 +21,13 @@ public final class CorrectionLearner {
     public static final int MIN_WORD_LENGTH = 3;
     public static final int MAX_WORD_LENGTH = 40;
     public static final long OBSERVATION_WINDOW_MS = 10_000L;
+    /**
+     * The accessibility path's longer window: a correction made after
+     * re-reading the inserted text still counts, and every edit slides
+     * the deadline. Only the accessibility service asks for it — the
+     * IME's own observer keeps the default window.
+     */
+    public static final long ACCESSIBILITY_OBSERVATION_WINDOW_MS = 30_000L;
     public static final long DEBOUNCE_MS = 2_500L;
     private static final Object IO_LOCK = new Object();
     private final File filesDir;
@@ -363,23 +370,42 @@ public final class CorrectionLearner {
 
     public static final class ObservationWindow {
         private final String originalInserted, targetPackage;
-        private final long startedAtMs;
+        private final long startedAtMs, windowMs;
+        private final boolean restartOnEdit;
         private String latestObserved;
         private long lastEditAtMs;
         private boolean hasEdit, finalized;
 
         public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs) {
+            this(originalInserted, targetPackage, startedAtMs, OBSERVATION_WINDOW_MS, false);
+        }
+
+        /**
+         * A window with its own duration. With {@code restartOnEdit} the
+         * deadline is measured from the latest accepted edit instead of
+         * from the insertion, so a user who re-reads the text before
+         * fixing it is still observed; without it the window is a fixed
+         * span from the insertion, exactly as the default window.
+         */
+        public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs,
+                                 long windowMs, boolean restartOnEdit) {
             this.originalInserted = originalInserted != null ? originalInserted : "";
             this.targetPackage = targetPackage != null ? targetPackage : "";
             this.startedAtMs = startedAtMs;
+            this.windowMs = windowMs > 0 ? windowMs : OBSERVATION_WINDOW_MS;
+            this.restartOnEdit = restartOnEdit;
         }
 
         public String getOriginalInserted() { return originalInserted; }
         public String getTargetPackage() { return targetPackage; }
 
+        private long deadlineMs() {
+            return (restartOnEdit && hasEdit ? lastEditAtMs : startedAtMs) + windowMs;
+        }
+
         public boolean onEdit(String observedText, long nowMs) {
             if (finalized || observedText == null) return false;
-            if (nowMs - startedAtMs > OBSERVATION_WINDOW_MS) {
+            if (nowMs > deadlineMs()) {
                 finalized = true;
                 return false;
             }
@@ -390,7 +416,7 @@ public final class CorrectionLearner {
         }
 
         public boolean isExpired(long nowMs) {
-            return finalized || nowMs - startedAtMs > OBSERVATION_WINDOW_MS;
+            return finalized || nowMs > deadlineMs();
         }
 
         public boolean isDebounceElapsed(long nowMs) {
