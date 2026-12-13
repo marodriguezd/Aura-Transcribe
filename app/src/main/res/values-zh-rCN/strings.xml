@@ -265,6 +265,9 @@
     <string name="cw_saved">已保存</string>
     <string name="cw_save_error">保存词典失败</string>
     <string name="cw_auto_learn_enable">自动学习纠正过的词语</string>
+    <string name="cw_auto_learn_desc">当你在听写后立即纠正一个词语时，Aura 会记住这次纠正；同样的纠正出现两次后，它会加入你的词典。在其他应用中，只有在 Aura 键盘或无障碍服务启用时，Aura 才能看到你的纠正；你在笔记中所做的编辑始终能教会它。</string>
+    <string name="cw_auto_learn_status_active">学习功能当前处于启用状态。</string>
+    <string name="cw_auto_learn_status_no_surface">已开启，但当前未在观察其他应用：切换到 Aura 键盘或启用无障碍服务，Aura 才能在那里看到你的纠正。</string>
     <string name="cw_search_hint">搜索单词</string>
     <string name="cw_empty">暂无自定义单词。请添加希望正确识别的姓名、地名和术语。</string>
     <string name="cw_no_results">没有与搜索匹配的单词。</string>

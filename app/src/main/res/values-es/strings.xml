@@ -262,6 +262,9 @@
     <string name="cw_saved">Guardado</string>
     <string name="cw_save_error">No se pudo guardar el diccionario</string>
     <string name="cw_auto_learn_enable">Aprender palabras corregidas automáticamente</string>
+    <string name="cw_auto_learn_desc">Aura aprende cuando corriges una palabra justo después de dictar: la corrección se recuerda y entra en tu diccionario cuando ocurre dos veces. En otras apps solo puede ver tus correcciones mientras el teclado Aura o el servicio de accesibilidad estén activos; las ediciones que hagas en Notas siempre le enseñan.</string>
+    <string name="cw_auto_learn_status_active">El aprendizaje está activo ahora.</string>
+    <string name="cw_auto_learn_status_no_surface">Activado, pero sin observar otras apps ahora: cambia al teclado Aura o activa el servicio de accesibilidad para que Aura pueda ver tus correcciones allí.</string>
     <string name="cw_search_hint">Buscar palabras</string>
     <string name="cw_empty">Aún no hay palabras personalizadas. Añade nombres, lugares y términos que quieras que se reconozcan correctamente.</string>
     <string name="cw_no_results">Ninguna palabra coincide con tu búsqueda.</string>
