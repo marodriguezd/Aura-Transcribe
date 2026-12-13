@@ -480,6 +480,7 @@
     <string name="desc_floating_field_scope">当您在其他应用中聚焦文本框时气泡出现，否则自动隐藏。需要无障碍权限。</string>
     <string name="btn_overlay_permission">悬浮窗权限</string>
     <string name="btn_accessibility_permission">无障碍权限</string>
+    <string name="desc_floating_accessibility_gain">开启无障碍后：听写内容会直接输入到输入框中，Aura 还会学习您纠正的词。</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">音频输入与麦克风</string>

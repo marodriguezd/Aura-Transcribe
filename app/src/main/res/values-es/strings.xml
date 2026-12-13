@@ -459,6 +459,7 @@
     <string name="desc_floating_field_scope">La burbuja aparece cuando enfocas un campo de texto en otra app y se aparta en el resto de casos. Requiere acceso de accesibilidad.</string>
     <string name="btn_overlay_permission">Permiso de superposición</string>
     <string name="btn_accessibility_permission">Permiso de accesibilidad</string>
+    <string name="desc_floating_accessibility_gain">Con accesibilidad: tu dictado se escribe directamente en el campo y Aura aprende las palabras que corriges.</string>
 
     <!-- Entrada de audio y micrófonos -->
     <string name="section_audio_input">Entrada de audio y micrófonos</string>

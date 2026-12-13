@@ -459,6 +459,7 @@
     <string name="desc_floating_field_scope">La bolla compare quando attivi un campo di testo in un\'altra app e si ritira altrimenti. Richiede l\'accesso Accessibilità.</string>
     <string name="btn_overlay_permission">Autorizzazione di sovrapposizione</string>
     <string name="btn_accessibility_permission">Autorizzazione di accessibilità</string>
+    <string name="desc_floating_accessibility_gain">Con l\'accessibilità: la dettatura viene digitata direttamente nel campo e Aura impara le parole che correggi.</string>
 
     <!-- Ingresso audio e microfoni -->
     <string name="section_audio_input">Ingresso audio e microfoni</string>

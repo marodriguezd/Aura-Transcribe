@@ -493,6 +493,7 @@
     <string name="desc_floating_field_scope">The bubble appears when you focus a text field in another app and steps aside otherwise. Requires Accessibility access.</string>
     <string name="btn_overlay_permission">Overlay Permission</string>
     <string name="btn_accessibility_permission">Accessibility Permission</string>
+    <string name="desc_floating_accessibility_gain">With Accessibility: your dictation is typed straight into the field, and Aura learns the words you correct.</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">Audio Input &amp; Microphones</string>
