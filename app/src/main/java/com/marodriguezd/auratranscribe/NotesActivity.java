@@ -133,6 +133,22 @@ public class NotesActivity extends AppCompatActivity {
                                         existing.timestampMillis, typed)
                                 : NotesStore.record(getFilesDir(), typed,
                                         System.currentTimeMillis());
+                        if (isEdit) {
+                            // Notes are where clipboard-landed dictations
+                            // live, and this is the one surface that can
+                            // learn without accessibility or the Aura
+                            // keyboard: the text the note held when the
+                            // editor opened is the original, the saved
+                            // text is the user's edit of it. The learner
+                            // itself stays just as conservative (one
+                            // plausible word, two sightings) and the same
+                            // auto-learn switch gates it.
+                            if (new SettingsManager(getApplicationContext())
+                                    .isAutoLearnWordsEnabled()) {
+                                new CorrectionLearner(getFilesDir())
+                                        .recordObservation(existing.text, typed);
+                            }
+                        }
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             notes.clear();

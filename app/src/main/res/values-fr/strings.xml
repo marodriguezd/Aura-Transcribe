@@ -266,12 +266,16 @@
     <string name="cw_card_subtitle">Remplace les mots mal reconnus qui sonnent comme vos termes. Fonctionne avec tous les modèles, entièrement hors ligne.</string>
     <string name="cw_card_button">Modifier les mots personnalisés</string>
     <string name="dict_candidates_pending">%1$d mots appris à vérifier</string>
+
     <string name="cw_title">Mots personnalisés</string>
     <string name="cw_subtitle">Listez les mots que vous voulez voir reconnus correctement. Un mot de la transcription qui sonne comme l\'un de ceux-ci est remplacé par votre terme. Fonctionne avec tous les modèles vocaux ; entièrement hors ligne. Une paire écrite sous la forme fausse =&gt; correcte remplace la forme fausse par la forme correcte.</string>
     <string name="cw_save">Enregistrer</string>
     <string name="cw_saved">Enregistré</string>
     <string name="cw_save_error">Échec de l\'enregistrement du dictionnaire</string>
     <string name="cw_auto_learn_enable">Apprendre automatiquement les mots corrigés</string>
+    <string name="cw_auto_learn_desc">Aura apprend lorsque vous corrigez un mot juste après l\'avoir dicté : la correction est retenue et rejoint votre dictionnaire la deuxième fois qu\'elle se produit. Dans les autres applications, Aura ne peut voir vos corrections que si le clavier Aura ou le service d\'accessibilité est actif ; les modifications faites dans Notes lui apprennent toujours.</string>
+    <string name="cw_auto_learn_status_active">L\'apprentissage est actif en ce moment.</string>
+    <string name="cw_auto_learn_status_no_surface">Activé, mais sans observation des autres applications pour le moment : passez au clavier Aura ou activez le service d\'accessibilité pour qu\'Aura puisse y voir vos corrections.</string>
     <string name="cw_search_hint">Rechercher des mots</string>
     <string name="cw_empty">Aucun mot personnalisé pour l\'instant. Ajoutez les noms, lieux et termes à reconnaître correctement.</string>
     <string name="cw_no_results">Aucun mot ne correspond à votre recherche.</string>
@@ -293,6 +297,7 @@
     <string name="cw_candidate_discard">Écarter</string>
     <string name="cw_candidate_accepted">Ajouté à votre dictionnaire</string>
     <string name="cw_candidate_discarded">Candidat écarté</string>
+    <string name="cw_origin_learned">Appris de vos corrections</string>
     <string name="cw_pair_invalid">Une paire de remplacement a besoin de texte des deux côtés de =&gt;</string>
     <string name="cw_pair_hint">Astuce : si Aura comprend toujours mal un mot, saisissez une paire comme madriz =&gt; Madrid et la forme fausse sera remplacée automatiquement.</string>
     <string name="snip_card_button">Modifier les extraits</string>

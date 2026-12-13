@@ -44,6 +44,11 @@ final class MarkerStore {
     static final String HARDWARE_BACKEND = "hardware_backend";
     static final String CUSTOM_WORDS = "custom_words";
     static final String CUSTOM_WORDS_CANDIDATES = "custom_words_candidates";
+    // Sidecar of custom_words: the entries the correction learner put
+    // there (one per line, same text as the dictionary line). Java-only;
+    // the Rust corrector never reads it, so the dictionary format the
+    // corrector parses stays exactly as it was.
+    static final String CUSTOM_WORDS_ORIGINS = "custom_words_origins";
 
     // Post-processing files owned by other stores (see class javadoc).
     static final String PP_LOCAL_MODEL = "pp_local_model";
@@ -107,6 +112,7 @@ final class MarkerStore {
             HARDWARE_BACKEND,
             CUSTOM_WORDS,
             CUSTOM_WORDS_CANDIDATES,
+            CUSTOM_WORDS_ORIGINS,
             PP_LOCAL_MODEL,
             PP_STYLE_CONTEXTS,
             PP_ACTIVE_STYLE_CONTEXT,
