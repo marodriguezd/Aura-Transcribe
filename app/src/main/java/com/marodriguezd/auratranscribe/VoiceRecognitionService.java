@@ -219,13 +219,17 @@ public class VoiceRecognitionService extends RecognitionService {
     }
 
     private void postResults(Callback cb, String text) {
+        // The final dictionary stage runs first, here, on the finished
+        // text: every delivery path converges on this method (raw
+        // transcript, post-processing success, post-processing error),
+        // so the dictionary is the last word on every one of them,
+        // after any refinement.
+        text = FinalDictionaryStage.apply(text);
         // Snippets expand exactly once, here, on the finished text:
-        // every delivery path converges on this method (raw transcript,
-        // post-processing success, post-processing error), and expanding
-        // after any post-processing — the same stage the bubble's
-        // deliverFinalText applies — keeps the saved text verbatim, so
-        // the history record below and the delivered results both carry
-        // the expanded text.
+        // expanding after the dictionary stage and any post-processing
+        // — the same stages the bubble's deliverFinalText applies —
+        // keeps the saved text verbatim, so the history record below
+        // and the delivered results both carry the expanded text.
         refreshSnippetsAsync();
         text = SnippetExpander.expand(text, mSnippets);
         // The recognition service feeds the same on-device history as the

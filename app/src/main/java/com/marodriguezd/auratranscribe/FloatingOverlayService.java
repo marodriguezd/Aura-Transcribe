@@ -1663,14 +1663,19 @@ public class FloatingOverlayService extends Service {
     }
 
     private void deliverFinalText(String text) {
-        // Snippets expand exactly once, here, on the finished text: every
-        // delivery path converges on this method (raw transcript,
-        // post-processing success, post-processing error and the
-        // cancel-retry of the raw transcript), and expanding after any
-        // post-processing keeps the saved text verbatim — a model never
-        // rewrites an expansion. insertPendingResult / retryPillPaste
-        // re-deliver the stored mTranscribedResult directly and never
-        // re-enter this method, so nothing can expand twice.
+        // The final dictionary stage runs first, here, on the finished
+        // text: every delivery path converges on this method (raw
+        // transcript, post-processing success, post-processing error and
+        // the cancel-retry of the raw transcript), so the dictionary is
+        // the last word on every one of them, after any refinement.
+        text = FinalDictionaryStage.apply(text);
+        // Snippets expand exactly once, here, on the finished text:
+        // expanding after the dictionary stage and any post-processing
+        // keeps the saved text verbatim — neither a model nor the
+        // corrector ever rewrites an expansion. insertPendingResult /
+        // retryPillPaste re-deliver the stored mTranscribedResult
+        // directly and never re-enter this method, so nothing can
+        // expand twice.
         refreshSnippetsAsync();
         text = SnippetExpander.expand(text, mSnippets);
         // Wispr-style home (feat/wispr-home): the hook that feeds the
