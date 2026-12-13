@@ -96,6 +96,11 @@
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
     <string name="pack_installed">Pack installed: %1$s. Its speech model and cleanup model are now active.</string>
+    <string name="refine_offer_title">Turn on AI cleanup?</string>
+    <string name="refine_offer_body">This phone already has the on-device cleanup model %1$s. Turn on post-processing so it corrects and formats your dictation — everything stays on this phone.</string>
+    <string name="refine_offer_enable">Turn on</string>
+    <string name="refine_offer_not_now">Not now</string>
+    <string name="refine_activated_toast">AI cleanup is on</string>
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>

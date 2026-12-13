@@ -93,6 +93,11 @@
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>
     <string name="pack_installed">模型包已安装：%1$s。其语音模型和清理模型现已启用。</string>
+    <string name="refine_offer_title">开启 AI 清理？</string>
+    <string name="refine_offer_body">这部手机上已有本地清理模型 %1$s。开启后期处理后，它会校正并格式化你的口述内容——一切都在本机完成。</string>
+    <string name="refine_offer_enable">开启</string>
+    <string name="refine_offer_not_now">暂不</string>
+    <string name="refine_activated_toast">AI 清理已开启</string>
     <string name="pack_install_failed">无法安装模型包 %1$s，未启用任何内容。</string>
     <string name="pack_activated">模型包已启用：%1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
