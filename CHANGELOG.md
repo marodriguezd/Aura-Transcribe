@@ -28,6 +28,18 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   temperature setting, so refinements stay repeatable on both paths
   instead of following each provider's default.
 
+### Fixed
+- **A long dictation can no longer flip language halfway through.**
+  When a model detects the language by itself, each stretch of a long
+  recording is transcribed independently, and a short or ambiguous
+  stretch could come back in the wrong language — Spanish speech
+  returning as Greek letters, for example. The on-device engine now
+  checks the writing system of every stretch against the expected
+  language (the one you pinned, the subtitle source language, or your
+  device language) and, on a clear mismatch, transcribes that stretch
+  once more with the expected language set. Ordinary dictation in the
+  expected language is untouched.
+
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 
 ### Fixed

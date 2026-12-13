@@ -210,7 +210,13 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
 *configuration* of these stages, never a different pipeline.
 
 1. **ASR (Rust).** The active model transcribes; Nemotron streams partials,
-   Parakeet and the batch models emit finals only.
+   Parakeet and the batch models emit finals only. Batch pieces are
+   independent cold runs, so `lang_guard` checks each finished piece's
+   dominant script against the expected language (pinned model language,
+   else subtitle source, else the device-language prior, else the family
+   established by the first confident piece) and re-runs a confidently
+   mismatched piece exactly once with that language forced; translate
+   runs and the streaming path are exempt.
 2. **Dictionary correction (Rust, `aura-core`).** Custom words, replacement
    pairs (`wrong => right`) and CorrectionLearner candidates apply through
    the phonetic corrector (§7).
