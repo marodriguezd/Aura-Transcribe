@@ -49,6 +49,16 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   listed under its real name and can stay selected as a local model,
   but it no longer counts as the catalogue model — the new quant is
   fetched fresh from the Models screen.
+- **Your dictionary now has the last word.** The dictionary — your
+  custom words and corrections, including the ones Aura learns from
+  your edits and phrase corrections like "mi arma" → "mi alma" — used
+  to be applied right after recognition, before the optional AI
+  clean-up, so a clean-up could bring back a word you always correct.
+  It now runs as the final step of every dictation, after any
+  clean-up, in the exact form your corrections were learned from.
+  Dictation from the voice keyboard passes through the same final
+  stage, so your corrections apply there too. What you teach Aura
+  sticks.
 
 ### Fixed
 - **Status lines now speak your language everywhere.** The Settings
