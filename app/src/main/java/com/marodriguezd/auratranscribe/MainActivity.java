@@ -258,6 +258,7 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNav(savedInstanceState);
         setupStyleSection();
         bindHomeHistory();
+        bindSetupCard();
         bindMarkerSwitches();
         setupSubtitleLines();
         setupLanguageSpinner();
@@ -803,6 +804,7 @@ public class MainActivity extends AppCompatActivity {
 
         updateVoiceInputStatus();
         refreshFloatingModeControls();
+        refreshSetupCard();
         refreshMicModeControls();
         refreshHistory();
 
@@ -878,6 +880,67 @@ public class MainActivity extends AppCompatActivity {
         }
 
         refreshFloatingModeControls();
+    }
+
+    // Set-up checklist on Home (piece 4.5): the model, the overlay
+    // permission and — as an optional extra — Accessibility, each row
+    // leading to the flow that completes it. The card hides itself
+    // once the two essentials are in place; the Accessibility row is
+    // an extra offered while the card is up, not a requirement (its
+    // permanent home is the floating card in Settings).
+    private View setupCard;
+    private TextView setupModelBadge;
+    private TextView setupOverlayBadge;
+    private TextView setupAccessibilityBadge;
+
+    private void bindSetupCard() {
+        setupCard = findViewById(R.id.card_home_setup);
+        setupModelBadge = findViewById(R.id.badge_setup_model);
+        setupOverlayBadge = findViewById(R.id.badge_setup_overlay);
+        setupAccessibilityBadge = findViewById(R.id.badge_setup_accessibility);
+        if (setupCard == null) return;
+
+        View modelRow = findViewById(R.id.row_setup_model);
+        if (modelRow != null) modelRow.setOnClickListener(v -> {
+            if (!ModelAvailability.isModelReady(getFilesDir())) {
+                startActivity(new Intent(this, ModelsActivity.class));
+            }
+        });
+        View overlayRow = findViewById(R.id.row_setup_overlay);
+        if (overlayRow != null) overlayRow.setOnClickListener(v -> {
+            if (Settings.canDrawOverlays(this)) return;
+            if (RestrictedSettingsGuide.showIfNeeded(this,
+                    RestrictedSettingsGuide.Target.OVERLAY,
+                    this::openOverlayPermissionSettings, null)) {
+                return;
+            }
+            openOverlayPermissionSettings();
+        });
+        View accessibilityRow = findViewById(R.id.row_setup_accessibility);
+        if (accessibilityRow != null) accessibilityRow.setOnClickListener(v -> {
+            if (FloatingDictationAccessibilityService.isEnabled()) return;
+            try {
+                startActivity(new Intent(this, AccessibilityDisclosureActivity.class));
+            } catch (RuntimeException t) {
+                Log.e(TAG, "Error opening the accessibility disclosure", t);
+            }
+        });
+        refreshSetupCard();
+    }
+
+    private void refreshSetupCard() {
+        if (setupCard == null) return;
+        boolean modelReady = ModelAvailability.isModelReady(getFilesDir());
+        boolean overlayGranted = Settings.canDrawOverlays(this);
+        boolean accessibilityOn = FloatingDictationAccessibilityService.isEnabled();
+        markSetupRow(setupModelBadge, modelReady, "1");
+        markSetupRow(setupOverlayBadge, overlayGranted, "2");
+        markSetupRow(setupAccessibilityBadge, accessibilityOn, "3");
+        setupCard.setVisibility(modelReady && overlayGranted ? View.GONE : View.VISIBLE);
+    }
+
+    private void markSetupRow(TextView badge, boolean done, String number) {
+        if (badge != null) badge.setText(done ? "✓" : number);
     }
 
     private void refreshFloatingModeControls() {

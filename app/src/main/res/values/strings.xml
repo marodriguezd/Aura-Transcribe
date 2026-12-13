@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name" translatable="false">Aura Transcribe</string>
     <string name="welcome_subtitle">Fully offline, private, and fast.</string>
+    <string name="setup_card_title">Set up Aura</string>
+    <string name="setup_card_subtitle">A few short steps and Aura can dictate anywhere. The last one is optional.</string>
+    <string name="setup_step_model">Download a speech model</string>
+    <string name="setup_step_overlay">Allow the floating bubble over other apps</string>
+    <string name="setup_step_accessibility">Optional: Accessibility — direct insertion and learning your corrections</string>
     
     <string name="section_ime">Alternative: Voice keyboard</string>
     <string name="desc_ime">Prefer a dedicated keyboard? Enable the Aura Transcribe keyboard, then switch to it from your keyboard switcher when you want voice input as its own keyboard.</string>

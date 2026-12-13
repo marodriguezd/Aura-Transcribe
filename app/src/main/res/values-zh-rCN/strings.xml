@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">完全离线、私密、快速。</string>
+    <string name="setup_card_title">设置 Aura</string>
+    <string name="setup_card_subtitle">只需几个简短步骤，Aura 就能随处听写。最后一步是可选的。</string>
+    <string name="setup_step_model">下载语音模型</string>
+    <string name="setup_step_overlay">允许悬浮气泡显示在其他应用上层</string>
+    <string name="setup_step_accessibility">可选：无障碍——直接插入并学习您的纠正</string>
 
     <string name="section_ime">备选方案：语音键盘</string>
     <string name="desc_ime">想要专用键盘？启用 Aura Transcribe 键盘，然后在需要语音输入时从键盘切换器切换到它。</string>
