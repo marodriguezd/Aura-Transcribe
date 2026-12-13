@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Totalmente sin conexión, privado y rápido.</string>
+    <string name="setup_card_title">Configura Aura</string>
+    <string name="setup_card_subtitle">Unos pocos pasos cortos y Aura podrá dictar en cualquier sitio. El último es opcional.</string>
+    <string name="setup_step_model">Descarga un modelo de voz</string>
+    <string name="setup_step_overlay">Permite la burbuja flotante sobre otras aplicaciones</string>
+    <string name="setup_step_accessibility">Opcional: accesibilidad — inserción directa y aprendizaje de tus correcciones</string>
 
     <string name="section_ime">Alternativa: teclado de voz</string>
     <string name="desc_ime">¿Prefieres un teclado dedicado? Activa el teclado Aura Transcribe y cambia a él desde el selector de teclados cuando quieras la entrada de voz como teclado propio.</string>

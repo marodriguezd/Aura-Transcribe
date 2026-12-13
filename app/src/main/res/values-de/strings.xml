@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Vollständig offline, privat und schnell.</string>
+    <string name="setup_card_title">Aura einrichten</string>
+    <string name="setup_card_subtitle">Ein paar kurze Schritte, und Aura kann überall diktieren. Der letzte ist optional.</string>
+    <string name="setup_step_model">Ein Sprachmodell herunterladen</string>
+    <string name="setup_step_overlay">Die schwebende Blase über anderen Apps erlauben</string>
+    <string name="setup_step_accessibility">Optional: Bedienungshilfe — direktes Einfügen und Lernen aus deinen Korrekturen</string>
 
     <string name="section_ime">Alternative: Sprachtastatur</string>
     <string name="desc_ime">Lieber eine eigene Tastatur? Aktiviere die Aura-Transcribe-Tastatur und wechsle über den Tastaturumschalter zu ihr, wenn du Spracheingabe als eigene Tastatur nutzen möchtest.</string>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Entièrement hors ligne, privé et rapide.</string>
+    <string name="setup_card_title">Configurer Aura</string>
+    <string name="setup_card_subtitle">Quelques étapes courtes et Aura pourra dicter partout. La dernière est facultative.</string>
+    <string name="setup_step_model">Télécharger un modèle vocal</string>
+    <string name="setup_step_overlay">Autoriser la bulle flottante au-dessus des autres applications</string>
+    <string name="setup_step_accessibility">Facultatif : accessibilité — insertion directe et apprentissage de vos corrections</string>
 
     <string name="section_ime">Alternative : clavier vocal</string>
     <string name="desc_ime">Vous préférez un clavier dédié ? Activez le clavier Aura Transcribe, puis passez-y depuis le sélecteur de clavier quand vous voulez la saisie vocale comme clavier à part entière.</string>
