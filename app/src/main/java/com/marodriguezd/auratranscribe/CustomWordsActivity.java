@@ -49,6 +49,7 @@ import java.util.concurrent.Executors;
 public class CustomWordsActivity extends AppCompatActivity {
     private SettingsManager settings;
     private final Set<String> words = new LinkedHashSet<>();
+    private final Set<String> learnedOrigins = new LinkedHashSet<>();
     private final Map<String, Integer> candidates = new LinkedHashMap<>();
     private String query = "";
     private LinearLayout listContainer;
@@ -118,6 +119,8 @@ public class CustomWordsActivity extends AppCompatActivity {
             final Set<String> parsed = CorrectionLearner.parseCustomWords(loaded);
             final Map<String, Integer> loadedCandidates =
                     new CorrectionLearner(getFilesDir()).loadCandidates();
+            final Set<String> loadedOrigins =
+                    new CorrectionLearner(getFilesDir()).loadLearnedOrigins();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 switchAutoLearn.setChecked(autoLearn);
@@ -129,6 +132,8 @@ public class CustomWordsActivity extends AppCompatActivity {
                 });
                 words.clear();
                 words.addAll(parsed);
+                learnedOrigins.clear();
+                learnedOrigins.addAll(loadedOrigins);
                 candidates.clear();
                 candidates.putAll(loadedCandidates);
                 editSearch.setEnabled(true);
@@ -178,6 +183,8 @@ public class CustomWordsActivity extends AppCompatActivity {
             View row = inflater.inflate(R.layout.item_custom_word, listContainer, false);
             TextView txtWord = row.findViewById(R.id.txt_word);
             txtWord.setText(word);
+            TextView txtOrigin = row.findViewById(R.id.txt_origin);
+            txtOrigin.setVisibility(learnedOrigins.contains(word) ? View.VISIBLE : View.GONE);
             ImageButton btnEdit = row.findViewById(R.id.btn_edit_word);
             btnEdit.setOnClickListener(v -> showWordDialog(word));
             ImageButton btnDelete = row.findViewById(R.id.btn_delete_word);
@@ -214,6 +221,7 @@ public class CustomWordsActivity extends AppCompatActivity {
                 if (promoted) {
                     candidates.remove(candidate);
                     words.add(candidate);
+                    learnedOrigins.add(candidate);
                     renderList();
                     renderCandidates();
                     UiNotify.shortToast(this, R.string.cw_candidate_accepted);
@@ -325,13 +333,18 @@ public class CustomWordsActivity extends AppCompatActivity {
         bgExecutor.execute(() -> {
             final boolean saved = saveWords(content);
             if (saved && !removed.isEmpty()) {
-                new CorrectionLearner(getFilesDir()).removeCandidates(removed);
+                CorrectionLearner learner = new CorrectionLearner(getFilesDir());
+                learner.removeCandidates(removed);
+                // A deleted or edited-away entry loses its learned
+                // origin with it; its replacement counts as by hand.
+                learner.forgetLearnedOrigins(removed);
             }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (saved) {
                     words.clear();
                     words.addAll(updated);
+                    learnedOrigins.removeAll(removed);
                     renderList();
                     if (toastSaved) UiNotify.shortToast(this, R.string.cw_saved);
                 } else {

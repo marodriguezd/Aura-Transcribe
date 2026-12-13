@@ -302,6 +302,7 @@
     <string name="cw_candidate_discard">Discard</string>
     <string name="cw_candidate_accepted">Added to your dictionary</string>
     <string name="cw_candidate_discarded">Candidate discarded</string>
+    <string name="cw_origin_learned">Learned from your corrections</string>
     <string name="cw_pair_invalid">A replacement pair needs text on both sides of =&gt;</string>
     <string name="cw_pair_hint">Tip: if Aura always mishears a word, enter a pair like madriz =&gt; Madrid and the wrong form will be replaced automatically.</string>
     <string name="snip_card_button">Edit snippets</string>
