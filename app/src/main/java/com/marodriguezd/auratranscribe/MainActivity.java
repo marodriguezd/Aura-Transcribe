@@ -201,6 +201,9 @@ public class MainActivity extends AppCompatActivity {
     private Button voiceTryButton;
     private Button startSubsButton;
 
+    /** Dictionary card: pending CorrectionLearner candidates count. */
+    private TextView dictCandidatesText;
+
     // Wispr-style home (feat/wispr-home): stats card + Today list.
     private TextView homeStatsWordsText;
     private TextView homeStatsDetailText;
@@ -632,12 +635,37 @@ public class MainActivity extends AppCompatActivity {
         startSubsButton.setOnClickListener(v ->
                 startActivity(new Intent(this, LiveSubtitleActivity.class)));
 
+        dictCandidatesText = findViewById(R.id.text_dict_candidates);
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
         openOnClick(R.id.btn_home_notes, NotesActivity.class);
         openOnClick(R.id.btn_snippets, SnippetsActivity.class);
         bindBackupActions();
+    }
+
+    /**
+     * The Dictionary card advertises pending learned candidates, so a
+     * word the learner is holding never stays invisible until the user
+     * happens to open the dictionary screen (piece 3.6; the candidates
+     * themselves are reviewed in CustomWordsActivity). The candidates
+     * file is read off the UI thread.
+     */
+    private void refreshDictCandidates() {
+        if (dictCandidatesText == null) return;
+        new Thread(() -> {
+            final int count = new CorrectionLearner(getFilesDir()).loadCandidates().size();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || dictCandidatesText == null) return;
+                if (count > 0) {
+                    dictCandidatesText.setText(
+                            getString(R.string.dict_candidates_pending, count));
+                    dictCandidatesText.setVisibility(View.VISIBLE);
+                } else {
+                    dictCandidatesText.setVisibility(View.GONE);
+                }
+            });
+        }, "dict-candidates").start();
     }
 
     private void bindBackupActions() {
@@ -804,6 +832,7 @@ public class MainActivity extends AppCompatActivity {
         refreshFloatingModeControls();
         refreshMicModeControls();
         refreshHistory();
+        refreshDictCandidates();
 
         maybeDownloadDebugModel();
         // A custom prompt created or deleted in the post-processing screen

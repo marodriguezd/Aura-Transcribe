@@ -255,6 +255,7 @@
     <string name="cw_card_title">Mots personnalisés</string>
     <string name="cw_card_subtitle">Remplace les mots mal reconnus qui sonnent comme vos termes. Fonctionne avec tous les modèles, entièrement hors ligne.</string>
     <string name="cw_card_button">Modifier les mots personnalisés</string>
+    <string name="dict_candidates_pending">%1$d mots appris à vérifier</string>
     <string name="cw_title">Mots personnalisés</string>
     <string name="cw_subtitle">Listez les mots que vous voulez voir reconnus correctement. Un mot de la transcription qui sonne comme l\'un de ceux-ci est remplacé par votre terme. Fonctionne avec tous les modèles vocaux ; entièrement hors ligne. Une paire écrite sous la forme fausse =&gt; correcte remplace la forme fausse par la forme correcte.</string>
     <string name="cw_save">Enregistrer</string>
