@@ -412,10 +412,10 @@
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="restricted_guide_title">Un passaggio in più richiesto da Android</string>
     <string name="restricted_guide_intro">Aura è stata installata al di fuori di Google Play, quindi Android blocca questa autorizzazione finché non consenti una volta le impostazioni con restrizioni. Ci vuole meno di un minuto:</string>
-    <string name="restricted_guide_step1">1. Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
-    <string name="restricted_guide_step2">2. Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
-    <string name="restricted_guide_step3_overlay">3. Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
-    <string name="restricted_guide_step3_accessibility">3. Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
+    <string name="restricted_guide_step1">Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
+    <string name="restricted_guide_step2">Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
+    <string name="restricted_guide_step3_overlay">Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
+    <string name="restricted_guide_step3_accessibility">Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
     <string name="restricted_guide_open_app_info">Apri info app</string>
     <string name="restricted_guide_continue">Fatto — continua</string>
     <string name="restricted_guide_later">Non ora</string>
