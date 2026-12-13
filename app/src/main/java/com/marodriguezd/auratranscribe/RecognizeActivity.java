@@ -206,8 +206,25 @@ public class RecognizeActivity extends AppCompatActivity {
                     : getString(R.string.status_ready);
         } else if ("Listening...".equals(s)) {
             shown = getString(R.string.rec_listening_tap_stop);
+        } else if ("Transcribing...".equals(s) || "Processing...".equals(s)) {
+            shown = getString(R.string.rec_processing);
+        } else if ("Canceled".equals(s)) {
+            shown = getString(R.string.rec_cancelled);
         } else {
-            shown = s;
+            // Engine load states and errors: classify like the Models
+            // screen (ModelStatusText) — a known load state gets its
+            // localised line, and anything else, including the raw
+            // "Error: ..." text, becomes the friendly problem line while
+            // the raw string goes to the log.
+            ModelStatusText.Kind kind = ModelStatusText.classify(s);
+            if (kind == ModelStatusText.Kind.LOADING) {
+                shown = getString(R.string.models_loading);
+            } else if (kind == ModelStatusText.Kind.READY) {
+                shown = getString(R.string.status_ready);
+            } else {
+                if (s != null) Log.w(TAG, "Engine reported a problem: " + s);
+                shown = getString(R.string.models_status_problem);
+            }
         }
         status.setText(shown);
     }

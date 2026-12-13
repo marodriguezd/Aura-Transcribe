@@ -350,6 +350,31 @@ public class TranscribeFileActivity extends AppCompatActivity {
         startDecodeAndTranscribe();
     }
 
+    /**
+     * The localised line this screen shows for a raw engine status. The
+     * engine's statuses are free-form English ("Transcribing...",
+     * "Loading model <file>...", "Error: ..."): known states map to this
+     * screen's own lines, and anything else — every engine error
+     * included — becomes the localised failure line while the raw string
+     * goes to the log.
+     */
+    private String localisedStatusLine(String status) {
+        if (status == null) return null;
+        if ("Transcribing...".equals(status)) {
+            return getString(R.string.file_transcribing);
+        }
+        ModelStatusText.Kind kind = ModelStatusText.classify(status);
+        switch (kind) {
+            case READY:
+                return getString(R.string.status_ready);
+            case LOADING:
+                return getString(R.string.file_loading_model);
+            default:
+                Log.w(TAG, "Engine reported a problem: " + status);
+                return getString(R.string.file_error_transcription_failed);
+        }
+    }
+
     public void onStatusUpdate(String status) {
         runOnUiThread(() -> {
             if (cancelRequested.get() || isFinishing() || isDestroyed()) return;
@@ -360,7 +385,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                     startDecodeAndTranscribe();
                 }
             } else {
-                statusText.setText(status);
+                statusText.setText(localisedStatusLine(status));
                 if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
             }
         });
@@ -733,7 +758,14 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 try {
                     if (latch.await(200, TimeUnit.MILLISECONDS)) {
                         String err = chunkError.get();
-                        if (err != null) throw new UserVisibleDecodeException(err);
+                        if (err != null) {
+                            // chunkError only ever holds a raw engine
+                            // "Error: ..." string: log it and surface the
+                            // localised failure line instead.
+                            Log.w(TAG, "Chunk transcription failed: " + err);
+                            throw new UserVisibleDecodeException(
+                                    getString(R.string.file_error_transcription_failed));
+                        }
                         return;
                     }
                 } catch (InterruptedException e) {
@@ -810,7 +842,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         }
         runOnUiThread(() -> {
             if (opId != currentOpId || isFinishing() || isDestroyed()) return;
-            statusText.setText(status);
+            statusText.setText(localisedStatusLine(status));
             if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
         });
     }

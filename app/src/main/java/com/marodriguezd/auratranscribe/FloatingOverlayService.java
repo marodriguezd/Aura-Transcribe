@@ -3005,7 +3005,11 @@ public class FloatingOverlayService extends Service {
                 if (wasRecording) AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
                 stopPulseAnimation();
                 applyOverlayIconTints();
-                resetIdleChrome(mLastStatus);
+                // mLastStatus is the raw engine "Error: ..." string: the
+                // card shows the localised problem line, the raw text
+                // goes to the log.
+                Log.w(TAG, "Engine reported a problem: " + mLastStatus);
+                resetIdleChrome(getString(R.string.floating_status_problem));
             }
         });
     }

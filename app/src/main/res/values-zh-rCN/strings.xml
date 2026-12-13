@@ -373,6 +373,7 @@
     <string name="rec_listening_tap_stop">正在聆听…（点击停止）</string>
     <string name="rec_processing">正在处理…</string>
     <string name="rec_refining">正在润色…</string>
+    <string name="rec_cancelled">已取消</string>
 
     <!-- File transcription (TranscribeFileActivity) -->
     <string name="file_preparing">正在准备…</string>
@@ -391,6 +392,7 @@
     <string name="file_error_no_speech">错误：音频文件中未检测到语音</string>
     <string name="file_error_decode">错误：无法解码音频文件。</string>
     <string name="file_error_timeout">等待转写分块超时</string>
+    <string name="file_error_transcription_failed">转写失败。语音模型报告了一个问题；请重试或选择其他模型。</string>
 
     <!-- Live subtitles (permission toasts, overlay, notification) -->
     <string name="subs_grant_overlay_permission">请授予“显示在其他应用上层”权限</string>
@@ -399,6 +401,7 @@
     <string name="subs_overlay_required">字幕需要悬浮窗权限</string>
     <string name="subs_screen_capture_denied">截屏已被拒绝</string>
     <string name="subs_waiting_for_audio">等待音频…</string>
+    <string name="subs_status_problem">字幕已停止：语音模型出现问题</string>
     <string name="subs_notification_active">实时字幕运行中</string>
     <string name="subs_notification_recording">正在录制内部音频…</string>
     <string name="subs_notification_stop">停止</string>
@@ -409,6 +412,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_stop">停止</string>
     <string name="ime_cancelled">转写已取消</string>
+    <string name="ime_status_problem">出了点问题</string>
     <string name="file_cancelled">转写已取消</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->
@@ -429,6 +433,7 @@
     <string name="floating_status_idle">点击气泡说话</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
+    <string name="floating_status_problem">出了点问题</string>
     <string name="floating_status_inserted">✓ 已插入</string>
     <string name="floating_status_copied">✓ 已复制——长按即可粘贴</string>
     <string name="floating_dismiss_description">暂时隐藏气泡</string>

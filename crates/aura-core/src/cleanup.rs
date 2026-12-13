@@ -38,14 +38,25 @@
 //! * number words that compose an unambiguous quantity are rewritten as
 //!   digits (see [`convert_numbers`]): ES/EN cardinal compositions of
 //!   two or more words (`mil novecientos ochenta y dos` → `1982`,
-//!   "one thousand two hundred" → `1200`, "twenty-three" → `23`). A lone
-//!   number word always stays a word (`tengo dos coches`,
-//!   `hay cien personas`, `mil gracias`) — the same convention written
-//!   style follows — and a composition a guard marks as literal or
+//!   "one thousand two hundred" → `1200`, "twenty-three" → `23`), up
+//!   through the big scales — `millón`/`millones`, `mil millones`,
+//!   "million", "billion" — to just below 10¹²
+//!   (`un millón trescientos cincuenta y siete mil doscientos cincuenta
+//!   y uno` → `1357251`). A lone number word always stays a word
+//!   (`tengo dos coches`, `hay cien personas`, `mil gracias`) — the
+//!   same convention written style follows — and so does a lone
+//!   coefficient-one big-scale phrase (`un millón`, "a million"),
+//!   unless the Spanish `de` continuation completes its noun phrase
+//!   (`un millón de euros`). A composition a guard marks as literal or
 //!   partial stays untouched: thanks idioms (`dos mil gracias`,
-//!   "a thousand thanks"), decimal heads (`mil doscientos coma cinco`,
-//!   "one thousand point five") and dangling compositions
-//!   (`veinte treinta`). Ordinals are not cardinals and never convert.
+//!   "a thousand thanks", `un millón de gracias`), decimal heads
+//!   (`mil doscientos coma cinco`, "one thousand point five") and
+//!   dangling compositions (`veinte treinta`). Ordinals are not
+//!   cardinals and never convert. ES `billón` and EN "trillion" are
+//!   names outside the compositional grammar and never convert —
+//!   `billón` is the long-scale 10¹², a false friend of the EN
+//!   short-scale "billion" (10⁹), so the two are deliberately not
+//!   mapped onto each other.
 //!
 //! Spoken self-correction (`el martes, no, el jueves`) is intentionally NOT
 //! handled: the same surface pattern is legitimate enumeration, ordering
@@ -858,10 +869,10 @@ fn parse_es_group(words: &[String], i: usize) -> Option<(u32, usize)> {
     parse_es_tail(words, i)
 }
 
-/// Parses a full ES cardinal at word `i`: a group, optionally acting as
-/// the multiplier of `mil`, plus an optional remainder group
-/// (`dos mil quinientos` → 2500).
-fn parse_es(words: &[String], i: usize) -> Option<(u32, usize)> {
+/// Parses an ES sub-million cardinal at word `i`: a group, optionally
+/// acting as the multiplier of `mil`, plus an optional remainder group
+/// (`dos mil quinientos` → 2500). At most 999 999.
+fn parse_es_thousands(words: &[String], i: usize) -> Option<(u32, usize)> {
     let g1 = parse_es_group(words, i);
     let after_g1 = g1.map(|(_, e)| e).unwrap_or(i);
     if words.get(after_g1).map(String::as_str) == Some("mil") {
@@ -875,6 +886,55 @@ fn parse_es(words: &[String], i: usize) -> Option<(u32, usize)> {
         return (total <= 999_999).then_some((total, end));
     }
     g1
+}
+
+/// Parses an ES millions segment at word `i`: a sub-million coefficient
+/// plus `millón` (coefficient one only — spelled `un millón`, or the
+/// bare unit) or `millones` (coefficient two or more). Returns
+/// (segment value, end word index, coefficient). `mil millones` (10⁹)
+/// needs no segment of its own: it is this segment with coefficient
+/// 1000, and a coefficient that itself ends in `mil`
+/// (`trescientos mil millones`) lands on the same value whichever way
+/// it is bracketed, because (a × 1000) × 10⁶ = a × (1000 × 10⁶).
+fn parse_es_millions(words: &[String], i: usize) -> Option<(u64, usize, u64)> {
+    if words.get(i).map(String::as_str) == Some("un")
+        && words.get(i + 1).map(String::as_str) == Some("millón")
+    {
+        return Some((1_000_000, i + 2, 1));
+    }
+    let (coeff, after) = parse_es_thousands(words, i)?;
+    match words.get(after).map(String::as_str) {
+        Some("millón") if coeff == 1 => Some((1_000_000, after + 1, 1)),
+        Some("millones") if coeff > 1 => Some((coeff as u64 * 1_000_000, after + 1, coeff as u64)),
+        _ => None,
+    }
+}
+
+/// Parses a full ES cardinal at word `i`: descending scale groups — a
+/// millions segment (whose `mil millones` readings reach 10⁹), then a
+/// sub-million remainder — for a total below 10¹². Also reports
+/// whether the composition is a LONE coefficient-one big-scale phrase
+/// (`un millón` with nothing after it in the composition): those
+/// follow the lone-number-word rule and stay words unless a `de`
+/// continuation completes them (see [`convert_numbers`]).
+fn parse_es(words: &[String], i: usize) -> Option<(u64, usize, bool)> {
+    let mut total: u64 = 0;
+    let mut pos = i;
+    let mut lone = false;
+    if let Some((v, e, coeff)) = parse_es_millions(words, pos) {
+        total += v;
+        pos = e;
+        lone = coeff == 1;
+    }
+    if let Some((v, e)) = parse_es_thousands(words, pos) {
+        total += v as u64;
+        pos = e;
+        lone = false;
+    }
+    if pos == i || total >= 1_000_000_000_000 {
+        return None;
+    }
+    Some((total, pos, lone))
 }
 
 /// EN single-token cardinals from one to nineteen.
@@ -973,9 +1033,10 @@ fn parse_en_after_thousand(words: &[String], j: usize) -> Option<(u32, usize)> {
     parse_en_group(words, j)
 }
 
-/// Parses a full EN cardinal at word `i`, mirroring [`parse_es`]:
-/// `[group] thousand [group]`, with `a thousand` as multiplier one.
-fn parse_en(words: &[String], i: usize) -> Option<(u32, usize)> {
+/// Parses an EN sub-million cardinal at word `i`, mirroring
+/// [`parse_es_thousands`]: `[group] thousand [group]`, with
+/// `a thousand` as multiplier one. At most 999 999.
+fn parse_en_thousands(words: &[String], i: usize) -> Option<(u32, usize)> {
     if words.get(i).map(String::as_str) == Some("a")
         && words.get(i + 1).map(String::as_str) == Some("thousand")
     {
@@ -1002,20 +1063,89 @@ fn parse_en(words: &[String], i: usize) -> Option<(u32, usize)> {
     g1
 }
 
+/// Parses an EN big-scale segment at word `i`: a sub-million
+/// coefficient (or the determiner `a`, paralleling `a thousand`) plus
+/// the scale word. Returns (segment value, end word index,
+/// coefficient).
+fn parse_en_scale(
+    words: &[String],
+    i: usize,
+    scale_word: &str,
+    scale: u64,
+) -> Option<(u64, usize, u64)> {
+    if words.get(i).map(String::as_str) == Some("a")
+        && words.get(i + 1).map(String::as_str) == Some(scale_word)
+    {
+        return Some((scale, i + 2, 1));
+    }
+    let (coeff, after) = parse_en_thousands(words, i)?;
+    if words.get(after).map(String::as_str) == Some(scale_word) {
+        return Some((coeff as u64 * scale, after + 1, coeff as u64));
+    }
+    None
+}
+
+/// Parses a full EN cardinal at word `i`, mirroring [`parse_es`]:
+/// descending scale groups — `[coeff] billion`, `[coeff] million`,
+/// then a sub-million remainder — for a total below 10¹² (a
+/// coefficient that would reach 10¹², `one thousand billion`, is a
+/// trillion spelled the long way and stays literal). Also reports
+/// whether the composition is a LONE coefficient-one big-scale phrase
+/// ("a million" with nothing after it in the composition).
+fn parse_en(words: &[String], i: usize) -> Option<(u64, usize, bool)> {
+    let mut total: u64 = 0;
+    let mut pos = i;
+    let mut groups = 0usize;
+    let mut lone = false;
+    if let Some((v, e, coeff)) = parse_en_scale(words, pos, "billion", 1_000_000_000) {
+        total += v;
+        pos = e;
+        groups += 1;
+        lone = coeff == 1;
+    }
+    if let Some((v, e, coeff)) = parse_en_scale(words, pos, "million", 1_000_000) {
+        total += v;
+        pos = e;
+        groups += 1;
+        lone = groups == 1 && coeff == 1;
+    }
+    if let Some((v, e)) = parse_en_thousands(words, pos) {
+        total += v as u64;
+        pos = e;
+        lone = false;
+    }
+    if pos == i || total >= 1_000_000_000_000 {
+        return None;
+    }
+    Some((total, pos, lone))
+}
+
 /// Any cardinal word of either language (including the non-composing
 /// zero and the bare scales): used by the guards, where a neighbouring
 /// cardinal means the candidate phrase is a fragment of a larger or
-/// malformed composition and must stay literal.
+/// malformed composition and must stay literal. `billón` / "billon" /
+/// "trillion" are listed so neighbouring fragments stay guarded, but
+/// they never compose: ES `billón` is the long-scale 10¹² and EN
+/// "trillion" is out of range — named numbers, not grammar (and
+/// `billón` is a false friend of the EN short-scale "billion", 10⁹,
+/// which does compose).
 fn is_cardinal_word(w: &str) -> bool {
     es_small(w).is_some()
         || es_tens(w).is_some()
         || es_hundred(w).is_some()
         || w == "mil"
+        || w == "millón"
+        || w == "millones"
+        || w == "billón"
+        || w == "billon"
         || w == "cero"
         || en_small(w).is_some()
         || en_tens(w).is_some()
         || w == "hundred"
         || w == "thousand"
+        || w == "million"
+        || w == "billion"
+        || w == "trillion"
         || w == "zero"
 }
 
@@ -1077,15 +1207,54 @@ fn number_span_ok(
         if is_connector(next) && end + 1 < words.len() && is_cardinal_word(&words[end + 1]) {
             return false;
         }
-        // Hyperbole with a spelled-out round thousand: "dos mil veces",
-        // "a thousand times" — the count is rhetoric, not a quantity.
-        if (words[end - 1] == "mil" && next == "veces")
-            || (words[end - 1] == "thousand" && next == "times")
+        // A big-scale phrase starting right after the candidate means
+        // the candidate is a fragment of a larger composition that did
+        // not parse as a whole (`trescientos cinco un millón`).
+        if (next == "un" && words.get(end + 1).map(String::as_str) == Some("millón"))
+            || (next == "a"
+                && matches!(
+                    words.get(end + 1).map(String::as_str),
+                    Some("million") | Some("billion")
+                ))
+        {
+            return false;
+        }
+        // An idiom head behind the Spanish `de` continuation blocks the
+        // phrase just as it does directly after it
+        // (`un millón de gracias`, `dos millones de veces`).
+        if next == "de" {
+            if let Some(after_de) = words.get(end + 1).map(String::as_str) {
+                if NUMBER_BLOCK_NEXT.contains(&after_de) || after_de == "veces" {
+                    return false;
+                }
+            }
+        }
+        // Hyperbole with a spelled-out round scale: "dos mil veces",
+        // "a thousand times", "dos millones de veces" — the count is
+        // rhetoric, not a quantity.
+        let last = words[end - 1].as_str();
+        if (matches!(last, "mil" | "millón" | "millones") && next == "veces")
+            || (matches!(last, "thousand" | "million" | "billion") && next == "times")
         {
             return false;
         }
     }
     true
+}
+
+/// A LONE coefficient-one big-scale phrase (`un millón`, "a million")
+/// only converts when the Spanish `de` continuation completes its noun
+/// phrase (`un millón de euros`): the word after `de` must be an
+/// ordinary noun — an idiom head, a hyperbole marker or another
+/// cardinal leaves the whole phrase literal.
+fn lone_scale_ok(words: &[String], end: usize) -> bool {
+    if words.get(end).map(String::as_str) != Some("de") {
+        return false;
+    }
+    match words.get(end + 1).map(String::as_str) {
+        Some(w) => !NUMBER_BLOCK_NEXT.contains(&w) && !is_cardinal_word(w) && w != "veces",
+        None => false,
+    }
 }
 
 /// Rewrites unambiguous ES/EN cardinal compositions as digits (see the
@@ -1105,12 +1274,15 @@ fn convert_numbers(tokens: &[Token]) -> Vec<Token> {
         return tokens.to_vec();
     }
     // (first word index, end word index exclusive, value)
-    let mut spans: Vec<(usize, usize, u32)> = Vec::new();
+    let mut spans: Vec<(usize, usize, u64)> = Vec::new();
     let mut p = 0;
     while p < words.len() {
         let parsed = parse_es(&words, p).or_else(|| parse_en(&words, p));
         match parsed {
-            Some((value, end)) if number_span_ok(tokens, &word_pos, &words, p, end) => {
+            Some((value, end, lone))
+                if number_span_ok(tokens, &word_pos, &words, p, end)
+                    && (!lone || lone_scale_ok(&words, end)) =>
+            {
                 spans.push((p, end, value));
                 p = end;
             }
@@ -1681,6 +1853,130 @@ mod tests {
         check("three hundred sixty-five days", "365 days");
         check("a hundred and fifty people came", "150 people came");
         check("two hundred thousand people", "200000 people");
+    }
+
+    #[test]
+    fn number_millions_convert_es() {
+        // The maintainer's pinned example, verbatim: a full descending
+        // composition across every scale.
+        check(
+            "un millón trescientos cincuenta y siete mil doscientos cincuenta y uno",
+            "1357251",
+        );
+        check(
+            "el premio es un millón trescientos cincuenta y siete mil doscientos cincuenta y uno",
+            "El premio es 1357251",
+        );
+        // Each scale with a tail.
+        check(
+            "hay tres millones quinientas mil personas",
+            "Hay 3500000 personas",
+        );
+        check("dos millones quinientos mil euros", "2500000 euros");
+        check("un millón mil habitantes", "1001000 habitantes");
+        check("dos mil millones quinientos mil euros", "2000500000 euros");
+        // `mil millones` is the millions segment with coefficient 1000,
+        // and a coefficient that itself ends in `mil` reaches < 10⁶.
+        check("mil millones de personas", "1000000000 de personas");
+        check("trescientos mil millones de euros", "300000000000 de euros");
+        // The top of the range: coefficient 999 999 at the millions
+        // scale, with and without a remainder.
+        check(
+            "novecientos noventa y nueve mil novecientos noventa y nueve millones",
+            "999999000000",
+        );
+        check(
+            "novecientos noventa y nueve mil novecientos noventa y nueve millones novecientos noventa y nueve",
+            "999999000999",
+        );
+        // The `de` continuation completes the noun phrase: the quantity
+        // converts and the noun stays (`de` is outside the span).
+        check("cuesta dos millones de euros", "Cuesta 2000000 de euros");
+        check("cuesta un millón de euros", "Cuesta 1000000 de euros");
+    }
+
+    #[test]
+    fn number_millions_convert_en() {
+        // The EN mirror of the maintainer's pinned example.
+        check(
+            "one million three hundred fifty-seven thousand two hundred fifty-one",
+            "1357251",
+        );
+        check(
+            "two billion three hundred million people",
+            "2300000000 people",
+        );
+        check(
+            "five million two hundred thousand dollars",
+            "5200000 dollars",
+        );
+        check("it costs two million dollars", "It costs 2000000 dollars");
+        check("one hundred and five million people", "105000000 people");
+        check("a million two hundred thousand people", "1200000 people");
+    }
+
+    #[test]
+    fn number_big_scales_stay_words_when_lone_or_idiomatic() {
+        // A lone coefficient-one big-scale phrase follows the
+        // lone-number-word rule, exactly like `mil` alone.
+        check("tengo un millón", "Tengo un millón");
+        check("cuesta un millón", "Cuesta un millón");
+        check("I have a million", "I have a million");
+        check("it is one in a million", "It is one in a million");
+        // Thanks idioms at the new scales, with and without `de`.
+        check(
+            "un millón de gracias por todo",
+            "Un millón de gracias por todo",
+        );
+        check(
+            "millones de gracias por todo",
+            "Millones de gracias por todo",
+        );
+        check("un millón de perdones", "Un millón de perdones");
+        check(
+            "a million thanks for everything",
+            "A million thanks for everything",
+        );
+        // Hyperbole at the new scales.
+        check(
+            "te lo dije dos millones de veces",
+            "Te lo dije dos millones de veces",
+        );
+        check("a million times I told you", "A million times I told you");
+        // Named numbers outside the grammar: ES `billón` is the
+        // long-scale 10¹² (a false friend of "billion"), and
+        // "trillion" is out of range.
+        check("cuesta un billón de euros", "Cuesta un billón de euros");
+        check(
+            "it costs one trillion dollars",
+            "It costs one trillion dollars",
+        );
+        // At or past the ceiling: a trillion spelled the long way.
+        check(
+            "three hundred thousand billion dollars",
+            "Three hundred thousand billion dollars",
+        );
+    }
+
+    #[test]
+    fn number_big_scale_partials_stay_words() {
+        // Scales must descend: a repeated or ascending scale leaves
+        // the whole phrase literal.
+        check(
+            "dos millones tres mil millones",
+            "Dos millones tres mil millones",
+        );
+        check("three million two billion", "Three million two billion");
+        check(
+            "dos mil millones tres millones",
+            "Dos mil millones tres millones",
+        );
+        // A composition that breaks off mid-scale is partial.
+        check(
+            "un millón trescientos mil millones",
+            "Un millón trescientos mil millones",
+        );
+        check("trescientos cinco un millón", "Trescientos cinco un millón");
     }
 
     #[test]

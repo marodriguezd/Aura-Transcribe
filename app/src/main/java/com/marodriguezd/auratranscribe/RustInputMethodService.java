@@ -656,7 +656,12 @@ public class RustInputMethodService extends InputMethodService {
 
         if (statusView != null && !isRecording) {
             if (isError) {
-                statusView.setText(lastStatus);
+                // lastStatus is the raw engine "Error: ..." string, which
+                // ModelStatusText classifies as a problem: the keyboard
+                // shows the localised problem line, the raw text goes to
+                // the log.
+                Log.w(TAG, "Engine reported a problem: " + lastStatus);
+                statusView.setText(getString(R.string.ime_status_problem));
             } else if (isTranscribing || isWaiting) {
                 statusView.setText(getString(R.string.ime_processing));
             } else {
