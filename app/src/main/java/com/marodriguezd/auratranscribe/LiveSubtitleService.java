@@ -585,7 +585,13 @@ public class LiveSubtitleService extends Service {
     public void onStatusUpdate(String status) {
         mMainHandler.post(() -> {
             if (mSubtitleText == null || status == null || status.isEmpty()) return;
-            if (status.startsWith("Error")) mSubtitleText.setText(status);
+            if (status.startsWith("Error")) {
+                // The raw engine error is free-form English: the caption
+                // view shows the localised problem line and the raw text
+                // goes to the log.
+                Log.w(TAG, "Engine reported a subtitle problem: " + status);
+                mSubtitleText.setText(getString(R.string.subs_status_problem));
+            }
         });
     }
 

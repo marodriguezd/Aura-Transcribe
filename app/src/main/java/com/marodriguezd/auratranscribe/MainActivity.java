@@ -1449,9 +1449,29 @@ public class MainActivity extends AppCompatActivity {
     public void onStatusUpdate(String status) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            statusText.setText(status);
+            // The engine's status strings are free-form English; like the
+            // Models screen, classify them (ModelStatusText) and show one
+            // localised line — the raw string goes to the log, never to
+            // this card.
+            ModelStatusText.Kind kind = ModelStatusText.classify(status);
+            if (kind == ModelStatusText.Kind.PROBLEM) {
+                Log.w(TAG, "Engine reported a model problem: " + status);
+            }
+            switch (kind) {
+                case READY:
+                    statusText.setText(R.string.status_ready);
+                    break;
+                case LOADING:
+                    statusText.setText(R.string.models_loading);
+                    break;
+                default:
+                    statusText.setText(R.string.models_status_problem);
+                    break;
+            }
 
-            if (status.startsWith("Ready")) startSubsButton.setEnabled(true);
+            if (status != null && status.startsWith("Ready")) {
+                startSubsButton.setEnabled(true);
+            }
         });
     }
 

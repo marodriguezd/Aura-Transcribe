@@ -366,6 +366,7 @@
     <string name="rec_listening_tap_stop">In ascolto… (tocca per fermare)</string>
     <string name="rec_processing">Elaborazione…</string>
     <string name="rec_refining">Perfezionamento…</string>
+    <string name="rec_cancelled">Annullato</string>
     <string name="file_preparing">Preparazione…</string>
     <string name="file_loading_model">Caricamento del modello…</string>
     <string name="file_decoding_audio">Decodifica dell\'audio…</string>
@@ -382,12 +383,14 @@
     <string name="file_error_no_speech">Errore: nessun parlato rilevato nel file audio</string>
     <string name="file_error_decode">Errore: impossibile decodificare il file audio.</string>
     <string name="file_error_timeout">Tempo scaduto in attesa di un segmento di trascrizione</string>
+    <string name="file_error_transcription_failed">La trascrizione non è riuscita. Il modello vocale ha segnalato un problema; riprova o scegli un altro modello.</string>
     <string name="subs_grant_overlay_permission">Concedi l\'autorizzazione \'Visualizza su altre app\'</string>
     <string name="subs_enable_overlay_app_settings">Attiva \'Visualizza su altre app\' nelle impostazioni dell\'app</string>
     <string name="subs_enable_overlay_settings">Attiva l\'autorizzazione di sovrapposizione nelle impostazioni</string>
     <string name="subs_overlay_required">Autorizzazione di sovrapposizione richiesta per i sottotitoli</string>
     <string name="subs_screen_capture_denied">Acquisizione schermo negata</string>
     <string name="subs_waiting_for_audio">In attesa di audio…</string>
+    <string name="subs_status_problem">Sottotitoli interrotti: il modello vocale ha riscontrato un problema</string>
     <string name="subs_notification_active">Sottotitoli in tempo reale attivi</string>
     <string name="subs_notification_recording">Registrazione dell\'audio interno…</string>
     <string name="subs_notification_stop">Ferma</string>
@@ -396,6 +399,7 @@
     <string name="action_cancel">Annulla</string>
     <string name="action_stop">Ferma</string>
     <string name="ime_cancelled">Trascrizione annullata</string>
+    <string name="ime_status_problem">Qualcosa è andato storto</string>
     <string name="file_cancelled">Trascrizione annullata</string>
     <string name="debug_model_cannot_create_dir">Impossibile creare la cartella dei modelli</string>
     <string name="debug_model_checksum_mismatch">Somma di controllo non corrispondente: attesa %1$s, ottenuta %2$s</string>
@@ -414,6 +418,7 @@
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
+    <string name="floating_status_problem">Qualcosa è andato storto</string>
     <string name="floating_status_inserted">✓ Inserito</string>
     <string name="floating_status_copied">✓ Copiato: tieni premuto per incollare</string>
     <string name="floating_dismiss_description">Nascondi la bolla per ora</string>

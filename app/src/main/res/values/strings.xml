@@ -386,6 +386,7 @@
     <string name="rec_listening_tap_stop">Listening… (tap to stop)</string>
     <string name="rec_processing">Processing…</string>
     <string name="rec_refining">Refining…</string>
+    <string name="rec_cancelled">Cancelled</string>
 
     <!-- File transcription (TranscribeFileActivity) -->
     <string name="file_preparing">Preparing…</string>
@@ -404,6 +405,7 @@
     <string name="file_error_no_speech">Error: no speech detected in the audio file</string>
     <string name="file_error_decode">Error: could not decode the audio file.</string>
     <string name="file_error_timeout">Timed out waiting for a transcription chunk</string>
+    <string name="file_error_transcription_failed">Transcription failed. The speech model reported a problem; try again or choose another model.</string>
 
     <!-- Live subtitles (permission toasts, overlay, notification) -->
     <string name="subs_grant_overlay_permission">Please grant \'Display over other apps\' permission</string>
@@ -412,6 +414,7 @@
     <string name="subs_overlay_required">Overlay permission required for subtitles</string>
     <string name="subs_screen_capture_denied">Screen Capture denied</string>
     <string name="subs_waiting_for_audio">Waiting for audio…</string>
+    <string name="subs_status_problem">Subtitles stopped: the speech model hit a problem</string>
     <string name="subs_notification_active">Live Subtitles Active</string>
     <string name="subs_notification_recording">Recording internal audio…</string>
     <string name="subs_notification_stop">Stop</string>
@@ -422,6 +425,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_stop">Stop</string>
     <string name="ime_cancelled">Transcription cancelled</string>
+    <string name="ime_status_problem">Something went wrong</string>
     <string name="file_cancelled">Transcription cancelled</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->
@@ -442,6 +446,7 @@
     <string name="floating_status_idle">Tap bubble to speak</string>
     <string name="floating_status_transcribing">Transcribing…</string>
     <string name="floating_status_ready">Ready</string>
+    <string name="floating_status_problem">Something went wrong</string>
     <string name="floating_status_inserted">✓ Inserted</string>
     <string name="floating_status_copied">✓ Copied — long-press to paste</string>
     <string name="floating_dismiss_description">Hide the bubble for now</string>
