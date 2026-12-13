@@ -419,6 +419,9 @@
     <string name="floating_notification_hidden_body">气泡已隐藏——点按即可重新显示</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_tutorial_title">认识一下悬浮气泡</string>
+    <string name="floating_tutorial_body">点按气泡即可听写，或按住它说话、松开完成。把它拖到 ✕ 上可隐藏十分钟。文本的去向：开启无障碍后，文本会直接输入到输入框中；未开启时，文本会暂存在剪贴板，点按此卡片上的「插入」按钮即可放入。</string>
+    <string name="floating_tutorial_dismiss">知道了</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_bubble_mode_compact">紧凑气泡</string>

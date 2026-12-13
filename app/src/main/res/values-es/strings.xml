@@ -404,6 +404,9 @@
     <string name="floating_notification_hidden_body">Burbuja oculta: toca para mostrarla</string>
     <string name="floating_action_insert">Insertar</string>
     <string name="floating_hint_tap_or_hold">Toca para dictar · mantén pulsada la burbuja para hablar</string>
+    <string name="floating_tutorial_title">Conoce tu burbuja</string>
+    <string name="floating_tutorial_body">Toca la burbuja para dictar, o mantenla pulsada mientras hablas y suelta al terminar. Arrástrala hasta la ✕ para ocultarla durante diez minutos. Dónde va tu texto: con la accesibilidad activada, se escribe directamente en el campo; sin ella, queda en el portapapeles y el botón Insertar de esta tarjeta lo coloca.</string>
+    <string name="floating_tutorial_dismiss">Entendido</string>
     <string name="floating_session_limit_warning">Queda 1 minuto de dictado</string>
     <string name="floating_action_more">Más acciones</string>
     <string name="floating_bubble_mode_compact">Burbuja compacta</string>

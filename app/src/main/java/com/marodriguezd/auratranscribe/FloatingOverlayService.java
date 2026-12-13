@@ -96,6 +96,7 @@ public class FloatingOverlayService extends Service {
     private ImageView mMoreButton;
     private View mActionStrip;
     private View mPanelRoot;
+    private View mTutorialRoot;
     private View mRecordCircle;
     private ValueAnimator mPulseAnimator;
     private TextView mStatusText;
@@ -406,6 +407,17 @@ public class FloatingOverlayService extends Service {
         mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
         mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
+        mTutorialRoot = mOverlayView.findViewById(R.id.floating_tutorial_root);
+        View tutorialDismiss = mOverlayView.findViewById(R.id.floating_tutorial_dismiss);
+        if (tutorialDismiss != null) {
+            tutorialDismiss.setOnClickListener(v -> {
+                dismissTutorial();
+                if (!mSession.isRecording() && !mSession.isResultPending()
+                        && mTranscribedResult == null && isPanelVisible()) {
+                    collapsePanel();
+                }
+            });
+        }
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
         mProgress = mOverlayView.findViewById(R.id.floating_progress);
@@ -440,6 +452,30 @@ public class FloatingOverlayService extends Service {
         installAccessibilityListeners();
         seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
+        maybeShowFirstUseTutorial();
+    }
+
+    /**
+     * First-use tutorial (piece 4.4): the first time the bubble is set
+     * up, the card opens once with the gestures explained — hold to
+     * talk, drag to dismiss, where the text lands. The
+     * {@code floating_tutorial_seen} marker is written when the user
+     * dismisses it (or starts a session), so it never comes back; a
+     * theme-driven view rebuild while it is still unseen simply shows
+     * it again, which is still the first use.
+     */
+    private void maybeShowFirstUseTutorial() {
+        if (mTutorialRoot == null) return;
+        if (new SettingsManager(this).isFloatingTutorialSeen()) return;
+        mTutorialRoot.setVisibility(View.VISIBLE);
+        expandPanel();
+    }
+
+    /** Hides the first-use tutorial and records that it has been seen. */
+    private void dismissTutorial() {
+        if (mTutorialRoot == null || mTutorialRoot.getVisibility() != View.VISIBLE) return;
+        mTutorialRoot.setVisibility(View.GONE);
+        new SettingsManager(this).setFloatingTutorialSeen();
     }
 
     private View inflateThemedOverlay() {
@@ -1394,6 +1430,9 @@ public class FloatingOverlayService extends Service {
     }
 
     private void startRecordingSession() {
+        // Engaging with the bubble ends the first-use tutorial: the
+        // gestures are being used, so the explanation has done its job.
+        dismissTutorial();
         if (mSession.isResultPending()) {
             if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) expandPanel();
             return;
