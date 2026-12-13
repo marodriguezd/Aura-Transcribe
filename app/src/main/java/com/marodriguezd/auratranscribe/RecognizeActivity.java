@@ -16,7 +16,10 @@ import android.os.Looper;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class RecognizeActivity extends AppCompatActivity {
     private static final String TAG = "OfflineVoiceInput";
@@ -33,6 +36,14 @@ public class RecognizeActivity extends AppCompatActivity {
     private final AudioFocusPauser audioPauser = new AudioFocusPauser();
     private boolean pauseAudioActive = false;
 
+    /** Snippet cache for {@link #deliverResult}: the same pattern the
+     * bubble keeps — loaded off the UI thread by
+     * {@link #refreshSnippetsAsync()} and reloaded whenever the
+     * {@code snippets} marker changes on disk, so the delivery path
+     * never does file I/O. */
+    private volatile List<SnippetStore.Snippet> mSnippets = Collections.emptyList();
+    private volatile long mSnippetsLoadedMtime = -1L;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -42,6 +53,8 @@ public class RecognizeActivity extends AppCompatActivity {
         SystemBars.pad(findViewById(R.id.root));
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        refreshSnippetsAsync();
 
         micLevel = findViewById(R.id.mic_level);
         status = findViewById(R.id.txt_status);
@@ -266,6 +279,24 @@ public class RecognizeActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * Reloads the snippet cache on the shared marker-I/O lane when the
+     * {@code snippets} file changed since the last load (a {@code stat}
+     * per call, never a read on the UI thread). The dictation being
+     * delivered right now still expands against the previous cache; an
+     * edit made in the Snippets screen is picked up by the next dictation
+     * at the latest — the same semantics as the bubble's cache.
+     */
+    private void refreshSnippetsAsync() {
+        MarkerIo.executor().execute(() -> {
+            File file = new File(getFilesDir(), MarkerStore.SNIPPETS);
+            if (file.lastModified() == mSnippetsLoadedMtime) return;
+            List<SnippetStore.Snippet> loaded = SnippetStore.load(getFilesDir());
+            mSnippets = loaded;
+            mSnippetsLoadedMtime = file.lastModified();
+        });
+    }
+
     private void deliverResult(String text) {
         resultPending = false;
         if (text == null || text.trim().isEmpty()) {
@@ -273,6 +304,15 @@ public class RecognizeActivity extends AppCompatActivity {
             finish();
             return;
         }
+        // Snippets expand exactly once, here, on the finished text:
+        // every delivery path converges on this method (raw transcript,
+        // post-processing success, post-processing error), and expanding
+        // after any post-processing — the same stage the bubble's
+        // deliverFinalText applies — keeps the saved text verbatim, so
+        // the history record below and the delivered result both carry
+        // the expanded text.
+        refreshSnippetsAsync();
+        text = SnippetExpander.expand(text, mSnippets);
         // The popup feeds the same on-device history as the bubble
         // (feat/history-complete); record() is asynchronous and O(1) here.
         DictationHistory.record(getApplicationContext(), text,
