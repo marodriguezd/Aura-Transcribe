@@ -15,6 +15,16 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   untouched. No language model is involved, so the conversion is
   instant and identical every time, and it rides the existing
   dictation-cleanup setting.
+- **Number phrases now reach the millions and beyond.** The same
+  deterministic conversion covers the big scales — "un millón
+  trescientos cincuenta y siete mil doscientos cincuenta y uno"
+  becomes "1357251", and "two billion three hundred million" becomes
+  "2300000000" — up to just below a trillion, still as plain digits
+  with no separators. The guards scale with it: a lone "un millón" or
+  "a million" stays a word (while "dos millones de euros" converts),
+  the thanks idioms stay rhetoric at any scale, and Spanish "billón"
+  never converts — it names a different, larger quantity than the
+  English "billion".
 
 ### Changed
 - **No on-device model thinks — ever.** Reasoning is now disabled
