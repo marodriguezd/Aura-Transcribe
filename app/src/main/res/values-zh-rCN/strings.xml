@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">完全离线、私密、快速。</string>
+    <string name="setup_card_title">设置 Aura</string>
+    <string name="setup_card_subtitle">只需几个简短步骤，Aura 就能随处听写。最后一步是可选的。</string>
+    <string name="setup_step_model">下载语音模型</string>
+    <string name="setup_step_overlay">允许悬浮气泡显示在其他应用上层</string>
+    <string name="setup_step_accessibility">可选：无障碍——直接插入并学习您的纠正</string>
 
     <string name="section_ime">备选方案：语音键盘</string>
     <string name="desc_ime">想要专用键盘？启用 Aura Transcribe 键盘，然后在需要语音输入时从键盘切换器切换到它。</string>
@@ -72,7 +77,7 @@
     <string name="models_import_unverified_note">手动导入的模型不会经过校验。只有在应用内下载的模型才会按其固定的校验和进行核对。</string>
     <string name="models_links">模型下载地址</string>
     <string name="models_links_title">模型下载</string>
-    <string name="models_recommended_packs">推荐模型包</string>
+    <string name="models_recommendations">推荐</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
@@ -80,15 +85,21 @@
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_quality_title">质量包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>
+    <string name="modelpack_why_light">为何选此包：最轻量的组合，快速听写完整句子并做基础本地清理，低配手机也能流畅运行。</string>
+    <string name="modelpack_why_standard">为何选此包：实时听写，说话时即时显示文字，并提供强大均衡的本地清理。</string>
+    <string name="modelpack_why_quality">为何选此包：对完整句子和录音听写最准确，并配有最大的清理模型。</string>
     <string name="modelpack_degraded_note">在这部手机上，清理模型为 %1$s：完整版需要更多内存。</string>
     <string name="modelpack_quality_no_german">清理模型不支持德语。</string>
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
+    <string name="modelpack_active_line">当前模型包：%1$s</string>
     <string name="modelpack_status_installed">已安装</string>
     <string name="modelpack_status_install">安装模型包</string>
     <string name="modelpack_status_missing_llm">只差清理模型 · %1$s</string>
     <string name="modelpack_status_missing_asr">只差语音模型 · %1$s</string>
     <string name="modelpack_status_needs_tier">适用于 %1$s 的手机</string>
     <string name="modelpack_status_unverified">已有一个同名文件，但它不是经过校验的那个；安装时会将其替换</string>
+    <string name="modelpack_unverified_confirm">此包的一个组件以正确的名称存在于手机上，但它不是目录中经过验证的文件。重新下载并替换它吗？</string>
+    <string name="modelpack_redownload">重新下载</string>
     <string name="modelpack_tier_baseline">4 GB 内存或更少</string>
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>
@@ -96,7 +107,6 @@
     <string name="pack_install_failed">无法安装模型包 %1$s，未启用任何内容。</string>
     <string name="pack_activated">模型包已启用：%1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
-    <string name="models_recommended_packs_title">推荐模型</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（210 MB）</string>
     <string name="model_desc_sensevoice">英文、中文、粤语、日文、韩文；快速</string>
@@ -258,7 +268,8 @@
     <string name="cw_card_title">自定义词语</string>
     <string name="cw_card_subtitle">把发音与您的术语相近的误识别词语替换掉。适用于所有模型，完全离线。</string>
     <string name="cw_card_button">编辑自定义词语</string>
-    <string name="cw_card_candidates">Aura 正在学习的词语：%1$d 个待确认</string>
+    <string name="dict_candidates_pending">%1$d 个学到的词待确认</string>
+
     <string name="cw_title">自定义词语</string>
     <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>
@@ -321,7 +332,8 @@
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">选择语音模型</string>
-    <string name="model_choice_body">应用不包含模型。两个推荐模型大小相近，请按使用方式选择。</string>
+    <string name="model_choice_body">应用不包含模型。建议先用为这部手机推荐的模型包——听写与本地清理一次配好——也可以在下方只选一个语音模型。</string>
+    <string name="model_choice_pack_badge">为这部手机推荐</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
     <string name="model_grade_for">%1$s评分：%2$s</string>
@@ -424,6 +436,9 @@
     <string name="floating_notification_hidden_body">气泡已隐藏——点按即可重新显示</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_tutorial_title">认识一下悬浮气泡</string>
+    <string name="floating_tutorial_body">点按气泡即可听写，或按住它说话、松开完成。把它拖到 ✕ 上可隐藏十分钟。文本的去向：开启无障碍后，文本会直接输入到输入框中；未开启时，文本会暂存在剪贴板，点按此卡片上的「插入」按钮即可放入。</string>
+    <string name="floating_tutorial_dismiss">知道了</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_bubble_mode_compact">紧凑气泡</string>
@@ -432,10 +447,10 @@
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="restricted_guide_title">Android 需要多做一步</string>
     <string name="restricted_guide_intro">Aura 是从 Google Play 以外安装的，因此 Android 会阻止此权限，直到您允许一次受限设置。不到一分钟即可完成：</string>
-    <string name="restricted_guide_step1">1. 打开 Aura 的应用信息页面（下方按钮）。</string>
-    <string name="restricted_guide_step2">2. 点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
-    <string name="restricted_guide_step3_overlay">3. 回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
-    <string name="restricted_guide_step3_accessibility">3. 回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
+    <string name="restricted_guide_step1">打开 Aura 的应用信息页面（下方按钮）。</string>
+    <string name="restricted_guide_step2">点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
+    <string name="restricted_guide_step3_overlay">回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
+    <string name="restricted_guide_step3_accessibility">回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
     <string name="restricted_guide_open_app_info">打开应用信息</string>
     <string name="restricted_guide_continue">已完成 — 继续</string>
     <string name="restricted_guide_later">暂不</string>
@@ -455,14 +470,20 @@
     <string name="a11y_disclosure_title">自动插入听写文本吗？</string>
     <string name="a11y_disclosure_intro">Aura Transcribe 可以把您听写的内容直接放入您在其他应用中使用的文本框。Android 仅在获得无障碍权限后才允许这样做，由您决定——在询问之前，这里会准确说明含义。</string>
     <string name="a11y_disclosure_what_title">应用能看到什么</string>
-    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。</string>
+    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。它还会留意您对刚插入文本所做的修改，从而从您的纠正中学习。</string>
     <string name="a11y_disclosure_why_title">为什么是可选项</string>
     <string name="a11y_disclosure_why_body">其他功能都不需要它。关闭无障碍权限时，听写结果会复制到剪贴板，由您自行粘贴——多一步操作，无需额外权限。</string>
+    <string name="a11y_disclosure_unlocks_title">它能解锁什么</string>
+    <string name="a11y_disclosure_unlocks_body">开启无障碍权限后，会启用三项功能。听写内容会直接插入输入框，无需经过剪贴板。悬浮气泡会跟随您正在使用的文本框，并停靠在光标旁边。此外，Aura 会从您的纠正中学习：当您修正它刚插入的词时，它会把纠正保存在您的个人词典中——仅保存在本设备上——这样下次同一个词就能直接输出正确结果。</string>
     <string name="a11y_disclosure_control_title">始终由您掌控</string>
     <string name="a11y_disclosure_control_body">在您于 Android 设置中开启之前不会启用任何功能，您可以随时在那里撤销，或在 Aura Transcribe 内关闭悬浮气泡。</string>
     <string name="a11y_disclosure_consent">前往无障碍设置</string>
     <string name="a11y_disclosure_decline">暂不</string>
     <string name="a11y_disclosure_no_settings">无法在此设备上打开 Android 设置。</string>
+    <string name="a11y_disclosure_status_enabled">无障碍已开启。悬浮气泡现在可以直接插入听写内容，并从您的纠正中学习。点按「完成」，开启气泡，试着听写一段话。</string>
+    <string name="a11y_disclosure_status_not_yet">无障碍尚未开启。如果 Android 阻止了开关，请点按「重试」：指南会先带您允许受限设置。然后在无障碍设置中开启 Aura。</string>
+    <string name="a11y_disclosure_done">完成</string>
+    <string name="a11y_disclosure_retry">重试</string>
     <string name="a11y_copied_to_clipboard">已复制到剪贴板——去需要的地方粘贴吧</string>
     <string name="accessibility_paste_failed">粘贴文本失败</string>
     <string name="floating_card_title">悬浮听写与无障碍</string>
@@ -471,6 +492,7 @@
     <string name="desc_floating_field_scope">当您在其他应用中聚焦文本框时气泡出现，否则自动隐藏。需要无障碍权限。</string>
     <string name="btn_overlay_permission">悬浮窗权限</string>
     <string name="btn_accessibility_permission">无障碍权限</string>
+    <string name="desc_floating_accessibility_gain">开启无障碍后：听写内容会直接输入到输入框中，Aura 还会学习您纠正的词。</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">音频输入与麦克风</string>

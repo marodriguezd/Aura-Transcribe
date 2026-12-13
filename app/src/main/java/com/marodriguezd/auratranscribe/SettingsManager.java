@@ -700,6 +700,22 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         writeMarker(MarkerStore.FLOATING_FIELD_SCOPE, enabled ? "1" : "0");
     }
 
+    /**
+     * Whether the floating bubble's first-use tutorial (piece 4.4) has
+     * been seen and dismissed. Unlike the opt-out flags above, absence
+     * means NOT seen: the tutorial shows until the user dismisses it
+     * (or starts a session), and never again afterwards.
+     */
+    public boolean isFloatingTutorialSeen() {
+        String value = readMarker(MarkerStore.FLOATING_TUTORIAL_SEEN);
+        return value != null && !value.isEmpty()
+                && !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setFloatingTutorialSeen() {
+        writeMarker(MarkerStore.FLOATING_TUTORIAL_SEEN, "1");
+    }
+
     private String readMarker(String fileName) {
         return MarkerFileHelper.readString(appContext, fileName, null);
     }

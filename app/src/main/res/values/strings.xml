@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name" translatable="false">Aura Transcribe</string>
     <string name="welcome_subtitle">Fully offline, private, and fast.</string>
+    <string name="setup_card_title">Set up Aura</string>
+    <string name="setup_card_subtitle">A few short steps and Aura can dictate anywhere. The last one is optional.</string>
+    <string name="setup_step_model">Download a speech model</string>
+    <string name="setup_step_overlay">Allow the floating bubble over other apps</string>
+    <string name="setup_step_accessibility">Optional: Accessibility — direct insertion and learning your corrections</string>
     
     <string name="section_ime">Alternative: Voice keyboard</string>
     <string name="desc_ime">Prefer a dedicated keyboard? Enable the Aura Transcribe keyboard, then switch to it from your keyboard switcher when you want voice input as its own keyboard.</string>
@@ -75,7 +80,7 @@
     <string name="models_import_unverified_note">Models you import by hand are not verified. Only models downloaded inside the app are checked against their pinned checksum.</string>
     <string name="models_links">Where to get models</string>
     <string name="models_links_title">Model downloads</string>
-    <string name="models_recommended_packs">Recommended packs</string>
+    <string name="models_recommendations">Recommendations</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
@@ -83,15 +88,21 @@
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_quality_title">Quality pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
+    <string name="modelpack_why_light">Why this pack: the lightest pair — quick dictation of finished phrases and basic local cleanup, even on modest phones.</string>
+    <string name="modelpack_why_standard">Why this pack: live dictation that shows your words as you speak, with strong all-round local cleanup.</string>
+    <string name="modelpack_why_quality">Why this pack: the most accurate dictation for finished phrases and recordings, with the largest cleanup model.</string>
     <string name="modelpack_degraded_note">On this phone the cleanup model is %1$s — the full one needs more RAM.</string>
     <string name="modelpack_quality_no_german">The cleanup model does not cover German.</string>
     <string name="modelpack_recommended_line">Recommended for your phone · %1$s</string>
+    <string name="modelpack_active_line">Active pack: %1$s</string>
     <string name="modelpack_status_installed">Installed</string>
     <string name="modelpack_status_install">Install pack</string>
     <string name="modelpack_status_missing_llm">Only the cleanup model is missing · %1$s</string>
     <string name="modelpack_status_missing_asr">Only the speech model is missing · %1$s</string>
     <string name="modelpack_status_needs_tier">For phones with %1$s</string>
     <string name="modelpack_status_unverified">A file with the right name is here, but it is not the verified one; installing replaces it</string>
+    <string name="modelpack_unverified_confirm">One of this pack\'s pieces is on the phone under the right name, but it is not the verified catalog file. Download it again and replace it?</string>
+    <string name="modelpack_redownload">Download again</string>
     <string name="modelpack_tier_baseline">4 GB RAM or less</string>
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
@@ -99,7 +110,6 @@
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
-    <string name="models_recommended_packs_title">Recommended packs</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (210 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>
@@ -271,7 +281,8 @@
     <string name="cw_card_title">Custom words</string>
     <string name="cw_card_subtitle">Replace misrecognized words that sound like your terms. Works with every model, fully offline.</string>
     <string name="cw_card_button">Edit custom words</string>
-    <string name="cw_card_candidates">Words Aura is learning: %1$d waiting for review</string>
+    <string name="dict_candidates_pending">%1$d learned words to review</string>
+
     <string name="cw_title">Custom words</string>
     <string name="cw_subtitle">List words you want recognized correctly. A word in the transcript that sounds like one of these is replaced with your term. Works with any speech model; fully offline. A pair written as wrong =&gt; right replaces the wrong form with the right one.</string>
     <string name="cw_save">Save</string>
@@ -334,7 +345,8 @@
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">Choose your speech model</string>
-    <string name="model_choice_body">No model is included. Both recommendations weigh about the same; pick the one that fits how you use the app.</string>
+    <string name="model_choice_body">No model is included. Start with the recommended pack for your phone — dictation and local cleanup set up together — or pick a single speech model below.</string>
+    <string name="model_choice_pack_badge">Recommended for your phone</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · no live streaming · best for the floating bubble</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · live streaming · best for the IME and live dictation</string>
     <string name="model_grade_for">Grade for %1$s: %2$s</string>
@@ -437,6 +449,9 @@
     <string name="floating_notification_hidden_body">Bubble hidden — tap to show it again</string>
     <string name="floating_action_insert">Insert</string>
     <string name="floating_hint_tap_or_hold">Tap to dictate · hold the bubble to talk</string>
+    <string name="floating_tutorial_title">Meet your bubble</string>
+    <string name="floating_tutorial_body">Tap the bubble to dictate, or hold it while you talk and release to finish. Drag it onto the ✕ to hide it for ten minutes. Where your words land: with Accessibility on, they are typed straight into the field; without it, they wait on the clipboard and this card\'s Insert button places them.</string>
+    <string name="floating_tutorial_dismiss">Got it</string>
     <string name="floating_session_limit_warning">1 minute left in this dictation</string>
     <string name="floating_action_more">More actions</string>
     <string name="floating_bubble_mode_compact">Compact bubble</string>
@@ -445,10 +460,10 @@
     <string name="floating_overlay_permission_msg">Please grant Display Over Other Apps permission to use the floating dictation bubble.</string>
     <string name="restricted_guide_title">One extra step from Android</string>
     <string name="restricted_guide_intro">Aura was installed from outside Google Play, so Android blocks this permission until you allow restricted settings once. It takes less than a minute:</string>
-    <string name="restricted_guide_step1">1. Open Aura\'s app info page (button below).</string>
-    <string name="restricted_guide_step2">2. Tap the three dots (⋮) in the top-right corner, choose \"Allow restricted settings\" and confirm with your PIN or fingerprint.</string>
-    <string name="restricted_guide_step3_overlay">3. Come back here and turn the bubble on again: Android will now let you allow \"Display over other apps\".</string>
-    <string name="restricted_guide_step3_accessibility">3. Come back here and continue: Android will now let you turn on Aura\'s accessibility service.</string>
+    <string name="restricted_guide_step1">Open Aura\'s app info page (button below).</string>
+    <string name="restricted_guide_step2">Tap the three dots (⋮) in the top-right corner, choose \"Allow restricted settings\" and confirm with your PIN or fingerprint.</string>
+    <string name="restricted_guide_step3_overlay">Come back here and turn the bubble on again: Android will now let you allow \"Display over other apps\".</string>
+    <string name="restricted_guide_step3_accessibility">Come back here and continue: Android will now let you turn on Aura\'s accessibility service.</string>
     <string name="restricted_guide_open_app_info">Open app info</string>
     <string name="restricted_guide_continue">Already done — continue</string>
     <string name="restricted_guide_later">Not now</string>
@@ -468,14 +483,20 @@
     <string name="a11y_disclosure_title">Insert dictated text automatically?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe can put what you dictate straight into the text field you are using in another app. Android only allows that with Accessibility access, so you decide — here is exactly what it means before you are asked.</string>
     <string name="a11y_disclosure_what_title">What the app can see</string>
-    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field.</string>
+    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field. It also notices the changes you make to text it has just inserted, which is how it learns your corrections.</string>
     <string name="a11y_disclosure_why_title">Why it is optional</string>
     <string name="a11y_disclosure_why_body">Everything else works without it. When Accessibility access is off, your dictation is copied to the clipboard and you paste it yourself — one extra step, no extra permission.</string>
+    <string name="a11y_disclosure_unlocks_title">What it unlocks</string>
+    <string name="a11y_disclosure_unlocks_body">Three things switch on with Accessibility access. Your dictation is inserted straight into the field, with no clipboard step. The floating bubble follows the text field you are using and anchors next to your cursor. And Aura learns from your corrections: when you fix a word it has just inserted, it remembers the correction in your personal dictionary — on this device only — so the same word comes out right next time.</string>
     <string name="a11y_disclosure_control_title">You stay in control</string>
     <string name="a11y_disclosure_control_body">Nothing is enabled until you turn it on in Android\'s settings, and you can revoke it at any time there, or by turning the floating bubble off inside Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continue to Accessibility settings</string>
     <string name="a11y_disclosure_decline">Not now</string>
     <string name="a11y_disclosure_no_settings">Could not open Android settings on this device.</string>
+    <string name="a11y_disclosure_status_enabled">Accessibility is on. The floating bubble can now insert your dictation directly and learn from your corrections. Tap Done, then turn the bubble on and try dictating.</string>
+    <string name="a11y_disclosure_status_not_yet">Accessibility is not on yet. If Android blocked the switch, tap Try again: the guide first shows how to allow restricted settings. Then turn on Aura in the Accessibility settings.</string>
+    <string name="a11y_disclosure_done">Done</string>
+    <string name="a11y_disclosure_retry">Try again</string>
     <string name="a11y_copied_to_clipboard">Copied to clipboard — paste it where you want it</string>
     <string name="accessibility_paste_failed">Failed to paste text</string>
     <string name="floating_card_title">Floating Dictation &amp; Accessibility</string>
@@ -484,6 +505,7 @@
     <string name="desc_floating_field_scope">The bubble appears when you focus a text field in another app and steps aside otherwise. Requires Accessibility access.</string>
     <string name="btn_overlay_permission">Overlay Permission</string>
     <string name="btn_accessibility_permission">Accessibility Permission</string>
+    <string name="desc_floating_accessibility_gain">With Accessibility: your dictation is typed straight into the field, and Aura learns the words you correct.</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">Audio Input &amp; Microphones</string>

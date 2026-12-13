@@ -207,6 +207,37 @@ public final class ModelPacks {
     }
 
     /**
+     * The pack whose two pieces are the ones currently active, or
+     * null when the running pair is a manual assembly instead: the
+     * active speech model must be the pack's speech model and the
+     * active local LLM the companion the pack resolves to on this
+     * tier — the degraded companion counts, since it is the pack's
+     * honest form there, while the full companion active on a tier
+     * where the pack only exists degraded is a manual pairing, not
+     * the pack. Names are file names, as both stores record them.
+     */
+    public static PackId activePack(String activeAsrFileName,
+                                    String activeLlmFileName,
+                                    DeviceMemoryPolicy.RamTier tier) {
+        if (activeAsrFileName == null || activeAsrFileName.isEmpty()
+                || activeLlmFileName == null || activeLlmFileName.isEmpty()) {
+            return null;
+        }
+        for (PackDef def : DEFS) {
+            ResolvedPack resolved = resolve(def.id, tier);
+            if (resolved == null) continue;
+            ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(def.asrKey);
+            LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
+            if (asr != null && llm != null
+                    && asr.fileName.equals(activeAsrFileName)
+                    && llm.fileName.equals(activeLlmFileName)) {
+                return def.id;
+            }
+        }
+        return null;
+    }
+
+    /**
      * The pack a phone should be steered to: Light on BASELINE (the
      * Standard pack only exists there in degraded form), Standard on
      * MID and HIGH (Quality stays the max option, not the default).
