@@ -486,11 +486,11 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="8dp"/>
 
-                    <Spinner
-                        android:id="@+id/spinner_backend"
+                    <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="@dimen/min_touch_target"/>
+                        android:text="@string/models_backend_cpu"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

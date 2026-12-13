@@ -310,6 +310,10 @@ public class ModelsActivity extends AppCompatActivity
             for (String key : CONFIG_KEYS) {
                 snapshot.put(key, MarkerFileHelper.readString(this, key, ""));
             }
+            // The engine implements only the CPU backend, and the
+            // Models card now says so as plain text instead of offering
+            // a selector that cannot change anything. The marker itself
+            // is still normalized here because Rust reads it directly.
             if (!"cpu".equals(snapshot.get(MarkerStore.HARDWARE_BACKEND))) {
                 MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu");
                 snapshot.put(MarkerStore.HARDWARE_BACKEND, "cpu");
@@ -320,7 +324,6 @@ public class ModelsActivity extends AppCompatActivity
                 setupLanguageSpinner();
                 setupThreadsSpinner();
                 setupStreamLatencySpinner();
-                setupBackendSpinner();
                 setupCloudAsrControls();
 
                 com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
@@ -580,19 +583,6 @@ public class ModelsActivity extends AppCompatActivity
                 reloadAfterConfigChange();
             }
         });
-    }
-
-    private void setupBackendSpinner() {
-        Spinner spinner = findViewById(R.id.spinner_backend);
-        if (spinner == null) return;
-
-        List<String> labels = new ArrayList<>(1);
-        labels.add(getString(R.string.models_backend_cpu));
-        spinner.setAdapter(spinnerAdapter(labels));
-        spinner.setSelection(0, false);
-
-        spinner.setEnabled(false);
-        spinner.setAlpha(1f);
     }
 
     /**
