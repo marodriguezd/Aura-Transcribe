@@ -98,5 +98,13 @@
             android:layout_marginTop="8dp"
             android:text="@string/subs_save_last_session_srt"
             android:visibility="gone"/>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_subs_advanced"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/btn_subs_advanced"/>
     </LinearLayout>
 </ScrollView>

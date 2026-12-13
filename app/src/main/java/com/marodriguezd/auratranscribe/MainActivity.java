@@ -632,7 +632,6 @@ public class MainActivity extends AppCompatActivity {
         startSubsButton.setOnClickListener(v ->
                 startActivity(new Intent(this, LiveSubtitleActivity.class)));
 
-        findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
@@ -1151,24 +1150,6 @@ public class MainActivity extends AppCompatActivity {
             Log.w(TAG, "No RECOGNIZE_SPEECH handler", e);
             snackbar(getString(R.string.voice_test_failed));
         }
-    }
-
-    private void showSubsAdvancedDialog() {
-        String allowCmd = "adb shell appops set --user 0 " + getPackageName()
-                + " PROJECT_MEDIA allow";
-        String resetCmd = "adb shell appops set --user 0 " + getPackageName()
-                + " PROJECT_MEDIA default";
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.subs_advanced_title)
-                .setMessage(getString(R.string.subs_advanced_body, allowCmd, resetCmd))
-                .setPositiveButton(android.R.string.ok, null)
-                .setNeutralButton(R.string.subs_advanced_copy, (d, w) -> {
-                    android.content.ClipboardManager cm =
-                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", allowCmd));
-                    snackbar(getString(R.string.subs_advanced_copied));
-                })
-                .show();
     }
 
     private void showHelpDialog() {
