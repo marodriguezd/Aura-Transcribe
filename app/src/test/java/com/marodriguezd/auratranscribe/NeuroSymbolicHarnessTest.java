@@ -260,6 +260,35 @@ public class NeuroSymbolicHarnessTest {
     }
 
     @Test
+    public void localPromptCarriesNoThinkDirectiveOnBothPromptPaths() {
+        // Default built-in path: the assembled system prompt (compact
+        // prompt, with or without cursor context) ends with the
+        // directive, so the local engine never starts a reasoning pass.
+        NeuroSymbolicHarness.LocalPrompt compact =
+                NeuroSymbolicHarness.buildLocalPrompt(
+                        "ignored built-in", true, "hola mundo",
+                        DictationContext.EMPTY, false);
+        assertTrue(compact.systemPrompt.endsWith(
+                NeuroSymbolicHarness.NO_THINK_DIRECTIVE));
+
+        // Custom-profile path: the user's own rendered prompt gains the
+        // directive too — it is a property of the local engine path,
+        // not of one prompt body.
+        NeuroSymbolicHarness.LocalPrompt custom =
+                NeuroSymbolicHarness.buildLocalPrompt(
+                        "Fix grammar: ${output}", false, "hola mundo",
+                        DictationContext.EMPTY, false);
+        assertTrue(custom.systemPrompt.contains(
+                NeuroSymbolicHarness.NO_THINK_DIRECTIVE));
+
+        // The directive is appended at assembly time only: the shared
+        // compact constant does not carry it, so a prompt body resolved
+        // for the cloud path (the same default text) never contains it.
+        assertFalse(NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT.contains(
+                NeuroSymbolicHarness.NO_THINK_DIRECTIVE));
+    }
+
+    @Test
     public void compactLocalPromptConvertsUnambiguousNumberWordsToDigits() {
         // The compact prompt must carry the same rule as the factory
         // pp_default_prompt. An earlier wording listed "numbers" among

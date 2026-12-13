@@ -50,6 +50,11 @@ public class PostProcessor {
     public static final String LOCAL_MODEL_TOO_LARGE_ERROR =
             "Selected GGUF model is too large for this device's RAM";
     static final long LOCAL_INFERENCE_TIMEOUT_MS = 30_000L;
+    /** Fixed sampling temperature for cloud post-processing requests:
+     *  the same low value the local engine's sampler uses, so both
+     *  refinement paths share one standard instead of the cloud path
+     *  silently inheriting each provider's default. */
+    static final double CLOUD_TEMPERATURE = 0.2;
     private static final int CONNECT_TIMEOUT_SECONDS = 30;
     private static final int READ_TIMEOUT_SECONDS = 60;
     private static final int WRITE_TIMEOUT_SECONDS = 60;
@@ -495,6 +500,7 @@ public class PostProcessor {
             JSONObject json = new JSONObject()
                     .put("model", model)
                     .put("stream", false)
+                    .put("temperature", CLOUD_TEMPERATURE)
                     .put("messages", messages);
             RequestBody body = RequestBody.create(json.toString(), JSON);
             Request.Builder requestBuilder = new Request.Builder()

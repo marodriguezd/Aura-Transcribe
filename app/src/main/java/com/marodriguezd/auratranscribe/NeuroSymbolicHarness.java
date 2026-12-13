@@ -167,6 +167,21 @@ public final class NeuroSymbolicHarness {
         }
     }
 
+    /** Directive the local engines (Qwen3 family, SmolLM3) honour to
+     *  skip their reasoning pass. Without it they generate a
+     *  {@code <think>} block that the output sanitizer then discards —
+     *  latency paid for tokens nobody reads. {@link #buildLocalPrompt}
+     *  appends it to every system prompt bound for the local engine,
+     *  and only there: it is added at local-prompt assembly time, never
+     *  baked into a prompt body, so cloud requests never see it. */
+    static final String NO_THINK_DIRECTIVE = "/no_think";
+
+    private static String withNoThinkDirective(String systemPrompt) {
+        String safe = systemPrompt != null ? systemPrompt : "";
+        if (safe.contains(NO_THINK_DIRECTIVE)) return safe;
+        return safe.isEmpty() ? NO_THINK_DIRECTIVE : safe + "\n" + NO_THINK_DIRECTIVE;
+    }
+
     private NeuroSymbolicHarness() {}
 
     public static PreResult preProcess(String rawTranscript,
@@ -213,7 +228,7 @@ public final class NeuroSymbolicHarness {
             String system = cappedBefore.isEmpty()
                     ? COMPACT_LOCAL_SYSTEM_PROMPT
                     : COMPACT_LOCAL_SYSTEM_PROMPT + "\nText before cursor: " + cappedBefore;
-            return new LocalPrompt(system, safePrepared);
+            return new LocalPrompt(withNoThinkDirective(system), safePrepared);
         }
 
         boolean injected = resolvedPrompt != null && resolvedPrompt.contains("${output}");
@@ -223,7 +238,7 @@ public final class NeuroSymbolicHarness {
         String userPrompt = injected
                 ? "Apply the instructions to the transcript above."
                 : safePrepared;
-        return new LocalPrompt(cleanSystem, userPrompt);
+        return new LocalPrompt(withNoThinkDirective(cleanSystem), userPrompt);
     }
 
     // ------------------------------------------------------------------
