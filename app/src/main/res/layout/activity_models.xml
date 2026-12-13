@@ -132,18 +132,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_recommended_packs"
+                        android:id="@+id/btn_recommendations"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/models_recommended_packs"
-                        android:layout_marginBottom="8dp"/>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_recommended_models"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/models_recommended_models"
+                        android:text="@string/models_recommendations"
                         android:layout_marginBottom="8dp"/>
 
                     <com.google.android.material.button.MaterialButton

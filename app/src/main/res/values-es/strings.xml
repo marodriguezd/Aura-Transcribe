@@ -58,7 +58,7 @@
     <string name="models_title">Modelos de voz</string>
     <string name="models_section">Modelo de voz</string>
     <string name="models_active_section">Modelo activo</string>
-    <string name="models_recommended_packs">Packs recomendados</string>
+    <string name="models_recommendations">Recomendaciones</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelos recomendados</string>
     <string name="modelpack_dialog_title">Packs de modelos</string>
@@ -82,7 +82,6 @@
     <string name="pack_install_failed">No se pudo instalar el pack %1$s. No se activó nada.</string>
     <string name="pack_activated">Pack activado: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
-    <string name="models_recommended_packs_title">Modelos recomendados</string>
     <string name="model_desc_parakeet110m">Solo inglés, pequeño y rápido</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (210 MB)</string>
     <string name="model_desc_sensevoice">Inglés, chino, cantonés, japonés, coreano; rápido</string>
