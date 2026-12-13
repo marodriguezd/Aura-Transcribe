@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
@@ -85,6 +86,32 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         findViewById(R.id.btn_live_subs_start).setOnClickListener(v -> beginSubtitleFlow());
         findViewById(R.id.btn_save_subtitle_srt).setOnClickListener(
                 v -> srtSaveLauncher.launch("subtitles.srt"));
+        findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
+    }
+
+    /**
+     * The PROJECT_MEDIA appops help lives here, next to the session it
+     * belongs to, so every subtitle control sits on this one screen
+     * (the Settings card only keeps the entry point).
+     */
+    private void showSubsAdvancedDialog() {
+        String allowCmd = "adb shell appops set --user 0 " + getPackageName()
+                + " PROJECT_MEDIA allow";
+        String resetCmd = "adb shell appops set --user 0 " + getPackageName()
+                + " PROJECT_MEDIA default";
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.subs_advanced_title)
+                .setMessage(getString(R.string.subs_advanced_body, allowCmd, resetCmd))
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.subs_advanced_copy, (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", allowCmd));
+                    Snackbar.make(findViewById(android.R.id.content),
+                            getString(R.string.subs_advanced_copied),
+                            Snackbar.LENGTH_LONG).show();
+                })
+                .show();
     }
 
     @Override
