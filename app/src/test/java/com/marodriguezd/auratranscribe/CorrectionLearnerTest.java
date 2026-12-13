@@ -249,6 +249,46 @@ public class CorrectionLearnerTest {
     }
 
     @Test
+    public void multiWordFoldCorrectionRecordsAndPromotesEveryPair() {
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation("dictando en nueva york hoy",
+                        "dictando en Nueva York hoy"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("nueva => Nueva"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("york => York"));
+
+        assertEquals(CorrectionLearner.Outcome.PROMOTED,
+                learner.recordObservation("viajo a nueva york mañana",
+                        "viajo a Nueva York mañana"));
+        assertEquals("nueva => Nueva\nyork => York", customWords());
+        assertTrue(learner.loadCandidates().isEmpty());
+    }
+
+    @Test
+    public void multiWordEditsThatRewriteAnyWordStayUnlearnable() {
+        // One fold fix plus a real rewrite: the whole edit is rejected.
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("the big cat slept", "The big dog slept"));
+        // Two genuine word swaps.
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("hello brave world", "goodbye quiet world"));
+        // Four fold fixes exceed the multi-word cap.
+        assertEquals(CorrectionLearner.Outcome.IGNORED,
+                learner.recordObservation("uno dos tres cuatro", "Uno Dos Tres Cuatro"));
+        assertTrue(learner.loadCandidates().isEmpty());
+        assertEquals(2, CorrectionLearner.extractCorrectionPairs(
+                "hola nemotron", "Hola Nemotron").size());
+        assertTrue(CorrectionLearner.extractCorrectionPairs(
+                "the big cat", "The big dog").isEmpty());
+    }
+
+    @Test
+    public void theSamePairTwiceInOneTextCountsAsOneSighting() {
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation("york york", "York York"));
+        assertEquals(Integer.valueOf(1), learner.loadCandidates().get("york => York"));
+    }
+
+    @Test
     public void extendedWindowAcceptsLateEditsAndSlidesWithEachEdit() {
         long t0 = 1_000L;
         CorrectionLearner.ObservationWindow sliding =

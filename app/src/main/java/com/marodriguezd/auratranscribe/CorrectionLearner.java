@@ -18,6 +18,8 @@ public final class CorrectionLearner {
     public static final String CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES;
     public static final int MIN_PROMOTIONS = 2;
     public static final int MAX_CANDIDATES = 200;
+    /** Most words a single multi-word fold correction may span. */
+    public static final int MAX_FOLD_CORRECTION_WORDS = 3;
     public static final int MIN_WORD_LENGTH = 3;
     public static final int MAX_WORD_LENGTH = 40;
     public static final long OBSERVATION_WINDOW_MS = 10_000L;
@@ -142,7 +144,49 @@ public final class CorrectionLearner {
     }
 
     /**
-     * Records one observed correction as a pair candidate
+     * Every learnable correction in one observed edit: the classic
+     * single-word correction of {@link #extractCorrectionPair}, or —
+     * when the edit changes two or three words — a multi-word
+     * correction only if <em>every</em> changed word is the same word
+     * modulo case and accents (a fold correction: "nueva york" →
+     * "Nueva York"). That is the strictest plausibility class the
+     * single-word path already trusts; a multi-word edit that rewrites
+     * any word for a different one stays unlearnable, because at two
+     * words the false-positive cost of guessing explodes. Punctuation
+     * edits are invisible here by design: the tokenizer strips
+     * surrounding punctuation before anything is compared.
+     */
+    public static List<String[]> extractCorrectionPairs(String originalInserted,
+                                                        String observedEdited) {
+        String[] single = extractCorrectionPair(originalInserted, observedEdited);
+        if (single != null) {
+            List<String[]> one = new ArrayList<>(1);
+            one.add(single);
+            return one;
+        }
+        if (originalInserted == null || observedEdited == null) {
+            return Collections.emptyList();
+        }
+        List<String> orig = tokenize(originalInserted), obs = tokenize(observedEdited);
+        if (orig.isEmpty() || orig.size() != obs.size()) return Collections.emptyList();
+        List<String[]> pairs = new ArrayList<>();
+        for (int i = 0; i < orig.size(); i++) {
+            String heard = orig.get(i), corrected = obs.get(i);
+            if (heard.equals(corrected)) continue;
+            if (!foldForComparison(heard).equals(foldForComparison(corrected))
+                    || !isValidCandidateWord(corrected)) {
+                return Collections.emptyList();
+            }
+            pairs.add(new String[]{heard, corrected});
+        }
+        if (pairs.size() < 2 || pairs.size() > MAX_FOLD_CORRECTION_WORDS) {
+            return Collections.emptyList();
+        }
+        return pairs;
+    }
+
+    /**
+     * Records one observed correction as pair candidates
      * ({@code heard => corrected}). The pair — not just the corrected
      * word — is what gets learned: on the {@link #MIN_PROMOTIONS}th
      * sighting the pair line joins the dictionary, where the Rust
@@ -155,28 +199,41 @@ public final class CorrectionLearner {
      */
     public Outcome recordObservation(String originalInserted, String observedEdited) {
         if (filesDir == null) return Outcome.IGNORED;
-        String[] pair = extractCorrectionPair(originalInserted, observedEdited);
-        if (pair == null) return Outcome.IGNORED;
-        String candidate = pairCandidateKey(pair[0], pair[1]);
+        List<String[]> pairs = extractCorrectionPairs(originalInserted, observedEdited);
+        if (pairs.isEmpty()) return Outcome.IGNORED;
         synchronized (IO_LOCK) {
             Set<String> existingWords = loadCustomWordsSetLocked();
             Map<String, Integer> candidates = loadCandidatesLocked();
-            if (existingWords.contains(candidate) || existingWords.contains(pair[1])) {
-                if (candidates.remove(candidate) != null) saveCandidatesLocked(candidates);
-                return Outcome.IGNORED;
+            boolean changed = false, recorded = false, promoted = false;
+            Set<String> seenInThisObservation = new LinkedHashSet<>();
+            for (String[] pair : pairs) {
+                String candidate = pairCandidateKey(pair[0], pair[1]);
+                // The same correction twice in one text is one sighting,
+                // never two: the two-sighting rule counts observations.
+                if (!seenInThisObservation.add(candidate)) continue;
+                if (existingWords.contains(candidate) || existingWords.contains(pair[1])) {
+                    if (candidates.remove(candidate) != null) changed = true;
+                    continue;
+                }
+                int nextCount = candidates.getOrDefault(candidate, 0) + 1;
+                if (nextCount < MIN_PROMOTIONS) {
+                    candidates.remove(candidate);
+                    candidates.put(candidate, nextCount);
+                    recorded = true;
+                    changed = true;
+                    continue;
+                }
+                if (!appendCustomWordLocked(candidate)) continue;
+                existingWords.add(candidate);
+                if (candidates.remove(candidate) != null) changed = true;
+                promoted = true;
             }
-            int nextCount = candidates.getOrDefault(candidate, 0) + 1;
-            if (nextCount < MIN_PROMOTIONS) {
-                candidates.remove(candidate);
-                candidates.put(candidate, nextCount);
+            if (changed) {
                 trimCandidatesLocked(candidates);
                 saveCandidatesLocked(candidates);
-                return Outcome.RECORDED_CANDIDATE;
             }
-            if (!appendCustomWordLocked(candidate)) return Outcome.IGNORED;
-            candidates.remove(candidate);
-            saveCandidatesLocked(candidates);
-            return Outcome.PROMOTED;
+            if (promoted) return Outcome.PROMOTED;
+            return recorded ? Outcome.RECORDED_CANDIDATE : Outcome.IGNORED;
         }
     }
 
