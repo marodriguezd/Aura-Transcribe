@@ -278,6 +278,9 @@
     <string name="cw_saved">Saved</string>
     <string name="cw_save_error">Failed to save the dictionary</string>
     <string name="cw_auto_learn_enable">Auto-learn corrected words</string>
+    <string name="cw_auto_learn_desc">Aura learns when you correct a word right after dictating: the correction is remembered and joins your dictionary when it happens twice. In other apps it can only see your corrections while the Aura keyboard or the accessibility service is active; edits you make in Notes always teach it.</string>
+    <string name="cw_auto_learn_status_active">Learning is active right now.</string>
+    <string name="cw_auto_learn_status_no_surface">On, but not watching other apps right now: switch to the Aura keyboard or turn on the accessibility service so Aura can see your corrections there.</string>
     <string name="cw_search_hint">Search words</string>
     <string name="cw_empty">No custom words yet. Add names, places and terms you want recognized correctly.</string>
     <string name="cw_no_results">No words match your search.</string>

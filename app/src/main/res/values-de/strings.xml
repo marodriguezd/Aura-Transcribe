@@ -262,6 +262,9 @@
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Das Wörterbuch konnte nicht gespeichert werden</string>
     <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
+    <string name="cw_auto_learn_desc">Aura lernt, wenn du ein Wort direkt nach dem Diktieren korrigierst: Die Korrektur wird gespeichert und beim zweiten Mal in dein Wörterbuch übernommen. In anderen Apps kann Aura deine Korrekturen nur sehen, solange die Aura-Tastatur oder der Bedienungshilfedienst aktiv ist; Änderungen in Notizen lehren Aura immer.</string>
+    <string name="cw_auto_learn_status_active">Lernen ist gerade aktiv.</string>
+    <string name="cw_auto_learn_status_no_surface">Eingeschaltet, beobachtet andere Apps aber gerade nicht: Wechsle zur Aura-Tastatur oder aktiviere den Bedienungshilfedienst, damit Aura deine Korrekturen dort sehen kann.</string>
     <string name="cw_search_hint">Wörter suchen</string>
     <string name="cw_empty">Noch keine eigenen Wörter. Füge Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
     <string name="cw_no_results">Kein Wort passt zu deiner Suche.</string>

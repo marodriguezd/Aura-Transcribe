@@ -262,6 +262,9 @@
     <string name="cw_saved">Enregistré</string>
     <string name="cw_save_error">Échec de l\'enregistrement du dictionnaire</string>
     <string name="cw_auto_learn_enable">Apprendre automatiquement les mots corrigés</string>
+    <string name="cw_auto_learn_desc">Aura apprend lorsque vous corrigez un mot juste après l\'avoir dicté : la correction est retenue et rejoint votre dictionnaire la deuxième fois qu\'elle se produit. Dans les autres applications, Aura ne peut voir vos corrections que si le clavier Aura ou le service d\'accessibilité est actif ; les modifications faites dans Notes lui apprennent toujours.</string>
+    <string name="cw_auto_learn_status_active">L\'apprentissage est actif en ce moment.</string>
+    <string name="cw_auto_learn_status_no_surface">Activé, mais sans observation des autres applications pour le moment : passez au clavier Aura ou activez le service d\'accessibilité pour qu\'Aura puisse y voir vos corrections.</string>
     <string name="cw_search_hint">Rechercher des mots</string>
     <string name="cw_empty">Aucun mot personnalisé pour l\'instant. Ajoutez les noms, lieux et termes à reconnaître correctement.</string>
     <string name="cw_no_results">Aucun mot ne correspond à votre recherche.</string>
