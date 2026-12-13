@@ -224,6 +224,12 @@ enum CommandKind {
     /// Emits a closing quote/paren attached to the previous word; only
     /// fires while a matching opening is still unclosed in this text.
     Close(char),
+    /// `borra eso` / "scratch that": drops the last sentence of the text
+    /// being cleaned. Only fires at the very end of the text and only
+    /// when an earlier sentence survives, so it can never erase a whole
+    /// dictation; reaching back into already-delivered text is outside
+    /// what this layer ever sees.
+    Scratch,
 }
 
 /// A spoken command: one or more phrase spellings (lowercase words;
@@ -383,6 +389,18 @@ const COMMANDS: &[Command] = &[
             "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
             "when", "phrase", "word", "words", "command",
         ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["borra", "eso"]],
+        kind: CommandKind::Scratch,
+        block_prev: &[],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["scratch", "that"]],
+        kind: CommandKind::Scratch,
+        block_prev: &[],
         block_next: &[],
     },
     // ---- Single words ----------------------------------------------------
@@ -599,6 +617,62 @@ fn fire_command(
                 *open_quotes -= 1;
             }
             Some(end)
+        }
+        CommandKind::Scratch => {
+            // The phrase must end the text (one trailing separator at
+            // most): mid-text it is ordinary prose, not a command.
+            let tail_ok = matches!(&tokens[end..], [] | [Token::Sep(_)]);
+            if !tail_ok {
+                return None;
+            }
+            // Sentence boundaries already present in the output (real
+            // punctuation, a break, or one a command just emitted).
+            let mut bounds: Vec<usize> = Vec::new();
+            for (idx, t) in out.iter().enumerate() {
+                if let Token::Sep(s) = t {
+                    if s.chars().any(|c| matches!(c, '.' | '!' | '?' | '…' | '\n')) {
+                        bounds.push(idx);
+                    }
+                }
+            }
+            let last = *bounds.last()?;
+            let words_after = out[last + 1..].iter().any(|t| matches!(t, Token::Word(_)));
+            let keep = if words_after {
+                // "S1. S2 borra eso": scratch the unpunctuated tail S2.
+                last
+            } else if bounds.len() >= 2 {
+                // "S1. S2. borra eso": scratch the punctuated S2.
+                let prev = bounds[bounds.len() - 2];
+                let words_between = out[prev + 1..last]
+                    .iter()
+                    .any(|t| matches!(t, Token::Word(_)));
+                if !words_between {
+                    return None;
+                }
+                prev
+            } else {
+                // A lone sentence is never scratched: the layer's
+                // never-erase invariant would resurrect the text anyway,
+                // command words included.
+                return None;
+            };
+            if !out[..keep].iter().any(|t| matches!(t, Token::Word(_))) {
+                return None;
+            }
+            // Keep the boundary separator only through its boundary char.
+            let trimmed = match &out[keep] {
+                Token::Sep(s) => s
+                    .char_indices()
+                    .rev()
+                    .find(|(_, c)| matches!(c, '.' | '!' | '?' | '…' | '\n'))
+                    .map(|(idx, c)| s[..idx + c.len_utf8()].to_string()),
+                _ => None,
+            };
+            out.truncate(keep + 1);
+            if let (Some(t), Some(Token::Sep(s))) = (trimmed, out.last_mut()) {
+                *s = t;
+            }
+            Some(tokens.len())
         }
     }
 }
@@ -1099,6 +1173,44 @@ mod tests {
             "cuando abre comillas sale una marca",
             "Cuando abre comillas sale una marca",
         );
+    }
+
+    // ---- Scratch that ------------------------------------------------------
+
+    #[test]
+    fn scratch_that_removes_the_last_sentence() {
+        check("primera frase. segunda frase borra eso", "Primera frase.");
+        check("primera frase. segunda frase. borra eso", "Primera frase.");
+        check(
+            "this is the first part. this is the second scratch that",
+            "This is the first part.",
+        );
+        // The boundary may be one a command emitted in the same pass…
+        check(
+            "primera frase punto segunda frase borra eso",
+            "Primera frase.",
+        );
+        // …or a line/paragraph break.
+        check("línea uno nueva línea línea dos borra eso", "Línea uno");
+        check("parte uno punto y aparte parte dos borra eso", "Parte uno");
+    }
+
+    #[test]
+    fn scratch_that_is_bounded() {
+        // A lone sentence is never scratched.
+        check("no sé qué decir borra eso", "No sé qué decir borra eso");
+        check(
+            "just one sentence scratch that",
+            "Just one sentence scratch that",
+        );
+        check("borra eso", "Borra eso");
+        // Mid-text the phrase is ordinary prose.
+        check(
+            "primera frase. borra eso y luego seguimos",
+            "Primera frase. Borra eso y luego seguimos",
+        );
+        // The surviving sentence keeps its own ending untouched.
+        check("¿vienes mañana? mejor no borra eso", "¿Vienes mañana?");
     }
 
     #[test]
