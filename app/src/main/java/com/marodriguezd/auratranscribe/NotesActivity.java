@@ -3,12 +3,8 @@ package com.marodriguezd.auratranscribe;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -19,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.textfield.TextInputEditText;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -110,25 +107,17 @@ public class NotesActivity extends AppCompatActivity {
 
     private void showNoteDialog(final NotesStore.Entry existing) {
         final boolean isEdit = existing != null;
-        EditText input = new EditText(this);
-        input.setHint(R.string.notes_hint);
-        input.setInputType(InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setMinLines(3);
+        View dialogView = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_note_edit, null);
+        TextInputEditText input = dialogView.findViewById(R.id.edit_note_text);
         if (isEdit) {
             input.setText(existing.text);
             input.setSelection(existing.text.length());
         }
-        int padding = (int) (24 * getResources().getDisplayMetrics().density);
-        FrameLayout container = new FrameLayout(this);
-        container.setPadding(padding, padding / 2, padding, 0);
-        container.addView(input, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         new MaterialAlertDialogBuilder(this)
                 .setTitle(isEdit ? R.string.notes_edit_title : R.string.notes_add_title)
-                .setView(container)
+                .setView(dialogView)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.cw_save, (dialog, which) -> {
                     if (isFinishing() || isDestroyed()) return;
