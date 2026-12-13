@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Totalmente sin conexión, privado y rápido.</string>
+    <string name="setup_card_title">Configura Aura</string>
+    <string name="setup_card_subtitle">Unos pocos pasos cortos y Aura podrá dictar en cualquier sitio. El último es opcional.</string>
+    <string name="setup_step_model">Descarga un modelo de voz</string>
+    <string name="setup_step_overlay">Permite la burbuja flotante sobre otras aplicaciones</string>
+    <string name="setup_step_accessibility">Opcional: accesibilidad — inserción directa y aprendizaje de tus correcciones</string>
 
     <string name="section_ime">Alternativa: teclado de voz</string>
     <string name="desc_ime">¿Prefieres un teclado dedicado? Activa el teclado Aura Transcribe y cambia a él desde el selector de teclados cuando quieras la entrada de voz como teclado propio.</string>
@@ -411,6 +416,9 @@
     <string name="floating_notification_hidden_body">Burbuja oculta: toca para mostrarla</string>
     <string name="floating_action_insert">Insertar</string>
     <string name="floating_hint_tap_or_hold">Toca para dictar · mantén pulsada la burbuja para hablar</string>
+    <string name="floating_tutorial_title">Conoce tu burbuja</string>
+    <string name="floating_tutorial_body">Toca la burbuja para dictar, o mantenla pulsada mientras hablas y suelta al terminar. Arrástrala hasta la ✕ para ocultarla durante diez minutos. Dónde va tu texto: con la accesibilidad activada, se escribe directamente en el campo; sin ella, queda en el portapapeles y el botón Insertar de esta tarjeta lo coloca.</string>
+    <string name="floating_tutorial_dismiss">Entendido</string>
     <string name="floating_session_limit_warning">Queda 1 minuto de dictado</string>
     <string name="floating_action_more">Más acciones</string>
     <string name="floating_bubble_mode_compact">Burbuja compacta</string>
@@ -419,10 +427,10 @@
     <string name="floating_overlay_permission_msg">Concede el permiso de Mostrar sobre otras aplicaciones para usar la burbuja flotante de dictado.</string>
     <string name="restricted_guide_title">Un paso extra de Android</string>
     <string name="restricted_guide_intro">Aura se instaló desde fuera de Google Play, así que Android bloquea este permiso hasta que permitas los ajustes restringidos una vez. Lleva menos de un minuto:</string>
-    <string name="restricted_guide_step1">1. Abre la ficha de la app de Aura (botón de abajo).</string>
-    <string name="restricted_guide_step2">2. Toca los tres puntos (⋮) de arriba a la derecha, elige «Permitir ajustes restringidos» y confirma con tu PIN o huella.</string>
-    <string name="restricted_guide_step3_overlay">3. Vuelve aquí y activa la burbuja otra vez: Android ya te dejará permitir «Mostrar sobre otras aplicaciones».</string>
-    <string name="restricted_guide_step3_accessibility">3. Vuelve aquí y continúa: Android ya te dejará activar el servicio de accesibilidad de Aura.</string>
+    <string name="restricted_guide_step1">Abre la ficha de la app de Aura (botón de abajo).</string>
+    <string name="restricted_guide_step2">Toca los tres puntos (⋮) de arriba a la derecha, elige «Permitir ajustes restringidos» y confirma con tu PIN o huella.</string>
+    <string name="restricted_guide_step3_overlay">Vuelve aquí y activa la burbuja otra vez: Android ya te dejará permitir «Mostrar sobre otras aplicaciones».</string>
+    <string name="restricted_guide_step3_accessibility">Vuelve aquí y continúa: Android ya te dejará activar el servicio de accesibilidad de Aura.</string>
     <string name="restricted_guide_open_app_info">Abrir la ficha de la app</string>
     <string name="restricted_guide_continue">Ya lo hice — continuar</string>
     <string name="restricted_guide_later">Ahora no</string>
@@ -436,14 +444,20 @@
     <string name="a11y_disclosure_title">¿Insertar el texto dictado automáticamente?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe puede escribir lo que dictas directamente en el campo de texto que estás usando en otra aplicación. Android solo lo permite con acceso de accesibilidad, así que decides tú: esto es exactamente lo que implica, antes de que se te pida.</string>
     <string name="a11y_disclosure_what_title">Qué puede ver la aplicación</string>
-    <string name="a11y_disclosure_what_body">Mientras está activado, el servicio puede leer el campo de texto donde tienes el cursor, para insertar ahí tu dictado y colocar bien el cursor. No lee otras partes de la pantalla, no explora tus aplicaciones y no recopila ni guarda lo que haya en el campo.</string>
+    <string name="a11y_disclosure_what_body">Mientras está activado, el servicio puede leer el campo de texto donde tienes el cursor, para insertar ahí tu dictado y colocar bien el cursor. No lee otras partes de la pantalla, no explora tus aplicaciones y no recopila ni guarda lo que haya en el campo. También se fija en los cambios que haces en el texto que acaba de insertar, y así aprende de tus correcciones.</string>
     <string name="a11y_disclosure_why_title">Por qué es opcional</string>
     <string name="a11y_disclosure_why_body">Todo lo demás funciona sin esto. Cuando el acceso de accesibilidad está desactivado, tu dictado se copia al portapapeles y lo pegas tú: un paso más, ningún permiso más.</string>
+    <string name="a11y_disclosure_unlocks_title">Qué desbloquea</string>
+    <string name="a11y_disclosure_unlocks_body">Con el acceso de accesibilidad se activan tres cosas. Tu dictado se inserta directamente en el campo, sin pasar por el portapapeles. La burbuja flotante sigue el campo de texto que estás usando y se ancla junto a tu cursor. Y Aura aprende de tus correcciones: cuando corriges una palabra que acaba de insertar, guarda la corrección en tu diccionario personal — solo en este dispositivo — para que la próxima vez esa palabra salga bien.</string>
     <string name="a11y_disclosure_control_title">Tú mantienes el control</string>
     <string name="a11y_disclosure_control_body">Nada se activa hasta que lo actives en los ajustes de Android, y puedes revocarlo ahí en cualquier momento, o desactivando la burbuja flotante dentro de Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continuar a los ajustes de accesibilidad</string>
     <string name="a11y_disclosure_decline">Ahora no</string>
     <string name="a11y_disclosure_no_settings">No se pudieron abrir los ajustes de Android en este dispositivo.</string>
+    <string name="a11y_disclosure_status_enabled">La accesibilidad está activada. Ahora la burbuja flotante puede insertar tu dictado directamente y aprender de tus correcciones. Toca «Listo», activa la burbuja y prueba a dictar algo.</string>
+    <string name="a11y_disclosure_status_not_yet">La accesibilidad aún no está activada. Si Android bloqueó el interruptor, toca «Intentarlo de nuevo»: la guía te enseña primero a permitir los ajustes restringidos. Después activa Aura en los ajustes de accesibilidad.</string>
+    <string name="a11y_disclosure_done">Listo</string>
+    <string name="a11y_disclosure_retry">Intentarlo de nuevo</string>
     <string name="a11y_copied_to_clipboard">Copiado al portapapeles: pégalo donde quieras</string>
     <string name="accessibility_paste_failed">Error al pegar texto</string>
     <string name="floating_card_title">Dictado flotante y accesibilidad</string>
@@ -452,6 +466,7 @@
     <string name="desc_floating_field_scope">La burbuja aparece cuando enfocas un campo de texto en otra app y se aparta en el resto de casos. Requiere acceso de accesibilidad.</string>
     <string name="btn_overlay_permission">Permiso de superposición</string>
     <string name="btn_accessibility_permission">Permiso de accesibilidad</string>
+    <string name="desc_floating_accessibility_gain">Con accesibilidad: tu dictado se escribe directamente en el campo y Aura aprende las palabras que corriges.</string>
 
     <!-- Entrada de audio y micrófonos -->
     <string name="section_audio_input">Entrada de audio y micrófonos</string>

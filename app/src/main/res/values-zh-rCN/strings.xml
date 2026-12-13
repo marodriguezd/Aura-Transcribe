@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">完全离线、私密、快速。</string>
+    <string name="setup_card_title">设置 Aura</string>
+    <string name="setup_card_subtitle">只需几个简短步骤，Aura 就能随处听写。最后一步是可选的。</string>
+    <string name="setup_step_model">下载语音模型</string>
+    <string name="setup_step_overlay">允许悬浮气泡显示在其他应用上层</string>
+    <string name="setup_step_accessibility">可选：无障碍——直接插入并学习您的纠正</string>
 
     <string name="section_ime">备选方案：语音键盘</string>
     <string name="desc_ime">想要专用键盘？启用 Aura Transcribe 键盘，然后在需要语音输入时从键盘切换器切换到它。</string>
@@ -426,6 +431,9 @@
     <string name="floating_notification_hidden_body">气泡已隐藏——点按即可重新显示</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_tutorial_title">认识一下悬浮气泡</string>
+    <string name="floating_tutorial_body">点按气泡即可听写，或按住它说话、松开完成。把它拖到 ✕ 上可隐藏十分钟。文本的去向：开启无障碍后，文本会直接输入到输入框中；未开启时，文本会暂存在剪贴板，点按此卡片上的「插入」按钮即可放入。</string>
+    <string name="floating_tutorial_dismiss">知道了</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_bubble_mode_compact">紧凑气泡</string>
@@ -434,10 +442,10 @@
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="restricted_guide_title">Android 需要多做一步</string>
     <string name="restricted_guide_intro">Aura 是从 Google Play 以外安装的，因此 Android 会阻止此权限，直到您允许一次受限设置。不到一分钟即可完成：</string>
-    <string name="restricted_guide_step1">1. 打开 Aura 的应用信息页面（下方按钮）。</string>
-    <string name="restricted_guide_step2">2. 点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
-    <string name="restricted_guide_step3_overlay">3. 回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
-    <string name="restricted_guide_step3_accessibility">3. 回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
+    <string name="restricted_guide_step1">打开 Aura 的应用信息页面（下方按钮）。</string>
+    <string name="restricted_guide_step2">点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
+    <string name="restricted_guide_step3_overlay">回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
+    <string name="restricted_guide_step3_accessibility">回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
     <string name="restricted_guide_open_app_info">打开应用信息</string>
     <string name="restricted_guide_continue">已完成 — 继续</string>
     <string name="restricted_guide_later">暂不</string>
@@ -457,14 +465,20 @@
     <string name="a11y_disclosure_title">自动插入听写文本吗？</string>
     <string name="a11y_disclosure_intro">Aura Transcribe 可以把您听写的内容直接放入您在其他应用中使用的文本框。Android 仅在获得无障碍权限后才允许这样做，由您决定——在询问之前，这里会准确说明含义。</string>
     <string name="a11y_disclosure_what_title">应用能看到什么</string>
-    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。</string>
+    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。它还会留意您对刚插入文本所做的修改，从而从您的纠正中学习。</string>
     <string name="a11y_disclosure_why_title">为什么是可选项</string>
     <string name="a11y_disclosure_why_body">其他功能都不需要它。关闭无障碍权限时，听写结果会复制到剪贴板，由您自行粘贴——多一步操作，无需额外权限。</string>
+    <string name="a11y_disclosure_unlocks_title">它能解锁什么</string>
+    <string name="a11y_disclosure_unlocks_body">开启无障碍权限后，会启用三项功能。听写内容会直接插入输入框，无需经过剪贴板。悬浮气泡会跟随您正在使用的文本框，并停靠在光标旁边。此外，Aura 会从您的纠正中学习：当您修正它刚插入的词时，它会把纠正保存在您的个人词典中——仅保存在本设备上——这样下次同一个词就能直接输出正确结果。</string>
     <string name="a11y_disclosure_control_title">始终由您掌控</string>
     <string name="a11y_disclosure_control_body">在您于 Android 设置中开启之前不会启用任何功能，您可以随时在那里撤销，或在 Aura Transcribe 内关闭悬浮气泡。</string>
     <string name="a11y_disclosure_consent">前往无障碍设置</string>
     <string name="a11y_disclosure_decline">暂不</string>
     <string name="a11y_disclosure_no_settings">无法在此设备上打开 Android 设置。</string>
+    <string name="a11y_disclosure_status_enabled">无障碍已开启。悬浮气泡现在可以直接插入听写内容，并从您的纠正中学习。点按「完成」，开启气泡，试着听写一段话。</string>
+    <string name="a11y_disclosure_status_not_yet">无障碍尚未开启。如果 Android 阻止了开关，请点按「重试」：指南会先带您允许受限设置。然后在无障碍设置中开启 Aura。</string>
+    <string name="a11y_disclosure_done">完成</string>
+    <string name="a11y_disclosure_retry">重试</string>
     <string name="a11y_copied_to_clipboard">已复制到剪贴板——去需要的地方粘贴吧</string>
     <string name="accessibility_paste_failed">粘贴文本失败</string>
     <string name="floating_card_title">悬浮听写与无障碍</string>
@@ -473,6 +487,7 @@
     <string name="desc_floating_field_scope">当您在其他应用中聚焦文本框时气泡出现，否则自动隐藏。需要无障碍权限。</string>
     <string name="btn_overlay_permission">悬浮窗权限</string>
     <string name="btn_accessibility_permission">无障碍权限</string>
+    <string name="desc_floating_accessibility_gain">开启无障碍后：听写内容会直接输入到输入框中，Aura 还会学习您纠正的词。</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">音频输入与麦克风</string>
