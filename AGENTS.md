@@ -249,6 +249,15 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
      (`IdleUnloadCoordinator`). The compact local prompt must keep the
      number-words→digits rule and protect only numbers already written as
      digits — the full prompt and the compact prompt state the same rules.
+   - **On-device generation never enables reasoning** (the maintainer's
+     budget rule: a phone's memory and compute are not spent on thinking
+     passes for cleanup tasks). Every system prompt assembled for the
+     local engine carries the `/no_think` directive — appended in
+     `NeuroSymbolicHarness.buildLocalPrompt`, the only local prompt
+     assembly point, for whichever model is loaded, never keyed to a
+     model family — and the engine's think-block stripping
+     (`crates/aura-llm` sanitize + Java `ReasoningOutput`) remains only
+     as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
 5. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
