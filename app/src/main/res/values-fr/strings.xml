@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Entièrement hors ligne, privé et rapide.</string>
+    <string name="setup_card_title">Configurer Aura</string>
+    <string name="setup_card_subtitle">Quelques étapes courtes et Aura pourra dicter partout. La dernière est facultative.</string>
+    <string name="setup_step_model">Télécharger un modèle vocal</string>
+    <string name="setup_step_overlay">Autoriser la bulle flottante au-dessus des autres applications</string>
+    <string name="setup_step_accessibility">Facultatif : accessibilité — insertion directe et apprentissage de vos corrections</string>
 
     <string name="section_ime">Alternative : clavier vocal</string>
     <string name="desc_ime">Vous préférez un clavier dédié ? Activez le clavier Aura Transcribe, puis passez-y depuis le sélecteur de clavier quand vous voulez la saisie vocale comme clavier à part entière.</string>
@@ -411,6 +416,9 @@
     <string name="floating_notification_hidden_body">Bulle masquée : touchez pour l\'afficher</string>
     <string name="floating_action_insert">Insérer</string>
     <string name="floating_hint_tap_or_hold">Touchez pour dicter · maintenez la bulle pour parler</string>
+    <string name="floating_tutorial_title">Faites connaissance avec la bulle</string>
+    <string name="floating_tutorial_body">Touchez la bulle pour dicter, ou maintenez-la pendant que vous parlez et relâchez pour terminer. Faites-la glisser sur le ✕ pour la masquer pendant dix minutes. Où va votre texte : avec l\'accessibilité activée, il est tapé directement dans le champ ; sans elle, il attend dans le presse-papiers et le bouton Insérer de cette carte le place.</string>
+    <string name="floating_tutorial_dismiss">Compris</string>
     <string name="floating_session_limit_warning">Il reste 1 minute de dictée</string>
     <string name="floating_action_more">Autres actions</string>
     <string name="floating_bubble_mode_compact">Bulle compacte</string>
@@ -419,10 +427,10 @@
     <string name="floating_overlay_permission_msg">Veuillez accorder l\'autorisation Afficher par-dessus d\'autres applications pour utiliser la bulle flottante de dictée.</string>
     <string name="restricted_guide_title">Une étape de plus demandée par Android</string>
     <string name="restricted_guide_intro">Aura a été installée en dehors de Google Play, donc Android bloque cette autorisation tant que vous n\'avez pas autorisé une fois les paramètres restreints. Cela prend moins d\'une minute :</string>
-    <string name="restricted_guide_step1">1. Ouvrez la page d\'infos de l\'application Aura (bouton ci-dessous).</string>
-    <string name="restricted_guide_step2">2. Touchez les trois points (⋮) en haut à droite, choisissez « Autoriser les paramètres restreints » et confirmez avec votre code PIN ou votre empreinte.</string>
-    <string name="restricted_guide_step3_overlay">3. Revenez ici et réactivez la bulle : Android vous laissera alors autoriser « Afficher au-dessus des autres applications ».</string>
-    <string name="restricted_guide_step3_accessibility">3. Revenez ici et continuez : Android vous laissera alors activer le service d\'accessibilité d\'Aura.</string>
+    <string name="restricted_guide_step1">Ouvrez la page d\'infos de l\'application Aura (bouton ci-dessous).</string>
+    <string name="restricted_guide_step2">Touchez les trois points (⋮) en haut à droite, choisissez « Autoriser les paramètres restreints » et confirmez avec votre code PIN ou votre empreinte.</string>
+    <string name="restricted_guide_step3_overlay">Revenez ici et réactivez la bulle : Android vous laissera alors autoriser « Afficher au-dessus des autres applications ».</string>
+    <string name="restricted_guide_step3_accessibility">Revenez ici et continuez : Android vous laissera alors activer le service d\'accessibilité d\'Aura.</string>
     <string name="restricted_guide_open_app_info">Ouvrir les infos de l\'app</string>
     <string name="restricted_guide_continue">C\'est fait — continuer</string>
     <string name="restricted_guide_later">Pas maintenant</string>
@@ -436,14 +444,20 @@
     <string name="a11y_disclosure_title">Insérer automatiquement le texte dicté ?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe peut écrire ce que vous dictez directement dans le champ de texte que vous utilisez dans une autre application. Android ne l\'autorise qu\'avec l\'accès Accessibilité, c\'est donc vous qui décidez : voici exactement ce que cela implique avant qu\'on vous le demande.</string>
     <string name="a11y_disclosure_what_title">Ce que l\'application peut voir</string>
-    <string name="a11y_disclosure_what_body">Tant que cette option est active, le service peut lire le champ de texte où se trouve votre curseur, afin d\'y insérer votre dictée et de placer correctement le curseur. Il ne lit pas le reste de l\'écran, ne parcourt pas vos applications et ne collecte ni ne conserve le contenu du champ.</string>
+    <string name="a11y_disclosure_what_body">Tant que cette option est active, le service peut lire le champ de texte où se trouve votre curseur, afin d\'y insérer votre dictée et de placer correctement le curseur. Il ne lit pas le reste de l\'écran, ne parcourt pas vos applications et ne collecte ni ne conserve le contenu du champ. Il remarque aussi les modifications que vous apportez au texte qu\'il vient d\'insérer, et c\'est ainsi qu\'il apprend de vos corrections.</string>
     <string name="a11y_disclosure_why_title">Pourquoi elle est facultative</string>
     <string name="a11y_disclosure_why_body">Tout le reste fonctionne sans elle. Lorsque l\'accès Accessibilité est désactivé, votre dictée est copiée dans le presse-papiers et vous la collez vous-même : une étape de plus, aucune autorisation supplémentaire.</string>
+    <string name="a11y_disclosure_unlocks_title">Ce qu\'elle débloque</string>
+    <string name="a11y_disclosure_unlocks_body">L\'accès Accessibilité active trois choses. Votre dictée est insérée directement dans le champ, sans passer par le presse-papiers. La bulle flottante suit le champ de texte que vous utilisez et s\'ancre près de votre curseur. Et Aura apprend de vos corrections : lorsque vous corrigez un mot qu\'elle vient d\'insérer, elle garde la correction dans votre dictionnaire personnel — sur cet appareil uniquement — pour que le même mot soit juste la prochaine fois.</string>
     <string name="a11y_disclosure_control_title">Vous gardez le contrôle</string>
     <string name="a11y_disclosure_control_body">Rien n\'est activé tant que vous ne l\'activez pas dans les paramètres Android, et vous pouvez le révoquer à tout moment à cet endroit, ou en désactivant la bulle flottante dans Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continuer vers les paramètres d\'accessibilité</string>
     <string name="a11y_disclosure_decline">Pas maintenant</string>
     <string name="a11y_disclosure_no_settings">Impossible d\'ouvrir les paramètres Android sur cet appareil.</string>
+    <string name="a11y_disclosure_status_enabled">L\'accessibilité est activée. La bulle flottante peut maintenant insérer votre dictée directement et apprendre de vos corrections. Touchez « Terminé », activez la bulle et essayez une dictée.</string>
+    <string name="a11y_disclosure_status_not_yet">L\'accessibilité n\'est pas encore activée. Si Android a bloqué l\'interrupteur, touchez « Réessayer » : le guide vous montre d\'abord comment autoriser les paramètres restreints. Activez ensuite Aura dans les paramètres d\'accessibilité.</string>
+    <string name="a11y_disclosure_done">Terminé</string>
+    <string name="a11y_disclosure_retry">Réessayer</string>
     <string name="a11y_copied_to_clipboard">Copié dans le presse-papiers : collez-le où vous voulez</string>
     <string name="accessibility_paste_failed">Échec du collage du texte</string>
     <string name="floating_card_title">Dictée flottante et accessibilité</string>
@@ -452,6 +466,7 @@
     <string name="desc_floating_field_scope">La bulle apparaît lorsque vous activez un champ de texte dans une autre app et s\'efface sinon. Nécessite l\'accès Accessibilité.</string>
     <string name="btn_overlay_permission">Autorisation de superposition</string>
     <string name="btn_accessibility_permission">Autorisation d\'accessibilité</string>
+    <string name="desc_floating_accessibility_gain">Avec l\'accessibilité : votre dictée est tapée directement dans le champ, et Aura apprend les mots que vous corrigez.</string>
 
     <!-- Entrée audio et microphones -->
     <string name="section_audio_input">Entrée audio et microphones</string>

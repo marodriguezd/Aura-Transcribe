@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Completamente offline, privato e veloce.</string>
+    <string name="setup_card_title">Configura Aura</string>
+    <string name="setup_card_subtitle">Pochi brevi passaggi e Aura potrà dettare ovunque. L\'ultimo è facoltativo.</string>
+    <string name="setup_step_model">Scarica un modello vocale</string>
+    <string name="setup_step_overlay">Consenti la bolla fluttuante sopra le altre app</string>
+    <string name="setup_step_accessibility">Facoltativo: accessibilità — inserimento diretto e apprendimento dalle tue correzioni</string>
 
     <string name="section_ime">Alternativa: tastiera vocale</string>
     <string name="desc_ime">Preferisci una tastiera dedicata? Attiva la tastiera Aura Transcribe, poi passa a essa dal selettore delle tastiere quando vuoi l\'immissione vocale come tastiera a sé.</string>
@@ -411,6 +416,9 @@
     <string name="floating_notification_hidden_body">Bolla nascosta: tocca per mostrarla</string>
     <string name="floating_action_insert">Inserisci</string>
     <string name="floating_hint_tap_or_hold">Tocca per dettare · tieni premuta la bolla per parlare</string>
+    <string name="floating_tutorial_title">Ecco la tua bolla</string>
+    <string name="floating_tutorial_body">Tocca la bolla per dettare, oppure tienila premuta mentre parli e rilascia per finire. Trascinala sulla ✕ per nasconderla per dieci minuti. Dove va il tuo testo: con l\'accessibilità attiva, viene digitato direttamente nel campo; senza, resta negli appunti e il pulsante Inserisci di questa scheda lo inserisce.</string>
+    <string name="floating_tutorial_dismiss">Ho capito</string>
     <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_bubble_mode_compact">Bolla compatta</string>
@@ -419,10 +427,10 @@
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="restricted_guide_title">Un passaggio in più richiesto da Android</string>
     <string name="restricted_guide_intro">Aura è stata installata al di fuori di Google Play, quindi Android blocca questa autorizzazione finché non consenti una volta le impostazioni con restrizioni. Ci vuole meno di un minuto:</string>
-    <string name="restricted_guide_step1">1. Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
-    <string name="restricted_guide_step2">2. Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
-    <string name="restricted_guide_step3_overlay">3. Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
-    <string name="restricted_guide_step3_accessibility">3. Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
+    <string name="restricted_guide_step1">Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
+    <string name="restricted_guide_step2">Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
+    <string name="restricted_guide_step3_overlay">Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
+    <string name="restricted_guide_step3_accessibility">Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
     <string name="restricted_guide_open_app_info">Apri info app</string>
     <string name="restricted_guide_continue">Fatto — continua</string>
     <string name="restricted_guide_later">Non ora</string>
@@ -436,14 +444,20 @@
     <string name="a11y_disclosure_title">Inserire automaticamente il testo dettato?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe può scrivere ciò che detti direttamente nel campo di testo che stai usando in un\'altra app. Android lo consente solo con l\'accesso Accessibilità, quindi decidi tu: ecco esattamente cosa comporta, prima che ti venga chiesto.</string>
     <string name="a11y_disclosure_what_title">Cosa può vedere l\'app</string>
-    <string name="a11y_disclosure_what_body">Finché è attivo, il servizio può leggere il campo di testo in cui si trova il cursore, per inserirvi la dettatura e posizionare correttamente il cursore. Non legge altre parti dello schermo, non esplora le tue app e non raccoglie né conserva ciò che c\'è nel campo.</string>
+    <string name="a11y_disclosure_what_body">Finché è attivo, il servizio può leggere il campo di testo in cui si trova il cursore, per inserirvi la dettatura e posizionare correttamente il cursore. Non legge altre parti dello schermo, non esplora le tue app e non raccoglie né conserva ciò che c\'è nel campo. Nota anche le modifiche che fai al testo appena inserito, ed è così che impara dalle tue correzioni.</string>
     <string name="a11y_disclosure_why_title">Perché è facoltativo</string>
     <string name="a11y_disclosure_why_body">Tutto il resto funziona anche senza. Quando l\'accesso Accessibilità è disattivato, la dettatura viene copiata negli appunti e la incolli tu: un passaggio in più, nessun permesso in più.</string>
+    <string name="a11y_disclosure_unlocks_title">Cosa sblocca</string>
+    <string name="a11y_disclosure_unlocks_body">Con l\'accesso Accessibilità si attivano tre cose. La dettatura viene inserita direttamente nel campo, senza passare dagli appunti. La bolla fluttuante segue il campo di testo che stai usando e si ancora accanto al cursore. E Aura impara dalle tue correzioni: quando correggi una parola che ha appena inserito, salva la correzione nel tuo dizionario personale — solo su questo dispositivo — così la prossima volta quella parola esce giusta.</string>
     <string name="a11y_disclosure_control_title">Il controllo resta a te</string>
     <string name="a11y_disclosure_control_body">Nulla viene attivato finché non lo attivi nelle impostazioni di Android, e puoi revocarlo lì in qualsiasi momento, oppure disattivando la bolla flottante dentro Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continua alle impostazioni di Accessibilità</string>
     <string name="a11y_disclosure_decline">Non ora</string>
     <string name="a11y_disclosure_no_settings">Impossibile aprire le impostazioni di Android su questo dispositivo.</string>
+    <string name="a11y_disclosure_status_enabled">L\'accessibilità è attiva. Ora la bolla fluttuante può inserire la dettatura direttamente e imparare dalle tue correzioni. Tocca «Fine», attiva la bolla e prova a dettare qualcosa.</string>
+    <string name="a11y_disclosure_status_not_yet">L\'accessibilità non è ancora attiva. Se Android ha bloccato l\'interruttore, tocca «Riprova»: la guida ti mostra prima come consentire le impostazioni limitate. Poi attiva Aura nelle impostazioni di accessibilità.</string>
+    <string name="a11y_disclosure_done">Fine</string>
+    <string name="a11y_disclosure_retry">Riprova</string>
     <string name="a11y_copied_to_clipboard">Copiato negli appunti: incollalo dove vuoi</string>
     <string name="accessibility_paste_failed">Impossibile incollare il testo</string>
     <string name="floating_card_title">Dettatura flottante e accessibilità</string>
@@ -452,6 +466,7 @@
     <string name="desc_floating_field_scope">La bolla compare quando attivi un campo di testo in un\'altra app e si ritira altrimenti. Richiede l\'accesso Accessibilità.</string>
     <string name="btn_overlay_permission">Autorizzazione di sovrapposizione</string>
     <string name="btn_accessibility_permission">Autorizzazione di accessibilità</string>
+    <string name="desc_floating_accessibility_gain">Con l\'accessibilità: la dettatura viene digitata direttamente nel campo e Aura impara le parole che correggi.</string>
 
     <!-- Ingresso audio e microfoni -->
     <string name="section_audio_input">Ingresso audio e microfoni</string>

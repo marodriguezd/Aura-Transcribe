@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Vollständig offline, privat und schnell.</string>
+    <string name="setup_card_title">Aura einrichten</string>
+    <string name="setup_card_subtitle">Ein paar kurze Schritte, und Aura kann überall diktieren. Der letzte ist optional.</string>
+    <string name="setup_step_model">Ein Sprachmodell herunterladen</string>
+    <string name="setup_step_overlay">Die schwebende Blase über anderen Apps erlauben</string>
+    <string name="setup_step_accessibility">Optional: Bedienungshilfe — direktes Einfügen und Lernen aus deinen Korrekturen</string>
 
     <string name="section_ime">Alternative: Sprachtastatur</string>
     <string name="desc_ime">Lieber eine eigene Tastatur? Aktiviere die Aura-Transcribe-Tastatur und wechsle über den Tastaturumschalter zu ihr, wenn du Spracheingabe als eigene Tastatur nutzen möchtest.</string>
@@ -411,6 +416,9 @@
     <string name="floating_notification_hidden_body">Blase ausgeblendet – zum Anzeigen tippen</string>
     <string name="floating_action_insert">Einfügen</string>
     <string name="floating_hint_tap_or_hold">Tippen zum Diktieren · Blase halten zum Sprechen</string>
+    <string name="floating_tutorial_title">Deine Blase stellt sich vor</string>
+    <string name="floating_tutorial_body">Tippe auf die Blase, um zu diktieren, oder halte sie gedrückt, während du sprichst, und lass zum Fertigstellen los. Ziehe sie auf das ✕, um sie für zehn Minuten zu verstecken. Wo dein Text landet: Mit eingeschalteter Bedienungshilfe wird er direkt in das Feld getippt; ohne sie wartet er in der Zwischenablage, und die Schaltfläche „Einfügen“ auf dieser Karte setzt ihn ein.</string>
+    <string name="floating_tutorial_dismiss">Verstanden</string>
     <string name="floating_session_limit_warning">Noch 1 Minute für dieses Diktat</string>
     <string name="floating_action_more">Weitere Aktionen</string>
     <string name="floating_bubble_mode_compact">Kompakte Blase</string>
@@ -419,10 +427,10 @@
     <string name="floating_overlay_permission_msg">Bitte erteile die Berechtigung „Über anderen Apps anzeigen“, um die schwebende Diktierblase zu verwenden.</string>
     <string name="restricted_guide_title">Ein zusätzlicher Schritt von Android</string>
     <string name="restricted_guide_intro">Aura wurde von außerhalb von Google Play installiert, daher blockiert Android diese Berechtigung, bis du einmalig eingeschränkte Einstellungen zulässt. Das dauert weniger als eine Minute:</string>
-    <string name="restricted_guide_step1">1. Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
-    <string name="restricted_guide_step2">2. Tippe oben rechts auf die drei Punkte (⋮), wähle „Eingeschränkte Einstellungen zulassen“ und bestätige mit PIN oder Fingerabdruck.</string>
-    <string name="restricted_guide_step3_overlay">3. Komm hierher zurück und schalte die Blase erneut ein: Android lässt dich nun „Über anderen Apps einblenden“ erlauben.</string>
-    <string name="restricted_guide_step3_accessibility">3. Komm hierher zurück und fahre fort: Android lässt dich nun den Bedienungshilfen-Dienst von Aura einschalten.</string>
+    <string name="restricted_guide_step1">Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
+    <string name="restricted_guide_step2">Tippe oben rechts auf die drei Punkte (⋮), wähle „Eingeschränkte Einstellungen zulassen“ und bestätige mit PIN oder Fingerabdruck.</string>
+    <string name="restricted_guide_step3_overlay">Komm hierher zurück und schalte die Blase erneut ein: Android lässt dich nun „Über anderen Apps einblenden“ erlauben.</string>
+    <string name="restricted_guide_step3_accessibility">Komm hierher zurück und fahre fort: Android lässt dich nun den Bedienungshilfen-Dienst von Aura einschalten.</string>
     <string name="restricted_guide_open_app_info">App-Info öffnen</string>
     <string name="restricted_guide_continue">Schon erledigt — weiter</string>
     <string name="restricted_guide_later">Nicht jetzt</string>
@@ -436,14 +444,20 @@
     <string name="a11y_disclosure_title">Diktierten Text automatisch einfügen?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe kann das Diktierte direkt in das Textfeld schreiben, das du gerade in einer anderen App verwendest. Android erlaubt das nur mit Bedienungshilfen-Zugriff, deshalb entscheidest du: hier steht genau, was das bedeutet, bevor du gefragt wirst.</string>
     <string name="a11y_disclosure_what_title">Was die App sehen kann</string>
-    <string name="a11y_disclosure_what_body">Solange das aktiv ist, kann der Dienst das Textfeld lesen, in dem gerade dein Cursor steht, um dein Diktat dort einzufügen und den Cursor richtig zu setzen. Er liest keine anderen Bildschirminhalte, durchsucht deine Apps nicht und sammelt oder speichert nicht, was im Feld steht.</string>
+    <string name="a11y_disclosure_what_body">Solange das aktiv ist, kann der Dienst das Textfeld lesen, in dem gerade dein Cursor steht, um dein Diktat dort einzufügen und den Cursor richtig zu setzen. Er liest keine anderen Bildschirminhalte, durchsucht deine Apps nicht und sammelt oder speichert nicht, was im Feld steht. Er bemerkt auch die Änderungen, die du an gerade eingefügtem Text vornimmst, und lernt so aus deinen Korrekturen.</string>
     <string name="a11y_disclosure_why_title">Warum sie optional ist</string>
     <string name="a11y_disclosure_why_body">Alles andere funktioniert auch ohne. Ist der Bedienungshilfen-Zugriff aus, wird dein Diktat in die Zwischenablage kopiert und du fügst es selbst ein: ein Schritt mehr, keine zusätzliche Berechtigung.</string>
+    <string name="a11y_disclosure_unlocks_title">Was sie freischaltet</string>
+    <string name="a11y_disclosure_unlocks_body">Mit dem Bedienungshilfen-Zugriff schalten sich drei Dinge ein. Dein Diktat wird direkt in das Feld eingefügt, ohne den Umweg über die Zwischenablage. Die schwebende Blase folgt dem Textfeld, das du gerade verwendest, und verankert sich neben deinem Cursor. Und Aura lernt aus deinen Korrekturen: Wenn du ein Wort verbesserst, das sie gerade eingefügt hat, merkt sie sich die Korrektur in deinem persönlichen Wörterbuch — nur auf diesem Gerät —, damit dasselbe Wort beim nächsten Mal richtig herauskommt.</string>
     <string name="a11y_disclosure_control_title">Du behältst die Kontrolle</string>
     <string name="a11y_disclosure_control_body">Nichts wird aktiviert, bis du es in den Android-Einstellungen einschaltest, und du kannst es dort jederzeit widerrufen oder indem du die schwebende Blase in Aura Transcribe ausschaltest.</string>
     <string name="a11y_disclosure_consent">Weiter zu den Bedienungshilfen-Einstellungen</string>
     <string name="a11y_disclosure_decline">Jetzt nicht</string>
     <string name="a11y_disclosure_no_settings">Die Android-Einstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="a11y_disclosure_status_enabled">Die Bedienungshilfe ist eingeschaltet. Die schwebende Blase kann dein Diktat jetzt direkt einfügen und aus deinen Korrekturen lernen. Tippe auf „Fertig“, schalte die Blase ein und probiere ein Diktat aus.</string>
+    <string name="a11y_disclosure_status_not_yet">Die Bedienungshilfe ist noch nicht eingeschaltet. Wenn Android den Schalter blockiert hat, tippe auf „Erneut versuchen“: Die Anleitung zeigt dir zuerst, wie du eingeschränkte Einstellungen erlaubst. Schalte Aura danach in den Bedienungshilfen-Einstellungen ein.</string>
+    <string name="a11y_disclosure_done">Fertig</string>
+    <string name="a11y_disclosure_retry">Erneut versuchen</string>
     <string name="a11y_copied_to_clipboard">In die Zwischenablage kopiert – füge es dort ein, wo du willst</string>
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
     <string name="floating_card_title">Schwebendes Diktat &amp; Bedienungshilfen</string>
@@ -452,6 +466,7 @@
     <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
     <string name="btn_overlay_permission">Overlay-Berechtigung</string>
     <string name="btn_accessibility_permission">Bedienungshilfen-Berechtigung</string>
+    <string name="desc_floating_accessibility_gain">Mit Bedienungshilfe: Dein Diktat wird direkt in das Feld getippt, und Aura lernt die Wörter, die du korrigierst.</string>
 
     <!-- Audioeingang & Mikrofone -->
     <string name="section_audio_input">Audioeingang &amp; Mikrofone</string>
