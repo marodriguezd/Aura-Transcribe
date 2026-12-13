@@ -503,6 +503,11 @@
     <string name="home_stats_words">%1$s palabras</string>
     <string name="home_stats_spoken_so_far">dictadas hasta ahora</string>
     <string name="home_stats_detail">%1$d dictados · %2$d hoy</string>
+    <string name="home_pipeline_title">Limpieza con IA</string>
+    <string name="home_pipeline_cleaned">Tu texto sale limpio</string>
+    <string name="home_pipeline_raw">Tu texto sale tal cual</string>
+    <string name="home_pipeline_turn_on">Activar</string>
+    <string name="home_pipeline_set_up">Configurar</string>
     <string name="home_stats_open_insights">Ver estadísticas</string>
     <string name="insights_title">Estadísticas</string>
     <string name="insights_subtitle">Todo esto se calcula en este dispositivo a partir de tu historial de dictados. Nada sale del teléfono.</string>

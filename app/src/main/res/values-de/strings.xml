@@ -503,6 +503,11 @@
     <string name="home_stats_words">%1$s Wörter</string>
     <string name="home_stats_spoken_so_far">bisher gesprochen</string>
     <string name="home_stats_detail">%1$d Diktate · %2$d heute</string>
+    <string name="home_pipeline_title">KI-Nachbearbeitung</string>
+    <string name="home_pipeline_cleaned">Dein Text kommt bereinigt heraus</string>
+    <string name="home_pipeline_raw">Dein Text kommt unverändert heraus</string>
+    <string name="home_pipeline_turn_on">Einschalten</string>
+    <string name="home_pipeline_set_up">Einrichten</string>
     <string name="home_stats_open_insights">Statistiken ansehen</string>
     <string name="insights_title">Statistiken</string>
     <string name="insights_subtitle">Alles hier wird auf diesem Gerät aus deinem Diktatverlauf berechnet. Nichts verlässt das Telefon.</string>
