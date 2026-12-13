@@ -280,18 +280,18 @@ public class RecognizeActivity extends AppCompatActivity {
                         if (sessionId != currentSessionId) return;
                         String out = (refinedText != null && !refinedText.trim().isEmpty())
                                 ? refinedText : text;
-                        deliverResult(out);
+                        deliverResult(out, text);
                     }
 
                     @Override
                     public void onError(String error) {
                         if (sessionId != currentSessionId) return;
                         if (BuildConfig.DEBUG) Log.w(TAG, "Post-processing failed, delivering raw text: " + error);
-                        deliverResult(text);
+                        deliverResult(text, text);
                     }
                 });
             } else {
-                deliverResult(text);
+                deliverResult(text, text);
             }
         });
     }
@@ -314,7 +314,13 @@ public class RecognizeActivity extends AppCompatActivity {
         });
     }
 
-    private void deliverResult(String text) {
+    /**
+     * @param rawText the transcript exactly as onTextTranscribed received
+     *        it from the engine, before post-processing, the dictionary
+     *        stage and snippet expansion; recorded alongside the result
+     *        so the history can show what the pipeline changed.
+     */
+    private void deliverResult(String text, String rawText) {
         resultPending = false;
         if (text == null || text.trim().isEmpty()) {
             setResult(Activity.RESULT_CANCELED);
@@ -337,7 +343,8 @@ public class RecognizeActivity extends AppCompatActivity {
         // The popup feeds the same on-device history as the bubble
         // (feat/history-complete); record() is asynchronous and O(1) here.
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_POPUP, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_POPUP, DictationHistory.UNKNOWN_DURATION_MS,
+                rawText);
         ArrayList<String> results = new ArrayList<>();
         results.add(text);
 

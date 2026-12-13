@@ -304,6 +304,15 @@ different pipeline.
    dictionary stage (bubble surface). Every delivered final is recorded in the on-device
    history (500 entries, `DictationHistory`) by the overlay, popup,
    recognition service and file surfaces — **not** by the IME (§11.5).
+   Each entry also stores the raw transcript the surface received from
+   the engine — before refinement, the dictionary stage and snippet
+   expansion — whenever it differs from the delivered text, and the
+   Home history list can expand an entry to compare the two (what the
+   ASR heard vs what the pipeline delivered). For live dictation that
+   raw side is the engine's callback text, i.e. after the in-engine
+   deterministic cleanup (§8.2) when it is enabled: the pre-cleanup
+   text never leaves Rust. For file transcription it is the joined
+   per-chunk transcript, the same text the .srt cues render from.
    Clipboard-landed dictations are also recorded into Notes so they
    survive the next clipboard overwrite.
 
