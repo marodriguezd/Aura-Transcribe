@@ -1558,6 +1558,13 @@ public class MainActivity extends AppCompatActivity {
                 pendingFirstRunKey = null;
                 statusText.setText(R.string.debug_model_downloaded);
                 initNative(this);
+                // A loose first-run model lands the user on the ASR stage
+                // alone; when a cleanup model is already on the device,
+                // offer to switch refinement on instead of leaving it
+                // dormant (Wispr-parity Block 1). Silent when there is
+                // nothing to activate with.
+                RefinementActivation.offerIfUseful(this, new SettingsManager(this),
+                        this::runOnUiThread, null);
                 break;
             case ERROR:
                 pendingFirstRunKey = null;

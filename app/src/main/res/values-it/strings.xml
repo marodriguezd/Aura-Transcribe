@@ -79,6 +79,11 @@
     <string name="modelpack_tier_mid">circa 6 GB di RAM</string>
     <string name="modelpack_tier_high">8 GB di RAM o più</string>
     <string name="pack_installed">Pacchetto installato: %1$s. Il suo modello vocale e quello di pulizia sono ora attivi.</string>
+    <string name="refine_offer_title">Attivare la pulizia con IA?</string>
+    <string name="refine_offer_body">Questo telefono ha già il modello di pulizia sul dispositivo %1$s. Attiva la post-elaborazione per fargli correggere e formattare la dettatura: tutto resta su questo telefono.</string>
+    <string name="refine_offer_enable">Attiva</string>
+    <string name="refine_offer_not_now">Non ora</string>
+    <string name="refine_activated_toast">Pulizia con IA attiva</string>
     <string name="pack_install_failed">Impossibile installare il pacchetto %1$s. Non è stato attivato nulla.</string>
     <string name="pack_activated">Pacchetto attivato: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opzionale per 8 GB+ di RAM · Q4_K_M (~1,9 GB) — la pulizia più potente qui (EN/FR/ES/IT/PT/ZH/AR/RU), ma senza tedesco</string>

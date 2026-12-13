@@ -79,6 +79,11 @@
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
     <string name="pack_installed">Paket installiert: %1$s. Sprach- und Nachbearbeitungsmodell sind jetzt aktiv.</string>
+    <string name="refine_offer_title">KI-Nachbearbeitung einschalten?</string>
+    <string name="refine_offer_body">Das Nachbearbeitungsmodell %1$s ist bereits auf diesem Telefon. Schalte die Nachbearbeitung ein, damit es dein Diktat korrigiert und formatiert — alles bleibt auf diesem Telefon.</string>
+    <string name="refine_offer_enable">Einschalten</string>
+    <string name="refine_offer_not_now">Nicht jetzt</string>
+    <string name="refine_activated_toast">KI-Nachbearbeitung ist an</string>
     <string name="pack_install_failed">Das Paket %1$s konnte nicht installiert werden. Es wurde nichts aktiviert.</string>
     <string name="pack_activated">Paket aktiviert: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional für 8 GB+ RAM · Q4_K_M (~1,9 GB) — stärkste Nachbearbeitung hier (EN/FR/ES/IT/PT/ZH/AR/RU), aber ohne Deutsch</string>
