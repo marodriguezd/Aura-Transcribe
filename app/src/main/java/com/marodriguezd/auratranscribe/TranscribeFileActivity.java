@@ -435,10 +435,16 @@ public class TranscribeFileActivity extends AppCompatActivity {
      * only a freshly delivered transcript is recorded — the restored-result
      * path in onCreate calls showResult directly, so a recreation never
      * duplicates the entry.
+     *
+     * @param rawText the joined per-chunk transcript exactly as the ASR
+     *        produced it (the same text the .srt cues are rendered from),
+     *        before any post-processing; recorded alongside the result so
+     *        the history can show what the pipeline changed.
      */
-    private void showResultAndRecord(String text) {
+    private void showResultAndRecord(String text, String rawText) {
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS,
+                rawText);
         showResult(text);
     }
 
@@ -816,7 +822,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
                     String out = (refinedText != null && !refinedText.trim().isEmpty())
                             ? refinedText : text;
-                    showResultAndRecord(out);
+                    showResultAndRecord(out, text);
                 }
 
                 @Override
@@ -825,11 +831,11 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
 
                     if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, showing raw text: " + error);
-                    showResultAndRecord(text);
+                    showResultAndRecord(text, text);
                 }
             });
         } else {
-            showResultAndRecord(text);
+            showResultAndRecord(text, text);
         }
     }
 
