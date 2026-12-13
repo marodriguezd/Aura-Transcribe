@@ -78,6 +78,13 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **The bubble now goes home before it hides.** After dictating and
+  moving to another field, the bubble could vanish from where it had
+  parked next to the text instead of returning to its saved spot
+  first — the hide and the trip home raced, and the hide won. The
+  trip now completes before the bubble hides, and if the hide lands
+  first the bubble is placed on its saved spot while invisible, so
+  it always reappears from home.
 - **Status lines now speak your language everywhere.** The Settings
   voice-model card showed the engine's raw English status ("Ready",
   "Loading model...", error details) while the Models screen already
