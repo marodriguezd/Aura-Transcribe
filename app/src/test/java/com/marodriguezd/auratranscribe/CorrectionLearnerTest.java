@@ -374,6 +374,50 @@ public class CorrectionLearnerTest {
     }
 
     @Test
+    public void sessionAnchoredWindowAcceptsAFirstEditLongAfterInsertion() {
+        long t0 = 1_000L;
+        CorrectionLearner.ObservationWindow anchored =
+                new CorrectionLearner.ObservationWindow("me gusta el mondongo con salami",
+                        "com.example.app", t0,
+                        CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true, true);
+        // Ten minutes at the field: the session, not the clock, bounds
+        // the observation, so the window is still open.
+        assertFalse(anchored.isExpired(t0 + 600_000L));
+        assertTrue(anchored.onEdit("me gusta el mondongo con SALAMY", t0 + 600_000L));
+        String observed = anchored.consumeForEvaluation();
+        assertEquals("me gusta el mondongo con SALAMY", observed);
+        assertEquals(CorrectionLearner.Outcome.RECORDED_CANDIDATE,
+                learner.recordObservation(anchored.getOriginalInserted(), observed));
+        assertEquals(Integer.valueOf(1),
+                learner.loadCandidates().get("salami => SALAMY"));
+
+        // The same late first edit is exactly what the clock-anchored
+        // accessibility window drops: its deadline ran from insertion.
+        CorrectionLearner.ObservationWindow clockAnchored =
+                new CorrectionLearner.ObservationWindow("me gusta el mondongo con salami",
+                        "com.example.app", t0,
+                        CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true);
+        assertFalse(clockAnchored.onEdit("me gusta el mondongo con SALAMY", t0 + 31_000L));
+        assertNull(clockAnchored.consumeForEvaluation());
+    }
+
+    @Test
+    public void sessionAnchoredWindowStillSlidesClosedAfterTheFirstEdit() {
+        long t0 = 1_000L;
+        CorrectionLearner.ObservationWindow anchored =
+                new CorrectionLearner.ObservationWindow("probando nemotrón hoy",
+                        "com.example.app", t0,
+                        CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true, true);
+        assertTrue(anchored.onEdit("probando Nemotr hoy", t0 + 300_000L));
+        // The slide is alive once an edit exists: an edit inside the
+        // post-edit span counts, one past it closes the window.
+        assertTrue(anchored.onEdit("probando Nemotron hoy", t0 + 325_000L));
+        assertFalse(anchored.isExpired(t0 + 354_999L));
+        assertTrue(anchored.isExpired(t0 + 355_001L));
+        assertFalse(anchored.onEdit("probando Nemotron hoy", t0 + 355_001L));
+    }
+
+    @Test
     public void toStringNeverLeaksUserWords() {
         CorrectionLearner.ObservationWindow window =
                 new CorrectionLearner.ObservationWindow("secret_token_xyz", "com.example.app", 0L);
