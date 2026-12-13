@@ -66,7 +66,8 @@ public class MarkerStoreTest {
                 "cloud_asr_provider",
                 "cloud_asr_api_url",
                 "cloud_asr_model",
-                "cloud_asr_api_key_enc"), Arrays.asList(MarkerStore.ALL));
+                "cloud_asr_api_key_enc",
+                "dictionary_terms"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test

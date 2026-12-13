@@ -300,6 +300,17 @@
     <string name="cw_origin_learned">Appris de vos corrections</string>
     <string name="cw_pair_invalid">Une paire de remplacement a besoin de texte des deux côtés de =&gt;</string>
     <string name="cw_pair_hint">Astuce : si Aura comprend toujours mal un mot, saisissez une paire comme madriz =&gt; Madrid et la forme fausse sera remplacée automatiquement.</string>
+    <string name="cw_terms_title">Termes</string>
+    <string name="cw_terms_subtitle">Noms, marques et jargon avec leur orthographe correcte. Quand un mot dicté ressemble à l\'un de ces termes, Aura écrit le terme à la place — dès la première fois qu\'il est mal entendu, avant qu\'une correction existe.</string>
+    <string name="cw_terms_empty">Aucun terme pour le moment. Ajoutez les noms et les mots que vous voulez voir écrits exactement comme il faut.</string>
+    <string name="cw_terms_add">Ajouter un terme</string>
+    <string name="cw_term_add_title">Ajouter un terme</string>
+    <string name="cw_term_edit_title">Modifier le terme</string>
+    <string name="cw_term_hint">Terme</string>
+    <string name="cw_term_invalid">Un terme est seulement l\'orthographe correcte — pour un remplacement, ajoutez une paire comme madriz =&gt; Madrid dans la liste ci-dessus</string>
+    <string name="cw_term_delete_title">Supprimer le terme ?</string>
+    <string name="cw_term_delete_message">« %1$s » sera retiré de vos termes.</string>
+    <string name="cw_term_deleted">Terme supprimé</string>
     <string name="snip_card_button">Modifier les extraits</string>
     <string name="snip_title">Extraits</string>
     <string name="snip_subtitle">Prononcez une phrase de déclenchement en dictant et Aura insère le texte enregistré à la place : une signature d\'e-mail, une adresse, une réponse type. Fonctionne avec la bulle flottante, avec tous les modèles, entièrement hors ligne.</string>
