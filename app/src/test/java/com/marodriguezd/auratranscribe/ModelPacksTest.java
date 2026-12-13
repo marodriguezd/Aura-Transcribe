@@ -51,8 +51,8 @@ public class ModelPacksTest {
         // Canary 218,447,552 + Qwen3 0.6B 396,705,472.
         assertEquals(615_153_024L,
                 ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE).totalBytes());
-        // Nemotron 495,831,520 + Qwen3 1.7B 1,107,409,472.
-        assertEquals(1_603_240_992L,
+        // Nemotron 495,831,520 + Qwen3 1.7B 708,715,072.
+        assertEquals(1_204_546_592L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
         // Parakeet v3 485,425,504 + SmolLM3 1,915,305,312.
         assertEquals(2_400_730_816L,
@@ -147,15 +147,16 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void standardOnMidIsAvailableButTightAsAPair() {
-        // Judged on the companion alone (1,107,409,472 B) the Standard
-        // pair used to read FITS on MID; judged as a pair
-        // (1,603,240,992 B, ~1,529 MiB) it is past the 1,200 MiB fits
-        // cap and honestly tight — still offered, never refused.
+    public void standardOnMidIsAvailableAndFitsAsAPair() {
+        // Judged as a pair the Standard pack used to total
+        // 1,603,240,992 B (~1,529 MiB) with the Q4_K_M companion —
+        // past the 1,200 MiB MID fits cap and honestly tight. Since
+        // the companion moved to the UD-IQ2_M quant the pair totals
+        // 1,204,546,592 B (~1,149 MiB) and fits MID as a whole.
         ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
         assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
         assertEquals(LlmDownloadCatalog.QWEN3_17B, resolved.llmKey);
-        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
     }
 
     @Test
