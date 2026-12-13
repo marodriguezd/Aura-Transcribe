@@ -275,7 +275,17 @@ different pipeline.
    delivered), whether or not a refinement ran. The one shared
    implementation is `FinalDictionaryStage.apply`, backed by
    `AsrEngineBridge.nativeCorrectText` → the engine's persistent
-   dictionary (`custom_words`); it runs at each dictation surface's
+   dictionary, which has **two sources the engine merges**: the pairs
+   in `custom_words` and the hand-kept terms list in
+   `dictionary_terms` — correct spellings with no wrong side (names,
+   brands, jargon), matched against the final text with the same
+   phonetic rules and guards, so the first mishearing of a known term
+   is caught before any pair exists for it. Where a pair and a term
+   could claim the same span, the pair wins (the matcher's order, not
+   the files'). Plain lines that used to live among the pairs move to
+   the terms list on the Dictionary screen's first load
+   (`DictionaryTerms.migratePlainTerms`); the terms are edited by hand
+   in the screen's terms section. It runs at each dictation surface's
    delivery funnel (bubble `deliverFinalText`, popup `deliverResult`,
    recognition service `postResults`) immediately before snippet
    expansion, and is a no-op when the dictionary is empty (its only
@@ -301,7 +311,7 @@ different pipeline.
 `PostProcessConfigurationGuardTest`, `NeuroSymbolicHarnessTest` (incl. the
 compact-prompt digit rule), `PromptProfilesTest`, `PromptResolutionTest`,
 `PromptTemplateTest`, `SnippetExpanderTest`, `CorrectionLearnerTest`,
-`FinalDictionaryStageTest`, `AsrEngineBridgeTest`,
+`FinalDictionaryStageTest`, `DictionaryTermsTest`, `AsrEngineBridgeTest`,
 `DictationHistoryTest`; Rust tests in `crates/aura-core` for the
 corrector/cleanup stages (incl. the final-stage phrase-pair battery). The fixed shape itself is the contract this
 section states; routing all surfaces through it is **discipline only**
@@ -360,7 +370,7 @@ exists in this project) — device verification covers it.
 - Settings are **marker files** in `filesDir()` — not `SharedPreferences` —
   because Rust reads some of them directly from the filesystem. Writes go
   through `MarkerFileHelper` (unique temp file + `fsync` + atomic rename;
-  an empty value deletes the file). The registry is `MarkerStore`: **54
+  an empty value deletes the file). The registry is `MarkerStore`: **55
   names**, and the exact ordered list is a frozen contract — never rename,
   reformat or drop a name; register new names in `MarkerStore` (and its
   test) in the same change.
