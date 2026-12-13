@@ -334,9 +334,14 @@
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">Choose your speech model</string>
-    <string name="model_choice_body">No model is included. Both recommendations weigh about the same; pick the one that fits how you use the app.</string>
+    <string name="model_choice_body">No model is included. Pick a speech model for how you dictate, or the recommended pack to get speech and AI cleanup together.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · no live streaming · best for the floating bubble</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · live streaming · best for the IME and live dictation</string>
+    <string name="model_choice_for_bubble">For the floating bubble</string>
+    <string name="model_choice_for_keyboard">For the keyboard and live dictation</string>
+    <string name="model_choice_pack_header">Or get both together</string>
+    <string name="model_choice_pack_badge">Recommended for your phone</string>
+    <string name="model_choice_pack_desc">Speech model + cleanup model · your dictation comes out cleaned up</string>
     <string name="model_grade_for">Grade for %1$s: %2$s</string>
     <string name="model_grade_unsupported">Not supported in %1$s</string>
     <string name="model_badge_recommended">Recommended</string>

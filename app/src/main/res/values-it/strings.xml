@@ -318,9 +318,14 @@
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
-    <string name="model_choice_body">Nessun modello è incluso. I due modelli consigliati pesano più o meno lo stesso; scegli quello più adatto a come usi l\'app.</string>
+    <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
+    <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
+    <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>
+    <string name="model_choice_pack_header">Oppure entrambi insieme</string>
+    <string name="model_choice_pack_badge">Consigliato per il tuo telefono</string>
+    <string name="model_choice_pack_desc">Modello vocale + modello di pulizia · la dettatura esce ripulita</string>
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
     <string name="model_grade_unsupported">Non supportato in %1$s</string>
     <string name="model_badge_recommended">Consigliato</string>
