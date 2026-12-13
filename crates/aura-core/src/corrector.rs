@@ -16,6 +16,13 @@ pub const MAX_PHONETIC_DISTANCE: usize = 2;
 /// rule at every candidate length.
 pub const MAX_CANDIDATE_CHARS: usize = 50;
 
+/// Most transcript words one spoken term may have been split into by
+/// the ASR and still be rejoined to match a one-word term («charge b»
+/// for ChargeBee). Handy caps the transcript-side run it joins at 3
+/// words; the same cap keeps the rejoined match from reaching across
+/// real phrases.
+pub const MAX_SPLIT_WINDOW: usize = 3;
+
 /// A word's precomputed bigram counts paired with its vector norm.
 type WordBigrams = (HashMap<(char, char), u32>, f64);
 
@@ -52,6 +59,23 @@ pub struct Dictionary {
 }
 
 impl Dictionary {
+    /// Folds another dictionary into this one: its terms and pairs are
+    /// appended after the existing entries. This is how the engine
+    /// combines the dictionary's two sources — the replacement pairs
+    /// (`custom_words`) and the terms list (`dictionary_terms`) — into
+    /// the single dictionary the final stage applies. Entry order
+    /// cannot change precedence: the matcher always tries pairs before
+    /// plain terms on any span, whichever file an entry came from.
+    pub fn merge(&mut self, other: Dictionary) {
+        self.single.extend(other.single);
+        for (count, mut terms) in other.multi {
+            self.multi.entry(count).or_default().append(&mut terms);
+        }
+        for (count, mut pairs) in other.pairs {
+            self.pairs.entry(count).or_default().append(&mut pairs);
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.single.is_empty() && self.multi.is_empty() && self.pairs.is_empty()
     }
@@ -125,6 +149,39 @@ pub fn parse_dict(raw: &str) -> Dictionary {
         single,
         multi,
         pairs,
+    }
+}
+
+/// Parses the terms list (the `dictionary_terms` file): one term per
+/// line, each carrying its correct spelling — a name, a brand, a piece
+/// of jargon — with no wrong side. A term is matched against the final
+/// text with the same exact/phonetic rules as a dictionary word, so the
+/// first mishearing of a known term is caught before any correction
+/// pair exists for it. Pair lines are not terms and are skipped (a
+/// `wrong => right` line belongs in `custom_words`); `#` comments and
+/// blank lines are ignored, exactly as in [`parse_dict`].
+pub fn parse_terms(raw: &str) -> Dictionary {
+    let mut single = Vec::new();
+    let mut multi: HashMap<usize, Vec<Term>> = HashMap::new();
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.contains("=>") {
+            continue;
+        }
+        let Some(term) = build_term(trimmed) else {
+            continue;
+        };
+        let word_count = trimmed.split_whitespace().count();
+        if word_count > 1 {
+            multi.entry(word_count).or_default().push(term);
+        } else {
+            single.push(term);
+        }
+    }
+    Dictionary {
+        single,
+        multi,
+        pairs: HashMap::new(),
     }
 }
 
@@ -392,16 +449,74 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
                         break;
                     }
                 }
-                let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) else {
+                if let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) {
+                    if let Some(term) = best_term(&joined, candidates) {
+                        for (j, tw) in term.split_whitespace().enumerate() {
+                            let seg_idx = word_indices[i + j];
+                            if let Segment::Word(orig) = &segments[seg_idx] {
+                                output[seg_idx] = apply_case(tw, orig);
+                            }
+                        }
+                        matched = true;
+                        i += window;
+                        break;
+                    }
+                }
+            }
+        }
+        if !matched && !dict.single.is_empty() {
+            // A one-word term can also claim a window when the ASR
+            // split the spoken term into pieces («charge b» heard for
+            // ChargeBee): the window's words, squashed together, go
+            // through the same matcher (Handy's custom-word matcher
+            // joins transcript-side runs the same way). Pairs and
+            // multi-word terms have already had their claim on every
+            // window starting here, so pair sovereignty holds. Split
+            // claims run smallest-window-first — the opposite order
+            // from stored phrases — so the shortest rejoin that
+            // matches is the split, and a longer window cannot pad
+            // itself with a neighbouring real word.
+            let split_upper = MAX_SPLIT_WINDOW.min(words.len() - i);
+            for window in 2..=split_upper {
+                if !contiguous(i, window) {
+                    continue;
+                }
+                let joined = words[i..i + window].join(" ");
+                let squashed: String = joined.chars().filter(|c| *c != ' ').collect();
+                let Some(idx) = best_match(&squashed, &dict.single, false) else {
                     continue;
                 };
-                if let Some(term) = best_term(&joined, candidates) {
-                    for (j, tw) in term.split_whitespace().enumerate() {
-                        let seg_idx = word_indices[i + j];
-                        if let Segment::Word(orig) = &segments[seg_idx] {
-                            output[seg_idx] = apply_case(tw, orig);
-                        }
-                    }
+                let term = &dict.single[idx];
+                // A rejoined claim is only a split when the window's
+                // first word is the term's own beginning — its
+                // phonetic key a proper prefix of the term's key,
+                // because the split cut the term and the first
+                // fragment is its start — no later word already
+                // reaches the same term on its own, and the last word
+                // is not a whole extra word trailing past the term's
+                // end. Without these, «a baca» squashes close to
+                // «vaca» and «nemotrom a» close to «nemotron», and
+                // the claim would eat the real word «a»; with them,
+                // those fall through to the per-word path, which
+                // corrects the loose mishearing and leaves every real
+                // word standing.
+                let first_key = phonetic_key(&words[i]);
+                let squashed_key = phonetic_key(&squashed);
+                let trailing_extra = squashed_key.len() > term.key.len()
+                    && squashed_key.starts_with(&term.key)
+                    && squashed_key[term.key.len()..] == phonetic_key(&words[i + window - 1]);
+                let is_split = first_key.len() < term.key.len()
+                    && term.key.starts_with(&first_key)
+                    && !trailing_extra
+                    && !words[i + 1..i + window]
+                        .iter()
+                        .any(|w| best_term(w, &dict.single).as_deref() == Some(term.text.as_str()));
+                if is_split {
+                    let replacement = match &segments[word_indices[i]] {
+                        Segment::Word(orig) => apply_case(&term.text, orig),
+                        Segment::Sep(_) => term.text.clone(),
+                    };
+                    replace_span(&mut output, i, window, &replacement);
                     matched = true;
                     i += window;
                     break;
@@ -863,5 +978,157 @@ mod tests {
             let once = correct(s, &d);
             assert_eq!(correct(&once, &d), once, "not idempotent for {s:?}");
         }
+    }
+
+    // ---- The hybrid: a terms list alongside the pairs ----
+    //
+    // The dictionary's second source (`dictionary_terms`, parsed by
+    // `parse_terms` and merged over the pairs by the engine) holds
+    // correct spellings with no wrong side. Its job is the FIRST
+    // mishearing of a known term — before the user has corrected it
+    // anywhere, so no pair can exist yet. These tests build the
+    // dictionary exactly as the engine does: `parse_dict` for the
+    // pairs file, `parse_terms` for the terms file, `merge` to combine.
+
+    fn hybrid_dict(pairs_raw: &str, terms_raw: &str) -> Dictionary {
+        let mut d = parse_dict(pairs_raw);
+        d.merge(parse_terms(terms_raw));
+        d
+    }
+
+    #[test]
+    fn hybrid_parse_terms_skips_pairs_comments_and_blanks() {
+        let d = parse_terms("Nemotron\n# a note\n\nmadriz => Madrid\n  Málaga  \nNew York");
+        assert_eq!(d.len(), 3);
+        assert!(d.pairs.is_empty());
+        assert_eq!(d.single.len(), 2);
+        assert_eq!(d.multi.get(&2).map(|v| v.len()), Some(1));
+    }
+
+    #[test]
+    fn hybrid_merge_combines_both_sources() {
+        let d = hybrid_dict("madriz => Madrid", "Nemotron");
+        assert!(!d.is_empty());
+        assert_eq!(d.len(), 2);
+        // A terms-only dictionary is a working dictionary.
+        let terms_only = hybrid_dict("", "Nemotron");
+        assert!(!terms_only.is_empty());
+        assert_eq!(correct("uso nemotrom", &terms_only), "uso Nemotron");
+    }
+
+    #[test]
+    fn hybrid_first_time_mishearing_is_corrected_to_the_listed_spelling() {
+        // No pair mentions Nemotron anywhere: the term alone catches
+        // the mishearing the first time it happens.
+        let d = hybrid_dict("madriz => Madrid", "Nemotron");
+        assert_eq!(
+            correct("uso nemotrom a diario", &d),
+            "uso Nemotron a diario"
+        );
+        assert_eq!(correct("probando nemotron", &d), "probando Nemotron");
+    }
+
+    #[test]
+    fn hybrid_multiword_term_matches_across_the_window() {
+        // A multi-word term claims its window even when the ASR's
+        // spelling of its parts drifted (here: the accent the term
+        // carries and the ASR dropped).
+        let d = hybrid_dict("", "Miguel Ángel");
+        assert_eq!(correct("habla miguel angel", &d), "habla Miguel Ángel");
+    }
+
+    #[test]
+    fn hybrid_one_word_term_matches_from_split_words() {
+        // The spoken term is one word; the ASR split it in two. The
+        // rejoined window still reaches the listed spelling (Handy's
+        // «Charge B» → ChargeBee case).
+        let d = hybrid_dict("", "ChargeBee");
+        assert_eq!(
+            correct("uso charge b a diario", &d),
+            "uso ChargeBee a diario"
+        );
+        assert_eq!(
+            correct("uso charge bee a diario", &d),
+            "uso ChargeBee a diario"
+        );
+    }
+
+    #[test]
+    fn hybrid_split_match_never_crosses_punctuation() {
+        // The rejoined window obeys the same punctuation boundary as
+        // every other multi-word match: split by a full stop, the two
+        // fragments are never rejoined (and neither fragment reaches
+        // the term on its own, so the text stands as dictated).
+        let d = hybrid_dict("", "WhatsApp");
+        assert_eq!(correct("vi whats. app ayer", &d), "vi whats. app ayer");
+        assert_eq!(correct("vi whats app ayer", &d), "vi WhatsApp ayer");
+    }
+
+    #[test]
+    fn hybrid_split_match_never_eats_a_real_word() {
+        // The rejoined claim must not swallow real words that merely
+        // sit next to a mishearing: the loose word is corrected by the
+        // per-word path and its neighbours stand.
+        let d = hybrid_dict("", "vaca\nnemotron");
+        assert_eq!(correct("I saw a baca", &d), "I saw a vaca");
+        assert_eq!(
+            correct("uso nemotrom a diario", &d),
+            "uso nemotron a diario"
+        );
+    }
+
+    #[test]
+    fn hybrid_pair_beats_term_on_the_same_span() {
+        // Pairs are sovereign: where a pair and a term could both claim
+        // a span, the pair's right side is what lands.
+        let d = hybrid_dict("nueva york => NYC", "Nueva York");
+        assert_eq!(correct("vivo en nueva york", &d), "vivo en NYC");
+        let d = hybrid_dict("madriz => Madrid", "Madriz");
+        assert_eq!(correct("visito madriz", &d), "visito Madrid");
+        // …including against the split-window claim of a one-word term.
+        let d = hybrid_dict("charge b => ChargeBee Pro", "ChargeBee");
+        assert_eq!(correct("uso charge b", &d), "uso ChargeBee Pro");
+    }
+
+    #[test]
+    fn hybrid_already_correct_term_is_a_noop() {
+        let d = hybrid_dict("", "Nemotron\nMálaga");
+        let s = "Uso Nemotron en Málaga a diario.";
+        assert_eq!(correct(s, &d), s);
+    }
+
+    #[test]
+    fn hybrid_term_preserves_the_sentence_initial_capital() {
+        // Same final-stage guarantee as for pairs: the term stored
+        // lowercase must not undo the cleanup's sentence capital.
+        let d = hybrid_dict("", "nemotron");
+        assert_eq!(correct("Nemotrom va bien", &d), "Nemotron va bien");
+        assert_eq!(
+            correct("uso nemotrom a diario", &d),
+            "uso nemotron a diario"
+        );
+    }
+
+    #[test]
+    fn hybrid_accented_term_matches_the_unaccented_hearing() {
+        let d = hybrid_dict("", "Málaga\nel niño");
+        assert_eq!(correct("vivo en malaga", &d), "vivo en Málaga");
+        assert_eq!(correct("el ninio juega fuera", &d), "el niño juega fuera");
+    }
+
+    #[test]
+    fn hybrid_unrelated_word_is_not_swallowed_by_a_term() {
+        // The distance budget guards the terms path exactly as it
+        // guards pairs: a longer real word that merely starts like a
+        // term is left alone.
+        let d = hybrid_dict("", "openai\ncasa");
+        assert_eq!(
+            correct("uso openaigpt a diario", &d),
+            "uso openaigpt a diario"
+        );
+        assert_eq!(
+            correct("el casamiento fue ayer", &d),
+            "el casamiento fue ayer"
+        );
     }
 }
