@@ -224,12 +224,13 @@ public class ModelsActivity extends AppCompatActivity
                         start.run();
                     });
 
+    private LocalModelSettings localModels;
+
     private final ActivityResultLauncher<String[]> pickLlmLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri != null && localModels != null) localModels.importUri(uri);
             });
 
-    private LocalModelSettings localModels;
     private TextView txtLlmSummary;
     private View btnManageLlm;
 
