@@ -318,7 +318,8 @@
 
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">选择语音模型</string>
-    <string name="model_choice_body">应用不包含模型。两个推荐模型大小相近，请按使用方式选择。</string>
+    <string name="model_choice_body">应用不包含模型。建议先用为这部手机推荐的模型包——听写与本地清理一次配好——也可以在下方只选一个语音模型。</string>
+    <string name="model_choice_pack_badge">为这部手机推荐</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
     <string name="model_grade_for">%1$s评分：%2$s</string>

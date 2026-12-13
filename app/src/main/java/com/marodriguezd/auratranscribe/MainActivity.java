@@ -62,6 +62,10 @@ public class MainActivity extends AppCompatActivity {
     private String selectedModelKey;
     /** First-run download this screen is waiting on, or null. */
     private String pendingFirstRunKey;
+    /** Pack chosen in the first-run chooser, awaiting its start, or null. */
+    private ModelPacks.ResolvedPack selectedFirstRunPack;
+    /** Title of the first-run pack download this screen waits on, or null. */
+    private String pendingFirstRunPackTitle;
     private boolean modelChooserShowing;
 
     private final ActivityResultLauncher<Intent> voiceTestLauncher =
@@ -1390,6 +1394,12 @@ public class MainActivity extends AppCompatActivity {
                     && snapshot.packTitle == null) {
                 pendingFirstRunKey = snapshot.modelKey;
             }
+            if (snapshot.packTitle != null) {
+                // A pack install is running (from here or from the
+                // Models screen): wait on it the same way, so its
+                // completion still loads the engine.
+                pendingFirstRunPackTitle = snapshot.packTitle;
+            }
             return;
         }
         if (pendingFirstRunDownload) {
@@ -1505,8 +1515,79 @@ public class MainActivity extends AppCompatActivity {
                 requestNotificationPermissionThenStartDownload();
             });
         }
+        bindFirstRunPackCard(content, dialog, languageTag);
         modelChooserShowing = true;
         dialog.show();
+    }
+
+    /**
+     * The chooser's first card: this phone's recommended pack
+     * ({@link ModelPacks#recommendedPackForTier}), offered as the
+     * principal option above the two loose models. Picking it runs the
+     * existing pack download, which activates both pieces and switches
+     * local post-processing on — the first run lands on a complete
+     * pipeline instead of a bare speech model. The card hides itself
+     * if the pack cannot be resolved from the catalogs.
+     */
+    private void bindFirstRunPackCard(View content, AlertDialog dialog,
+                                      String languageTag) {
+        View card = content.findViewById(R.id.model_option_pack);
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        ModelPacks.ResolvedPack pack = ModelPacks.resolve(
+                ModelPacks.recommendedPackForTier(tier), tier);
+        ModelDownloadCatalog.Entry asr = pack != null
+                ? ModelDownloadCatalog.forKey(pack.def.asrKey) : null;
+        LlmDownloadCatalog.Entry llm = pack != null
+                ? LlmDownloadCatalog.forKey(pack.llmKey) : null;
+        if (pack == null || asr == null || llm == null) {
+            card.setVisibility(View.GONE);
+            return;
+        }
+        ((TextView) content.findViewById(R.id.model_option_pack_label))
+                .setText(getString(packTitleRes(pack.def.id))
+                        + " · " + formatModelSize(pack.totalBytes()));
+        ((TextView) content.findViewById(R.id.model_option_pack_badge))
+                .setText(R.string.model_choice_pack_badge);
+        ((TextView) content.findViewById(R.id.model_option_pack_desc))
+                .setText(packWhyRes(pack.def.id));
+        TextView gradeView = content.findViewById(R.id.model_option_pack_grade);
+        String gradeLine = ModelLanguageGrades.formatGradeLine(
+                getResources(), languageTag, pack.def.asrKey, null);
+        if (gradeLine == null) {
+            gradeView.setVisibility(View.GONE);
+        } else {
+            gradeView.setText(gradeLine);
+            gradeView.setVisibility(View.VISIBLE);
+        }
+        card.setOnClickListener(v -> {
+            selectedFirstRunPack = pack;
+            dialog.dismiss();
+            requestNotificationPermissionThenStartDownload();
+        });
+    }
+
+    private static int packTitleRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_light_title;
+            case STANDARD:
+                return R.string.modelpack_standard_title;
+            case QUALITY:
+            default:
+                return R.string.modelpack_quality_title;
+        }
+    }
+
+    private static int packWhyRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_why_light;
+            case STANDARD:
+                return R.string.modelpack_why_standard;
+            case QUALITY:
+            default:
+                return R.string.modelpack_why_quality;
+        }
     }
 
     private static String formatModelSize(long bytes) {
@@ -1533,6 +1614,11 @@ public class MainActivity extends AppCompatActivity {
      * Cancel action.
      */
     private void startFirstRunDownload() {
+        if (selectedFirstRunPack != null) {
+            startFirstRunPackDownload(selectedFirstRunPack);
+            selectedFirstRunPack = null;
+            return;
+        }
         ModelDownloadCatalog.Entry entry =
                 ModelDownloadCatalog.forKey(selectedModelKey);
         if (entry == null) return;
@@ -1542,8 +1628,31 @@ public class MainActivity extends AppCompatActivity {
         ModelDownloadService.startDownloadAndActivate(this, entry.key, null);
     }
 
+    /**
+     * Hands the chosen pack to the download service: both pieces
+     * download in order and, on full success, the service activates
+     * the pair and switches local post-processing on (the pack
+     * contract). Pieces already on the phone in verified form are
+     * skipped by the service itself, so both keys always go in.
+     */
+    private void startFirstRunPackDownload(ModelPacks.ResolvedPack pack) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(pack.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(pack.llmKey);
+        if (asr == null || llm == null) return;
+        if (ModelDownloadService.snapshot().isActive()) return;
+        pendingFirstRunPackTitle = getString(packTitleRes(pack.def.id));
+        statusText.setText(R.string.debug_model_downloading);
+        ModelDownloadService.startPackDownload(this, pendingFirstRunPackTitle,
+                pack.def.asrKey, null, pack.llmKey, null,
+                asr.fileName, llm.fileName);
+    }
+
     /** States of the first-run download this screen is waiting on. */
     private void onFirstRunDownloadState(ModelDownloadService.Snapshot snapshot) {
+        if (pendingFirstRunPackTitle != null) {
+            onFirstRunPackState(snapshot);
+            return;
+        }
         if (isDestroyed() || pendingFirstRunKey == null
                 || snapshot.kind != ModelDownloadService.Kind.ASR
                 || !pendingFirstRunKey.equals(snapshot.modelKey)) {
@@ -1569,6 +1678,41 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case CANCELLED:
                 pendingFirstRunKey = null;
+                statusText.setText(R.string.debug_model_cancelled);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * States of the first-run pack download: the queue's snapshots
+     * carry the pack title and walk both pieces (speech model first,
+     * companion second), so any snapshot with a pack title belongs to
+     * the wait; only the terminal states settle it.
+     */
+    private void onFirstRunPackState(ModelDownloadService.Snapshot snapshot) {
+        if (isDestroyed() || snapshot.packTitle == null) return;
+        switch (snapshot.status) {
+            case DOWNLOADING:
+            case VERIFYING:
+                statusText.setText(R.string.debug_model_downloading);
+                break;
+            case DONE:
+                pendingFirstRunPackTitle = null;
+                statusText.setText(R.string.debug_model_downloaded);
+                initNative(this);
+                break;
+            case ERROR:
+                pendingFirstRunPackTitle = null;
+                onModelDownloadFailed(getString(
+                        snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                ? R.string.model_download_checksum_failed
+                                : R.string.model_download_failed,
+                        snapshot.displayName));
+                break;
+            case CANCELLED:
+                pendingFirstRunPackTitle = null;
                 statusText.setText(R.string.debug_model_cancelled);
                 break;
             default:
