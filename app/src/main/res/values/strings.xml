@@ -425,6 +425,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_stop">Stop</string>
     <string name="ime_cancelled">Transcription cancelled</string>
+    <string name="ime_status_problem">Something went wrong</string>
     <string name="file_cancelled">Transcription cancelled</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->

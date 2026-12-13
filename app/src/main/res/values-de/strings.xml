@@ -399,6 +399,7 @@
     <string name="action_cancel">Abbrechen</string>
     <string name="action_stop">Stopp</string>
     <string name="ime_cancelled">Transkription abgebrochen</string>
+    <string name="ime_status_problem">Etwas ist schiefgegangen</string>
     <string name="file_cancelled">Transkription abgebrochen</string>
     <string name="debug_model_cannot_create_dir">Modellverzeichnis konnte nicht erstellt werden</string>
     <string name="debug_model_checksum_mismatch">Prüfsumme stimmt nicht: erwartet %1$s, erhalten %2$s</string>

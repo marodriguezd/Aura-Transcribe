@@ -412,6 +412,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_stop">停止</string>
     <string name="ime_cancelled">转写已取消</string>
+    <string name="ime_status_problem">出了点问题</string>
     <string name="file_cancelled">转写已取消</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->

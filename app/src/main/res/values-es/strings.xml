@@ -399,6 +399,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_stop">Detener</string>
     <string name="ime_cancelled">Transcripción cancelada</string>
+    <string name="ime_status_problem">Algo salió mal</string>
     <string name="file_cancelled">Transcripción cancelada</string>
     <string name="debug_model_cannot_create_dir">No se pudo crear el directorio de modelos</string>
     <string name="debug_model_checksum_mismatch">Suma de verificación incorrecta: se esperaba %1$s, se obtuvo %2$s</string>

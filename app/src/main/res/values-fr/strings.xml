@@ -399,6 +399,7 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_stop">Arrêter</string>
     <string name="ime_cancelled">Transcription annulée</string>
+    <string name="ime_status_problem">Un problème est survenu</string>
     <string name="file_cancelled">Transcription annulée</string>
     <string name="debug_model_cannot_create_dir">Impossible de créer le dossier des modèles</string>
     <string name="debug_model_checksum_mismatch">Somme de contrôle incorrecte : attendu %1$s, obtenu %2$s</string>
