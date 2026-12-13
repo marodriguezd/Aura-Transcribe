@@ -219,6 +219,11 @@ enum CommandKind {
     LineBreak,
     /// Emits a paragraph break (`\n\n`) in place of the phrase.
     ParagraphBreak,
+    /// Emits an opening quote/paren attached to the following word.
+    Open(char),
+    /// Emits a closing quote/paren attached to the previous word; only
+    /// fires while a matching opening is still unclosed in this text.
+    Close(char),
 }
 
 /// A spoken command: one or more phrase spellings (lowercase words;
@@ -305,6 +310,80 @@ const COMMANDS: &[Command] = &[
         kind: CommandKind::LineBreak,
         block_prev: ARTICLES_EN,
         block_next: &["of"],
+    },
+    // Quotes and parentheses. The blockers add the meta-discourse words:
+    // "la frase abre comillas es un comando" talks ABOUT the command.
+    Command {
+        phrases: &[&["abre", "comillas"]],
+        kind: CommandKind::Open('«'),
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "cuando", "frase", "palabra", "comando",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["cierra", "comillas"]],
+        kind: CommandKind::Close('»'),
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "cuando", "frase", "palabra", "comando",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["abre", "paréntesis"], &["abre", "parentesis"]],
+        kind: CommandKind::Open('('),
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "cuando", "frase", "palabra", "comando",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["cierra", "paréntesis"], &["cierra", "parentesis"]],
+        kind: CommandKind::Close(')'),
+        block_prev: &[
+            "el", "la", "los", "las", "un", "una", "unos", "unas", "al", "del", "este", "esta",
+            "ese", "esa", "su", "mi", "tu", "cuando", "frase", "palabra", "comando",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["open", "quote"]],
+        kind: CommandKind::Open('“'),
+        block_prev: &[
+            "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+            "when", "phrase", "word", "words", "command",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["close", "quote"]],
+        kind: CommandKind::Close('”'),
+        block_prev: &[
+            "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+            "when", "phrase", "word", "words", "command",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["open", "parenthesis"]],
+        kind: CommandKind::Open('('),
+        block_prev: &[
+            "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+            "when", "phrase", "word", "words", "command",
+        ],
+        block_next: &[],
+    },
+    Command {
+        phrases: &[&["close", "parenthesis"]],
+        kind: CommandKind::Close(')'),
+        block_prev: &[
+            "the", "a", "an", "this", "that", "my", "his", "her", "their", "our", "your", "its",
+            "when", "phrase", "word", "words", "command",
+        ],
+        block_next: &[],
     },
     // ---- Single words ----------------------------------------------------
     Command {
@@ -417,6 +496,8 @@ fn fire_command(
     tokens: &[Token],
     end: usize,
     out: &mut Vec<Token>,
+    open_quotes: &mut usize,
+    open_parens: &mut usize,
 ) -> Option<usize> {
     let prev_word = out.iter().rev().find_map(|t| match t {
         Token::Word(w) => Some(w.to_lowercase()),
@@ -470,6 +551,55 @@ fn fire_command(
             }
             Some(skip_sanitized_sep(tokens, end, out))
         }
+        CommandKind::Open(ch) => {
+            out.push(Token::Sep(ch.to_string()));
+            if ch == '(' {
+                *open_parens += 1;
+            } else {
+                *open_quotes += 1;
+            }
+            // The opening hugs the next word: swallow the separator after
+            // the phrase, unless it carries a line break worth keeping.
+            match tokens.get(end) {
+                Some(Token::Sep(s)) if !s.contains('\n') => Some(end + 1),
+                _ => Some(end),
+            }
+        }
+        CommandKind::Close(ch) => {
+            let open = if ch == ')' {
+                *open_parens
+            } else {
+                *open_quotes
+            };
+            if open == 0 {
+                return None; // nothing pending: the phrase is literal
+            }
+            match out.last_mut() {
+                Some(Token::Word(_)) => out.push(Token::Sep(ch.to_string())),
+                Some(Token::Sep(s)) => {
+                    if s.contains('\n') {
+                        return None;
+                    }
+                    let trimmed = s.trim_end().to_string();
+                    if trimmed.is_empty() {
+                        out.pop();
+                        out.push(Token::Sep(ch.to_string()));
+                    } else {
+                        *s = trimmed;
+                        if let Some(Token::Sep(s2)) = out.last_mut() {
+                            s2.push(ch);
+                        }
+                    }
+                }
+                None => return None,
+            }
+            if ch == ')' {
+                *open_parens -= 1;
+            } else {
+                *open_quotes -= 1;
+            }
+            Some(end)
+        }
     }
 }
 
@@ -478,13 +608,35 @@ fn fire_command(
 /// through untouched.
 fn resolve_commands(tokens: &[Token]) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    // Unclosed openings seen so far (from the raw text or from commands):
+    // a spoken closing only fires while its pair is still pending.
+    let mut open_quotes = 0usize;
+    let mut open_parens = 0usize;
     let mut i = 0;
     while i < tokens.len() {
         if matches!(tokens[i], Token::Word(_)) {
             if let Some((cmd, end)) = match_command(tokens, i) {
-                if let Some(next) = fire_command(cmd, tokens, end, &mut out) {
+                if let Some(next) = fire_command(
+                    cmd,
+                    tokens,
+                    end,
+                    &mut out,
+                    &mut open_quotes,
+                    &mut open_parens,
+                ) {
                     i = next;
                     continue;
+                }
+            }
+        }
+        if let Token::Sep(s) = &tokens[i] {
+            for c in s.chars() {
+                match c {
+                    '«' | '“' => open_quotes += 1,
+                    '»' | '”' => open_quotes = open_quotes.saturating_sub(1),
+                    '(' => open_parens += 1,
+                    ')' => open_parens = open_parens.saturating_sub(1),
+                    _ => {}
                 }
             }
         }
@@ -875,6 +1027,77 @@ mod tests {
         check(
             "a semicolon separates clauses",
             "A semicolon separates clauses",
+        );
+    }
+
+    // ---- Spoken quotes and parentheses -----------------------------------
+
+    #[test]
+    fn spoken_quotes_es() {
+        check(
+            "dijo abre comillas ven aquí cierra comillas",
+            "Dijo «ven aquí»",
+        );
+        check("abre comillas hola cierra comillas", "«Hola»");
+        // Punctuation dictated after the closing still hugs the quote.
+        check("abre comillas hola cierra comillas punto", "«Hola».");
+    }
+
+    #[test]
+    fn spoken_quotes_en() {
+        check(
+            "she said open quote come here close quote",
+            "She said “come here”",
+        );
+        check("open quote hello close quote", "“Hello”");
+    }
+
+    #[test]
+    fn spoken_parentheses() {
+        check(
+            "el informe abre paréntesis borrador cierra paréntesis está listo",
+            "El informe (borrador) está listo",
+        );
+        check(
+            "the report open parenthesis draft close parenthesis is ready",
+            "The report (draft) is ready",
+        );
+        // Unaccented spelling, and nested pairs close in order.
+        check("abre parentesis nota cierra parentesis", "(Nota)");
+        check(
+            "abre paréntesis uno abre paréntesis dos cierra paréntesis cierra paréntesis",
+            "(Uno (dos))",
+        );
+    }
+
+    #[test]
+    fn closing_without_opening_stays_literal() {
+        check("cierra comillas", "Cierra comillas");
+        check(
+            "esto cierra comillas sin abrir",
+            "Esto cierra comillas sin abrir",
+        );
+        check("close parenthesis now", "Close parenthesis now");
+        // …but a quote the ASR itself opened can be closed by voice.
+        check(
+            "dijo «hola cierra comillas y siguió",
+            "Dijo «hola» y siguió",
+        );
+    }
+
+    #[test]
+    fn meta_talk_about_commands_stays_literal() {
+        check(
+            "la frase abre comillas es un comando",
+            "La frase abre comillas es un comando",
+        );
+        check(
+            "the phrase open quote is a command",
+            "The phrase open quote is a command",
+        );
+        check(
+            "cuando abre comillas sale una marca",
+            "Cuando abre comillas sale una marca",
         );
     }
 
