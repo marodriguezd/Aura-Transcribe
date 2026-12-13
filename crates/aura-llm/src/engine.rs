@@ -17,7 +17,7 @@ use crate::sanitize::{
 };
 
 const MAX_PREFILL_BATCH: usize = 128;
-const SAMPLER_TEMP: f32 = 0.1;
+const SAMPLER_TEMP: f32 = 0.2;
 const SAMPLER_TOP_P: f32 = 0.9;
 const SAMPLER_SEED: u32 = 42;
 

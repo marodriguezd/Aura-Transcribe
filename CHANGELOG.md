@@ -4,6 +4,30 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Added
+- **Dictated number phrases become digits, deterministically.** The
+  on-device cleanup now rewrites unambiguous quantities spelled out as
+  words — "mil novecientos ochenta y dos" becomes "1982", "one
+  thousand two hundred" becomes "1200" — in Spanish and English, with
+  the same conservative guards as the spoken commands: a lone number
+  word stays a word ("tengo dos coches", "mil gracias"), ordinals
+  never convert, and literal or partial compositions are left
+  untouched. No language model is involved, so the conversion is
+  instant and identical every time, and it rides the existing
+  dictation-cleanup setting.
+
+### Changed
+- **No on-device model thinks — ever.** Reasoning is now disabled
+  for all local generation as a standing rule: on a phone, the memory
+  and compute budget is not spent on thinking passes that cleanup
+  tasks do not need — and whose output was being stripped away unread.
+  Refinement returns the same cleaned text, with noticeably less
+  waiting.
+- **One fixed, low temperature everywhere.** The local engine's
+  sampler and cloud post-processing requests now share the same low
+  temperature setting, so refinements stay repeatable on both paths
+  instead of following each provider's default.
+
 ### Fixed
 - **A long dictation can no longer flip language halfway through.**
   When a model detects the language by itself, each stretch of a long
