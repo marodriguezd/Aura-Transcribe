@@ -1682,8 +1682,14 @@ public class FloatingOverlayService extends Service {
         // on-device dictation history from this surface, recording the
         // final (expanded) text. Runs on a background thread inside
         // DictationHistory.record, so this callback stays O(1).
+        // The raw side of the entry is mLastRawTranscript: the transcript
+        // exactly as onTextTranscribed received it from the engine —
+        // before post-processing, the dictionary stage and the snippet
+        // expansion above — and every path into this method (raw, refined,
+        // error fallback, cancel-retry) belongs to that same transcript.
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS,
+                mLastRawTranscript);
         resetTranscriptionState();
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
