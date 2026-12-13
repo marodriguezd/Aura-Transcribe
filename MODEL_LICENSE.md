@@ -194,8 +194,8 @@ relicensed by this repository.
 
 ### Qwen3 1.7B (Apache-2.0)
 
-**Artifact:** `Qwen3-1.7B-Q4_K_M.gguf` (1,107,409,472 bytes)
-**SHA-256:** `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`
+**Artifact:** `Qwen3-1.7B-UD-IQ2_M.gguf` (708,715,072 bytes)
+**SHA-256:** `0616ab2f6543a28e119bf3e7a24c5c7686b86b16fae69bea81b457c30506d358`
 **Base model:** [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) by Alibaba Group
 **GGUF conversion:** [unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF), pinned at revision `d7f544eead698dbd1f15126ef60b45a1e1933222`
 **Model license:** Apache License 2.0 (Apache-2.0)
