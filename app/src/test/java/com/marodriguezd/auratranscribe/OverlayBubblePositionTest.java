@@ -3,6 +3,7 @@ package com.marodriguezd.auratranscribe;
 import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 public class OverlayBubblePositionTest {
@@ -53,5 +54,33 @@ public class OverlayBubblePositionTest {
     public void yIsClampedToTheScreenWithNoStatusBar() {
         assertArrayEquals(new int[]{500, 1820}, parse("500,5000"));
         assertArrayEquals(new int[]{500, 0}, parse("500,-5"));
+    }
+
+    @Test
+    public void formatWritesTheMarkerForm() {
+        assertEquals("500,300", OverlayBubblePosition.format(500, 300));
+        assertEquals("0,0", OverlayBubblePosition.format(0, 0));
+    }
+
+    @Test
+    public void aFormattedPositionParsesBackToTheSameSpot() {
+        assertArrayEquals(new int[]{500, 300},
+                parse(OverlayBubblePosition.format(500, 300)));
+        assertArrayEquals(new int[]{0, 300},
+                parse(OverlayBubblePosition.format(0, 300)));
+        assertArrayEquals(new int[]{930, 1820},
+                parse(OverlayBubblePosition.format(930, 1820)));
+    }
+
+    @Test
+    public void restingYKeepsThePaintedYWhenNothingIsDisplaced() {
+        assertEquals(1500, OverlayBubblePosition.restingY(1500, -1));
+    }
+
+    @Test
+    public void restingYIsThePreKeyboardYWhileTheBubbleIsDisplaced() {
+        // Painted at 900 to dodge the keyboard; the user left it at 1500.
+        assertEquals(1500, OverlayBubblePosition.restingY(900, 1500));
+        assertEquals(0, OverlayBubblePosition.restingY(900, 0));
     }
 }

@@ -1,9 +1,26 @@
 package com.marodriguezd.auratranscribe;
 
-/** Parses the persisted {@code floating_bubble_pos} marker back into screen coordinates. */
+/** Serialises the resting bubble position to the {@code floating_bubble_pos}
+ * marker and parses it back into screen coordinates. */
 final class OverlayBubblePosition {
 
     private OverlayBubblePosition() {}
+
+    /** The marker form of a resting position: {@code "x,y"}. */
+    static String format(int x, int y) {
+        return x + "," + y;
+    }
+
+    /**
+     * The Y worth persisting for a bubble whose current Y is {@code bubbleY}:
+     * while the keyboard displaces the bubble, {@code preImeY} holds the
+     * user's own resting Y and is the one to save — the displaced Y is a
+     * keyboard-avoidance spot, never the resting position. A negative
+     * {@code preImeY} means no displacement is in flight.
+     */
+    static int restingY(int bubbleY, int preImeY) {
+        return preImeY >= 0 ? preImeY : bubbleY;
+    }
 
     /**
      * Returns {x, y} clamped to the screen, or null when the marker is absent or malformed.
