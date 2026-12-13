@@ -1084,6 +1084,25 @@ public class ModelsActivity extends AppCompatActivity {
                     getString(tierNameRes(state.resolved.def.minTier))));
             return;
         }
+        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
+                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+            // The one state whose tap used to surprise: a piece is here
+            // under the right name but is not the verified catalog
+            // file, and installing replaces it. Name the action and ask
+            // first instead of replacing on a bare tap.
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(title)
+                    .setMessage(R.string.modelpack_unverified_confirm)
+                    .setPositiveButton(R.string.modelpack_redownload,
+                            (d, w) -> startPackInstallChecked(state, title))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return;
+        }
+        startPackInstallChecked(state, title);
+    }
+
+    private void startPackInstallChecked(ModelPacks.PackState state, String title) {
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));

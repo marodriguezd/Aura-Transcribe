@@ -79,6 +79,8 @@
     <string name="modelpack_status_missing_asr">Il ne manque que le modèle vocal · %1$s</string>
     <string name="modelpack_status_needs_tier">Pour les téléphones avec %1$s</string>
     <string name="modelpack_status_unverified">Un fichier portant le bon nom est présent, mais ce n\'est pas le fichier vérifié ; l\'installation le remplace</string>
+    <string name="modelpack_unverified_confirm">Un élément de ce pack est sur le téléphone sous le bon nom, mais ce n\'est pas le fichier vérifié du catalogue. Le télécharger à nouveau et le remplacer ?</string>
+    <string name="modelpack_redownload">Télécharger à nouveau</string>
     <string name="modelpack_tier_baseline">4 Go de RAM ou moins</string>
     <string name="modelpack_tier_mid">environ 6 Go de RAM</string>
     <string name="modelpack_tier_high">8 Go de RAM ou plus</string>

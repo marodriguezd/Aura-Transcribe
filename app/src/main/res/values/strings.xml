@@ -96,6 +96,8 @@
     <string name="modelpack_status_missing_asr">Only the speech model is missing · %1$s</string>
     <string name="modelpack_status_needs_tier">For phones with %1$s</string>
     <string name="modelpack_status_unverified">A file with the right name is here, but it is not the verified one; installing replaces it</string>
+    <string name="modelpack_unverified_confirm">One of this pack\'s pieces is on the phone under the right name, but it is not the verified catalog file. Download it again and replace it?</string>
+    <string name="modelpack_redownload">Download again</string>
     <string name="modelpack_tier_baseline">4 GB RAM or less</string>
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
