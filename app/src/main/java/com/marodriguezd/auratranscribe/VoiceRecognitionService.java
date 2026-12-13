@@ -184,7 +184,8 @@ public class VoiceRecognitionService extends RecognitionService {
                 @Override
                 public void onSuccess(String refinedText) {
                     if (!session.accepts(sessionId)) return;
-                    postResults(cb, RecognitionSessionPolicy.preferredText(refinedText, text));
+                    postResults(cb, RecognitionSessionPolicy.preferredText(refinedText, text),
+                            text);
                 }
 
                 @Override
@@ -192,11 +193,11 @@ public class VoiceRecognitionService extends RecognitionService {
                     if (!session.accepts(sessionId)) return;
 
                     if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, delivering raw text: " + error);
-                    postResults(cb, text);
+                    postResults(cb, text, text);
                 }
             });
         } else {
-            postResults(cb, text);
+            postResults(cb, text, text);
         }
     }
 
@@ -218,7 +219,13 @@ public class VoiceRecognitionService extends RecognitionService {
         });
     }
 
-    private void postResults(Callback cb, String text) {
+    /**
+     * @param rawText the transcript exactly as onResults received it from
+     *        the engine, before post-processing, the dictionary stage and
+     *        snippet expansion; recorded alongside the result so the
+     *        history can show what the pipeline changed.
+     */
+    private void postResults(Callback cb, String text, String rawText) {
         // The final dictionary stage runs first, here, on the finished
         // text: every delivery path converges on this method (raw
         // transcript, post-processing success, post-processing error),
@@ -236,7 +243,8 @@ public class VoiceRecognitionService extends RecognitionService {
         // bubble (feat/history-complete); record() is asynchronous and
         // ignores blank text.
         DictationHistory.record(this, text,
-                DictationHistory.SURFACE_SERVICE, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_SERVICE, DictationHistory.UNKNOWN_DURATION_MS,
+                rawText);
         try { cb.results(hypothesisBundle(text)); } catch (RemoteException ignored) {}
     }
 

@@ -1375,6 +1375,24 @@ public class MainActivity extends AppCompatActivity {
             ((TextView) row.findViewById(R.id.text_dictation_time)).setText(
                     android.text.format.DateFormat.getTimeFormat(this)
                             .format(new java.util.Date(entry.timestampMillis)));
+            // Raw comparison (feat/history-raw-final): entries that stored
+            // a distinct raw transcript get a toggle that reveals it under
+            // the delivered text — what the ASR heard vs what the pipeline
+            // delivered. Entries without one render exactly as before.
+            TextView rawToggle = row.findViewById(R.id.text_dictation_raw_toggle);
+            View rawBlock = row.findViewById(R.id.layout_dictation_raw);
+            if (entry.hasRawText() && rawToggle != null && rawBlock != null) {
+                ((TextView) row.findViewById(R.id.text_dictation_raw))
+                        .setText(entry.rawText);
+                rawToggle.setText(R.string.home_history_show_raw);
+                rawToggle.setVisibility(View.VISIBLE);
+                rawToggle.setOnClickListener(v -> {
+                    boolean show = rawBlock.getVisibility() != View.VISIBLE;
+                    rawBlock.setVisibility(show ? View.VISIBLE : View.GONE);
+                    rawToggle.setText(show ? R.string.home_history_hide_raw
+                            : R.string.home_history_show_raw);
+                });
+            }
             row.setOnClickListener(v -> copyDictation(entry.text));
             View deleteButton = row.findViewById(R.id.btn_dictation_delete);
             if (deleteButton != null) {
