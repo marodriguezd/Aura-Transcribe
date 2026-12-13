@@ -459,6 +459,7 @@
     <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
     <string name="btn_overlay_permission">Overlay-Berechtigung</string>
     <string name="btn_accessibility_permission">Bedienungshilfen-Berechtigung</string>
+    <string name="desc_floating_accessibility_gain">Mit Bedienungshilfe: Dein Diktat wird direkt in das Feld getippt, und Aura lernt die Wörter, die du korrigierst.</string>
 
     <!-- Audioeingang & Mikrofone -->
     <string name="section_audio_input">Audioeingang &amp; Mikrofone</string>

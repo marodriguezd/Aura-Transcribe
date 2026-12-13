@@ -459,6 +459,7 @@
     <string name="desc_floating_field_scope">La bulle apparaît lorsque vous activez un champ de texte dans une autre app et s\'efface sinon. Nécessite l\'accès Accessibilité.</string>
     <string name="btn_overlay_permission">Autorisation de superposition</string>
     <string name="btn_accessibility_permission">Autorisation d\'accessibilité</string>
+    <string name="desc_floating_accessibility_gain">Avec l\'accessibilité : votre dictée est tapée directement dans le champ, et Aura apprend les mots que vous corrigez.</string>
 
     <!-- Entrée audio et microphones -->
     <string name="section_audio_input">Entrée audio et microphones</string>
