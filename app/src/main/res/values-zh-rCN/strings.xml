@@ -258,6 +258,7 @@
     <string name="cw_card_title">自定义词语</string>
     <string name="cw_card_subtitle">把发音与您的术语相近的误识别词语替换掉。适用于所有模型，完全离线。</string>
     <string name="cw_card_button">编辑自定义词语</string>
+    <string name="cw_card_candidates">Aura 正在学习的词语：%1$d 个待确认</string>
     <string name="cw_title">自定义词语</string>
     <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>

@@ -255,6 +255,7 @@
     <string name="cw_card_title">Eigene Wörter</string>
     <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie deine Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
+    <string name="cw_card_candidates">Wörter, die Aura lernt: %1$d warten auf Überprüfung</string>
     <string name="cw_title">Eigene Wörter</string>
     <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch deinen Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
