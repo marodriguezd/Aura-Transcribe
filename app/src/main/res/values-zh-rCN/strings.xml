@@ -93,6 +93,8 @@
     <string name="modelpack_status_missing_asr">只差语音模型 · %1$s</string>
     <string name="modelpack_status_needs_tier">适用于 %1$s 的手机</string>
     <string name="modelpack_status_unverified">已有一个同名文件，但它不是经过校验的那个；安装时会将其替换</string>
+    <string name="modelpack_unverified_confirm">此包的一个组件以正确的名称存在于手机上，但它不是目录中经过验证的文件。重新下载并替换它吗？</string>
+    <string name="modelpack_redownload">重新下载</string>
     <string name="modelpack_tier_baseline">4 GB 内存或更少</string>
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>

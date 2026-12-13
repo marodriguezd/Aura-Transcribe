@@ -79,6 +79,8 @@
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
     <string name="modelpack_status_needs_tier">Für Handys mit %1$s</string>
     <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte Datei; beim Installieren wird sie ersetzt</string>
+    <string name="modelpack_unverified_confirm">Ein Teil dieses Pakets ist unter dem richtigen Namen auf dem Telefon, aber es ist nicht die geprüfte Katalogdatei. Erneut herunterladen und ersetzen?</string>
+    <string name="modelpack_redownload">Erneut herunterladen</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
