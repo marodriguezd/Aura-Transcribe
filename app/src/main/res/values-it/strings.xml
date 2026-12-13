@@ -255,6 +255,7 @@
     <string name="cw_card_title">Parole personalizzate</string>
     <string name="cw_card_subtitle">Sostituisce le parole riconosciute male che suonano come i tuoi termini. Funziona con ogni modello, completamente offline.</string>
     <string name="cw_card_button">Modifica parole personalizzate</string>
+    <string name="cw_card_candidates">Parole che Aura sta imparando: %1$d in attesa di revisione</string>
     <string name="cw_title">Parole personalizzate</string>
     <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline. Una coppia scritta come sbagliata =&gt; giusta sostituisce la forma sbagliata con quella giusta.</string>
     <string name="cw_save">Salva</string>

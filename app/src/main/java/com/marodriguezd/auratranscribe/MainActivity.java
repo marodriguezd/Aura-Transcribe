@@ -201,6 +201,8 @@ public class MainActivity extends AppCompatActivity {
     private Button voiceTryButton;
     private Button startSubsButton;
 
+    private TextView dictionaryCandidatesText;
+
     // Wispr-style home (feat/wispr-home): stats card + Today list.
     private TextView homeStatsWordsText;
     private TextView homeStatsDetailText;
@@ -635,6 +637,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
         openOnClick(R.id.btn_models, ModelsActivity.class);
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity.class);
+        dictionaryCandidatesText = findViewById(R.id.txt_dictionary_candidates);
         openOnClick(R.id.btn_custom_words, CustomWordsActivity.class);
         openOnClick(R.id.btn_home_notes, NotesActivity.class);
         openOnClick(R.id.btn_snippets, SnippetsActivity.class);
@@ -805,6 +808,7 @@ public class MainActivity extends AppCompatActivity {
         refreshFloatingModeControls();
         refreshMicModeControls();
         refreshHistory();
+        refreshDictionaryCandidates();
 
         maybeDownloadDebugModel();
         // A custom prompt created or deleted in the post-processing screen
@@ -1232,6 +1236,29 @@ public class MainActivity extends AppCompatActivity {
         // Honest zero state until the first load lands.
         renderHistory(new ArrayList<>());
         refreshHistory();
+    }
+
+    /**
+     * Surfaces pending correction-learning candidates on the Dictionary
+     * card: until now a candidate only existed if the user happened to
+     * open the Dictionary screen, so silent learning looked like no
+     * learning. The count line appears only while candidates wait.
+     */
+    private void refreshDictionaryCandidates() {
+        if (dictionaryCandidatesText == null) return;
+        new Thread(() -> {
+            final int count = new CorrectionLearner(getFilesDir()).loadCandidates().size();
+            runOnUiThread(() -> {
+                if (dictionaryCandidatesText == null) return;
+                if (count > 0) {
+                    dictionaryCandidatesText.setText(
+                            getString(R.string.cw_card_candidates, count));
+                    dictionaryCandidatesText.setVisibility(View.VISIBLE);
+                } else {
+                    dictionaryCandidatesText.setVisibility(View.GONE);
+                }
+            });
+        }, "dictionary-candidates-load").start();
     }
 
     /** Loads the history off the UI thread; the file is small but disk I/O

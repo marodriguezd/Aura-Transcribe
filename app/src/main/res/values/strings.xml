@@ -271,6 +271,7 @@
     <string name="cw_card_title">Custom words</string>
     <string name="cw_card_subtitle">Replace misrecognized words that sound like your terms. Works with every model, fully offline.</string>
     <string name="cw_card_button">Edit custom words</string>
+    <string name="cw_card_candidates">Words Aura is learning: %1$d waiting for review</string>
     <string name="cw_title">Custom words</string>
     <string name="cw_subtitle">List words you want recognized correctly. A word in the transcript that sounds like one of these is replaced with your term. Works with any speech model; fully offline. A pair written as wrong =&gt; right replaces the wrong form with the right one.</string>
     <string name="cw_save">Save</string>
