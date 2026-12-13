@@ -317,7 +317,7 @@ exists in this project) — device verification covers it.
 - Settings are **marker files** in `filesDir()` — not `SharedPreferences` —
   because Rust reads some of them directly from the filesystem. Writes go
   through `MarkerFileHelper` (unique temp file + `fsync` + atomic rename;
-  an empty value deletes the file). The registry is `MarkerStore`: **52
+  an empty value deletes the file). The registry is `MarkerStore`: **53
   names**, and the exact ordered list is a frozen contract — never rename,
   reformat or drop a name; register new names in `MarkerStore` (and its
   test) in the same change.

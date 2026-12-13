@@ -404,6 +404,9 @@
     <string name="floating_notification_hidden_body">Bolla nascosta: tocca per mostrarla</string>
     <string name="floating_action_insert">Inserisci</string>
     <string name="floating_hint_tap_or_hold">Tocca per dettare · tieni premuta la bolla per parlare</string>
+    <string name="floating_tutorial_title">Ecco la tua bolla</string>
+    <string name="floating_tutorial_body">Tocca la bolla per dettare, oppure tienila premuta mentre parli e rilascia per finire. Trascinala sulla ✕ per nasconderla per dieci minuti. Dove va il tuo testo: con l\'accessibilità attiva, viene digitato direttamente nel campo; senza, resta negli appunti e il pulsante Inserisci di questa scheda lo inserisce.</string>
+    <string name="floating_tutorial_dismiss">Ho capito</string>
     <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_bubble_mode_compact">Bolla compatta</string>
