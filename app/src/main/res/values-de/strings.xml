@@ -366,6 +366,7 @@
     <string name="rec_listening_tap_stop">Ich höre zu… (tippen zum Beenden)</string>
     <string name="rec_processing">Verarbeite…</string>
     <string name="rec_refining">Verfeinere…</string>
+    <string name="rec_cancelled">Abgebrochen</string>
     <string name="file_preparing">Vorbereiten…</string>
     <string name="file_loading_model">Modell wird geladen…</string>
     <string name="file_decoding_audio">Audio wird dekodiert…</string>
@@ -382,12 +383,14 @@
     <string name="file_error_no_speech">Fehler: in der Audiodatei wurde keine Sprache erkannt</string>
     <string name="file_error_decode">Fehler: Die Audiodatei konnte nicht dekodiert werden.</string>
     <string name="file_error_timeout">Zeitüberschreitung beim Warten auf ein Transkriptionssegment</string>
+    <string name="file_error_transcription_failed">Die Transkription ist fehlgeschlagen. Das Sprachmodell hat ein Problem gemeldet; versuche es erneut oder wähle ein anderes Modell.</string>
     <string name="subs_grant_overlay_permission">Bitte erteile die Berechtigung \'Über anderen Apps anzeigen\'</string>
     <string name="subs_enable_overlay_app_settings">Aktiviere \'Über anderen Apps anzeigen\' in den App-Einstellungen</string>
     <string name="subs_enable_overlay_settings">Bitte aktiviere die Overlay-Berechtigung in den Einstellungen</string>
     <string name="subs_overlay_required">Overlay-Berechtigung für Untertitel erforderlich</string>
     <string name="subs_screen_capture_denied">Bildschirmaufnahme verweigert</string>
     <string name="subs_waiting_for_audio">Warten auf Audio…</string>
+    <string name="subs_status_problem">Untertitel angehalten: Beim Sprachmodell ist ein Problem aufgetreten</string>
     <string name="subs_notification_active">Live-Untertitel aktiv</string>
     <string name="subs_notification_recording">Internes Audio wird aufgenommen…</string>
     <string name="subs_notification_stop">Stopp</string>
@@ -414,6 +417,7 @@
     <string name="floating_status_idle">Tippe auf die Blase, um zu sprechen</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
+    <string name="floating_status_problem">Etwas ist schiefgegangen</string>
     <string name="floating_status_inserted">✓ Eingefügt</string>
     <string name="floating_status_copied">✓ Kopiert — zum Einfügen lange drücken</string>
     <string name="floating_dismiss_description">Blase vorerst ausblenden</string>
