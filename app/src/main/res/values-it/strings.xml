@@ -503,6 +503,11 @@
     <string name="home_stats_words">%1$s parole</string>
     <string name="home_stats_spoken_so_far">pronunciate finora</string>
     <string name="home_stats_detail">%1$d dettature · %2$d oggi</string>
+    <string name="home_pipeline_title">Pulizia con IA</string>
+    <string name="home_pipeline_cleaned">Il testo esce ripulito</string>
+    <string name="home_pipeline_raw">Il testo esce così com\'è</string>
+    <string name="home_pipeline_turn_on">Attiva</string>
+    <string name="home_pipeline_set_up">Configura</string>
     <string name="home_stats_open_insights">Vedi le statistiche</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>

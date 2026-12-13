@@ -204,6 +204,11 @@ public class MainActivity extends AppCompatActivity {
     // Wispr-style home (feat/wispr-home): stats card + Today list.
     private TextView homeStatsWordsText;
     private TextView homeStatsDetailText;
+    // Pipeline status line (Wispr-parity Block 1): refined or as-is.
+    private TextView homePipelineStatusText;
+    private Button homePipelineFixButton;
+    private final java.util.concurrent.atomic.AtomicInteger homePipelineGeneration =
+            new java.util.concurrent.atomic.AtomicInteger();
     private LinearLayout homeHistoryList;
     private TextView homeHistoryEmptyText;
     private EditText homeHistorySearch;
@@ -258,6 +263,7 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNav(savedInstanceState);
         setupStyleSection();
         bindHomeHistory();
+        bindHomePipeline();
         bindMarkerSwitches();
         setupSubtitleLines();
         setupLanguageSpinner();
@@ -805,6 +811,7 @@ public class MainActivity extends AppCompatActivity {
         refreshFloatingModeControls();
         refreshMicModeControls();
         refreshHistory();
+        refreshHomePipeline();
 
         maybeDownloadDebugModel();
         // A custom prompt created or deleted in the post-processing screen
@@ -1234,6 +1241,67 @@ public class MainActivity extends AppCompatActivity {
         refreshHistory();
     }
 
+    private void bindHomePipeline() {
+        homePipelineStatusText = findViewById(R.id.text_home_pipeline_status);
+        homePipelineFixButton = findViewById(R.id.btn_home_pipeline_fix);
+        refreshHomePipeline();
+    }
+
+    /**
+     * Pipeline status line (Wispr-parity Block 1): the state is whatever
+     * {@link SettingsManager#readPostProcessEnabled} resolves — the line
+     * never claims refinement the resolver says cannot run. When it
+     * resolves off, the fix button either enables the on-device cleanup
+     * directly (a usable local model is present) or opens the
+     * post-processing screen where a provider can be set up.
+     */
+    private void refreshHomePipeline() {
+        if (homePipelineStatusText == null) return;
+        final int generation = homePipelineGeneration.incrementAndGet();
+        SettingsManager settings = new SettingsManager(this);
+        settings.readPostProcessEnabled(this::runOnUiThread, enabled -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (generation != homePipelineGeneration.get()) return;
+            renderHomePipeline(settings, generation, enabled);
+        });
+    }
+
+    private void renderHomePipeline(SettingsManager settings, int generation,
+                                    boolean enabled) {
+        if (homePipelineStatusText == null || homePipelineFixButton == null) return;
+        if (enabled) {
+            homePipelineStatusText.setText(R.string.home_pipeline_cleaned);
+            homePipelineFixButton.setOnClickListener(null);
+            homePipelineFixButton.setVisibility(View.GONE);
+            return;
+        }
+        homePipelineStatusText.setText(R.string.home_pipeline_raw);
+        homePipelineFixButton.setVisibility(View.GONE);
+        // Which fix exists depends on the device: probe off the UI thread,
+        // then arm the button (a stale probe never overwrites a newer one).
+        new Thread(() -> {
+            final String model = RefinementActivation.probeActivatableModel(settings);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (generation != homePipelineGeneration.get()) return;
+                if (homePipelineFixButton == null) return;
+                if (model != null) {
+                    homePipelineFixButton.setText(R.string.home_pipeline_turn_on);
+                    homePipelineFixButton.setOnClickListener(v -> {
+                        RefinementActivation.activateWithModel(settings, model);
+                        UiNotify.longToast(this, R.string.refine_activated_toast);
+                        refreshHomePipeline();
+                    });
+                } else {
+                    homePipelineFixButton.setText(R.string.home_pipeline_set_up);
+                    homePipelineFixButton.setOnClickListener(v -> startActivity(
+                            new Intent(this, PostProcessSettingsActivity.class)));
+                }
+                homePipelineFixButton.setVisibility(View.VISIBLE);
+            });
+        }, "home-pipeline-probe").start();
+    }
+
     /** Loads the history off the UI thread; the file is small but disk I/O
      *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
     private void refreshHistory() {
@@ -1564,7 +1632,7 @@ public class MainActivity extends AppCompatActivity {
                 // dormant (Wispr-parity Block 1). Silent when there is
                 // nothing to activate with.
                 RefinementActivation.offerIfUseful(this, new SettingsManager(this),
-                        this::runOnUiThread, null);
+                        this::runOnUiThread, this::refreshHomePipeline);
                 break;
             case ERROR:
                 pendingFirstRunKey = null;
