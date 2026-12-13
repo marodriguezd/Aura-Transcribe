@@ -58,7 +58,7 @@
     <string name="models_title">Modelos de voz</string>
     <string name="models_section">Modelo de voz</string>
     <string name="models_active_section">Modelo activo</string>
-    <string name="models_recommended_packs">Packs recomendados</string>
+    <string name="models_recommendations">Recomendaciones</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelos recomendados</string>
     <string name="modelpack_dialog_title">Packs de modelos</string>
@@ -66,15 +66,21 @@
     <string name="modelpack_standard_title">Pack Estándar</string>
     <string name="modelpack_quality_title">Pack Calidad</string>
     <string name="modelpack_pieces">%1$s para dictar · %2$s para la limpieza local</string>
+    <string name="modelpack_why_light">Por qué este pack: la pareja más ligera — dictado rápido de frases terminadas y limpieza local básica, incluso en teléfonos modestos.</string>
+    <string name="modelpack_why_standard">Por qué este pack: dictado en vivo que muestra tus palabras mientras hablas, con una limpieza local potente y equilibrada.</string>
+    <string name="modelpack_why_quality">Por qué este pack: el dictado más preciso para frases terminadas y grabaciones, con el modelo de limpieza más grande.</string>
     <string name="modelpack_degraded_note">En este móvil el modelo de limpieza es %1$s: el completo necesita más RAM.</string>
     <string name="modelpack_quality_no_german">El modelo de limpieza no cubre el alemán.</string>
     <string name="modelpack_recommended_line">Recomendado para tu móvil · %1$s</string>
+    <string name="modelpack_active_line">Pack activo: %1$s</string>
     <string name="modelpack_status_installed">Instalado</string>
     <string name="modelpack_status_install">Instalar pack</string>
     <string name="modelpack_status_missing_llm">Solo falta el modelo de limpieza · %1$s</string>
     <string name="modelpack_status_missing_asr">Solo falta el modelo de voz · %1$s</string>
     <string name="modelpack_status_needs_tier">Para móviles con %1$s</string>
     <string name="modelpack_status_unverified">Hay un archivo con el nombre correcto, pero no es el verificado; al instalar se reemplaza</string>
+    <string name="modelpack_unverified_confirm">Una de las piezas de este pack está en el teléfono con el nombre correcto, pero no es el archivo verificado del catálogo. ¿Descargarla de nuevo y reemplazarla?</string>
+    <string name="modelpack_redownload">Descargar de nuevo</string>
     <string name="modelpack_tier_baseline">4 GB de RAM o menos</string>
     <string name="modelpack_tier_mid">unos 6 GB de RAM</string>
     <string name="modelpack_tier_high">8 GB de RAM o más</string>
@@ -82,7 +88,6 @@
     <string name="pack_install_failed">No se pudo instalar el pack %1$s. No se activó nada.</string>
     <string name="pack_activated">Pack activado: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
-    <string name="models_recommended_packs_title">Modelos recomendados</string>
     <string name="model_desc_parakeet110m">Solo inglés, pequeño y rápido</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (210 MB)</string>
     <string name="model_desc_sensevoice">Inglés, chino, cantonés, japonés, coreano; rápido</string>
@@ -314,7 +319,8 @@
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
-    <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones tienen un tamaño parecido; elige la que mejor encaje con cómo usas la app.</string>
+    <string name="model_choice_body">No se incluye ningún modelo. Empieza con el pack recomendado para tu teléfono — dictado y limpieza local configurados juntos — o elige abajo un solo modelo de voz.</string>
+    <string name="model_choice_pack_badge">Recomendado para tu teléfono</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
     <string name="model_grade_for">Nota para %1$s: %2$s</string>
