@@ -609,6 +609,13 @@ public class PostProcessor {
     void runLocalLlmRequest(final String rawText, final DictationContext context,
                             final PostProcessCallback callback,
                             final boolean forceRequest) {
+        // EVALUATION ONLY (eval branch, never merged): the
+        // eval_thinking marker in filesDir is the single switch that
+        // lets local prompt assembly omit /no_think for the thinking
+        // measurement; absent the marker this is always false and the
+        // shipped behaviour is untouched.
+        NeuroSymbolicHarness.setEvalThinkingEnabled(
+                settings != null && settings.isEvalThinkingMarkerPresent());
         final LocalRequestHandle handle = new LocalRequestHandle(localRunner);
         LOCAL_REQUESTS.put(handle, owner != null ? owner : LOCAL_NO_OWNER);
 

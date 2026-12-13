@@ -248,6 +248,15 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return new LocalLlmModelStore(appContext.getFilesDir());
     }
 
+    /** EVALUATION ONLY (eval/qwen3-06b-thinking, never merged): true
+     *  while a plain {@code eval_thinking} file exists in filesDir.
+     *  Deliberately NOT a MarkerStore name — the frozen registry is
+     *  not touched for a throwaway evaluation switch; the file is
+     *  created and removed by hand over ADB during the measurement. */
+    boolean isEvalThinkingMarkerPresent() {
+        return new File(appContext.getFilesDir(), "eval_thinking").exists();
+    }
+
     @Override
     public String getLocalModelPath() {
         File active = getLocalLlmModelStore().resolveActiveModelFile();

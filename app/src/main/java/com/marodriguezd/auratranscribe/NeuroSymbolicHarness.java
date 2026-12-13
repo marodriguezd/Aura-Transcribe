@@ -176,8 +176,27 @@ public final class NeuroSymbolicHarness {
      *  baked into a prompt body, so cloud requests never see it. */
     static final String NO_THINK_DIRECTIVE = "/no_think";
 
+    /** EVALUATION ONLY — this branch (eval/qwen3-06b-thinking) is never
+     *  merged. When the {@code eval_thinking} marker file is present in
+     *  filesDir, {@link PostProcessor} flips this flag and local prompt
+     *  assembly omits the {@code /no_think} directive, so the 0.6B
+     *  evaluation can measure the model WITH its reasoning pass on the
+     *  device. Absent the marker (the default, and the only state on
+     *  main) behaviour is exactly the shipped one: reasoning is always
+     *  off. */
+    private static volatile boolean evalThinkingEnabled = false;
+
+    static void setEvalThinkingEnabled(boolean enabled) {
+        evalThinkingEnabled = enabled;
+    }
+
+    static boolean isEvalThinkingEnabled() {
+        return evalThinkingEnabled;
+    }
+
     private static String withNoThinkDirective(String systemPrompt) {
         String safe = systemPrompt != null ? systemPrompt : "";
+        if (evalThinkingEnabled) return safe;
         if (safe.contains(NO_THINK_DIRECTIVE)) return safe;
         return safe.isEmpty() ? NO_THINK_DIRECTIVE : safe + "\n" + NO_THINK_DIRECTIVE;
     }
