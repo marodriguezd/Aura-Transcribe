@@ -27,6 +27,18 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sampler and cloud post-processing requests now share the same low
   temperature setting, so refinements stay repeatable on both paths
   instead of following each provider's default.
+- **The Qwen3 1.7B companion is lighter: dynamic 2-bit instead of
+  Q4_K_M.** The local post-processing model now downloads as Unsloth's
+  UD-IQ2_M quant — a dynamic 2-bit build that spends its bits on the
+  sensitive layers — from the same repository and pinned revision as
+  before. The file drops from about 1.1 GB to about 0.7 GB, so local
+  clean-up generates faster and holds less RAM, and the Estándar pack
+  now fits a mid-tier phone as a whole instead of reading as tight.
+  The model itself is unchanged: same Qwen3 1.7B, same tier, same
+  packs. A Q4_K_M file already on the phone is not touched: it stays
+  listed under its real name and can stay selected as a local model,
+  but it no longer counts as the catalogue model — the new quant is
+  fetched fresh from the Models screen.
 
 ### Fixed
 - **A long dictation can no longer flip language halfway through.**

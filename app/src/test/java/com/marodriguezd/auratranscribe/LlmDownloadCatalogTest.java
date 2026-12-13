@@ -46,12 +46,14 @@ public class LlmDownloadCatalogTest {
     public void thePinsMatchTheValuesVerifiedAgainstHuggingFace() {
         // Verified against the Hugging Face API on 2026-12-10 and
         // recorded in MODEL_LICENSE.md; the catalog must never drift.
+        // The Qwen3 1.7B pin was re-verified on 2026-12-13, when the
+        // entry moved to the UD-IQ2_M quant at the same revision.
         assertPin(LlmDownloadCatalog.QWEN3_06B, "Qwen3-0.6B-Q4_K_M.gguf",
                 "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
                 396_705_472L);
-        assertPin(LlmDownloadCatalog.QWEN3_17B, "Qwen3-1.7B-Q4_K_M.gguf",
-                "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
-                1_107_409_472L);
+        assertPin(LlmDownloadCatalog.QWEN3_17B, "Qwen3-1.7B-UD-IQ2_M.gguf",
+                "0616ab2f6543a28e119bf3e7a24c5c7686b86b16fae69bea81b457c30506d358",
+                708_715_072L);
         assertPin(LlmDownloadCatalog.QWEN3_4B, "Qwen3-4B-Q4_K_M.gguf",
                 "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
                 2_497_280_256L);

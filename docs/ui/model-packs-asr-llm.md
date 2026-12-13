@@ -30,7 +30,7 @@ byte-identical packaged copy). All four are Apache-2.0.
 | Key | Repo (GGUF) | Revision | File | Bytes | SHA-256 |
 |---|---|---|---|---:|---|
 | `qwen3-0.6b` | `unsloth/Qwen3-0.6B-GGUF` | `50968a44…61a56b` | `Qwen3-0.6B-Q4_K_M.gguf` | 396,705,472 | `ac2d9771…80d524a` |
-| `qwen3-1.7b` | `unsloth/Qwen3-1.7B-GGUF` | `d7f544ee…933222` | `Qwen3-1.7B-Q4_K_M.gguf` | 1,107,409,472 | `b139949c…a181897` |
+| `qwen3-1.7b` | `unsloth/Qwen3-1.7B-GGUF` | `d7f544ee…933222` | `Qwen3-1.7B-UD-IQ2_M.gguf` | 708,715,072 | `0616ab2f…506d358` |
 | `qwen3-4b` | `Qwen/Qwen3-4B-GGUF` | `bc640142…f3869b` | `Qwen3-4B-Q4_K_M.gguf` | 2,497,280,256 | `7485fe6f…e8534fdf5` |
 | `smollm3-3b` | `ggml-org/SmolLM3-3B-GGUF` | `4965cb60…078f894` | `SmolLM3-Q4_K_M.gguf` | 1,915,305,312 | `8334b850…761863e` |
 
@@ -68,7 +68,7 @@ renders only its own downloads.
 | Pack | Speech model | Companion | Total | Min tier |
 |---|---|---|---:|---|
 | Light | Canary 180M Flash | Qwen3 0.6B | 615,153,024 B (~615 MB) | BASELINE |
-| Standard (recommended) | Nemotron 3.5 Streaming | Qwen3 1.7B | 1,603,240,992 B (~1.60 GB) | MID |
+| Standard (recommended) | Nemotron 3.5 Streaming | Qwen3 1.7B | 1,204,546,592 B (~1.20 GB) | MID |
 | Quality | Parakeet TDT 0.6B v3 | SmolLM3 3B | 2,400,730,816 B (~2.40 GB) | HIGH |
 
 - **Fit of the pair** delegates to the existing `DeviceMemoryPolicy`

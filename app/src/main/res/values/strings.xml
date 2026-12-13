@@ -540,7 +540,7 @@
     <string name="pp_local_models_recommended">Recommended</string>
     <string name="pp_local_models_recommended_title">Recommended local LLM models</string>
     <string name="pp_local_model_desc_qwen3_06b">Default for 4 GB+ RAM · Q4_K_M (~400 MB) — fast cleanup, and the Formal/Casual presets on small phones</string>
-    <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · Q4_K_M (~1.0 GB) — better punctuation, lists and self-corrections</string>
+    <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · UD-IQ2_M (~0.7 GB) — better punctuation, lists and self-corrections</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional for 8 GB+ RAM · Q4_K_M (~2.5 GB) — best for voice edits and non-English dictation</string>
     <string name="pp_local_model_fit_tight">Tight RAM — may run slowly or unload sooner</string>
     <string name="pp_local_model_fit_too_large">Too large for this device\'s RAM — skipped to prevent crashes</string>
