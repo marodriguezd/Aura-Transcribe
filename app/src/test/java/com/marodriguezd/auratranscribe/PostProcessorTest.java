@@ -1545,7 +1545,9 @@ public class PostProcessorTest {
         new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
                 .process("hola mundo", callback("ok:", "err:", outcome, done));
         assertTrue(done.await(5, TimeUnit.SECONDS));
-        assertEquals("Ctx=hola mundo", capturedSystem.get());
+        // Every local system prompt ends with the /no_think directive
+        // (buildLocalPrompt appends it for the local engine only).
+        assertEquals("Ctx=hola mundo\n/no_think", capturedSystem.get());
         assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
         assertEquals("ok:Refined locally.", outcome.get());
     }
@@ -1599,7 +1601,7 @@ public class PostProcessorTest {
         assertTrue(done1.await(5, TimeUnit.SECONDS));
         assertEquals("ok:refined locally.", out1.get());
         assertFalse("local_llm must never touch readApiKey()", settings.readApiKeyCalled.get());
-        assertEquals("App=com.whatsapp Before=Hello ${output} Out=hola mundo",
+        assertEquals("App=com.whatsapp Before=Hello ${output} Out=hola mundo\n/no_think",
                 capturedSystem.get());
         assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
 
@@ -1611,7 +1613,7 @@ public class PostProcessorTest {
 
         assertTrue(done2.await(5, TimeUnit.SECONDS));
         assertEquals("ok:Refined locally.", out2.get());
-        assertEquals("VOICE_EDIT Sel=make this better Cmd=translate to Spanish",
+        assertEquals("VOICE_EDIT Sel=make this better Cmd=translate to Spanish\n/no_think",
                 capturedSystem.get());
     }
 
