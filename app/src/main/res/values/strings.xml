@@ -463,9 +463,11 @@
     <string name="a11y_disclosure_title">Insert dictated text automatically?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe can put what you dictate straight into the text field you are using in another app. Android only allows that with Accessibility access, so you decide — here is exactly what it means before you are asked.</string>
     <string name="a11y_disclosure_what_title">What the app can see</string>
-    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field.</string>
+    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field. It also notices the changes you make to text it has just inserted, which is how it learns your corrections.</string>
     <string name="a11y_disclosure_why_title">Why it is optional</string>
     <string name="a11y_disclosure_why_body">Everything else works without it. When Accessibility access is off, your dictation is copied to the clipboard and you paste it yourself — one extra step, no extra permission.</string>
+    <string name="a11y_disclosure_unlocks_title">What it unlocks</string>
+    <string name="a11y_disclosure_unlocks_body">Three things switch on with Accessibility access. Your dictation is inserted straight into the field, with no clipboard step. The floating bubble follows the text field you are using and anchors next to your cursor. And Aura learns from your corrections: when you fix a word it has just inserted, it remembers the correction in your personal dictionary — on this device only — so the same word comes out right next time.</string>
     <string name="a11y_disclosure_control_title">You stay in control</string>
     <string name="a11y_disclosure_control_body">Nothing is enabled until you turn it on in Android\'s settings, and you can revoke it at any time there, or by turning the floating bubble off inside Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continue to Accessibility settings</string>

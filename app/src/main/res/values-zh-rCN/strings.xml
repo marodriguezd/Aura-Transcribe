@@ -450,9 +450,11 @@
     <string name="a11y_disclosure_title">自动插入听写文本吗？</string>
     <string name="a11y_disclosure_intro">Aura Transcribe 可以把您听写的内容直接放入您在其他应用中使用的文本框。Android 仅在获得无障碍权限后才允许这样做，由您决定——在询问之前，这里会准确说明含义。</string>
     <string name="a11y_disclosure_what_title">应用能看到什么</string>
-    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。</string>
+    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。它还会留意您对刚插入文本所做的修改，从而从您的纠正中学习。</string>
     <string name="a11y_disclosure_why_title">为什么是可选项</string>
     <string name="a11y_disclosure_why_body">其他功能都不需要它。关闭无障碍权限时，听写结果会复制到剪贴板，由您自行粘贴——多一步操作，无需额外权限。</string>
+    <string name="a11y_disclosure_unlocks_title">它能解锁什么</string>
+    <string name="a11y_disclosure_unlocks_body">开启无障碍权限后，会启用三项功能。听写内容会直接插入输入框，无需经过剪贴板。悬浮气泡会跟随您正在使用的文本框，并停靠在光标旁边。此外，Aura 会从您的纠正中学习：当您修正它刚插入的词时，它会把纠正保存在您的个人词典中——仅保存在本设备上——这样下次同一个词就能直接输出正确结果。</string>
     <string name="a11y_disclosure_control_title">始终由您掌控</string>
     <string name="a11y_disclosure_control_body">在您于 Android 设置中开启之前不会启用任何功能，您可以随时在那里撤销，或在 Aura Transcribe 内关闭悬浮气泡。</string>
     <string name="a11y_disclosure_consent">前往无障碍设置</string>
