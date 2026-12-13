@@ -278,6 +278,15 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="16dp"/>
 
+                    <TextView
+                        android:id="@+id/text_dict_candidates"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorPrimary"
+                        android:layout_marginBottom="16dp"
+                        android:visibility="gone"/>
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_custom_words"
                         style="@style/Widget.Material3.Button.TonalButton"
