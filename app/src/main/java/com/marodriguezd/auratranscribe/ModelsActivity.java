@@ -13,6 +13,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -22,6 +23,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -94,7 +96,7 @@ public class ModelsActivity extends AppCompatActivity {
     };
 
     /**
-     * One entry of the recommended-packs dialog. Model entries are keyed
+     * One loose-model entry of the recommendations dialog. Model entries are keyed
      * by their {@link ModelLanguageGrades} key and resolved against
      * {@link #MODEL_LINKS} for name and size (and against
      * {@link ModelDownloadCatalog} for the download itself), so the
@@ -221,10 +223,10 @@ public class ModelsActivity extends AppCompatActivity {
                 v -> ModelDownloadService.cancelDownload(this));
 
         findViewById(R.id.btn_model_links).setOnClickListener(v -> showLinksDialog());
-        View btnPacks = findViewById(R.id.btn_recommended_packs);
-        if (btnPacks != null) btnPacks.setOnClickListener(v -> showModelPacksDialog());
-        View btnModels = findViewById(R.id.btn_recommended_models);
-        if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
+        View btnRecommendations = findViewById(R.id.btn_recommendations);
+        if (btnRecommendations != null) {
+            btnRecommendations.setOnClickListener(v -> showRecommendationsDialog());
+        }
 
         loadConfigAndSetup();
     }
@@ -900,16 +902,19 @@ public class ModelsActivity extends AppCompatActivity {
 
     // --- Real packs: one speech model + its companion LLM -------------
 
-    /**
-     * The packs dialog: one card per pack from {@link ModelPacks}, with
-     * both pieces named, the pair's total size, the per-piece state and
-     * — for this phone's tier — the honest form of the pack (full,
-     * degraded companion, or marked for higher tiers, never silently
-     * installable). Tapping an installed pack activates it in place.
-     */
-    private void showModelPacksDialog() {
+    /** The pack states for this phone, with its tier's recommended id. */
+    private static final class PackStates {
+        final ModelPacks.PackState[] states;
+        final ModelPacks.PackId recommendedId;
+
+        PackStates(ModelPacks.PackState[] states, ModelPacks.PackId recommendedId) {
+            this.states = states;
+            this.recommendedId = recommendedId;
+        }
+    }
+
+    private PackStates computePackStates() {
         DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
-        ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
         java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
         java.util.Map<String, Long> llmFiles = llmFileSizes();
         java.util.Set<String> asrVerified = verifiedAsrFiles();
@@ -921,15 +926,65 @@ public class ModelsActivity extends AppCompatActivity {
                     ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
                     asrVerified, llmVerified);
         }
-        ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
-            ModelPacks.PackState state = states[position];
-            bindPackRow(row, state, state.resolved.def.id == recommendedId);
-        });
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.modelpack_dialog_title)
-                .setAdapter(adapter, (d, which) -> onPackTapped(states[which]))
+        return new PackStates(states, ModelPacks.recommendedPackForTier(tier));
+    }
+
+    /**
+     * The one recommendations dialog: the real packs first (one row per
+     * pack from {@link ModelPacks}, with both pieces named, the pair's
+     * total size, the per-piece state and — for this phone's tier — the
+     * honest form of the pack; tapping an installed pack activates it in
+     * place), then the loose-model picks under their own header. It
+     * replaces the two near-homonym dialogs whose titles collided: the
+     * "Recommended packs" button opened a dialog titled "Model packs",
+     * and the "Recommended models" button opened one titled
+     * "Recommended packs" — one button, one dialog, no collision.
+     */
+    private void showRecommendationsDialog() {
+        PackStates packs = computePackStates();
+        String languageTag = currentLanguageTag();
+        String recommendedKey = ModelRecommendation.modelKeyFor(
+                ModelRecommendation.recommendForDevice(this));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.models_recommendations)
                 .setPositiveButton(android.R.string.ok, null)
-                .show();
+                .create();
+        content.addView(recommendationHeader(R.string.modelpack_dialog_title));
+        for (ModelPacks.PackState state : packs.states) {
+            View row = getLayoutInflater().inflate(
+                    R.layout.item_model_link, content, false);
+            bindPackRow(row, state, state.resolved.def.id == packs.recommendedId);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onPackTapped(state);
+            });
+            content.addView(row);
+        }
+        content.addView(recommendationHeader(R.string.models_recommended_models));
+        for (RecommendedPack pack : RECOMMENDED_PACKS) {
+            View row = getLayoutInflater().inflate(
+                    R.layout.item_model_link, content, false);
+            bindRecommendedRow(row, pack, languageTag, recommendedKey);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onRecommendedPackTapped(pack);
+            });
+            content.addView(row);
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        dialog.setView(scroll);
+        dialog.show();
+    }
+
+    private View recommendationHeader(int textRes) {
+        TextView header = (TextView) getLayoutInflater().inflate(
+                R.layout.item_recommendation_header, null);
+        header.setText(textRes);
+        return header;
     }
 
     private void bindPackRow(View row, ModelPacks.PackState state, boolean recommended) {
@@ -1117,55 +1172,46 @@ public class ModelsActivity extends AppCompatActivity {
         }
     }
 
-    private void showRecommendedModelsDialog() {
-        String languageTag = currentLanguageTag();
-        String recommendedKey = ModelRecommendation.modelKeyFor(
-                ModelRecommendation.recommendForDevice(this));
-        ArrayAdapter<RecommendedPack> adapter = linkAdapter(RECOMMENDED_PACKS, (row, position) -> {
-            RecommendedPack pack = RECOMMENDED_PACKS[position];
-            ModelLink link = linkForKey(pack.modelKey);
-            TextView nameView = row.findViewById(R.id.txt_link_name);
-            TextView sizeView = row.findViewById(R.id.txt_link_size);
-            TextView gradeView = row.findViewById(R.id.txt_link_grade);
-            if (link != null) {
-                nameView.setText(link.name);
-                sizeView.setText(link.size);
-            } else {
-                nameView.setText(pack.titleRes);
-                sizeView.setText("");
-            }
-            ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
-            // Model packs carry the same grade line as the download
-            // links (surface picks included); the post-processing
-            // shortcut is not a model and gets none.
-            String gradeLine = link != null
-                    ? ModelLanguageGrades.formatGradeLine(
-                            getResources(), languageTag, pack.modelKey, recommendedKey)
-                    : null;
-            if (gradeLine == null) {
-                gradeView.setVisibility(View.GONE);
-            } else {
-                gradeView.setText(gradeLine);
-                gradeView.setVisibility(View.VISIBLE);
-            }
-        });
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.models_recommended_packs_title)
-                .setAdapter(adapter, (d, which) -> {
-                    RecommendedPack pack = RECOMMENDED_PACKS[which];
-                    if (pack.isPostProcessSettings) {
-                        startActivity(new Intent(this, PostProcessSettingsActivity.class));
-                    } else {
-                        ModelDownloadCatalog.Entry entry =
-                                ModelDownloadCatalog.forKey(pack.modelKey);
-                        ModelLink link = linkForKey(pack.modelKey);
-                        if (entry != null && link != null) {
-                            startCatalogDownload(entry, link.name);
-                        }
-                    }
-                })
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+    /** Binds one loose-model pick of the recommendations dialog. */
+    private void bindRecommendedRow(View row, RecommendedPack pack,
+                                    String languageTag, String recommendedKey) {
+        ModelLink link = linkForKey(pack.modelKey);
+        TextView nameView = row.findViewById(R.id.txt_link_name);
+        TextView sizeView = row.findViewById(R.id.txt_link_size);
+        TextView gradeView = row.findViewById(R.id.txt_link_grade);
+        if (link != null) {
+            nameView.setText(link.name);
+            sizeView.setText(link.size);
+        } else {
+            nameView.setText(pack.titleRes);
+            sizeView.setText("");
+        }
+        ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
+        // Model picks carry the same grade line as the download links
+        // (surface picks included); the post-processing shortcut is not
+        // a model and gets none.
+        String gradeLine = link != null
+                ? ModelLanguageGrades.formatGradeLine(
+                        getResources(), languageTag, pack.modelKey, recommendedKey)
+                : null;
+        if (gradeLine == null) {
+            gradeView.setVisibility(View.GONE);
+        } else {
+            gradeView.setText(gradeLine);
+            gradeView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void onRecommendedPackTapped(RecommendedPack pack) {
+        if (pack.isPostProcessSettings) {
+            startActivity(new Intent(this, PostProcessSettingsActivity.class));
+            return;
+        }
+        ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(pack.modelKey);
+        ModelLink link = linkForKey(pack.modelKey);
+        if (entry != null && link != null) {
+            startCatalogDownload(entry, link.name);
+        }
     }
 
     private void handleModelImportUri(Uri uri) {

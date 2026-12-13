@@ -75,7 +75,7 @@
     <string name="models_import_unverified_note">Models you import by hand are not verified. Only models downloaded inside the app are checked against their pinned checksum.</string>
     <string name="models_links">Where to get models</string>
     <string name="models_links_title">Model downloads</string>
-    <string name="models_recommended_packs">Recommended packs</string>
+    <string name="models_recommendations">Recommendations</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
@@ -99,7 +99,6 @@
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
-    <string name="models_recommended_packs_title">Recommended packs</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (210 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>

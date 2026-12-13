@@ -72,7 +72,7 @@
     <string name="models_import_unverified_note">手动导入的模型不会经过校验。只有在应用内下载的模型才会按其固定的校验和进行核对。</string>
     <string name="models_links">模型下载地址</string>
     <string name="models_links_title">模型下载</string>
-    <string name="models_recommended_packs">推荐模型包</string>
+    <string name="models_recommendations">推荐</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
@@ -96,7 +96,6 @@
     <string name="pack_install_failed">无法安装模型包 %1$s，未启用任何内容。</string>
     <string name="pack_activated">模型包已启用：%1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
-    <string name="models_recommended_packs_title">推荐模型</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（210 MB）</string>
     <string name="model_desc_sensevoice">英文、中文、粤语、日文、韩文；快速</string>
