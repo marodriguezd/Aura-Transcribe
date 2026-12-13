@@ -44,21 +44,31 @@ import java.util.concurrent.Executors;
  * the Rust corrector applies verbatim. Below the list, the pending
  * auto-learn candidates from {@link CorrectionLearner} can be accepted into
  * the dictionary or discarded instead of staying invisible until the second
- * sighting promotes them.
+ * sighting promotes them. At the bottom, the terms section edits the
+ * dictionary's second source ({@link DictionaryTerms}): correct spellings
+ * with no wrong side, added by hand, which the corrector matches against
+ * the final text with the same phonetic rules — so a known term is caught
+ * the first time it is misheard, before any pair exists for it. Plain
+ * lines that used to live among the pairs are moved into the terms list
+ * on load (see {@link DictionaryTerms#migratePlainTerms}).
  */
 public class CustomWordsActivity extends AppCompatActivity {
     private SettingsManager settings;
     private final Set<String> words = new LinkedHashSet<>();
+    private final Set<String> terms = new LinkedHashSet<>();
     private final Set<String> learnedOrigins = new LinkedHashSet<>();
     private final Map<String, Integer> candidates = new LinkedHashMap<>();
     private String query = "";
     private LinearLayout listContainer;
     private LinearLayout listCandidates;
+    private LinearLayout listTerms;
     private TextView txtAutoLearnStatus;
     private TextView txtCandidatesTitle;
     private TextView txtCandidatesSubtitle;
     private TextView txtEmpty;
     private TextView txtNoResults;
+    private TextView txtTermsEmpty;
+    private Button btnAddTerm;
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "custom-words-io");
         t.setDaemon(true);
@@ -87,11 +97,16 @@ public class CustomWordsActivity extends AppCompatActivity {
         txtCandidatesSubtitle = findViewById(R.id.txt_candidates_subtitle);
         txtEmpty = findViewById(R.id.txt_empty);
         txtNoResults = findViewById(R.id.txt_no_results);
+        listTerms = findViewById(R.id.list_terms);
+        txtTermsEmpty = findViewById(R.id.txt_terms_empty);
+        btnAddTerm = findViewById(R.id.btn_add_term);
         FloatingActionButton fabAdd = findViewById(R.id.fab_add_word);
 
         switchAutoLearn.setEnabled(false);
         editSearch.setEnabled(false);
         fabAdd.setEnabled(false);
+        btnAddTerm.setEnabled(false);
+        btnAddTerm.setOnClickListener(v -> showTermDialog(null));
 
         editSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -115,6 +130,10 @@ public class CustomWordsActivity extends AppCompatActivity {
                                 FloatingActionButton fabAdd) {
         bgExecutor.execute(() -> {
             final boolean autoLearn = settings.isAutoLearnWordsEnabled();
+            // The terms migration runs first: it may rewrite
+            // custom_words, and the pairs list must show the result.
+            final Set<String> loadedTerms =
+                    new DictionaryTerms(getFilesDir()).migratePlainTerms();
             final String loaded = loadWords();
             final Set<String> parsed = CorrectionLearner.parseCustomWords(loaded);
             final Map<String, Integer> loadedCandidates =
@@ -132,14 +151,18 @@ public class CustomWordsActivity extends AppCompatActivity {
                 });
                 words.clear();
                 words.addAll(parsed);
+                terms.clear();
+                terms.addAll(loadedTerms);
                 learnedOrigins.clear();
                 learnedOrigins.addAll(loadedOrigins);
                 candidates.clear();
                 candidates.putAll(loadedCandidates);
                 editSearch.setEnabled(true);
                 fabAdd.setEnabled(true);
+                btnAddTerm.setEnabled(true);
                 renderList();
                 renderCandidates();
+                renderTerms();
             });
         });
     }
@@ -211,6 +234,103 @@ public class CustomWordsActivity extends AppCompatActivity {
             btnDiscard.setOnClickListener(v -> discardCandidate(candidate));
             listCandidates.addView(row);
         }
+    }
+
+    private void renderTerms() {
+        if (listTerms == null) return;
+        listTerms.removeAllViews();
+        txtTermsEmpty.setVisibility(terms.isEmpty() ? View.VISIBLE : View.GONE);
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (String term : terms) {
+            View row = inflater.inflate(R.layout.item_custom_word, listTerms, false);
+            TextView txtWord = row.findViewById(R.id.txt_word);
+            txtWord.setText(term);
+            ImageButton btnEdit = row.findViewById(R.id.btn_edit_word);
+            btnEdit.setOnClickListener(v -> showTermDialog(term));
+            ImageButton btnDelete = row.findViewById(R.id.btn_delete_word);
+            btnDelete.setOnClickListener(v -> confirmDeleteTerm(term));
+            listTerms.addView(row);
+        }
+    }
+
+    private void showTermDialog(final String existingTerm) {
+        final boolean isEdit = existingTerm != null;
+        EditText input = new EditText(this);
+        input.setHint(R.string.cw_term_hint);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        if (isEdit) {
+            input.setText(existingTerm);
+            input.setSelection(existingTerm.length());
+        }
+        int padding = (int) (24 * getResources().getDisplayMetrics().density);
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(padding, padding / 2, padding, 0);
+        container.addView(input, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(isEdit ? R.string.cw_term_edit_title : R.string.cw_term_add_title)
+                .setView(container)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(isEdit ? R.string.cw_save : R.string.cw_add, (dialog, which) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String typed = input.getText() != null ? input.getText().toString().trim() : "";
+                    if (typed.isEmpty() || typed.contains("\n")) {
+                        UiNotify.shortToast(this, R.string.cw_word_empty);
+                        return;
+                    }
+                    if (typed.contains("=>")) {
+                        UiNotify.shortToast(this, R.string.cw_term_invalid);
+                        return;
+                    }
+                    for (String term : terms) {
+                        if (!term.equals(existingTerm)
+                                && term.equalsIgnoreCase(typed)) {
+                            UiNotify.shortToast(this, R.string.cw_word_duplicate);
+                            return;
+                        }
+                    }
+                    Set<String> updated = new LinkedHashSet<>(terms);
+                    if (isEdit) {
+                        updated.remove(existingTerm);
+                    }
+                    updated.add(typed);
+                    persistTerms(updated, true);
+                })
+                .show();
+    }
+
+    private void confirmDeleteTerm(final String term) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.cw_term_delete_title)
+                .setMessage(getString(R.string.cw_term_delete_message, term))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.cw_delete, (dialog, which) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Set<String> updated = new LinkedHashSet<>(terms);
+                    updated.remove(term);
+                    persistTerms(updated, false);
+                    UiNotify.shortToast(this, R.string.cw_term_deleted);
+                })
+                .show();
+    }
+
+    private void persistTerms(final Set<String> updated, final boolean toastSaved) {
+        bgExecutor.execute(() -> {
+            final boolean saved = new DictionaryTerms(getFilesDir()).saveTerms(updated);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (saved) {
+                    terms.clear();
+                    terms.addAll(updated);
+                    renderTerms();
+                    if (toastSaved) UiNotify.shortToast(this, R.string.cw_saved);
+                } else {
+                    UiNotify.shortToast(this, R.string.cw_save_error);
+                }
+            });
+        });
     }
 
     private void acceptCandidate(final String candidate) {
