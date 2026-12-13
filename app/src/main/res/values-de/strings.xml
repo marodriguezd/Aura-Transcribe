@@ -439,6 +439,10 @@
     <string name="a11y_disclosure_consent">Weiter zu den Bedienungshilfen-Einstellungen</string>
     <string name="a11y_disclosure_decline">Jetzt nicht</string>
     <string name="a11y_disclosure_no_settings">Die Android-Einstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="a11y_disclosure_status_enabled">Die Bedienungshilfe ist eingeschaltet. Die schwebende Blase kann dein Diktat jetzt direkt einfügen und aus deinen Korrekturen lernen. Tippe auf „Fertig“, schalte die Blase ein und probiere ein Diktat aus.</string>
+    <string name="a11y_disclosure_status_not_yet">Die Bedienungshilfe ist noch nicht eingeschaltet. Wenn Android den Schalter blockiert hat, tippe auf „Erneut versuchen“: Die Anleitung zeigt dir zuerst, wie du eingeschränkte Einstellungen erlaubst. Schalte Aura danach in den Bedienungshilfen-Einstellungen ein.</string>
+    <string name="a11y_disclosure_done">Fertig</string>
+    <string name="a11y_disclosure_retry">Erneut versuchen</string>
     <string name="a11y_copied_to_clipboard">In die Zwischenablage kopiert – füge es dort ein, wo du willst</string>
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
     <string name="floating_card_title">Schwebendes Diktat &amp; Bedienungshilfen</string>

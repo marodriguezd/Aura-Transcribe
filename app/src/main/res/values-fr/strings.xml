@@ -439,6 +439,10 @@
     <string name="a11y_disclosure_consent">Continuer vers les paramètres d\'accessibilité</string>
     <string name="a11y_disclosure_decline">Pas maintenant</string>
     <string name="a11y_disclosure_no_settings">Impossible d\'ouvrir les paramètres Android sur cet appareil.</string>
+    <string name="a11y_disclosure_status_enabled">L\'accessibilité est activée. La bulle flottante peut maintenant insérer votre dictée directement et apprendre de vos corrections. Touchez « Terminé », activez la bulle et essayez une dictée.</string>
+    <string name="a11y_disclosure_status_not_yet">L\'accessibilité n\'est pas encore activée. Si Android a bloqué l\'interrupteur, touchez « Réessayer » : le guide vous montre d\'abord comment autoriser les paramètres restreints. Activez ensuite Aura dans les paramètres d\'accessibilité.</string>
+    <string name="a11y_disclosure_done">Terminé</string>
+    <string name="a11y_disclosure_retry">Réessayer</string>
     <string name="a11y_copied_to_clipboard">Copié dans le presse-papiers : collez-le où vous voulez</string>
     <string name="accessibility_paste_failed">Échec du collage du texte</string>
     <string name="floating_card_title">Dictée flottante et accessibilité</string>

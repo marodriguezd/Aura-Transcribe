@@ -460,6 +460,10 @@
     <string name="a11y_disclosure_consent">前往无障碍设置</string>
     <string name="a11y_disclosure_decline">暂不</string>
     <string name="a11y_disclosure_no_settings">无法在此设备上打开 Android 设置。</string>
+    <string name="a11y_disclosure_status_enabled">无障碍已开启。悬浮气泡现在可以直接插入听写内容，并从您的纠正中学习。点按「完成」，开启气泡，试着听写一段话。</string>
+    <string name="a11y_disclosure_status_not_yet">无障碍尚未开启。如果 Android 阻止了开关，请点按「重试」：指南会先带您允许受限设置。然后在无障碍设置中开启 Aura。</string>
+    <string name="a11y_disclosure_done">完成</string>
+    <string name="a11y_disclosure_retry">重试</string>
     <string name="a11y_copied_to_clipboard">已复制到剪贴板——去需要的地方粘贴吧</string>
     <string name="accessibility_paste_failed">粘贴文本失败</string>
     <string name="floating_card_title">悬浮听写与无障碍</string>

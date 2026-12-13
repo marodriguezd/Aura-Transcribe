@@ -439,6 +439,10 @@
     <string name="a11y_disclosure_consent">Continuar a los ajustes de accesibilidad</string>
     <string name="a11y_disclosure_decline">Ahora no</string>
     <string name="a11y_disclosure_no_settings">No se pudieron abrir los ajustes de Android en este dispositivo.</string>
+    <string name="a11y_disclosure_status_enabled">La accesibilidad está activada. Ahora la burbuja flotante puede insertar tu dictado directamente y aprender de tus correcciones. Toca «Listo», activa la burbuja y prueba a dictar algo.</string>
+    <string name="a11y_disclosure_status_not_yet">La accesibilidad aún no está activada. Si Android bloqueó el interruptor, toca «Intentarlo de nuevo»: la guía te enseña primero a permitir los ajustes restringidos. Después activa Aura en los ajustes de accesibilidad.</string>
+    <string name="a11y_disclosure_done">Listo</string>
+    <string name="a11y_disclosure_retry">Intentarlo de nuevo</string>
     <string name="a11y_copied_to_clipboard">Copiado al portapapeles: pégalo donde quieras</string>
     <string name="accessibility_paste_failed">Error al pegar texto</string>
     <string name="floating_card_title">Dictado flotante y accesibilidad</string>
