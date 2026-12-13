@@ -202,6 +202,14 @@
                         android:textAppearance="?attr/textAppearanceTitleLarge"
                         android:layout_marginBottom="8dp"/>
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/pp_prompts_explainer"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginBottom="12dp"/>
+
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/layout_prompt_profile"
                         android:layout_width="match_parent"
@@ -266,6 +274,15 @@
                             android:gravity="top"
                             android:inputType="textMultiLine"/>
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_open_style"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/min_touch_target"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/pp_open_style"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

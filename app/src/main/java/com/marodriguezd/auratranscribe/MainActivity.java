@@ -53,6 +53,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final String KEY_DESTINATION = "destination";
+
+    /**
+     * Intent extra naming a {@link MainDestinations.Destination} to open
+     * on (e.g. the post-processing screen's "Open the Style tab" link).
+     * Applied on a fresh create and on {@link #onNewIntent} when the
+     * existing instance is reused via CLEAR_TOP/SINGLE_TOP.
+     */
+    public static final String EXTRA_DESTINATION =
+            "com.marodriguezd.auratranscribe.extra.DESTINATION";
     /** A backup of words + markers + prompts is a few hundred KB at most. */
     private static final long BACKUP_MAX_BYTES = 4L << 20;
     private MainDestinations.Destination selectedDestination = MainDestinations.DEFAULT;
@@ -304,12 +313,38 @@ public class MainActivity extends AppCompatActivity {
         int selected = MainDestinations.DEFAULT.ordinal();
         if (savedInstanceState != null) {
             selected = savedInstanceState.getInt(KEY_DESTINATION, selected);
+        } else {
+            MainDestinations.Destination requested =
+                    destinationFromIntent(getIntent());
+            if (requested != null) selected = requested.ordinal();
         }
         MainDestinations.Destination initial = MainDestinations.fromOrdinal(selected);
         nav.setSelectedItemId(initial.menuItemId);
         // Apply explicitly: setSelectedItemId fires no listener when the
         // item is already selected, e.g. Home on first launch.
         showDestination(initial);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        MainDestinations.Destination requested = destinationFromIntent(intent);
+        if (requested == null) return;
+        BottomNavigationView nav = findViewById(R.id.nav_main);
+        if (nav != null) nav.setSelectedItemId(requested.menuItemId);
+        showDestination(requested);
+    }
+
+    private static MainDestinations.Destination destinationFromIntent(Intent intent) {
+        if (intent == null) return null;
+        String name = intent.getStringExtra(EXTRA_DESTINATION);
+        if (name == null) return null;
+        try {
+            return MainDestinations.Destination.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private void showDestination(MainDestinations.Destination destination) {
