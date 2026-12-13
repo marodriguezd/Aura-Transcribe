@@ -429,9 +429,11 @@
     <string name="a11y_disclosure_title">¿Insertar el texto dictado automáticamente?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe puede escribir lo que dictas directamente en el campo de texto que estás usando en otra aplicación. Android solo lo permite con acceso de accesibilidad, así que decides tú: esto es exactamente lo que implica, antes de que se te pida.</string>
     <string name="a11y_disclosure_what_title">Qué puede ver la aplicación</string>
-    <string name="a11y_disclosure_what_body">Mientras está activado, el servicio puede leer el campo de texto donde tienes el cursor, para insertar ahí tu dictado y colocar bien el cursor. No lee otras partes de la pantalla, no explora tus aplicaciones y no recopila ni guarda lo que haya en el campo.</string>
+    <string name="a11y_disclosure_what_body">Mientras está activado, el servicio puede leer el campo de texto donde tienes el cursor, para insertar ahí tu dictado y colocar bien el cursor. No lee otras partes de la pantalla, no explora tus aplicaciones y no recopila ni guarda lo que haya en el campo. También se fija en los cambios que haces en el texto que acaba de insertar, y así aprende de tus correcciones.</string>
     <string name="a11y_disclosure_why_title">Por qué es opcional</string>
     <string name="a11y_disclosure_why_body">Todo lo demás funciona sin esto. Cuando el acceso de accesibilidad está desactivado, tu dictado se copia al portapapeles y lo pegas tú: un paso más, ningún permiso más.</string>
+    <string name="a11y_disclosure_unlocks_title">Qué desbloquea</string>
+    <string name="a11y_disclosure_unlocks_body">Con el acceso de accesibilidad se activan tres cosas. Tu dictado se inserta directamente en el campo, sin pasar por el portapapeles. La burbuja flotante sigue el campo de texto que estás usando y se ancla junto a tu cursor. Y Aura aprende de tus correcciones: cuando corriges una palabra que acaba de insertar, guarda la corrección en tu diccionario personal — solo en este dispositivo — para que la próxima vez esa palabra salga bien.</string>
     <string name="a11y_disclosure_control_title">Tú mantienes el control</string>
     <string name="a11y_disclosure_control_body">Nada se activa hasta que lo actives en los ajustes de Android, y puedes revocarlo ahí en cualquier momento, o desactivando la burbuja flotante dentro de Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continuar a los ajustes de accesibilidad</string>
