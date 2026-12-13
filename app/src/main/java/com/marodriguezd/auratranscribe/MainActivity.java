@@ -62,6 +62,12 @@ public class MainActivity extends AppCompatActivity {
     private String selectedModelKey;
     /** First-run download this screen is waiting on, or null. */
     private String pendingFirstRunKey;
+    /** Pack chosen in the first-run chooser, evaluated at build time. */
+    private ModelPacks.PackState selectedPackState;
+    /** Pack title of the first-run pack install this screen waits on. */
+    private String pendingFirstRunPackTitle;
+    /** The notification-permission answer is about to start the pack. */
+    private boolean pendingFirstRunPackStart;
     private boolean modelChooserShowing;
 
     private final ActivityResultLauncher<Intent> voiceTestLauncher =
@@ -111,12 +117,22 @@ public class MainActivity extends AppCompatActivity {
                             : null;
                     if (Boolean.FALSE.equals(granted)) snackbar(getString(R.string.debug_model_notification_denied));
                     startFirstRunDownload();
+                } else if (pendingFirstRunPackStart) {
+                    pendingFirstRunPackStart = false;
+
+                    Boolean granted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                            ? result.get(android.Manifest.permission.POST_NOTIFICATIONS)
+                            : null;
+                    if (Boolean.FALSE.equals(granted)) snackbar(getString(R.string.debug_model_notification_denied));
+                    startFirstRunPackDownload();
                 }
             });
 
     /** First-run download states: completion loads the engine, as before. */
-    private final ModelDownloadService.Listener firstRunDownloadListener =
-            this::onFirstRunDownloadState;
+    private final ModelDownloadService.Listener firstRunDownloadListener = snapshot -> {
+        onFirstRunDownloadState(snapshot);
+        onFirstRunPackState(snapshot);
+    };
 
     /** Backup export (Settings card): the user picks the destination
      *  document; the JSON is built and written off the UI thread. */
@@ -1457,6 +1473,11 @@ public class MainActivity extends AppCompatActivity {
             if (snapshot.kind == ModelDownloadService.Kind.ASR
                     && snapshot.packTitle == null) {
                 pendingFirstRunKey = snapshot.modelKey;
+            } else if (snapshot.packTitle != null) {
+                // A pack install is adopted the same way, so its
+                // completion still loads the engine when this screen
+                // comes back.
+                pendingFirstRunPackTitle = snapshot.packTitle;
             }
             return;
         }
@@ -1475,6 +1496,19 @@ public class MainActivity extends AppCompatActivity {
             // onFirstRunDownloadState, which clears the key on every
             // terminal state; probing here in the meantime would only
             // re-show the chooser on top of the running download.
+            statusText.setText(R.string.debug_model_downloading);
+            return;
+        }
+        if (pendingFirstRunPackStart) {
+            // The notification-permission answer is about to start the
+            // chosen pack install; probing again here would only
+            // re-show the chooser on top of it.
+            return;
+        }
+        if (pendingFirstRunPackTitle != null) {
+            // Same asynchronous gap as the loose path, for a pack
+            // install handed to the service: its outcome arrives via
+            // onFirstRunPackState.
             statusText.setText(R.string.debug_model_downloading);
             return;
         }
@@ -1547,17 +1581,22 @@ public class MainActivity extends AppCompatActivity {
             final String modelKey = modelKeys[i];
             ((TextView) content.findViewById(labelIds[i]))
                     .setText(getString(labelRes[i], formatModelSize(entry.sizeBytes)));
-            // The "Recommended" badge lives on its own line so it is never
-            // repeated inside the grade line (pass null as recommendedKey).
-            boolean isRecommended = (i == 0 && recommended == ModelRecommendation.Choice.PARAKEET)
-                    || (i == 1 && recommended == ModelRecommendation.Choice.NEMOTRON);
-            TextView badge = content.findViewById(badgeIds[i]);
-            if (isRecommended) {
-                badge.setText(R.string.model_badge_recommended);
-                badge.setVisibility(View.VISIBLE);
-            } else {
-                badge.setVisibility(View.GONE);
+            // The badge line names the surface the model serves (from
+            // ModelSurfaceRecommendation), with the device recommendation
+            // appended when this phone's pick is this card. It lives on
+            // its own line so it is never repeated inside the grade line
+            // (pass null as recommendedKey there).
+            ModelSurfaceRecommendation.Surface surface =
+                    ModelSurfaceRecommendation.surfaceForKey(modelKey);
+            String badgeText = getString(surface == ModelSurfaceRecommendation.Surface.BUBBLE
+                    ? R.string.model_choice_for_bubble
+                    : R.string.model_choice_for_keyboard);
+            if (modelKey.equals(ModelRecommendation.modelKeyFor(recommended))) {
+                badgeText += " · " + getString(R.string.model_badge_recommended);
             }
+            TextView badge = content.findViewById(badgeIds[i]);
+            badge.setText(badgeText);
+            badge.setVisibility(View.VISIBLE);
             TextView gradeView = content.findViewById(gradeIds[i]);
             String gradeLine = ModelLanguageGrades.formatGradeLine(
                     getResources(), languageTag, modelKeys[i], null);
@@ -1573,8 +1612,206 @@ public class MainActivity extends AppCompatActivity {
                 requestNotificationPermissionThenStartDownload();
             });
         }
+        bindFirstRunPackOption(content, dialog);
         modelChooserShowing = true;
         dialog.show();
+    }
+
+    /**
+     * The chooser's pack subsection (Miguel's layout): below the divider,
+     * this phone's recommended pack — speech model plus its cleanup
+     * companion — choosable in the same popup. The recommendation comes
+     * from {@link ModelPacks} for the device tier, never from a second
+     * logic here; picking it runs the pack install, which lands on the
+     * complete pipeline instead of the ASR stage alone.
+     */
+    private void bindFirstRunPackOption(View content, AlertDialog dialog) {
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(
+                ModelPacks.recommendedPackForTier(tier), tier);
+        ModelPacks.PackState state = resolved == null || !resolved.installable()
+                ? null
+                : ModelPacks.evaluate(resolved,
+                        chooserDirFileSizes(new File(getFilesDir(), "models")),
+                        chooserDirFileSizes(new File(getFilesDir(),
+                                LocalLlmModelStore.LLM_MODELS_DIR)),
+                        chooserVerifiedFiles(true), chooserVerifiedFiles(false));
+        if (state == null) {
+            // No installable recommended pack for this phone: the whole
+            // subsection (divider, header, card) stays out of the popup.
+            content.findViewById(R.id.model_choice_divider).setVisibility(View.GONE);
+            content.findViewById(R.id.model_choice_pack_header).setVisibility(View.GONE);
+            content.findViewById(R.id.model_option_pack).setVisibility(View.GONE);
+            return;
+        }
+        selectedPackState = state;
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
+        ((TextView) content.findViewById(R.id.model_option_pack_label)).setText(
+                getString(packTitleRes(state.resolved.def.id)) + " · "
+                        + formatModelSize(state.resolved.totalBytes()));
+        TextView packBadge = content.findViewById(R.id.model_option_pack_badge);
+        packBadge.setText(R.string.model_choice_pack_badge);
+        packBadge.setVisibility(View.VISIBLE);
+        String desc = getString(R.string.model_choice_pack_desc);
+        if (state.resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED
+                && llm != null) {
+            desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName);
+        }
+        TextView packDesc = content.findViewById(R.id.model_option_pack_desc);
+        packDesc.setText(desc);
+        packDesc.setVisibility(View.VISIBLE);
+        content.findViewById(R.id.model_option_pack).setOnClickListener(v -> {
+            dialog.dismiss();
+            if (state.allInstalled()) {
+                activateFirstRunPackInPlace(state.resolved);
+            } else {
+                requestNotificationPermissionThenStartPack();
+            }
+        });
+    }
+
+    private static int packTitleRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_light_title;
+            case STANDARD:
+                return R.string.modelpack_standard_title;
+            case QUALITY:
+            default:
+                return R.string.modelpack_quality_title;
+        }
+    }
+
+    /** File sizes of the {@code .gguf} files in a model directory. */
+    private static java.util.Map<String, Long> chooserDirFileSizes(File dir) {
+        java.util.Map<String, Long> sizes = new java.util.HashMap<>();
+        File[] files = dir.listFiles(
+                (d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gguf"));
+        if (files != null) {
+            for (File file : files) sizes.put(file.getName(), file.length());
+        }
+        return sizes;
+    }
+
+    /**
+     * Catalog files (speech models or companion LLMs) whose file on disk
+     * carries a valid verified-install mark, so a same-size stranger is
+     * never counted as an installed pack piece. Reading the marks is
+     * cheap (a few dozen bytes each); hashing the models here would not
+     * be. Mirrors the Models screen's own evaluation.
+     */
+    private java.util.Set<String> chooserVerifiedFiles(boolean speechModels) {
+        java.util.Set<String> verified = new java.util.HashSet<>();
+        File dir = new File(getFilesDir(), speechModels
+                ? "models" : LocalLlmModelStore.LLM_MODELS_DIR);
+        if (speechModels) {
+            for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+                if (VerifiedInstalls.hasValidMark(
+                        new File(dir, entry.fileName), entry.sha256)) {
+                    verified.add(entry.fileName);
+                }
+            }
+        } else {
+            for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
+                if (VerifiedInstalls.hasValidMark(
+                        new File(dir, entry.fileName), entry.sha256)) {
+                    verified.add(entry.fileName);
+                }
+            }
+        }
+        return verified;
+    }
+
+    private void requestNotificationPermissionThenStartPack() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+            pendingFirstRunPackStart = true;
+            downloadNotificationPermissionLauncher.launch(
+                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS});
+            return;
+        }
+        startFirstRunPackDownload();
+    }
+
+    /**
+     * Hands the chosen pack to the download service, which downloads the
+     * missing pieces in order and activates the pack on full success —
+     * the same verified path as the Models screen's pack install.
+     */
+    private void startFirstRunPackDownload() {
+        ModelPacks.PackState state = selectedPackState;
+        if (state == null) return;
+        if (ModelDownloadService.snapshot().isActive()) return;
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(state.resolved.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
+        if (asr == null || llm == null) return;
+        pendingFirstRunPackTitle = getString(packTitleRes(state.resolved.def.id));
+        statusText.setText(R.string.debug_model_downloading);
+        ModelDownloadService.startPackDownload(this, pendingFirstRunPackTitle,
+                state.asrState == ModelPacks.PieceState.INSTALLED
+                        ? null : state.resolved.def.asrKey, null,
+                state.llmState == ModelPacks.PieceState.INSTALLED
+                        ? null : state.resolved.llmKey, null,
+                asr.fileName, llm.fileName);
+    }
+
+    /**
+     * A recommended pack whose pieces are all already here: activate it
+     * in place — the same tail the download service runs on success
+     * (speech model active, companion selected, post-processing on).
+     */
+    private void activateFirstRunPackInPlace(ModelPacks.ResolvedPack resolved) {
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(resolved.def.asrKey);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
+        if (asr != null) {
+            MarkerFileHelper.writeString(this, MarkerStore.ACTIVE_MODEL, asr.fileName);
+        }
+        if (llm != null) {
+            new LocalLlmModelStore(getFilesDir()).setActiveModel(llm.fileName);
+            SettingsManager settings = new SettingsManager(this);
+            settings.setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+            settings.setPostProcessEnabled(true);
+        }
+        selectedPackState = null;
+        statusText.setText(R.string.debug_model_downloaded);
+        initNative(this);
+    }
+
+    /** States of the first-run pack install this screen is waiting on. */
+    private void onFirstRunPackState(ModelDownloadService.Snapshot snapshot) {
+        if (isDestroyed() || pendingFirstRunPackTitle == null
+                || !pendingFirstRunPackTitle.equals(snapshot.packTitle)) {
+            return;
+        }
+        switch (snapshot.status) {
+            case DOWNLOADING:
+            case VERIFYING:
+                statusText.setText(R.string.debug_model_downloading);
+                break;
+            case DONE:
+                pendingFirstRunPackTitle = null;
+                selectedPackState = null;
+                statusText.setText(R.string.debug_model_downloaded);
+                initNative(this);
+                break;
+            case ERROR:
+                pendingFirstRunPackTitle = null;
+                selectedPackState = null;
+                onModelDownloadFailed(getString(
+                        snapshot.failure == ModelDownloadService.Failure.CHECKSUM
+                                ? R.string.model_download_checksum_failed
+                                : R.string.model_download_failed,
+                        snapshot.displayName));
+                break;
+            case CANCELLED:
+                pendingFirstRunPackTitle = null;
+                selectedPackState = null;
+                statusText.setText(R.string.debug_model_cancelled);
+                break;
+            default:
+                break;
+        }
     }
 
     private static String formatModelSize(long bytes) {

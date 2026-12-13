@@ -318,9 +318,14 @@
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
-    <string name="model_choice_body">No se incluye ningún modelo. Las dos recomendaciones tienen un tamaño parecido; elige la que mejor encaje con cómo usas la app.</string>
+    <string name="model_choice_body">No se incluye ningún modelo. Elige un modelo de voz según cómo dictes, o el pack recomendado para tener voz y limpieza con IA juntos.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
+    <string name="model_choice_for_bubble">Para la burbuja flotante</string>
+    <string name="model_choice_for_keyboard">Para el teclado y el dictado en vivo</string>
+    <string name="model_choice_pack_header">O llévate ambos juntos</string>
+    <string name="model_choice_pack_badge">Recomendado para tu teléfono</string>
+    <string name="model_choice_pack_desc">Modelo de voz + modelo de limpieza · tu dictado sale limpio</string>
     <string name="model_grade_for">Nota para %1$s: %2$s</string>
     <string name="model_grade_unsupported">No compatible con %1$s</string>
     <string name="model_badge_recommended">Recomendado</string>

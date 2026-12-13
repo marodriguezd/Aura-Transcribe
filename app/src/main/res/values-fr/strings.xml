@@ -318,9 +318,14 @@
 
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
-    <string name="model_choice_body">Aucun modèle n\'est inclus. Les deux recommandations pèsent à peu près pareil ; choisissez selon votre usage.</string>
+    <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
+    <string name="model_choice_for_bubble">Pour la bulle flottante</string>
+    <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>
+    <string name="model_choice_pack_header">Ou les deux ensemble</string>
+    <string name="model_choice_pack_badge">Recommandé pour ton téléphone</string>
+    <string name="model_choice_pack_desc">Modèle vocal + modèle de nettoyage · ta dictée sort nettoyée</string>
     <string name="model_grade_for">Note pour %1$s : %2$s</string>
     <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
     <string name="model_badge_recommended">Recommandé</string>
