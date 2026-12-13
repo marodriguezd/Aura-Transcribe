@@ -107,6 +107,16 @@
             </LinearLayout>
         </ScrollView>
 
+        <TextView
+            android:id="@+id/txt_disclosure_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textColor="?attr/colorOnSurface"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_disclosure_continue"
             android:layout_width="match_parent"

@@ -473,6 +473,10 @@
     <string name="a11y_disclosure_consent">Continue to Accessibility settings</string>
     <string name="a11y_disclosure_decline">Not now</string>
     <string name="a11y_disclosure_no_settings">Could not open Android settings on this device.</string>
+    <string name="a11y_disclosure_status_enabled">Accessibility is on. The floating bubble can now insert your dictation directly and learn from your corrections. Tap Done, then turn the bubble on and try dictating.</string>
+    <string name="a11y_disclosure_status_not_yet">Accessibility is not on yet. If Android blocked the switch, tap Try again: the guide first shows how to allow restricted settings. Then turn on Aura in the Accessibility settings.</string>
+    <string name="a11y_disclosure_done">Done</string>
+    <string name="a11y_disclosure_retry">Try again</string>
     <string name="a11y_copied_to_clipboard">Copied to clipboard — paste it where you want it</string>
     <string name="accessibility_paste_failed">Failed to paste text</string>
     <string name="floating_card_title">Floating Dictation &amp; Accessibility</string>

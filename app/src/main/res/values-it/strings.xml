@@ -439,6 +439,10 @@
     <string name="a11y_disclosure_consent">Continua alle impostazioni di Accessibilità</string>
     <string name="a11y_disclosure_decline">Non ora</string>
     <string name="a11y_disclosure_no_settings">Impossibile aprire le impostazioni di Android su questo dispositivo.</string>
+    <string name="a11y_disclosure_status_enabled">L\'accessibilità è attiva. Ora la bolla fluttuante può inserire la dettatura direttamente e imparare dalle tue correzioni. Tocca «Fine», attiva la bolla e prova a dettare qualcosa.</string>
+    <string name="a11y_disclosure_status_not_yet">L\'accessibilità non è ancora attiva. Se Android ha bloccato l\'interruttore, tocca «Riprova»: la guida ti mostra prima come consentire le impostazioni limitate. Poi attiva Aura nelle impostazioni di accessibilità.</string>
+    <string name="a11y_disclosure_done">Fine</string>
+    <string name="a11y_disclosure_retry">Riprova</string>
     <string name="a11y_copied_to_clipboard">Copiato negli appunti: incollalo dove vuoi</string>
     <string name="accessibility_paste_failed">Impossibile incollare il testo</string>
     <string name="floating_card_title">Dettatura flottante e accessibilità</string>
