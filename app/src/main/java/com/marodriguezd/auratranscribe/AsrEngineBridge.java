@@ -36,6 +36,26 @@ public final class AsrEngineBridge {
         }
     }
 
+    /**
+     * Whether a finished dictation text is the scratch command
+     * ("borra eso" / "scratch that") and nothing else — the native
+     * half of the bubble's cross-dictation scratch. The deterministic
+     * cleanup never erases a lone dictation, so the surface asks here,
+     * before post-processing, and on {@code true} takes back its own
+     * previous delivery instead of inserting the command as text. Any
+     * failure (library not loaded, native error) answers {@code false}:
+     * a detection problem must never delete user text or swallow a
+     * dictation.
+     */
+    public static boolean isScratchCommand(String text) {
+        if (text == null || text.isEmpty() || !sNativeLoaded) return false;
+        try {
+            return nativeIsScratchCommand(text);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     static boolean wasNativeLoadedForTest() {
         return sNativeLoaded;
     }
@@ -47,4 +67,6 @@ public final class AsrEngineBridge {
     private static native boolean nativeUnloadIfIdle();
 
     private static native String nativeCorrectText(String text);
+
+    private static native boolean nativeIsScratchCommand(String text);
 }
