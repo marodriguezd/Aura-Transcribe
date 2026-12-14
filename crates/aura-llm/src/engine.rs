@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Context, Result};
 use llama_cpp_2::context::params::{KvCacheType, LlamaContextParams};
@@ -23,13 +23,17 @@ const SAMPLER_SEED: u32 = 42;
 
 static BACKEND: OnceCell<Result<LlamaBackend, String>> = OnceCell::new();
 static CANCEL_FLAG: AtomicBool = AtomicBool::new(false);
-static ENGINE_STATE: Lazy<Mutex<Option<LoadedModel>>> = Lazy::new(|| Mutex::new(None));
+static ENGINE_STATE: Lazy<Mutex<Option<Arc<LoadedModel>>>> = Lazy::new(|| Mutex::new(None));
 
 struct LoadedModel {
     model_path: String,
     threads: u32,
     context_size: u32,
-    quantize_kv: Option<bool>,
+    /// The learned KV-cache quantization preference. It is written once,
+    /// by the first generation that probes it, so it keeps its own lock:
+    /// the state lock is never held across a generation (see `generate`),
+    /// and this one must not be held across one either.
+    quantize_kv: Mutex<Option<bool>>,
     model: LlamaModel,
 }
 
@@ -67,9 +71,16 @@ fn get_backend() -> Result<&'static LlamaBackend> {
     }
 }
 
-fn lock_state() -> std::sync::MutexGuard<'static, Option<LoadedModel>> {
+fn lock_state() -> std::sync::MutexGuard<'static, Option<Arc<LoadedModel>>> {
     ENGINE_STATE.lock().unwrap_or_else(|poisoned| {
         log::warn!("aura-llm engine mutex was poisoned; recovering state");
+        poisoned.into_inner()
+    })
+}
+
+fn lock_quantize_kv(model: &LoadedModel) -> std::sync::MutexGuard<'_, Option<bool>> {
+    model.quantize_kv.lock().unwrap_or_else(|poisoned| {
+        log::warn!("aura-llm quantize_kv mutex was poisoned; recovering state");
         poisoned.into_inner()
     })
 }
@@ -105,6 +116,10 @@ pub fn is_model_loaded() -> bool {
 
 pub fn unload() {
     CANCEL_FLAG.store(true, Ordering::SeqCst);
+    // The state lock is only held long enough to detach the model. If a
+    // generation is in flight it keeps its own Arc alive and stops at
+    // the next cancel-flag check; the model memory is freed when that
+    // generation ends, and `is_model_loaded` already reports false.
     let dropped = {
         let mut guard = lock_state();
         guard.take()
@@ -152,13 +167,13 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     let model = LlamaModel::load_from_file(backend, path, &model_params)
         .context("failed to load GGUF model")?;
 
-    *guard = Some(LoadedModel {
+    *guard = Some(Arc::new(LoadedModel {
         model_path: trimmed_path.to_string(),
         threads,
         context_size,
-        quantize_kv: None,
+        quantize_kv: Mutex::new(None),
         model,
-    });
+    }));
     log::info!(
         "aura-llm: loaded model (threads={}, context_size={})",
         threads,
@@ -189,13 +204,23 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     let max_tokens = clamp_max_tokens(max_tokens);
     let started = std::time::Instant::now();
 
-    let mut guard = lock_state();
-    let loaded = guard
-        .as_mut()
-        .ok_or_else(|| anyhow!("no local LLM model loaded"))?;
+    // Clone the Arc under the state lock and release the lock for the
+    // whole generation: inference can run for seconds, and load_model,
+    // unload and is_model_loaded must not queue behind it. Concurrency
+    // stays defined — unload() detaches the model from the state and
+    // sets the cancel flag, so a generation racing an unload stops at
+    // its next token check and its Arc keeps the model alive until it
+    // is done with it; a load_model racing a generation replaces the
+    // state and the in-flight generation finishes on the old model.
+    let loaded = {
+        let guard = lock_state();
+        guard
+            .as_ref()
+            .cloned()
+            .ok_or_else(|| anyhow!("no local LLM model loaded"))?
+    };
     let LoadedModel {
         ref model,
-        ref mut quantize_kv,
         threads,
         context_size,
         ..
@@ -227,11 +252,14 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             .new_context(backend, build_context_params(threads, context_size, q8))
             .context("failed to create llama context")
     };
-    let (mut ctx, used_q8) = match *quantize_kv {
+    // Read the learned preference and drop that lock before probing:
+    // the probe below writes it back through a fresh lock.
+    let probed_q8 = *lock_quantize_kv(&loaded);
+    let (mut ctx, used_q8) = match probed_q8 {
         Some(q8) => (make_ctx(q8)?, q8),
         None => match make_ctx(true) {
             Ok(ctx) => {
-                *quantize_kv = Some(true);
+                *lock_quantize_kv(&loaded) = Some(true);
                 (ctx, true)
             }
             Err(err) => {
@@ -239,7 +267,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                     "aura-llm: Q8_0 KV cache unavailable ({err}); falling back to default KV cache"
                 );
                 let ctx = make_ctx(false)?;
-                *quantize_kv = Some(false);
+                *lock_quantize_kv(&loaded) = Some(false);
                 (ctx, false)
             }
         },
@@ -313,7 +341,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
 
     drop(batch);
     drop(ctx);
-    drop(guard);
+    drop(loaded);
     purge_native_allocator();
 
     let Some((output_bytes, generated_tokens)) = generation_res? else {
@@ -387,6 +415,15 @@ mod tests {
         fs::write(&tmp_path, b"not a valid gguf file").expect("write temp file");
         let res = load_model(tmp_path.to_str().unwrap(), 2, 512);
         let _ = fs::remove_file(&tmp_path);
+        assert!(res.is_err());
+        assert!(!is_model_loaded());
+    }
+
+    #[test]
+    fn generate_without_model_returns_error_without_panicking() {
+        let _guard = serialized();
+        unload();
+        let res = generate("system", "user", 16);
         assert!(res.is_err());
         assert!(!is_model_loaded());
     }

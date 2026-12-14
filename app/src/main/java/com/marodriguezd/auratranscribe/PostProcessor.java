@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,8 +72,107 @@ public class PostProcessor {
         };
     }
 
-    private static final ExecutorService LOCAL_LLM_EXECUTOR =
-            Executors.newSingleThreadExecutor(daemonThreads("local-llm-exec"));
+    /** Generous bound for the local model's load phase, watched by the
+     *  per-request watchdog. The inference timeout deliberately does NOT
+     *  budget the load (the native load is not cancelable, and loading a
+     *  large GGUF on a baseline device may take a large share of the
+     *  inference budget by itself — pinned by
+     *  {@code localLlmInferenceTimeoutStartsAfterModelLoad}); this bound
+     *  exists only so a native load that never returns cannot wedge the
+     *  local queue forever either. */
+    private static final long LOCAL_LOAD_WATCHDOG_MS = 120_000L;
+
+    /** Extra time the per-request watchdog grants beyond the phase
+     *  deadline before it resolves a request itself: the cooperative
+     *  path (in-task inference timer → native cancel flag → the task
+     *  delivers the fallback) gets the first chance, and only a native
+     *  call that ignores the flag outlives the grace. */
+    private static final long LOCAL_WATCHDOG_GRACE_MS = 2_000L;
+
+    /**
+     * Serial queue for local LLM work, with a poison escape. Tasks run one
+     * at a time on a single-thread executor, as they always have; the
+     * difference is that the queue owns the pending list itself, so when
+     * the watchdog resolves a request whose native call never returned,
+     * {@link #abandon} can retire the poisoned executor (its thread stays
+     * stuck in native code for as long as the engine ignores the cancel
+     * flag) and start the next queued request on a fresh one. Without
+     * this, one hung generation blocked every later local request
+     * forever: queued tasks never started, never armed their inference
+     * timeout and never delivered their callbacks.
+     */
+    private static final class LocalWorkQueue {
+        private static final class QueuedTask {
+            final LocalRequestHandle handle;
+            final Runnable body;
+
+            QueuedTask(LocalRequestHandle handle, Runnable body) {
+                this.handle = handle;
+                this.body = body;
+            }
+        }
+
+        private final ArrayDeque<QueuedTask> pending = new ArrayDeque<>();
+        private ExecutorService executor = newLocalExecutor();
+        private QueuedTask active;
+
+        private static ExecutorService newLocalExecutor() {
+            return Executors.newSingleThreadExecutor(daemonThreads("local-llm-exec"));
+        }
+
+        synchronized void submit(LocalRequestHandle handle, Runnable body) {
+            pending.addLast(new QueuedTask(handle, body));
+            pumpLocked();
+        }
+
+        synchronized LocalRequestHandle activeHandle() {
+            return active != null ? active.handle : null;
+        }
+
+        private void pumpLocked() {
+            if (active != null) return;
+            QueuedTask next = pending.pollFirst();
+            if (next == null) return;
+            active = next;
+            executor.execute(() -> {
+                try {
+                    next.body.run();
+                } finally {
+                    taskFinished(next);
+                }
+            });
+        }
+
+        private synchronized void taskFinished(QueuedTask task) {
+            if (active != task) return; // abandoned earlier; queue already advanced
+            active = null;
+            pumpLocked();
+        }
+
+        /**
+         * Drops a request the watchdog has already resolved. A still-queued
+         * request is simply removed; the active one additionally retires
+         * its executor — the stuck native call keeps that (daemon) thread,
+         * but it can no longer block the queue — and the next request
+         * starts on the replacement executor. The abandoned task's own
+         * completion path is disarmed by its handle, so if the native call
+         * ever does return, it delivers nothing and schedules nothing.
+         */
+        synchronized void abandon(LocalRequestHandle handle) {
+            handle.abandoned.set(true);
+            if (active != null && active.handle == handle) {
+                active = null;
+                ExecutorService poisoned = executor;
+                executor = newLocalExecutor();
+                poisoned.shutdownNow();
+                pumpLocked();
+            } else {
+                pending.removeIf(task -> task.handle == handle);
+            }
+        }
+    }
+
+    private static final LocalWorkQueue LOCAL_WORK_QUEUE = new LocalWorkQueue();
     private static final ScheduledExecutorService LOCAL_LLM_TIMEOUT_SCHEDULER =
             Executors.newSingleThreadScheduledExecutor(daemonThreads("local-llm-timeout"));
     private static final ScheduledExecutorService LOCAL_LLM_IDLE_UNLOAD_SCHEDULER =
@@ -156,15 +256,86 @@ public class PostProcessor {
     };
 
     private static final class LocalRequestHandle {
-        final LocalLlmRunner runner;
-        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        /** The request is waiting in {@link LocalWorkQueue}. Its watchdog
+         *  deadline is one inference timeout from submission: a queued
+         *  request may wait behind a healthy predecessor (the watchdog
+         *  then re-arms), but never beyond {@link #LOCAL_LOAD_WATCHDOG_MS}
+         *  of total queue wait. */
+        static final int PHASE_QUEUED = 0;
+        /** The task body is running its preparation and the native model
+         *  load. The load is not cancelable and is not budgeted by the
+         *  inference timeout, so this phase's watchdog deadline is the
+         *  generous {@link #LOCAL_LOAD_WATCHDOG_MS}. */
+        static final int PHASE_RUNNING = 1;
+        /** A native generation is in flight. The in-task inference timer
+         *  is the cooperative deadline; the watchdog deadline adds the
+         *  grace on top for a generation that ignores the cancel flag. */
+        static final int PHASE_GENERATING = 2;
+        /** The callback has been delivered (exactly once). */
+        static final int PHASE_DONE = 3;
 
-        LocalRequestHandle(LocalLlmRunner runner) {
+        final LocalLlmRunner runner;
+        final PostProcessCallback callback;
+        final boolean forceRequest;
+        final long timeoutMs;
+        final long submitTimeMs;
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        /** Set when the watchdog resolved this request and retired its
+         *  executor: a native call that returns afterwards must deliver
+         *  nothing and schedule nothing (its delivery loses the
+         *  {@link #delivered} race anyway; this also disarms the task's
+         *  idle-unload scheduling, which could otherwise unload the model
+         *  under the request that replaced it). */
+        final AtomicBoolean abandoned = new AtomicBoolean(false);
+        private final AtomicBoolean delivered = new AtomicBoolean(false);
+        /** Best fallback known so far: the raw transcript until the task
+         *  computes its deterministic fallback, then that. Read by the
+         *  watchdog when it resolves the request itself. */
+        volatile String fallbackText;
+        volatile int phase = PHASE_QUEUED;
+        volatile long phaseDeadlineMs;
+        volatile ScheduledFuture<?> watchdogFuture;
+
+        LocalRequestHandle(LocalLlmRunner runner, PostProcessCallback callback,
+                           boolean forceRequest, String rawText, long timeoutMs) {
             this.runner = runner;
+            this.callback = callback;
+            this.forceRequest = forceRequest;
+            this.fallbackText = rawText;
+            this.timeoutMs = timeoutMs;
+            this.submitTimeMs = System.currentTimeMillis();
+            this.phaseDeadlineMs = submitTimeMs + timeoutMs;
         }
 
         void cancel() {
             if (cancelled.compareAndSet(false, true)) runner.cancel();
+        }
+
+        void enterRunningPhase() {
+            phase = PHASE_RUNNING;
+            phaseDeadlineMs = System.currentTimeMillis() + LOCAL_LOAD_WATCHDOG_MS;
+        }
+
+        void enterGeneratingPhase() {
+            phase = PHASE_GENERATING;
+            phaseDeadlineMs = System.currentTimeMillis() + timeoutMs
+                    + Math.min(timeoutMs, LOCAL_WATCHDOG_GRACE_MS);
+        }
+
+        /**
+         * Claims the single delivery of this request's callback. The
+         * winner — the task body on its normal paths, or the watchdog
+         * resolving a request whose native call never returned — is the
+         * only side that dispatches to the callback; the request also
+         * stops counting as in-flight here, whichever side wins.
+         */
+        boolean tryDeliver() {
+            if (!delivered.compareAndSet(false, true)) return false;
+            phase = PHASE_DONE;
+            ScheduledFuture<?> watchdog = watchdogFuture;
+            if (watchdog != null) watchdog.cancel(false);
+            LOCAL_REQUESTS.remove(this);
+            return true;
         }
     }
 
@@ -629,14 +800,76 @@ public class PostProcessor {
         return new RenderedMessages(cleanSystem, userPrompt);
     }
 
+    /**
+     * Arms the per-request watchdog BEFORE the task is queued. The
+     * watchdog is the backstop for every path on which the task itself
+     * cannot deliver: a task that never starts because a predecessor's
+     * native call never returned, a native generation that ignores the
+     * cancel flag, a native load that never returns. It is phase-aware
+     * (see {@link LocalRequestHandle}): it never shortens the cooperative
+     * deadlines — the load keeps its generous bound and generation keeps
+     * the inference timeout, which the in-task timer enforces first via
+     * the cancel flag — it only guarantees that SOME deadline resolves
+     * every request, exactly once, and un-wedges the queue behind it.
+     */
+    private void armLocalWatchdog(final LocalRequestHandle handle) {
+        scheduleLocalWatchdogCheck(handle);
+    }
+
+    private void scheduleLocalWatchdogCheck(final LocalRequestHandle handle) {
+        long delayMs = Math.max(0L,
+                handle.phaseDeadlineMs - System.currentTimeMillis());
+        handle.watchdogFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
+                () -> onLocalWatchdogFired(handle), delayMs, TimeUnit.MILLISECONDS);
+    }
+
+    private void onLocalWatchdogFired(final LocalRequestHandle handle) {
+        if (handle.phase == LocalRequestHandle.PHASE_DONE) return;
+        long now = System.currentTimeMillis();
+        if (now < handle.phaseDeadlineMs) {
+            // The request changed phase since this check was scheduled
+            // (it started, or reached generation): re-check at the new
+            // phase's own deadline instead of acting on the stale one.
+            scheduleLocalWatchdogCheck(handle);
+            return;
+        }
+        if (handle.phase == LocalRequestHandle.PHASE_QUEUED) {
+            LocalRequestHandle active = LOCAL_WORK_QUEUE.activeHandle();
+            boolean queueProgressing = active != null && active != handle
+                    && now - handle.submitTimeMs < LOCAL_LOAD_WATCHDOG_MS;
+            if (queueProgressing) {
+                // A predecessor is legitimately busy (a long load is not
+                // budgeted by the inference timeout): wait another round.
+                // The predecessor's own watchdog resolves it if it is the
+                // stuck one, which advances the queue to this request.
+                handle.phaseDeadlineMs = now + handle.timeoutMs;
+                scheduleLocalWatchdogCheck(handle);
+                return;
+            }
+        }
+        // The phase deadline passed with no delivery: ask the engine to
+        // stop cooperatively first (the same cancel the in-task timer
+        // issues), then resolve the request from here. If the task body
+        // delivers at the same moment, tryDeliver lets exactly one side
+        // through; only the side that delivered retires the queue slot.
+        handle.cancel();
+        if (deliverLocalFallbackOrError(handle, handle.fallbackText, handle.callback,
+                handle.forceRequest, "Local post-processing cancelled or timed out")) {
+            LOCAL_WORK_QUEUE.abandon(handle);
+        }
+    }
+
     /** Stage entry point for {@link LocalLlmRefinementStage}. */
     void runLocalLlmRequest(final String rawText, final DictationContext context,
                             final PostProcessCallback callback,
                             final boolean forceRequest) {
-        final LocalRequestHandle handle = new LocalRequestHandle(localRunner);
+        final LocalRequestHandle handle = new LocalRequestHandle(
+                localRunner, callback, forceRequest, rawText, localTimeoutMs);
         LOCAL_REQUESTS.put(handle, owner != null ? owner : LOCAL_NO_OWNER);
+        armLocalWatchdog(handle);
 
-        LOCAL_LLM_EXECUTOR.execute(() -> {
+        LOCAL_WORK_QUEUE.submit(handle, () -> {
+            handle.enterRunningPhase();
             ScheduledFuture<?> timeoutFuture = null;
             boolean scheduleUnload = false;
             DeviceMemoryPolicy.RamTier ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
@@ -659,28 +892,28 @@ public class PostProcessor {
                 final NeuroSymbolicHarness.PreResult pre = NeuroSymbolicHarness.preProcess(
                         rawText, context, isVoiceEditMode);
                 fallbackText = forceRequest ? rawText : pre.deterministicFallbackText;
+                handle.fallbackText = fallbackText;
 
                 idleUnloadCoordinator.cancelPending();
 
                 if (handle.cancelled.get()) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             "Local post-processing cancelled");
                     return;
                 }
                 if (validator != null && !validator.getAsBoolean()) return;
                 if (!forceRequest && !settings.isPostProcessSwitchedOn()) {
-                    final String delivered = fallbackText;
-                    dispatchToUi(() -> callback.onSuccess(delivered));
+                    deliverLocalSuccess(handle, callback, fallbackText);
                     return;
                 }
                 if (!localRunner.isAvailable()) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             LOCAL_ENGINE_UNAVAILABLE_ERROR);
                     return;
                 }
                 String modelPath = settings.getLocalModelPath();
                 if (modelPath == null || modelPath.trim().isEmpty()) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             MISSING_LOCAL_MODEL_ERROR);
                     return;
                 }
@@ -692,7 +925,7 @@ public class PostProcessor {
                         DeviceMemoryPolicy.evaluateModelFit(ramTier, modelSizeBytes);
                 if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
                     debugLog("Local LLM skipped: model fit TOO_LARGE for tier " + ramTier);
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             LOCAL_MODEL_TOO_LARGE_ERROR);
                     return;
                 }
@@ -780,7 +1013,7 @@ public class PostProcessor {
                 final int threads = settings.getLocalThreads();
 
                 if (handle.cancelled.get()) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             "Local post-processing cancelled");
                     return;
                 }
@@ -790,12 +1023,12 @@ public class PostProcessor {
                 boolean loaded = localRunner.loadModel(trimmedModelPath, threads, contextSize);
                 long loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStartNs);
                 if (!loaded) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             "Failed to load on-device GGUF model");
                     return;
                 }
                 if (handle.cancelled.get()) {
-                    deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             "Local post-processing cancelled");
                     return;
                 }
@@ -806,6 +1039,11 @@ public class PostProcessor {
                 // 1–2 GB GGUF on a baseline device can take a large share of
                 // the budget by itself; a cancel requested during the load is
                 // still honoured by the check above, before any generation.
+                // The watchdog's phase moves with it: from here its deadline
+                // is this same inference timeout (plus its grace), so a
+                // generation that ignores the cancel flag is resolved by
+                // the watchdog instead of wedging the queue.
+                handle.enterGeneratingPhase();
                 timeoutFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
                         handle::cancel, localTimeoutMs, TimeUnit.MILLISECONDS);
 
@@ -816,14 +1054,14 @@ public class PostProcessor {
                     int chunkFallbacks = 0;
                     for (LocalChunkJob job : chunkJobs) {
                         if (handle.cancelled.get()) {
-                            deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                            deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                                     "Local post-processing cancelled or timed out");
                             return;
                         }
                         String chunkGenerated = localRunner.generate(
                                 job.prompt.systemPrompt, job.prompt.userPrompt, job.maxTokens);
                         if (handle.cancelled.get()) {
-                            deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                            deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                                     "Local post-processing cancelled or timed out");
                             return;
                         }
@@ -849,7 +1087,7 @@ public class PostProcessor {
                     String generated = localRunner.generate(systemPrompt, userPrompt, maxTokens);
                     long genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs);
                     if (handle.cancelled.get()) {
-                        deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                        deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                                 "Local post-processing cancelled or timed out");
                         return;
                     }
@@ -859,11 +1097,11 @@ public class PostProcessor {
                                 + ", genMs=" + genMs + ", tier=" + ramTier);
                         String trimmed = generated != null ? generated.trim() : "";
                         if (trimmed.isEmpty()) {
-                            deliverLocalFallbackOrError(fallbackText, callback, true,
+                            deliverLocalFallbackOrError(handle, fallbackText, callback, true,
                                     "Empty response from on-device LLM");
                             return;
                         }
-                        dispatchToUi(() -> callback.onSuccess(trimmed));
+                        deliverLocalSuccess(handle, callback, trimmed);
                         return;
                     }
 
@@ -876,18 +1114,22 @@ public class PostProcessor {
                             + ", tier=" + ramTier);
                     finalDelivered = verified.finalText();
                 }
-                final String offFallback = fallbackText;
                 final boolean switchedOn = settings.isPostProcessSwitchedOn();
-                dispatchToUi(() -> callback.onSuccess(
-                        switchedOn ? finalDelivered : offFallback));
+                deliverLocalSuccess(handle, callback,
+                        switchedOn ? finalDelivered : fallbackText);
             } catch (Exception e) {
                 debugLog("Local LLM post-processing failed: " + e.getClass().getSimpleName());
-                deliverLocalFallbackOrError(fallbackText, callback, forceRequest,
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                         "On-device LLM failed");
             } finally {
                 if (timeoutFuture != null) timeoutFuture.cancel(false);
+                ScheduledFuture<?> watchdog = handle.watchdogFuture;
+                if (watchdog != null) watchdog.cancel(false);
                 LOCAL_REQUESTS.remove(handle);
-                if (scheduleUnload) {
+                // An abandoned task (the watchdog resolved it and retired
+                // its executor) must not schedule the idle unload: the
+                // request that replaced it may be using the model now.
+                if (scheduleUnload && !handle.abandoned.get()) {
                     long unloadDelay = idleUnloadDelayOverrideMs >= 0L
                             ? idleUnloadDelayOverrideMs
                             : DeviceMemoryPolicy.idleUnloadDelayMs(ramTier);
@@ -897,13 +1139,30 @@ public class PostProcessor {
         });
     }
 
-    private void deliverLocalFallbackOrError(String rawText, PostProcessCallback callback,
-                                             boolean forceRequest, String error) {
+    /** Delivers a successful local result, claiming the request's single
+     *  delivery: if the watchdog already resolved the request, this is a
+     *  no-op. Returns whether this call delivered. */
+    private boolean deliverLocalSuccess(LocalRequestHandle handle,
+                                        PostProcessCallback callback, String text) {
+        if (!handle.tryDeliver()) return false;
+        dispatchToUi(() -> callback.onSuccess(text));
+        return true;
+    }
+
+    /** Delivers the local fallback (the raw/deterministic text) or, for a
+     *  forced diagnostic request, the error — claiming the request's
+     *  single delivery exactly as {@link #deliverLocalSuccess} does.
+     *  Returns whether this call delivered. */
+    private boolean deliverLocalFallbackOrError(LocalRequestHandle handle, String rawText,
+                                                PostProcessCallback callback,
+                                                boolean forceRequest, String error) {
+        if (!handle.tryDeliver()) return false;
         if (forceRequest) {
             dispatchToUi(() -> callback.onError(error));
         } else {
             dispatchToUi(() -> callback.onSuccess(rawText));
         }
+        return true;
     }
 
     private static String readBoundedResponseBody(okhttp3.ResponseBody body) throws IOException {
