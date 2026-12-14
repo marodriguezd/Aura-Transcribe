@@ -62,6 +62,39 @@ public class SubtitleTranslationQueueTest {
     }
 
     @Test
+    public void staleFinishDoesNotReleaseTheNewSessionsLock() {
+        SubtitleTranslationQueue q = new SubtitleTranslationQueue();
+        SubtitleTranslationQueue.Job stale = q.enqueue("old");
+        assertSame(stale, q.begin());
+        q.reset();
+        SubtitleTranslationQueue.Job fresh = q.enqueue("fresh");
+        assertSame(fresh, q.begin());
+        assertTrue(q.isBusy());
+        // The dead session's callback lands now: it must not free the
+        // lock the new session's job already holds, or the pump would
+        // launch a second, concurrent translation of that same job.
+        assertFalse(q.finish(stale));
+        assertTrue(q.isBusy());
+        assertNull(q.begin());
+        assertTrue(q.finish(fresh));
+        assertFalse(q.isBusy());
+    }
+
+    @Test
+    public void staleFinishDoesNotRemoveNewSessionJobs() {
+        SubtitleTranslationQueue q = new SubtitleTranslationQueue();
+        SubtitleTranslationQueue.Job stale = q.enqueue("old");
+        q.begin();
+        q.reset();
+        SubtitleTranslationQueue.Job a = q.enqueue("a");
+        SubtitleTranslationQueue.Job b = q.enqueue("b");
+        assertFalse(q.finish(stale));
+        assertSame(a, q.begin());
+        assertTrue(q.finish(a));
+        assertSame(b, q.begin());
+    }
+
+    @Test
     public void enqueueAfterResetUsesTheNewGeneration() {
         SubtitleTranslationQueue q = new SubtitleTranslationQueue();
         SubtitleTranslationQueue.Job old = q.enqueue("old");
