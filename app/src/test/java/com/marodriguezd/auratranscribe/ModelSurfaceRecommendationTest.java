@@ -83,7 +83,7 @@ public class ModelSurfaceRecommendationTest {
         assertNull(ModelSurfaceRecommendation.keyForFileName(
                 "whisper-large-v3-turbo-Q8_0.gguf"));
         assertNull(ModelSurfaceRecommendation.keyForFileName(
-                "canary-180m-flash-q8_0.gguf"));
+                "canary-180m-flash-Q8_0.gguf"));
         assertNull(ModelSurfaceRecommendation.keyForFileName(
                 "my-own-model.gguf"));
         assertNull(ModelSurfaceRecommendation.keyForFileName(""));
