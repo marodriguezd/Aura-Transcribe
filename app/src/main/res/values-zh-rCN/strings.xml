@@ -200,6 +200,11 @@
     <string name="pp_prompt_formal_name">正式</string>
     <string name="pp_prompt_casual_name">随意</string>
     <string name="pp_prompt_very_casual_name">非常随意</string>
+    <string name="pp_style_chips_label">润色风格</string>
+    <string name="pp_style_chip_custom">自定义</string>
+    <string name="first_run_style_body">此套餐还会在本机为你的听写做清理。现在选择清理的语气——随时可在设置中更改。</string>
+    <string name="first_run_style_continue">继续</string>
+    <string name="first_run_style_skip">跳过</string>
     <string name="pp_style_section">风格</string>
     <string name="pp_style_english_only">风格规则仅适用于英语听写。</string>
     <string name="pp_style_context_personal">个人</string>

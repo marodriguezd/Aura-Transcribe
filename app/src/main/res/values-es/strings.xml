@@ -197,6 +197,11 @@
     <string name="pp_prompt_formal_name">Formal</string>
     <string name="pp_prompt_casual_name">Informal</string>
     <string name="pp_prompt_very_casual_name">Muy informal</string>
+    <string name="pp_style_chips_label">Estilo de refinado</string>
+    <string name="pp_style_chip_custom">Personalizado</string>
+    <string name="first_run_style_body">El paquete también limpia tus dictados en este teléfono. Elige ahora el tono de esa limpieza; puedes cambiarlo cuando quieras en Ajustes.</string>
+    <string name="first_run_style_continue">Continuar</string>
+    <string name="first_run_style_skip">Omitir</string>
     <string name="pp_style_section">Estilo</string>
     <string name="pp_style_english_only">Las reglas de estilo se aplican solo a dictados en inglés.</string>
     <string name="pp_style_context_personal">Personal</string>
