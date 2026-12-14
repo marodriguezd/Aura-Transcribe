@@ -280,6 +280,23 @@ different pipeline.
      as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
+   - **Localised prompts on the local stage.** When the resolved prompt
+     is an unmodified built-in, the local stage prompts in the dictation
+     language instead of English: the default profile uses the
+     localised compact prompt and each preset a localised full body
+     (one base plus one style clause per language) from
+     `LocalizedRefinementPrompts`, every variant carrying worked
+     examples in its own language for the six shipped languages.
+     Selection is by dictation language — the pinned model language,
+     else the device-language prior, mirroring the engine's language
+     guard (§8.1) — never by UI locale; an unknown language keeps the
+     shipped English prompt, and a user-edited or custom prompt is
+     never swapped. No localised prompt may be longer than the English
+     text it replaces (the local context budget is §8.4's chunking
+     arithmetic); the cloud stage always uses the resolved body as
+     before. **Enforced by:** `LocalizedRefinementPromptsTest`
+     (selection, language × profile coverage, placeholder and length
+     budget against `strings.xml`).
 5. **Dictionary correction (Java `FinalDictionaryStage` over the Rust
    corrector, final text stage).** Custom words, replacement pairs
    (`wrong => right`, multi-word sides included) and CorrectionLearner

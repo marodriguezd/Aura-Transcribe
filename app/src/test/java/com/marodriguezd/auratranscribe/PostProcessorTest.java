@@ -72,6 +72,8 @@ public class PostProcessorTest {
         boolean voiceEditEnabled = true;
         String voiceEditPrompt = "";
         String providerId = "custom";
+        String dictationLanguage = null;
+        String builtInProfileId = null;
         String localModelPath = "";
         int localThreads = DeviceMemoryPolicy.BASELINE_THREADS;
         int localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
@@ -124,6 +126,16 @@ public class PostProcessorTest {
             // body counts as the default built-in only while unmodified.
             String body = getPromptBodyForApp(appPackage);
             return body != null && body.trim().equals(defaultBuiltInBody.trim());
+        }
+
+        @Override
+        public String getDictationLanguage() {
+            return dictationLanguage;
+        }
+
+        @Override
+        public String getBuiltInProfileIdForApp(String appPackage) {
+            return builtInProfileId;
         }
 
         @Override
@@ -1579,6 +1591,90 @@ public class PostProcessorTest {
         assertEquals("Ctx=hola mundo\n/no_think", capturedSystem.get());
         assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
         assertEquals("ok:Refined locally.", outcome.get());
+    }
+
+    /** Runner that records the prompts it is handed and answers with a
+     *  fixed refinement, for the localised-prompt wiring tests. */
+    private static final class CapturingLocalRunner implements PostProcessor.LocalLlmRunner {
+        final AtomicReference<String> systemPrompt = new AtomicReference<>();
+        final AtomicReference<String> userPrompt = new AtomicReference<>();
+
+        @Override public boolean isAvailable() { return true; }
+
+        @Override
+        public boolean loadModel(String modelPath, int threads, int contextSize) {
+            return true;
+        }
+
+        @Override
+        public String generate(String system, String user, int maxTokens) {
+            systemPrompt.set(system);
+            userPrompt.set(user);
+            return "Texto refinado.";
+        }
+
+        @Override public void cancel() { }
+    }
+
+    private String runLocalDictation(FakeSettings settings, CapturingLocalRunner runner,
+                                     String text) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(text, callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        return outcome.get();
+    }
+
+    @Test
+    public void localPathSwapsAnUnmodifiedPresetForItsLocalizedVariant() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "EN BASE ${output}";
+        settings.defaultBuiltInBody = "factory default";
+        settings.builtInProfileId = PromptProfiles.FORMAL_ID;
+        settings.dictationLanguage = "es";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "quiero ir el jueves");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        // The Spanish formal body reached the engine, not the English one.
+        assertTrue(runner.systemPrompt.get().startsWith("Eres un postprocesador"));
+        assertTrue(runner.systemPrompt.get().contains("quiero ir el jueves"));
+        assertTrue(runner.systemPrompt.get().contains("**Estilo - Formal:**"));
+        assertFalse(runner.systemPrompt.get().contains("EN BASE"));
+        assertEquals("Apply the instructions to the transcript above.", runner.userPrompt.get());
+    }
+
+    @Test
+    public void localPathLocalizesTheDefaultCompactPrompt() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "factory default";
+        settings.defaultBuiltInBody = "factory default";
+        settings.dictationLanguage = "de";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "wir treffen uns morgen");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        assertTrue(runner.systemPrompt.get().startsWith("Bereinige das diktierte Transkript"));
+        assertTrue(runner.systemPrompt.get().endsWith("/no_think"));
+        assertEquals("wir treffen uns morgen", runner.userPrompt.get());
+    }
+
+    @Test
+    public void localPathNeverSwapsACustomPrompt() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "Custom=${output}";
+        settings.defaultBuiltInBody = "factory default";
+        settings.builtInProfileId = null; // custom profile: nothing may be swapped
+        settings.dictationLanguage = "es";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "hola mundo");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        assertEquals("Custom=hola mundo\n/no_think", runner.systemPrompt.get());
     }
 
     @Test
