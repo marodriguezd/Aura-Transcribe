@@ -38,9 +38,14 @@ final class SubtitleTranslationQueue {
     }
 
     boolean finish(Job job) {
-        busy = false;
         jobs.remove(job);
-        return isCurrent(job);
+        // Only the current job may release the lock: a stale job's
+        // callback can land after a reset already handed the lock to the
+        // new session's job, and freeing it here would let the pump
+        // launch a second, concurrent translation of that job.
+        if (!isCurrent(job)) return false;
+        busy = false;
+        return true;
     }
 
     void reset() {
