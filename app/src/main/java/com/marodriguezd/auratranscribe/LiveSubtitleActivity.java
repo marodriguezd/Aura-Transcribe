@@ -34,6 +34,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
     private static final String STATE_WAITING_OVERLAY = "state_waiting_overlay_permission";
     private static final String STATE_PROJECTION_STARTED = "state_projection_started";
     private MediaProjectionManager mProjectionManager;
+    private OnDeviceSubtitleTranslator mPrewarmTranslator;
     private boolean mWaitingForOverlayPermission = false;
     private boolean mProjectionStarted = false;
 
@@ -87,6 +88,7 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         findViewById(R.id.btn_save_subtitle_srt).setOnClickListener(
                 v -> srtSaveLauncher.launch("subtitles.srt"));
         findViewById(R.id.btn_subs_advanced).setOnClickListener(v -> showSubsAdvancedDialog());
+        prewarmTranslator(false);
     }
 
     /**
@@ -184,6 +186,73 @@ public class LiveSubtitleActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Warms the ML Kit language pack for the selected source/target
+     * pair so the first live captions are already translated. With an
+     * automatic source the two likeliest sources (English, Chinese)
+     * are warmed. {@code notify} surfaces the pack's visible states
+     * (downloading / ready / failed) as snackbars; it is set for the
+     * user-initiated target change and left off for the silent warm on
+     * screen open and on source changes.
+     */
+    private void prewarmTranslator(boolean notify) {
+        String target = SubtitlePrefs.getTranslationTarget(this);
+        String targetCode = SubtitleTranslationTargets.languageCode(target);
+        if (targetCode == null) return;
+
+        String source = SubtitlePrefs.getSourceLanguage(this);
+        String sourceCode = SubtitleTranslationTargets.primaryTag(source);
+        OnDeviceSubtitleTranslator translator = prewarmTranslatorInstance();
+        if (sourceCode == null) {
+            translator.prewarm("en", targetCode, notify ? translationStatusCallback() : null);
+            translator.prewarm("zh", targetCode, null);
+        } else {
+            translator.prewarm(sourceCode, targetCode,
+                    notify ? translationStatusCallback() : null);
+        }
+    }
+
+    private OnDeviceSubtitleTranslator prewarmTranslatorInstance() {
+        if (mPrewarmTranslator == null) mPrewarmTranslator = new OnDeviceSubtitleTranslator();
+        return mPrewarmTranslator;
+    }
+
+    private OnDeviceSubtitleTranslator.PrewarmCallback translationStatusCallback() {
+        return new OnDeviceSubtitleTranslator.PrewarmCallback() {
+            @Override
+            public void onReady() {
+                showTranslationStatus(R.string.subtitle_translation_ready);
+            }
+
+            @Override
+            public void onUnavailable() {
+                showTranslationStatus(R.string.subtitle_translation_download_failed);
+            }
+
+            @Override
+            public void onDownloading() {
+                showTranslationStatus(R.string.subtitle_translation_downloading);
+            }
+        };
+    }
+
+    private void showTranslationStatus(int stringRes) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            Snackbar.make(findViewById(android.R.id.content),
+                    getString(stringRes), Snackbar.LENGTH_LONG).show();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (mPrewarmTranslator != null) {
+            mPrewarmTranslator.cancelAll();
+            mPrewarmTranslator = null;
+        }
+        super.onDestroy();
+    }
+
     /** Copies the stored session .srt into the document the user picked. */
     private void writeStoredSrtTo(Uri uri) {
         new Thread(() -> {
@@ -234,8 +303,8 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 SubtitlePrefs.setSourceLanguage(LiveSubtitleActivity.this, tag);
                 Snackbar.make(findViewById(android.R.id.content),
                         getString(R.string.subtitle_source_language_saved), Snackbar.LENGTH_LONG).show();
-
-                    }
+                prewarmTranslator(false);
+            }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
@@ -265,7 +334,8 @@ public class LiveSubtitleActivity extends AppCompatActivity {
                 SubtitlePrefs.setTranslationTarget(LiveSubtitleActivity.this, tag);
                 Snackbar.make(findViewById(android.R.id.content),
                         getString(R.string.subtitle_translation_saved), Snackbar.LENGTH_LONG).show();
-                    }
+                prewarmTranslator(true);
+            }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {

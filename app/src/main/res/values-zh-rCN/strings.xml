@@ -53,12 +53,15 @@
     <string name="subtitle_source_language_saved">音频语言已保存</string>
 
     <string name="setting_subtitle_translation">字幕翻译</string>
-    <string name="setting_subtitle_translation_desc">识别后翻译实时字幕。“自动（原语言）”保留说话的语言。翻译需要设备端引擎，而当前版本尚未包含，因此字幕暂时保留原语言。</string>
+    <string name="setting_subtitle_translation_desc">识别后翻译实时字幕。“自动（原语言）”保留说话的语言。翻译通过 Google ML Kit 在设备端运行：语言包在首次需要时下载（通过 Google Play 服务），之后可离线使用；没有语言包时，字幕保留原语言。</string>
     <string name="subtitle_translation_auto">自动（原语言）</string>
     <string name="live_subs_title">实时字幕</string>
     <string name="live_subs_desc">选择字幕语言，然后开始为设备音频生成字幕。</string>
     <string name="subtitle_translation_saved">字幕翻译已保存</string>
     <string name="subs_translation_unavailable">此设备不支持字幕翻译；将显示原语言。</string>
+    <string name="subtitle_translation_downloading">正在下载翻译模型…</string>
+    <string name="subtitle_translation_ready">翻译模型已就绪</string>
+    <string name="subtitle_translation_download_failed">无法下载翻译模型；字幕将保留原语言</string>
 
     <!-- Speech model management (transcribe.cpp GGUF backend) -->
     <string name="models_title">语音模型</string>
