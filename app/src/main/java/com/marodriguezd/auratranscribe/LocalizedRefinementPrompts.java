@@ -157,10 +157,8 @@ public final class LocalizedRefinementPrompts {
         }
     }
 
-    // ------------------------------------------------------------------
     // Compact prompts (default profile): the harness compact rules plus
     // two short examples in the language.
-    // ------------------------------------------------------------------
 
     private static final String COMPACT_EN =
             "Clean the dictated transcript: fix punctuation, capitalization, grammar, "
@@ -246,11 +244,9 @@ public final class LocalizedRefinementPrompts {
             + "\n\n输入：“嗯我想想这个呃方案应该可以”"
             + "\n输出：“我想这个方案应该可以。”";
 
-    // ------------------------------------------------------------------
     // Full bases (preset profiles): the shipped English base's rules,
     // localised, with two short examples in the language (the Chinese
     // base carries three).
-    // ------------------------------------------------------------------
 
     private static final String BASE_ES =
             "Eres un postprocesador de transcripciones de voz: limpia el texto para "
@@ -443,10 +439,8 @@ public final class LocalizedRefinementPrompts {
             + "\n\n不要添加解释、标题、引号或评论。纠正后的转写前后不要输出任何其他内容。"
             + "\n\n转写：\n${output}";
 
-    // ------------------------------------------------------------------
     // Style clauses (presets): capitalisation, spacing and punctuation
     // only, never the wording — the shipped clauses' semantics.
-    // ------------------------------------------------------------------
 
     private static final String STYLE_FORMAL_ES =
             "**Estilo - Formal:** Escribe con mayúscula la primera palabra de cada "
