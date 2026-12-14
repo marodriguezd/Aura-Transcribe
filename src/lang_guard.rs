@@ -1,14 +1,16 @@
-//! Deterministic script guard for batch ASR runs.
+//! Deterministic script guard for ASR runs.
 //!
 //! In the batch path (`Engine::transcribe_with_task`) every piece is an
-//! independent cold run of the model. With the model language on Auto, a
-//! native-detect model decides the language per piece, and a short or
-//! ambiguous piece can flip to a wrong language — the observed case is
-//! Spanish audio coming back in Greek letters. This module classifies the
-//! dominant script of a finished piece and decides, deterministically,
-//! whether the piece should be re-run once with the expected language
-//! forced. It is deliberately script-level only: telling Spanish from
-//! French is not its job, and when the evidence is weak it stays silent.
+//! independent cold run of the model, and a streaming session
+//! (`Engine::run_stream`) is one run of the same kind. With the model
+//! language on Auto, a native-detect model decides the language per
+//! run, and a short or ambiguous piece can flip to a wrong language —
+//! the observed case is Spanish audio coming back in Greek letters.
+//! This module classifies the dominant script of a finished piece or
+//! session final and decides, deterministically, whether it should be
+//! re-run once with the expected language forced. It is deliberately
+//! script-level only: telling Spanish from French is not its job, and
+//! when the evidence is weak it stays silent.
 
 /// Minimum number of letters a piece must contain before its dominant
 /// script is trusted at all.
@@ -235,12 +237,12 @@ pub fn guard_decision(
     }
 }
 
-/// Per-call guard state for one `transcribe_with_task` invocation: the
-/// expected family plus the tags a retry could force. The expectation
-/// resolves from a fixed tag (the pinned model language, or the subtitle
-/// source language) when one is set, falls back to the device language
-/// as the prior, and otherwise is established by the first piece that
-/// yields a confident script.
+/// Per-call guard state for one `transcribe_with_task` invocation or
+/// one streaming session: the expected family plus the tags a retry
+/// could force. The expectation resolves from a fixed tag (the pinned
+/// model language, or the subtitle source language) when one is set,
+/// falls back to the device language as the prior, and otherwise is
+/// established by the first piece that yields a confident script.
 pub struct LangGuard {
     expected: Option<ScriptFamily>,
     fixed_tag: Option<String>,

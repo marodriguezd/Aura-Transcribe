@@ -118,6 +118,17 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   dictation lands is counted instead of discarded. The two-sighting
   rule is unchanged: the same correction seen twice joins the
   dictionary.
+- **Live dictation can no longer deliver a flipped language either.**
+  The check above covered recordings and file transcription, but a
+  live streaming session decides its language once, on its own, and a
+  short phrase could still come back in the wrong alphabet — Greek
+  letters for Spanish speech, with the spoken punctuation commands
+  left unconverted because they no longer matched. A streaming
+  session now keeps its audio, and when the finished dictation's
+  writing system clearly mismatches the expected language, the
+  session is transcribed once more with that language set before
+  anything is delivered. Ordinary dictation is untouched, and live
+  subtitles are unchanged.
 
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 
