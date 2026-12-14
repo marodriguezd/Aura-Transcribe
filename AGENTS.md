@@ -144,10 +144,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
+- **Parity is 38/38 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (34 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -232,6 +232,15 @@ different pipeline.
    punctuation/break commands and scratch-that, and number-word→digit
    conversion of unambiguous ES/EN cardinal compositions (two words or
    more; lone number words and guarded literal uses stay words).
+   Scratch-that inside one text only ever drops that text's last
+   sentence; a dictation that is the command alone is a separate shape
+   the cleanup leaves literal and `cleanup::is_scratch_command` reports
+   (over `AsrEngineBridge.nativeIsScratchCommand`), so the bubble —
+   before any refinement, and only while this stage is enabled — can
+   take back its own previous delivery through the accessibility
+   service that inserted it. The other surfaces do not act on the
+   signal: the popup and the recognition service hand their results to
+   a caller and own no field, and the IME is frozen (§11.5).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in

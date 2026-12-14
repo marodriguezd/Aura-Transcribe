@@ -950,6 +950,47 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
     }
 }
 
+/// The cross-dictation scratch signal: whether a finished dictation
+/// text is the scratch command (`borra eso` / "scratch that") and
+/// nothing else. The deterministic cleanup deliberately never erases a
+/// lone dictation, so a surface that owns an earlier delivery asks
+/// here — before any post-processing — and, on true, takes back its
+/// own previous insertion instead of delivering the command as text.
+/// Any failure answers false: a detection problem must never delete
+/// user text or swallow a dictation.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeIsScratchCommand(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+    text: jni::objects::JString,
+) -> jni::sys::jboolean {
+    let input = {
+        match env.get_string(&text) {
+            Ok(s) => Some(String::from(s)),
+            Err(_) => None,
+        }
+    };
+    let input = match input {
+        Some(s) => s,
+        None => {
+            crate::jni_util::clear_exception(&mut env, "nativeIsScratchCommand get_string");
+            return jni::sys::JNI_FALSE;
+        }
+    };
+    let scratch = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::corrector::is_scratch_command(&input)
+    }))
+    .unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeIsScratchCommand panicked; answering false");
+        false
+    });
+    scratch.into()
+}
+
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
     crate::jni_util::notify_status(env, obj, msg);
 }

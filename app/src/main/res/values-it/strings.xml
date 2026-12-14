@@ -429,6 +429,7 @@
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
+    <string name="floating_status_deleted">Ultima dettatura eliminata</string>
     <string name="floating_status_problem">Qualcosa è andato storto</string>
     <string name="floating_status_inserted">✓ Inserito</string>
     <string name="floating_status_copied">✓ Copiato: tieni premuto per incollare</string>
