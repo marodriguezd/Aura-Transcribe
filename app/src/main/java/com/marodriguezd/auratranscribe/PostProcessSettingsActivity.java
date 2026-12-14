@@ -115,7 +115,6 @@ public class PostProcessSettingsActivity extends AppCompatActivity
                         }
                     });
 
-    private Runnable pendingLlmDownloadStart;
     private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {

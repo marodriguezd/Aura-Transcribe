@@ -40,9 +40,7 @@ public class LocalizedRefinementPromptsTest {
         EXAMPLE_LABELS.put("zh", new String[]{"输入：", "输出："});
     }
 
-    // ------------------------------------------------------------------
     // Selection
-    // ------------------------------------------------------------------
 
     @Test
     public void normalizeLanguageKeepsTheSixAndDropsEverythingElse() {
@@ -68,9 +66,7 @@ public class LocalizedRefinementPromptsTest {
         assertNull(LocalizedRefinementPrompts.selectLanguage(null, null));
     }
 
-    // ------------------------------------------------------------------
     // Coverage: every language × profile yields a localised prompt
-    // ------------------------------------------------------------------
 
     @Test
     public void everyLanguageHasACompactPromptWithTwoExamples() {
@@ -120,9 +116,7 @@ public class LocalizedRefinementPromptsTest {
         assertNull(LocalizedRefinementPrompts.compactPrompt("pt"));
     }
 
-    // ------------------------------------------------------------------
     // Placeholder and /no_think invariants
-    // ------------------------------------------------------------------
 
     @Test
     public void everyFullBaseCarriesTheOutputPlaceholderExactlyOnce() {
@@ -182,10 +176,8 @@ public class LocalizedRefinementPromptsTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // Token budget: nothing localised is longer than the English text
     // it replaces (measured against the shipped resources).
-    // ------------------------------------------------------------------
 
     @Test
     public void localizedPromptsStayWithinTheEnglishBudget() throws Exception {
@@ -216,7 +208,6 @@ public class LocalizedRefinementPromptsTest {
         }
     }
 
-    // ------------------------------------------------------------------
 
     private static int countOccurrences(String text, String needle) {
         int count = 0;

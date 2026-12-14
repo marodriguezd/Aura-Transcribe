@@ -1045,9 +1045,7 @@ public class PostProcessorTest {
         assertEquals(1, callback.deliveries.get());
     }
 
-    // ------------------------------------------------------------------
     // Redirect policy (2026-10 corrective audit, Phase 6F)
-    // ------------------------------------------------------------------
 
     @Test
     public void crossHostRedirectDropsTheAuthorizationHeader() throws Exception {
@@ -1133,9 +1131,7 @@ public class PostProcessorTest {
         assertEquals("Bearer test-key", followed.getHeader("Authorization"));
     }
 
-    // ------------------------------------------------------------------
     // DictationContext placeholders & single-pass substitution
-    // ------------------------------------------------------------------
 
     @Test
     public void promptWithoutContextPlaceholdersProducesIdenticalPayloadToLegacy()
@@ -1291,9 +1287,7 @@ public class PostProcessorTest {
                 system);
     }
 
-    // ------------------------------------------------------------------
     // Per-app prompt routing & selection-aware Voice Edit Mode (Phase 3)
-    // ------------------------------------------------------------------
 
     @Test
     public void perAppRuleSelectsMappedProfileInsteadOfGlobalDefault() throws Exception {
@@ -1828,9 +1822,7 @@ public class PostProcessorTest {
         assertEquals("ok:raw fallback text", outcome.get());
     }
 
-    // ------------------------------------------------------------------
     // Phase 5 — NeuroSymbolicHarness, OOM guard & idle auto-unload
-    // ------------------------------------------------------------------
 
     @Test
     public void localLlmAppliesHarnessCasingRestoreAndFallsBackOnNegationDrop() throws Exception {
@@ -2066,9 +2058,7 @@ public class PostProcessorTest {
         assertEquals(1, unloadCount.get());
     }
 
-    // ------------------------------------------------------------------
     // Audit branch 4 — local context fit: raise, then chunk
-    // ------------------------------------------------------------------
 
     /** Runner that echoes its user prompt back, so postVerify accepts it,
      *  and records the context size it was loaded with plus every prompt. */
