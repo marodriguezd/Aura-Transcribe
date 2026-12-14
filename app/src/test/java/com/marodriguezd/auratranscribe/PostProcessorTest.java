@@ -2224,6 +2224,84 @@ public class PostProcessorTest {
     }
 
     @Test
+    public void localLlmHungGenerationIsResolvedByWatchdogAndQueueRecovers() throws Exception {
+        FakeSettings settings = localSettings();
+
+        CountDownLatch generationEntered = new CountDownLatch(1);
+        CountDownLatch releaseGeneration = new CountDownLatch(1);
+        AtomicInteger hungDeliveries = new AtomicInteger();
+        PostProcessor.LocalLlmRunner hungRunner = new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                generationEntered.countDown();
+                try {
+                    releaseGeneration.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                }
+                return "Too late.";
+            }
+
+            @Override
+            public void cancel() {
+                // A native generation that ignores the cancel flag: that
+                // is exactly the failure this test exists for.
+            }
+        };
+
+        CountDownLatch hungDone = new CountDownLatch(1);
+        AtomicReference<String> hungOutcome = new AtomicReference<>();
+        PostProcessor.PostProcessCallback hungCallback = new PostProcessor.PostProcessCallback() {
+            @Override public void onSuccess(String text) {
+                hungDeliveries.incrementAndGet();
+                hungOutcome.set("ok:" + text);
+                hungDone.countDown();
+            }
+
+            @Override public void onError(String error) {
+                hungDeliveries.incrementAndGet();
+                hungOutcome.set("err:" + error);
+                hungDone.countDown();
+            }
+        };
+        new PostProcessor(settings, null, null, new Object(), hungRunner, 500L)
+                .process("dictado colgado", hungCallback);
+
+        assertTrue(generationEntered.await(5, TimeUnit.SECONDS));
+        // The in-task inference timer can only set the cancel flag, which
+        // this runner ignores, and the task thread never returns: the
+        // watchdog armed before the task was queued must deliver the
+        // fallback itself, within its phase deadline.
+        assertTrue("watchdog must resolve a hung generation",
+                hungDone.await(10, TimeUnit.SECONDS));
+        assertEquals("ok:dictado colgado", hungOutcome.get());
+        assertFalse("a watchdog-resolved request must not stay in flight",
+                PostProcessor.hasInFlightLocalRequests());
+
+        // The poisoned executor was retired and recreated: a later
+        // request on a healthy runner runs and refines normally instead
+        // of queueing behind the stuck thread forever.
+        CapturingLocalRunner healthyRunner = new CapturingLocalRunner();
+        String outcome = runLocalDictation(settings, healthyRunner, "dictado sano");
+        assertEquals("ok:Texto refinado.", outcome);
+
+        // When the stuck native call finally returns, its late result
+        // must not deliver a second callback.
+        releaseGeneration.countDown();
+        Thread.sleep(500L);
+        assertEquals(1, hungDeliveries.get());
+    }
+
+    @Test
     public void localLlmDiagnosticExercisesTheLocalPromptPath() throws Exception {
         FakeSettings settings = localSettings();
         settings.prompt = "Custom prompt: ${output}";
