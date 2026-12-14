@@ -200,6 +200,11 @@
     <string name="pp_prompt_formal_name">Formel</string>
     <string name="pp_prompt_casual_name">Décontracté</string>
     <string name="pp_prompt_very_casual_name">Très décontracté</string>
+    <string name="pp_style_chips_label">Style de post-traitement</string>
+    <string name="pp_style_chip_custom">Personnalisé</string>
+    <string name="first_run_style_body">Le pack nettoie aussi vos dictées sur ce téléphone. Choisissez maintenant le ton de ce nettoyage : vous pouvez le changer à tout moment dans les Réglages.</string>
+    <string name="first_run_style_continue">Continuer</string>
+    <string name="first_run_style_skip">Passer</string>
     <string name="pp_style_section">Style</string>
     <string name="pp_style_english_only">Les règles de style s\'appliquent uniquement aux dictées en anglais.</string>
     <string name="pp_style_context_personal">Personnel</string>
