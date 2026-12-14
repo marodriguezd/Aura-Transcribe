@@ -129,8 +129,10 @@ public class MainActivity extends AppCompatActivity {
             });
 
     /** First-run download states: completion loads the engine, as before. */
-    private final ModelDownloadService.Listener firstRunDownloadListener =
-            this::onFirstRunDownloadState;
+    private final ModelDownloadService.Listener firstRunDownloadListener = snapshot -> {
+        onFirstRunDownloadState(snapshot);
+        onFirstRunPackState(snapshot);
+    };
 
     /** Backup export (Settings card): the user picks the destination
      *  document; the JSON is built and written off the UI thread. */
@@ -221,6 +223,11 @@ public class MainActivity extends AppCompatActivity {
     // Wispr-style home (feat/wispr-home): stats card + Today list.
     private TextView homeStatsWordsText;
     private TextView homeStatsDetailText;
+    // Pipeline status line (Wispr-parity Block 1): refined or as-is.
+    private TextView homePipelineStatusText;
+    private Button homePipelineFixButton;
+    private final java.util.concurrent.atomic.AtomicInteger homePipelineGeneration =
+            new java.util.concurrent.atomic.AtomicInteger();
     private LinearLayout homeHistoryList;
     private TextView homeHistoryEmptyText;
     private EditText homeHistorySearch;
@@ -275,6 +282,7 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNav(savedInstanceState);
         setupStyleSection();
         bindHomeHistory();
+        bindHomePipeline();
         bindSetupCard();
         bindMarkerSwitches();
         setupSubtitleLines();
@@ -868,6 +876,7 @@ public class MainActivity extends AppCompatActivity {
         refreshSetupCard();
         refreshMicModeControls();
         refreshHistory();
+        refreshHomePipeline();
         refreshDictCandidates();
 
         maybeDownloadDebugModel();
@@ -1341,6 +1350,67 @@ public class MainActivity extends AppCompatActivity {
         refreshHistory();
     }
 
+    private void bindHomePipeline() {
+        homePipelineStatusText = findViewById(R.id.text_home_pipeline_status);
+        homePipelineFixButton = findViewById(R.id.btn_home_pipeline_fix);
+        refreshHomePipeline();
+    }
+
+    /**
+     * Pipeline status line (Wispr-parity Block 1): the state is whatever
+     * {@link SettingsManager#readPostProcessEnabled} resolves — the line
+     * never claims refinement the resolver says cannot run. When it
+     * resolves off, the fix button either enables the on-device cleanup
+     * directly (a usable local model is present) or opens the
+     * post-processing screen where a provider can be set up.
+     */
+    private void refreshHomePipeline() {
+        if (homePipelineStatusText == null) return;
+        final int generation = homePipelineGeneration.incrementAndGet();
+        SettingsManager settings = new SettingsManager(this);
+        settings.readPostProcessEnabled(this::runOnUiThread, enabled -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (generation != homePipelineGeneration.get()) return;
+            renderHomePipeline(settings, generation, enabled);
+        });
+    }
+
+    private void renderHomePipeline(SettingsManager settings, int generation,
+                                    boolean enabled) {
+        if (homePipelineStatusText == null || homePipelineFixButton == null) return;
+        if (enabled) {
+            homePipelineStatusText.setText(R.string.home_pipeline_cleaned);
+            homePipelineFixButton.setOnClickListener(null);
+            homePipelineFixButton.setVisibility(View.GONE);
+            return;
+        }
+        homePipelineStatusText.setText(R.string.home_pipeline_raw);
+        homePipelineFixButton.setVisibility(View.GONE);
+        // Which fix exists depends on the device: probe off the UI thread,
+        // then arm the button (a stale probe never overwrites a newer one).
+        new Thread(() -> {
+            final String model = RefinementActivation.probeActivatableModel(settings);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (generation != homePipelineGeneration.get()) return;
+                if (homePipelineFixButton == null) return;
+                if (model != null) {
+                    homePipelineFixButton.setText(R.string.home_pipeline_turn_on);
+                    homePipelineFixButton.setOnClickListener(v -> {
+                        RefinementActivation.activateWithModel(settings, model);
+                        UiNotify.longToast(this, R.string.refine_activated_toast);
+                        refreshHomePipeline();
+                    });
+                } else {
+                    homePipelineFixButton.setText(R.string.home_pipeline_set_up);
+                    homePipelineFixButton.setOnClickListener(v -> startActivity(
+                            new Intent(this, PostProcessSettingsActivity.class)));
+                }
+                homePipelineFixButton.setVisibility(View.VISIBLE);
+            });
+        }, "home-pipeline-probe").start();
+    }
+
     /** Loads the history off the UI thread; the file is small but disk I/O
      *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
     private void refreshHistory() {
@@ -1534,6 +1604,11 @@ public class MainActivity extends AppCompatActivity {
             if (snapshot.kind == ModelDownloadService.Kind.ASR
                     && snapshot.packTitle == null) {
                 pendingFirstRunKey = snapshot.modelKey;
+            } else if (snapshot.packTitle != null) {
+                // A pack install is adopted the same way, so its
+                // completion still loads the engine when this screen
+                // comes back.
+                pendingFirstRunPackTitle = snapshot.packTitle;
             }
             if (snapshot.packTitle != null) {
                 // A pack install is running (from here or from the
@@ -1558,6 +1633,13 @@ public class MainActivity extends AppCompatActivity {
             // onFirstRunDownloadState, which clears the key on every
             // terminal state; probing here in the meantime would only
             // re-show the chooser on top of the running download.
+            statusText.setText(R.string.debug_model_downloading);
+            return;
+        }
+        if (pendingFirstRunPackTitle != null) {
+            // Same asynchronous gap as the loose path, for a pack
+            // install handed to the service: its outcome arrives via
+            // onFirstRunPackState.
             statusText.setText(R.string.debug_model_downloading);
             return;
         }
@@ -1630,17 +1712,22 @@ public class MainActivity extends AppCompatActivity {
             final String modelKey = modelKeys[i];
             ((TextView) content.findViewById(labelIds[i]))
                     .setText(getString(labelRes[i], formatModelSize(entry.sizeBytes)));
-            // The "Recommended" badge lives on its own line so it is never
-            // repeated inside the grade line (pass null as recommendedKey).
-            boolean isRecommended = (i == 0 && recommended == ModelRecommendation.Choice.PARAKEET)
-                    || (i == 1 && recommended == ModelRecommendation.Choice.NEMOTRON);
-            TextView badge = content.findViewById(badgeIds[i]);
-            if (isRecommended) {
-                badge.setText(R.string.model_badge_recommended);
-                badge.setVisibility(View.VISIBLE);
-            } else {
-                badge.setVisibility(View.GONE);
+            // The badge line names the surface the model serves (from
+            // ModelSurfaceRecommendation), with the device recommendation
+            // appended when this phone's pick is this card. It lives on
+            // its own line so it is never repeated inside the grade line
+            // (pass null as recommendedKey there).
+            ModelSurfaceRecommendation.Surface surface =
+                    ModelSurfaceRecommendation.surfaceForKey(modelKey);
+            String badgeText = getString(surface == ModelSurfaceRecommendation.Surface.BUBBLE
+                    ? R.string.model_choice_for_bubble
+                    : R.string.model_choice_for_keyboard);
+            if (modelKey.equals(ModelRecommendation.modelKeyFor(recommended))) {
+                badgeText += " · " + getString(R.string.model_badge_recommended);
             }
+            TextView badge = content.findViewById(badgeIds[i]);
+            badge.setText(badgeText);
+            badge.setVisibility(View.VISIBLE);
             TextView gradeView = content.findViewById(gradeIds[i]);
             String gradeLine = ModelLanguageGrades.formatGradeLine(
                     getResources(), languageTag, modelKeys[i], null);
@@ -1656,52 +1743,52 @@ public class MainActivity extends AppCompatActivity {
                 requestNotificationPermissionThenStartDownload();
             });
         }
-        bindFirstRunPackCard(content, dialog, languageTag);
+        bindFirstRunPackOption(content, dialog);
         modelChooserShowing = true;
         dialog.show();
     }
 
     /**
-     * The chooser's first card: this phone's recommended pack
-     * ({@link ModelPacks#recommendedPackForTier}), offered as the
-     * principal option above the two loose models. Picking it runs the
-     * existing pack download, which activates both pieces and switches
-     * local post-processing on — the first run lands on a complete
-     * pipeline instead of a bare speech model. The card hides itself
-     * if the pack cannot be resolved from the catalogs.
+     * The chooser's pack subsection (Miguel's layout): below the divider,
+     * this phone's recommended pack — speech model plus its cleanup
+     * companion — choosable in the same popup. The recommendation comes
+     * from {@link ModelPacks} for the device tier, never from a second
+     * logic here; picking it hands the resolved pack to the same
+     * first-run download flow as the Models screen (the service skips
+     * pieces already installed in verified form and activates the pair
+     * on full success), by way of the style step.
      */
-    private void bindFirstRunPackCard(View content, AlertDialog dialog,
-                                      String languageTag) {
-        View card = content.findViewById(R.id.model_option_pack);
+    private void bindFirstRunPackOption(View content, AlertDialog dialog) {
         DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
-        ModelPacks.ResolvedPack pack = ModelPacks.resolve(
+        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(
                 ModelPacks.recommendedPackForTier(tier), tier);
-        ModelDownloadCatalog.Entry asr = pack != null
-                ? ModelDownloadCatalog.forKey(pack.def.asrKey) : null;
-        LlmDownloadCatalog.Entry llm = pack != null
-                ? LlmDownloadCatalog.forKey(pack.llmKey) : null;
-        if (pack == null || asr == null || llm == null) {
-            card.setVisibility(View.GONE);
+        ModelDownloadCatalog.Entry asr = resolved != null
+                ? ModelDownloadCatalog.forKey(resolved.def.asrKey) : null;
+        LlmDownloadCatalog.Entry llm = resolved != null
+                ? LlmDownloadCatalog.forKey(resolved.llmKey) : null;
+        if (resolved == null || !resolved.installable() || asr == null || llm == null) {
+            // No installable recommended pack for this phone: the whole
+            // subsection (divider, header, card) stays out of the popup.
+            content.findViewById(R.id.model_choice_divider).setVisibility(View.GONE);
+            content.findViewById(R.id.model_choice_pack_header).setVisibility(View.GONE);
+            content.findViewById(R.id.model_option_pack).setVisibility(View.GONE);
             return;
         }
-        ((TextView) content.findViewById(R.id.model_option_pack_label))
-                .setText(getString(packTitleRes(pack.def.id))
-                        + " · " + formatModelSize(pack.totalBytes()));
-        ((TextView) content.findViewById(R.id.model_option_pack_badge))
-                .setText(R.string.model_choice_pack_badge);
-        ((TextView) content.findViewById(R.id.model_option_pack_desc))
-                .setText(packWhyRes(pack.def.id));
-        TextView gradeView = content.findViewById(R.id.model_option_pack_grade);
-        String gradeLine = ModelLanguageGrades.formatGradeLine(
-                getResources(), languageTag, pack.def.asrKey, null);
-        if (gradeLine == null) {
-            gradeView.setVisibility(View.GONE);
-        } else {
-            gradeView.setText(gradeLine);
-            gradeView.setVisibility(View.VISIBLE);
+        ((TextView) content.findViewById(R.id.model_option_pack_label)).setText(
+                getString(packTitleRes(resolved.def.id)) + " · "
+                        + formatModelSize(resolved.totalBytes()));
+        TextView packBadge = content.findViewById(R.id.model_option_pack_badge);
+        packBadge.setText(R.string.model_choice_pack_badge);
+        packBadge.setVisibility(View.VISIBLE);
+        String desc = getString(R.string.model_choice_pack_desc);
+        if (resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
+            desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName);
         }
-        card.setOnClickListener(v -> {
-            selectedFirstRunPack = pack;
+        TextView packDesc = content.findViewById(R.id.model_option_pack_desc);
+        packDesc.setText(desc);
+        packDesc.setVisibility(View.VISIBLE);
+        content.findViewById(R.id.model_option_pack).setOnClickListener(v -> {
+            selectedFirstRunPack = resolved;
             dialog.dismiss();
             showFirstRunStyleStep();
         });
@@ -1758,18 +1845,6 @@ public class MainActivity extends AppCompatActivity {
             case QUALITY:
             default:
                 return R.string.modelpack_quality_title;
-        }
-    }
-
-    private static int packWhyRes(ModelPacks.PackId id) {
-        switch (id) {
-            case LIGHT:
-                return R.string.modelpack_why_light;
-            case STANDARD:
-                return R.string.modelpack_why_standard;
-            case QUALITY:
-            default:
-                return R.string.modelpack_why_quality;
         }
     }
 
@@ -1850,6 +1925,13 @@ public class MainActivity extends AppCompatActivity {
                 pendingFirstRunKey = null;
                 statusText.setText(R.string.debug_model_downloaded);
                 initNative(this);
+                // A loose first-run model lands the user on the ASR stage
+                // alone; when a cleanup model is already on the device,
+                // offer to switch refinement on instead of leaving it
+                // dormant (Wispr-parity Block 1). Silent when there is
+                // nothing to activate with.
+                RefinementActivation.offerIfUseful(this, new SettingsManager(this),
+                        this::runOnUiThread, this::refreshHomePipeline);
                 break;
             case ERROR:
                 pendingFirstRunKey = null;
