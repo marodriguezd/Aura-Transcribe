@@ -31,9 +31,17 @@ public class AudioRecordBridge {
     private Thread captureThread;
     private final AtomicBoolean isRecording = new AtomicBoolean(false);
     private ByteBuffer directBuffer;
+    // Token of the live capture session. Each capture loop owns one instance
+    // and consults only its own: stop() flips it to end that loop, and a loop
+    // that somehow outlives its stop() can never observe or disturb a later
+    // session, because it holds no reference to the newer token.
+    private volatile AtomicBoolean activeSession;
 
     public synchronized boolean start(Context context, String micPreference, Callback callback) {
-        if (isRecording.get()) stop();
+        // Always quiesce the previous session first, even when isRecording is
+        // already false: a capture thread that survived an earlier stop()
+        // must be dead before any field below is replaced.
+        stop();
         if (context == null
                 || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Log.e(TAG, "RECORD_AUDIO not granted; refusing to start audio capture");
@@ -45,35 +53,37 @@ public class AudioRecordBridge {
                 return fail(context, callback, "Bluetooth-only routing failed; refusing to capture from another device",
                         "Bluetooth microphone requested but unavailable");
             }
-            audioRecord = AudioDeviceManager.createAudioRecord(context, micPreference);
-            if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+            AudioRecord record = AudioDeviceManager.createAudioRecord(context, micPreference);
+            if (record == null || record.getState() != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "Failed to initialize AudioRecord");
-                if (audioRecord != null) {
+                if (record != null) {
                     try {
-                        audioRecord.release();
+                        record.release();
                     } catch (RuntimeException ignored) {
                         // The record was already released on the capture path.
                     }
-                    audioRecord = null;
                 }
                 if (callback != null) callback.onError("Failed to initialize AudioRecord");
                 AudioDeviceManager.releaseMicrophone(context);
                 return false;
             }
+            audioRecord = record;
             directBuffer = ByteBuffer.allocateDirect(CHUNK_SIZE_BYTES).order(ByteOrder.nativeOrder());
-            audioRecord.startRecording();
-            if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+            record.startRecording();
+            if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 Log.e(TAG, "AudioRecord failed to start recording");
                 if (callback != null) callback.onError("AudioRecord failed to start recording");
                 stop();
                 AudioDeviceManager.releaseMicrophone(context);
                 return false;
             }
+            final AtomicBoolean session = new AtomicBoolean(true);
+            activeSession = session;
             isRecording.set(true);
             final ByteBuffer nativeBuffer = directBuffer;
             final ShortBuffer nativeShortBuffer = nativeBuffer.asShortBuffer();
             captureThread = new Thread(
-                () -> captureLoop(nativeBuffer, nativeShortBuffer, callback),
+                () -> captureLoop(record, nativeBuffer, nativeShortBuffer, callback, session),
                 "AudioRecordCaptureThread");
             captureThread.start();
             return true;
@@ -93,13 +103,18 @@ public class AudioRecordBridge {
         return false;
     }
 
-    private void captureLoop(ByteBuffer nativeBuffer, ShortBuffer nativeShortBuffer, Callback callback) {
+    // The loop works only on the references captured for its own session —
+    // its AudioRecord, its buffers, its callback and its session token — and
+    // never re-reads the bridge's mutable fields. A loop that outlives its
+    // stop() therefore keeps reading (at most) its own stopped record and
+    // delivering to its own callback, never the next session's record.
+    private void captureLoop(AudioRecord record, ByteBuffer nativeBuffer, ShortBuffer nativeShortBuffer,
+                             Callback callback, AtomicBoolean session) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
         short[] pcmBuffer = new short[SAMPLES_PER_CHUNK];
         try {
-            while (isRecording.get() && !Thread.currentThread().isInterrupted()) {
-                AudioRecord record = audioRecord;
-                if (record == null || record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) break;
+            while (session.get() && !Thread.currentThread().isInterrupted()) {
+                if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) break;
                 int samplesRead = record.read(pcmBuffer, 0, pcmBuffer.length);
                 if (samplesRead > 0) {
                     int bytesRead = samplesRead * 2;
@@ -108,13 +123,13 @@ public class AudioRecordBridge {
                     nativeBuffer.position(0);
                     nativeBuffer.limit(bytesRead);
                     float rms = calculateRms(pcmBuffer, samplesRead);
-                    if (callback != null && isRecording.get()) {
+                    if (callback != null && session.get()) {
                         callback.onAudioLevel(rms);
                         callback.onAudioChunk(nativeBuffer, bytesRead);
                     }
                 } else if (samplesRead < 0) {
                     Log.w(TAG, "AudioRecord read error: " + samplesRead);
-                    if (callback != null && isRecording.get()) {
+                    if (callback != null && session.get()) {
                         callback.onError("AudioRecord read error: " + samplesRead);
                     }
                     break;
@@ -122,31 +137,55 @@ public class AudioRecordBridge {
             }
         } catch (Exception t) {
             Log.w(TAG, "Exception in AudioRecord capture thread", t);
-            if (callback != null && isRecording.get()) callback.onError(t.getMessage());
+            if (callback != null && session.get()) callback.onError(t.getMessage());
         } finally {
-            isRecording.set(false);
+            // Only the loop that still owns the bridge may clear the shared
+            // flag: a stale loop must never mark a newer session as stopped.
+            if (activeSession == session) {
+                isRecording.set(false);
+            }
         }
     }
 
     public synchronized void stop() {
         isRecording.set(false);
-        if (captureThread != null) captureThread.interrupt();
-        if (audioRecord != null) {
+        AtomicBoolean session = activeSession;
+        if (session != null) session.set(false);
+        Thread thread = captureThread;
+        if (thread != null) thread.interrupt();
+        AudioRecord record = audioRecord;
+        if (record != null) {
             try {
-                if (audioRecord.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) audioRecord.stop();
+                if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) record.stop();
             } catch (RuntimeException ignored) {}
         }
-        boolean threadStopped = true;
-        if (captureThread != null) {
-            try { captureThread.join(500); }
-            catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-            threadStopped = !captureThread.isAlive();
-            if (threadStopped) captureThread = null;
+        if (thread == Thread.currentThread()) {
+            // A capture-thread callback asked for this stop: the thread
+            // cannot join itself. Its loop is already ending because the
+            // session token is off; the next stop()/start() from another
+            // thread performs the release below once this thread is dead.
+            return;
         }
-        if (threadStopped && audioRecord != null) {
-            try { audioRecord.release(); } catch (RuntimeException ignored) {}
-            audioRecord = null;
+        if (thread != null) {
+            // Wait until the capture thread is really dead before releasing
+            // the record or letting a later start() replace the fields. The
+            // old timed join could leave the thread behind, and it then read
+            // the next session's record through the mutable field. The wait
+            // is bounded in practice by record.stop() above, which makes a
+            // blocked read() return.
+            boolean interrupted = false;
+            while (thread.isAlive()) {
+                try { thread.join(); }
+                catch (InterruptedException e) { interrupted = true; }
+            }
+            if (interrupted) Thread.currentThread().interrupt();
+            captureThread = null;
         }
+        if (record != null) {
+            try { record.release(); } catch (RuntimeException ignored) {}
+            if (audioRecord == record) audioRecord = null;
+        }
+        if (activeSession == session) activeSession = null;
         directBuffer = null;
     }
 
