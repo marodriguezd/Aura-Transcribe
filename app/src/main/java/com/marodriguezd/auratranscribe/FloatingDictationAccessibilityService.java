@@ -7,12 +7,10 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Parcelable;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
@@ -78,16 +76,6 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     private static void notifyAvailabilityListener() {
         AvailabilityListener l = sAvailabilityListener;
         if (l != null) l.onAvailabilityChanged(isEnabled());
-    }
-
-    public interface CaretMoveListener {
-        void onCaretMoved();
-    }
-
-    private static volatile CaretMoveListener sCaretMoveListener = null;
-
-    public static void setCaretMoveListener(CaretMoveListener listener) {
-        sCaretMoveListener = listener;
     }
 
     public static FloatingDictationAccessibilityService getInstance() {
@@ -243,108 +231,9 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         return service.probeInputFieldFocus();
     }
 
-    public static final class CaretAnchor {
-        public final float x;
-        public final float top;
-        public final float bottom;
-        public final boolean exact;
-
-        CaretAnchor(float x, float top, float bottom, boolean exact) {
-            this.x = x;
-            this.top = top;
-            this.bottom = bottom;
-            this.exact = exact;
-        }
-    }
-
-    public static CaretAnchor probeCaretAnchor() {
-        FloatingDictationAccessibilityService service = sInstance;
-        if (service == null) return null;
-        return service.readCaretAnchor();
-    }
-
-    private CaretAnchor readCaretAnchor() {
-        AccessibilityNodeInfo field = null;
-        try {
-            field = findUsableInputField(-1);
-            if (field == null) return null;
-            Rect bounds = new Rect();
-            field.getBoundsInScreen(bounds);
-            if (bounds.isEmpty()) return null;
-            RectF caret = caretRect(field);
-            if (caret != null) return new CaretAnchor(caret.left, caret.top, caret.bottom, true);
-
-            return new CaretAnchor(bounds.left, bounds.top, bounds.bottom, false);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Could not read the caret position", e);
-            return null;
-        } finally {
-            release(field);
-        }
-    }
-
-    private RectF caretRect(AccessibilityNodeInfo field) {
-        CharSequence textSeq = field.getText();
-        if (textSeq == null) return null;
-        int length = textSeq.length();
-        if (length == 0) return null;
-        int selStart = field.getTextSelectionStart();
-        if (selStart < 0 || selStart > length) return null;
-        int index = selStart > 0 ? selStart - 1 : 0;
-        Bundle args = new Bundle();
-        args.putInt(
-                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, index);
-        args.putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 1);
-        boolean refreshed = field.refreshWithExtraData(
-                AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY, args);
-        if (!refreshed) return null;
-        Bundle extras = field.getExtras();
-        if (extras == null) return null;
-        Parcelable[] locations = characterLocations(extras);
-        if (locations == null || locations.length == 0) return null;
-        Parcelable location = locations[0];
-        if (!(location instanceof RectF)) return null;
-        RectF rect = new RectF((RectF) location);
-        if (rect.isEmpty()) return null;
-        return rect;
-    }
-
-    // The untyped getParcelableArray(String) overload is the only one available
-    // before API 33, and lint cannot see that guarded branch.
-    @SuppressWarnings("deprecation")
-    private static Parcelable[] characterLocations(Bundle extras) {
-        String key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return extras.getParcelableArray(key, Parcelable.class);
-        }
-        return extras.getParcelableArray(key);
-    }
-
     private static void notifyFocusListener(boolean isEditableFocused) {
         FocusChangeListener l = sFocusListener;
         if (l != null) l.onFocusChanged(isEditableFocused);
-    }
-
-    private static void notifyCaretMoveListener() {
-        CaretMoveListener l = sCaretMoveListener;
-        if (l != null) l.onCaretMoved();
-    }
-
-    private void handleSelectionChangedEvent(AccessibilityEvent event, CharSequence eventPkg) {
-        if (eventPkg == null) return;
-        AccessibilityNodeInfo field;
-        synchronized (this) {
-            field = mLastFocusedNode;
-        }
-        if (field == null) return;
-        CharSequence fieldPkg = field.getPackageName();
-        if (fieldPkg == null || !fieldPkg.toString().contentEquals(eventPkg)) return;
-        int eventWindowId = event.getWindowId();
-        if (eventWindowId >= 0) {
-            int fieldWindowId = field.getWindowId();
-            if (fieldWindowId >= 0 && fieldWindowId != eventWindowId) return;
-        }
-        notifyCaretMoveListener();
     }
 
     @Override
@@ -387,10 +276,9 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 handleTextChangedEvent(event, eventPkg);
                 return;
             }
-            if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
-                handleSelectionChangedEvent(event, eventPkg);
-                return;
-            }
+            // Selection changes are not consumed: they used to feed the
+            // caret anchor, which the 2026-12-14 positioning spec
+            // removed — the bubble never follows the caret any more.
             if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED) handleViewFocusedEvent(event);
         } catch (RuntimeException t) {
             Log.w(TAG, "Error handling accessibility event", t);

@@ -45,7 +45,7 @@ final class OverlayScopePolicy {
     static final int HOMECOMING_SEQUENCED = 1;
 
     /** The hide already landed: the window is placed on the saved spot
-     * invisibly, so it never reappears at its anchored spot. */
+     * invisibly, so it never reappears at a stale spot. */
     static final int HOMECOMING_SNAP = 2;
 
     /**
@@ -54,13 +54,13 @@ final class OverlayScopePolicy {
      * in the same breath, but the trip first reads the saved spot off
      * the main thread — when that read lands after the delay, the hide
      * has already won: its animator cancel kills the trip wherever it
-     * stands and the window goes GONE at its anchored spot instead of
-     * at home (device-observed: GONE at x=141 with the saved spot at
-     * x=913). The focus-loss trip therefore sequences the hide
-     * ({@code sequenceHide}): still visible, the pending hide is held
-     * and re-armed on arrival; already hidden, the window is snapped
-     * home unseen. Trips that did not come from focus loss (service
-     * start commands) never touch the hide.
+     * stands and the window goes GONE wherever it stood instead of at
+     * home (device-observed in the caret-anchoring era: GONE at x=141
+     * with the saved spot at x=913). The focus-loss trip therefore
+     * sequences the hide ({@code sequenceHide}): still visible, the
+     * pending hide is held and re-armed on arrival; already hidden,
+     * the window is snapped home unseen. Trips that did not come from
+     * focus loss (service start commands) never touch the hide.
      */
     static int homecoming(boolean sequenceHide, boolean hidden) {
         if (!sequenceHide) return HOMECOMING_PLAIN;

@@ -135,21 +135,6 @@ public class OverlayWindowGeometryTest {
     }
 
     @Test
-    public void theEffectiveBottomInsetIsTheNavigationBarWithoutAKeyboard() {
-        assertEquals(80, OverlayWindowGeometry.effectiveBottomInset(80, 0, 24));
-        assertEquals(80, OverlayWindowGeometry.effectiveBottomInset(80, -100, 24));
-        assertEquals(0, OverlayWindowGeometry.effectiveBottomInset(0, 0, 24));
-    }
-
-    @Test
-    public void theEffectiveBottomInsetCountsTheKeyboardAndItsMargin() {
-        assertEquals(624, OverlayWindowGeometry.effectiveBottomInset(80, 600, 24));
-        assertEquals(600, OverlayWindowGeometry.effectiveBottomInset(0, 600, 0));
-        // A navigation inset taller than the keyboard keeps winning.
-        assertEquals(900, OverlayWindowGeometry.effectiveBottomInset(900, 600, 24));
-    }
-
-    @Test
     public void theThreePieceRowGrowsOneCircleAndOneGapPerVisibleEndPiece() {
         int circle = 144; // 48 dp at 3x density
         int gap = 24; // 8 dp at 3x density

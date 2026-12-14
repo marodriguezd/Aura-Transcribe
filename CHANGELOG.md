@@ -115,6 +115,16 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **The bubble stays where you put it.** The floating bubble used to
+  follow the text cursor while a field was focused, so it kept
+  drifting as you typed by hand — and right after a paste it jumped
+  to the end of the inserted text, which in chat-style fields left
+  it at the very bottom of the screen, looking vanished until the
+  keyboard came back. The bubble now rests at the spot you dragged
+  it to and stays there while you type, dictate and paste. If the
+  on-screen keyboard would cover that spot, the bubble steps above
+  the keyboard and returns to your spot when the keyboard closes;
+  the temporary shift is never saved as your spot.
 - **The bubble now goes home before it hides.** After dictating and
   moving to another field, the bubble could vanish from where it had
   parked next to the text instead of returning to its saved spot
