@@ -78,6 +78,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Java | 17 only — **no Kotlin source, no Jetpack Compose** | `app/build.gradle.kts` (`VERSION_17`) |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
+| ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 1.8.22 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
 | Rust | edition 2021, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
@@ -144,10 +145,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 36/36 and is a test, not a hope.** Every Java `native`
+- **Parity is 38/38 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (32 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (34 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -204,20 +205,43 @@ maintainer expressly asks. `cargo fmt --all -- --check` and
 
 ## 8. The dictation pipeline (one fixed shape)
 
-**voice → ASR → deterministic cleanup → optional refinement → delivery.**
-Every surface walks the same shape; stages are interchangeable local/API
-behind a common contract, and a pack, an ASR model or an LLM model is a
-*configuration* of these stages, never a different pipeline.
+**voice → ASR → deterministic cleanup → optional refinement → dictionary
+→ delivery.** Every surface walks the same shape; stages are
+interchangeable local/API behind a common contract, and a pack, an ASR
+model or an LLM model is a *configuration* of these stages, never a
+different pipeline.
 
 1. **ASR (Rust).** The active model transcribes; Nemotron streams partials,
-   Parakeet and the batch models emit finals only.
-2. **Dictionary correction (Rust, `aura-core`).** Custom words, replacement
-   pairs (`wrong => right`) and CorrectionLearner candidates apply through
-   the phonetic corrector (§7).
-3. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
-   `engine.rs` (`correct_or_raw`) after the corrector and before any
+   Parakeet and the batch models emit finals only. Batch pieces are
+   independent cold runs, so `lang_guard` checks each finished piece's
+   dominant script against the expected language (pinned model language,
+   else subtitle source, else the device-language prior, else the family
+   established by the first confident piece) and re-runs a confidently
+   mismatched piece exactly once with that language forced. Streaming
+   dictation gets the same guard at session final: the session audio is
+   retained (dictation sessions are capped at 60–300 s, so the copy is
+   bounded) and a confidently mismatched final is re-run once, forced,
+   through the same piece-splitting batch path, before cleanup — live
+   partials are not revisited. Translate runs and subtitle streaming
+   are exempt (translate output is by design another language; subtitle
+   sessions are unbounded and their finals are emitted progressively).
+2. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
+   `engine.rs` (`correct_or_raw`) to the raw ASR final, before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
-   marker: absent/empty = **ON**, `0`/`false` = off.
+   marker: absent/empty = **ON**, `0`/`false` = off. Its transforms are
+   filler/repetition removal, spacing and capitalization, the spoken
+   punctuation/break commands and scratch-that, and number-word→digit
+   conversion of unambiguous ES/EN cardinal compositions (two words or
+   more; lone number words and guarded literal uses stay words).
+   Scratch-that inside one text only ever drops that text's last
+   sentence; a dictation that is the command alone is a separate shape
+   the cleanup leaves literal and `cleanup::is_scratch_command` reports
+   (over `AsrEngineBridge.nativeIsScratchCommand`), so the bubble —
+   before any refinement, and only while this stage is enabled — can
+   take back its own previous delivery through the accessibility
+   service that inserted it. The other surfaces do not act on the
+   signal: the popup and the recognition service hand their results to
+   a caller and own no field, and the IME is frozen (§11.5).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -245,13 +269,83 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
      (`IdleUnloadCoordinator`). The compact local prompt must keep the
      number-words→digits rule and protect only numbers already written as
      digits — the full prompt and the compact prompt state the same rules.
+   - **On-device generation never enables reasoning** (the maintainer's
+     budget rule: a phone's memory and compute are not spent on thinking
+     passes for cleanup tasks). Every system prompt assembled for the
+     local engine carries the `/no_think` directive — appended in
+     `NeuroSymbolicHarness.buildLocalPrompt`, the only local prompt
+     assembly point, for whichever model is loaded, never keyed to a
+     model family — and the engine's think-block stripping
+     (`crates/aura-llm` sanitize + Java `ReasoningOutput`) remains only
+     as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
-5. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
-   fallback, or the surface's own field. Snippets expand after refinement
-   (bubble surface). Every delivered final is recorded in the on-device
+   - **Localised prompts on the local stage.** When the resolved prompt
+     is an unmodified built-in, the local stage prompts in the dictation
+     language instead of English: the default profile uses the
+     localised compact prompt and each preset a localised full body
+     (one base plus one style clause per language) from
+     `LocalizedRefinementPrompts`, every variant carrying worked
+     examples in its own language for the six shipped languages.
+     Selection is by dictation language — the pinned model language,
+     else the device-language prior, mirroring the engine's language
+     guard (§8.1) — never by UI locale; an unknown language keeps the
+     shipped English prompt, and a user-edited or custom prompt is
+     never swapped. No localised prompt may be longer than the English
+     text it replaces (the local context budget is §8.4's chunking
+     arithmetic); the cloud stage always uses the resolved body as
+     before. **Enforced by:** `LocalizedRefinementPromptsTest`
+     (selection, language × profile coverage, placeholder and length
+     budget against `strings.xml`).
+5. **Dictionary correction (Java `FinalDictionaryStage` over the Rust
+   corrector, final text stage).** Custom words, replacement pairs
+   (`wrong => right`, multi-word sides included) and CorrectionLearner
+   pairs apply through the phonetic corrector (§7) — relocated here from
+   its old position right after the ASR, so the user's corrections are
+   sovereign over the final text: the learner builds its pairs from
+   edits to the *delivered* text, and learning and application now meet
+   on those same final forms (capitalisation and punctuation as
+   delivered), whether or not a refinement ran. The one shared
+   implementation is `FinalDictionaryStage.apply`, backed by
+   `AsrEngineBridge.nativeCorrectText` → the engine's persistent
+   dictionary, which has **two sources the engine merges**: the pairs
+   in `custom_words` and the hand-kept terms list in
+   `dictionary_terms` — correct spellings with no wrong side (names,
+   brands, jargon), matched against the final text with the same
+   phonetic rules and guards, so the first mishearing of a known term
+   is caught before any pair exists for it. Where a pair and a term
+   could claim the same span, the pair wins (the matcher's order, not
+   the files'). Plain lines that used to live among the pairs move to
+   the terms list on the Dictionary screen's first load
+   (`DictionaryTerms.migratePlainTerms`); the terms are edited by hand
+   in the screen's terms section. It runs at each dictation surface's
+   delivery funnel (bubble `deliverFinalText`, popup `deliverResult`,
+   recognition service `postResults`) immediately before snippet
+   expansion, and is a no-op when the dictionary is empty (its only
+   gate, as before). The IME's funnel (`commitFinalText` inside
+   `RustInputMethodService`) runs the stage too: the maintainer
+   expressly unfroze the IME for this wiring (§11.5), with the frozen
+   pin refreshed in the same change. One documented exception: the
+   non-dictation pipelines (live
+   subtitles, file transcription) never enter this stage — the engine
+   still applies the corrector inside them, where it is already their
+   last text transform. Ephemeral context terms, an ASR-time
+   disambiguation aid, are not part of this stage: it applies the
+   persistent dictionary only.
+6. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
+   fallback, or the surface's own field. Snippets expand after the
+   dictionary stage (bubble surface). Every delivered final is recorded in the on-device
    history (500 entries, `DictationHistory`) by the overlay, popup,
    recognition service and file surfaces — **not** by the IME (§11.5).
+   Each entry also stores the raw transcript the surface received from
+   the engine — before refinement, the dictionary stage and snippet
+   expansion — whenever it differs from the delivered text, and the
+   Home history list can expand an entry to compare the two (what the
+   ASR heard vs what the pipeline delivered). For live dictation that
+   raw side is the engine's callback text, i.e. after the in-engine
+   deterministic cleanup (§8.2) when it is enabled: the pre-cleanup
+   text never leaves Rust. For file transcription it is the joined
+   per-chunk transcript, the same text the .srt cues render from.
    Clipboard-landed dictations are also recorded into Notes so they
    survive the next clipboard overwrite.
 
@@ -259,8 +353,9 @@ behind a common contract, and a pack, an ASR model or an LLM model is a
 `PostProcessConfigurationGuardTest`, `NeuroSymbolicHarnessTest` (incl. the
 compact-prompt digit rule), `PromptProfilesTest`, `PromptResolutionTest`,
 `PromptTemplateTest`, `SnippetExpanderTest`, `CorrectionLearnerTest`,
+`FinalDictionaryStageTest`, `DictionaryTermsTest`, `AsrEngineBridgeTest`,
 `DictationHistoryTest`; Rust tests in `crates/aura-core` for the
-corrector/cleanup stages. The fixed shape itself is the contract this
+corrector/cleanup stages (incl. the final-stage phrase-pair battery). The fixed shape itself is the contract this
 section states; routing all surfaces through it is **discipline only**
 where a surface has no test (the file surface's engine choice is §11.4).
 
@@ -293,8 +388,8 @@ where a surface has no test (the file surface's engine choice is §11.4).
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
 - **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Qwen3-1.7B (≈1.60 GB, MID; on BASELINE
-  its companion degrades to Qwen3-0.6B), Calidad = Parakeet V3 + SmolLM3-3B
+  BASELINE), Estándar = Nemotron + Qwen3-0.6B (≈893 MB, MID; on BASELINE
+  the same pair is offered, tight), Calidad = Parakeet V3 + SmolLM3-3B
   (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /
@@ -317,7 +412,7 @@ exists in this project) — device verification covers it.
 - Settings are **marker files** in `filesDir()` — not `SharedPreferences` —
   because Rust reads some of them directly from the filesystem. Writes go
   through `MarkerFileHelper` (unique temp file + `fsync` + atomic rename;
-  an empty value deletes the file). The registry is `MarkerStore`: **52
+  an empty value deletes the file). The registry is `MarkerStore`: **55
   names**, and the exact ordered list is a frozen contract — never rename,
   reformat or drop a name; register new names in `MarkerStore` (and its
   test) in the same change.
@@ -386,7 +481,12 @@ exists in this project) — device verification covers it.
   that still shows the keyboard vetoes the close). On API 26–29 there is
   no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
-  running so reappearing is instant.
+  running so reappearing is instant. On the focus-loss path the trip
+  back to the saved spot is sequenced with that hide
+  (`OverlayScopePolicy.homecoming`): the pending hide is held until the
+  pill lands and re-armed there, and a hide that landed first leaves
+  the window placed home invisibly — the pill is never hidden
+  mid-trip at its anchored spot.
 - **Push-to-talk and caps:** holding the pill records after
   `HOLD_TO_TALK_DELAY_MS = 200` and releasing submits; a drag cancels the
   hold. `DictationSessionLimit` caps one session at 5 minutes with a
@@ -435,15 +535,18 @@ device-verified — **discipline only** at that layer.
 - **MediaProjection order (Android 14+) is mandatory:** consent intent →
   `startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)` →
   `getMediaProjection()`. Any setup failure stops the service.
-- Translation is optional and engine-backed: it reads the
+- Translation is optional and on-device (ML Kit): it reads the
   `subtitle_translation_target` marker (never `model_translate`) and runs
   through the `SubtitleTranslator` interface with a serial FIFO queue and
   an LRU cache, falling back to the original text whenever the engine
-  reports unavailability. Since the GPL-3.0 relicense (§13) the only
-  engine in the build is `UnavailableSubtitleTranslator` — the
-  proprietary ML Kit engine was removed, so translation mode currently
-  always falls back — and a free replacement (Bergamot / Firefox
-  Translations, MPL-2.0) is planned behind the same interface.
+  reports unavailability. The engine is `OnDeviceSubtitleTranslator`
+  (ML Kit behind the `MlKitTranslationBackend` seam): language packs
+  download per pair on first use through Play Services and translation
+  then runs offline; the subtitle screen pre-warms the selected pair
+  and surfaces the pack states (downloading / ready / failed). The
+  engine was removed in the GPL-3.0 relicense and deliberately restored
+  by the maintainer's decision of 2026-12-13 (§13); the planned free
+  replacement (Bergamot) is superseded.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
   `MAX_CUES = 500`) and persisted at session end to
   `filesDir()/last_subtitle_session.srt`, which the activity offers to
@@ -451,7 +554,8 @@ device-verified — **discipline only** at that layer.
 
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
-`SubtitleDisplayStabilizerTest`, `SubtitlePartialPolicyTest`,
+`OnDeviceSubtitleTranslatorTest`, `SubtitleDisplayStabilizerTest`,
+`SubtitlePartialPolicyTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 
@@ -502,9 +606,12 @@ Do not modify `RustInputMethodService.java`, `res/layout/ime_layout.xml`,
 `res/drawable/bg_ime_key.xml`, `res/drawable/bg_ime_record.xml` or
 `res/drawable/bg_dictation_card.xml` (today referenced only by
 `ime_layout.xml`). Floating-card work uses the dedicated
-`overlay_floating_dictation.xml` / `bg_floating_card.xml`. The only
-exception ever granted was the mechanical package rename (PR #84),
-expressly ordered by the maintainer. The IME does not record into
+`overlay_floating_dictation.xml` / `bg_floating_card.xml`. Exceptions
+granted so far, each expressly ordered by the maintainer with the
+affected pin refreshed in the same change: the mechanical package
+rename (PR #84), snippet expansion in the IME (PR #109), the
+localised IME status (PR #115) and the final dictionary stage wiring
+in `commitFinalText`. The IME does not record into
 `DictationHistory`.
 **Enforced by:** `scripts/check_repo_hygiene.py` (check 6: the five files
 are pinned by SHA-256; updating a pin in the same change is the explicit,
@@ -557,9 +664,15 @@ rules themselves).
   text; `license = "GPL-3.0-only"` in all three `Cargo.toml` files). The
   upstream-derived parts remain **MIT**: Copyright (c) 2025 Noah Mühl,
   preserved verbatim in `licenses/UPSTREAM-MIT.txt` (the notices' §5
-  inventories the byte-identical files). No proprietary dependency may
-  be (re)introduced — that constraint is why ML Kit Translate was
-  removed in the relicense. **The models are not GPL and are never
+  inventories the byte-identical files). One proprietary dependency is
+  sanctioned: **ML Kit Translate**, removed in the relicense and
+  deliberately reintroduced by the maintainer's decision of
+  2026-12-13 (F-Droid distribution was dropped, and with it the
+  constraint that had driven the removal). It stays a proprietary
+  Google SDK under its own terms — inventoried in
+  `THIRD_PARTY_NOTICES.md` §4 — and the exception covers ML Kit only:
+  no other proprietary dependency may be (re)introduced without the
+  maintainer's express decision. **The models are not GPL and are never
   relicensed:** Nemotron is OpenMDW-1.1; Parakeet
   TDT 0.6B v3, Parakeet TDT CTC 110M and Canary 180M are CC-BY-4.0;
   SenseVoice uses the FunASR model licence; Whisper Small, Qwen3-ASR and

@@ -66,6 +66,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private TextView resultText;
     private Button copyButton;
     private TextView engineNote;
+    private View engineSettingsButton;
 
     // Cloud ASR (opt-in BYOK) state for the current operation. Resolved
     // once per file on the decode thread; cloudActive flips off for the
@@ -208,9 +209,21 @@ public class TranscribeFileActivity extends AppCompatActivity {
         resultText = findViewById(R.id.txt_result);
         copyButton = findViewById(R.id.btn_copy);
         engineNote = findViewById(R.id.txt_engine_note);
+        engineSettingsButton = findViewById(R.id.btn_engine_settings);
+        if (engineSettingsButton != null) {
+            engineSettingsButton.setOnClickListener(v ->
+                    startActivity(new Intent(this, ModelsActivity.class)));
+        }
         resultActions = findViewById(R.id.result_actions);
         saveSrtButton = findViewById(R.id.btn_save_srt);
         shareSrtButton = findViewById(R.id.btn_share_srt);
+    }
+
+    /** The engine note and its "change engine" link live and hide together. */
+    private void setEngineNoteVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (engineNote != null) engineNote.setVisibility(visibility);
+        if (engineSettingsButton != null) engineSettingsButton.setVisibility(visibility);
     }
 
     private void copyResult() {
@@ -292,7 +305,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         invalidateCurrentOperation();
         progressArea.setVisibility(View.VISIBLE);
         resultArea.setVisibility(View.GONE);
-        if (engineNote != null) engineNote.setVisibility(View.GONE);
+        setEngineNoteVisible(false);
         resultActions.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
         findViewById(R.id.btn_cancel).setVisibility(View.GONE);
@@ -340,7 +353,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (latch != null) latch.countDown();
         decodeStarted = true;
         resultArea.setVisibility(View.GONE);
-        if (engineNote != null) engineNote.setVisibility(View.GONE);
+        setEngineNoteVisible(false);
         copyButton.setVisibility(View.GONE);
         resultActions.setVisibility(View.GONE);
         progressArea.setVisibility(View.VISIBLE);
@@ -348,6 +361,31 @@ public class TranscribeFileActivity extends AppCompatActivity {
         findViewById(R.id.btn_cancel).setVisibility(View.VISIBLE);
         statusText.setText(getString(R.string.file_decoding_audio));
         startDecodeAndTranscribe();
+    }
+
+    /**
+     * The localised line this screen shows for a raw engine status. The
+     * engine's statuses are free-form English ("Transcribing...",
+     * "Loading model <file>...", "Error: ..."): known states map to this
+     * screen's own lines, and anything else — every engine error
+     * included — becomes the localised failure line while the raw string
+     * goes to the log.
+     */
+    private String localisedStatusLine(String status) {
+        if (status == null) return null;
+        if ("Transcribing...".equals(status)) {
+            return getString(R.string.file_transcribing);
+        }
+        ModelStatusText.Kind kind = ModelStatusText.classify(status);
+        switch (kind) {
+            case READY:
+                return getString(R.string.status_ready);
+            case LOADING:
+                return getString(R.string.file_loading_model);
+            default:
+                Log.w(TAG, "Engine reported a problem: " + status);
+                return getString(R.string.file_error_transcription_failed);
+        }
     }
 
     public void onStatusUpdate(String status) {
@@ -360,7 +398,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                     startDecodeAndTranscribe();
                 }
             } else {
-                statusText.setText(status);
+                statusText.setText(localisedStatusLine(status));
                 if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
             }
         });
@@ -395,12 +433,12 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (engineNote != null) {
             if (cloudNotice == CLOUD_NOTICE_FELL_BACK) {
                 engineNote.setText(getString(R.string.file_cloud_fallback));
-                engineNote.setVisibility(View.VISIBLE);
+                setEngineNoteVisible(true);
             } else if (cloudNotice == CLOUD_NOTICE_NOT_CONFIGURED) {
                 engineNote.setText(getString(R.string.file_cloud_not_configured));
-                engineNote.setVisibility(View.VISIBLE);
+                setEngineNoteVisible(true);
             } else {
-                engineNote.setVisibility(View.GONE);
+                setEngineNoteVisible(false);
             }
         }
     }
@@ -410,10 +448,16 @@ public class TranscribeFileActivity extends AppCompatActivity {
      * only a freshly delivered transcript is recorded — the restored-result
      * path in onCreate calls showResult directly, so a recreation never
      * duplicates the entry.
+     *
+     * @param rawText the joined per-chunk transcript exactly as the ASR
+     *        produced it (the same text the .srt cues are rendered from),
+     *        before any post-processing; recorded alongside the result so
+     *        the history can show what the pipeline changed.
      */
-    private void showResultAndRecord(String text) {
+    private void showResultAndRecord(String text, String rawText) {
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_FILE, DictationHistory.UNKNOWN_DURATION_MS,
+                rawText);
         showResult(text);
     }
 
@@ -733,7 +777,14 @@ public class TranscribeFileActivity extends AppCompatActivity {
                 try {
                     if (latch.await(200, TimeUnit.MILLISECONDS)) {
                         String err = chunkError.get();
-                        if (err != null) throw new UserVisibleDecodeException(err);
+                        if (err != null) {
+                            // chunkError only ever holds a raw engine
+                            // "Error: ..." string: log it and surface the
+                            // localised failure line instead.
+                            Log.w(TAG, "Chunk transcription failed: " + err);
+                            throw new UserVisibleDecodeException(
+                                    getString(R.string.file_error_transcription_failed));
+                        }
                         return;
                     }
                 } catch (InterruptedException e) {
@@ -784,7 +835,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
                     String out = (refinedText != null && !refinedText.trim().isEmpty())
                             ? refinedText : text;
-                    showResultAndRecord(out);
+                    showResultAndRecord(out, text);
                 }
 
                 @Override
@@ -793,11 +844,11 @@ public class TranscribeFileActivity extends AppCompatActivity {
                             || isFinishing() || isDestroyed()) return;
 
                     if (BuildConfig.DEBUG) Log.w(TAG, "Post-process failed, showing raw text: " + error);
-                    showResultAndRecord(text);
+                    showResultAndRecord(text, text);
                 }
             });
         } else {
-            showResultAndRecord(text);
+            showResultAndRecord(text, text);
         }
     }
 
@@ -810,7 +861,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         }
         runOnUiThread(() -> {
             if (opId != currentOpId || isFinishing() || isDestroyed()) return;
-            statusText.setText(status);
+            statusText.setText(localisedStatusLine(status));
             if (status != null && status.startsWith("Error")) progressBar.setVisibility(View.GONE);
         });
     }

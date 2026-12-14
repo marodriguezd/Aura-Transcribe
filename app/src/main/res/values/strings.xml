@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name" translatable="false">Aura Transcribe</string>
     <string name="welcome_subtitle">Fully offline, private, and fast.</string>
+    <string name="setup_card_title">Set up Aura</string>
+    <string name="setup_card_subtitle">A few short steps and Aura can dictate anywhere. The last one is optional.</string>
+    <string name="setup_step_model">Download a speech model</string>
+    <string name="setup_step_overlay">Allow the floating bubble over other apps</string>
+    <string name="setup_step_accessibility">Optional: Accessibility — direct insertion and learning your corrections</string>
     
     <string name="section_ime">Alternative: Voice keyboard</string>
     <string name="desc_ime">Prefer a dedicated keyboard? Enable the Aura Transcribe keyboard, then switch to it from your keyboard switcher when you want voice input as its own keyboard.</string>
@@ -49,12 +54,15 @@
     <string name="subtitle_source_language_saved">Audio language saved</string>
 
     <string name="setting_subtitle_translation">Subtitle translation</string>
-    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Translation needs an on-device engine that this build does not include yet, so subtitles stay in the original language for now.</string>
+    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Translation runs on-device with Google ML Kit: the language pack downloads the first time it is needed (through Google Play Services) and works offline afterwards; without the pack, subtitles stay in the original language.</string>
     <string name="subtitle_translation_auto">Auto (original language)</string>
     <string name="live_subs_title">Live subtitles</string>
     <string name="live_subs_desc">Choose the subtitle language, then start captioning your device audio.</string>
     <string name="subtitle_translation_saved">Subtitle translation saved</string>
     <string name="subs_translation_unavailable">Subtitle translation isn\'t available on this device; showing the original language.</string>
+    <string name="subtitle_translation_downloading">Downloading the translation model…</string>
+    <string name="subtitle_translation_ready">Translation model ready</string>
+    <string name="subtitle_translation_download_failed">Couldn\'t download the translation model; subtitles stay in the original language</string>
 
     <string name="recognition_service_label" translatable="false">Aura Transcribe</string>
 
@@ -75,7 +83,7 @@
     <string name="models_import_unverified_note">Models you import by hand are not verified. Only models downloaded inside the app are checked against their pinned checksum.</string>
     <string name="models_links">Where to get models</string>
     <string name="models_links_title">Model downloads</string>
-    <string name="models_recommended_packs">Recommended packs</string>
+    <string name="models_recommendations">Recommendations</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
@@ -83,15 +91,21 @@
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_quality_title">Quality pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
+    <string name="modelpack_why_light">Why this pack: the lightest pair — quick dictation of finished phrases and basic local cleanup, even on modest phones.</string>
+    <string name="modelpack_why_standard">Why this pack: live dictation that shows your words as you speak, with strong all-round local cleanup.</string>
+    <string name="modelpack_why_quality">Why this pack: the most accurate dictation for finished phrases and recordings, with the largest cleanup model.</string>
     <string name="modelpack_degraded_note">On this phone the cleanup model is %1$s — the full one needs more RAM.</string>
     <string name="modelpack_quality_no_german">The cleanup model does not cover German.</string>
     <string name="modelpack_recommended_line">Recommended for your phone · %1$s</string>
+    <string name="modelpack_active_line">Active pack: %1$s</string>
     <string name="modelpack_status_installed">Installed</string>
     <string name="modelpack_status_install">Install pack</string>
     <string name="modelpack_status_missing_llm">Only the cleanup model is missing · %1$s</string>
     <string name="modelpack_status_missing_asr">Only the speech model is missing · %1$s</string>
     <string name="modelpack_status_needs_tier">For phones with %1$s</string>
     <string name="modelpack_status_unverified">A file with the right name is here, but it is not the verified one; installing replaces it</string>
+    <string name="modelpack_unverified_confirm">One of this pack\'s pieces is on the phone under the right name, but it is not the verified catalog file. Download it again and replace it?</string>
+    <string name="modelpack_redownload">Download again</string>
     <string name="modelpack_tier_baseline">4 GB RAM or less</string>
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
@@ -104,7 +118,6 @@
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
-    <string name="models_recommended_packs_title">Recommended packs</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (210 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>
@@ -198,6 +211,11 @@
     <string name="pp_prompt_formal_name">Formal</string>
     <string name="pp_prompt_casual_name">Casual</string>
     <string name="pp_prompt_very_casual_name">Very casual</string>
+    <string name="pp_style_chips_label">Refinement style</string>
+    <string name="pp_style_chip_custom">Custom</string>
+    <string name="first_run_style_body">The pack also cleans up your dictation on this phone. Choose the tone of that clean-up now — you can change it whenever you like in Settings.</string>
+    <string name="first_run_style_continue">Continue</string>
+    <string name="first_run_style_skip">Skip</string>
     <string name="pp_prompt_new">New</string>
     <string name="pp_prompt_delete">Delete</string>
     <string name="pp_prompt_reset">Restore</string>
@@ -276,12 +294,17 @@
     <string name="cw_card_title">Custom words</string>
     <string name="cw_card_subtitle">Replace misrecognized words that sound like your terms. Works with every model, fully offline.</string>
     <string name="cw_card_button">Edit custom words</string>
+    <string name="dict_candidates_pending">%1$d learned words to review</string>
+
     <string name="cw_title">Custom words</string>
     <string name="cw_subtitle">List words you want recognized correctly. A word in the transcript that sounds like one of these is replaced with your term. Works with any speech model; fully offline. A pair written as wrong =&gt; right replaces the wrong form with the right one.</string>
     <string name="cw_save">Save</string>
     <string name="cw_saved">Saved</string>
     <string name="cw_save_error">Failed to save the dictionary</string>
     <string name="cw_auto_learn_enable">Auto-learn corrected words</string>
+    <string name="cw_auto_learn_desc">Aura learns when you correct a word right after dictating: the correction is remembered and joins your dictionary when it happens twice. In other apps it can only see your corrections while the Aura keyboard or the accessibility service is active; edits you make in Notes always teach it.</string>
+    <string name="cw_auto_learn_status_active">Learning is active right now.</string>
+    <string name="cw_auto_learn_status_no_surface">On, but not watching other apps right now: switch to the Aura keyboard or turn on the accessibility service so Aura can see your corrections there.</string>
     <string name="cw_search_hint">Search words</string>
     <string name="cw_empty">No custom words yet. Add names, places and terms you want recognized correctly.</string>
     <string name="cw_no_results">No words match your search.</string>
@@ -303,8 +326,20 @@
     <string name="cw_candidate_discard">Discard</string>
     <string name="cw_candidate_accepted">Added to your dictionary</string>
     <string name="cw_candidate_discarded">Candidate discarded</string>
+    <string name="cw_origin_learned">Learned from your corrections</string>
     <string name="cw_pair_invalid">A replacement pair needs text on both sides of =&gt;</string>
     <string name="cw_pair_hint">Tip: if Aura always mishears a word, enter a pair like madriz =&gt; Madrid and the wrong form will be replaced automatically.</string>
+    <string name="cw_terms_title">Terms</string>
+    <string name="cw_terms_subtitle">Names, brands and jargon with their correct spelling. When a dictated word sounds like one of these, Aura writes the term instead — even the first time it is misheard, before any correction exists.</string>
+    <string name="cw_terms_empty">No terms yet. Add the names and words you want written exactly right.</string>
+    <string name="cw_terms_add">Add term</string>
+    <string name="cw_term_add_title">Add term</string>
+    <string name="cw_term_edit_title">Edit term</string>
+    <string name="cw_term_hint">Term</string>
+    <string name="cw_term_invalid">A term is just the correct spelling — for a replacement, add a pair like madriz =&gt; Madrid to the list above</string>
+    <string name="cw_term_delete_title">Delete term?</string>
+    <string name="cw_term_delete_message">“%1$s” will be removed from your terms.</string>
+    <string name="cw_term_deleted">Term deleted</string>
     <string name="snip_card_button">Edit snippets</string>
     <string name="snip_title">Snippets</string>
     <string name="snip_subtitle">Say a trigger phrase while dictating and Aura inserts the saved text instead: an email signature, an address, a standard reply. Works on the floating bubble, with any model, fully offline.</string>
@@ -379,6 +414,7 @@
     <string name="rec_listening_tap_stop">Listening… (tap to stop)</string>
     <string name="rec_processing">Processing…</string>
     <string name="rec_refining">Refining…</string>
+    <string name="rec_cancelled">Cancelled</string>
 
     <!-- File transcription (TranscribeFileActivity) -->
     <string name="file_preparing">Preparing…</string>
@@ -397,6 +433,7 @@
     <string name="file_error_no_speech">Error: no speech detected in the audio file</string>
     <string name="file_error_decode">Error: could not decode the audio file.</string>
     <string name="file_error_timeout">Timed out waiting for a transcription chunk</string>
+    <string name="file_error_transcription_failed">Transcription failed. The speech model reported a problem; try again or choose another model.</string>
 
     <!-- Live subtitles (permission toasts, overlay, notification) -->
     <string name="subs_grant_overlay_permission">Please grant \'Display over other apps\' permission</string>
@@ -405,6 +442,7 @@
     <string name="subs_overlay_required">Overlay permission required for subtitles</string>
     <string name="subs_screen_capture_denied">Screen Capture denied</string>
     <string name="subs_waiting_for_audio">Waiting for audio…</string>
+    <string name="subs_status_problem">Subtitles stopped: the speech model hit a problem</string>
     <string name="subs_notification_active">Live Subtitles Active</string>
     <string name="subs_notification_recording">Recording internal audio…</string>
     <string name="subs_notification_stop">Stop</string>
@@ -415,6 +453,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_stop">Stop</string>
     <string name="ime_cancelled">Transcription cancelled</string>
+    <string name="ime_status_problem">Something went wrong</string>
     <string name="file_cancelled">Transcription cancelled</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->
@@ -435,6 +474,8 @@
     <string name="floating_status_idle">Tap bubble to speak</string>
     <string name="floating_status_transcribing">Transcribing…</string>
     <string name="floating_status_ready">Ready</string>
+    <string name="floating_status_deleted">Last dictation deleted</string>
+    <string name="floating_status_problem">Something went wrong</string>
     <string name="floating_status_inserted">✓ Inserted</string>
     <string name="floating_status_copied">✓ Copied — long-press to paste</string>
     <string name="floating_dismiss_description">Hide the bubble for now</string>
@@ -442,6 +483,9 @@
     <string name="floating_notification_hidden_body">Bubble hidden — tap to show it again</string>
     <string name="floating_action_insert">Insert</string>
     <string name="floating_hint_tap_or_hold">Tap to dictate · hold the bubble to talk</string>
+    <string name="floating_tutorial_title">Meet your bubble</string>
+    <string name="floating_tutorial_body">Tap the bubble to dictate, or hold it while you talk and release to finish. Drag it onto the ✕ to hide it for ten minutes. Where your words land: with Accessibility on, they are typed straight into the field; without it, they wait on the clipboard and this card\'s Insert button places them.</string>
+    <string name="floating_tutorial_dismiss">Got it</string>
     <string name="floating_session_limit_warning">1 minute left in this dictation</string>
     <string name="floating_action_more">More actions</string>
     <string name="floating_bubble_mode_compact">Compact bubble</string>
@@ -450,10 +494,10 @@
     <string name="floating_overlay_permission_msg">Please grant Display Over Other Apps permission to use the floating dictation bubble.</string>
     <string name="restricted_guide_title">One extra step from Android</string>
     <string name="restricted_guide_intro">Aura was installed from outside Google Play, so Android blocks this permission until you allow restricted settings once. It takes less than a minute:</string>
-    <string name="restricted_guide_step1">1. Open Aura\'s app info page (button below).</string>
-    <string name="restricted_guide_step2">2. Tap the three dots (⋮) in the top-right corner, choose \"Allow restricted settings\" and confirm with your PIN or fingerprint.</string>
-    <string name="restricted_guide_step3_overlay">3. Come back here and turn the bubble on again: Android will now let you allow \"Display over other apps\".</string>
-    <string name="restricted_guide_step3_accessibility">3. Come back here and continue: Android will now let you turn on Aura\'s accessibility service.</string>
+    <string name="restricted_guide_step1">Open Aura\'s app info page (button below).</string>
+    <string name="restricted_guide_step2">Tap the three dots (⋮) in the top-right corner, choose \"Allow restricted settings\" and confirm with your PIN or fingerprint.</string>
+    <string name="restricted_guide_step3_overlay">Come back here and turn the bubble on again: Android will now let you allow \"Display over other apps\".</string>
+    <string name="restricted_guide_step3_accessibility">Come back here and continue: Android will now let you turn on Aura\'s accessibility service.</string>
     <string name="restricted_guide_open_app_info">Open app info</string>
     <string name="restricted_guide_continue">Already done — continue</string>
     <string name="restricted_guide_later">Not now</string>
@@ -473,14 +517,20 @@
     <string name="a11y_disclosure_title">Insert dictated text automatically?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe can put what you dictate straight into the text field you are using in another app. Android only allows that with Accessibility access, so you decide — here is exactly what it means before you are asked.</string>
     <string name="a11y_disclosure_what_title">What the app can see</string>
-    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field.</string>
+    <string name="a11y_disclosure_what_body">While this is on, the service can read the text field that currently has your cursor, so it can insert your dictation there and place the cursor correctly. It does not read other parts of the screen, does not browse your apps, and does not collect or store whatever is in the field. It also notices the changes you make to text it has just inserted, which is how it learns your corrections.</string>
     <string name="a11y_disclosure_why_title">Why it is optional</string>
     <string name="a11y_disclosure_why_body">Everything else works without it. When Accessibility access is off, your dictation is copied to the clipboard and you paste it yourself — one extra step, no extra permission.</string>
+    <string name="a11y_disclosure_unlocks_title">What it unlocks</string>
+    <string name="a11y_disclosure_unlocks_body">Three things switch on with Accessibility access. Your dictation is inserted straight into the field, with no clipboard step. The floating bubble follows the text field you are using and anchors next to your cursor. And Aura learns from your corrections: when you fix a word it has just inserted, it remembers the correction in your personal dictionary — on this device only — so the same word comes out right next time.</string>
     <string name="a11y_disclosure_control_title">You stay in control</string>
     <string name="a11y_disclosure_control_body">Nothing is enabled until you turn it on in Android\'s settings, and you can revoke it at any time there, or by turning the floating bubble off inside Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continue to Accessibility settings</string>
     <string name="a11y_disclosure_decline">Not now</string>
     <string name="a11y_disclosure_no_settings">Could not open Android settings on this device.</string>
+    <string name="a11y_disclosure_status_enabled">Accessibility is on. The floating bubble can now insert your dictation directly and learn from your corrections. Tap Done, then turn the bubble on and try dictating.</string>
+    <string name="a11y_disclosure_status_not_yet">Accessibility is not on yet. If Android blocked the switch, tap Try again: the guide first shows how to allow restricted settings. Then turn on Aura in the Accessibility settings.</string>
+    <string name="a11y_disclosure_done">Done</string>
+    <string name="a11y_disclosure_retry">Try again</string>
     <string name="a11y_copied_to_clipboard">Copied to clipboard — paste it where you want it</string>
     <string name="accessibility_paste_failed">Failed to paste text</string>
     <string name="floating_card_title">Floating Dictation &amp; Accessibility</string>
@@ -489,6 +539,7 @@
     <string name="desc_floating_field_scope">The bubble appears when you focus a text field in another app and steps aside otherwise. Requires Accessibility access.</string>
     <string name="btn_overlay_permission">Overlay Permission</string>
     <string name="btn_accessibility_permission">Accessibility Permission</string>
+    <string name="desc_floating_accessibility_gain">With Accessibility: your dictation is typed straight into the field, and Aura learns the words you correct.</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">Audio Input &amp; Microphones</string>
@@ -523,7 +574,7 @@
     <string name="pp_local_models_recommended">Recommended</string>
     <string name="pp_local_models_recommended_title">Recommended local LLM models</string>
     <string name="pp_local_model_desc_qwen3_06b">Default for 4 GB+ RAM · Q4_K_M (~400 MB) — fast cleanup, and the Formal/Casual presets on small phones</string>
-    <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · Q4_K_M (~1.0 GB) — better punctuation, lists and self-corrections</string>
+    <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · UD-IQ2_M (~0.7 GB) — better punctuation, lists and self-corrections</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional for 8 GB+ RAM · Q4_K_M (~2.5 GB) — best for voice edits and non-English dictation</string>
     <string name="pp_local_model_fit_tight">Tight RAM — may run slowly or unload sooner</string>
     <string name="pp_local_model_fit_too_large">Too large for this device\'s RAM — skipped to prevent crashes</string>
@@ -576,6 +627,9 @@
     <string name="home_history_search_hint">Search history</string>
     <string name="home_history_no_results">No dictations match your search.</string>
     <string name="home_history_delete">Delete entry</string>
+    <string name="home_history_raw_label">Raw transcript</string>
+    <string name="home_history_show_raw">Show raw transcript</string>
+    <string name="home_history_hide_raw">Hide raw transcript</string>
     <string name="home_history_today">Today</string>
     <string name="home_history_yesterday">Yesterday</string>
     <string name="settings_tab_appearance">Appearance</string>
@@ -625,4 +679,14 @@
     <string name="file_cloud_transcribing">Transcribing with the cloud provider…</string>
     <string name="file_cloud_fallback">The cloud provider could not transcribe this file, so the on-device model was used instead.</string>
     <string name="file_cloud_not_configured">Cloud transcription is not fully configured, so the on-device model was used instead.</string>
+    <string name="models_llm_section">Local language models</string>
+    <string name="models_llm_desc">The on-device companion that refines dictation when post-processing uses the local provider. Downloaded and verified inside the app, like the speech models.</string>
+    <string name="pp_prompts_explainer">The profile selected here is the base. A style context (Style tab) can override it for Personal, Work, Email or Other, and a per-app rule below overrides both for that app.</string>
+    <string name="pp_open_style">Open the Style tab</string>
+    <string name="models_cloud_asr_open_file">Transcribe a file</string>
+    <string name="file_engine_change">Change engine</string>
+    <string name="models_advanced_section">Advanced</string>
+    <string name="models_section_local">Local models</string>
+    <string name="models_section_api">API models</string>
+    <string name="models_section_engine">Engine settings</string>
 </resources>

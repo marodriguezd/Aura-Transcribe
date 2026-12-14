@@ -200,7 +200,23 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 result -> callback.accept(Boolean.TRUE.equals(result)));
     }
 
+    /**
+     * The post-processing key read, with the shared-BYOK-key fallback
+     * (see {@link ByokKeySharing}): when this surface stores no key
+     * and the cloud ASR surface is configured for the same shareable
+     * provider, that surface's key serves here too. Runs on the
+     * credential lane, like every credential read.
+     */
     private ApiKeyRead readApiKeyOnLane() {
+        ApiKeyRead own = readOwnApiKeyOnLane();
+        if (own.status() != ApiKeyRead.Status.ABSENT) return own;
+        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+            return own;
+        }
+        return ByokKeySharing.withFallback(own, readOwnCloudAsrApiKeyOnLane());
+    }
+
+    private ApiKeyRead readOwnApiKeyOnLane() {
         File filesDir = appContext.getFilesDir();
         return CredentialRead.gather(
                 filesDir,
@@ -388,7 +404,21 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 MarkerStore.CLOUD_ASR_API_KEY_ENC);
     }
 
+    /**
+     * The cloud ASR key read, with the same shared-BYOK-key fallback
+     * in the other direction: no key of its own plus the same
+     * shareable provider in post-processing means that key serves.
+     */
     private ApiKeyRead readCloudAsrApiKeyOnLane() {
+        ApiKeyRead own = readOwnCloudAsrApiKeyOnLane();
+        if (own.status() != ApiKeyRead.Status.ABSENT) return own;
+        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+            return own;
+        }
+        return ByokKeySharing.withFallback(own, readOwnApiKeyOnLane());
+    }
+
+    private ApiKeyRead readOwnCloudAsrApiKeyOnLane() {
         SecureCredentialStore store = cloudAsrStore(appContext.getFilesDir());
         if (!store.exists()) return ApiKeyRead.absent();
         try {
@@ -625,6 +655,40 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return true;
     }
 
+    /**
+     * The dictation language the local refinement stage prompts in:
+     * the pinned model language when it names a concrete language,
+     * otherwise the device-language prior — the same priority the
+     * engine's language guard applies. {@code null} when neither names
+     * one of the six shipped languages.
+     */
+    @Override
+    public String getDictationLanguage() {
+        return LocalizedRefinementPrompts.selectLanguage(
+                readMarker(MarkerStore.MODEL_LANGUAGE),
+                readMarker(MarkerStore.DEVICE_LANGUAGE));
+    }
+
+    /**
+     * The resolved profile id when the prompt for {@code appPackage}
+     * is an unmodified built-in: no saved override file under the id,
+     * and for the default profile no differing legacy body either. A
+     * stored override is the user's own text and always wins verbatim,
+     * so it answers {@code null} here, as does any custom profile.
+     */
+    @Override
+    public String getBuiltInProfileIdForApp(String appPackage) {
+        String resolvedId = resolvePromptId(appPackage);
+        if (!PromptProfiles.isBuiltInId(resolvedId)) return null;
+        if (PromptProfiles.read(appContext.getFilesDir(), resolvedId) != null) return null;
+        if (PROMPT_DEFAULT_ID.equals(resolvedId)) {
+            String legacy = readMarker(MarkerStore.PP_PROMPT);
+            if (legacy != null && !legacy.trim().isEmpty()
+                    && !legacy.trim().equals(getDefaultPrompt().trim())) return null;
+        }
+        return resolvedId;
+    }
+
     public boolean savePromptBody(String id, String body) {
         if (id == null || id.trim().isEmpty()) return false;
         File filesDir = appContext.getFilesDir();
@@ -698,6 +762,22 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
 
     public void setFloatingFieldScopeEnabled(boolean enabled) {
         writeMarker(MarkerStore.FLOATING_FIELD_SCOPE, enabled ? "1" : "0");
+    }
+
+    /**
+     * Whether the floating bubble's first-use tutorial (piece 4.4) has
+     * been seen and dismissed. Unlike the opt-out flags above, absence
+     * means NOT seen: the tutorial shows until the user dismisses it
+     * (or starts a session), and never again afterwards.
+     */
+    public boolean isFloatingTutorialSeen() {
+        String value = readMarker(MarkerStore.FLOATING_TUTORIAL_SEEN);
+        return value != null && !value.isEmpty()
+                && !"0".equals(value) && !"false".equalsIgnoreCase(value);
+    }
+
+    public void setFloatingTutorialSeen() {
+        writeMarker(MarkerStore.FLOATING_TUTORIAL_SEEN, "1");
     }
 
     private String readMarker(String fileName) {

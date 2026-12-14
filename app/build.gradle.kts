@@ -58,6 +58,15 @@ android {
         // (Portuguese and Russian removed), and the F-Droid preparation
         // (audit, draft recipe, fastlane metadata, store icon) lands in
         // the repo. Updates 1.1.0 in place: same identity, same key.
+        // NOTE (2026-12-13): the maintainer has since reversed the ML Kit
+        // removal — F-Droid is dropped as a distribution channel and the
+        // proprietary ML Kit Translate SDK is deliberately back in the
+        // build for live-subtitle translation (the Bergamot plan is
+        // superseded); the application's own code remains GPL-3.0-only
+        // and ML Kit's provider terms are inventoried in
+        // THIRD_PARTY_NOTICES.md §4. The 1.1.1 build described above
+        // still shipped without it; the engine returns with the 1.2
+        // round.
         // versionCode 62 = v1.1.0 (2026-12-11): first public release since
         // 1.0.4 — audit hardening, the ten Wispr-parity blocks (snippets,
         // dictionary v2, full history, deterministic cleanup on by default,
@@ -308,6 +317,16 @@ dependencies {
     // AI post-processing layer (fork addition): HTTP client for the
     // OpenAI-compatible /chat/completions endpoint.
     implementation(libs.okhttp)
+
+    // Live-subtitle translation (fork addition): on-device text translation
+    // (ML Kit). Language packs are downloaded through Google Play Services on
+    // first use; the actual translation runs fully on-device and works offline
+    // afterwards. On devices without Play Services the translator falls back
+    // to showing the original subtitle text (see OnDeviceSubtitleTranslator).
+    // Proprietary Google SDK, deliberately reintroduced by the maintainer's
+    // decision of 2026-12-13 (see the versionCode 63 note below and
+    // THIRD_PARTY_NOTICES.md §4); the app's own code stays GPL-3.0-only.
+    implementation(libs.mlkit.translate)
 
     // One-time compatibility migration for API keys saved by v0.1.19–v0.1.21
     // in EncryptedSharedPreferences. New writes go through the encrypted
@@ -743,7 +762,7 @@ fun missingRequiredProjectLibs(presentLibNames: List<String>): List<String> =
 /**
  * Runs [verifier] over every project library (labeled with its file name) and
  * over every merged dependency library (labeled by the caller, e.g.
- * `debug/arm64-v8a/libunrelated_dependency.so`), collecting failures instead of
+ * `debug/arm64-v8a/libtranslate_jni.so`), collecting failures instead of
  * stopping at the first one.
  *
  * The report fails when a required project library is absent or when the
@@ -882,7 +901,7 @@ fun runNativeAlignmentGate(workDir: File) {
     val engine = "libandroid_transcribe_app.so"
     val llmEngine = "libaura_llm.so"
     val cppShared = "libc++_shared.so"
-    val unrelated = "libunrelated_dependency.so"
+    val unrelated = "libtranslate_jni.so"
 
     val lib: (String) -> File = { name ->
         File(workDir, name).apply {
@@ -920,7 +939,7 @@ fun runNativeAlignmentGate(workDir: File) {
     )
 
     // 5. All required project libraries present and aligned: pass, and the dependency
-    //    libraries from the merged output keep being verified (dependency-library
+    //    libraries from the merged output keep being verified (mlkit-translate
     //    regression coverage).
     expectNativeAlignmentOutcome(
         "all project libraries present", listOf(lib(engine), lib(llmEngine), lib(cppShared)),

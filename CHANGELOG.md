@@ -4,6 +4,174 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 
 ## [Unreleased]
 
+### Added
+- **Live-subtitle translation is back.** The on-device ML Kit
+  translation engine returns behind the same subtitle pipeline:
+  pick a target language on the Live subtitles screen and finalized
+  captions are translated as they arrive. The language pack for the
+  pair downloads the first time it is needed (through Google Play
+  Services) — the screen shows the pack downloading, ready or failed
+  — and translation then runs fully on-device and offline. While a
+  pack is missing or the engine is unavailable, captions simply stay
+  in the original language. ML Kit is a proprietary Google SDK whose
+  terms are inventoried in THIRD_PARTY_NOTICES.md; the application's
+  own code remains GPL-3.0-only.
+- **History now shows what the recognizer heard.** Each history entry
+  keeps the raw transcript alongside the delivered text whenever the
+  pipeline changed it, and tapping "Show raw transcript" on an entry
+  in the Home history compares the two — what the speech recognizer
+  produced versus what refinement, the dictionary and your snippets
+  made of it. Entries dictated before this change simply show no
+  comparison, and dictations the pipeline left untouched carry no
+  redundant copy.
+- **Your dictionary now catches first-time mishearings.** Alongside
+  the replacement pairs, the Dictionary screen has a terms list:
+  names, brands and jargon with their correct spelling, added by hand.
+  The dictionary stage matches dictated words against the terms with
+  the same phonetic rules as the pairs, so a known term is written
+  correctly the first time it is misheard — no correction needs to
+  exist first. Pairs stay sovereign where both could claim a word,
+  and plain words you already kept in the dictionary move into the
+  new terms list automatically.
+- **Dictated number phrases become digits, deterministically.** The
+  on-device cleanup now rewrites unambiguous quantities spelled out as
+  words — "mil novecientos ochenta y dos" becomes "1982", "one
+  thousand two hundred" becomes "1200" — in Spanish and English, with
+  the same conservative guards as the spoken commands: a lone number
+  word stays a word ("tengo dos coches", "mil gracias"), ordinals
+  never convert, and literal or partial compositions are left
+  untouched. No language model is involved, so the conversion is
+  instant and identical every time, and it rides the existing
+  dictation-cleanup setting.
+- **Number phrases now reach the millions and beyond.** The same
+  deterministic conversion covers the big scales — "un millón
+  trescientos cincuenta y siete mil doscientos cincuenta y uno"
+  becomes "1357251", and "two billion three hundred million" becomes
+  "2300000000" — up to just below a trillion, still as plain digits
+  with no separators. The guards scale with it: a lone "un millón" or
+  "a million" stays a word (while "dos millones de euros" converts),
+  the thanks idioms stay rhetoric at any scale, and Spanish "billón"
+  never converts — it names a different, larger quantity than the
+  English "billion".
+- **On-device refinement now speaks the dictation's language.** The
+  local model used to get one English prompt whatever you dictated.
+  It now receives its instructions — and worked examples — in the
+  language of the dictation itself: Spanish, German, French, Italian
+  and Chinese alongside English, for the default prompt and the
+  formal, casual and very casual styles alike. Small on-device models
+  follow a short prompt written in the language they are cleaning far
+  more reliably, with fewer invented changes. Your own custom prompts
+  are untouched, and dictation in any other language keeps the
+  English prompt, exactly as before.
+- **Refinement style is now a row of tags, and the first run asks.**
+  Post-processing settings pick the refinement tone with one-tap
+  tags — Formal, Casual, Very casual, Custom — instead of a dropdown.
+  Custom unfolds the profile editor on the shipped default template,
+  the seed every custom profile is born from. Where no style was
+  ever chosen, Casual comes preselected, in Settings and in the new
+  first-run step that follows the pack choice; skipping that step
+  keeps the default template, and an existing choice is always shown
+  as it is.
+
+### Changed
+- **The Standard pack's cleanup model is now Qwen3 0.6B.** The 1.7B
+  companion refined too slowly on a phone CPU — sixteen to twenty-six
+  seconds per dictation on a mid-range device — so the Standard pack
+  pairs Nemotron with the same fast 0.6B companion as the Light pack,
+  on every phone tier. The pack's download shrinks from about
+  1.20 GB to about 893 MB, and the 1.7B remains available as a loose
+  model for anyone who prefers it.
+- **No on-device model thinks — ever.** Reasoning is now disabled
+  for all local generation as a standing rule: on a phone, the memory
+  and compute budget is not spent on thinking passes that cleanup
+  tasks do not need — and whose output was being stripped away unread.
+  Refinement returns the same cleaned text, with noticeably less
+  waiting.
+- **One fixed, low temperature everywhere.** The local engine's
+  sampler and cloud post-processing requests now share the same low
+  temperature setting, so refinements stay repeatable on both paths
+  instead of following each provider's default.
+- **The Qwen3 1.7B companion is lighter: dynamic 2-bit instead of
+  Q4_K_M.** The local post-processing model now downloads as Unsloth's
+  UD-IQ2_M quant — a dynamic 2-bit build that spends its bits on the
+  sensitive layers — from the same repository and pinned revision as
+  before. The file drops from about 1.1 GB to about 0.7 GB, so local
+  clean-up generates faster and holds less RAM, and the Estándar pack
+  now fits a mid-tier phone as a whole instead of reading as tight.
+  The model itself is unchanged: same Qwen3 1.7B, same tier, same
+  packs. A Q4_K_M file already on the phone is not touched: it stays
+  listed under its real name and can stay selected as a local model,
+  but it no longer counts as the catalogue model — the new quant is
+  fetched fresh from the Models screen.
+- **Your dictionary now has the last word.** The dictionary — your
+  custom words and corrections, including the ones Aura learns from
+  your edits and phrase corrections like "mi arma" → "mi alma" — used
+  to be applied right after recognition, before the optional AI
+  clean-up, so a clean-up could bring back a word you always correct.
+  It now runs as the final step of every dictation, after any
+  clean-up, in the exact form your corrections were learned from.
+  Dictation from the voice keyboard passes through the same final
+  stage, so your corrections apply there too. What you teach Aura
+  sticks.
+
+### Fixed
+- **The bubble now goes home before it hides.** After dictating and
+  moving to another field, the bubble could vanish from where it had
+  parked next to the text instead of returning to its saved spot
+  first — the hide and the trip home raced, and the hide won. The
+  trip now completes before the bubble hides, and if the hide lands
+  first the bubble is placed on its saved spot while invisible, so
+  it always reappears from home.
+- **Status lines now speak your language everywhere.** The Settings
+  voice-model card showed the engine's raw English status ("Ready",
+  "Loading model...", error details) while the Models screen already
+  showed the same states translated. Every surface that receives an
+  engine status — the Settings card, the dictation popup, the
+  file-transcription screen, the floating card, the live-subtitle
+  view and the voice keyboard — now shows a translated line for each
+  state, and engine error details go to the log instead of the screen.
+- **A long dictation can no longer flip language halfway through.**
+  When a model detects the language by itself, each stretch of a long
+  recording is transcribed independently, and a short or ambiguous
+  stretch could come back in the wrong language — Spanish speech
+  returning as Greek letters, for example. The on-device engine now
+  checks the writing system of every stretch against the expected
+  language (the one you pinned, the subtitle source language, or your
+  device language) and, on a clear mismatch, transcribes that stretch
+  once more with the expected language set. Ordinary dictation in the
+  expected language is untouched.
+- **Corrections you make after dictating are learned again.** The
+  floating bubble watches the field it dictated into for a correction
+  to learn from, but the watch ran on a 30-second clock that started
+  at the insertion — re-read the text, think, and fix it a minute
+  later, and the correction was silently dropped, so the dictionary
+  never learned anything. The watch now lasts as long as the field
+  session it belongs to (it ends when you leave the field's window or
+  dictate again), and a correction still pending when the next
+  dictation lands is counted instead of discarded. The two-sighting
+  rule is unchanged: the same correction seen twice joins the
+  dictionary.
+- **Live dictation can no longer deliver a flipped language either.**
+  The check above covered recordings and file transcription, but a
+  live streaming session decides its language once, on its own, and a
+  short phrase could still come back in the wrong alphabet — Greek
+  letters for Spanish speech, with the spoken punctuation commands
+  left unconverted because they no longer matched. A streaming
+  session now keeps its audio, and when the finished dictation's
+  writing system clearly mismatches the expected language, the
+  session is transcribed once more with that language set before
+  anything is delivered. Ordinary dictation is untouched, and live
+  subtitles are unchanged.
+- **"Borra eso" now takes back the dictation before it.** The spoken
+  scratch command used to work only inside a single dictation, where
+  it drops the last sentence; dictated on its own, after the previous
+  dictation was already in the field, it landed as literal text (or
+  vanished into the clean-up) and the earlier text stayed. The
+  floating bubble now recognises a dictation that is only the command
+  and removes exactly what its previous dictation inserted — nothing
+  else: if you typed or edited after dictating, the command leaves
+  your text alone.
+
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 
 ### Fixed
