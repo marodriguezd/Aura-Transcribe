@@ -34,8 +34,8 @@ public class ModelPacksTest {
         ModelPacks.PackDef standard = ModelPacks.def(ModelPacks.PackId.STANDARD);
         assertNotNull(standard);
         assertEquals(ModelLanguageGrades.NEMOTRON, standard.asrKey);
-        assertEquals(LlmDownloadCatalog.QWEN3_17B, standard.llmKey);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, standard.degradedLlmKey);
+        assertEquals(LlmDownloadCatalog.QWEN3_06B, standard.llmKey);
+        assertNull(standard.degradedLlmKey);
         assertEquals(MID, standard.minTier);
 
         ModelPacks.PackDef quality = ModelPacks.def(ModelPacks.PackId.QUALITY);
@@ -51,13 +51,14 @@ public class ModelPacksTest {
         // Canary 218,447,552 + Qwen3 0.6B 396,705,472.
         assertEquals(615_153_024L,
                 ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE).totalBytes());
-        // Nemotron 495,831,520 + Qwen3 1.7B 708,715,072.
-        assertEquals(1_204_546_592L,
+        // Nemotron 495,831,520 + Qwen3 0.6B 396,705,472.
+        assertEquals(892_536_992L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
         // Parakeet v3 485,425,504 + SmolLM3 1,915,305,312.
         assertEquals(2_400_730_816L,
                 ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH).totalBytes());
-        // The degraded Standard pair is Nemotron + the 0.6B companion.
+        // The Standard pair is the same on BASELINE: the companion is
+        // the 0.6B on every tier now, so the total does not change.
         assertEquals(892_536_992L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE).totalBytes());
     }
@@ -72,16 +73,16 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void standardDegradesItsCompanionOnBaselineAndSaysSo() {
-        ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
-        assertEquals(ModelPacks.Availability.AVAILABLE_DEGRADED, resolved.availability);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
-        assertTrue(resolved.installable());
-
-        for (DeviceMemoryPolicy.RamTier tier : new DeviceMemoryPolicy.RamTier[]{MID, HIGH}) {
-            ModelPacks.ResolvedPack full = ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier);
-            assertEquals(ModelPacks.Availability.AVAILABLE, full.availability);
-            assertEquals(LlmDownloadCatalog.QWEN3_17B, full.llmKey);
+    public void standardPairsTheSmallCompanionOnEveryTier() {
+        // Since the companion came down to Qwen3 0.6B the Standard
+        // pack never degrades: it resolves to the same pair, fully
+        // available, on every tier.
+        for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
+            ModelPacks.ResolvedPack resolved =
+                    ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier);
+            assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+            assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
+            assertTrue(resolved.installable());
         }
     }
 
@@ -148,25 +149,24 @@ public class ModelPacksTest {
 
     @Test
     public void standardOnMidIsAvailableAndFitsAsAPair() {
-        // Judged as a pair the Standard pack used to total
-        // 1,603,240,992 B (~1,529 MiB) with the Q4_K_M companion —
-        // past the 1,200 MiB MID fits cap and honestly tight. Since
-        // the companion moved to the UD-IQ2_M quant the pair totals
-        // 1,204,546,592 B (~1,149 MiB) and fits MID as a whole.
+        // Judged as a pair the Standard pack totals 892,536,992 B
+        // (~851 MiB) since the companion came down to Qwen3 0.6B —
+        // comfortably under the 1,200 MiB MID fits cap.
         ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
         assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
-        assertEquals(LlmDownloadCatalog.QWEN3_17B, resolved.llmKey);
+        assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
         assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
     }
 
     @Test
-    public void degradedStandardOnBaselineIsTightAsAPair() {
+    public void standardOnBaselineIsAvailableButTightAsAPair() {
         ModelPacks.ResolvedPack resolved =
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
-        assertEquals(ModelPacks.Availability.AVAILABLE_DEGRADED, resolved.availability);
+        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
+        assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
         // Nemotron + the 0.6B companion is 892,536,992 B (~851 MiB)
-        // combined: offered degraded, but tight on a BASELINE phone,
-        // and the resolution now says so instead of FITS.
+        // combined: installable on a BASELINE phone, but tight, and
+        // the resolution says so instead of FITS.
         assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
     }
 
@@ -201,24 +201,27 @@ public class ModelPacksTest {
                 llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON),
-                llmFile(LlmDownloadCatalog.QWEN3_17B), MID));
+                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
         assertEquals(ModelPacks.PackId.QUALITY, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.PARAKEET_V3),
                 llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
     }
 
     @Test
-    public void activePackCountsTheDegradedCompanionAsThePack() {
-        // On BASELINE the Standard pack's honest form pairs Nemotron
-        // with the small companion: that running pair is the pack.
+    public void activePackTreatsTheOldFullCompanionAsManualPairing() {
+        // The small companion is the Standard pack's own on every
+        // tier now, BASELINE included: that running pair is the pack.
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
-        // The full companion active on that same tier is a manual
-        // pairing the pack never resolves to there: not the pack.
+        // The 1.7B the pack used to ship with is a manual pairing
+        // wherever it runs: the pack never resolves to it any more.
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON),
                 llmFile(LlmDownloadCatalog.QWEN3_17B), BASELINE));
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.QWEN3_17B), MID));
     }
 
     @Test
@@ -340,14 +343,14 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void evaluateOnTheDegradedStandardLooksForTheSmallCompanion() {
-        ModelPacks.ResolvedPack degraded =
+    public void evaluateOnStandardLooksForTheSmallCompanion() {
+        ModelPacks.ResolvedPack standard =
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
         LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
         Map<String, Long> llmFiles = new HashMap<>();
         llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
         ModelPacks.PackState state = ModelPacks.evaluate(
-                degraded, new HashMap<>(), llmFiles);
+                standard, new HashMap<>(), llmFiles);
         assertEquals(ModelPacks.PieceState.INSTALLED, state.llmState);
     }
 }
