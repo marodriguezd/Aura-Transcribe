@@ -218,6 +218,28 @@ public final class NeuroSymbolicHarness {
                                                String preparedText,
                                                DictationContext ctx,
                                                boolean isVoiceEditMode) {
+        return buildLocalPrompt(resolvedPrompt, isDefaultBuiltInPrompt,
+                preparedText, ctx, isVoiceEditMode, null);
+    }
+
+    /**
+     * The same assembly with the dictation language known: on the
+     * default built-in path the compact system prompt is the localised
+     * one from {@link LocalizedRefinementPrompts} when the language is
+     * one of the six shipped ones — the small local models follow a
+     * compact prompt written in the language they are cleaning, with
+     * worked examples in it, more reliably than the English one. An
+     * unknown language (or {@code null}) keeps the shipped English
+     * compact prompt verbatim. The non-default path is unchanged: the
+     * caller already swapped an unmodified built-in preset body for its
+     * localised variant before calling.
+     */
+    public static LocalPrompt buildLocalPrompt(String resolvedPrompt,
+                                               boolean isDefaultBuiltInPrompt,
+                                               String preparedText,
+                                               DictationContext ctx,
+                                               boolean isVoiceEditMode,
+                                               String dictationLanguage) {
         String safePrepared = preparedText != null ? preparedText : "";
         DictationContext safeCtx = ctx != null ? ctx : DictationContext.EMPTY;
         String cappedBefore = capTail(safeCtx.getTextBeforeCursor(), LOCAL_TEXT_BEFORE_MAX_CHARS);
@@ -225,9 +247,11 @@ public final class NeuroSymbolicHarness {
                 safeCtx.getAppPackage(), cappedBefore, safeCtx.getSelectedText());
 
         if (isDefaultBuiltInPrompt && !isVoiceEditMode) {
+            String localized = LocalizedRefinementPrompts.compactPrompt(dictationLanguage);
+            String compactBase = localized != null ? localized : COMPACT_LOCAL_SYSTEM_PROMPT;
             String system = cappedBefore.isEmpty()
-                    ? COMPACT_LOCAL_SYSTEM_PROMPT
-                    : COMPACT_LOCAL_SYSTEM_PROMPT + "\nText before cursor: " + cappedBefore;
+                    ? compactBase
+                    : compactBase + "\nText before cursor: " + cappedBefore;
             return new LocalPrompt(withNoThinkDirective(system), safePrepared);
         }
 

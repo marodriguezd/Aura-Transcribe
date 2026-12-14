@@ -625,6 +625,40 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
         return true;
     }
 
+    /**
+     * The dictation language the local refinement stage prompts in:
+     * the pinned model language when it names a concrete language,
+     * otherwise the device-language prior — the same priority the
+     * engine's language guard applies. {@code null} when neither names
+     * one of the six shipped languages.
+     */
+    @Override
+    public String getDictationLanguage() {
+        return LocalizedRefinementPrompts.selectLanguage(
+                readMarker(MarkerStore.MODEL_LANGUAGE),
+                readMarker(MarkerStore.DEVICE_LANGUAGE));
+    }
+
+    /**
+     * The resolved profile id when the prompt for {@code appPackage}
+     * is an unmodified built-in: no saved override file under the id,
+     * and for the default profile no differing legacy body either. A
+     * stored override is the user's own text and always wins verbatim,
+     * so it answers {@code null} here, as does any custom profile.
+     */
+    @Override
+    public String getBuiltInProfileIdForApp(String appPackage) {
+        String resolvedId = resolvePromptId(appPackage);
+        if (!PromptProfiles.isBuiltInId(resolvedId)) return null;
+        if (PromptProfiles.read(appContext.getFilesDir(), resolvedId) != null) return null;
+        if (PROMPT_DEFAULT_ID.equals(resolvedId)) {
+            String legacy = readMarker(MarkerStore.PP_PROMPT);
+            if (legacy != null && !legacy.trim().isEmpty()
+                    && !legacy.trim().equals(getDefaultPrompt().trim())) return null;
+        }
+        return resolvedId;
+    }
+
     public boolean savePromptBody(String id, String body) {
         if (id == null || id.trim().isEmpty()) return false;
         File filesDir = appContext.getFilesDir();

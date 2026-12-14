@@ -53,6 +53,16 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   the thanks idioms stay rhetoric at any scale, and Spanish "billón"
   never converts — it names a different, larger quantity than the
   English "billion".
+- **On-device refinement now speaks the dictation's language.** The
+  local model used to get one English prompt whatever you dictated.
+  It now receives its instructions — and worked examples — in the
+  language of the dictation itself: Spanish, German, French, Italian
+  and Chinese alongside English, for the default prompt and the
+  formal, casual and very casual styles alike. Small on-device models
+  follow a short prompt written in the language they are cleaning far
+  more reliably, with fewer invented changes. Your own custom prompts
+  are untouched, and dictation in any other language keeps the
+  English prompt, exactly as before.
 - **Refinement style is now a row of tags, and the first run asks.**
   Post-processing settings pick the refinement tone with one-tap
   tags — Formal, Casual, Very casual, Custom — instead of a dropdown.
