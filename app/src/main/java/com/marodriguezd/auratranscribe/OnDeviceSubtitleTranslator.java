@@ -2,8 +2,10 @@ package com.marodriguezd.auratranscribe;
 
 import android.util.Log;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -85,11 +87,18 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
         }
     }
 
+    /** Callers waiting on one pair's in-flight pack download. */
+    private static final class DownloadWaiters {
+        final List<Runnable> ready = new ArrayList<>();
+        final List<DownloadFailure> failures = new ArrayList<>();
+    }
+
     private final Backend mBackend;
     private final Map<String, Backend.Client> mClients = new HashMap<>();
     private final Set<String> mDownloaded = new HashSet<>();
     private final Set<String> mDownloading = new HashSet<>();
     private final Set<String> mFailed = new HashSet<>();
+    private final Map<String, DownloadWaiters> mPendingDownloads = new HashMap<>();
     private int mGeneration = 0;
 
     public OnDeviceSubtitleTranslator() {
@@ -225,17 +234,37 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
     }
 
     /**
-     * Runs the pair's pack download once; {@code onReady} fires on
-     * success and {@code onFailure} (when non-null) on failure, which
-     * also marks the pair failed for the rest of the session.
+     * Runs the pair's pack download, deduplicated per pair: when a
+     * download for {@code key} is already in flight, the caller joins
+     * its waiter list instead of launching a second
+     * {@code downloadModel} on the same client, and every waiter is
+     * served by that one download — {@code onReady} on success,
+     * {@code onFailure} (when non-null) on failure, which also marks
+     * the pair failed for the rest of the session.
      */
     private void startDownload(Backend.Client client, String key, int reqGen,
                                Runnable onReady, DownloadFailure onFailure) {
+        final DownloadWaiters waiters;
         synchronized (this) {
+            DownloadWaiters pending = mPendingDownloads.get(key);
+            if (pending != null) {
+                if (onReady != null) pending.ready.add(onReady);
+                if (onFailure != null) pending.failures.add(onFailure);
+                return;
+            }
+            waiters = new DownloadWaiters();
+            if (onReady != null) waiters.ready.add(onReady);
+            if (onFailure != null) waiters.failures.add(onFailure);
+            mPendingDownloads.put(key, waiters);
             mDownloading.add(key);
         }
         client.downloadModel((success, error) -> {
             synchronized (this) {
+                // A stale completion (the pair was cancelled and a new
+                // download started since) must not touch the new
+                // download's bookkeeping or serve its waiters.
+                if (mPendingDownloads.get(key) != waiters) return;
+                mPendingDownloads.remove(key);
                 mDownloading.remove(key);
                 if (reqGen != mGeneration) return;
                 if (success) {
@@ -247,11 +276,13 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
             }
             if (reqGen != mGeneration) return;
             if (success) {
-                onReady.run();
+                for (Runnable ready : waiters.ready) ready.run();
             } else {
                 Log.w(TAG, "Language pack download failed for " + key + "; showing original",
                         error);
-                if (onFailure != null) onFailure.onDownloadFailed(error);
+                for (DownloadFailure failure : waiters.failures) {
+                    failure.onDownloadFailed(error);
+                }
             }
         });
     }
@@ -333,6 +364,7 @@ public final class OnDeviceSubtitleTranslator implements SubtitleTranslator {
             mClients.clear();
             mDownloaded.clear();
             mDownloading.clear();
+            mPendingDownloads.clear();
             mFailed.clear();
         }
     }

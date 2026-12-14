@@ -298,4 +298,131 @@ public class OnDeviceSubtitleTranslatorTest {
         assertEquals(1, cb.ready);
         assertEquals(0, cb.downloading);
     }
+
+    @Test
+    public void concurrentTranslatesShareOneDownload() {
+        FakeBackend backend = new FakeBackend();
+        backend.client.deferDownload = true;
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingCallback cb1 = new RecordingCallback();
+        RecordingCallback cb2 = new RecordingCallback();
+
+        translator.translate("hola", "es", "en", cb1);
+        translator.translate("mundo", "es", "en", cb2);
+
+        // The second request joins the in-flight download instead of
+        // launching a duplicate on the same client.
+        assertEquals(1, backend.client.downloadCalls);
+        assertTrue(cb1.successes.isEmpty());
+        assertTrue(cb2.successes.isEmpty());
+
+        backend.client.pendingDownload.onResult(true, null);
+
+        // The one download serves both waiters, each with its own text.
+        assertEquals(1, cb1.successes.size());
+        assertEquals("T:hola", cb1.successes.get(0));
+        assertEquals(1, cb2.successes.size());
+        assertEquals("T:mundo", cb2.successes.get(0));
+        assertEquals(2, backend.client.translateCalls);
+        assertEquals(OnDeviceSubtitleTranslator.PairState.READY,
+                translator.pairState("es", "en"));
+    }
+
+    @Test
+    public void prewarmJoinsAnInFlightTranslateDownload() {
+        FakeBackend backend = new FakeBackend();
+        backend.client.deferDownload = true;
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingCallback cb = new RecordingCallback();
+        RecordingPrewarm prewarm = new RecordingPrewarm();
+
+        translator.translate("hola", "es", "en", cb);
+        translator.prewarm("es", "en", prewarm);
+
+        assertEquals(1, backend.client.downloadCalls);
+        assertEquals(1, prewarm.downloading);
+
+        backend.client.pendingDownload.onResult(true, null);
+
+        assertEquals(1, cb.successes.size());
+        assertEquals(1, prewarm.ready);
+        assertEquals(0, prewarm.unavailable);
+    }
+
+    @Test
+    public void secondPrewarmWhileDownloadingDoesNotRedownload() {
+        FakeBackend backend = new FakeBackend();
+        backend.client.deferDownload = true;
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingPrewarm first = new RecordingPrewarm();
+        RecordingPrewarm second = new RecordingPrewarm();
+
+        translator.prewarm("en", "es", first);
+        translator.prewarm("en", "es", second);
+
+        assertEquals(1, backend.client.downloadCalls);
+
+        backend.client.pendingDownload.onResult(true, null);
+
+        assertEquals(1, first.ready);
+        assertEquals(1, second.ready);
+    }
+
+    @Test
+    public void sharedDownloadFailureServesEveryWaiter() {
+        FakeBackend backend = new FakeBackend();
+        backend.client.deferDownload = true;
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingCallback cb = new RecordingCallback();
+        RecordingPrewarm prewarm = new RecordingPrewarm();
+
+        translator.translate("hola", "es", "en", cb);
+        translator.prewarm("es", "en", prewarm);
+        assertEquals(1, backend.client.downloadCalls);
+
+        backend.client.pendingDownload.onResult(false, new RuntimeException("boom"));
+
+        // No waiter is left hanging: the translate reports
+        // unavailable + failure and the prewarm reports unavailable.
+        assertEquals(1, cb.unavailableCalls);
+        assertEquals(1, cb.failures.size());
+        assertTrue(cb.successes.isEmpty());
+        assertEquals(1, prewarm.unavailable);
+        assertEquals(0, prewarm.ready);
+        assertEquals(OnDeviceSubtitleTranslator.PairState.FAILED,
+                translator.pairState("es", "en"));
+    }
+
+    @Test
+    public void staleCompletionDoesNotDisturbTheNewDownload() {
+        FakeBackend backend = new FakeBackend();
+        backend.client.deferDownload = true;
+        OnDeviceSubtitleTranslator translator = new OnDeviceSubtitleTranslator(backend);
+        RecordingCallback cb1 = new RecordingCallback();
+
+        translator.translate("hola", "es", "en", cb1);
+        OnDeviceSubtitleTranslator.Backend.ResultCallback staleDownload =
+                backend.client.pendingDownload;
+
+        translator.cancelAll();
+
+        RecordingCallback cb2 = new RecordingCallback();
+        translator.translate("mundo", "es", "en", cb2);
+        assertEquals(2, backend.client.downloadCalls);
+        assertEquals(OnDeviceSubtitleTranslator.PairState.DOWNLOADING,
+                translator.pairState("es", "en"));
+
+        // The cancelled session's download completes late: it must
+        // neither serve the new waiter nor clear its downloading state.
+        staleDownload.onResult(true, null);
+        assertTrue(cb2.successes.isEmpty());
+        assertEquals(OnDeviceSubtitleTranslator.PairState.DOWNLOADING,
+                translator.pairState("es", "en"));
+
+        backend.client.pendingDownload.onResult(true, null);
+        assertEquals(1, cb2.successes.size());
+        assertEquals("T:mundo", cb2.successes.get(0));
+        assertEquals(OnDeviceSubtitleTranslator.PairState.READY,
+                translator.pairState("es", "en"));
+    }
 }
