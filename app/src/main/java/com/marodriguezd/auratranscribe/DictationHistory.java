@@ -20,16 +20,21 @@ import java.util.concurrent.Executors;
  * exactly like the other plain markers.
  *
  * <p>Format: one line per entry, newest first,
- * {@code <epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>]]}.
+ * {@code <epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>]]]}.
  * Base64 keeps tabs and newlines inside a dictation from breaking the line
  * format, and malformed lines are skipped on load instead of failing the
- * whole history. The two trailing fields are optional: files written before
- * they existed load with a {@code null} surface and
- * {@link #UNKNOWN_DURATION_MS}, and the writer only appends them when a
- * surface or a duration is known, so old and new lines mix freely in one
- * file. The file is capped at {@link #MAX_ENTRIES} entries and each text at
- * {@link #MAX_TEXT_CHARS} characters; the whole load → prepend → write cycle
- * stays cheap because recording runs on a background executor.
+ * whole history. The trailing fields are optional: files written before
+ * they existed load with a {@code null} surface,
+ * {@link #UNKNOWN_DURATION_MS} and a {@code null} raw text, and the writer
+ * only appends them when a surface, a duration or a raw text is known, so
+ * old and new lines mix freely in one file. The raw text is the transcript
+ * as the surface received it from the ASR engine, before refinement, the
+ * dictionary stage and snippet expansion; it is stored only when it differs
+ * from the delivered text (see {@link #normalizeRawText}), so the history
+ * screen can show what the pipeline changed. The file is capped at
+ * {@link #MAX_ENTRIES} entries and each text at {@link #MAX_TEXT_CHARS}
+ * characters; the whole load → prepend → write cycle stays cheap because
+ * recording runs on a background executor.
  *
  * <p>Every surface that delivers a finished dictation records into it: the
  * floating overlay ({@link #SURFACE_BUBBLE}), the voice popup
@@ -82,20 +87,36 @@ public final class DictationHistory {
         /** Dictation duration when the surface measured one, else
          *  {@link #UNKNOWN_DURATION_MS}. */
         public final long durationMs;
+        /** The transcript as the surface received it from the ASR engine,
+         *  before refinement, the dictionary stage and snippet expansion,
+         *  or null when it matched the delivered text (or for entries
+         *  written before the field existed). */
+        public final String rawText;
 
         public Entry(long timestampMillis, String text) {
-            this(timestampMillis, text, null, UNKNOWN_DURATION_MS);
+            this(timestampMillis, text, null, UNKNOWN_DURATION_MS, null);
         }
 
         public Entry(long timestampMillis, String text, String surface, long durationMs) {
+            this(timestampMillis, text, surface, durationMs, null);
+        }
+
+        public Entry(long timestampMillis, String text, String surface, long durationMs,
+                     String rawText) {
             this.timestampMillis = timestampMillis;
             this.text = text;
             this.surface = surface;
             this.durationMs = durationMs;
+            this.rawText = rawText;
         }
 
         public int wordCount() {
             return countWords(text);
+        }
+
+        /** True when a distinct raw transcript is stored for comparison. */
+        public boolean hasRawText() {
+            return rawText != null && !rawText.equals(text);
         }
 
         /** Same stored entry: same timestamp and same text. */
@@ -116,12 +137,23 @@ public final class DictationHistory {
 
     /** Records with the producing surface and, when known, its duration. */
     public static void record(Context context, String text, String surface, long durationMs) {
+        record(context, text, surface, durationMs, null);
+    }
+
+    /**
+     * Records with the surface, its duration and the raw ASR transcript the
+     * surface started from, so the history can show what the pipeline
+     * changed. A raw text that matches the delivered text is not stored
+     * (see {@link #normalizeRawText}).
+     */
+    public static void record(Context context, String text, String surface, long durationMs,
+                              String rawText) {
         if (context == null || text == null || text.trim().isEmpty()) return;
         final Context appContext = context.getApplicationContext();
         final String copy = text;
         RECORD_EXECUTOR.execute(
                 () -> record(appContext.getFilesDir(), copy, System.currentTimeMillis(),
-                        surface, durationMs));
+                        surface, durationMs, rawText));
     }
 
     /**
@@ -138,6 +170,12 @@ public final class DictationHistory {
     /** Synchronous variant that also stores the surface and duration. */
     public static List<Entry> record(File filesDir, String text, long nowMillis,
                                      String surface, long durationMs) {
+        return record(filesDir, text, nowMillis, surface, durationMs, null);
+    }
+
+    /** Synchronous variant that also stores the raw ASR transcript. */
+    public static List<Entry> record(File filesDir, String text, long nowMillis,
+                                     String surface, long durationMs, String rawText) {
         synchronized (RECORD_LOCK) {
             List<Entry> entries = load(filesDir);
             if (text == null || text.trim().isEmpty()) return entries;
@@ -145,13 +183,30 @@ public final class DictationHistory {
             if (trimmed.length() > MAX_TEXT_CHARS) {
                 trimmed = trimmed.substring(0, MAX_TEXT_CHARS);
             }
-            entries.add(0, new Entry(nowMillis, trimmed, surface, durationMs));
+            entries.add(0, new Entry(nowMillis, trimmed, surface, durationMs,
+                    normalizeRawText(rawText, trimmed)));
             while (entries.size() > MAX_ENTRIES) {
                 entries.remove(entries.size() - 1);
             }
             write(filesDir, entries);
             return entries;
         }
+    }
+
+    /**
+     * The stored form of a raw transcript: trimmed, capped at
+     * {@link #MAX_TEXT_CHARS}, and null when there is nothing to compare —
+     * a null or blank raw text, or one that matches the delivered text, so
+     * unchanged dictations carry no redundant copy.
+     */
+    static String normalizeRawText(String rawText, String deliveredText) {
+        if (rawText == null || deliveredText == null) return null;
+        String trimmed = rawText.trim();
+        if (trimmed.isEmpty() || trimmed.equals(deliveredText)) return null;
+        if (trimmed.length() > MAX_TEXT_CHARS) {
+            trimmed = trimmed.substring(0, MAX_TEXT_CHARS);
+        }
+        return trimmed;
     }
 
     /**
@@ -266,6 +321,7 @@ public final class DictationHistory {
         if (text.trim().isEmpty()) return null;
         String surface = null;
         long durationMs = UNKNOWN_DURATION_MS;
+        String rawText = null;
         if (fields.length >= 3 && !fields[2].isEmpty()) surface = fields[2];
         if (fields.length >= 4) {
             try {
@@ -274,7 +330,17 @@ public final class DictationHistory {
                 durationMs = UNKNOWN_DURATION_MS;
             }
         }
-        return new Entry(timestamp, text, surface, durationMs);
+        if (fields.length >= 5 && !fields[4].isEmpty()) {
+            try {
+                String decoded = new String(Base64.getDecoder().decode(fields[4]),
+                        StandardCharsets.UTF_8);
+                // A corrupt raw field costs the comparison, never the entry.
+                if (!decoded.trim().isEmpty()) rawText = decoded;
+            } catch (IllegalArgumentException e) {
+                rawText = null;
+            }
+        }
+        return new Entry(timestamp, text, surface, durationMs, rawText);
     }
 
     private static void write(File filesDir, List<Entry> entries) {
@@ -284,10 +350,20 @@ public final class DictationHistory {
             sb.append(entry.timestampMillis).append('\t')
                     .append(Base64.getEncoder().encodeToString(
                             entry.text.getBytes(StandardCharsets.UTF_8)));
-            if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS) {
+            if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS
+                    || entry.rawText != null) {
                 sb.append('\t').append(entry.surface != null ? entry.surface : "");
-                if (entry.durationMs != UNKNOWN_DURATION_MS) {
-                    sb.append('\t').append(entry.durationMs);
+                if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null) {
+                    // The duration slot stays (empty when unknown) whenever
+                    // a raw text follows, so the fields stay positional.
+                    sb.append('\t');
+                    if (entry.durationMs != UNKNOWN_DURATION_MS) {
+                        sb.append(entry.durationMs);
+                    }
+                    if (entry.rawText != null) {
+                        sb.append('\t').append(Base64.getEncoder().encodeToString(
+                                entry.rawText.getBytes(StandardCharsets.UTF_8)));
+                    }
                 }
             }
             sb.append('\n');

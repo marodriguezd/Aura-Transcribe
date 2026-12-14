@@ -198,7 +198,7 @@ BACKUP_DOMAINS = ("root", "file", "database", "sharedpref", "external")
 # the pin is the explicit, reviewable act of unfreezing.
 FROZEN_FILE_HASHES = {
     "app/src/main/java/com/marodriguezd/auratranscribe/RustInputMethodService.java":
-        "6c5014eaf39194fc8dd40c02689b9a518dbd61f8fcb7cf89ee7290a5750f8c11",
+        "b992589169f4a64f153717f40b347378424f2a8c005bff707bc4eeb61d4f23cb",
     "app/src/main/res/layout/ime_layout.xml":
         "1aba8414dd174d869ce4c609f4c29451b64299faba522ea5cd6af4f40df7605e",
     "app/src/main/res/drawable/bg_ime_key.xml":

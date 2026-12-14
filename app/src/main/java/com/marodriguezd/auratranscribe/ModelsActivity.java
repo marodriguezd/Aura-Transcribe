@@ -1,8 +1,11 @@
 package com.marodriguezd.auratranscribe;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.Formatter;
 import android.util.Log;
 import android.view.View;
@@ -13,6 +16,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -22,6 +26,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -35,8 +40,11 @@ import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class ModelsActivity extends AppCompatActivity {
+public class ModelsActivity extends AppCompatActivity
+        implements LocalModelSettings.Host {
     private static final String TAG = "ModelsActivity";
     private static final long FREE_SPACE_MARGIN = 64L * 1024 * 1024;
 
@@ -94,7 +102,7 @@ public class ModelsActivity extends AppCompatActivity {
     };
 
     /**
-     * One entry of the recommended-packs dialog. Model entries are keyed
+     * One loose-model entry of the recommendations dialog. Model entries are keyed
      * by their {@link ModelLanguageGrades} key and resolved against
      * {@link #MODEL_LINKS} for name and size (and against
      * {@link ModelDownloadCatalog} for the download itself), so the
@@ -191,6 +199,43 @@ public class ModelsActivity extends AppCompatActivity {
 
     private final ModelDownloadService.Listener downloadListener = this::applyDownloadSnapshot;
 
+    // ------------------------------------------------ local LLM hosting
+    //
+    // The Models screen also hosts the local language-model management
+    // (LocalModelSettings) since 1.2: it is a model, and this is where
+    // users look for it. The post-processing screen keeps its own host
+    // instance as the secondary access.
+
+    private final ExecutorService llmIoExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "local-llm-models-io");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Handler llmMainHandler = new Handler(Looper.getMainLooper());
+
+    private final NotificationPermissionFlow llmDownloadPermission =
+            new NotificationPermissionFlow();
+    private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        Runnable start = llmDownloadPermission.takePending();
+                        if (start == null) return;
+                        if (NotificationPermissionFlow.wasDenied(result)) {
+                            snackbar(getString(R.string.debug_model_notification_denied));
+                        }
+                        start.run();
+                    });
+
+    private LocalModelSettings localModels;
+
+    private final ActivityResultLauncher<String[]> pickLlmLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && localModels != null) localModels.importUri(uri);
+            });
+
+    private TextView txtLlmSummary;
+    private View btnManageLlm;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -221,12 +266,25 @@ public class ModelsActivity extends AppCompatActivity {
                 v -> ModelDownloadService.cancelDownload(this));
 
         findViewById(R.id.btn_model_links).setOnClickListener(v -> showLinksDialog());
-        View btnPacks = findViewById(R.id.btn_recommended_packs);
-        if (btnPacks != null) btnPacks.setOnClickListener(v -> showModelPacksDialog());
-        View btnModels = findViewById(R.id.btn_recommended_models);
-        if (btnModels != null) btnModels.setOnClickListener(v -> showRecommendedModelsDialog());
+        View btnRecommendations = findViewById(R.id.btn_recommendations);
+        if (btnRecommendations != null) {
+            btnRecommendations.setOnClickListener(v -> showRecommendationsDialog());
+        }
+
+        localModels = new LocalModelSettings(new SettingsManager(this), this);
+        txtLlmSummary = findViewById(R.id.txt_llm_summary);
+        btnManageLlm = findViewById(R.id.btn_manage_llm);
+        if (btnManageLlm != null) {
+            btnManageLlm.setOnClickListener(v -> localModels.showModelsDialog());
+        }
 
         loadConfigAndSetup();
+    }
+
+    @Override
+    protected void onDestroy() {
+        llmIoExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     private static final String[] CONFIG_KEYS = {
@@ -255,6 +313,10 @@ public class ModelsActivity extends AppCompatActivity {
             for (String key : CONFIG_KEYS) {
                 snapshot.put(key, MarkerFileHelper.readString(this, key, ""));
             }
+            // The engine implements only the CPU backend, and the
+            // Models card now says so as plain text instead of offering
+            // a selector that cannot change anything. The marker itself
+            // is still normalized here because Rust reads it directly.
             if (!"cpu".equals(snapshot.get(MarkerStore.HARDWARE_BACKEND))) {
                 MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu");
                 snapshot.put(MarkerStore.HARDWARE_BACKEND, "cpu");
@@ -265,7 +327,6 @@ public class ModelsActivity extends AppCompatActivity {
                 setupLanguageSpinner();
                 setupThreadsSpinner();
                 setupStreamLatencySpinner();
-                setupBackendSpinner();
                 setupCloudAsrControls();
 
                 com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
@@ -290,8 +351,20 @@ public class ModelsActivity extends AppCompatActivity {
         // finished while this screen was not visible.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         lastDownloadStatus = snapshot.status;
-        applyDownloadSnapshot(snapshot);
+        if (isLlmSnapshot(snapshot)) {
+            // A loose companion download belongs to the LLM section;
+            // seed it silently, like the post-processing screen does.
+            if (localModels != null) localModels.onDownloadState(snapshot, true);
+        } else {
+            applyDownloadSnapshot(snapshot);
+        }
         if (snapshot.status == ModelDownloadService.Status.DONE) refreshList();
+        if (localModels != null) localModels.showSummaryAsync();
+    }
+
+    /** A loose companion (LLM) download, not a pack and not an ASR model. */
+    private static boolean isLlmSnapshot(ModelDownloadService.Snapshot snapshot) {
+        return snapshot.kind == ModelDownloadService.Kind.LLM && snapshot.packTitle == null;
     }
 
     @Override
@@ -329,6 +402,11 @@ public class ModelsActivity extends AppCompatActivity {
     private void applyDownloadSnapshot(ModelDownloadService.Snapshot snapshot) {
         if (downloadArea == null) return;
         ModelDownloadService.Status previousStatus = lastDownloadStatus;
+        if (isLlmSnapshot(snapshot)) {
+            lastDownloadStatus = snapshot.status;
+            if (localModels != null) localModels.onDownloadState(snapshot, false);
+            return;
+        }
         boolean transition = snapshot.status != previousStatus;
         lastDownloadStatus = snapshot.status;
         switch (snapshot.status) {
@@ -524,19 +602,6 @@ public class ModelsActivity extends AppCompatActivity {
         });
     }
 
-    private void setupBackendSpinner() {
-        Spinner spinner = findViewById(R.id.spinner_backend);
-        if (spinner == null) return;
-
-        List<String> labels = new ArrayList<>(1);
-        labels.add(getString(R.string.models_backend_cpu));
-        spinner.setAdapter(spinnerAdapter(labels));
-        spinner.setSelection(0, false);
-
-        spinner.setEnabled(false);
-        spinner.setAlpha(1f);
-    }
-
     /**
      * Wires the optional cloud transcription (BYOK) card. This screen is
      * its home because it is a transcription-engine choice, next to the
@@ -552,6 +617,13 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupCloudAsrControls() {
         Spinner engineSpinner = findViewById(R.id.spinner_cloud_engine);
         if (engineSpinner == null) return;
+        // The cloud engine's only consumer is file transcription: link
+        // straight to it from the card that configures it.
+        View openFile = findViewById(R.id.btn_cloud_open_file);
+        if (openFile != null) {
+            openFile.setOnClickListener(v ->
+                    startActivity(new Intent(this, TranscribeFileActivity.class)));
+        }
         View cloudArea = findViewById(R.id.cloud_asr_area);
         Spinner providerSpinner = findViewById(R.id.spinner_cloud_provider);
         TextInputLayout urlLayout = findViewById(R.id.layout_cloud_api_url);
@@ -715,6 +787,19 @@ public class ModelsActivity extends AppCompatActivity {
             String deviceKey = ModelRecommendation.modelKeyFor(
                     ModelRecommendation.recommendForDevice(this));
 
+            // The active pack, when the running pair is one: the two
+            // active pieces must be a pack's pair and the local provider
+            // must be the selected stage — a pack is a pipeline
+            // configuration, so a pair left behind by a provider switch
+            // is a manual assembly, not the active pack.
+            SettingsManager settings = new SettingsManager(this);
+            String activeLlm = SettingsManager.PROVIDER_LOCAL_LLM.equals(
+                    settings.getProviderId())
+                    ? new LocalLlmModelStore(getFilesDir()).getActiveModelName() : "";
+            ModelPacks.PackId activePackId = ModelPacks.activePack(
+                    active, activeLlm, settings.getDeviceRamTier());
+
+            final ModelPacks.PackId activePackFinal = activePackId;
             final String activeFinal = active;
             final List<String> namesFinal = names;
             runOnUiThread(() -> {
@@ -739,6 +824,14 @@ public class ModelsActivity extends AppCompatActivity {
                             modelBadgeLine(
                                     ModelSurfaceRecommendation.keyForFileName(name), deviceKey),
                             name, name.equals(activeFinal));
+                }
+                TextView packView = findViewById(R.id.txt_active_pack);
+                if (activePackFinal != null) {
+                    packView.setText(getString(R.string.modelpack_active_line,
+                            getString(packTitleRes(activePackFinal))));
+                    packView.setVisibility(View.VISIBLE);
+                } else {
+                    packView.setVisibility(View.GONE);
                 }
             });
         });
@@ -914,16 +1007,19 @@ public class ModelsActivity extends AppCompatActivity {
 
     // --- Real packs: one speech model + its companion LLM -------------
 
-    /**
-     * The packs dialog: one card per pack from {@link ModelPacks}, with
-     * both pieces named, the pair's total size, the per-piece state and
-     * — for this phone's tier — the honest form of the pack (full,
-     * degraded companion, or marked for higher tiers, never silently
-     * installable). Tapping an installed pack activates it in place.
-     */
-    private void showModelPacksDialog() {
+    /** The pack states for this phone, with its tier's recommended id. */
+    private static final class PackStates {
+        final ModelPacks.PackState[] states;
+        final ModelPacks.PackId recommendedId;
+
+        PackStates(ModelPacks.PackState[] states, ModelPacks.PackId recommendedId) {
+            this.states = states;
+            this.recommendedId = recommendedId;
+        }
+    }
+
+    private PackStates computePackStates() {
         DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
-        ModelPacks.PackId recommendedId = ModelPacks.recommendedPackForTier(tier);
         java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
         java.util.Map<String, Long> llmFiles = llmFileSizes();
         java.util.Set<String> asrVerified = verifiedAsrFiles();
@@ -935,15 +1031,65 @@ public class ModelsActivity extends AppCompatActivity {
                     ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
                     asrVerified, llmVerified);
         }
-        ArrayAdapter<ModelPacks.PackState> adapter = linkAdapter(states, (row, position) -> {
-            ModelPacks.PackState state = states[position];
-            bindPackRow(row, state, state.resolved.def.id == recommendedId);
-        });
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.modelpack_dialog_title)
-                .setAdapter(adapter, (d, which) -> onPackTapped(states[which]))
+        return new PackStates(states, ModelPacks.recommendedPackForTier(tier));
+    }
+
+    /**
+     * The one recommendations dialog: the real packs first (one row per
+     * pack from {@link ModelPacks}, with both pieces named, the pair's
+     * total size, the per-piece state and — for this phone's tier — the
+     * honest form of the pack; tapping an installed pack activates it in
+     * place), then the loose-model picks under their own header. It
+     * replaces the two near-homonym dialogs whose titles collided: the
+     * "Recommended packs" button opened a dialog titled "Model packs",
+     * and the "Recommended models" button opened one titled
+     * "Recommended packs" — one button, one dialog, no collision.
+     */
+    private void showRecommendationsDialog() {
+        PackStates packs = computePackStates();
+        String languageTag = currentLanguageTag();
+        String recommendedKey = ModelRecommendation.modelKeyFor(
+                ModelRecommendation.recommendForDevice(this));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.models_recommendations)
                 .setPositiveButton(android.R.string.ok, null)
-                .show();
+                .create();
+        content.addView(recommendationHeader(R.string.modelpack_dialog_title));
+        for (ModelPacks.PackState state : packs.states) {
+            View row = getLayoutInflater().inflate(
+                    R.layout.item_model_link, content, false);
+            bindPackRow(row, state, state.resolved.def.id == packs.recommendedId);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onPackTapped(state);
+            });
+            content.addView(row);
+        }
+        content.addView(recommendationHeader(R.string.models_recommended_models));
+        for (RecommendedPack pack : RECOMMENDED_PACKS) {
+            View row = getLayoutInflater().inflate(
+                    R.layout.item_model_link, content, false);
+            bindRecommendedRow(row, pack, languageTag, recommendedKey);
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onRecommendedPackTapped(pack);
+            });
+            content.addView(row);
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(content);
+        dialog.setView(scroll);
+        dialog.show();
+    }
+
+    private View recommendationHeader(int textRes) {
+        TextView header = (TextView) getLayoutInflater().inflate(
+                R.layout.item_recommendation_header, null);
+        header.setText(textRes);
+        return header;
     }
 
     private void bindPackRow(View row, ModelPacks.PackState state, boolean recommended) {
@@ -969,6 +1115,10 @@ public class ModelsActivity extends AppCompatActivity {
     private String packDescText(ModelPacks.PackState state, String asrName, String llmName) {
         StringBuilder text = new StringBuilder(
                 getString(R.string.modelpack_pieces, asrName, llmName));
+        // What the pair is for, not just what it contains: the gain
+        // (live or finished-phrase dictation, cleanup strength) is the
+        // reason to pick one pack over another.
+        text.append(' ').append(getString(packWhyRes(state.resolved.def.id)));
         if (state.resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             // Said before installing, never after a silent failure.
             text.append(' ').append(getString(R.string.modelpack_degraded_note, llmName));
@@ -1018,6 +1168,25 @@ public class ModelsActivity extends AppCompatActivity {
                     getString(tierNameRes(state.resolved.def.minTier))));
             return;
         }
+        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
+                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+            // The one state whose tap used to surprise: a piece is here
+            // under the right name but is not the verified catalog
+            // file, and installing replaces it. Name the action and ask
+            // first instead of replacing on a bare tap.
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(title)
+                    .setMessage(R.string.modelpack_unverified_confirm)
+                    .setPositiveButton(R.string.modelpack_redownload,
+                            (d, w) -> startPackInstallChecked(state, title))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return;
+        }
+        startPackInstallChecked(state, title);
+    }
+
+    private void startPackInstallChecked(ModelPacks.PackState state, String title) {
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
@@ -1107,6 +1276,18 @@ public class ModelsActivity extends AppCompatActivity {
         return sizes;
     }
 
+    private static int packWhyRes(ModelPacks.PackId id) {
+        switch (id) {
+            case LIGHT:
+                return R.string.modelpack_why_light;
+            case STANDARD:
+                return R.string.modelpack_why_standard;
+            case QUALITY:
+            default:
+                return R.string.modelpack_why_quality;
+        }
+    }
+
     private static int packTitleRes(ModelPacks.PackId id) {
         switch (id) {
             case LIGHT:
@@ -1131,55 +1312,46 @@ public class ModelsActivity extends AppCompatActivity {
         }
     }
 
-    private void showRecommendedModelsDialog() {
-        String languageTag = currentLanguageTag();
-        String recommendedKey = ModelRecommendation.modelKeyFor(
-                ModelRecommendation.recommendForDevice(this));
-        ArrayAdapter<RecommendedPack> adapter = linkAdapter(RECOMMENDED_PACKS, (row, position) -> {
-            RecommendedPack pack = RECOMMENDED_PACKS[position];
-            ModelLink link = linkForKey(pack.modelKey);
-            TextView nameView = row.findViewById(R.id.txt_link_name);
-            TextView sizeView = row.findViewById(R.id.txt_link_size);
-            TextView gradeView = row.findViewById(R.id.txt_link_grade);
-            if (link != null) {
-                nameView.setText(link.name);
-                sizeView.setText(link.size);
-            } else {
-                nameView.setText(pack.titleRes);
-                sizeView.setText("");
-            }
-            ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
-            // Model packs carry the same grade line as the download
-            // links (surface picks included); the post-processing
-            // shortcut is not a model and gets none.
-            String gradeLine = link != null
-                    ? ModelLanguageGrades.formatGradeLine(
-                            getResources(), languageTag, pack.modelKey, recommendedKey)
-                    : null;
-            if (gradeLine == null) {
-                gradeView.setVisibility(View.GONE);
-            } else {
-                gradeView.setText(gradeLine);
-                gradeView.setVisibility(View.VISIBLE);
-            }
-        });
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.models_recommended_packs_title)
-                .setAdapter(adapter, (d, which) -> {
-                    RecommendedPack pack = RECOMMENDED_PACKS[which];
-                    if (pack.isPostProcessSettings) {
-                        startActivity(new Intent(this, PostProcessSettingsActivity.class));
-                    } else {
-                        ModelDownloadCatalog.Entry entry =
-                                ModelDownloadCatalog.forKey(pack.modelKey);
-                        ModelLink link = linkForKey(pack.modelKey);
-                        if (entry != null && link != null) {
-                            startCatalogDownload(entry, link.name);
-                        }
-                    }
-                })
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+    /** Binds one loose-model pick of the recommendations dialog. */
+    private void bindRecommendedRow(View row, RecommendedPack pack,
+                                    String languageTag, String recommendedKey) {
+        ModelLink link = linkForKey(pack.modelKey);
+        TextView nameView = row.findViewById(R.id.txt_link_name);
+        TextView sizeView = row.findViewById(R.id.txt_link_size);
+        TextView gradeView = row.findViewById(R.id.txt_link_grade);
+        if (link != null) {
+            nameView.setText(link.name);
+            sizeView.setText(link.size);
+        } else {
+            nameView.setText(pack.titleRes);
+            sizeView.setText("");
+        }
+        ((TextView) row.findViewById(R.id.txt_link_desc)).setText(pack.descRes);
+        // Model picks carry the same grade line as the download links
+        // (surface picks included); the post-processing shortcut is not
+        // a model and gets none.
+        String gradeLine = link != null
+                ? ModelLanguageGrades.formatGradeLine(
+                        getResources(), languageTag, pack.modelKey, recommendedKey)
+                : null;
+        if (gradeLine == null) {
+            gradeView.setVisibility(View.GONE);
+        } else {
+            gradeView.setText(gradeLine);
+            gradeView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void onRecommendedPackTapped(RecommendedPack pack) {
+        if (pack.isPostProcessSettings) {
+            startActivity(new Intent(this, PostProcessSettingsActivity.class));
+            return;
+        }
+        ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(pack.modelKey);
+        ModelLink link = linkForKey(pack.modelKey);
+        if (entry != null && link != null) {
+            startCatalogDownload(entry, link.name);
+        }
     }
 
     private void handleModelImportUri(Uri uri) {
@@ -1348,4 +1520,51 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private native void reloadModelNative(ModelsActivity activity);
+
+    // ------------------------------------------------ LocalModelSettings.Host
+
+    @Override
+    public Context context() {
+        return this;
+    }
+
+    @Override
+    public ExecutorService ioExecutor() {
+        return llmIoExecutor;
+    }
+
+    @Override
+    public Handler mainHandler() {
+        return llmMainHandler;
+    }
+
+    @Override
+    public boolean isGone() {
+        return isFinishing() || isDestroyed();
+    }
+
+    @Override
+    public void setManageEnabled(boolean enabled) {
+        if (btnManageLlm != null) btnManageLlm.setEnabled(enabled);
+    }
+
+    @Override
+    public void launchModelPicker() {
+        pickLlmLauncher.launch(new String[]{"*/*"});
+    }
+
+    @Override
+    public void startDownloadWithPermission(Runnable start) {
+        llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
+    }
+
+    @Override
+    public void onModelSummary(String summary, boolean hasValidModel) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(summary);
+    }
+
+    @Override
+    public void onModelProgressText(String text) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(text);
+    }
 }

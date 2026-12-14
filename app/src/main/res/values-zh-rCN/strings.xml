@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">完全离线、私密、快速。</string>
+    <string name="setup_card_title">设置 Aura</string>
+    <string name="setup_card_subtitle">只需几个简短步骤，Aura 就能随处听写。最后一步是可选的。</string>
+    <string name="setup_step_model">下载语音模型</string>
+    <string name="setup_step_overlay">允许悬浮气泡显示在其他应用上层</string>
+    <string name="setup_step_accessibility">可选：无障碍——直接插入并学习您的纠正</string>
 
     <string name="section_ime">备选方案：语音键盘</string>
     <string name="desc_ime">想要专用键盘？启用 Aura Transcribe 键盘，然后在需要语音输入时从键盘切换器切换到它。</string>
@@ -48,12 +53,15 @@
     <string name="subtitle_source_language_saved">音频语言已保存</string>
 
     <string name="setting_subtitle_translation">字幕翻译</string>
-    <string name="setting_subtitle_translation_desc">识别后翻译实时字幕。“自动（原语言）”保留说话的语言。翻译需要设备端引擎，而当前版本尚未包含，因此字幕暂时保留原语言。</string>
+    <string name="setting_subtitle_translation_desc">识别后翻译实时字幕。“自动（原语言）”保留说话的语言。翻译通过 Google ML Kit 在设备端运行：语言包在首次需要时下载（通过 Google Play 服务），之后可离线使用；没有语言包时，字幕保留原语言。</string>
     <string name="subtitle_translation_auto">自动（原语言）</string>
     <string name="live_subs_title">实时字幕</string>
     <string name="live_subs_desc">选择字幕语言，然后开始为设备音频生成字幕。</string>
     <string name="subtitle_translation_saved">字幕翻译已保存</string>
     <string name="subs_translation_unavailable">此设备不支持字幕翻译；将显示原语言。</string>
+    <string name="subtitle_translation_downloading">正在下载翻译模型…</string>
+    <string name="subtitle_translation_ready">翻译模型已就绪</string>
+    <string name="subtitle_translation_download_failed">无法下载翻译模型；字幕将保留原语言</string>
 
     <!-- Speech model management (transcribe.cpp GGUF backend) -->
     <string name="models_title">语音模型</string>
@@ -72,7 +80,7 @@
     <string name="models_import_unverified_note">手动导入的模型不会经过校验。只有在应用内下载的模型才会按其固定的校验和进行核对。</string>
     <string name="models_links">模型下载地址</string>
     <string name="models_links_title">模型下载</string>
-    <string name="models_recommended_packs">推荐模型包</string>
+    <string name="models_recommendations">推荐</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
@@ -80,15 +88,21 @@
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_quality_title">质量包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>
+    <string name="modelpack_why_light">为何选此包：最轻量的组合，快速听写完整句子并做基础本地清理，低配手机也能流畅运行。</string>
+    <string name="modelpack_why_standard">为何选此包：实时听写，说话时即时显示文字，并提供强大均衡的本地清理。</string>
+    <string name="modelpack_why_quality">为何选此包：对完整句子和录音听写最准确，并配有最大的清理模型。</string>
     <string name="modelpack_degraded_note">在这部手机上，清理模型为 %1$s：完整版需要更多内存。</string>
     <string name="modelpack_quality_no_german">清理模型不支持德语。</string>
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
+    <string name="modelpack_active_line">当前模型包：%1$s</string>
     <string name="modelpack_status_installed">已安装</string>
     <string name="modelpack_status_install">安装模型包</string>
     <string name="modelpack_status_missing_llm">只差清理模型 · %1$s</string>
     <string name="modelpack_status_missing_asr">只差语音模型 · %1$s</string>
     <string name="modelpack_status_needs_tier">适用于 %1$s 的手机</string>
     <string name="modelpack_status_unverified">已有一个同名文件，但它不是经过校验的那个；安装时会将其替换</string>
+    <string name="modelpack_unverified_confirm">此包的一个组件以正确的名称存在于手机上，但它不是目录中经过验证的文件。重新下载并替换它吗？</string>
+    <string name="modelpack_redownload">重新下载</string>
     <string name="modelpack_tier_baseline">4 GB 内存或更少</string>
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>
@@ -101,7 +115,6 @@
     <string name="pack_install_failed">无法安装模型包 %1$s，未启用任何内容。</string>
     <string name="pack_activated">模型包已启用：%1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
-    <string name="models_recommended_packs_title">推荐模型</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（210 MB）</string>
     <string name="model_desc_sensevoice">英文、中文、粤语、日文、韩文；快速</string>
@@ -195,6 +208,11 @@
     <string name="pp_prompt_formal_name">正式</string>
     <string name="pp_prompt_casual_name">随意</string>
     <string name="pp_prompt_very_casual_name">非常随意</string>
+    <string name="pp_style_chips_label">润色风格</string>
+    <string name="pp_style_chip_custom">自定义</string>
+    <string name="first_run_style_body">此套餐还会在本机为你的听写做清理。现在选择清理的语气——随时可在设置中更改。</string>
+    <string name="first_run_style_continue">继续</string>
+    <string name="first_run_style_skip">跳过</string>
     <string name="pp_style_section">风格</string>
     <string name="pp_style_english_only">风格规则仅适用于英语听写。</string>
     <string name="pp_style_context_personal">个人</string>
@@ -263,12 +281,17 @@
     <string name="cw_card_title">自定义词语</string>
     <string name="cw_card_subtitle">把发音与您的术语相近的误识别词语替换掉。适用于所有模型，完全离线。</string>
     <string name="cw_card_button">编辑自定义词语</string>
+    <string name="dict_candidates_pending">%1$d 个学到的词待确认</string>
+
     <string name="cw_title">自定义词语</string>
     <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>
     <string name="cw_saved">已保存</string>
     <string name="cw_save_error">保存词典失败</string>
     <string name="cw_auto_learn_enable">自动学习纠正过的词语</string>
+    <string name="cw_auto_learn_desc">当你在听写后立即纠正一个词语时，Aura 会记住这次纠正；同样的纠正出现两次后，它会加入你的词典。在其他应用中，只有在 Aura 键盘或无障碍服务启用时，Aura 才能看到你的纠正；你在笔记中所做的编辑始终能教会它。</string>
+    <string name="cw_auto_learn_status_active">学习功能当前处于启用状态。</string>
+    <string name="cw_auto_learn_status_no_surface">已开启，但当前未在观察其他应用：切换到 Aura 键盘或启用无障碍服务，Aura 才能在那里看到你的纠正。</string>
     <string name="cw_search_hint">搜索单词</string>
     <string name="cw_empty">暂无自定义单词。请添加希望正确识别的姓名、地名和术语。</string>
     <string name="cw_no_results">没有与搜索匹配的单词。</string>
@@ -290,8 +313,20 @@
     <string name="cw_candidate_discard">丢弃</string>
     <string name="cw_candidate_accepted">已加入您的词典</string>
     <string name="cw_candidate_discarded">已丢弃该候选词</string>
+    <string name="cw_origin_learned">从你的纠正中学到的</string>
     <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
     <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
+    <string name="cw_terms_title">术语</string>
+    <string name="cw_terms_subtitle">带有正确拼写的名称、品牌和行话。当听写的词听起来像其中某个术语时，Aura 会改为写出该术语——即使是第一次听错、在任何纠正存在之前。</string>
+    <string name="cw_terms_empty">还没有术语。添加你希望被准确写出的名称和词语。</string>
+    <string name="cw_terms_add">添加术语</string>
+    <string name="cw_term_add_title">添加术语</string>
+    <string name="cw_term_edit_title">编辑术语</string>
+    <string name="cw_term_hint">术语</string>
+    <string name="cw_term_invalid">术语只是正确拼写——如需替换，请在上方列表中添加 madriz =&gt; Madrid 这样的词对</string>
+    <string name="cw_term_delete_title">删除术语？</string>
+    <string name="cw_term_delete_message">“%1$s”将从你的术语中移除。</string>
+    <string name="cw_term_deleted">术语已删除</string>
     <string name="snip_card_button">编辑片段</string>
     <string name="snip_title">片段</string>
     <string name="snip_subtitle">听写时说出触发短语，Aura 就会插入保存的文本：电子邮件签名、地址、常用回复。适用于悬浮气泡、任何模型，完全离线。</string>
@@ -366,6 +401,7 @@
     <string name="rec_listening_tap_stop">正在聆听…（点击停止）</string>
     <string name="rec_processing">正在处理…</string>
     <string name="rec_refining">正在润色…</string>
+    <string name="rec_cancelled">已取消</string>
 
     <!-- File transcription (TranscribeFileActivity) -->
     <string name="file_preparing">正在准备…</string>
@@ -384,6 +420,7 @@
     <string name="file_error_no_speech">错误：音频文件中未检测到语音</string>
     <string name="file_error_decode">错误：无法解码音频文件。</string>
     <string name="file_error_timeout">等待转写分块超时</string>
+    <string name="file_error_transcription_failed">转写失败。语音模型报告了一个问题；请重试或选择其他模型。</string>
 
     <!-- Live subtitles (permission toasts, overlay, notification) -->
     <string name="subs_grant_overlay_permission">请授予“显示在其他应用上层”权限</string>
@@ -392,6 +429,7 @@
     <string name="subs_overlay_required">字幕需要悬浮窗权限</string>
     <string name="subs_screen_capture_denied">截屏已被拒绝</string>
     <string name="subs_waiting_for_audio">等待音频…</string>
+    <string name="subs_status_problem">字幕已停止：语音模型出现问题</string>
     <string name="subs_notification_active">实时字幕运行中</string>
     <string name="subs_notification_recording">正在录制内部音频…</string>
     <string name="subs_notification_stop">停止</string>
@@ -402,6 +440,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_stop">停止</string>
     <string name="ime_cancelled">转写已取消</string>
+    <string name="ime_status_problem">出了点问题</string>
     <string name="file_cancelled">转写已取消</string>
 
     <!-- Debug model download errors (shown in the retry dialog) -->
@@ -422,6 +461,8 @@
     <string name="floating_status_idle">点击气泡说话</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
+    <string name="floating_status_deleted">已删除上一条听写</string>
+    <string name="floating_status_problem">出了点问题</string>
     <string name="floating_status_inserted">✓ 已插入</string>
     <string name="floating_status_copied">✓ 已复制——长按即可粘贴</string>
     <string name="floating_dismiss_description">暂时隐藏气泡</string>
@@ -429,6 +470,9 @@
     <string name="floating_notification_hidden_body">气泡已隐藏——点按即可重新显示</string>
     <string name="floating_action_insert">插入</string>
     <string name="floating_hint_tap_or_hold">点按听写 · 长按气泡说话</string>
+    <string name="floating_tutorial_title">认识一下悬浮气泡</string>
+    <string name="floating_tutorial_body">点按气泡即可听写，或按住它说话、松开完成。把它拖到 ✕ 上可隐藏十分钟。文本的去向：开启无障碍后，文本会直接输入到输入框中；未开启时，文本会暂存在剪贴板，点按此卡片上的「插入」按钮即可放入。</string>
+    <string name="floating_tutorial_dismiss">知道了</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
     <string name="floating_bubble_mode_compact">紧凑气泡</string>
@@ -437,10 +481,10 @@
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="restricted_guide_title">Android 需要多做一步</string>
     <string name="restricted_guide_intro">Aura 是从 Google Play 以外安装的，因此 Android 会阻止此权限，直到您允许一次受限设置。不到一分钟即可完成：</string>
-    <string name="restricted_guide_step1">1. 打开 Aura 的应用信息页面（下方按钮）。</string>
-    <string name="restricted_guide_step2">2. 点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
-    <string name="restricted_guide_step3_overlay">3. 回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
-    <string name="restricted_guide_step3_accessibility">3. 回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
+    <string name="restricted_guide_step1">打开 Aura 的应用信息页面（下方按钮）。</string>
+    <string name="restricted_guide_step2">点按右上角的三个点（⋮），选择“允许受限设置”，并用 PIN 或指纹确认。</string>
+    <string name="restricted_guide_step3_overlay">回到这里重新开启悬浮气泡：Android 现在会允许您开启“显示在其他应用上层”。</string>
+    <string name="restricted_guide_step3_accessibility">回到这里继续：Android 现在会允许您开启 Aura 的无障碍服务。</string>
     <string name="restricted_guide_open_app_info">打开应用信息</string>
     <string name="restricted_guide_continue">已完成 — 继续</string>
     <string name="restricted_guide_later">暂不</string>
@@ -460,14 +504,20 @@
     <string name="a11y_disclosure_title">自动插入听写文本吗？</string>
     <string name="a11y_disclosure_intro">Aura Transcribe 可以把您听写的内容直接放入您在其他应用中使用的文本框。Android 仅在获得无障碍权限后才允许这样做，由您决定——在询问之前，这里会准确说明含义。</string>
     <string name="a11y_disclosure_what_title">应用能看到什么</string>
-    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。</string>
+    <string name="a11y_disclosure_what_body">开启后，该服务可以读取当前光标所在的文本框，以便在其中插入听写内容并正确放置光标。它不会读取屏幕其他部分，不会浏览您的应用，也不会收集或存储输入框中的任何内容。它还会留意您对刚插入文本所做的修改，从而从您的纠正中学习。</string>
     <string name="a11y_disclosure_why_title">为什么是可选项</string>
     <string name="a11y_disclosure_why_body">其他功能都不需要它。关闭无障碍权限时，听写结果会复制到剪贴板，由您自行粘贴——多一步操作，无需额外权限。</string>
+    <string name="a11y_disclosure_unlocks_title">它能解锁什么</string>
+    <string name="a11y_disclosure_unlocks_body">开启无障碍权限后，会启用三项功能。听写内容会直接插入输入框，无需经过剪贴板。悬浮气泡会跟随您正在使用的文本框，并停靠在光标旁边。此外，Aura 会从您的纠正中学习：当您修正它刚插入的词时，它会把纠正保存在您的个人词典中——仅保存在本设备上——这样下次同一个词就能直接输出正确结果。</string>
     <string name="a11y_disclosure_control_title">始终由您掌控</string>
     <string name="a11y_disclosure_control_body">在您于 Android 设置中开启之前不会启用任何功能，您可以随时在那里撤销，或在 Aura Transcribe 内关闭悬浮气泡。</string>
     <string name="a11y_disclosure_consent">前往无障碍设置</string>
     <string name="a11y_disclosure_decline">暂不</string>
     <string name="a11y_disclosure_no_settings">无法在此设备上打开 Android 设置。</string>
+    <string name="a11y_disclosure_status_enabled">无障碍已开启。悬浮气泡现在可以直接插入听写内容，并从您的纠正中学习。点按「完成」，开启气泡，试着听写一段话。</string>
+    <string name="a11y_disclosure_status_not_yet">无障碍尚未开启。如果 Android 阻止了开关，请点按「重试」：指南会先带您允许受限设置。然后在无障碍设置中开启 Aura。</string>
+    <string name="a11y_disclosure_done">完成</string>
+    <string name="a11y_disclosure_retry">重试</string>
     <string name="a11y_copied_to_clipboard">已复制到剪贴板——去需要的地方粘贴吧</string>
     <string name="accessibility_paste_failed">粘贴文本失败</string>
     <string name="floating_card_title">悬浮听写与无障碍</string>
@@ -476,6 +526,7 @@
     <string name="desc_floating_field_scope">当您在其他应用中聚焦文本框时气泡出现，否则自动隐藏。需要无障碍权限。</string>
     <string name="btn_overlay_permission">悬浮窗权限</string>
     <string name="btn_accessibility_permission">无障碍权限</string>
+    <string name="desc_floating_accessibility_gain">开启无障碍后：听写内容会直接输入到输入框中，Aura 还会学习您纠正的词。</string>
 
     <!-- Audio input / microphone selection -->
     <string name="section_audio_input">音频输入与麦克风</string>
@@ -510,7 +561,7 @@
     <string name="pp_local_models_recommended">推荐模型</string>
     <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
     <string name="pp_local_model_desc_qwen3_06b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 快速清理，小内存手机也能用正式/随意预设</string>
-    <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · Q4_K_M（约 1.0 GB）— 标点、列表与自我纠正更好</string>
+    <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · UD-IQ2_M（约 0.7 GB）— 标点、列表与自我纠正更好</string>
     <string name="pp_local_model_desc_qwen3_4b">8 GB+ 内存可选 · Q4_K_M（约 2.5 GB）— 更适合语音编辑和其他语言听写</string>
     <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>
     <string name="pp_local_model_fit_too_large">超出本设备内存上限 — 已跳过以防止崩溃</string>
@@ -563,6 +614,9 @@
     <string name="home_history_search_hint">搜索历史</string>
     <string name="home_history_no_results">没有与搜索匹配的听写。</string>
     <string name="home_history_delete">删除条目</string>
+    <string name="home_history_raw_label">原始转录</string>
+    <string name="home_history_show_raw">显示原始转录</string>
+    <string name="home_history_hide_raw">隐藏原始转录</string>
     <string name="home_history_today">今天</string>
     <string name="home_history_yesterday">昨天</string>
     <string name="settings_tab_appearance">外观</string>
@@ -612,4 +666,14 @@
     <string name="file_cloud_transcribing">正在使用云服务商转写…</string>
     <string name="file_cloud_fallback">云服务商无法转写此文件，因此改用了设备上的模型。</string>
     <string name="file_cloud_not_configured">云端转写尚未完整配置，因此改用了设备上的模型。</string>
+    <string name="models_llm_section">本地语言模型</string>
+    <string name="models_llm_desc">当后处理使用本地提供商时，在设备上润色听写文本的伙伴模型。与语音模型一样，在应用内下载并校验。</string>
+    <string name="pp_prompts_explainer">此处选择的配置文件是基础。样式上下文（“样式”标签页）可针对个人、工作、邮件或其他场景替换它，而下方的按应用规则会为该应用替换前两者。</string>
+    <string name="pp_open_style">打开“样式”标签页</string>
+    <string name="models_cloud_asr_open_file">转录文件</string>
+    <string name="file_engine_change">更换引擎</string>
+    <string name="models_advanced_section">高级</string>
+    <string name="models_section_local">本地模型</string>
+    <string name="models_section_api">API 模型</string>
+    <string name="models_section_engine">引擎设置</string>
 </resources>
