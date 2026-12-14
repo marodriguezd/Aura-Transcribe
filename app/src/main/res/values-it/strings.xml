@@ -93,6 +93,11 @@
     <string name="modelpack_tier_mid">circa 6 GB di RAM</string>
     <string name="modelpack_tier_high">8 GB di RAM o più</string>
     <string name="pack_installed">Pacchetto installato: %1$s. Il suo modello vocale e quello di pulizia sono ora attivi.</string>
+    <string name="refine_offer_title">Attivare la pulizia con IA?</string>
+    <string name="refine_offer_body">Questo telefono ha già il modello di pulizia sul dispositivo %1$s. Attiva la post-elaborazione per fargli correggere e formattare la dettatura: tutto resta su questo telefono.</string>
+    <string name="refine_offer_enable">Attiva</string>
+    <string name="refine_offer_not_now">Non ora</string>
+    <string name="refine_activated_toast">Pulizia con IA attiva</string>
     <string name="pack_install_failed">Impossibile installare il pacchetto %1$s. Non è stato attivato nulla.</string>
     <string name="pack_activated">Pacchetto attivato: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opzionale per 8 GB+ di RAM · Q4_K_M (~1,9 GB) — la pulizia più potente qui (EN/FR/ES/IT/PT/ZH/AR/RU), ma senza tedesco</string>
@@ -348,10 +353,14 @@
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
-    <string name="model_choice_body">Nessun modello è incluso. Inizia con il pacchetto consigliato per il tuo telefono — dettatura e pulizia locale configurate insieme — oppure scegli sotto un singolo modello vocale.</string>
-    <string name="model_choice_pack_badge">Consigliato per il tuo telefono</string>
+    <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
+    <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
+    <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>
+    <string name="model_choice_pack_header">Oppure entrambi insieme</string>
+    <string name="model_choice_pack_badge">Consigliato per il tuo telefono</string>
+    <string name="model_choice_pack_desc">Modello vocale + modello di pulizia · la dettatura esce ripulita</string>
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
     <string name="model_grade_unsupported">Non supportato in %1$s</string>
     <string name="model_badge_recommended">Consigliato</string>
@@ -550,6 +559,11 @@
     <string name="home_stats_words">%1$s parole</string>
     <string name="home_stats_spoken_so_far">pronunciate finora</string>
     <string name="home_stats_detail">%1$d dettature · %2$d oggi</string>
+    <string name="home_pipeline_title">Pulizia con IA</string>
+    <string name="home_pipeline_cleaned">Il testo esce ripulito</string>
+    <string name="home_pipeline_raw">Il testo esce così com\'è</string>
+    <string name="home_pipeline_turn_on">Attiva</string>
+    <string name="home_pipeline_set_up">Configura</string>
     <string name="home_stats_open_insights">Vedi le statistiche</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>

@@ -93,6 +93,11 @@
     <string name="modelpack_tier_mid">unos 6 GB de RAM</string>
     <string name="modelpack_tier_high">8 GB de RAM o más</string>
     <string name="pack_installed">Pack instalado: %1$s. Su modelo de voz y su modelo de limpieza ya están activos.</string>
+    <string name="refine_offer_title">¿Activar la limpieza con IA?</string>
+    <string name="refine_offer_body">Este teléfono ya tiene el modelo de limpieza en el dispositivo %1$s. Activa el posprocesado para que corrija y dé formato a tu dictado: todo se queda en este teléfono.</string>
+    <string name="refine_offer_enable">Activar</string>
+    <string name="refine_offer_not_now">Ahora no</string>
+    <string name="refine_activated_toast">Limpieza con IA activada</string>
     <string name="pack_install_failed">No se pudo instalar el pack %1$s. No se activó nada.</string>
     <string name="pack_activated">Pack activado: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
@@ -348,10 +353,14 @@
 
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
-    <string name="model_choice_body">No se incluye ningún modelo. Empieza con el pack recomendado para tu teléfono — dictado y limpieza local configurados juntos — o elige abajo un solo modelo de voz.</string>
-    <string name="model_choice_pack_badge">Recomendado para tu teléfono</string>
+    <string name="model_choice_body">No se incluye ningún modelo. Elige un modelo de voz según cómo dictes, o el pack recomendado para tener voz y limpieza con IA juntos.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
+    <string name="model_choice_for_bubble">Para la burbuja flotante</string>
+    <string name="model_choice_for_keyboard">Para el teclado y el dictado en vivo</string>
+    <string name="model_choice_pack_header">O llévate ambos juntos</string>
+    <string name="model_choice_pack_badge">Recomendado para tu teléfono</string>
+    <string name="model_choice_pack_desc">Modelo de voz + modelo de limpieza · tu dictado sale limpio</string>
     <string name="model_grade_for">Nota para %1$s: %2$s</string>
     <string name="model_grade_unsupported">No compatible con %1$s</string>
     <string name="model_badge_recommended">Recomendado</string>
@@ -550,6 +559,11 @@
     <string name="home_stats_words">%1$s palabras</string>
     <string name="home_stats_spoken_so_far">dictadas hasta ahora</string>
     <string name="home_stats_detail">%1$d dictados · %2$d hoy</string>
+    <string name="home_pipeline_title">Limpieza con IA</string>
+    <string name="home_pipeline_cleaned">Tu texto sale limpio</string>
+    <string name="home_pipeline_raw">Tu texto sale tal cual</string>
+    <string name="home_pipeline_turn_on">Activar</string>
+    <string name="home_pipeline_set_up">Configurar</string>
     <string name="home_stats_open_insights">Ver estadísticas</string>
     <string name="insights_title">Estadísticas</string>
     <string name="insights_subtitle">Todo esto se calcula en este dispositivo a partir de tu historial de dictados. Nada sale del teléfono.</string>

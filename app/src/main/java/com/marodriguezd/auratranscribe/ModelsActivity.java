@@ -401,12 +401,13 @@ public class ModelsActivity extends AppCompatActivity
     /** Renders the download service state; snackbars fire on transitions. */
     private void applyDownloadSnapshot(ModelDownloadService.Snapshot snapshot) {
         if (downloadArea == null) return;
+        ModelDownloadService.Status previousStatus = lastDownloadStatus;
         if (isLlmSnapshot(snapshot)) {
             lastDownloadStatus = snapshot.status;
             if (localModels != null) localModels.onDownloadState(snapshot, false);
             return;
         }
-        boolean transition = snapshot.status != lastDownloadStatus;
+        boolean transition = snapshot.status != previousStatus;
         lastDownloadStatus = snapshot.status;
         switch (snapshot.status) {
             case DOWNLOADING:
@@ -436,6 +437,19 @@ public class ModelsActivity extends AppCompatActivity
                         reloadModelNative(this);
                     } else {
                         snackbar(getString(R.string.model_download_done, snapshot.displayName));
+                        if ((previousStatus == ModelDownloadService.Status.DOWNLOADING
+                                || previousStatus == ModelDownloadService.Status.VERIFYING)
+                                && snapshot.kind == ModelDownloadService.Kind.ASR) {
+                            // A loose model install just finished in front
+                            // of the user: when a cleanup model is already
+                            // on the device, offer to switch refinement on
+                            // (Wispr-parity Block 1). A DONE state that was
+                            // already there on entry never reaches this —
+                            // onStart pre-seeds the status, so no nag.
+                            RefinementActivation.offerIfUseful(
+                                    this, new SettingsManager(this),
+                                    this::runOnUiThread, null);
+                        }
                     }
                     refreshList();
                 }

@@ -93,6 +93,11 @@
     <string name="modelpack_tier_mid">environ 6 Go de RAM</string>
     <string name="modelpack_tier_high">8 Go de RAM ou plus</string>
     <string name="pack_installed">Pack installé : %1$s. Son modèle vocal et son modèle de nettoyage sont maintenant actifs.</string>
+    <string name="refine_offer_title">Activer le nettoyage par IA ?</string>
+    <string name="refine_offer_body">Ce téléphone dispose déjà du modèle de nettoyage local %1$s. Active le post-traitement pour qu\'il corrige et mette en forme ta dictée — tout reste sur ce téléphone.</string>
+    <string name="refine_offer_enable">Activer</string>
+    <string name="refine_offer_not_now">Pas maintenant</string>
+    <string name="refine_activated_toast">Nettoyage par IA activé</string>
     <string name="pack_install_failed">Le pack %1$s n\'a pas pu être installé. Rien n\'a été activé.</string>
     <string name="pack_activated">Pack activé : %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optionnel pour 8 Go+ de RAM · Q4_K_M (~1,9 Go) — le nettoyage le plus puissant ici (EN/FR/ES/IT/PT/ZH/AR/RU), mais sans allemand</string>
@@ -348,10 +353,14 @@
 
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
-    <string name="model_choice_body">Aucun modèle n\'est inclus. Commencez avec le pack recommandé pour votre téléphone — dictée et nettoyage local configurés ensemble — ou choisissez ci-dessous un seul modèle vocal.</string>
-    <string name="model_choice_pack_badge">Recommandé pour votre téléphone</string>
+    <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
+    <string name="model_choice_for_bubble">Pour la bulle flottante</string>
+    <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>
+    <string name="model_choice_pack_header">Ou les deux ensemble</string>
+    <string name="model_choice_pack_badge">Recommandé pour ton téléphone</string>
+    <string name="model_choice_pack_desc">Modèle vocal + modèle de nettoyage · ta dictée sort nettoyée</string>
     <string name="model_grade_for">Note pour %1$s : %2$s</string>
     <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
     <string name="model_badge_recommended">Recommandé</string>
@@ -550,6 +559,11 @@
     <string name="home_stats_words">%1$s mots</string>
     <string name="home_stats_spoken_so_far">prononcés jusqu\'à présent</string>
     <string name="home_stats_detail">%1$d dictées · %2$d aujourd\'hui</string>
+    <string name="home_pipeline_title">Nettoyage par IA</string>
+    <string name="home_pipeline_cleaned">Ton texte sort nettoyé</string>
+    <string name="home_pipeline_raw">Ton texte sort tel quel</string>
+    <string name="home_pipeline_turn_on">Activer</string>
+    <string name="home_pipeline_set_up">Configurer</string>
     <string name="home_stats_open_insights">Voir les statistiques</string>
     <string name="insights_title">Statistiques</string>
     <string name="insights_subtitle">Tout est calculé sur cet appareil à partir de votre historique de dictées. Rien ne quitte le téléphone.</string>
