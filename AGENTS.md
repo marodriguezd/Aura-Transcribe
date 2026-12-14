@@ -463,7 +463,12 @@ exists in this project) — device verification covers it.
   that still shows the keyboard vetoes the close). On API 26–29 there is
   no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
-  running so reappearing is instant.
+  running so reappearing is instant. On the focus-loss path the trip
+  back to the saved spot is sequenced with that hide
+  (`OverlayScopePolicy.homecoming`): the pending hide is held until the
+  pill lands and re-armed there, and a hide that landed first leaves
+  the window placed home invisibly — the pill is never hidden
+  mid-trip at its anchored spot.
 - **Push-to-talk and caps:** holding the pill records after
   `HOLD_TO_TALK_DELAY_MS = 200` and releasing submits; a drag cancels the
   hold. `DictationSessionLimit` caps one session at 5 minutes with a
