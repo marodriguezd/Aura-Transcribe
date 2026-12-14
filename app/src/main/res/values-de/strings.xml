@@ -53,12 +53,15 @@
     <string name="subtitle_source_language_saved">Audiosprache gespeichert</string>
 
     <string name="setting_subtitle_translation">Untertitel-Übersetzung</string>
-    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Für die Übersetzung ist eine Engine auf dem Gerät nötig, die dieser Build noch nicht enthält; die Untertitel bleiben daher vorerst in der Originalsprache.</string>
+    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Die Übersetzung läuft auf dem Gerät mit Google ML Kit: Das Sprachpaket wird beim ersten Bedarf heruntergeladen (über Google Play Services) und funktioniert danach offline; ohne das Paket bleiben die Untertitel in der Originalsprache.</string>
     <string name="subtitle_translation_auto">Auto (Originalsprache)</string>
     <string name="live_subs_title">Live-Untertitel</string>
     <string name="live_subs_desc">Wähle die Untertitelsprache und starte dann die Untertitelung des Geräteaudios.</string>
     <string name="subtitle_translation_saved">Untertitel-Übersetzung gespeichert</string>
     <string name="subs_translation_unavailable">Untertitel-Übersetzung ist auf diesem Gerät nicht verfügbar; es wird die Originalsprache angezeigt.</string>
+    <string name="subtitle_translation_downloading">Übersetzungsmodell wird heruntergeladen…</string>
+    <string name="subtitle_translation_ready">Übersetzungsmodell bereit</string>
+    <string name="subtitle_translation_download_failed">Das Übersetzungsmodell konnte nicht heruntergeladen werden; die Untertitel bleiben in der Originalsprache</string>
 
     <string name="models_title">Sprachmodelle</string>
     <string name="models_section">Sprachmodell</string>
