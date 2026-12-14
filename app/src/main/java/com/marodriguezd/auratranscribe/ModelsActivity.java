@@ -1113,8 +1113,18 @@ public class ModelsActivity extends AppCompatActivity
     }
 
     private String packDescText(ModelPacks.PackState state, String asrName, String llmName) {
-        StringBuilder text = new StringBuilder(
-                getString(R.string.modelpack_pieces, asrName, llmName));
+        StringBuilder text;
+        if (state.resolved.def.extraAsrKey != null) {
+            ModelDownloadCatalog.Entry extra =
+                    ModelDownloadCatalog.forKey(state.resolved.def.extraAsrKey);
+            String extraName = extra != null
+                    ? asrDisplayName(extra) : state.resolved.def.extraAsrKey;
+            text = new StringBuilder(getString(
+                    R.string.modelpack_pieces_dual, asrName, extraName, llmName));
+        } else {
+            text = new StringBuilder(
+                    getString(R.string.modelpack_pieces, asrName, llmName));
+        }
         // What the pair is for, not just what it contains: the gain
         // (live or finished-phrase dictation, cleanup strength) is the
         // reason to pick one pack over another.
@@ -1137,14 +1147,13 @@ public class ModelsActivity extends AppCompatActivity
             return getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier)));
         }
-        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
-                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+        if (state.anyUnverified()) {
             // Said out loud instead of silently overwritten: a file
             // with a piece's name is here, but it is not the verified
             // catalog file, and installing replaces it.
             return getString(R.string.modelpack_status_unverified);
         }
-        if (state.asrState == ModelPacks.PieceState.INSTALLED) {
+        if (state.allAsrInstalled()) {
             return getString(R.string.modelpack_status_missing_llm,
                     Formatter.formatShortFileSize(this, state.missingBytes));
         }
@@ -1168,8 +1177,7 @@ public class ModelsActivity extends AppCompatActivity
                     getString(tierNameRes(state.resolved.def.minTier))));
             return;
         }
-        if (state.asrState == ModelPacks.PieceState.PRESENT_UNVERIFIED
-                || state.llmState == ModelPacks.PieceState.PRESENT_UNVERIFIED) {
+        if (state.anyUnverified()) {
             // The one state whose tap used to surprise: a piece is here
             // under the right name but is not the verified catalog
             // file, and installing replaces it. Name the action and ask
@@ -1197,14 +1205,19 @@ public class ModelsActivity extends AppCompatActivity
 
     private void startPackInstall(ModelPacks.PackState state, String title) {
         ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(state.resolved.def.asrKey);
+        ModelDownloadCatalog.Entry extraAsr = state.resolved.def.extraAsrKey == null
+                ? null : ModelDownloadCatalog.forKey(state.resolved.def.extraAsrKey);
         LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
         String asrKey = state.asrState == ModelPacks.PieceState.INSTALLED
                 ? null : state.resolved.def.asrKey;
+        String extraAsrKey = state.extraAsrState == ModelPacks.PieceState.INSTALLED
+                ? null : state.resolved.def.extraAsrKey;
         String llmKey = state.llmState == ModelPacks.PieceState.INSTALLED
                 ? null : state.resolved.llmKey;
         Runnable start = () -> ModelDownloadService.startPackDownload(
                 this, title,
                 asrKey, asr != null ? asrDisplayName(asr) : null,
+                extraAsrKey, extraAsr != null ? asrDisplayName(extraAsr) : null,
                 llmKey, llm != null ? llm.displayName : null,
                 asr != null ? asr.fileName : null,
                 llm != null ? llm.fileName : null);

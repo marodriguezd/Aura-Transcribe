@@ -18,13 +18,19 @@ import java.util.Set;
  *   <li><b>Light</b> — Canary 180M Flash + Qwen3 0.6B: everything local
  *       on any phone (BASELINE tier).</li>
  *   <li><b>Standard</b> (the recommended pack) — Nemotron 3.5 Streaming
- *       + Qwen3 0.6B: live dictation with fast local cleanup. The pack
- *       originally paired the 1.7B, but that companion refined too
- *       slowly on a phone CPU (16–26 s per dictation measured on the
- *       maintainer's device), so the pack now ships the same 0.6B
- *       companion as Light on every tier; on a BASELINE phone the pair
- *       is tight, and the fit is shown before installing, never after
- *       a silent failure.</li>
+ *       + Parakeet TDT v3 + Qwen3 0.6B: the one dual-ASR pack (Miguel's
+ *       decision, 2026-12-14). Each dictation surface gets its ideal
+ *       0.6B speech model — Nemotron streams for the keyboard / live
+ *       dictation, Parakeet transcribes finished phrases for the
+ *       bubble (the picks {@link ModelSurfaceRecommendation} already
+ *       states) — with the same 0.6B companion as Light for fast local
+ *       cleanup (the 1.7B companion refined too slowly on a phone CPU:
+ *       16–26 s per dictation measured on the maintainer's device).
+ *       The engine holds one active speech model at a time, so
+ *       activation makes Nemotron the active model (the streaming
+ *       default) and Parakeet stays installed and verified, one tap
+ *       away in the model list with its bubble badge; the fit is shown
+ *       before installing, never after a silent failure.</li>
  *   <li><b>Quality</b> — Parakeet TDT 0.6B v3 + SmolLM3 3B: the most
  *       capable pair, HIGH tier only. The companion covers EN/FR/ES/IT/
  *       PT/ZH/AR/RU but <b>not German</b>; its card carries that note.</li>
@@ -68,6 +74,12 @@ public final class ModelPacks {
         public final PackId id;
         /** {@link ModelLanguageGrades} key of the speech model. */
         public final String asrKey;
+        /**
+         * Second speech-model key for a dual-ASR pack, or null: the
+         * Standard pack also carries the bubble's pick, so both
+         * surfaces' models are on the phone after one install.
+         */
+        public final String extraAsrKey;
         /** {@link LlmDownloadCatalog} key of the full companion. */
         public final String llmKey;
         /** Companion offered when the full one does not fit, or null. */
@@ -75,13 +87,21 @@ public final class ModelPacks {
         /** Lowest tier the full pair is meant for. */
         public final DeviceMemoryPolicy.RamTier minTier;
 
-        PackDef(PackId id, String asrKey, String llmKey, String degradedLlmKey,
-                DeviceMemoryPolicy.RamTier minTier) {
+        PackDef(PackId id, String asrKey, String extraAsrKey, String llmKey,
+                String degradedLlmKey, DeviceMemoryPolicy.RamTier minTier) {
             this.id = id;
             this.asrKey = asrKey;
+            this.extraAsrKey = extraAsrKey;
             this.llmKey = llmKey;
             this.degradedLlmKey = degradedLlmKey;
             this.minTier = minTier;
+        }
+
+        /** Speech-model keys of this pack, primary first. */
+        public String[] asrKeys() {
+            return extraAsrKey == null
+                    ? new String[]{asrKey}
+                    : new String[]{asrKey, extraAsrKey};
         }
     }
 
@@ -106,12 +126,15 @@ public final class ModelPacks {
             return availability != Availability.REQUIRES_HIGHER_TIER;
         }
 
-        /** Bytes of the effective pair (speech model + companion). */
+        /** Bytes of the effective pack (every speech piece + companion). */
         public long totalBytes() {
-            ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(def.asrKey);
+            long total = 0L;
+            for (String key : def.asrKeys()) {
+                ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(key);
+                if (asr != null) total += asr.sizeBytes;
+            }
             LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(llmKey);
-            return (asr != null ? asr.sizeBytes : 0L)
-                    + (llm != null ? llm.sizeBytes : 0L);
+            return total + (llm != null ? llm.sizeBytes : 0L);
         }
     }
 
@@ -119,36 +142,57 @@ public final class ModelPacks {
     public static final class PackState {
         public final ResolvedPack resolved;
         public final PieceState asrState;
+        /** State of the second speech piece; INSTALLED when the pack has none. */
+        public final PieceState extraAsrState;
         public final PieceState llmState;
         /** Bytes still to download (unverified pieces count as missing). */
         public final long missingBytes;
 
-        PackState(ResolvedPack resolved, PieceState asrState, PieceState llmState,
-                  long missingBytes) {
+        PackState(ResolvedPack resolved, PieceState asrState, PieceState extraAsrState,
+                  PieceState llmState, long missingBytes) {
             this.resolved = resolved;
             this.asrState = asrState;
+            this.extraAsrState = extraAsrState;
             this.llmState = llmState;
             this.missingBytes = missingBytes;
         }
 
         public boolean allInstalled() {
-            return asrState == PieceState.INSTALLED && llmState == PieceState.INSTALLED;
+            return asrState == PieceState.INSTALLED
+                    && extraAsrState == PieceState.INSTALLED
+                    && llmState == PieceState.INSTALLED;
+        }
+
+        /** True when any piece is present under its name but unverified. */
+        public boolean anyUnverified() {
+            return asrState == PieceState.PRESENT_UNVERIFIED
+                    || extraAsrState == PieceState.PRESENT_UNVERIFIED
+                    || llmState == PieceState.PRESENT_UNVERIFIED;
+        }
+
+        /** True when every speech piece (one or two) is installed. */
+        public boolean allAsrInstalled() {
+            return asrState == PieceState.INSTALLED
+                    && extraAsrState == PieceState.INSTALLED;
         }
     }
 
     private static final PackDef[] DEFS = {
             new PackDef(PackId.LIGHT,
                     ModelLanguageGrades.CANARY_180M,
+                    null,
                     LlmDownloadCatalog.QWEN3_06B,
                     null,
                     DeviceMemoryPolicy.RamTier.BASELINE_4GB),
             new PackDef(PackId.STANDARD,
                     ModelLanguageGrades.NEMOTRON,
+                    ModelLanguageGrades.PARAKEET_V3,
                     LlmDownloadCatalog.QWEN3_06B,
                     null,
                     DeviceMemoryPolicy.RamTier.MID_6GB),
             new PackDef(PackId.QUALITY,
                     ModelLanguageGrades.PARAKEET_V3,
+                    null,
                     LlmDownloadCatalog.SMOLLM3_3B,
                     null,
                     DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS),
@@ -187,8 +231,11 @@ public final class ModelPacks {
         if (def == null) return null;
         DeviceMemoryPolicy.RamTier safeTier =
                 tier != null ? tier : DeviceMemoryPolicy.RamTier.BASELINE_4GB;
-        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(def.asrKey);
-        long asrBytes = asr != null ? asr.sizeBytes : 0L;
+        long asrBytes = 0L;
+        for (String key : def.asrKeys()) {
+            ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(key);
+            if (asr != null) asrBytes += asr.sizeBytes;
+        }
         LlmDownloadCatalog.Entry full = LlmDownloadCatalog.forKey(def.llmKey);
         DeviceMemoryPolicy.ModelFit fit =
                 pairFit(safeTier, asrBytes, full != null ? full.sizeBytes : 0L);
@@ -307,16 +354,27 @@ public final class ModelPacks {
                                      Set<String> llmVerified) {
         if (resolved == null) return null;
         ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(resolved.def.asrKey);
+        ModelDownloadCatalog.Entry extraAsr = resolved.def.extraAsrKey == null
+                ? null : ModelDownloadCatalog.forKey(resolved.def.extraAsrKey);
         LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
         PieceState asrState = asr == null
                 ? PieceState.MISSING
                 : pieceState(asr.fileName, asr.sizeBytes, asrFiles, asrVerified);
+        PieceState extraAsrState = resolved.def.extraAsrKey == null
+                ? PieceState.INSTALLED
+                : extraAsr == null
+                        ? PieceState.MISSING
+                        : pieceState(extraAsr.fileName, extraAsr.sizeBytes,
+                                asrFiles, asrVerified);
         PieceState llmState = llm == null
                 ? PieceState.MISSING
                 : pieceState(llm.fileName, llm.sizeBytes, llmFiles, llmVerified);
         long missing = 0L;
         if (asrState != PieceState.INSTALLED && asr != null) missing += asr.sizeBytes;
+        if (extraAsrState != PieceState.INSTALLED && extraAsr != null) {
+            missing += extraAsr.sizeBytes;
+        }
         if (llmState != PieceState.INSTALLED && llm != null) missing += llm.sizeBytes;
-        return new PackState(resolved, asrState, llmState, missing);
+        return new PackState(resolved, asrState, extraAsrState, llmState, missing);
     }
 }
