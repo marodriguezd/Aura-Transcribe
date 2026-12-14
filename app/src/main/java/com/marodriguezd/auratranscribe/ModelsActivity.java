@@ -1218,7 +1218,14 @@ public class ModelsActivity extends AppCompatActivity
         if (asr != null) selectModel(asr.fileName);
         if (llm != null) {
             new LocalLlmModelStore(getFilesDir()).setActiveModel(llm.fileName);
-            new SettingsManager(this).setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+            SettingsManager settings = new SettingsManager(this);
+            settings.setProviderId(SettingsManager.PROVIDER_LOCAL_LLM);
+            // Same contract as ModelDownloadService.activatePack:
+            // selecting the companion and the local provider is not
+            // enough on its own — post-processing also has to be
+            // switched on, or the pack silently behaves like a plain
+            // model download.
+            settings.setPostProcessEnabled(true);
         }
     }
 
