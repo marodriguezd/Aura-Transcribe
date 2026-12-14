@@ -112,17 +112,28 @@ final class CredentialMigration {
     }
 
     boolean store(String key) {
+        boolean wasTombstone = isDeletionTombstone();
+        // Lift the tombstone BEFORE persisting, never after: a key written
+        // while the tombstone still stands would be removed by the next
+        // migrate() pass, which reads the tombstone as "finish the deletion".
+        // If the tombstone cannot be lifted, persist nothing, so the state on
+        // disk stays exactly the one the failed save reports.
+        if (wasTombstone && !clearTombstone()) {
+            diagnostics.error("API key could not lift deletion tombstone; nothing was persisted");
+            return false;
+        }
         try {
             store.store(key);
         } catch (SecureCredentialStore.CredentialStoreException e) {
             diagnostics.error("API key could not be encrypted (" + e.getMessage() + "); nothing was persisted");
+            if (wasTombstone) {
+                // The save did not happen, so the deletion the tombstone
+                // recorded is still the user's last word: put it back.
+                writeTombstone();
+            }
             return false;
         }
-        boolean wasTombstone = isDeletionTombstone();
-        if (!clearTombstone() && wasTombstone) {
-            diagnostics.error("API key could not lift deletion tombstone");
-            return false;
-        }
+        if (!wasTombstone) clearTombstone();
         deleteLegacyCopies();
         return true;
     }
