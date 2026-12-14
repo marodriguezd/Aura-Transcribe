@@ -432,6 +432,7 @@
     <string name="floating_status_idle">Touchez la bulle pour parler</string>
     <string name="floating_status_transcribing">Transcription en cours…</string>
     <string name="floating_status_ready">Prêt</string>
+    <string name="floating_status_deleted">Dernière dictée supprimée</string>
     <string name="floating_status_problem">Un problème est survenu</string>
     <string name="floating_status_inserted">✓ Inséré</string>
     <string name="floating_status_copied">✓ Copié : appui long pour coller</string>

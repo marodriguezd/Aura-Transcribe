@@ -34,7 +34,10 @@
 //!   match before their single-word heads, a closing command needs an
 //!   opening still pending in the same text, and "scratch that" only
 //!   fires at the very end of the text and only when an earlier sentence
-//!   survives it, so it can never erase a whole dictation.
+//!   survives it, so it can never erase a whole dictation. A dictation
+//!   that is the scratch command alone is a separate shape: the cleanup
+//!   leaves it literal, and [`is_scratch_command`] reports it so the
+//!   delivering surface can take back its own previous delivery.
 //! * number words that compose an unambiguous quantity are rewritten as
 //!   digits (see [`convert_numbers`]): ES/EN cardinal compositions of
 //!   two or more words (`mil novecientos ochenta y dos` → `1982`,
@@ -253,7 +256,9 @@ enum CommandKind {
     /// being cleaned. Only fires at the very end of the text and only
     /// when an earlier sentence survives, so it can never erase a whole
     /// dictation; reaching back into already-delivered text is outside
-    /// what this layer ever sees.
+    /// what this layer ever sees. A dictation that is the command alone
+    /// is a different shape, reported by [`is_scratch_command`] for the
+    /// delivering surface to act on.
     Scratch,
 }
 
@@ -1402,6 +1407,48 @@ fn capitalize_sentences(text: &str) -> String {
     out
 }
 
+/// Whether `text` is, in its entirety, the scratch command (`borra eso`
+/// / "scratch that") and nothing else.
+///
+/// The cleanup itself never acts on this shape: a lone sentence is never
+/// scratched (see [`CommandKind::Scratch`]), because this layer only
+/// sees the text being cleaned — erasing it would break the never-erase
+/// invariant of [`clean_dictation`]. A dictation that IS the command is
+/// instead a signal for the delivering surface, which owns the text a
+/// previous dictation already inserted and is the only layer that can
+/// take it back. This detector is that signal's source: it runs the
+/// same front of the pipeline (tokenize, filler removal) and matches
+/// against the same command table, so the phrase set can never drift
+/// from the intra-text command's.
+///
+/// Separators anywhere around or between the phrase's words are ignored
+/// — the ASR's own punctuation for the utterance (a trailing period, a
+/// leading "¿") does not make the command literal. Any other word in
+/// the text does: "no sé qué decir borra eso" is prose, not a command.
+pub fn is_scratch_command(text: &str) -> bool {
+    if text.trim().is_empty() {
+        return false;
+    }
+    let tokens = remove_fillers(&tokenize(text));
+    let words: Vec<String> = tokens
+        .iter()
+        .filter_map(|t| match t {
+            Token::Word(w) => Some(w.to_lowercase()),
+            Token::Sep(_) => None,
+        })
+        .collect();
+    COMMANDS.iter().any(|cmd| {
+        cmd.kind == CommandKind::Scratch
+            && cmd.phrases.iter().any(|phrase| {
+                phrase.len() == words.len()
+                    && phrase
+                        .iter()
+                        .zip(&words)
+                        .all(|(want, got)| *want == got.as_str())
+            })
+    })
+}
+
 /// Cleans one final dictation text. See the module docs for the exact,
 /// deliberately conservative contract.
 pub fn clean_dictation(text: &str) -> String {
@@ -1423,7 +1470,7 @@ pub fn clean_dictation(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::clean_dictation;
+    use super::{clean_dictation, is_scratch_command};
 
     fn check(input: &str, expected: &str) {
         assert_eq!(clean_dictation(input), expected, "input: {input:?}");
@@ -1801,6 +1848,38 @@ mod tests {
         );
         // The surviving sentence keeps its own ending untouched.
         check("¿vienes mañana? mejor no borra eso", "¿Vienes mañana?");
+    }
+
+    #[test]
+    fn scratch_command_detector_accepts_the_lone_command() {
+        assert!(is_scratch_command("borra eso"));
+        assert!(is_scratch_command("scratch that"));
+        // The ASR's own casing and punctuation for the utterance do not
+        // make the command literal.
+        assert!(is_scratch_command("Borra eso."));
+        assert!(is_scratch_command("¿borra eso?"));
+        assert!(is_scratch_command("Scratch that!"));
+        // A standalone filler in front is stripped by the same stage
+        // that strips it before commands resolve.
+        assert!(is_scratch_command("eh, borra eso"));
+        assert!(is_scratch_command("um scratch that"));
+    }
+
+    #[test]
+    fn scratch_command_detector_rejects_everything_else() {
+        assert!(!is_scratch_command(""));
+        assert!(!is_scratch_command("   "));
+        assert!(!is_scratch_command("borra"));
+        assert!(!is_scratch_command("eso"));
+        // Any real content around the phrase makes it prose.
+        assert!(!is_scratch_command("no sé qué decir borra eso"));
+        assert!(!is_scratch_command("primera frase. borra eso"));
+        assert!(!is_scratch_command("borra eso y luego seguimos"));
+        assert!(!is_scratch_command("quiero que borra eso quede escrito"));
+        // Near-misses are not the command.
+        assert!(!is_scratch_command("borra esa"));
+        assert!(!is_scratch_command("borra eso eso"));
+        assert!(!is_scratch_command("scratch this"));
     }
 
     #[test]

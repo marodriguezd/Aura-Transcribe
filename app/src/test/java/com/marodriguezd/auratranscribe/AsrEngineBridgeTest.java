@@ -29,6 +29,19 @@ public class AsrEngineBridgeTest {
     }
 
     @Test
+    public void isScratchCommandIsFalseWithoutTheNativeLibrary() {
+        assertFalse(AsrEngineBridge.isScratchCommand("borra eso"));
+        assertFalse(AsrEngineBridge.isScratchCommand(null));
+        assertFalse(AsrEngineBridge.isScratchCommand(""));
+
+        AsrEngineBridge.markNativeLoaded();
+        // Marked loaded but no native library exists on the host JVM:
+        // the link failure is swallowed and the answer stays false — a
+        // detection problem must never delete user text.
+        assertFalse(AsrEngineBridge.isScratchCommand("borra eso"));
+    }
+
+    @Test
     public void correctFinalTextIsIdentityWithoutTheNativeLibrary() {
         // Not loaded: the final dictionary stage must not even try.
         assertEquals("mi arma", AsrEngineBridge.correctFinalText("mi arma"));

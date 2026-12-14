@@ -18,10 +18,13 @@ import java.util.Set;
  *   <li><b>Light</b> — Canary 180M Flash + Qwen3 0.6B: everything local
  *       on any phone (BASELINE tier).</li>
  *   <li><b>Standard</b> (the recommended pack) — Nemotron 3.5 Streaming
- *       + Qwen3 1.7B: live dictation with the best local cleanup. On a
- *       BASELINE phone the 1.7B does not fit, so the pack is offered
- *       with the companion degraded to Qwen3 0.6B — and says so before
- *       installing, never after a silent failure.</li>
+ *       + Qwen3 0.6B: live dictation with fast local cleanup. The pack
+ *       originally paired the 1.7B, but that companion refined too
+ *       slowly on a phone CPU (16–26 s per dictation measured on the
+ *       maintainer's device), so the pack now ships the same 0.6B
+ *       companion as Light on every tier; on a BASELINE phone the pair
+ *       is tight, and the fit is shown before installing, never after
+ *       a silent failure.</li>
  *   <li><b>Quality</b> — Parakeet TDT 0.6B v3 + SmolLM3 3B: the most
  *       capable pair, HIGH tier only. The companion covers EN/FR/ES/IT/
  *       PT/ZH/AR/RU but <b>not German</b>; its card carries that note.</li>
@@ -141,8 +144,8 @@ public final class ModelPacks {
                     DeviceMemoryPolicy.RamTier.BASELINE_4GB),
             new PackDef(PackId.STANDARD,
                     ModelLanguageGrades.NEMOTRON,
-                    LlmDownloadCatalog.QWEN3_17B,
                     LlmDownloadCatalog.QWEN3_06B,
+                    null,
                     DeviceMemoryPolicy.RamTier.MID_6GB),
             new PackDef(PackId.QUALITY,
                     ModelLanguageGrades.PARAKEET_V3,
