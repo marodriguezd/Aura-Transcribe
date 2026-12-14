@@ -66,6 +66,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
     private TextView resultText;
     private Button copyButton;
     private TextView engineNote;
+    private View engineSettingsButton;
 
     // Cloud ASR (opt-in BYOK) state for the current operation. Resolved
     // once per file on the decode thread; cloudActive flips off for the
@@ -208,9 +209,21 @@ public class TranscribeFileActivity extends AppCompatActivity {
         resultText = findViewById(R.id.txt_result);
         copyButton = findViewById(R.id.btn_copy);
         engineNote = findViewById(R.id.txt_engine_note);
+        engineSettingsButton = findViewById(R.id.btn_engine_settings);
+        if (engineSettingsButton != null) {
+            engineSettingsButton.setOnClickListener(v ->
+                    startActivity(new Intent(this, ModelsActivity.class)));
+        }
         resultActions = findViewById(R.id.result_actions);
         saveSrtButton = findViewById(R.id.btn_save_srt);
         shareSrtButton = findViewById(R.id.btn_share_srt);
+    }
+
+    /** The engine note and its "change engine" link live and hide together. */
+    private void setEngineNoteVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (engineNote != null) engineNote.setVisibility(visibility);
+        if (engineSettingsButton != null) engineSettingsButton.setVisibility(visibility);
     }
 
     private void copyResult() {
@@ -292,7 +305,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         invalidateCurrentOperation();
         progressArea.setVisibility(View.VISIBLE);
         resultArea.setVisibility(View.GONE);
-        if (engineNote != null) engineNote.setVisibility(View.GONE);
+        setEngineNoteVisible(false);
         resultActions.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
         findViewById(R.id.btn_cancel).setVisibility(View.GONE);
@@ -340,7 +353,7 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (latch != null) latch.countDown();
         decodeStarted = true;
         resultArea.setVisibility(View.GONE);
-        if (engineNote != null) engineNote.setVisibility(View.GONE);
+        setEngineNoteVisible(false);
         copyButton.setVisibility(View.GONE);
         resultActions.setVisibility(View.GONE);
         progressArea.setVisibility(View.VISIBLE);
@@ -420,12 +433,12 @@ public class TranscribeFileActivity extends AppCompatActivity {
         if (engineNote != null) {
             if (cloudNotice == CLOUD_NOTICE_FELL_BACK) {
                 engineNote.setText(getString(R.string.file_cloud_fallback));
-                engineNote.setVisibility(View.VISIBLE);
+                setEngineNoteVisible(true);
             } else if (cloudNotice == CLOUD_NOTICE_NOT_CONFIGURED) {
                 engineNote.setText(getString(R.string.file_cloud_not_configured));
-                engineNote.setVisibility(View.VISIBLE);
+                setEngineNoteVisible(true);
             } else {
-                engineNote.setVisibility(View.GONE);
+                setEngineNoteVisible(false);
             }
         }
     }

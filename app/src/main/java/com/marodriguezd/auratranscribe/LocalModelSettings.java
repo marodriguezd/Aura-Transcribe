@@ -1,6 +1,8 @@
 package com.marodriguezd.auratranscribe;
 
+import android.content.Context;
 import android.net.Uri;
+import android.os.Handler;
 import android.text.format.Formatter;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -8,19 +10,66 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.File;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 
 final class LocalModelSettings {
 
-    private final SettingsManager settings;
-    private final PostProcessSettingsActivity host;
+    /**
+     * The surface that hosts the local-model management UI. The
+     * post-processing screen was the original host; the Models screen
+     * hosts the same management (list, recommended downloads, import,
+     * activate, delete) since 1.2, because "models" is where users look
+     * for it. Everything Android-specific the dialogs need goes through
+     * this seam so both hosts share one implementation.
+     */
+    interface Host {
+        Context context();
 
-    LocalModelSettings(SettingsManager settings, PostProcessSettingsActivity host) {
+        ExecutorService ioExecutor();
+
+        Handler mainHandler();
+
+        boolean isGone();
+
+        /** Enables/disables the Manage button while an import runs. */
+        void setManageEnabled(boolean enabled);
+
+        /** Opens the document picker for a manual GGUF import. */
+        void launchModelPicker();
+
+        /** Starts a companion download, asking for the notification
+         * permission first when needed. */
+        void startDownloadWithPermission(Runnable start);
+
+        /** Shows the active-model summary line (or the none text). */
+        void onModelSummary(String summary, boolean hasValidModel);
+
+        /** Shows transient download progress in the summary line. */
+        void onModelProgressText(String text);
+    }
+
+    private final SettingsManager settings;
+    private final Host host;
+
+    LocalModelSettings(SettingsManager settings, Host host) {
         this.settings = settings;
         this.host = host;
     }
 
+    private Context ctx() {
+        return host.context();
+    }
+
+    private String str(int res) {
+        return ctx().getString(res);
+    }
+
+    private String str(int res, Object... args) {
+        return ctx().getString(res, args);
+    }
+
     void showSummaryAsync() {
-        host.localModelExecutor.execute(() -> {
+        host.ioExecutor().execute(() -> {
             LocalLlmModelStore store = settings.getLocalLlmModelStore();
             File active = store.resolveActiveModelFile();
             boolean valid = active != null;
@@ -29,35 +78,35 @@ final class LocalModelSettings {
             if (valid) {
                 DeviceMemoryPolicy.ModelFit fit =
                         DeviceMemoryPolicy.evaluateModelFit(tier, active.length());
-                String base = host.getString(R.string.pp_local_model_label) + ": "
+                String base = str(R.string.pp_local_model_label) + ": "
                         + active.getName() + " ("
-                        + Formatter.formatShortFileSize(host, active.length()) + ")";
+                        + Formatter.formatShortFileSize(ctx(), active.length()) + ")";
                 String fitNote = formatModelFitNote(fit);
                 summary = fitNote.isEmpty() ? base : base + "\n" + fitNote;
             } else {
-                summary = host.getString(R.string.pp_local_model_none);
+                summary = str(R.string.pp_local_model_none);
             }
             final String finalSummary = summary;
-            host.mainHandler.post(() -> {
+            host.mainHandler().post(() -> {
                 if (host.isGone()) return;
-                host.setLocalModelSummary(finalSummary, valid);
+                host.onModelSummary(finalSummary, valid);
             });
         });
     }
 
     void showModelsDialog() {
-        host.localModelExecutor.execute(() -> {
+        host.ioExecutor().execute(() -> {
             LocalLlmModelStore store = settings.getLocalLlmModelStore();
             List<LocalLlmModelStore.ModelEntry> models = store.listModels();
             String activeName = store.getActiveModelName();
             DeviceMemoryPolicy.RamTier tier = settings.getDeviceRamTier();
-            host.mainHandler.post(() -> {
+            host.mainHandler().post(() -> {
                 if (host.isGone()) return;
-                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(host)
+                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(ctx())
                         .setTitle(R.string.pp_local_models_title)
                         .setPositiveButton(R.string.pp_local_models_import, (d, w) -> {
                             if (host.isGone()) return;
-                            host.pickLocalModelLauncher.launch(new String[]{"*/*"});
+                            host.launchModelPicker();
                         })
                         .setNeutralButton(R.string.pp_local_models_recommended, (d, w) -> {
                             if (host.isGone()) return;
@@ -73,7 +122,7 @@ final class LocalModelSettings {
                         LocalLlmModelStore.ModelEntry entry = models.get(i);
                         String prefix = entry.name.equals(activeName) ? "\u2713 " : "";
                         String line = prefix + entry.name + " ("
-                                + Formatter.formatShortFileSize(host, entry.sizeBytes) + ")";
+                                + Formatter.formatShortFileSize(ctx(), entry.sizeBytes) + ")";
                         String fitNote = formatModelFitNote(
                                 DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes));
                         items[i] = fitNote.isEmpty() ? line : line + "\n" + fitNote;
@@ -91,20 +140,20 @@ final class LocalModelSettings {
     }
 
     void importUri(Uri uri) {
-        host.btnManageLocalModels.setEnabled(false);
-        host.localModelExecutor.execute(() -> {
+        host.setManageEnabled(false);
+        host.ioExecutor().execute(() -> {
             final String displayName = querySafDisplayName(uri);
             final long declaredSize = querySafFileSize(uri);
             if (!LocalLlmModelStore.isValidFileName(displayName)) {
                 postImportFailure("invalid .gguf filename");
                 return;
             }
-            host.mainHandler.post(() -> {
+            host.mainHandler().post(() -> {
                 if (host.isGone()) return;
-                UiNotify.shortToast(host, R.string.pp_local_model_importing);
+                UiNotify.shortToast(ctx(), R.string.pp_local_model_importing);
             });
             ModelImportHelper.ImportResult result;
-            try (InputStream in = host.getContentResolver().openInputStream(uri)) {
+            try (InputStream in = ctx().getContentResolver().openInputStream(uri)) {
                 LocalLlmModelStore store = settings.getLocalLlmModelStore();
                 result = store.importFromStream(in, displayName, declaredSize, null);
                 if (result.success) store.setActiveModel(displayName);
@@ -113,51 +162,51 @@ final class LocalModelSettings {
                         e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
             }
             final ModelImportHelper.ImportResult finalResult = result;
-            host.mainHandler.post(() -> {
+            host.mainHandler().post(() -> {
                 if (host.isGone()) return;
-                host.btnManageLocalModels.setEnabled(true);
+                host.setManageEnabled(true);
                 if (finalResult.success) {
-                    UiNotify.longToast(host,
-                            host.getString(R.string.pp_local_model_imported, displayName));
+                    UiNotify.longToast(ctx(),
+                            str(R.string.pp_local_model_imported, displayName));
                     showSummaryAsync();
                 } else {
                     String err = finalResult.errorMessage != null
                             ? finalResult.errorMessage : "unknown error";
-                    UiNotify.longToast(host,
-                            host.getString(R.string.pp_local_model_import_failed, err));
+                    UiNotify.longToast(ctx(),
+                            str(R.string.pp_local_model_import_failed, err));
                 }
             });
         });
     }
 
     private void postImportFailure(String reason) {
-        host.mainHandler.post(() -> {
+        host.mainHandler().post(() -> {
             if (host.isGone()) return;
-            host.btnManageLocalModels.setEnabled(true);
-            UiNotify.longToast(host,
-                    host.getString(R.string.pp_local_model_import_failed, reason));
+            host.setManageEnabled(true);
+            UiNotify.longToast(ctx(),
+                    str(R.string.pp_local_model_import_failed, reason));
         });
     }
 
     private String formatModelFitNote(DeviceMemoryPolicy.ModelFit fit) {
         if (fit == DeviceMemoryPolicy.ModelFit.TIGHT_WARNING) {
-            return host.getString(R.string.pp_local_model_fit_tight);
+            return str(R.string.pp_local_model_fit_tight);
         }
         if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
-            return host.getString(R.string.pp_local_model_fit_too_large);
+            return str(R.string.pp_local_model_fit_too_large);
         }
         return "";
     }
 
     private void showModelActionsDialog(final String fileName) {
-        new MaterialAlertDialogBuilder(host)
+        new MaterialAlertDialogBuilder(ctx())
                 .setTitle(fileName)
                 .setPositiveButton(R.string.pp_local_model_use, (d, w) ->
-                        host.localModelExecutor.execute(() -> {
+                        host.ioExecutor().execute(() -> {
                             settings.getLocalLlmModelStore().setActiveModel(fileName);
-                            host.mainHandler.post(() -> {
+                            host.mainHandler().post(() -> {
                                 if (host.isGone()) return;
-                                UiNotify.shortToast(host, host.getString(
+                                UiNotify.shortToast(ctx(), str(
                                         R.string.pp_local_model_selected, fileName));
                                 showSummaryAsync();
                             });
@@ -169,19 +218,19 @@ final class LocalModelSettings {
     }
 
     private void confirmDelete(final String fileName) {
-        new MaterialAlertDialogBuilder(host)
+        new MaterialAlertDialogBuilder(ctx())
                 .setTitle(R.string.pp_local_model_delete_title)
-                .setMessage(host.getString(R.string.pp_local_model_delete_message, fileName))
+                .setMessage(str(R.string.pp_local_model_delete_message, fileName))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.pp_prompt_delete, (d, w) ->
-                        host.localModelExecutor.execute(() -> {
+                        host.ioExecutor().execute(() -> {
                             LocalLlmModelStore store = settings.getLocalLlmModelStore();
                             boolean wasActive = fileName.equals(store.getActiveModelName());
                             if (wasActive) LocalLlmBridge.unloadIfLoaded();
                             store.deleteModel(fileName);
-                            host.mainHandler.post(() -> {
+                            host.mainHandler().post(() -> {
                                 if (host.isGone()) return;
-                                UiNotify.shortToast(host,
+                                UiNotify.shortToast(ctx(),
                                         R.string.pp_local_model_deleted);
                                 showSummaryAsync();
                             });
@@ -196,18 +245,18 @@ final class LocalModelSettings {
      * repository pages. Manual import stays as the advanced path.
      */
     private void showRecommendedDialog() {
-        host.localModelExecutor.execute(() -> {
+        host.ioExecutor().execute(() -> {
             List<LocalLlmModelStore.ModelEntry> installed =
                     settings.getLocalLlmModelStore().listModels();
             DeviceMemoryPolicy.RamTier tier = settings.getDeviceRamTier();
             LlmDownloadCatalog.Entry[] entries = LlmDownloadCatalog.entries();
-            host.mainHandler.post(() -> {
+            host.mainHandler().post(() -> {
                 if (host.isGone()) return;
                 CharSequence[] items = new CharSequence[entries.length];
                 for (int i = 0; i < entries.length; i++) {
                     items[i] = recommendedItemText(entries[i], installed, tier);
                 }
-                new MaterialAlertDialogBuilder(host)
+                new MaterialAlertDialogBuilder(ctx())
                         .setTitle(R.string.pp_local_models_recommended_title)
                         .setItems(items, (d, which) -> {
                             if (host.isGone()) return;
@@ -226,17 +275,17 @@ final class LocalModelSettings {
                                        DeviceMemoryPolicy.RamTier tier) {
         StringBuilder text = new StringBuilder(entry.displayName)
                 .append(" (")
-                .append(Formatter.formatShortFileSize(host, entry.sizeBytes))
+                .append(Formatter.formatShortFileSize(ctx(), entry.sizeBytes))
                 .append(")\n")
-                .append(host.getString(descResFor(entry.key)));
+                .append(str(descResFor(entry.key)));
         if (isInstalledVerified(entry, installed)) {
-            text.append('\n').append(host.getString(R.string.modelpack_status_installed));
+            text.append('\n').append(str(R.string.modelpack_status_installed));
         } else if (isPresentWithCatalogSize(entry, installed)) {
             // Right name, right size, but never proven against the
             // pinned hash in this install: say so instead of calling
             // it installed. Tapping it routes through the download
             // service, which hashes it on demand.
-            text.append('\n').append(host.getString(R.string.pp_local_model_unverified));
+            text.append('\n').append(str(R.string.pp_local_model_unverified));
         } else {
             String fitNote = formatModelFitNote(
                     DeviceMemoryPolicy.evaluateModelFit(tier, entry.sizeBytes));
@@ -275,11 +324,11 @@ final class LocalModelSettings {
                                      List<LocalLlmModelStore.ModelEntry> installed,
                                      DeviceMemoryPolicy.RamTier tier) {
         if (isInstalledVerified(entry, installed)) {
-            host.localModelExecutor.execute(() -> {
+            host.ioExecutor().execute(() -> {
                 settings.getLocalLlmModelStore().setActiveModel(entry.fileName);
-                host.mainHandler.post(() -> {
+                host.mainHandler().post(() -> {
                     if (host.isGone()) return;
-                    UiNotify.shortToast(host, host.getString(
+                    UiNotify.shortToast(ctx(), str(
                             R.string.pp_local_model_selected, entry.fileName));
                     showSummaryAsync();
                 });
@@ -295,17 +344,17 @@ final class LocalModelSettings {
             // spend the user's data and storage on a download the
             // local path would refuse to run (PostProcessor rejects
             // TOO_LARGE models at use).
-            UiNotify.longToast(host, R.string.pp_local_model_fit_too_large);
+            UiNotify.longToast(ctx(), R.string.pp_local_model_fit_too_large);
             return;
         }
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
-            UiNotify.shortToast(host, host.getString(
+            UiNotify.shortToast(ctx(), str(
                     R.string.model_download_busy, snapshot.displayName));
             return;
         }
-        host.startLlmDownloadWithPermission(() -> ModelDownloadService.startLlmDownload(
-                host, entry.key, entry.displayName));
+        host.startDownloadWithPermission(() -> ModelDownloadService.startLlmDownload(
+                ctx(), entry.key, entry.displayName));
     }
 
     private static int descResFor(String key) {
@@ -339,19 +388,19 @@ final class LocalModelSettings {
         }
         switch (snapshot.status) {
             case DOWNLOADING:
-                host.setLocalModelProgressText(snapshot.percent >= 0
-                        ? host.getString(R.string.model_download_progress,
+                host.onModelProgressText(snapshot.percent >= 0
+                        ? str(R.string.model_download_progress,
                                 snapshot.displayName, snapshot.percent)
-                        : host.getString(R.string.model_download_downloading,
+                        : str(R.string.model_download_downloading,
                                 snapshot.displayName));
                 break;
             case VERIFYING:
-                host.setLocalModelProgressText(host.getString(
+                host.onModelProgressText(str(
                         R.string.model_download_verifying, snapshot.displayName));
                 break;
             case DONE:
                 if (transition && !silent) {
-                    UiNotify.longToast(host, host.getString(
+                    UiNotify.longToast(ctx(), str(
                             R.string.model_download_done, snapshot.displayName));
                     selectDownloadedModel(snapshot);
                 }
@@ -359,7 +408,7 @@ final class LocalModelSettings {
                 break;
             case ERROR:
                 if (transition && !silent) {
-                    UiNotify.longToast(host, host.getString(
+                    UiNotify.longToast(ctx(), str(
                             snapshot.failure == ModelDownloadService.Failure.CHECKSUM
                                     ? R.string.model_download_checksum_failed
                                     : snapshot.failure == ModelDownloadService.Failure.SPACE
@@ -371,7 +420,7 @@ final class LocalModelSettings {
                 break;
             case CANCELLED:
                 if (transition && !silent) {
-                    UiNotify.shortToast(host, host.getString(
+                    UiNotify.shortToast(ctx(), str(
                             R.string.model_download_cancelled, snapshot.displayName));
                 }
                 showSummaryAsync();
@@ -396,18 +445,18 @@ final class LocalModelSettings {
     private void selectDownloadedModel(ModelDownloadService.Snapshot snapshot) {
         LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.forKey(snapshot.modelKey);
         if (entry == null) return;
-        host.localModelExecutor.execute(() ->
+        host.ioExecutor().execute(() ->
                 settings.getLocalLlmModelStore().setActiveModel(entry.fileName));
     }
 
     private String querySafDisplayName(Uri uri) {
-        String raw = ModelImportHelper.queryDisplayName(host.getContentResolver(), uri);
+        String raw = ModelImportHelper.queryDisplayName(ctx().getContentResolver(), uri);
         if (raw == null) return null;
         int slash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
         return (slash >= 0 ? raw.substring(slash + 1) : raw).trim();
     }
 
     private long querySafFileSize(Uri uri) {
-        return ModelImportHelper.queryFileSize(host.getContentResolver(), uri);
+        return ModelImportHelper.queryFileSize(ctx().getContentResolver(), uri);
     }
 }

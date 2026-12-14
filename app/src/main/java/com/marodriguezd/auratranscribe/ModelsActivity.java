@@ -1,8 +1,11 @@
 package com.marodriguezd.auratranscribe;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.format.Formatter;
 import android.util.Log;
 import android.view.View;
@@ -37,8 +40,11 @@ import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-public class ModelsActivity extends AppCompatActivity {
+public class ModelsActivity extends AppCompatActivity
+        implements LocalModelSettings.Host {
     private static final String TAG = "ModelsActivity";
     private static final long FREE_SPACE_MARGIN = 64L * 1024 * 1024;
 
@@ -193,6 +199,43 @@ public class ModelsActivity extends AppCompatActivity {
 
     private final ModelDownloadService.Listener downloadListener = this::applyDownloadSnapshot;
 
+    // ------------------------------------------------ local LLM hosting
+    //
+    // The Models screen also hosts the local language-model management
+    // (LocalModelSettings) since 1.2: it is a model, and this is where
+    // users look for it. The post-processing screen keeps its own host
+    // instance as the secondary access.
+
+    private final ExecutorService llmIoExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "local-llm-models-io");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Handler llmMainHandler = new Handler(Looper.getMainLooper());
+
+    private final NotificationPermissionFlow llmDownloadPermission =
+            new NotificationPermissionFlow();
+    private final ActivityResultLauncher<String[]> llmNotificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        Runnable start = llmDownloadPermission.takePending();
+                        if (start == null) return;
+                        if (NotificationPermissionFlow.wasDenied(result)) {
+                            snackbar(getString(R.string.debug_model_notification_denied));
+                        }
+                        start.run();
+                    });
+
+    private LocalModelSettings localModels;
+
+    private final ActivityResultLauncher<String[]> pickLlmLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && localModels != null) localModels.importUri(uri);
+            });
+
+    private TextView txtLlmSummary;
+    private View btnManageLlm;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -228,7 +271,20 @@ public class ModelsActivity extends AppCompatActivity {
             btnRecommendations.setOnClickListener(v -> showRecommendationsDialog());
         }
 
+        localModels = new LocalModelSettings(new SettingsManager(this), this);
+        txtLlmSummary = findViewById(R.id.txt_llm_summary);
+        btnManageLlm = findViewById(R.id.btn_manage_llm);
+        if (btnManageLlm != null) {
+            btnManageLlm.setOnClickListener(v -> localModels.showModelsDialog());
+        }
+
         loadConfigAndSetup();
+    }
+
+    @Override
+    protected void onDestroy() {
+        llmIoExecutor.shutdownNow();
+        super.onDestroy();
     }
 
     private static final String[] CONFIG_KEYS = {
@@ -257,6 +313,10 @@ public class ModelsActivity extends AppCompatActivity {
             for (String key : CONFIG_KEYS) {
                 snapshot.put(key, MarkerFileHelper.readString(this, key, ""));
             }
+            // The engine implements only the CPU backend, and the
+            // Models card now says so as plain text instead of offering
+            // a selector that cannot change anything. The marker itself
+            // is still normalized here because Rust reads it directly.
             if (!"cpu".equals(snapshot.get(MarkerStore.HARDWARE_BACKEND))) {
                 MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu");
                 snapshot.put(MarkerStore.HARDWARE_BACKEND, "cpu");
@@ -267,7 +327,6 @@ public class ModelsActivity extends AppCompatActivity {
                 setupLanguageSpinner();
                 setupThreadsSpinner();
                 setupStreamLatencySpinner();
-                setupBackendSpinner();
                 setupCloudAsrControls();
 
                 com.google.android.material.materialswitch.MaterialSwitch translateSwitch =
@@ -292,8 +351,20 @@ public class ModelsActivity extends AppCompatActivity {
         // finished while this screen was not visible.
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         lastDownloadStatus = snapshot.status;
-        applyDownloadSnapshot(snapshot);
+        if (isLlmSnapshot(snapshot)) {
+            // A loose companion download belongs to the LLM section;
+            // seed it silently, like the post-processing screen does.
+            if (localModels != null) localModels.onDownloadState(snapshot, true);
+        } else {
+            applyDownloadSnapshot(snapshot);
+        }
         if (snapshot.status == ModelDownloadService.Status.DONE) refreshList();
+        if (localModels != null) localModels.showSummaryAsync();
+    }
+
+    /** A loose companion (LLM) download, not a pack and not an ASR model. */
+    private static boolean isLlmSnapshot(ModelDownloadService.Snapshot snapshot) {
+        return snapshot.kind == ModelDownloadService.Kind.LLM && snapshot.packTitle == null;
     }
 
     @Override
@@ -330,6 +401,11 @@ public class ModelsActivity extends AppCompatActivity {
     /** Renders the download service state; snackbars fire on transitions. */
     private void applyDownloadSnapshot(ModelDownloadService.Snapshot snapshot) {
         if (downloadArea == null) return;
+        if (isLlmSnapshot(snapshot)) {
+            lastDownloadStatus = snapshot.status;
+            if (localModels != null) localModels.onDownloadState(snapshot, false);
+            return;
+        }
         boolean transition = snapshot.status != lastDownloadStatus;
         lastDownloadStatus = snapshot.status;
         switch (snapshot.status) {
@@ -512,19 +588,6 @@ public class ModelsActivity extends AppCompatActivity {
         });
     }
 
-    private void setupBackendSpinner() {
-        Spinner spinner = findViewById(R.id.spinner_backend);
-        if (spinner == null) return;
-
-        List<String> labels = new ArrayList<>(1);
-        labels.add(getString(R.string.models_backend_cpu));
-        spinner.setAdapter(spinnerAdapter(labels));
-        spinner.setSelection(0, false);
-
-        spinner.setEnabled(false);
-        spinner.setAlpha(1f);
-    }
-
     /**
      * Wires the optional cloud transcription (BYOK) card. This screen is
      * its home because it is a transcription-engine choice, next to the
@@ -540,6 +603,13 @@ public class ModelsActivity extends AppCompatActivity {
     private void setupCloudAsrControls() {
         Spinner engineSpinner = findViewById(R.id.spinner_cloud_engine);
         if (engineSpinner == null) return;
+        // The cloud engine's only consumer is file transcription: link
+        // straight to it from the card that configures it.
+        View openFile = findViewById(R.id.btn_cloud_open_file);
+        if (openFile != null) {
+            openFile.setOnClickListener(v ->
+                    startActivity(new Intent(this, TranscribeFileActivity.class)));
+        }
         View cloudArea = findViewById(R.id.cloud_asr_area);
         Spinner providerSpinner = findViewById(R.id.spinner_cloud_provider);
         TextInputLayout urlLayout = findViewById(R.id.layout_cloud_api_url);
@@ -1436,4 +1506,51 @@ public class ModelsActivity extends AppCompatActivity {
     }
 
     private native void reloadModelNative(ModelsActivity activity);
+
+    // ------------------------------------------------ LocalModelSettings.Host
+
+    @Override
+    public Context context() {
+        return this;
+    }
+
+    @Override
+    public ExecutorService ioExecutor() {
+        return llmIoExecutor;
+    }
+
+    @Override
+    public Handler mainHandler() {
+        return llmMainHandler;
+    }
+
+    @Override
+    public boolean isGone() {
+        return isFinishing() || isDestroyed();
+    }
+
+    @Override
+    public void setManageEnabled(boolean enabled) {
+        if (btnManageLlm != null) btnManageLlm.setEnabled(enabled);
+    }
+
+    @Override
+    public void launchModelPicker() {
+        pickLlmLauncher.launch(new String[]{"*/*"});
+    }
+
+    @Override
+    public void startDownloadWithPermission(Runnable start) {
+        llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start);
+    }
+
+    @Override
+    public void onModelSummary(String summary, boolean hasValidModel) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(summary);
+    }
+
+    @Override
+    public void onModelProgressText(String text) {
+        if (txtLlmSummary != null) txtLlmSummary.setText(text);
+    }
 }
