@@ -647,24 +647,46 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
                 };
                 rtf_milli.store(ema, Ordering::SeqCst);
 
-                if let Ok(r) = res {
-                    if job.generation != GENERATION.load(Ordering::SeqCst) {
-                        continue;
-                    }
-                    let text = r.trim();
+                match res {
+                    Ok(r) => {
+                        if job.generation != GENERATION.load(Ordering::SeqCst) {
+                            continue;
+                        }
+                        let text = r.trim();
 
-                    if job.is_final {
-                        clear_partial_text(&worker_partial_text);
-                    } else if job.end_sample >= worker_segment_epoch.load(Ordering::SeqCst) {
-                        store_partial_text(&worker_partial_text, text);
+                        if job.is_final {
+                            clear_partial_text(&worker_partial_text);
+                        } else if job.end_sample >= worker_segment_epoch.load(Ordering::SeqCst) {
+                            store_partial_text(&worker_partial_text, text);
+                        }
+                        if !text.is_empty() && gap_pending {
+                            deliver(&mut env, service_obj, "…", true);
+                            gap_pending = false;
+                        }
+                        if !text.is_empty() || job.is_final {
+                            deliver(&mut env, service_obj, text, job.is_final);
+                        }
                     }
-                    if !text.is_empty() && gap_pending {
-                        deliver(&mut env, service_obj, "…", true);
-                        gap_pending = false;
+                    Err(e) => {
+                        log::warn!(
+                            "subtitle {} job failed ({}); dropping {:.1}s of audio",
+                            if job.is_final { "final" } else { "partial" },
+                            e,
+                            audio_secs,
+                        );
+                        if lost_job_marks_gap(job.is_final) {
+                            gap_pending = true;
+                        }
                     }
-                    if !text.is_empty() || job.is_final {
-                        deliver(&mut env, service_obj, text, job.is_final);
-                    }
+                }
+            } else {
+                log::warn!(
+                    "subtitle {} job dropped: engine not loaded yet ({:.1}s of audio)",
+                    if job.is_final { "final" } else { "partial" },
+                    job.samples.len() as f64 / SAMPLE_RATE as f64,
+                );
+                if lost_job_marks_gap(job.is_final) {
+                    gap_pending = true;
                 }
             }
 
@@ -832,6 +854,16 @@ pub fn merge_fits(current_len: usize, next_len: usize, cap: usize) -> bool {
     current_len.saturating_add(next_len) <= cap
 }
 
+/// Visible trace of a batch job that could not be transcribed (no engine
+/// loaded yet, or the transcription itself failed). A lost final is
+/// user-visible data loss, so the next delivered final is preceded by the
+/// gap marker — the same signal the lag-drop path uses. A lost partial is
+/// ephemeral (the next partial, or the final, supersedes it) and leaves
+/// no marker. Both losses are always logged by the caller.
+pub fn lost_job_marks_gap(is_final: bool) -> bool {
+    is_final
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,6 +889,16 @@ mod tests {
         assert!(merge_fits(0, 60, 100));
         assert!(merge_fits(60, 40, 100));
         assert!(!merge_fits(60, 41, 100));
+    }
+
+    #[test]
+    fn lost_final_marks_a_gap() {
+        assert!(lost_job_marks_gap(true));
+    }
+
+    #[test]
+    fn lost_partial_leaves_no_gap() {
+        assert!(!lost_job_marks_gap(false));
     }
 
     fn feed(vad: &mut SubtitleVad, rms: f32, blocks: usize) -> usize {
