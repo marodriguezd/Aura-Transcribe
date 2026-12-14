@@ -217,8 +217,14 @@ different pipeline.
    dominant script against the expected language (pinned model language,
    else subtitle source, else the device-language prior, else the family
    established by the first confident piece) and re-runs a confidently
-   mismatched piece exactly once with that language forced; translate
-   runs and the streaming path are exempt.
+   mismatched piece exactly once with that language forced. Streaming
+   dictation gets the same guard at session final: the session audio is
+   retained (dictation sessions are capped at 60–300 s, so the copy is
+   bounded) and a confidently mismatched final is re-run once, forced,
+   through the same piece-splitting batch path, before cleanup — live
+   partials are not revisited. Translate runs and subtitle streaming
+   are exempt (translate output is by design another language; subtitle
+   sessions are unbounded and their finals are emitted progressively).
 2. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
    `engine.rs` (`correct_or_raw`) to the raw ASR final, before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
