@@ -78,6 +78,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Java | 17 only — **no Kotlin source, no Jetpack Compose** | `app/build.gradle.kts` (`VERSION_17`) |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
+| ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 1.8.22 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
 | Rust | edition 2021, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
@@ -534,15 +535,18 @@ device-verified — **discipline only** at that layer.
 - **MediaProjection order (Android 14+) is mandatory:** consent intent →
   `startForeground(..., FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)` →
   `getMediaProjection()`. Any setup failure stops the service.
-- Translation is optional and engine-backed: it reads the
+- Translation is optional and on-device (ML Kit): it reads the
   `subtitle_translation_target` marker (never `model_translate`) and runs
   through the `SubtitleTranslator` interface with a serial FIFO queue and
   an LRU cache, falling back to the original text whenever the engine
-  reports unavailability. Since the GPL-3.0 relicense (§13) the only
-  engine in the build is `UnavailableSubtitleTranslator` — the
-  proprietary ML Kit engine was removed, so translation mode currently
-  always falls back — and a free replacement (Bergamot / Firefox
-  Translations, MPL-2.0) is planned behind the same interface.
+  reports unavailability. The engine is `OnDeviceSubtitleTranslator`
+  (ML Kit behind the `MlKitTranslationBackend` seam): language packs
+  download per pair on first use through Play Services and translation
+  then runs offline; the subtitle screen pre-warms the selected pair
+  and surfaces the pack states (downloading / ready / failed). The
+  engine was removed in the GPL-3.0 relicense and deliberately restored
+  by the maintainer's decision of 2026-12-13 (§13); the planned free
+  replacement (Bergamot) is superseded.
 - The session's cues are kept in a bounded log (`SubtitleCueLog`,
   `MAX_CUES = 500`) and persisted at session end to
   `filesDir()/last_subtitle_session.srt`, which the activity offers to
@@ -550,7 +554,8 @@ device-verified — **discipline only** at that layer.
 
 **Enforced by:** JVM tests `SubtitleCueLogTest`,
 `SubtitleTranslationQueueTest`, `SubtitleTranslationPipelineTest`,
-`SubtitleDisplayStabilizerTest`, `SubtitlePartialPolicyTest`,
+`OnDeviceSubtitleTranslatorTest`, `SubtitleDisplayStabilizerTest`,
+`SubtitlePartialPolicyTest`,
 `SubtitleAudioLoopTest`, `SubtitlePrefsTest`. The Rust pipeline/lag
 constants are **discipline only**.
 
@@ -659,9 +664,15 @@ rules themselves).
   text; `license = "GPL-3.0-only"` in all three `Cargo.toml` files). The
   upstream-derived parts remain **MIT**: Copyright (c) 2025 Noah Mühl,
   preserved verbatim in `licenses/UPSTREAM-MIT.txt` (the notices' §5
-  inventories the byte-identical files). No proprietary dependency may
-  be (re)introduced — that constraint is why ML Kit Translate was
-  removed in the relicense. **The models are not GPL and are never
+  inventories the byte-identical files). One proprietary dependency is
+  sanctioned: **ML Kit Translate**, removed in the relicense and
+  deliberately reintroduced by the maintainer's decision of
+  2026-12-13 (F-Droid distribution was dropped, and with it the
+  constraint that had driven the removal). It stays a proprietary
+  Google SDK under its own terms — inventoried in
+  `THIRD_PARTY_NOTICES.md` §4 — and the exception covers ML Kit only:
+  no other proprietary dependency may be (re)introduced without the
+  maintainer's express decision. **The models are not GPL and are never
   relicensed:** Nemotron is OpenMDW-1.1; Parakeet
   TDT 0.6B v3, Parakeet TDT CTC 110M and Canary 180M are CC-BY-4.0;
   SenseVoice uses the FunASR model licence; Whisper Small, Qwen3-ASR and
