@@ -24,6 +24,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
@@ -49,7 +51,10 @@ import okhttp3.Response;
  * {@link VerifiedInstalls}: the install mark, or an on-demand hash);
  * name and size alone never count as verified. There is no
  * resume: an interrupted download restarts from zero, which the UI
- * states honestly.
+ * states honestly. A {@code .part} file whose owning job died with
+ * the process is swept when the next queue starts (see
+ * {@link OrphanPartSweep}), so an interrupted download never leaks
+ * its temp file invisibly.
  *
  * <p>The first-run chooser downloads through this same service via
  * {@link #startDownloadAndActivate}: a single speech-model job that,
@@ -368,6 +373,7 @@ public class ModelDownloadService extends Service {
 
     private void runQueue(ArrayDeque<Job> jobs, String packTitle,
                           String activateAsr, String activateLlm) {
+        sweepOrphanParts(jobs);
         Job job;
         while ((job = jobs.poll()) != null) {
             boolean last = jobs.isEmpty();
@@ -397,6 +403,29 @@ public class ModelDownloadService extends Service {
                 lastJob != null ? lastJob.key : null,
                 lastJob != null ? lastJob.displayName : packTitle,
                 lastJob != null ? lastJob.kind : null, packTitle, 100));
+    }
+
+    /**
+     * Deletes the {@code .part} files a dead process left in the two
+     * model directories. Runs on the worker thread at the head of the
+     * queue, before any job of this queue creates its temp file, and
+     * the queue's own temp names are excluded — so the sweep can
+     * never take the temp file of a download this process is running
+     * or about to run. Any other {@code .part} present is orphaned by
+     * construction: a new queue only starts while no download is
+     * active, and an in-life job always deletes its own temp file.
+     */
+    private void sweepOrphanParts(ArrayDeque<Job> jobs) {
+        Set<String> activePartNames = new HashSet<>();
+        for (Job job : jobs) {
+            activePartNames.add(job.fileName + OrphanPartSweep.PART_SUFFIX);
+        }
+        long reclaimed = OrphanPartSweep.sweep(dirFor(Kind.ASR), activePartNames)
+                + OrphanPartSweep.sweep(dirFor(Kind.LLM), activePartNames);
+        if (reclaimed > 0) {
+            Log.i(TAG, "Swept orphaned download temp files, reclaimed "
+                    + reclaimed + " bytes");
+        }
     }
 
     private volatile Job lastCompleted;
