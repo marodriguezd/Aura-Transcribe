@@ -42,6 +42,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   the thanks idioms stay rhetoric at any scale, and Spanish "billón"
   never converts — it names a different, larger quantity than the
   English "billion".
+- **Refinement style is now a row of tags, and the first run asks.**
+  Post-processing settings pick the refinement tone with one-tap
+  tags — Formal, Casual, Very casual, Custom — instead of a dropdown.
+  Custom unfolds the profile editor on the shipped default template,
+  the seed every custom profile is born from. Where no style was
+  ever chosen, Casual comes preselected, in Settings and in the new
+  first-run step that follows the pack choice; skipping that step
+  keeps the default template, and an existing choice is always shown
+  as it is.
 
 ### Changed
 - **No on-device model thinks — ever.** Reasoning is now disabled

@@ -1,0 +1,132 @@
+package com.marodriguezd.auratranscribe;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Pure tests for the refinement-style chip row ({@link StyleChips}):
+ * the four Wispr-style tags, the Custom fold, the Casual preselection
+ * where no explicit choice exists yet, and the first-run outcomes.
+ * The settings screen persists the held selection through the same
+ * save path the profile dropdown always used, so the profile these
+ * decisions land on is the one that becomes active.
+ */
+public class StyleChipsTest {
+
+    private static final String CUSTOM_ID = "My style";
+    private static final List<String> NO_CUSTOMS = Arrays.asList(
+            PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID,
+            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID);
+    private static final List<String> WITH_CUSTOMS = Arrays.asList(
+            PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID,
+            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID,
+            CUSTOM_ID, "Work notes");
+
+    @Test
+    public void theRowIsExactlyTheFourTagsInOrder() {
+        assertEquals(Arrays.asList(
+                PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID,
+                PromptProfiles.VERY_CASUAL_ID, StyleChips.CUSTOM_TAG),
+                StyleChips.TAGS);
+    }
+
+    @Test
+    public void chipForProfileMapsPresetsAndCustoms() {
+        assertEquals(PromptProfiles.FORMAL_ID,
+                StyleChips.chipForProfile(PromptProfiles.FORMAL_ID));
+        assertEquals(PromptProfiles.CASUAL_ID,
+                StyleChips.chipForProfile(PromptProfiles.CASUAL_ID));
+        assertEquals(PromptProfiles.VERY_CASUAL_ID,
+                StyleChips.chipForProfile(PromptProfiles.VERY_CASUAL_ID));
+        assertEquals(StyleChips.CUSTOM_TAG, StyleChips.chipForProfile(CUSTOM_ID));
+    }
+
+    @Test
+    public void theDefaultTemplateHasNoChip() {
+        assertNull(StyleChips.chipForProfile(PromptProfiles.DEFAULT_ID));
+        assertNull(StyleChips.chipForProfile(null));
+    }
+
+    @Test
+    public void noExplicitChoicePreselectsCasual() {
+        assertEquals(PromptProfiles.CASUAL_ID,
+                StyleChips.preselectedChip(PromptProfiles.DEFAULT_ID));
+        assertEquals(PromptProfiles.CASUAL_ID,
+                StyleChips.initialSelection(PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void anExplicitChoiceIsRespectedAsIs() {
+        assertEquals(PromptProfiles.FORMAL_ID,
+                StyleChips.preselectedChip(PromptProfiles.FORMAL_ID));
+        assertEquals(PromptProfiles.VERY_CASUAL_ID,
+                StyleChips.preselectedChip(PromptProfiles.VERY_CASUAL_ID));
+        assertEquals(StyleChips.CUSTOM_TAG, StyleChips.preselectedChip(CUSTOM_ID));
+        assertEquals(PromptProfiles.FORMAL_ID,
+                StyleChips.initialSelection(PromptProfiles.FORMAL_ID));
+        assertEquals(CUSTOM_ID, StyleChips.initialSelection(CUSTOM_ID));
+    }
+
+    @Test
+    public void onlyTheCustomChipUnfoldsTheManagement() {
+        assertTrue(StyleChips.showsCustomManagement(StyleChips.CUSTOM_TAG));
+        assertFalse(StyleChips.showsCustomManagement(PromptProfiles.FORMAL_ID));
+        assertFalse(StyleChips.showsCustomManagement(PromptProfiles.CASUAL_ID));
+        assertFalse(StyleChips.showsCustomManagement(PromptProfiles.VERY_CASUAL_ID));
+        assertFalse(StyleChips.showsCustomManagement(null));
+    }
+
+    @Test
+    public void customOpensOnTheDefaultTemplateWhenNoCustomExists() {
+        assertEquals(PromptProfiles.DEFAULT_ID, StyleChips.customEntrySelection(
+                PromptProfiles.FORMAL_ID, NO_CUSTOMS));
+        assertEquals(PromptProfiles.DEFAULT_ID, StyleChips.customEntrySelection(
+                PromptProfiles.CASUAL_ID, NO_CUSTOMS));
+        assertEquals(PromptProfiles.DEFAULT_ID, StyleChips.customEntrySelection(
+                PromptProfiles.DEFAULT_ID, NO_CUSTOMS));
+    }
+
+    @Test
+    public void customKeepsOrLandsOnACustomProfileWhenOneExists() {
+        assertEquals(CUSTOM_ID, StyleChips.customEntrySelection(CUSTOM_ID, WITH_CUSTOMS));
+        assertEquals(CUSTOM_ID, StyleChips.customEntrySelection(
+                PromptProfiles.FORMAL_ID, WITH_CUSTOMS));
+    }
+
+    @Test
+    public void firstRunSkipKeepsTheDefaultBase() {
+        assertEquals(PromptProfiles.DEFAULT_ID,
+                StyleChips.firstRunProfile(PromptProfiles.CASUAL_ID, true));
+        assertEquals(PromptProfiles.DEFAULT_ID,
+                StyleChips.firstRunProfile(null, true));
+    }
+
+    @Test
+    public void firstRunUntouchedAppliesThePreselectedCasual() {
+        assertEquals(PromptProfiles.CASUAL_ID,
+                StyleChips.firstRunProfile(PromptProfiles.CASUAL_ID, false));
+        assertEquals(PromptProfiles.CASUAL_ID,
+                StyleChips.firstRunProfile(null, false));
+    }
+
+    @Test
+    public void firstRunAppliesTheChosenPreset() {
+        assertEquals(PromptProfiles.FORMAL_ID,
+                StyleChips.firstRunProfile(PromptProfiles.FORMAL_ID, false));
+        assertEquals(PromptProfiles.VERY_CASUAL_ID,
+                StyleChips.firstRunProfile(PromptProfiles.VERY_CASUAL_ID, false));
+    }
+
+    @Test
+    public void firstRunCustomMeansTheTemplateAsIs() {
+        assertEquals(PromptProfiles.DEFAULT_ID,
+                StyleChips.firstRunProfile(StyleChips.CUSTOM_TAG, false));
+    }
+}
