@@ -144,10 +144,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
+- **Parity is 38/38 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (34 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -216,8 +216,14 @@ different pipeline.
    dominant script against the expected language (pinned model language,
    else subtitle source, else the device-language prior, else the family
    established by the first confident piece) and re-runs a confidently
-   mismatched piece exactly once with that language forced; translate
-   runs and the streaming path are exempt.
+   mismatched piece exactly once with that language forced. Streaming
+   dictation gets the same guard at session final: the session audio is
+   retained (dictation sessions are capped at 60–300 s, so the copy is
+   bounded) and a confidently mismatched final is re-run once, forced,
+   through the same piece-splitting batch path, before cleanup — live
+   partials are not revisited. Translate runs and subtitle streaming
+   are exempt (translate output is by design another language; subtitle
+   sessions are unbounded and their finals are emitted progressively).
 2. **Deterministic cleanup (Rust, `aura-core::cleanup`).** Applied in
    `engine.rs` (`correct_or_raw`) to the raw ASR final, before any
    refinement, for dictation only. Gated by the `dictation_cleanup`
@@ -226,6 +232,15 @@ different pipeline.
    punctuation/break commands and scratch-that, and number-word→digit
    conversion of unambiguous ES/EN cardinal compositions (two words or
    more; lone number words and guarded literal uses stay words).
+   Scratch-that inside one text only ever drops that text's last
+   sentence; a dictation that is the command alone is a separate shape
+   the cleanup leaves literal and `cleanup::is_scratch_command` reports
+   (over `AsrEngineBridge.nativeIsScratchCommand`), so the bubble —
+   before any refinement, and only while this stage is enabled — can
+   take back its own previous delivery through the accessibility
+   service that inserted it. The other surfaces do not act on the
+   signal: the popup and the recognition service hand their results to
+   a caller and own no field, and the IME is frozen (§11.5).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -448,7 +463,12 @@ exists in this project) — device verification covers it.
   that still shows the keyboard vetoes the close). On API 26–29 there is
   no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
-  running so reappearing is instant.
+  running so reappearing is instant. On the focus-loss path the trip
+  back to the saved spot is sequenced with that hide
+  (`OverlayScopePolicy.homecoming`): the pending hide is held until the
+  pill lands and re-armed there, and a hide that landed first leaves
+  the window placed home invisibly — the pill is never hidden
+  mid-trip at its anchored spot.
 - **Push-to-talk and caps:** holding the pill records after
   `HOLD_TO_TALK_DELAY_MS = 200` and releasing submits; a drag cancels the
   hold. `DictationSessionLimit` caps one session at 5 minutes with a
