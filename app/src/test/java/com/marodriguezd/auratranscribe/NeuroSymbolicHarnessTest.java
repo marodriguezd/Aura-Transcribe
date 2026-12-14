@@ -192,6 +192,25 @@ public class NeuroSymbolicHarnessTest {
     }
 
     @Test
+    public void estimateTokensCountsCjkTextAtOneTokenPerCharacter() {
+        // The shipped tokenizers emit roughly one token per CJK
+        // character: the alphabetic divisor would claim half of this
+        // string's real cost and could declare a fit the engine then
+        // refuses, so a predominantly CJK text counts at 1.0.
+        String han = "语音转写后处理器把文本整理";
+        assertEquals(han.length(), NeuroSymbolicHarness.estimateTokens(han));
+        assertEquals(han.length() + 4 + NeuroSymbolicHarness.CHAT_TEMPLATE_OVERHEAD_TOKENS,
+                NeuroSymbolicHarness.estimatePromptTokens(han, "一二三四"));
+        // The shipped Chinese compact prompt estimates at its full
+        // character count for the same reason.
+        String zhCompact = LocalizedRefinementPrompts.compactPrompt("zh");
+        assertEquals(zhCompact.length(), NeuroSymbolicHarness.estimateTokens(zhCompact));
+        // A minority of CJK characters in alphabetic text keeps the
+        // conservative alphabetic divisor.
+        assertEquals(50, NeuroSymbolicHarness.estimateTokens(repeat('x', 97) + "语音转"));
+    }
+
+    @Test
     public void contextSizeForFitKeepsConfiguredWhenItFitsAndStepsUpOtherwise() {
         // 400 + 512 + 8 = 920 <= 1024: the configured size is kept.
         assertEquals(1024, NeuroSymbolicHarness.contextSizeForFit(1024, 400, 512));
