@@ -81,9 +81,7 @@ public class CredentialOperationsTest {
         deleteRecursively(dir);
     }
 
-    // ------------------------------------------------------------------
     // Deletion versus an in-flight import
-    // ------------------------------------------------------------------
 
     @Test
     public void deletionSubmittedWhileTheImportHoldsALegacyKeyDoesNotResurrectIt() throws Exception {
@@ -166,9 +164,7 @@ public class CredentialOperationsTest {
                 legacy.plainKey);
     }
 
-    // ------------------------------------------------------------------
     // Update versus import
-    // ------------------------------------------------------------------
 
     @Test
     public void anUpdateSubmittedAfterTheImportWins() throws Exception {
@@ -195,9 +191,7 @@ public class CredentialOperationsTest {
         assertNull(legacy.plainKey);
     }
 
-    // ------------------------------------------------------------------
     // Repeated / concurrent mutations
-    // ------------------------------------------------------------------
 
     @Test
     public void repeatedAndConcurrentUpdatesAndDeletionsStayDeterministic() throws Exception {
@@ -247,9 +241,7 @@ public class CredentialOperationsTest {
         assertNull(store().read());
     }
 
-    // ------------------------------------------------------------------
     // Reads versus queued mutations
-    // ------------------------------------------------------------------
 
     @Test
     public void anUpdateQueuedThenReadObservesTheUpdate() throws Exception {
@@ -344,9 +336,7 @@ public class CredentialOperationsTest {
                 readThroughProductionPolicy());
     }
 
-    // ------------------------------------------------------------------
     // Ordered value reads on the lane (the async credential read)
-    // ------------------------------------------------------------------
 
     @Test
     public void aValueReadQueuedAfterAnUpdateSeesTheNewCredential() throws Exception {
@@ -529,9 +519,7 @@ public class CredentialOperationsTest {
                 reported.get().contains(LEGACY_SECRET));
     }
 
-    // ------------------------------------------------------------------
     // Failure containment on the lane
-    // ------------------------------------------------------------------
 
     @Test
     public void aThrowingOperationIsContainedReportedSanitizedAndDoesNotStallTheLane()
@@ -605,9 +593,7 @@ public class CredentialOperationsTest {
         assertEquals("", readThroughProductionPolicy());
     }
 
-    // ------------------------------------------------------------------
     // Harness
-    // ------------------------------------------------------------------
 
     private CredentialMigration migration(CredentialMigration.LegacySources legacy) {
         return migration(legacy, new FlakyKeyProvider(key));

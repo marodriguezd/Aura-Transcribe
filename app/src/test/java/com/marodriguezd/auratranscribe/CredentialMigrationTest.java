@@ -63,9 +63,7 @@ public class CredentialMigrationTest {
         deleteRecursively(dir);
     }
 
-    // ------------------------------------------------------------------
     // Source precedence
-    // ------------------------------------------------------------------
 
     @Test
     public void base64MarkerWinsWhenAllThreeLegacySourcesConflict() {
@@ -115,9 +113,7 @@ public class CredentialMigrationTest {
         assertFalse(markerPresent());
     }
 
-    // ------------------------------------------------------------------
     // Write before delete / failure + retry
-    // ------------------------------------------------------------------
 
     @Test
     public void encryptionFailurePreservesTheLegacyMarkerAndRetriesLater() {
@@ -253,9 +249,7 @@ public class CredentialMigrationTest {
         assertEquals(PLAIN_PREFS_SECRET, legacy.plainPrefsKey);
     }
 
-    // ------------------------------------------------------------------
     // Idempotency, sentinel and precedence of the encrypted store
-    // ------------------------------------------------------------------
 
     @Test
     public void repeatedMigrationDoesNotReEncryptOrLoseTheCredential() {
@@ -370,9 +364,7 @@ public class CredentialMigrationTest {
         assertEquals(MARKER_SECRET, readStore());
     }
 
-    // ------------------------------------------------------------------
     // Explicit deletion
-    // ------------------------------------------------------------------
 
     @Test
     public void deletionRemovesTheStoreAndEveryLegacyCopy() throws Exception {
@@ -471,9 +463,7 @@ public class CredentialMigrationTest {
         assertFalse(sentinelIsTombstone());
     }
 
-    // ------------------------------------------------------------------
     // What a read observes (linearizable read contract)
-    // ------------------------------------------------------------------
 
     @Test
     public void aReadAfterACompletedUpdateObservesTheNewCredential() throws Exception {
@@ -617,9 +607,7 @@ public class CredentialMigrationTest {
         assertEquals("", readThroughProductionPolicy());
     }
 
-    // ------------------------------------------------------------------
     // Diagnostics
-    // ------------------------------------------------------------------
 
     @Test
     public void diagnosticsNeverExposeCredentialMaterial() {
@@ -644,9 +632,7 @@ public class CredentialMigrationTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // Harness
-    // ------------------------------------------------------------------
 
     private SecureCredentialStore store() {
         return new SecureCredentialStore(dir, provider);
