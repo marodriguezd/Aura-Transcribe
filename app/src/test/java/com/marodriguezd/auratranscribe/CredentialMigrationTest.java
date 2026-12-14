@@ -607,6 +607,67 @@ public class CredentialMigrationTest {
         assertEquals("", readThroughProductionPolicy());
     }
 
+    @Test
+    public void aSaveThatCannotLiftTheTombstonePersistsNothingAndTheNextPassLosesNoKey()
+            throws Exception {
+        // The A2 regression, end to end. A deletion whose cleanup failed left
+        // the tombstone standing (here: an undeletable plaintext copy), and the
+        // user then saves a NEW key while the sentinel cannot be removed. The
+        // old order — persist first, lift the tombstone afterwards — left the
+        // new key on disk under a standing tombstone when the lift failed, and
+        // the next startup's migrate() finished the "deletion" on the new key.
+        //
+        // The sentinel lives in its own directory so obstructing its removal
+        // (a read-only directory) does not block the store's writes. Root
+        // ignores directory permissions, so where the obstruction cannot be
+        // established this test is skipped instead of passing vacuously.
+        File sentinelDir = new File(dir, "sentinel-dir");
+        assertTrue(sentinelDir.mkdirs());
+        MarkerFileHelper.writeStringToFile(
+                sentinelDir, CredentialMigration.SENTINEL_NAME, "deleted");
+        legacy.plainPrefsKey = PLAIN_PREFS_SECRET;
+        legacy.plainCommitFails = true;
+        CredentialMigration migration =
+                new CredentialMigration(store(), legacy, sentinelDir, diagnostics);
+        assertTrue(CredentialMigration.deletionPending(sentinelDir));
+
+        File probe = new File(sentinelDir, "probe");
+        assertTrue(probe.createNewFile());
+        assertTrue(sentinelDir.setWritable(false));
+        boolean obstructionHolds = !probe.delete();
+        try {
+            org.junit.Assume.assumeTrue(
+                    "directory write permission is not enforced in this environment",
+                    obstructionHolds);
+
+            assertFalse("a save that cannot lift the tombstone must fail",
+                    migration.store(SAVED_SECRET));
+
+            // The reported failure must match the disk: no new key may sit
+            // under the standing tombstone.
+            assertNull("nothing may be persisted by the failed save", readStore());
+            assertTrue("the tombstone is still the state of record",
+                    CredentialMigration.deletionPending(sentinelDir));
+            assertTrue(hasDiagnosticContaining("tombstone"));
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            sentinelDir.setWritable(true);
+        }
+
+        // The next startup finishes the interrupted deletion — and there is
+        // no saved key for it to destroy.
+        legacy.plainCommitFails = false;
+        assertEquals(CredentialMigration.Outcome.UP_TO_DATE, migration.migrate());
+        assertNull(readStore());
+        assertFalse(CredentialMigration.deletionPending(sentinelDir));
+
+        // And a save that does succeed is never eaten by a later startup.
+        assertTrue(migration.store(SAVED_SECRET));
+        assertFalse(CredentialMigration.deletionPending(sentinelDir));
+        assertEquals(CredentialMigration.Outcome.UP_TO_DATE, migration.migrate());
+        assertEquals(SAVED_SECRET, readStore());
+    }
+
     // Diagnostics
 
     @Test
