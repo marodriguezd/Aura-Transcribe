@@ -265,7 +265,6 @@ public final class NeuroSymbolicHarness {
         return new LocalPrompt(withNoThinkDirective(cleanSystem), userPrompt);
     }
 
-    // ------------------------------------------------------------------
     // Local context budgeting: token estimation, fit and chunking.
     //
     // The native engine refuses a prompt that comes within
@@ -275,7 +274,6 @@ public final class NeuroSymbolicHarness {
     // loses its LLM refinement. These helpers let the caller first raise
     // the effective context (up to the bridge ceiling) and otherwise
     // split the transcript into chunks that provably fit.
-    // ------------------------------------------------------------------
 
     /** Conservative chars-per-token divisor for alphabetic text: real
      *  tokenizers average better than this, so an estimate built on it
