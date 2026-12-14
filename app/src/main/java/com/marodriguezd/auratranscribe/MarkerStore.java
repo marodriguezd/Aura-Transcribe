@@ -44,6 +44,17 @@ final class MarkerStore {
     static final String HARDWARE_BACKEND = "hardware_backend";
     static final String CUSTOM_WORDS = "custom_words";
     static final String CUSTOM_WORDS_CANDIDATES = "custom_words_candidates";
+    // Sidecar of custom_words: the entries the correction learner put
+    // there (one per line, same text as the dictionary line). Java-only;
+    // the Rust corrector never reads it, so the dictionary format the
+    // corrector parses stays exactly as it was.
+    static final String CUSTOM_WORDS_ORIGINS = "custom_words_origins";
+    // The dictionary's second source: the terms list (one correct
+    // spelling per line, no wrong side), edited by hand on the
+    // Dictionary screen. The Rust corrector reads it directly and
+    // merges it over custom_words; the final dictionary stage matches
+    // the terms with the same phonetic rules as the pairs.
+    static final String DICTIONARY_TERMS = "dictionary_terms";
 
     // Post-processing files owned by other stores (see class javadoc).
     static final String PP_LOCAL_MODEL = "pp_local_model";
@@ -71,6 +82,7 @@ final class MarkerStore {
     static final String FLOATING_BUBBLE_POS = "floating_bubble_pos";
     static final String FLOATING_SNOOZED = "floating_snoozed";
     static final String FLOATING_BUBBLE_MODE = "floating_bubble_mode";
+    static final String FLOATING_TUTORIAL_SEEN = "floating_tutorial_seen";
     static final String THEME_MODE = "theme_mode";
     static final String APP_UI_LANGUAGE = "app_ui_language";
     static final String DICTATION_HISTORY = "dictation_history";
@@ -106,6 +118,7 @@ final class MarkerStore {
             HARDWARE_BACKEND,
             CUSTOM_WORDS,
             CUSTOM_WORDS_CANDIDATES,
+            CUSTOM_WORDS_ORIGINS,
             PP_LOCAL_MODEL,
             PP_STYLE_CONTEXTS,
             PP_ACTIVE_STYLE_CONTEXT,
@@ -120,6 +133,7 @@ final class MarkerStore {
             FLOATING_BUBBLE_POS,
             FLOATING_SNOOZED,
             FLOATING_BUBBLE_MODE,
+            FLOATING_TUTORIAL_SEEN,
             THEME_MODE,
             APP_UI_LANGUAGE,
             DICTATION_HISTORY,
@@ -129,7 +143,8 @@ final class MarkerStore {
             CLOUD_ASR_PROVIDER,
             CLOUD_ASR_API_URL,
             CLOUD_ASR_MODEL,
-            CLOUD_ASR_API_KEY_ENC
+            CLOUD_ASR_API_KEY_ENC,
+            DICTIONARY_TERMS
     };
 
     private MarkerStore() {

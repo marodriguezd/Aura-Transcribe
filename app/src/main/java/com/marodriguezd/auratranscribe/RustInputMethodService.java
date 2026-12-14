@@ -26,6 +26,8 @@ import android.view.inputmethod.EditorInfo;
 import android.content.res.ColorStateList;
 import android.view.ContextThemeWrapper;
 import java.io.File;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -93,6 +95,14 @@ public class RustInputMethodService extends InputMethodService {
     private String pendingCommitText = null;
     private volatile boolean isDestroyed = false;
 
+    /** Snippet cache for {@link #commitFinalText}: the same pattern the
+     * bubble keeps — loaded off the main thread by
+     * {@link #refreshSnippetsAsync()} and reloaded whenever the
+     * {@code snippets} marker changes on disk, so the commit path never
+     * does file I/O. */
+    private volatile List<SnippetStore.Snippet> mSnippets = Collections.emptyList();
+    private volatile long mSnippetsLoadedMtime = -1L;
+
     private final BroadcastReceiver cancelReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -129,6 +139,7 @@ public class RustInputMethodService extends InputMethodService {
         } catch (Throwable t) {
             Log.e(TAG, "Error in initNative", t);
         }
+        refreshSnippetsAsync();
 
         IntentFilter cancelFilter = new IntentFilter(PostProcessor.CANCEL_ACTION);
         ContextCompat.registerReceiver(this, cancelReceiver, cancelFilter,
@@ -645,7 +656,12 @@ public class RustInputMethodService extends InputMethodService {
 
         if (statusView != null && !isRecording) {
             if (isError) {
-                statusView.setText(lastStatus);
+                // lastStatus is the raw engine "Error: ..." string, which
+                // ModelStatusText classifies as a problem: the keyboard
+                // shows the localised problem line, the raw text goes to
+                // the log.
+                Log.w(TAG, "Engine reported a problem: " + lastStatus);
+                statusView.setText(getString(R.string.ime_status_problem));
             } else if (isTranscribing || isWaiting) {
                 statusView.setText(getString(R.string.ime_processing));
             } else {
@@ -788,7 +804,47 @@ public class RustInputMethodService extends InputMethodService {
         });
     }
 
+    /**
+     * Reloads the snippet cache on the shared marker-I/O lane when the
+     * {@code snippets} file changed since the last load (a {@code stat}
+     * per call, never a read on the main thread). The dictation being
+     * committed right now still expands against the previous cache; an
+     * edit made in the Snippets screen is picked up by the next dictation
+     * at the latest — the same semantics as the bubble's cache.
+     */
+    private void refreshSnippetsAsync() {
+        MarkerIo.executor().execute(() -> {
+            File file = new File(getFilesDir(), MarkerStore.SNIPPETS);
+            if (file.lastModified() == mSnippetsLoadedMtime) return;
+            List<SnippetStore.Snippet> loaded = SnippetStore.load(getFilesDir());
+            mSnippets = loaded;
+            mSnippetsLoadedMtime = file.lastModified();
+        });
+    }
+
     private void commitFinalText(String text) {
+        // The final dictionary stage runs first, here, on the finished
+        // text: every commit path converges on this method (raw
+        // transcript, post-processing success, post-processing error and
+        // the post-processing toggle-off retry of the raw transcript),
+        // so the dictionary is the last word on every one of them,
+        // after any refinement — the same stage the bubble's
+        // deliverFinalText applies.
+        text = FinalDictionaryStage.apply(text);
+        // Snippets expand exactly once, here, on the final dictated
+        // text: expanding after the dictionary stage and any
+        // post-processing — the same stages the bubble's
+        // deliverFinalText applies — keeps the saved text verbatim, so
+        // neither a model nor the corrector ever rewrites an expansion.
+        // Partials never pass through here, so they are never expanded.
+        // The expansion runs before the trailing space is appended and
+        // before the edit-observation window opens, so the learner
+        // compares against the text that was actually inserted.
+        // flushPendingText re-commits the already-expanded
+        // pendingCommitText without re-entering this method, so nothing
+        // can expand twice.
+        refreshSnippetsAsync();
+        text = SnippetExpander.expand(text, mSnippets);
         resultPending = false;
         lastRawTranscript = null;
         boolean replacingSelection = sessionDictationContext != null

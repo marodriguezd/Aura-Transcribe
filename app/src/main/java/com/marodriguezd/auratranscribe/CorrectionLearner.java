@@ -16,11 +16,21 @@ import java.util.Set;
 public final class CorrectionLearner {
     public static final String CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS;
     public static final String CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES;
+    public static final String ORIGINS_FILE = MarkerStore.CUSTOM_WORDS_ORIGINS;
     public static final int MIN_PROMOTIONS = 2;
     public static final int MAX_CANDIDATES = 200;
+    /** Most words a single multi-word fold correction may span. */
+    public static final int MAX_FOLD_CORRECTION_WORDS = 3;
     public static final int MIN_WORD_LENGTH = 3;
     public static final int MAX_WORD_LENGTH = 40;
     public static final long OBSERVATION_WINDOW_MS = 10_000L;
+    /**
+     * The accessibility path's longer window: a correction made after
+     * re-reading the inserted text still counts, and every edit slides
+     * the deadline. Only the accessibility service asks for it — the
+     * IME's own observer keeps the default window.
+     */
+    public static final long ACCESSIBILITY_OBSERVATION_WINDOW_MS = 30_000L;
     public static final long DEBOUNCE_MS = 2_500L;
     private static final Object IO_LOCK = new Object();
     private final File filesDir;
@@ -33,6 +43,19 @@ public final class CorrectionLearner {
 
     public static String extractSingleWordCorrection(String originalInserted,
                                                      String observedEdited) {
+        String[] pair = extractCorrectionPair(originalInserted, observedEdited);
+        return pair != null ? pair[1] : null;
+    }
+
+    /**
+     * The full correction behind {@link #extractSingleWordCorrection}:
+     * {@code {heardForm, correctedForm}} when the observed edit changes
+     * exactly one word into a plausible correction of it, null otherwise.
+     * Learning records the pair (see {@link #recordObservation}), because
+     * the wrong form is what a future dictation needs pinned down.
+     */
+    public static String[] extractCorrectionPair(String originalInserted,
+                                                 String observedEdited) {
         if (originalInserted == null || observedEdited == null) return null;
         List<String> orig = tokenize(originalInserted), obs = tokenize(observedEdited);
         int m = orig.size(), n = obs.size();
@@ -72,7 +95,25 @@ public final class CorrectionLearner {
             if (matches == 0) return null;
         }
         return oldWord != null && newWord != null && isValidCandidateWord(newWord)
-                && isPlausibleCorrection(oldWord, newWord) ? newWord : null;
+                && isPlausibleCorrection(oldWord, newWord)
+                ? new String[]{oldWord, newWord} : null;
+    }
+
+    /** Canonical candidates-file key (and dictionary line) for a pair. */
+    public static String pairCandidateKey(String wrongForm, String rightForm) {
+        return wrongForm + " => " + rightForm;
+    }
+
+    /**
+     * Whether a candidates-file key is a learnable pair: it parses as a
+     * {@code wrong => right} line and both sides are valid candidate
+     * words. Pair keys are stored in the same candidates file as plain
+     * words (which never contain {@code =}), so old readers skip pair
+     * lines and new readers keep accepting legacy word-only files.
+     */
+    public static boolean isValidPairCandidateKey(String key) {
+        String[] pair = parsePair(key);
+        return pair != null && isValidCandidateWord(pair[0]) && isValidCandidateWord(pair[1]);
     }
 
     public static boolean isValidCandidateWord(String word) {
@@ -103,29 +144,98 @@ public final class CorrectionLearner {
         return dist <= Math.max(3, maxLen / 2) && dist < maxLen;
     }
 
+    /**
+     * Every learnable correction in one observed edit: the classic
+     * single-word correction of {@link #extractCorrectionPair}, or —
+     * when the edit changes two or three words — a multi-word
+     * correction only if <em>every</em> changed word is the same word
+     * modulo case and accents (a fold correction: "nueva york" →
+     * "Nueva York"). That is the strictest plausibility class the
+     * single-word path already trusts; a multi-word edit that rewrites
+     * any word for a different one stays unlearnable, because at two
+     * words the false-positive cost of guessing explodes. Punctuation
+     * edits are invisible here by design: the tokenizer strips
+     * surrounding punctuation before anything is compared.
+     */
+    public static List<String[]> extractCorrectionPairs(String originalInserted,
+                                                        String observedEdited) {
+        String[] single = extractCorrectionPair(originalInserted, observedEdited);
+        if (single != null) {
+            List<String[]> one = new ArrayList<>(1);
+            one.add(single);
+            return one;
+        }
+        if (originalInserted == null || observedEdited == null) {
+            return Collections.emptyList();
+        }
+        List<String> orig = tokenize(originalInserted), obs = tokenize(observedEdited);
+        if (orig.isEmpty() || orig.size() != obs.size()) return Collections.emptyList();
+        List<String[]> pairs = new ArrayList<>();
+        for (int i = 0; i < orig.size(); i++) {
+            String heard = orig.get(i), corrected = obs.get(i);
+            if (heard.equals(corrected)) continue;
+            if (!foldForComparison(heard).equals(foldForComparison(corrected))
+                    || !isValidCandidateWord(corrected)) {
+                return Collections.emptyList();
+            }
+            pairs.add(new String[]{heard, corrected});
+        }
+        if (pairs.size() < 2 || pairs.size() > MAX_FOLD_CORRECTION_WORDS) {
+            return Collections.emptyList();
+        }
+        return pairs;
+    }
+
+    /**
+     * Records one observed correction as pair candidates
+     * ({@code heard => corrected}). The pair — not just the corrected
+     * word — is what gets learned: on the {@link #MIN_PROMOTIONS}th
+     * sighting the pair line joins the dictionary, where the Rust
+     * corrector applies it to the exact mishearing. A correction whose
+     * pair is already in the dictionary, or whose corrected word is
+     * already a dictionary word on its own (the phonetic corrector
+     * already maps the mishearing to it), teaches nothing and is
+     * ignored. Legacy word-only candidates recorded by older versions
+     * keep loading and promoting as bare words.
+     */
     public Outcome recordObservation(String originalInserted, String observedEdited) {
         if (filesDir == null) return Outcome.IGNORED;
-        String candidate = extractSingleWordCorrection(originalInserted, observedEdited);
-        if (candidate == null) return Outcome.IGNORED;
+        List<String[]> pairs = extractCorrectionPairs(originalInserted, observedEdited);
+        if (pairs.isEmpty()) return Outcome.IGNORED;
         synchronized (IO_LOCK) {
             Set<String> existingWords = loadCustomWordsSetLocked();
             Map<String, Integer> candidates = loadCandidatesLocked();
-            if (existingWords.contains(candidate)) {
-                if (candidates.remove(candidate) != null) saveCandidatesLocked(candidates);
-                return Outcome.IGNORED;
+            boolean changed = false, recorded = false, promoted = false;
+            Set<String> seenInThisObservation = new LinkedHashSet<>();
+            for (String[] pair : pairs) {
+                String candidate = pairCandidateKey(pair[0], pair[1]);
+                // The same correction twice in one text is one sighting,
+                // never two: the two-sighting rule counts observations.
+                if (!seenInThisObservation.add(candidate)) continue;
+                if (existingWords.contains(candidate) || existingWords.contains(pair[1])) {
+                    if (candidates.remove(candidate) != null) changed = true;
+                    continue;
+                }
+                int nextCount = candidates.getOrDefault(candidate, 0) + 1;
+                if (nextCount < MIN_PROMOTIONS) {
+                    candidates.remove(candidate);
+                    candidates.put(candidate, nextCount);
+                    recorded = true;
+                    changed = true;
+                    continue;
+                }
+                if (!appendCustomWordLocked(candidate)) continue;
+                existingWords.add(candidate);
+                recordLearnedOriginLocked(candidate);
+                if (candidates.remove(candidate) != null) changed = true;
+                promoted = true;
             }
-            int nextCount = candidates.getOrDefault(candidate, 0) + 1;
-            if (nextCount < MIN_PROMOTIONS) {
-                candidates.remove(candidate);
-                candidates.put(candidate, nextCount);
+            if (changed) {
                 trimCandidatesLocked(candidates);
                 saveCandidatesLocked(candidates);
-                return Outcome.RECORDED_CANDIDATE;
             }
-            if (!appendCustomWordLocked(candidate)) return Outcome.IGNORED;
-            candidates.remove(candidate);
-            saveCandidatesLocked(candidates);
-            return Outcome.PROMOTED;
+            if (promoted) return Outcome.PROMOTED;
+            return recorded ? Outcome.RECORDED_CANDIDATE : Outcome.IGNORED;
         }
     }
 
@@ -148,13 +258,63 @@ public final class CorrectionLearner {
         synchronized (IO_LOCK) {
             Map<String, Integer> candidates = loadCandidatesLocked();
             if (!candidates.containsKey(candidate)) return false;
-            if (!loadCustomWordsSetLocked().contains(candidate)
-                    && !appendCustomWordLocked(candidate)) {
+            boolean alreadyInDictionary = loadCustomWordsSetLocked().contains(candidate);
+            if (!alreadyInDictionary && !appendCustomWordLocked(candidate)) {
                 return false;
             }
+            if (!alreadyInDictionary) recordLearnedOriginLocked(candidate);
             candidates.remove(candidate);
             return saveCandidatesLocked(candidates);
         }
+    }
+
+    /**
+     * The dictionary entries the learner itself put there, as opposed
+     * to the ones the user typed. Origins live in their own sidecar
+     * file (one entry per line, the entry's exact dictionary text): the
+     * {@code custom_words} file is the Rust corrector's contract and
+     * gains no annotation, so existing dictionaries — and older app
+     * versions reading them — are untouched. A missing sidecar simply
+     * means every entry counts as added by hand.
+     */
+    public Set<String> loadLearnedOrigins() {
+        if (filesDir == null) return Collections.emptySet();
+        synchronized (IO_LOCK) {
+            return loadLearnedOriginsLocked();
+        }
+    }
+
+    /** Drops the learned origin of entries that left the dictionary. */
+    public int forgetLearnedOrigins(Collection<String> entries) {
+        if (filesDir == null || entries == null || entries.isEmpty()) return 0;
+        synchronized (IO_LOCK) {
+            Set<String> origins = loadLearnedOriginsLocked();
+            int removed = 0;
+            for (String entry : entries) {
+                if (entry != null && origins.remove(entry.trim())) removed++;
+            }
+            if (removed > 0) saveLearnedOriginsLocked(origins);
+            return removed;
+        }
+    }
+
+    private Set<String> loadLearnedOriginsLocked() {
+        return parseCustomWords(
+                MarkerFileHelper.readStringFromFile(filesDir, ORIGINS_FILE, ""));
+    }
+
+    private void recordLearnedOriginLocked(String entry) {
+        Set<String> origins = loadLearnedOriginsLocked();
+        if (origins.add(entry)) saveLearnedOriginsLocked(origins);
+    }
+
+    private void saveLearnedOriginsLocked(Set<String> origins) {
+        StringBuilder sb = new StringBuilder();
+        for (String origin : origins) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(origin);
+        }
+        MarkerFileHelper.writeStringToFile(filesDir, ORIGINS_FILE, sb.toString());
     }
 
     public boolean removeCandidate(String word) {
@@ -232,7 +392,12 @@ public final class CorrectionLearner {
             int eq = trimmed.lastIndexOf('=');
             if (eq <= 0 || eq >= trimmed.length() - 1) continue;
             String word = trimmed.substring(0, eq).trim();
-            if (!isValidCandidateWord(word)) continue;
+            if (isValidPairCandidateKey(word)) {
+                String[] pair = parsePair(word);
+                word = pairCandidateKey(pair[0], pair[1]);
+            } else if (!isValidCandidateWord(word)) {
+                continue;
+            }
             try {
                 int count = Integer.parseInt(trimmed.substring(eq + 1).trim());
                 if (count > 0) {
@@ -314,23 +479,63 @@ public final class CorrectionLearner {
 
     public static final class ObservationWindow {
         private final String originalInserted, targetPackage;
-        private final long startedAtMs;
+        private final long startedAtMs, windowMs;
+        private final boolean restartOnEdit, sessionAnchored;
         private String latestObserved;
         private long lastEditAtMs;
         private boolean hasEdit, finalized;
 
         public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs) {
+            this(originalInserted, targetPackage, startedAtMs, OBSERVATION_WINDOW_MS, false);
+        }
+
+        /**
+         * A window with its own duration. With {@code restartOnEdit} the
+         * deadline is measured from the latest accepted edit instead of
+         * from the insertion, so a user who re-reads the text before
+         * fixing it is still observed; without it the window is a fixed
+         * span from the insertion, exactly as the default window.
+         */
+        public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs,
+                                 long windowMs, boolean restartOnEdit) {
+            this(originalInserted, targetPackage, startedAtMs, windowMs, restartOnEdit, false);
+        }
+
+        /**
+         * A session-anchored window: the clock does not close it before
+         * the first edit lands. The insertion-anchored deadline silently
+         * dropped every correction a user made after re-reading the
+         * dictated text at their own pace (the accessibility window's
+         * 30 s ran out minutes before the fix in real use, and the
+         * learner recorded nothing at all). The owner ends the session
+         * instead — the accessibility service evaluates the window when
+         * the field's window changes, when a new insertion supersedes
+         * it, or when the service unbinds — so the observation lasts
+         * exactly as long as the field session that received the
+         * insertion. Once an edit lands, the usual sliding deadline
+         * applies again, so a half-finished correction still closes.
+         */
+        public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs,
+                                 long windowMs, boolean restartOnEdit, boolean sessionAnchored) {
             this.originalInserted = originalInserted != null ? originalInserted : "";
             this.targetPackage = targetPackage != null ? targetPackage : "";
             this.startedAtMs = startedAtMs;
+            this.windowMs = windowMs > 0 ? windowMs : OBSERVATION_WINDOW_MS;
+            this.restartOnEdit = restartOnEdit;
+            this.sessionAnchored = sessionAnchored;
         }
 
         public String getOriginalInserted() { return originalInserted; }
         public String getTargetPackage() { return targetPackage; }
 
+        private long deadlineMs() {
+            if (sessionAnchored && !hasEdit) return Long.MAX_VALUE;
+            return (restartOnEdit && hasEdit ? lastEditAtMs : startedAtMs) + windowMs;
+        }
+
         public boolean onEdit(String observedText, long nowMs) {
             if (finalized || observedText == null) return false;
-            if (nowMs - startedAtMs > OBSERVATION_WINDOW_MS) {
+            if (nowMs > deadlineMs()) {
                 finalized = true;
                 return false;
             }
@@ -341,7 +546,7 @@ public final class CorrectionLearner {
         }
 
         public boolean isExpired(long nowMs) {
-            return finalized || nowMs - startedAtMs > OBSERVATION_WINDOW_MS;
+            return finalized || nowMs > deadlineMs();
         }
 
         public boolean isDebounceElapsed(long nowMs) {

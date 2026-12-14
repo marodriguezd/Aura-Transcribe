@@ -41,6 +41,7 @@ public class MarkerStoreTest {
                 "hardware_backend",
                 "custom_words",
                 "custom_words_candidates",
+                "custom_words_origins",
                 "pp_local_model",
                 "pp_style_contexts",
                 "pp_active_style_context",
@@ -55,6 +56,7 @@ public class MarkerStoreTest {
                 "floating_bubble_pos",
                 "floating_snoozed",
                 "floating_bubble_mode",
+                "floating_tutorial_seen",
                 "theme_mode",
                 "app_ui_language",
                 "dictation_history",
@@ -64,7 +66,8 @@ public class MarkerStoreTest {
                 "cloud_asr_provider",
                 "cloud_asr_api_url",
                 "cloud_asr_model",
-                "cloud_asr_api_key_enc"), Arrays.asList(MarkerStore.ALL));
+                "cloud_asr_api_key_enc",
+                "dictionary_terms"), Arrays.asList(MarkerStore.ALL));
     }
 
     @Test

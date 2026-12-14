@@ -210,6 +210,56 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="12dp"/>
 
+                    <TextView
+                        android:id="@+id/txt_style_label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:text="@string/pp_style_chips_label"
+                        android:layout_marginBottom="4dp"/>
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chip_group_style"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        app:singleSelection="true"
+                        app:selectionRequired="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_style_formal"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipMinHeight="@dimen/min_touch_target"
+                            android:text="@string/pp_prompt_formal_name"/>
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_style_casual"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipMinHeight="@dimen/min_touch_target"
+                            android:text="@string/pp_prompt_casual_name"/>
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_style_very_casual"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipMinHeight="@dimen/min_touch_target"
+                            android:text="@string/pp_prompt_very_casual_name"/>
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_style_custom"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipMinHeight="@dimen/min_touch_target"
+                            android:text="@string/pp_style_chip_custom"/>
+                    </com.google.android.material.chip.ChipGroup>
+
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/layout_prompt_profile"
                         android:layout_width="match_parent"
@@ -226,6 +276,7 @@
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <LinearLayout
+                        android:id="@+id/row_prompt_buttons"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
@@ -259,6 +310,7 @@
                         android:text="@string/pp_app_rules_button"/>
 
                     <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/layout_prompt_editor"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/pp_prompt"

@@ -232,6 +232,146 @@ public class DictationHistoryTest {
     }
 
     @Test
+    public void rawTextRoundTripsThroughTheFile() {
+        DictationHistory.record(dir, "polished final text", 5_000L,
+                DictationHistory.SURFACE_BUBBLE, 12_500L, "raw engine text");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertEquals("polished final text", entries.get(0).text);
+        assertEquals("raw engine text", entries.get(0).rawText);
+        assertTrue(entries.get(0).hasRawText());
+        assertEquals(DictationHistory.SURFACE_BUBBLE, entries.get(0).surface);
+        assertEquals(12_500L, entries.get(0).durationMs);
+    }
+
+    @Test
+    public void rawTextRoundTripsWithoutSurfaceOrDuration() {
+        // The writer keeps the middle slots positional (empty) so a raw
+        // text with no surface and no duration still lands in field five.
+        DictationHistory.record(dir, "final only fields after", 5_000L,
+                null, DictationHistory.UNKNOWN_DURATION_MS, "the raw side");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertNull(entries.get(0).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(0).durationMs);
+        assertEquals("the raw side", entries.get(0).rawText);
+        assertTrue(entries.get(0).hasRawText());
+    }
+
+    @Test
+    public void rawMatchingTheDeliveredTextIsNotStored() {
+        DictationHistory.record(dir, "unchanged dictation", 5_000L,
+                DictationHistory.SURFACE_POPUP, 1_000L, "unchanged dictation");
+        // Surrounding whitespace does not make a raw text distinct either.
+        DictationHistory.record(dir, "also unchanged", 6_000L,
+                DictationHistory.SURFACE_POPUP, 1_000L, "  also unchanged  ");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertNull(entries.get(0).rawText);
+        assertFalse(entries.get(0).hasRawText());
+        assertNull(entries.get(1).rawText);
+        assertFalse(entries.get(1).hasRawText());
+    }
+
+    @Test
+    public void blankAndNullRawTextsAreNotStored() {
+        DictationHistory.record(dir, "final one", 5_000L,
+                DictationHistory.SURFACE_SERVICE, 1_000L, "   ");
+        DictationHistory.record(dir, "final two", 6_000L,
+                DictationHistory.SURFACE_SERVICE, 1_000L, null);
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertNull(entries.get(0).rawText);
+        assertNull(entries.get(1).rawText);
+    }
+
+    @Test
+    public void overlongRawTextIsTruncatedLikeTheFinalText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < DictationHistory.MAX_TEXT_CHARS + 500; i++) sb.append('b');
+        DictationHistory.record(dir, "short final", 5_000L,
+                DictationHistory.SURFACE_BUBBLE, 1_000L, sb.toString());
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertEquals(DictationHistory.MAX_TEXT_CHARS, entries.get(0).rawText.length());
+    }
+
+    @Test
+    public void oldFormatLinesLoadWithNullRawText() {
+        // Two-field (pre-surface) and four-field (pre-raw) lines both load
+        // with no raw text, alongside a new five-field line.
+        String twoField = "1000\t" + java.util.Base64.getEncoder().encodeToString(
+                "oldest".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String fourField = "2000\t" + java.util.Base64.getEncoder().encodeToString(
+                "middle".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "\tbubble\t4200";
+        String fiveField = "3000\t" + java.util.Base64.getEncoder().encodeToString(
+                "newest".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "\tpopup\t\t" + java.util.Base64.getEncoder().encodeToString(
+                "newest raw".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        MarkerFileHelper.writeStringToFile(dir, DictationHistory.FILE_NAME,
+                fiveField + "\n" + fourField + "\n" + twoField + "\n");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(3, entries.size());
+        assertEquals("newest raw", entries.get(0).rawText);
+        assertTrue(entries.get(0).hasRawText());
+        assertNull(entries.get(1).rawText);
+        assertFalse(entries.get(1).hasRawText());
+        assertEquals(4_200L, entries.get(1).durationMs);
+        assertNull(entries.get(2).rawText);
+    }
+
+    @Test
+    public void corruptRawFieldKeepsTheEntryWithoutRawText() {
+        String line = "1000\t" + java.util.Base64.getEncoder().encodeToString(
+                "still kept".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "\tbubble\t100\t!!!not-base64!!!";
+        MarkerFileHelper.writeStringToFile(dir, DictationHistory.FILE_NAME, line + "\n");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertEquals("still kept", entries.get(0).text);
+        assertNull(entries.get(0).rawText);
+        assertFalse(entries.get(0).hasRawText());
+    }
+
+    @Test
+    public void rawEntriesSurvivePruningAtTheCap() {
+        int total = DictationHistory.MAX_ENTRIES + 5;
+        for (int i = 0; i < total; i++) {
+            DictationHistory.record(dir, "final " + i, 1_000L + i,
+                    DictationHistory.SURFACE_BUBBLE, 1_000L, "raw " + i);
+        }
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(DictationHistory.MAX_ENTRIES, entries.size());
+        assertEquals("raw " + (total - 1), entries.get(0).rawText);
+        assertEquals("raw 5", entries.get(entries.size() - 1).rawText);
+    }
+
+    @Test
+    public void normalizeRawTextRules() {
+        assertNull(DictationHistory.normalizeRawText(null, "final"));
+        assertNull(DictationHistory.normalizeRawText("raw", null));
+        assertNull(DictationHistory.normalizeRawText("   ", "final"));
+        assertNull(DictationHistory.normalizeRawText("final", "final"));
+        assertNull(DictationHistory.normalizeRawText("  final ", "final"));
+        assertEquals("raw", DictationHistory.normalizeRawText("  raw  ", "final"));
+        // An entry built by hand with a raw equal to its text has nothing
+        // to compare either.
+        assertFalse(new DictationHistory.Entry(1_000L, "same", null,
+                DictationHistory.UNKNOWN_DURATION_MS, "same").hasRawText());
+        assertTrue(new DictationHistory.Entry(1_000L, "final", null,
+                DictationHistory.UNKNOWN_DURATION_MS, "raw").hasRawText());
+    }
+
+    @Test
     public void todayAndWordTotals() {
         long base = 1_700_000_000_000L;
         List<DictationHistory.Entry> entries = new ArrayList<>();

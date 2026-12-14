@@ -16,7 +16,10 @@ import android.os.Looper;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class RecognizeActivity extends AppCompatActivity {
     private static final String TAG = "OfflineVoiceInput";
@@ -33,6 +36,14 @@ public class RecognizeActivity extends AppCompatActivity {
     private final AudioFocusPauser audioPauser = new AudioFocusPauser();
     private boolean pauseAudioActive = false;
 
+    /** Snippet cache for {@link #deliverResult}: the same pattern the
+     * bubble keeps — loaded off the UI thread by
+     * {@link #refreshSnippetsAsync()} and reloaded whenever the
+     * {@code snippets} marker changes on disk, so the delivery path
+     * never does file I/O. */
+    private volatile List<SnippetStore.Snippet> mSnippets = Collections.emptyList();
+    private volatile long mSnippetsLoadedMtime = -1L;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
@@ -42,6 +53,8 @@ public class RecognizeActivity extends AppCompatActivity {
         SystemBars.pad(findViewById(R.id.root));
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        refreshSnippetsAsync();
 
         micLevel = findViewById(R.id.mic_level);
         status = findViewById(R.id.txt_status);
@@ -193,8 +206,25 @@ public class RecognizeActivity extends AppCompatActivity {
                     : getString(R.string.status_ready);
         } else if ("Listening...".equals(s)) {
             shown = getString(R.string.rec_listening_tap_stop);
+        } else if ("Transcribing...".equals(s) || "Processing...".equals(s)) {
+            shown = getString(R.string.rec_processing);
+        } else if ("Canceled".equals(s)) {
+            shown = getString(R.string.rec_cancelled);
         } else {
-            shown = s;
+            // Engine load states and errors: classify like the Models
+            // screen (ModelStatusText) — a known load state gets its
+            // localised line, and anything else, including the raw
+            // "Error: ..." text, becomes the friendly problem line while
+            // the raw string goes to the log.
+            ModelStatusText.Kind kind = ModelStatusText.classify(s);
+            if (kind == ModelStatusText.Kind.LOADING) {
+                shown = getString(R.string.models_loading);
+            } else if (kind == ModelStatusText.Kind.READY) {
+                shown = getString(R.string.status_ready);
+            } else {
+                if (s != null) Log.w(TAG, "Engine reported a problem: " + s);
+                shown = getString(R.string.models_status_problem);
+            }
         }
         status.setText(shown);
     }
@@ -250,33 +280,71 @@ public class RecognizeActivity extends AppCompatActivity {
                         if (sessionId != currentSessionId) return;
                         String out = (refinedText != null && !refinedText.trim().isEmpty())
                                 ? refinedText : text;
-                        deliverResult(out);
+                        deliverResult(out, text);
                     }
 
                     @Override
                     public void onError(String error) {
                         if (sessionId != currentSessionId) return;
                         if (BuildConfig.DEBUG) Log.w(TAG, "Post-processing failed, delivering raw text: " + error);
-                        deliverResult(text);
+                        deliverResult(text, text);
                     }
                 });
             } else {
-                deliverResult(text);
+                deliverResult(text, text);
             }
         });
     }
 
-    private void deliverResult(String text) {
+    /**
+     * Reloads the snippet cache on the shared marker-I/O lane when the
+     * {@code snippets} file changed since the last load (a {@code stat}
+     * per call, never a read on the UI thread). The dictation being
+     * delivered right now still expands against the previous cache; an
+     * edit made in the Snippets screen is picked up by the next dictation
+     * at the latest — the same semantics as the bubble's cache.
+     */
+    private void refreshSnippetsAsync() {
+        MarkerIo.executor().execute(() -> {
+            File file = new File(getFilesDir(), MarkerStore.SNIPPETS);
+            if (file.lastModified() == mSnippetsLoadedMtime) return;
+            List<SnippetStore.Snippet> loaded = SnippetStore.load(getFilesDir());
+            mSnippets = loaded;
+            mSnippetsLoadedMtime = file.lastModified();
+        });
+    }
+
+    /**
+     * @param rawText the transcript exactly as onTextTranscribed received
+     *        it from the engine, before post-processing, the dictionary
+     *        stage and snippet expansion; recorded alongside the result
+     *        so the history can show what the pipeline changed.
+     */
+    private void deliverResult(String text, String rawText) {
         resultPending = false;
         if (text == null || text.trim().isEmpty()) {
             setResult(Activity.RESULT_CANCELED);
             finish();
             return;
         }
+        // The final dictionary stage runs first, here, on the finished
+        // text: every delivery path converges on this method (raw
+        // transcript, post-processing success, post-processing error),
+        // so the dictionary is the last word on every one of them,
+        // after any refinement.
+        text = FinalDictionaryStage.apply(text);
+        // Snippets expand exactly once, here, on the finished text:
+        // expanding after the dictionary stage and any post-processing
+        // — the same stages the bubble's deliverFinalText applies —
+        // keeps the saved text verbatim, so the history record below
+        // and the delivered result both carry the expanded text.
+        refreshSnippetsAsync();
+        text = SnippetExpander.expand(text, mSnippets);
         // The popup feeds the same on-device history as the bubble
         // (feat/history-complete); record() is asynchronous and O(1) here.
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_POPUP, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_POPUP, DictationHistory.UNKNOWN_DURATION_MS,
+                rawText);
         ArrayList<String> results = new ArrayList<>();
         results.add(text);
 

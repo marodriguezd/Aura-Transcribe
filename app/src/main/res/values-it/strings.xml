@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Completamente offline, privato e veloce.</string>
+    <string name="setup_card_title">Configura Aura</string>
+    <string name="setup_card_subtitle">Pochi brevi passaggi e Aura potrà dettare ovunque. L\'ultimo è facoltativo.</string>
+    <string name="setup_step_model">Scarica un modello vocale</string>
+    <string name="setup_step_overlay">Consenti la bolla fluttuante sopra le altre app</string>
+    <string name="setup_step_accessibility">Facoltativo: accessibilità — inserimento diretto e apprendimento dalle tue correzioni</string>
 
     <string name="section_ime">Alternativa: tastiera vocale</string>
     <string name="desc_ime">Preferisci una tastiera dedicata? Attiva la tastiera Aura Transcribe, poi passa a essa dal selettore delle tastiere quando vuoi l\'immissione vocale come tastiera a sé.</string>
@@ -48,17 +53,20 @@
     <string name="subtitle_source_language_saved">Lingua dell\'audio salvata</string>
 
     <string name="setting_subtitle_translation">Traduzione sottotitoli</string>
-    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in tempo reale dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. La traduzione richiede un motore sul dispositivo che questa versione non include ancora, quindi per ora i sottotitoli restano nella lingua originale.</string>
+    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in tempo reale dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. La traduzione avviene sul dispositivo con Google ML Kit: il pacchetto della lingua si scarica la prima volta che serve (tramite Google Play Services) e poi funziona offline; senza il pacchetto, i sottotitoli restano nella lingua originale.</string>
     <string name="subtitle_translation_auto">Auto (lingua originale)</string>
     <string name="live_subs_title">Sottotitoli in tempo reale</string>
     <string name="live_subs_desc">Scegli la lingua dei sottotitoli, poi inizia a sottotitolare l\'audio del dispositivo.</string>
     <string name="subtitle_translation_saved">Traduzione sottotitoli salvata</string>
     <string name="subs_translation_unavailable">La traduzione dei sottotitoli non è disponibile su questo dispositivo; viene mostrata la lingua originale.</string>
+    <string name="subtitle_translation_downloading">Download del modello di traduzione…</string>
+    <string name="subtitle_translation_ready">Modello di traduzione pronto</string>
+    <string name="subtitle_translation_download_failed">Impossibile scaricare il modello di traduzione; i sottotitoli restano nella lingua originale</string>
 
     <string name="models_title">Modelli vocali</string>
     <string name="models_section">Modello vocale</string>
     <string name="models_active_section">Modello attivo</string>
-    <string name="models_recommended_packs">Pacchetti consigliati</string>
+    <string name="models_recommendations">Raccomandazioni</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelli consigliati</string>
     <string name="modelpack_dialog_title">Pacchetti di modelli</string>
@@ -66,15 +74,21 @@
     <string name="modelpack_standard_title">Pacchetto Standard</string>
     <string name="modelpack_quality_title">Pacchetto Qualità</string>
     <string name="modelpack_pieces">%1$s per la dettatura · %2$s per la pulizia locale</string>
+    <string name="modelpack_why_light">Perché questo pacchetto: la coppia più leggera — dettatura rapida di frasi concluse e pulizia locale di base, anche su telefoni modesti.</string>
+    <string name="modelpack_why_standard">Perché questo pacchetto: dettatura in tempo reale che mostra le tue parole mentre parli, con una pulizia locale potente ed equilibrata.</string>
+    <string name="modelpack_why_quality">Perché questo pacchetto: la dettatura più precisa per frasi concluse e registrazioni, con il modello di pulizia più grande.</string>
     <string name="modelpack_degraded_note">Su questo telefono il modello di pulizia è %1$s: quello completo richiede più RAM.</string>
     <string name="modelpack_quality_no_german">Il modello di pulizia non copre il tedesco.</string>
     <string name="modelpack_recommended_line">Consigliato per il tuo telefono · %1$s</string>
+    <string name="modelpack_active_line">Pacchetto attivo: %1$s</string>
     <string name="modelpack_status_installed">Installato</string>
     <string name="modelpack_status_install">Installa pacchetto</string>
     <string name="modelpack_status_missing_llm">Manca solo il modello di pulizia · %1$s</string>
     <string name="modelpack_status_missing_asr">Manca solo il modello vocale · %1$s</string>
     <string name="modelpack_status_needs_tier">Per telefoni con %1$s</string>
     <string name="modelpack_status_unverified">È presente un file con il nome giusto, ma non è quello verificato; l’installazione lo sostituisce</string>
+    <string name="modelpack_unverified_confirm">Un componente di questo pacchetto è sul telefono con il nome giusto, ma non è il file verificato del catalogo. Scaricarlo di nuovo e sostituirlo?</string>
+    <string name="modelpack_redownload">Scarica di nuovo</string>
     <string name="modelpack_tier_baseline">4 GB di RAM o meno</string>
     <string name="modelpack_tier_mid">circa 6 GB di RAM</string>
     <string name="modelpack_tier_high">8 GB di RAM o più</string>
@@ -82,7 +96,6 @@
     <string name="pack_install_failed">Impossibile installare il pacchetto %1$s. Non è stato attivato nulla.</string>
     <string name="pack_activated">Pacchetto attivato: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opzionale per 8 GB+ di RAM · Q4_K_M (~1,9 GB) — la pulizia più potente qui (EN/FR/ES/IT/PT/ZH/AR/RU), ma senza tedesco</string>
-    <string name="models_recommended_packs_title">Modelli consigliati</string>
     <string name="model_desc_parakeet110m">Solo inglese, piccolo e veloce</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingue — ultra-veloce e leggero (210 MB)</string>
     <string name="model_desc_sensevoice">Inglese, cinese, cantonese, giapponese, coreano; veloce</string>
@@ -187,6 +200,11 @@
     <string name="pp_prompt_formal_name">Formale</string>
     <string name="pp_prompt_casual_name">Informale</string>
     <string name="pp_prompt_very_casual_name">Molto informale</string>
+    <string name="pp_style_chips_label">Stile di post-elaborazione</string>
+    <string name="pp_style_chip_custom">Personalizzato</string>
+    <string name="first_run_style_body">Il pacchetto ripulisce anche le tue dettature su questo telefono. Scegli ora il tono di questa pulizia: puoi cambiarlo quando vuoi nelle Impostazioni.</string>
+    <string name="first_run_style_continue">Continua</string>
+    <string name="first_run_style_skip">Salta</string>
     <string name="pp_style_section">Stile</string>
     <string name="pp_style_english_only">Le regole di stile si applicano solo alle dettature in inglese.</string>
     <string name="pp_style_context_personal">Personale</string>
@@ -255,12 +273,17 @@
     <string name="cw_card_title">Parole personalizzate</string>
     <string name="cw_card_subtitle">Sostituisce le parole riconosciute male che suonano come i tuoi termini. Funziona con ogni modello, completamente offline.</string>
     <string name="cw_card_button">Modifica parole personalizzate</string>
+    <string name="dict_candidates_pending">%1$d parole apprese da rivedere</string>
+
     <string name="cw_title">Parole personalizzate</string>
     <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline. Una coppia scritta come sbagliata =&gt; giusta sostituisce la forma sbagliata con quella giusta.</string>
     <string name="cw_save">Salva</string>
     <string name="cw_saved">Salvato</string>
     <string name="cw_save_error">Salvataggio del dizionario non riuscito</string>
     <string name="cw_auto_learn_enable">Impara automaticamente le parole corrette</string>
+    <string name="cw_auto_learn_desc">Aura impara quando correggi una parola subito dopo averla dettata: la correzione viene ricordata ed entra nel tuo dizionario quando si ripete due volte. Nelle altre app può vedere le tue correzioni solo mentre la tastiera Aura o il servizio di accessibilità sono attivi; le modifiche che fai in Note le insegnano sempre.</string>
+    <string name="cw_auto_learn_status_active">L\'apprendimento è attivo in questo momento.</string>
+    <string name="cw_auto_learn_status_no_surface">Attivo, ma al momento non osserva le altre app: passa alla tastiera Aura o attiva il servizio di accessibilità in modo che Aura possa vedere lì le tue correzioni.</string>
     <string name="cw_search_hint">Cerca parole</string>
     <string name="cw_empty">Ancora nessuna parola personalizzata. Aggiungi nomi, luoghi e termini da riconoscere correttamente.</string>
     <string name="cw_no_results">Nessuna parola corrisponde alla ricerca.</string>
@@ -282,8 +305,20 @@
     <string name="cw_candidate_discard">Scarta</string>
     <string name="cw_candidate_accepted">Aggiunta al tuo dizionario</string>
     <string name="cw_candidate_discarded">Candidata scartata</string>
+    <string name="cw_origin_learned">Imparata dalle tue correzioni</string>
     <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
+    <string name="cw_terms_title">Termini</string>
+    <string name="cw_terms_subtitle">Nomi, marchi e gergo con la loro grafia corretta. Quando una parola dettata somiglia a uno di questi termini, Aura scrive il termine al suo posto — già dalla prima volta che viene capita male, prima che esista qualsiasi correzione.</string>
+    <string name="cw_terms_empty">Ancora nessun termine. Aggiungi i nomi e le parole che vuoi vengano scritti esattamente bene.</string>
+    <string name="cw_terms_add">Aggiungi termine</string>
+    <string name="cw_term_add_title">Aggiungi termine</string>
+    <string name="cw_term_edit_title">Modifica termine</string>
+    <string name="cw_term_hint">Termine</string>
+    <string name="cw_term_invalid">Un termine è solo la grafia corretta — per una sostituzione, aggiungi una coppia come madriz =&gt; Madrid nell\'elenco sopra</string>
+    <string name="cw_term_delete_title">Eliminare il termine?</string>
+    <string name="cw_term_delete_message">«%1$s» verrà rimosso dai tuoi termini.</string>
+    <string name="cw_term_deleted">Termine eliminato</string>
     <string name="snip_card_button">Modifica frammenti</string>
     <string name="snip_title">Frammenti</string>
     <string name="snip_subtitle">Pronuncia una frase di attivazione mentre detti e Aura inserisce il testo salvato: una firma e-mail, un indirizzo, una risposta standard. Funziona con la bolla flottante, con qualsiasi modello, interamente offline.</string>
@@ -313,7 +348,8 @@
 
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
-    <string name="model_choice_body">Nessun modello è incluso. I due modelli consigliati pesano più o meno lo stesso; scegli quello più adatto a come usi l\'app.</string>
+    <string name="model_choice_body">Nessun modello è incluso. Inizia con il pacchetto consigliato per il tuo telefono — dettatura e pulizia locale configurate insieme — oppure scegli sotto un singolo modello vocale.</string>
+    <string name="model_choice_pack_badge">Consigliato per il tuo telefono</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
@@ -349,6 +385,7 @@
     <string name="rec_listening_tap_stop">In ascolto… (tocca per fermare)</string>
     <string name="rec_processing">Elaborazione…</string>
     <string name="rec_refining">Perfezionamento…</string>
+    <string name="rec_cancelled">Annullato</string>
     <string name="file_preparing">Preparazione…</string>
     <string name="file_loading_model">Caricamento del modello…</string>
     <string name="file_decoding_audio">Decodifica dell\'audio…</string>
@@ -365,12 +402,14 @@
     <string name="file_error_no_speech">Errore: nessun parlato rilevato nel file audio</string>
     <string name="file_error_decode">Errore: impossibile decodificare il file audio.</string>
     <string name="file_error_timeout">Tempo scaduto in attesa di un segmento di trascrizione</string>
+    <string name="file_error_transcription_failed">La trascrizione non è riuscita. Il modello vocale ha segnalato un problema; riprova o scegli un altro modello.</string>
     <string name="subs_grant_overlay_permission">Concedi l\'autorizzazione \'Visualizza su altre app\'</string>
     <string name="subs_enable_overlay_app_settings">Attiva \'Visualizza su altre app\' nelle impostazioni dell\'app</string>
     <string name="subs_enable_overlay_settings">Attiva l\'autorizzazione di sovrapposizione nelle impostazioni</string>
     <string name="subs_overlay_required">Autorizzazione di sovrapposizione richiesta per i sottotitoli</string>
     <string name="subs_screen_capture_denied">Acquisizione schermo negata</string>
     <string name="subs_waiting_for_audio">In attesa di audio…</string>
+    <string name="subs_status_problem">Sottotitoli interrotti: il modello vocale ha riscontrato un problema</string>
     <string name="subs_notification_active">Sottotitoli in tempo reale attivi</string>
     <string name="subs_notification_recording">Registrazione dell\'audio interno…</string>
     <string name="subs_notification_stop">Ferma</string>
@@ -379,6 +418,7 @@
     <string name="action_cancel">Annulla</string>
     <string name="action_stop">Ferma</string>
     <string name="ime_cancelled">Trascrizione annullata</string>
+    <string name="ime_status_problem">Qualcosa è andato storto</string>
     <string name="file_cancelled">Trascrizione annullata</string>
     <string name="debug_model_cannot_create_dir">Impossibile creare la cartella dei modelli</string>
     <string name="debug_model_checksum_mismatch">Somma di controllo non corrispondente: attesa %1$s, ottenuta %2$s</string>
@@ -397,6 +437,8 @@
     <string name="floating_status_idle">Tocca la bolla per parlare</string>
     <string name="floating_status_transcribing">Trascrizione in corso…</string>
     <string name="floating_status_ready">Pronto</string>
+    <string name="floating_status_deleted">Ultima dettatura eliminata</string>
+    <string name="floating_status_problem">Qualcosa è andato storto</string>
     <string name="floating_status_inserted">✓ Inserito</string>
     <string name="floating_status_copied">✓ Copiato: tieni premuto per incollare</string>
     <string name="floating_dismiss_description">Nascondi la bolla per ora</string>
@@ -404,6 +446,9 @@
     <string name="floating_notification_hidden_body">Bolla nascosta: tocca per mostrarla</string>
     <string name="floating_action_insert">Inserisci</string>
     <string name="floating_hint_tap_or_hold">Tocca per dettare · tieni premuta la bolla per parlare</string>
+    <string name="floating_tutorial_title">Ecco la tua bolla</string>
+    <string name="floating_tutorial_body">Tocca la bolla per dettare, oppure tienila premuta mentre parli e rilascia per finire. Trascinala sulla ✕ per nasconderla per dieci minuti. Dove va il tuo testo: con l\'accessibilità attiva, viene digitato direttamente nel campo; senza, resta negli appunti e il pulsante Inserisci di questa scheda lo inserisce.</string>
+    <string name="floating_tutorial_dismiss">Ho capito</string>
     <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
     <string name="floating_bubble_mode_compact">Bolla compatta</string>
@@ -412,10 +457,10 @@
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="restricted_guide_title">Un passaggio in più richiesto da Android</string>
     <string name="restricted_guide_intro">Aura è stata installata al di fuori di Google Play, quindi Android blocca questa autorizzazione finché non consenti una volta le impostazioni con restrizioni. Ci vuole meno di un minuto:</string>
-    <string name="restricted_guide_step1">1. Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
-    <string name="restricted_guide_step2">2. Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
-    <string name="restricted_guide_step3_overlay">3. Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
-    <string name="restricted_guide_step3_accessibility">3. Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
+    <string name="restricted_guide_step1">Apri la pagina delle informazioni dell\'app Aura (pulsante qui sotto).</string>
+    <string name="restricted_guide_step2">Tocca i tre puntini (⋮) in alto a destra, scegli «Consenti impostazioni con restrizioni» e conferma con PIN o impronta digitale.</string>
+    <string name="restricted_guide_step3_overlay">Torna qui e riattiva la bolla: Android ti permetterà di consentire «Visualizza su altre app».</string>
+    <string name="restricted_guide_step3_accessibility">Torna qui e continua: Android ti permetterà di attivare il servizio di accessibilità di Aura.</string>
     <string name="restricted_guide_open_app_info">Apri info app</string>
     <string name="restricted_guide_continue">Fatto — continua</string>
     <string name="restricted_guide_later">Non ora</string>
@@ -429,14 +474,20 @@
     <string name="a11y_disclosure_title">Inserire automaticamente il testo dettato?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe può scrivere ciò che detti direttamente nel campo di testo che stai usando in un\'altra app. Android lo consente solo con l\'accesso Accessibilità, quindi decidi tu: ecco esattamente cosa comporta, prima che ti venga chiesto.</string>
     <string name="a11y_disclosure_what_title">Cosa può vedere l\'app</string>
-    <string name="a11y_disclosure_what_body">Finché è attivo, il servizio può leggere il campo di testo in cui si trova il cursore, per inserirvi la dettatura e posizionare correttamente il cursore. Non legge altre parti dello schermo, non esplora le tue app e non raccoglie né conserva ciò che c\'è nel campo.</string>
+    <string name="a11y_disclosure_what_body">Finché è attivo, il servizio può leggere il campo di testo in cui si trova il cursore, per inserirvi la dettatura e posizionare correttamente il cursore. Non legge altre parti dello schermo, non esplora le tue app e non raccoglie né conserva ciò che c\'è nel campo. Nota anche le modifiche che fai al testo appena inserito, ed è così che impara dalle tue correzioni.</string>
     <string name="a11y_disclosure_why_title">Perché è facoltativo</string>
     <string name="a11y_disclosure_why_body">Tutto il resto funziona anche senza. Quando l\'accesso Accessibilità è disattivato, la dettatura viene copiata negli appunti e la incolli tu: un passaggio in più, nessun permesso in più.</string>
+    <string name="a11y_disclosure_unlocks_title">Cosa sblocca</string>
+    <string name="a11y_disclosure_unlocks_body">Con l\'accesso Accessibilità si attivano tre cose. La dettatura viene inserita direttamente nel campo, senza passare dagli appunti. La bolla fluttuante segue il campo di testo che stai usando e si ancora accanto al cursore. E Aura impara dalle tue correzioni: quando correggi una parola che ha appena inserito, salva la correzione nel tuo dizionario personale — solo su questo dispositivo — così la prossima volta quella parola esce giusta.</string>
     <string name="a11y_disclosure_control_title">Il controllo resta a te</string>
     <string name="a11y_disclosure_control_body">Nulla viene attivato finché non lo attivi nelle impostazioni di Android, e puoi revocarlo lì in qualsiasi momento, oppure disattivando la bolla flottante dentro Aura Transcribe.</string>
     <string name="a11y_disclosure_consent">Continua alle impostazioni di Accessibilità</string>
     <string name="a11y_disclosure_decline">Non ora</string>
     <string name="a11y_disclosure_no_settings">Impossibile aprire le impostazioni di Android su questo dispositivo.</string>
+    <string name="a11y_disclosure_status_enabled">L\'accessibilità è attiva. Ora la bolla fluttuante può inserire la dettatura direttamente e imparare dalle tue correzioni. Tocca «Fine», attiva la bolla e prova a dettare qualcosa.</string>
+    <string name="a11y_disclosure_status_not_yet">L\'accessibilità non è ancora attiva. Se Android ha bloccato l\'interruttore, tocca «Riprova»: la guida ti mostra prima come consentire le impostazioni limitate. Poi attiva Aura nelle impostazioni di accessibilità.</string>
+    <string name="a11y_disclosure_done">Fine</string>
+    <string name="a11y_disclosure_retry">Riprova</string>
     <string name="a11y_copied_to_clipboard">Copiato negli appunti: incollalo dove vuoi</string>
     <string name="accessibility_paste_failed">Impossibile incollare il testo</string>
     <string name="floating_card_title">Dettatura flottante e accessibilità</string>
@@ -445,6 +496,7 @@
     <string name="desc_floating_field_scope">La bolla compare quando attivi un campo di testo in un\'altra app e si ritira altrimenti. Richiede l\'accesso Accessibilità.</string>
     <string name="btn_overlay_permission">Autorizzazione di sovrapposizione</string>
     <string name="btn_accessibility_permission">Autorizzazione di accessibilità</string>
+    <string name="desc_floating_accessibility_gain">Con l\'accessibilità: la dettatura viene digitata direttamente nel campo e Aura impara le parole che correggi.</string>
 
     <!-- Ingresso audio e microfoni -->
     <string name="section_audio_input">Ingresso audio e microfoni</string>
@@ -479,7 +531,7 @@
     <string name="pp_local_models_recommended">Consigliati</string>
     <string name="pp_local_models_recommended_title">Modelli LLM locali consigliati</string>
     <string name="pp_local_model_desc_qwen3_06b">Predefinito per 4 GB+ RAM · Q4_K_M (~400 MB) — pulizia rapida e i preset Formale/Informale sui telefoni piccoli</string>
-    <string name="pp_local_model_desc_qwen3_17b">Opzionale per 6 GB+ RAM · Q4_K_M (~1,0 GB) — punteggiatura, elenchi e autocorrezioni migliori</string>
+    <string name="pp_local_model_desc_qwen3_17b">Opzionale per 6 GB+ RAM · UD-IQ2_M (~0,7 GB) — punteggiatura, elenchi e autocorrezioni migliori</string>
     <string name="pp_local_model_desc_qwen3_4b">Opzionale per 8 GB+ RAM · Q4_K_M (~2,5 GB) — ideale per le modifiche vocali e la dettatura in altre lingue</string>
     <string name="pp_local_model_fit_tight">RAM limitata — potrebbe essere più lento o essere scaricato prima</string>
     <string name="pp_local_model_fit_too_large">Troppo grande per la RAM di questo dispositivo — ignorato per evitare crash</string>
@@ -527,6 +579,9 @@
     <string name="home_history_search_hint">Cerca nella cronologia</string>
     <string name="home_history_no_results">Nessuna dettatura corrisponde alla tua ricerca.</string>
     <string name="home_history_delete">Elimina voce</string>
+    <string name="home_history_raw_label">Trascrizione grezza</string>
+    <string name="home_history_show_raw">Mostra trascrizione grezza</string>
+    <string name="home_history_hide_raw">Nascondi trascrizione grezza</string>
     <string name="home_history_today">Oggi</string>
     <string name="home_history_yesterday">Ieri</string>
     <string name="settings_tab_appearance">Aspetto</string>
