@@ -268,6 +268,17 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
             if (isInputMethodPackage(eventPkg)) return;
 
             if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                if (WindowStateFocusPolicy.onWindowStateChanged(eventPkg, event.getClassName())
+                        == WindowStateFocusPolicy.ACTION_KEEP_AND_REVERIFY) {
+                    // A transient system window (the clipboard overlay
+                    // SystemUI raises over our own paste, above all) is
+                    // not the field going away: keep the tracked field
+                    // and the edit observation, and re-verify the focus
+                    // once the window settles — the field is still
+                    // there, and the re-check re-asserts it.
+                    scheduleInputFocusVerification(-1);
+                    return;
+                }
                 flushEditObservation();
                 clearLastFocusedNode();
                 return;
@@ -485,6 +496,13 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
                     observeInsertion(isPassword, targetPkg, ownPkg, text);
                     recordLastInsertion(isPassword, targetPkg, ownPkg, text);
+                    // Our own paste is what raises the system's
+                    // clipboard overlay over the field: re-verify the
+                    // focus scope once it settles, so the bubble's
+                    // visibility is re-derived from the field that is
+                    // really still focused instead of from whatever
+                    // the overlay's window events suggested.
+                    scheduleInputFocusVerification(-1);
                     return true;
                 }
                 if (insertWithSetText(targetNode, text)) {

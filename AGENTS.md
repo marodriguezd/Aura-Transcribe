@@ -483,7 +483,15 @@ exists in this project) — device verification covers it.
   close is still corroborated against the metrics before it is believed
   (`keyboardVisible(insetsHeight, metricsHeight)`; a metrics reading
   that still shows the keyboard vetoes the close). On API 26–29 there is
-  no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
+  no metrics signal and the pill stays. A window-state change from a
+  transient system window (SystemUI / the framework — above all the
+  clipboard overlay the system raises over our own `ACTION_PASTE`) is
+  not a focus loss: the accessibility service keeps its tracked field
+  and re-verifies it once the window settles, and every successful own
+  paste schedules the same re-verification (`WindowStateFocusPolicy`);
+  a window-state change from any other package still clears the field
+  at once, so a field the user truly leaves still hides the pill.
+  Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
   running so reappearing is instant. On the focus-loss path the trip
   back to the saved spot is sequenced with that hide
@@ -537,7 +545,8 @@ exists in this project) — device verification covers it.
 `OverlaySnoozeControllerTest`, `OverlayDismissTargetTest`,
 `OverlayWindowGeometryTest`, `OverlayBubblePositionTest`,
 `OverlayDeliveryTest`, `InputFieldHeuristicTest`,
-`DictationSessionLimitTest`, `FloatingOverlayTest`, `OverlayBubbleModeTest`.
+`DictationSessionLimitTest`, `FloatingOverlayTest`, `OverlayBubbleModeTest`,
+`WindowStateFocusPolicyTest`.
 On-device behaviour (One UI inset quirks, real focus events) remains
 device-verified — **discipline only** at that layer.
 
