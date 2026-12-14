@@ -330,7 +330,7 @@ public class LiveSubtitleService extends Service {
         mLastPartialTranslateTimeMs = 0L;
         resetTranslationState();
         mTranslationMode = !SubtitleTranslationTargets.AUTO.equals(mTranslationTarget);
-        mTranslator = mTranslationMode ? new UnavailableSubtitleTranslator() : null;
+        mTranslator = mTranslationMode ? new OnDeviceSubtitleTranslator() : null;
 
         View closeBtn = mOverlayView.findViewById(R.id.btn_close_subs);
         closeBtn.setOnClickListener(v -> {
