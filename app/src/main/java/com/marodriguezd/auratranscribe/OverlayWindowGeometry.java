@@ -50,16 +50,6 @@ final class OverlayWindowGeometry {
         return Math.min(clamped, ceiling);
     }
 
-    /** The bottom inset an anchor must respect: the navigation bar's,
-     * or the keyboard's (plus its margin) when the keyboard is the
-     * taller obstruction. Without a keyboard this is the navigation
-     * inset alone, so anchoring behaves exactly as before. */
-    static int effectiveBottomInset(int navBarInset, int imeHeight, int imeMargin) {
-        int nav = Math.max(0, navBarInset);
-        if (imeHeight <= 0) return nav;
-        return Math.max(nav, imeHeight + Math.max(0, imeMargin));
-    }
-
     /** Width of the three-piece pill row in pixels: the centre piece plus one
      * circle and one gap per visible end piece ([X] left, [✓] / spinner
      * right). The gaps are part of the row, so the window that wraps it

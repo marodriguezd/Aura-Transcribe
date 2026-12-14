@@ -24,14 +24,15 @@
       dictionary when the same correction is seen twice and word learning
       is on in Dictionary.
     * typeViewClicked was removed. The service needs to know which editable node
-      has input focus (typeViewFocused), to drop a remembered node when the
-      window changes (typeWindowStateChanged), and — since 1.0.7 — to notice that
-      the caret moved inside that focused field (typeViewTextSelectionChanged),
-      so the floating pill can follow the cursor while the user types. A
-      selection event is used as a signal only: the service checks that its
-      package and window are the remembered field's, then never reads the
-      selection indices or the text. Selection is read from the focused node at
-      insert time, as before.
+      has input focus (typeViewFocused), and to drop a remembered node when the
+      window changes (typeWindowStateChanged). Selection is read from the
+      focused node at insert time, as before.
+    * typeViewTextSelectionChanged was removed on 2026-12-14. Since 1.0.7 it
+      existed only to notice the caret moving inside the focused field, so the
+      floating pill could follow the cursor while the user typed. The
+      maintainer's positioning spec of 2026-12-14 retired caret following —
+      the bubble stays where the user puts it — so nothing consumes selection
+      events any more and the subscription goes with the feature.
     * flagRetrieveInteractiveWindows was removed. The service never enumerates
       windows — it reads getRootInActiveWindow() for the single focused field —
       so requesting visibility of every interactive window was more access than
@@ -63,7 +64,7 @@
   Accessibility settings are opened.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeViewTextSelectionChanged|typeViewTextChanged"
+    android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeViewTextChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="true"

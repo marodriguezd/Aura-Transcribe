@@ -118,12 +118,12 @@ public class OverlayScopePolicyTest {
                 OverlayScopePolicy.homecoming(false, true));
         // Focus loss, pill still visible: the hide waits out the trip
         // and is re-armed once the pill is home, so it cannot cancel
-        // the move mid-flight and leave the pill GONE at its anchor.
+        // the move mid-flight and leave the pill GONE where it stood.
         assertEquals(OverlayScopePolicy.HOMECOMING_SEQUENCED,
                 OverlayScopePolicy.homecoming(true, false));
         // Focus loss, hide already landed while the saved spot was
         // being read: the window is placed home invisibly instead of
-        // staying GONE at its anchored spot.
+        // staying GONE at a stale spot.
         assertEquals(OverlayScopePolicy.HOMECOMING_SNAP,
                 OverlayScopePolicy.homecoming(true, true));
     }

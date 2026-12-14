@@ -122,7 +122,6 @@ public class FloatingOverlayService extends Service {
     private OverlayDismissTarget mDismiss;
     private static final long INACTIVITY_REST_DELAY_MS = 2500L;
     private static final long ANCHOR_MOVE_MS = 200L;
-    private static final long CARET_ANCHOR_DELAY_MS = 120L;
     public static final int RESTING_PILL_WIDTH_DP = 56;
     /** Height of the resting piece: with the 56 dp width it reads as a
      * rounded square carrying the Aura mark, like the Wispr Flow resting
@@ -150,7 +149,6 @@ public class FloatingOverlayService extends Service {
     private boolean mMoveTargetValid = false;
     private boolean mIsResting = false;
     private boolean mIsRestingLeft = false;
-    private boolean mIsRestingInPlace = false;
     /** Which surface the centre piece is currently painted with: the
      * resting square ({@code true}) or the active capsule row
      * ({@code false}). The layout inflates the capsule row, so this
@@ -185,7 +183,6 @@ public class FloatingOverlayService extends Service {
     private final Runnable mSessionStopRunnable = this::stopAtSessionLimit;
     private final Runnable mSessionWarningClearRunnable = this::clearSessionLimitWarning;
     private static volatile boolean sIsRunning = false;
-    private final Runnable mCaretAnchorRunnable = this::anchorToCaret;
     OverlaySnoozeController mSnooze;
     private OverlayScopeController mScope;
 
@@ -503,7 +500,6 @@ public class FloatingOverlayService extends Service {
     private void installAccessibilityListeners() {
         FloatingDictationAccessibilityService.setFocusListener(
                 isEditableFocused -> postToMain(() -> onTextFieldFocusChanged(isEditableFocused)));
-        FloatingDictationAccessibilityService.setCaretMoveListener(this::onCaretMoved);
         FloatingDictationAccessibilityService.setAvailabilityListener(
                 available -> postToMain(this::onAccessibilityAvailabilityChanged));
     }
@@ -527,7 +523,6 @@ public class FloatingOverlayService extends Service {
         mScope.markStateKnown();
 
         mScope.apply(false);
-        if (mScope.isFieldFocused()) anchorToCaret();
     }
 
     private void onTextFieldFocusChanged(boolean focused) {
@@ -537,8 +532,7 @@ public class FloatingOverlayService extends Service {
             leaveSnooze();
             mScope.cancelHide();
             mScope.apply();
-            if (mIsResting && isAnchoredToField()) leaveRestingState(false);
-            anchorToCaret();
+            if (mIsResting) leaveRestingState(false);
             int imeHeight = currentImeHeight();
             if (imeHeight <= 0) imeHeight = (int) (getRealScreenHeight() * 0.35f);
             handleImeVisibility(imeHeight);
@@ -594,57 +588,18 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private boolean isAnchoredToField() {
-        return mScope.isFieldFocused();
-    }
-
-    private boolean anchorToCaret() {
-        if (mIsDestroyed || mParams == null || mOverlayView == null
-                || mWindowManager == null) return false;
-        if (mIsResting) return false;
-        if (isPanelVisible()) return false;
-        if (!isAnchoredToField()) return false;
-        FloatingDictationAccessibilityService.CaretAnchor anchor =
-                FloatingDictationAccessibilityService.probeCaretAnchor();
-        if (anchor == null) return false;
-        float density = getResources().getDisplayMetrics().density;
-        int pillWidth = (mBubbleRoot != null && mBubbleRoot.getWidth() > 0)
-                ? mBubbleRoot.getWidth() : measureBubbleWidth();
-        int pillHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
-                ? mBubbleRoot.getHeight() : pillWindowHeightPx();
-        int[] bars = systemBarInsets();
-        // The anchor's floor is the navigation bar — or the keyboard,
-        // when it is up: an inexact anchor (the field-bounds fallback
-        // for WebView/Compose fields, or an app that does not resize
-        // for the keyboard) can otherwise park the pill inside the
-        // keyboard's zone, below the caret it serves.
-        int bottomInset = OverlayWindowGeometry.effectiveBottomInset(
-                bars[1], knownImeHeight(), imeMarginPx());
-        int[] offsets = OverlayAnchorPolicy.offsets(
-                anchor.x, anchor.top, anchor.bottom, anchor.exact,
-                pillWidth, pillHeight,
-                getRealScreenWidth(), getRealScreenHeight(),
-                bars[0], bottomInset, (int) (OverlayAnchorPolicy.GAP_DP * density));
-        // Anchoring an idle pill parks the resting square at the caret
-        // (the resting-in-place look), not the capsule row it left the
-        // dock with; mid-session this is a no-op re-derivation.
-        updatePillGlyph();
-        if (offsets[0] == currentMoveTargetX() && offsets[1] == currentMoveTargetY()) return true;
-        mPreImeY = -1;
-
-        animateMoveTo(offsets[0], offsets[1], null);
-        return true;
-    }
-
-    private void onCaretMoved() {
-        if (mIsDestroyed || mMainHandler == null) return;
-        if (!isAnchoredToField()) return;
-        if (mSession.isRecording() || mSession.isResultPending()) return;
-        if (mIsResting) return;
-        mMainHandler.removeCallbacks(mCaretAnchorRunnable);
-        mMainHandler.postDelayed(mCaretAnchorRunnable, CARET_ANCHOR_DELAY_MS);
-    }
-
+    // Positioning (Miguel's spec, 2026-12-14): the pill never follows
+    // the caret. While a field is focused it rests at the user's saved
+    // spot — typing by hand, dictating and pasting all leave it where
+    // it is — and the only moves are the user's own drag, the trip
+    // home on focus loss (returnToSavedSpot below) and the keyboard
+    // displacement in handleImeVisibility, which restores the saved
+    // spot when the keyboard closes. The caret anchoring this replaced
+    // also caused the post-paste disappearance he reported: the
+    // paste's own selection event teleported the pill to the caret,
+    // which in a chat-style field sits at the screen's bottom edge,
+    // where the pill read as gone until the keyboard's avoidance lift
+    // brought it back into view.
     private void returnToSavedSpot() {
         returnToSavedSpot(false);
     }
@@ -656,7 +611,7 @@ public class FloatingOverlayService extends Service {
      * {@link OverlayScopePolicy#homecoming}: the pending hide is held
      * until the pill lands and re-armed there, and if the hide already
      * landed while the saved spot was being read, the window is placed
-     * home invisibly instead of staying GONE at its anchored spot.
+     * home invisibly instead of staying GONE wherever it was.
      * Either way the pill ends up hidden at home, never mid-trip.
      */
     private void returnToSavedSpot(boolean sequenceHide) {
@@ -672,7 +627,7 @@ public class FloatingOverlayService extends Service {
             if (mSnooze.isSnoozed() || isSessionActive()) return;
             if (!sequenceHide && mScope.isHidden()) return;
             // Heading home idle: the square is what travels back, not the
-            // capsule row the pill may have worn while anchored.
+            // capsule row the pill may have worn while away.
             updatePillGlyph();
             int[] spot = parseSavedSpot(saved);
             if (spot == null) return;
@@ -684,7 +639,7 @@ public class FloatingOverlayService extends Service {
             int targetY = displacedYForKeyboard(spot[1], bubbleHeight);
             int homecoming = OverlayScopePolicy.homecoming(sequenceHide, mScope.isHidden());
             if (homecoming == OverlayScopePolicy.HOMECOMING_SNAP) {
-                // Already GONE where it was anchored: nobody can see
+                // Already GONE where it stood: nobody can see
                 // the jump, so place the window home directly, the way
                 // the startup read paints the saved spot.
                 mBubbleX = spot[0];
@@ -723,7 +678,6 @@ public class FloatingOverlayService extends Service {
         private boolean isClick = false;
         private boolean mHasStartedDrag = false;
         private boolean mWasRestingOnDown = false;
-        private boolean mWasRestingInPlaceOnDown = false;
         private int mSessionIdOnDown = 0;
 
         @Override
@@ -748,7 +702,6 @@ public class FloatingOverlayService extends Service {
             cancelInactivityTimer();
             cancelAnimators();
             mWasRestingOnDown = mIsResting;
-            mWasRestingInPlaceOnDown = mIsRestingInPlace;
             initialX = mParams.x;
             initialY = mParams.y;
             initialTouchX = event.getRawX();
@@ -776,7 +729,7 @@ public class FloatingOverlayService extends Service {
             cancelHoldToTalk();
             mPreImeY = -1;
             leaveRestingState(false);
-            if (mWasRestingOnDown && !mWasRestingInPlaceOnDown) {
+            if (mWasRestingOnDown) {
                 float density = getResources().getDisplayMetrics().density;
                 int fullWidth = Math.max((int) (48 * density), measureBubbleWidth());
                 initialX = OverlayGestures.dragOriginX(mIsRestingLeft,
@@ -1090,11 +1043,9 @@ public class FloatingOverlayService extends Service {
         if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
         resizeWindow(false);
 
-        if (!mSnooze.isSnoozed() && !mScope.isHidden() && anchorToCaret()) {
-            scheduleInactivityTimer();
-        } else {
-            snapToNearestEdge(null);
-        }
+        // The pill settles back at its spot; the snap also re-arms the
+        // inactivity timer that rests it there.
+        snapToNearestEdge(null);
 
         mScope.apply();
 
@@ -1938,21 +1889,18 @@ public class FloatingOverlayService extends Service {
         if (intent != null && ACTION_REFRESH_SCOPE.equals(intent.getAction())) {
             leaveSnooze();
             mScope.apply();
-            anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_SHOW.equals(intent.getAction())) {
             leaveSnooze();
             mScope.show(true);
-            anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
         }
         if (intent != null && ACTION_START.equals(intent.getAction())) {
             leaveSnooze();
             mScope.apply();
-            anchorToCaret();
             returnToSavedSpot();
             return START_STICKY;
         }
@@ -2227,7 +2175,7 @@ public class FloatingOverlayService extends Service {
 
     /** The capsule grows when the actions appear, so a pill docked at the right edge is pulled back. */
     private void clampPillToScreen() {
-        if (mIsDestroyed || mIsResting || mParams == null || isAnchoredToField()) return;
+        if (mIsDestroyed || mIsResting || mParams == null) return;
         if (mBubbleRoot == null || mBubbleRoot.getVisibility() != View.VISIBLE) return;
         // A session must never start with the capsule under the
         // keyboard: whatever placement left the pill low (a saved spot
@@ -2391,7 +2339,6 @@ public class FloatingOverlayService extends Service {
         mSession.invalidate();
         mSessionDictationContext = DictationContext.EMPTY;
         FloatingDictationAccessibilityService.setFocusListener(null);
-        FloatingDictationAccessibilityService.setCaretMoveListener(null);
         FloatingDictationAccessibilityService.setAvailabilityListener(null);
         if (mMainHandler != null) mMainHandler.removeCallbacks(mImePoller);
         mImePollerRunning = false;
@@ -2404,7 +2351,7 @@ public class FloatingOverlayService extends Service {
         stopPulseAnimation();
         mMainHandler.removeCallbacksAndMessages(null);
 
-        if (mOverlayView != null && !isAnchoredToField()) saveBubblePosition();
+        if (mOverlayView != null) saveBubblePosition();
         if (mPositionWriter != null) mPositionWriter.shutdown();
         if (mSession.isActive()) {
             mSession.reset();
@@ -2754,7 +2701,6 @@ public class FloatingOverlayService extends Service {
         mScope.cancelHide();
         mScope.apply();
         if (mIsResting) leaveRestingState(false);
-        anchorToCaret();
     }
 
     private void animateToY(int targetY) {
@@ -2939,12 +2885,10 @@ public class FloatingOverlayService extends Service {
         if (isPanelVisible() || mWindowManager == null || mOverlayView == null || mParams == null) return;
         cancelInactivityTimer();
 
-        if (!isAnchoredToField()) {
-            int edgeX = calculateNearestEdgeX(mParams.x, currentBubbleWidth(), getRealScreenWidth());
-            if (mParams.x != edgeX) {
-                snapToNearestEdge(this::shrinkToRestingState);
-                return;
-            }
+        int edgeX = calculateNearestEdgeX(mParams.x, currentBubbleWidth(), getRealScreenWidth());
+        if (mParams.x != edgeX) {
+            snapToNearestEdge(this::shrinkToRestingState);
+            return;
         }
         shrinkToRestingState();
     }
@@ -2958,32 +2902,21 @@ public class FloatingOverlayService extends Service {
         int bubbleWidth = currentBubbleWidth();
         int screenWidth = getRealScreenWidth();
         int restingWidth = restingWindowWidthPx();
-        boolean anchored = isAnchoredToField();
-        boolean isLeft;
-        int targetX;
-        if (anchored) {
-            targetX = mParams.x;
-            isLeft = mParams.x + bubbleWidth / 2 < screenWidth / 2;
-        } else {
-            isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
-            targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
-        }
-        mIsRestingInPlace = anchored;
+        boolean isLeft = calculateNearestEdgeX(mParams.x, bubbleWidth, screenWidth) == 0;
+        int targetX = calculateRestingX(isLeft, screenWidth, restingWidth);
         mParams.x = targetX;
         mBubbleX = targetX;
         applyRestingAppearance(isLeft);
-        if (!anchored) saveBubblePosition();
+        saveBubblePosition();
     }
 
     private void leaveRestingState(boolean animateX) {
         cancelInactivityTimer();
         boolean wasResting = mIsResting;
-        boolean wasRestingInPlace = mIsRestingInPlace;
-        mIsRestingInPlace = false;
         applyPillAppearance();
         if (!wasResting) return;
         cancelAnimators();
-        if (wasRestingInPlace || !canMoveWindow()) return;
+        if (!canMoveWindow()) return;
 
         int targetX = calculateNearestEdgeX(mParams.x, currentBubbleWidth(), getRealScreenWidth());
         if (animateX && mParams.x != targetX) {
