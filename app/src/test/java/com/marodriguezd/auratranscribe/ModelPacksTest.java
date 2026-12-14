@@ -27,6 +27,8 @@ public class ModelPacksTest {
         ModelPacks.PackDef light = ModelPacks.def(ModelPacks.PackId.LIGHT);
         assertNotNull(light);
         assertEquals(ModelLanguageGrades.CANARY_180M, light.asrKey);
+        assertNull(light.extraAsrKey);
+        assertEquals(1, light.asrKeys().length);
         assertEquals(LlmDownloadCatalog.QWEN3_06B, light.llmKey);
         assertNull(light.degradedLlmKey);
         assertEquals(BASELINE, light.minTier);
@@ -34,6 +36,9 @@ public class ModelPacksTest {
         ModelPacks.PackDef standard = ModelPacks.def(ModelPacks.PackId.STANDARD);
         assertNotNull(standard);
         assertEquals(ModelLanguageGrades.NEMOTRON, standard.asrKey);
+        // Dual-ASR since 2026-12-14: the bubble's pick rides along.
+        assertEquals(ModelLanguageGrades.PARAKEET_V3, standard.extraAsrKey);
+        assertEquals(2, standard.asrKeys().length);
         assertEquals(LlmDownloadCatalog.QWEN3_06B, standard.llmKey);
         assertNull(standard.degradedLlmKey);
         assertEquals(MID, standard.minTier);
@@ -41,6 +46,7 @@ public class ModelPacksTest {
         ModelPacks.PackDef quality = ModelPacks.def(ModelPacks.PackId.QUALITY);
         assertNotNull(quality);
         assertEquals(ModelLanguageGrades.PARAKEET_V3, quality.asrKey);
+        assertNull(quality.extraAsrKey);
         assertEquals(LlmDownloadCatalog.SMOLLM3_3B, quality.llmKey);
         assertNull(quality.degradedLlmKey);
         assertEquals(HIGH, quality.minTier);
@@ -51,15 +57,16 @@ public class ModelPacksTest {
         // Canary 218,447,552 + Qwen3 0.6B 396,705,472.
         assertEquals(615_153_024L,
                 ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE).totalBytes());
-        // Nemotron 495,831,520 + Qwen3 0.6B 396,705,472.
-        assertEquals(892_536_992L,
+        // Nemotron 495,831,520 + Parakeet v3 485,425,504 (the dual
+        // pack's second speech model) + Qwen3 0.6B 396,705,472.
+        assertEquals(1_377_962_496L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
         // Parakeet v3 485,425,504 + SmolLM3 1,915,305,312.
         assertEquals(2_400_730_816L,
                 ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH).totalBytes());
-        // The Standard pair is the same on BASELINE: the companion is
-        // the 0.6B on every tier now, so the total does not change.
-        assertEquals(892_536_992L,
+        // The Standard total is the same on every tier: the companion
+        // is the 0.6B everywhere, so the total does not change.
+        assertEquals(1_377_962_496L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE).totalBytes());
     }
 
@@ -74,16 +81,30 @@ public class ModelPacksTest {
 
     @Test
     public void standardPairsTheSmallCompanionOnEveryTier() {
-        // Since the companion came down to Qwen3 0.6B the Standard
-        // pack never degrades: it resolves to the same pair, fully
-        // available, on every tier.
+        // The Standard pack never degrades its companion: it resolves
+        // to the same three pieces on every tier (availability is a
+        // separate question — see the BASELINE test below).
         for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
             ModelPacks.ResolvedPack resolved =
                     ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier);
-            assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
             assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
-            assertTrue(resolved.installable());
+            assertEquals(ModelLanguageGrades.PARAKEET_V3, resolved.def.extraAsrKey);
         }
+        for (DeviceMemoryPolicy.RamTier tier : new DeviceMemoryPolicy.RamTier[]{MID, HIGH}) {
+            assertTrue(ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier).installable());
+        }
+    }
+
+    @Test
+    public void standardDualNoLongerFitsBaseline() {
+        // The dual pack totals 1,377,962,496 B (~1,314 MiB): past the
+        // 950 MiB BASELINE tight cap, so on a BASELINE phone it now
+        // honestly asks for a higher tier (Light stays the BASELINE
+        // recommendation) instead of pretending the three pieces fit.
+        ModelPacks.ResolvedPack resolved =
+                ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
+        assertEquals(ModelPacks.Availability.REQUIRES_HIGHER_TIER, resolved.availability);
+        assertFalse(resolved.installable());
     }
 
     @Test
@@ -148,25 +169,14 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void standardOnMidIsAvailableAndFitsAsAPair() {
-        // Judged as a pair the Standard pack totals 892,536,992 B
-        // (~851 MiB) since the companion came down to Qwen3 0.6B —
-        // comfortably under the 1,200 MiB MID fits cap.
+    public void standardOnMidIsAvailableAndTightAsATrio() {
+        // Judged as a whole the dual Standard pack totals
+        // 1,377,962,496 B (~1,314 MiB): past the 1,200 MiB MID fits
+        // cap but under the 1,800 MiB tight cap, so it installs on a
+        // MID phone with the tight warning said out loud.
         ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
         assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
         assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
-        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
-    }
-
-    @Test
-    public void standardOnBaselineIsAvailableButTightAsAPair() {
-        ModelPacks.ResolvedPack resolved =
-                ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
-        assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
-        // Nemotron + the 0.6B companion is 892,536,992 B (~851 MiB)
-        // combined: installable on a BASELINE phone, but tight, and
-        // the resolution says so instead of FITS.
         assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, resolved.pairFit);
     }
 
@@ -340,6 +350,33 @@ public class ModelPacksTest {
                 light, asrFiles, llmFiles, asrVerified, llmVerified);
         assertTrue(marked.allInstalled());
         assertEquals(0L, marked.missingBytes);
+    }
+
+    @Test
+    public void evaluateOnStandardCountsTheSecondSpeechPiece() {
+        ModelDownloadCatalog.Entry nemotron =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
+        ModelDownloadCatalog.Entry parakeet =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
+        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        ModelPacks.ResolvedPack standard = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
+
+        Map<String, Long> asrFiles = new HashMap<>();
+        Map<String, Long> llmFiles = new HashMap<>();
+        asrFiles.put(nemotron.fileName, nemotron.sizeBytes);
+        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+        ModelPacks.PackState noBubble = ModelPacks.evaluate(standard, asrFiles, llmFiles);
+        // Nemotron + companion in place but the bubble model missing:
+        // the pack is not installed and exactly Parakeet's bytes are due.
+        assertFalse(noBubble.allInstalled());
+        assertFalse(noBubble.allAsrInstalled());
+        assertEquals(ModelPacks.PieceState.MISSING, noBubble.extraAsrState);
+        assertEquals(parakeet.sizeBytes, noBubble.missingBytes);
+
+        asrFiles.put(parakeet.fileName, parakeet.sizeBytes);
+        ModelPacks.PackState full = ModelPacks.evaluate(standard, asrFiles, llmFiles);
+        assertTrue(full.allInstalled());
+        assertEquals(0L, full.missingBytes);
     }
 
     @Test
