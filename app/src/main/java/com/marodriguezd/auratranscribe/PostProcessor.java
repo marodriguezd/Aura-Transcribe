@@ -209,7 +209,8 @@ public class PostProcessor {
                 - LocalLlmBridge.DEFAULT_MAX_TOKENS
                 - NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS;
         int maxChunkChars = Math.max(MIN_LOCAL_CHUNK_CHARS,
-                (int) (chunkTokenBudget * NeuroSymbolicHarness.ESTIMATED_CHARS_PER_TOKEN));
+                (int) (chunkTokenBudget
+                        * NeuroSymbolicHarness.charsPerToken(pre.cleanedText)));
         java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
                 NeuroSymbolicHarness.splitIntoChunks(pre.cleanedText, maxChunkChars);
         java.util.List<LocalChunkJob> jobs = new java.util.ArrayList<>();
