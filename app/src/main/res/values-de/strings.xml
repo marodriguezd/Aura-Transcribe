@@ -200,6 +200,11 @@
     <string name="pp_prompt_formal_name">Formell</string>
     <string name="pp_prompt_casual_name">Locker</string>
     <string name="pp_prompt_very_casual_name">Sehr locker</string>
+    <string name="pp_style_chips_label">Stil der Nachbearbeitung</string>
+    <string name="pp_style_chip_custom">Benutzerdefiniert</string>
+    <string name="first_run_style_body">Das Paket bereinigt deine Diktate auch auf diesem Telefon. Wähle jetzt den Ton dieser Bereinigung — du kannst ihn jederzeit in den Einstellungen ändern.</string>
+    <string name="first_run_style_continue">Weiter</string>
+    <string name="first_run_style_skip">Überspringen</string>
     <string name="pp_style_section">Stil</string>
     <string name="pp_style_english_only">Stilregeln gelten nur für Diktate auf Englisch.</string>
     <string name="pp_style_context_personal">Privat</string>

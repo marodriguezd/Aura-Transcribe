@@ -206,6 +206,11 @@
     <string name="pp_prompt_formal_name">Formal</string>
     <string name="pp_prompt_casual_name">Casual</string>
     <string name="pp_prompt_very_casual_name">Very casual</string>
+    <string name="pp_style_chips_label">Refinement style</string>
+    <string name="pp_style_chip_custom">Custom</string>
+    <string name="first_run_style_body">The pack also cleans up your dictation on this phone. Choose the tone of that clean-up now — you can change it whenever you like in Settings.</string>
+    <string name="first_run_style_continue">Continue</string>
+    <string name="first_run_style_skip">Skip</string>
     <string name="pp_prompt_new">New</string>
     <string name="pp_prompt_delete">Delete</string>
     <string name="pp_prompt_reset">Restore</string>

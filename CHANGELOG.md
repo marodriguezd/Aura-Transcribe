@@ -63,6 +63,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   more reliably, with fewer invented changes. Your own custom prompts
   are untouched, and dictation in any other language keeps the
   English prompt, exactly as before.
+- **Refinement style is now a row of tags, and the first run asks.**
+  Post-processing settings pick the refinement tone with one-tap
+  tags — Formal, Casual, Very casual, Custom — instead of a dropdown.
+  Custom unfolds the profile editor on the shipped default template,
+  the seed every custom profile is born from. Where no style was
+  ever chosen, Casual comes preselected, in Settings and in the new
+  first-run step that follows the pack choice; skipping that step
+  keeps the default template, and an existing choice is always shown
+  as it is.
 
 ### Changed
 - **The Standard pack's cleanup model is now Qwen3 0.6B.** The 1.7B

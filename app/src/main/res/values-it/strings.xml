@@ -200,6 +200,11 @@
     <string name="pp_prompt_formal_name">Formale</string>
     <string name="pp_prompt_casual_name">Informale</string>
     <string name="pp_prompt_very_casual_name">Molto informale</string>
+    <string name="pp_style_chips_label">Stile di post-elaborazione</string>
+    <string name="pp_style_chip_custom">Personalizzato</string>
+    <string name="first_run_style_body">Il pacchetto ripulisce anche le tue dettature su questo telefono. Scegli ora il tono di questa pulizia: puoi cambiarlo quando vuoi nelle Impostazioni.</string>
+    <string name="first_run_style_continue">Continua</string>
+    <string name="first_run_style_skip">Salta</string>
     <string name="pp_style_section">Stile</string>
     <string name="pp_style_english_only">Le regole di stile si applicano solo alle dettature in inglese.</string>
     <string name="pp_style_context_personal">Personale</string>

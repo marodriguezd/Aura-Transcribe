@@ -36,6 +36,7 @@ import androidx.core.widget.ImageViewCompat;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -1673,8 +1674,50 @@ public class MainActivity extends AppCompatActivity {
         card.setOnClickListener(v -> {
             selectedFirstRunPack = pack;
             dialog.dismiss();
-            requestNotificationPermissionThenStartDownload();
+            showFirstRunStyleStep();
         });
+    }
+
+    /**
+     * The first-run step that follows the pack choice: the same style
+     * chip row as in Settings (Formal / Casual / Very casual /
+     * Custom), with Casual preselected. Continuing applies the checked
+     * style and starts the download; skipping leaves the shipped
+     * default template as the implicit base. Either way the step costs
+     * one tap and never blocks the download the user already chose.
+     */
+    private void showFirstRunStyleStep() {
+        if (isFinishing() || isDestroyed()) {
+            requestNotificationPermissionThenStartDownload();
+            return;
+        }
+        View content = getLayoutInflater().inflate(R.layout.dialog_first_run_style, null);
+        ChipGroup chips = content.findViewById(R.id.first_run_chip_group_style);
+        chips.check(R.id.first_run_chip_casual);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.pp_style_chips_label)
+                .setMessage(R.string.first_run_style_body)
+                .setView(content)
+                .setPositiveButton(R.string.first_run_style_continue, (d, w) ->
+                        applyFirstRunStyle(StyleChips.firstRunProfile(
+                                firstRunStyleTag(chips.getCheckedChipId()), false)))
+                .setNegativeButton(R.string.first_run_style_skip, (d, w) ->
+                        applyFirstRunStyle(StyleChips.firstRunProfile(null, true)))
+                .setCancelable(false)
+                .show();
+    }
+
+    private static String firstRunStyleTag(int chipId) {
+        if (chipId == R.id.first_run_chip_formal) return PromptProfiles.FORMAL_ID;
+        if (chipId == R.id.first_run_chip_casual) return PromptProfiles.CASUAL_ID;
+        if (chipId == R.id.first_run_chip_very_casual) return PromptProfiles.VERY_CASUAL_ID;
+        if (chipId == R.id.first_run_chip_custom) return StyleChips.CUSTOM_TAG;
+        return null;
+    }
+
+    private void applyFirstRunStyle(String profileId) {
+        new SettingsManager(this).setActivePromptProfileId(profileId);
+        requestNotificationPermissionThenStartDownload();
     }
 
     private static int packTitleRes(ModelPacks.PackId id) {
