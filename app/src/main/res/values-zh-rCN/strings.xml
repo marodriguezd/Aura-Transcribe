@@ -652,4 +652,14 @@
     <string name="file_cloud_transcribing">正在使用云服务商转写…</string>
     <string name="file_cloud_fallback">云服务商无法转写此文件，因此改用了设备上的模型。</string>
     <string name="file_cloud_not_configured">云端转写尚未完整配置，因此改用了设备上的模型。</string>
+    <string name="models_llm_section">本地语言模型</string>
+    <string name="models_llm_desc">当后处理使用本地提供商时，在设备上润色听写文本的伙伴模型。与语音模型一样，在应用内下载并校验。</string>
+    <string name="pp_prompts_explainer">此处选择的配置文件是基础。样式上下文（“样式”标签页）可针对个人、工作、邮件或其他场景替换它，而下方的按应用规则会为该应用替换前两者。</string>
+    <string name="pp_open_style">打开“样式”标签页</string>
+    <string name="models_cloud_asr_open_file">转录文件</string>
+    <string name="file_engine_change">更换引擎</string>
+    <string name="models_advanced_section">高级</string>
+    <string name="models_section_local">本地模型</string>
+    <string name="models_section_api">API 模型</string>
+    <string name="models_section_engine">引擎设置</string>
 </resources>

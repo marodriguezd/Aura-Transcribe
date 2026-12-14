@@ -200,7 +200,23 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 result -> callback.accept(Boolean.TRUE.equals(result)));
     }
 
+    /**
+     * The post-processing key read, with the shared-BYOK-key fallback
+     * (see {@link ByokKeySharing}): when this surface stores no key
+     * and the cloud ASR surface is configured for the same shareable
+     * provider, that surface's key serves here too. Runs on the
+     * credential lane, like every credential read.
+     */
     private ApiKeyRead readApiKeyOnLane() {
+        ApiKeyRead own = readOwnApiKeyOnLane();
+        if (own.status() != ApiKeyRead.Status.ABSENT) return own;
+        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+            return own;
+        }
+        return ByokKeySharing.withFallback(own, readOwnCloudAsrApiKeyOnLane());
+    }
+
+    private ApiKeyRead readOwnApiKeyOnLane() {
         File filesDir = appContext.getFilesDir();
         return CredentialRead.gather(
                 filesDir,
@@ -388,7 +404,21 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
                 MarkerStore.CLOUD_ASR_API_KEY_ENC);
     }
 
+    /**
+     * The cloud ASR key read, with the same shared-BYOK-key fallback
+     * in the other direction: no key of its own plus the same
+     * shareable provider in post-processing means that key serves.
+     */
     private ApiKeyRead readCloudAsrApiKeyOnLane() {
+        ApiKeyRead own = readOwnCloudAsrApiKeyOnLane();
+        if (own.status() != ApiKeyRead.Status.ABSENT) return own;
+        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+            return own;
+        }
+        return ByokKeySharing.withFallback(own, readOwnApiKeyOnLane());
+    }
+
+    private ApiKeyRead readOwnCloudAsrApiKeyOnLane() {
         SecureCredentialStore store = cloudAsrStore(appContext.getFilesDir());
         if (!store.exists()) return ApiKeyRead.absent();
         try {

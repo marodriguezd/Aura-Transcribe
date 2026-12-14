@@ -665,4 +665,14 @@
     <string name="file_cloud_transcribing">Transcribing with the cloud provider…</string>
     <string name="file_cloud_fallback">The cloud provider could not transcribe this file, so the on-device model was used instead.</string>
     <string name="file_cloud_not_configured">Cloud transcription is not fully configured, so the on-device model was used instead.</string>
+    <string name="models_llm_section">Local language models</string>
+    <string name="models_llm_desc">The on-device companion that refines dictation when post-processing uses the local provider. Downloaded and verified inside the app, like the speech models.</string>
+    <string name="pp_prompts_explainer">The profile selected here is the base. A style context (Style tab) can override it for Personal, Work, Email or Other, and a per-app rule below overrides both for that app.</string>
+    <string name="pp_open_style">Open the Style tab</string>
+    <string name="models_cloud_asr_open_file">Transcribe a file</string>
+    <string name="file_engine_change">Change engine</string>
+    <string name="models_advanced_section">Advanced</string>
+    <string name="models_section_local">Local models</string>
+    <string name="models_section_api">API models</string>
+    <string name="models_section_engine">Engine settings</string>
 </resources>
