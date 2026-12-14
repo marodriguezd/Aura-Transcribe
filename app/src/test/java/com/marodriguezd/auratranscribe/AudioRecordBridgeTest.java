@@ -9,6 +9,7 @@ import java.nio.ByteOrder;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -112,6 +113,41 @@ public class AudioRecordBridgeTest {
         assertFalse(result);
         assertFalse(bridge.isRecording());
         bridge.stop();
+    }
+
+    @Test
+    public void testCaptureLoopOwnsItsSessionReferences() throws Exception {
+        // A1 regression pin: the capture loop must receive its AudioRecord,
+        // its buffers, its callback and its own session token as parameters,
+        // never re-reading the bridge's mutable fields — a loop that outlives
+        // stop() must not be able to reach the next session's record, and a
+        // stale loop must not clear the newer session's state.
+        java.lang.reflect.Method loop = AudioRecordBridge.class.getDeclaredMethod(
+                "captureLoop",
+                android.media.AudioRecord.class,
+                ByteBuffer.class,
+                java.nio.ShortBuffer.class,
+                AudioRecordBridge.Callback.class,
+                java.util.concurrent.atomic.AtomicBoolean.class);
+        assertNotNull(loop);
+
+        java.lang.reflect.Field session =
+                AudioRecordBridge.class.getDeclaredField("activeSession");
+        assertEquals(java.util.concurrent.atomic.AtomicBoolean.class, session.getType());
+    }
+
+    @Test
+    public void testFailedStartsLeaveNoSessionBehind() {
+        AudioRecordBridge bridge = new AudioRecordBridge();
+        // A failed start must leave the bridge fully quiesced, so the next
+        // start() begins from a clean slate (start now always stops the
+        // previous session first, even when isRecording is already false).
+        for (int i = 0; i < 3; i++) {
+            assertFalse(bridge.start(null, null, null));
+            assertFalse(bridge.isRecording());
+            bridge.stop();
+            assertFalse(bridge.isRecording());
+        }
     }
 
     @Test
