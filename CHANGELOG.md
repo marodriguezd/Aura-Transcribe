@@ -118,6 +118,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   session is transcribed once more with that language set before
   anything is delivered. Ordinary dictation is untouched, and live
   subtitles are unchanged.
+- **"Borra eso" now takes back the dictation before it.** The spoken
+  scratch command used to work only inside a single dictation, where
+  it drops the last sentence; dictated on its own, after the previous
+  dictation was already in the field, it landed as literal text (or
+  vanished into the clean-up) and the earlier text stayed. The
+  floating bubble now recognises a dictation that is only the command
+  and removes exactly what its previous dictation inserted — nothing
+  else: if you typed or edited after dictating, the command leaves
+  your text alone.
 
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 

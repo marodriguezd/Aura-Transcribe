@@ -3061,6 +3061,34 @@ public class FloatingOverlayService extends Service {
         });
     }
 
+    /**
+     * A dictation that IS the scratch command ("borra eso" / "scratch
+     * that", detected natively by {@link AsrEngineBridge#isScratchCommand}
+     * against the same command table the cleanup uses). The command
+     * itself is never delivered, refined or recorded in the history;
+     * instead the accessibility service takes back the insertion it
+     * made for the previous dictation — the deterministic cleanup can
+     * only scratch inside one text, so reaching the delivery before it
+     * is this surface's job, through the service that pasted it and
+     * remembers exactly what it pasted. A result still waiting on the
+     * card (its delivery failed or went to the clipboard, so nothing
+     * was inserted anywhere) is discarded the same way: it, too, is
+     * the last dictation.
+     */
+    private void handleScratchCommand() {
+        FloatingDictationAccessibilityService.scratchLastInsertion();
+        if (mTranscribedResult != null) {
+            mTranscribedResult = null;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+        }
+        resetTranscriptionState();
+        resetIdleChrome(getString(R.string.floating_status_deleted));
+        if (mBubbleRoot != null) {
+            mBubbleRoot.announceForAccessibility(
+                    getString(R.string.floating_status_deleted));
+        }
+    }
+
     public void onTextTranscribed(String text, int sessionId) {
         postForSession(sessionId, () -> {
             if (text == null || text.trim().isEmpty()) {
@@ -3069,9 +3097,20 @@ public class FloatingOverlayService extends Service {
                 return;
             }
 
+            SettingsManager settings = new SettingsManager(this);
+            if (settings.isDictationCleanupEnabled()
+                    && AsrEngineBridge.isScratchCommand(text)) {
+                // A dictation that IS the scratch command is handled
+                // here, before any post-processing: nothing is refined,
+                // delivered or recorded — the command takes back this
+                // surface's previous delivery instead (see
+                // handleScratchCommand).
+                handleScratchCommand();
+                return;
+            }
+
             mLastRawTranscript = text;
             final DictationContext dictationContext = mSessionDictationContext;
-            SettingsManager settings = new SettingsManager(this);
 
             if (settings.isPostProcessSwitchedOn()) {
                 mLastStatus = "Processing...";

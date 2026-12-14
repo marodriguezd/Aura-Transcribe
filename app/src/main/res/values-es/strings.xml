@@ -429,6 +429,7 @@
     <string name="floating_status_idle">Toca la burbuja para hablar</string>
     <string name="floating_status_transcribing">Transcribiendo…</string>
     <string name="floating_status_ready">Listo</string>
+    <string name="floating_status_deleted">Último dictado borrado</string>
     <string name="floating_status_problem">Algo salió mal</string>
     <string name="floating_status_inserted">✓ Insertado</string>
     <string name="floating_status_copied">✓ Copiado: mantén pulsado para pegar</string>
