@@ -53,6 +53,20 @@ public class LiveSubtitleService extends Service {
     private volatile boolean isRecording = false;
     /** Session generation of the audio loop; bumped on every stop. */
     private volatile int mAudioGeneration;
+    /**
+     * True while a subtitle session exists, live or with its capture loop
+     * already dead: set at session start and cleared by the one effective
+     * stop. Guards the session start against stacking a second window and
+     * translator on a live or zombie session, and makes the stop
+     * idempotent (one native cleanup per session).
+     */
+    private volatile boolean mSessionActive;
+    /**
+     * Generation of the current subtitle session for the native
+     * callbacks; bumped on every start and every effective stop, so a
+     * callback enqueued by a dead session is dropped after a restart.
+     */
+    private volatile int mSessionGeneration;
 
     private final Object mAudioLock = new Object();
     private WindowManager mWindowManager;
@@ -160,7 +174,9 @@ public class LiveSubtitleService extends Service {
     }
 
     private void startSubtitleSession() {
-        if (isRecording) return;
+        if (mSessionActive) return;
+        mSessionActive = true;
+        mSessionGeneration++;
 
         initNative(this);
         if (!setupOverlay()) {
@@ -185,6 +201,15 @@ public class LiveSubtitleService extends Service {
     }
 
     private void stopSubtitleSession() {
+        // Idempotent: releasing the projection fires its own onStop,
+        // which posts a second stop, and onDestroy stops again. Only the
+        // first call per session tears anything down, so the native
+        // cleanup runs exactly once per session; the projection's own
+        // onStop still lands here while the session is active and does
+        // dismantle it.
+        if (!mSessionActive) return;
+        mSessionActive = false;
+        mSessionGeneration++;
         flushSrtSession();
         isRecording = false;
         stopAudioCapture();
@@ -512,13 +537,13 @@ public class LiveSubtitleService extends Service {
         synchronized (mAudioLock) {
             record = mAudioRecord;
         }
-        if (record == null) {
-            Log.e(TAG, "Audio loop started without an AudioRecord");
-            return;
-        }
 
         try {
-            while (SubtitleAudioLoop.shouldContinue(isRecording, generation, mAudioGeneration)) {
+            if (record == null) {
+                Log.e(TAG, "Audio loop started without an AudioRecord");
+            }
+            while (record != null
+                    && SubtitleAudioLoop.shouldContinue(isRecording, generation, mAudioGeneration)) {
                 final int read;
                 try {
                     read = record.read(buffer, 0, bufferSize);
@@ -551,7 +576,26 @@ public class LiveSubtitleService extends Service {
                 }
             }
             Log.d(TAG, "Audio loop finished");
+            onAudioLoopEnded();
         }
+    }
+
+    /**
+     * The capture loop has ended. If it died on its own — no stop ran, so
+     * the session is still marked active with nothing recording — the
+     * session is a zombie: overlay window up, MediaProjection held,
+     * foreground service running and native state never cleaned up. Tear
+     * it down here. A stop already in course has cleared the active
+     * flag, and a restarted session is recording again, so both make
+     * this a no-op.
+     */
+    private void onAudioLoopEnded() {
+        mMainHandler.post(() -> {
+            if (!mSessionActive || isRecording) return;
+            Log.w(TAG, "Audio loop ended without a session stop; tearing the session down");
+            stopSubtitleSession();
+            stopSelf();
+        });
     }
 
     private final CommittedTranscript mCommitted = new CommittedTranscript();
@@ -582,8 +626,23 @@ public class LiveSubtitleService extends Service {
     private int mUtteranceGeneration = 0;
     private String mLastPartial = "";
     private boolean mTranslationUnavailableNotified = false;
-    public void onStatusUpdate(String status) {
+    /**
+     * Mirrors FloatingOverlayService.postForSession: the runnable is
+     * dropped unless the session generation captured at callback time is
+     * still the current one when it runs, so a final or partial enqueued
+     * just before a stop cannot land on a quickly restarted session.
+     */
+    private void postForSession(int sessionGeneration, Runnable body) {
+        if (sessionGeneration != mSessionGeneration) return;
         mMainHandler.post(() -> {
+            if (sessionGeneration != mSessionGeneration) return;
+            body.run();
+        });
+    }
+
+    public void onStatusUpdate(String status) {
+        final int gen = mSessionGeneration;
+        postForSession(gen, () -> {
             if (mSubtitleText == null || status == null || status.isEmpty()) return;
             if (status.startsWith("Error")) {
                 // The raw engine error is free-form English: the caption
@@ -596,7 +655,8 @@ public class LiveSubtitleService extends Service {
     }
 
     public void onSubtitleText(String text, boolean isFinal) {
-        mMainHandler.post(() -> {
+        final int gen = mSessionGeneration;
+        postForSession(gen, () -> {
             if (mSubtitleText == null) return;
             if (isFinal) {
                 if (text.isEmpty()) return;
@@ -812,7 +872,12 @@ public class LiveSubtitleService extends Service {
             public void onSuccess(String translated) {
                 mMainHandler.post(() -> {
                     if (!mTranslationQueue.isCurrent(job)) {
-                        applyTranslation(job, "");
+                        // Stale callback from a dead session: it must
+                        // neither apply anything nor release the new
+                        // session's queue lock — finish() only frees the
+                        // lock for the current job.
+                        mTranslationQueue.finish(job);
+                        pumpTranslationQueue();
                         return;
                     }
                     applyTranslation(job, extractedTranslation(
@@ -822,7 +887,14 @@ public class LiveSubtitleService extends Service {
 
             @Override
             public void onFailure(Throwable error) {
-                mMainHandler.post(() -> applyTranslation(job, job.text));
+                mMainHandler.post(() -> {
+                    if (!mTranslationQueue.isCurrent(job)) {
+                        mTranslationQueue.finish(job);
+                        pumpTranslationQueue();
+                        return;
+                    }
+                    applyTranslation(job, job.text);
+                });
             }
 
             @Override
