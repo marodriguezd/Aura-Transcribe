@@ -62,8 +62,9 @@ import okhttp3.Response;
  * the old first-run engine in {@code MainActivity} did after its own
  * verified download.
  *
- * <p>A <b>pack</b> ({@link ModelPacks}) is a queue of up to two jobs —
- * the speech model first, then the companion — run back to back under
+ * <p>A <b>pack</b> ({@link ModelPacks}) is a queue of up to three jobs —
+ * the speech model (two, for the dual-ASR Standard pack), then the
+ * companion — run back to back under
  * the same progress notification. Only when every piece is in place
  * does the service activate the pack: the {@code active_model} marker
  * for the speech model, and the {@code pp_local_model} marker plus the
@@ -85,6 +86,9 @@ public class ModelDownloadService extends Service {
     private static final String EXTRA_KIND_2 = "kind_2";
     private static final String EXTRA_KEY_2 = "key_2";
     private static final String EXTRA_NAME_2 = "name_2";
+    private static final String EXTRA_KIND_3 = "kind_3";
+    private static final String EXTRA_KEY_3 = "key_3";
+    private static final String EXTRA_NAME_3 = "name_3";
     private static final String EXTRA_PACK_TITLE = "pack_title";
     private static final String EXTRA_ACTIVATE_ASR = "activate_asr";
     private static final String EXTRA_ACTIVATE_LLM = "activate_llm";
@@ -224,9 +228,29 @@ public class ModelDownloadService extends Service {
                                          String asrKey, String asrDisplayName,
                                          String llmKey, String llmDisplayName,
                                          String activateAsrFile, String activateLlmFile) {
+        startPackDownload(context, packTitle, asrKey, asrDisplayName,
+                null, null, llmKey, llmDisplayName, activateAsrFile, activateLlmFile);
+    }
+
+    /**
+     * Dual-ASR form of {@link #startPackDownload}: the extra speech
+     * piece (the Standard pack's bubble model) downloads between the
+     * primary speech model and the companion. Activation still writes
+     * only the primary speech model as {@code active_model}: the
+     * engine holds one speech model at a time, and the primary is the
+     * pack's streaming default.
+     */
+    public static void startPackDownload(Context context, String packTitle,
+                                         String asrKey, String asrDisplayName,
+                                         String extraAsrKey, String extraAsrDisplayName,
+                                         String llmKey, String llmDisplayName,
+                                         String activateAsrFile, String activateLlmFile) {
         Intent intent = new Intent(context, ModelDownloadService.class);
         int slot = 1;
         if (asrKey != null) putJob(intent, slot++, Kind.ASR, asrKey, asrDisplayName);
+        if (extraAsrKey != null) {
+            putJob(intent, slot++, Kind.ASR, extraAsrKey, extraAsrDisplayName);
+        }
         if (llmKey != null) putJob(intent, slot, Kind.LLM, llmKey, llmDisplayName);
         intent.putExtra(EXTRA_PACK_TITLE, packTitle);
         intent.putExtra(EXTRA_ACTIVATE_ASR, activateAsrFile);
@@ -236,9 +260,11 @@ public class ModelDownloadService extends Service {
 
     private static void putJob(Intent intent, int slot, Kind kind, String key,
                                String displayName) {
-        intent.putExtra(slot == 1 ? EXTRA_KIND_1 : EXTRA_KIND_2, kind.name());
-        intent.putExtra(slot == 1 ? EXTRA_KEY_1 : EXTRA_KEY_2, key);
-        intent.putExtra(slot == 1 ? EXTRA_NAME_1 : EXTRA_NAME_2, displayName);
+        intent.putExtra(slot == 1 ? EXTRA_KIND_1 : slot == 2 ? EXTRA_KIND_2 : EXTRA_KIND_3,
+                kind.name());
+        intent.putExtra(slot == 1 ? EXTRA_KEY_1 : slot == 2 ? EXTRA_KEY_2 : EXTRA_KEY_3, key);
+        intent.putExtra(slot == 1 ? EXTRA_NAME_1 : slot == 2 ? EXTRA_NAME_2 : EXTRA_NAME_3,
+                displayName);
     }
 
     public static void cancelDownload(Context context) {
@@ -272,6 +298,8 @@ public class ModelDownloadService extends Service {
         if (first != null) jobs.add(first);
         Job second = readJob(intent, 2);
         if (second != null) jobs.add(second);
+        Job third = readJob(intent, 3);
+        if (third != null) jobs.add(third);
         if (jobs.isEmpty() || current.isActive()) {
             // Unknown model, or one download at a time: a second start
             // while busy is ignored (the screen already told the user).
@@ -299,9 +327,12 @@ public class ModelDownloadService extends Service {
 
     private Job readJob(Intent intent, int slot) {
         if (intent == null) return null;
-        String kindName = intent.getStringExtra(slot == 1 ? EXTRA_KIND_1 : EXTRA_KIND_2);
-        String key = intent.getStringExtra(slot == 1 ? EXTRA_KEY_1 : EXTRA_KEY_2);
-        String displayName = intent.getStringExtra(slot == 1 ? EXTRA_NAME_1 : EXTRA_NAME_2);
+        String kindName = intent.getStringExtra(
+                slot == 1 ? EXTRA_KIND_1 : slot == 2 ? EXTRA_KIND_2 : EXTRA_KIND_3);
+        String key = intent.getStringExtra(
+                slot == 1 ? EXTRA_KEY_1 : slot == 2 ? EXTRA_KEY_2 : EXTRA_KEY_3);
+        String displayName = intent.getStringExtra(
+                slot == 1 ? EXTRA_NAME_1 : slot == 2 ? EXTRA_NAME_2 : EXTRA_NAME_3);
         if (kindName == null || key == null) return null;
         Kind kind;
         try {

@@ -1901,7 +1901,7 @@ public class MainActivity extends AppCompatActivity {
         pendingFirstRunPackTitle = getString(packTitleRes(pack.def.id));
         statusText.setText(R.string.debug_model_downloading);
         ModelDownloadService.startPackDownload(this, pendingFirstRunPackTitle,
-                pack.def.asrKey, null, pack.llmKey, null,
+                pack.def.asrKey, null, pack.def.extraAsrKey, null, pack.llmKey, null,
                 asr.fileName, llm.fileName);
     }
 

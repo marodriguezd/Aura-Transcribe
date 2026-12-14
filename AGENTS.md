@@ -371,7 +371,7 @@ where a surface has no test (the file surface's engine choice is §11.4).
   Per-language grades (A–F) live in `ModelLanguageGrades`; Nemotron covers
   40 language-locales with streaming auto-detection.
 - **Downloads** (`ModelDownloadService`): one job at a time (a pack is a
-  queue of at most two: ASR then LLM). Bytes land in `<file>.part`, the
+  queue of at most three: ASR, the dual pack's second ASR, then LLM). Bytes land in `<file>.part`, the
   pinned SHA-256 is verified before install, and a pre-existing file is
   accepted only through `VerifiedInstalls`. **There is no resume**: an
   interrupted download restarts from zero. A `.part` file left behind by
@@ -391,8 +391,11 @@ where a surface has no test (the file surface's engine choice is §11.4).
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
 - **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Qwen3-0.6B (≈893 MB, MID; on BASELINE
-  the same pair is offered, tight), Calidad = Parakeet V3 + SmolLM3-3B
+  BASELINE), Estándar = Nemotron + Parakeet V3 + Qwen3-0.6B (≈1.38 GB,
+  MID — the dual-ASR pack: Nemotron activates as the engine's one
+  active speech model, Parakeet installs verified as the bubble's
+  pick; on BASELINE the trio no longer fits and asks for a higher
+  tier), Calidad = Parakeet V3 + SmolLM3-3B
   (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /

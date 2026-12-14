@@ -74,8 +74,9 @@
     <string name="modelpack_standard_title">Pacchetto Standard</string>
     <string name="modelpack_quality_title">Pacchetto Qualità</string>
     <string name="modelpack_pieces">%1$s per la dettatura · %2$s per la pulizia locale</string>
+    <string name="modelpack_pieces_dual">%1$s in tempo reale sulla tastiera · %2$s per le frasi complete nella bolla · %3$s per la pulizia locale</string>
     <string name="modelpack_why_light">Perché questo pacchetto: la coppia più leggera — dettatura rapida di frasi concluse e pulizia locale di base, anche su telefoni modesti.</string>
-    <string name="modelpack_why_standard">Perché questo pacchetto: dettatura in tempo reale che mostra le tue parole mentre parli, con una pulizia locale potente ed equilibrata.</string>
+    <string name="modelpack_why_standard">Perché questo pacchetto: dettatura in tempo reale sulla tastiera che mostra le tue parole mentre parli, dettatura precisa delle frasi complete nella bolla, con una pulizia locale potente ed equilibrata.</string>
     <string name="modelpack_why_quality">Perché questo pacchetto: la dettatura più precisa per frasi concluse e registrazioni, con il modello di pulizia più grande.</string>
     <string name="modelpack_degraded_note">Su questo telefono il modello di pulizia è %1$s: quello completo richiede più RAM.</string>
     <string name="modelpack_quality_no_german">Il modello di pulizia non copre il tedesco.</string>
