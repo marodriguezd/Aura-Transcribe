@@ -198,9 +198,9 @@ public class PostProcessor {
     private static java.util.List<LocalChunkJob> buildLocalChunkJobs(
             String effectivePrompt, boolean isDefaultBuiltIn,
             NeuroSymbolicHarness.PreResult pre, DictationContext context,
-            int contextSize) {
+            int contextSize, String dictationLanguage) {
         NeuroSymbolicHarness.LocalPrompt basePrompt = NeuroSymbolicHarness.buildLocalPrompt(
-                effectivePrompt, isDefaultBuiltIn, "", context, false);
+                effectivePrompt, isDefaultBuiltIn, "", context, false, dictationLanguage);
         int baseTokens = NeuroSymbolicHarness.estimatePromptTokens(
                 basePrompt.systemPrompt, basePrompt.userPrompt);
         // Reserve the worst-case generation budget so every chunk prompt
@@ -224,7 +224,7 @@ public class PostProcessor {
             NeuroSymbolicHarness.LocalPrompt chunkPrompt =
                     NeuroSymbolicHarness.buildLocalPrompt(
                             effectivePrompt, isDefaultBuiltIn, chunkPre.cleanedText,
-                            chunkContext, false);
+                            chunkContext, false, dictationLanguage);
             int chunkMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
                     chunkPre.cleanedText.length(), false, LocalLlmBridge.DEFAULT_MAX_TOKENS);
             jobs.add(new LocalChunkJob(chunkPrompt, chunkPre, chunkContext,
@@ -323,6 +323,29 @@ public class PostProcessor {
          * Every implementation must state its own semantics.
          */
         boolean isUsingDefaultBuiltInPromptForApp(String appPackage);
+
+        /**
+         * The canonical dictation language the local stage should
+         * prompt in ({@code en}, {@code es}, {@code de}, {@code fr},
+         * {@code it} or {@code zh}), or {@code null} when no language
+         * can be named — the localised-prompt swap then simply does not
+         * happen and the shipped English prompts apply, exactly as
+         * before. The language is the dictation's (the pinned ASR
+         * language, else the device-language prior), never the UI
+         * locale.
+         */
+        default String getDictationLanguage() { return null; }
+
+        /**
+         * The built-in profile id the prompt for {@code appPackage}
+         * resolved to when that prompt is an <em>unmodified</em>
+         * built-in — no saved override, no legacy body — or {@code null}
+         * when the resolved prompt is a user profile, a user-edited
+         * body, or anything else that must reach the model verbatim.
+         * Only an unmodified built-in may be swapped for its localised
+         * variant on the local stage.
+         */
+        default String getBuiltInProfileIdForApp(String appPackage) { return null; }
     }
 
     private static OkHttpClient getSharedClient() {
@@ -703,13 +726,31 @@ public class PostProcessor {
                             resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt);
                     boolean isDefaultBuiltIn = !isVoiceEditMode
                             && settings.isUsingDefaultBuiltInPromptForApp(appPackage);
+                    // Localised prompts for the small on-device models:
+                    // when the resolved prompt is an unmodified built-in
+                    // preset, swap its body for the variant in the
+                    // dictation language (few-shots included); the
+                    // default profile's compact prompt is localised
+                    // inside buildLocalPrompt from the same language.
+                    // A user-edited or custom prompt is never swapped —
+                    // getBuiltInProfileIdForApp answers null for those —
+                    // and an unknown language leaves every prompt as
+                    // shipped. The cloud path never sees any of this.
+                    final String dictationLanguage = settings.getDictationLanguage();
+                    if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                        String localizedBody = LocalizedRefinementPrompts.presetBody(
+                                dictationLanguage,
+                                settings.getBuiltInProfileIdForApp(appPackage));
+                        if (localizedBody != null) effectivePrompt = localizedBody;
+                    }
                     NeuroSymbolicHarness.LocalPrompt localPrompt =
                             NeuroSymbolicHarness.buildLocalPrompt(
                                     effectivePrompt,
                                     isDefaultBuiltIn,
                                     pre.cleanedText,
                                     context,
-                                    isVoiceEditMode);
+                                    isVoiceEditMode,
+                                    dictationLanguage);
                     systemPrompt = localPrompt.systemPrompt;
                     userPrompt = localPrompt.userPrompt;
                     maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
@@ -731,7 +772,7 @@ public class PostProcessor {
                         // concatenate. Voice-edit requests keep the single-shot
                         // path above (their input is a selection, not a stream).
                         chunkJobs = buildLocalChunkJobs(effectivePrompt, isDefaultBuiltIn,
-                                pre, context, fittedContextSize);
+                                pre, context, fittedContextSize, dictationLanguage);
                     }
                 }
 
