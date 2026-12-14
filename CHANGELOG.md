@@ -5,6 +5,17 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
 ## [Unreleased]
 
 ### Added
+- **Live-subtitle translation is back.** The on-device ML Kit
+  translation engine returns behind the same subtitle pipeline:
+  pick a target language on the Live subtitles screen and finalized
+  captions are translated as they arrive. The language pack for the
+  pair downloads the first time it is needed (through Google Play
+  Services) — the screen shows the pack downloading, ready or failed
+  — and translation then runs fully on-device and offline. While a
+  pack is missing or the engine is unavailable, captions simply stay
+  in the original language. ML Kit is a proprietary Google SDK whose
+  terms are inventoried in THIRD_PARTY_NOTICES.md; the application's
+  own code remains GPL-3.0-only.
 - **History now shows what the recognizer heard.** Each history entry
   keeps the raw transcript alongside the delivered text whenever the
   pipeline changed it, and tapping "Show raw transcript" on an entry
