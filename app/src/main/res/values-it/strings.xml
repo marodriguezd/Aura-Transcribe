@@ -53,12 +53,15 @@
     <string name="subtitle_source_language_saved">Lingua dell\'audio salvata</string>
 
     <string name="setting_subtitle_translation">Traduzione sottotitoli</string>
-    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in tempo reale dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. La traduzione richiede un motore sul dispositivo che questa versione non include ancora, quindi per ora i sottotitoli restano nella lingua originale.</string>
+    <string name="setting_subtitle_translation_desc">Traduce i sottotitoli in tempo reale dopo il riconoscimento. «Auto (lingua originale)» conserva la lingua parlata. La traduzione avviene sul dispositivo con Google ML Kit: il pacchetto della lingua si scarica la prima volta che serve (tramite Google Play Services) e poi funziona offline; senza il pacchetto, i sottotitoli restano nella lingua originale.</string>
     <string name="subtitle_translation_auto">Auto (lingua originale)</string>
     <string name="live_subs_title">Sottotitoli in tempo reale</string>
     <string name="live_subs_desc">Scegli la lingua dei sottotitoli, poi inizia a sottotitolare l\'audio del dispositivo.</string>
     <string name="subtitle_translation_saved">Traduzione sottotitoli salvata</string>
     <string name="subs_translation_unavailable">La traduzione dei sottotitoli non è disponibile su questo dispositivo; viene mostrata la lingua originale.</string>
+    <string name="subtitle_translation_downloading">Download del modello di traduzione…</string>
+    <string name="subtitle_translation_ready">Modello di traduzione pronto</string>
+    <string name="subtitle_translation_download_failed">Impossibile scaricare il modello di traduzione; i sottotitoli restano nella lingua originale</string>
 
     <string name="models_title">Modelli vocali</string>
     <string name="models_section">Modello vocale</string>
