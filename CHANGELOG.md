@@ -115,6 +115,12 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **Interrupted downloads no longer leak their temp files.** If the
+  app process died in the middle of a model download — a reboot, a
+  kill, a crash — the partial file stayed in the model folder
+  forever, invisible and unrecoverable, taking up to the model's
+  full size. Starting a new download now sweeps those orphaned
+  partial files first and reclaims the space.
 - **The bubble stays where you put it.** The floating bubble used to
   follow the text cursor while a field was focused, so it kept
   drifting as you typed by hand — and right after a paste it jumped

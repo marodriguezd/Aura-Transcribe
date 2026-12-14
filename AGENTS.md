@@ -374,7 +374,10 @@ where a surface has no test (the file surface's engine choice is §11.4).
   queue of at most two: ASR then LLM). Bytes land in `<file>.part`, the
   pinned SHA-256 is verified before install, and a pre-existing file is
   accepted only through `VerifiedInstalls`. **There is no resume**: an
-  interrupted download restarts from zero. Progress and cancel surface in
+  interrupted download restarts from zero. A `.part` file left behind by
+  a process that died mid-download is swept when the next queue starts
+  (`OrphanPartSweep`, temp names of the queue's own jobs excluded).
+  Progress and cancel surface in
   the notification and the Models screen.
 - **Activation.** A single-model download activates only through
   `startDownloadAndActivate` (writes `active_model`) and does **not**
@@ -399,7 +402,8 @@ where a surface has no test (the file surface's engine choice is §11.4).
   screen shows one localised line; the raw string goes to `Log.w` only.
 
 **Enforced by:** JVM tests `ModelDownloadCatalogTest`,
-`LlmDownloadCatalogTest`, `ModelPacksTest`, `DeviceMemoryPolicyTest`,
+`LlmDownloadCatalogTest`, `ModelPacksTest`, `OrphanPartSweepTest`,
+`DeviceMemoryPolicyTest`,
 `ModelRecommendationTest`, `ModelSurfaceRecommendationTest`,
 `ModelLanguageGradesTest`, `ModelStatusTextTest`, `LocalLlmModelStoreTest`,
 `FileSha256Test`; the catalogue pins are cross-checked against the legal
