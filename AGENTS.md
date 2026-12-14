@@ -486,7 +486,7 @@ exists in this project) — device verification covers it.
   (`OverlayScopePolicy.homecoming`): the pending hide is held until the
   pill lands and re-armed there, and a hide that landed first leaves
   the window placed home invisibly — the pill is never hidden
-  mid-trip at its anchored spot.
+  mid-trip at a stale spot.
 - **Push-to-talk and caps:** holding the pill records after
   `HOLD_TO_TALK_DELAY_MS = 200` and releasing submits; a drag cancels the
   hold. `DictationSessionLimit` caps one session at 5 minutes with a
@@ -505,11 +505,24 @@ exists in this project) — device verification covers it.
   COPIED or FAILED, and the UI says which — the pill shows its confirm
   check for `PILL_CONFIRM_HOLD_MS = 1100` only when the text really
   landed; otherwise the final text waits behind the card's Insert action.
-- **Caret anchoring** (`OverlayAnchorPolicy`): the pill hangs next to the
-  focused field's caret (accessibility character-location extra, API 26;
-  WebView/Compose fields fall back to the field's own bounds), follows
-  caret moves coalesced at 120 ms with one 200 ms slide, and an anchored
-  position is never persisted to `floating_bubble_pos`.
+- **The bubble stays where the user puts it** (maintainer's spec,
+  2026-12-14, replacing caret anchoring): the pill never follows the
+  caret. While a writable field is focused it rests at the user's saved
+  spot (`floating_bubble_pos`) and stays there — while the user types
+  by hand, during a dictation and after a paste, which returns it to
+  standby at that same spot. The only moves are the user's own drag
+  (which updates the saved spot), the trip home on focus loss, and the
+  keyboard displacement: if the on-screen keyboard would cover the
+  saved spot, the pill shifts above the keyboard
+  (`OverlayWindowGeometry.clampYAboveKeyboard` /
+  `calculateImeAvoidanceY`, remembered in `mPreImeY`) and returns to
+  the saved spot when the keyboard closes; a displacement is never
+  persisted as the resting position (`OverlayBubblePosition.restingY`).
+  Caret anchoring (the pill chasing the caret via the accessibility
+  character-location extra) was removed with this spec: it moved the
+  bubble while the user typed by hand, and the paste's own selection
+  event teleported it to the caret — in chat-style fields the screen's
+  bottom edge — which read as the bubble vanishing after a paste.
 - **Restricted settings:** on sideloaded installs (API 33+, non-store
   installer) Android blocks the overlay/accessibility toggles until the
   user allows restricted settings in App info. No API can skip that
@@ -518,7 +531,7 @@ exists in this project) — device verification covers it.
 
 **Enforced by:** JVM tests `OverlayScopePolicyTest`, `OverlayPillPolicyTest`,
 `OverlaySnoozeControllerTest`, `OverlayDismissTargetTest`,
-`OverlayAnchorPolicyTest`, `OverlayWindowGeometryTest`,
+`OverlayWindowGeometryTest`, `OverlayBubblePositionTest`,
 `OverlayDeliveryTest`, `InputFieldHeuristicTest`,
 `DictationSessionLimitTest`, `FloatingOverlayTest`, `OverlayBubbleModeTest`.
 On-device behaviour (One UI inset quirks, real focus events) remains

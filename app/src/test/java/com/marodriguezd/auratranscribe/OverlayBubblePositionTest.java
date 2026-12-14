@@ -83,4 +83,29 @@ public class OverlayBubblePositionTest {
         assertEquals(1500, OverlayBubblePosition.restingY(900, 1500));
         assertEquals(0, OverlayBubblePosition.restingY(900, 0));
     }
+
+    @Test
+    public void aKeyboardDisplacementShiftsAndReturnsWithoutTouchingTheSavedSpot() {
+        // The 2026-12-14 positioning spec: the bubble rests at the
+        // user's saved spot and never follows the caret; a keyboard
+        // that would cover the spot shifts the bubble up temporarily,
+        // and the shift never rewrites the saved spot — when the
+        // keyboard closes, the bubble is back exactly where the user
+        // left it.
+        int savedY = 1500;
+        int bubbleHeight = 100;
+        int screenHeight = 1920;
+        int statusBar = 0;
+        int imeHeight = 600;
+        int margin = 48;
+
+        int displacedY = OverlayWindowGeometry.clampYAboveKeyboard(
+                savedY, bubbleHeight, screenHeight, statusBar, imeHeight, margin);
+        assertEquals(screenHeight - imeHeight - margin - bubbleHeight, displacedY);
+        // While displaced, what a save persists is still the user's Y.
+        assertEquals(savedY, OverlayBubblePosition.restingY(displacedY, savedY));
+        // Keyboard gone: the clamp leaves the saved Y exactly as it was.
+        assertEquals(savedY, OverlayWindowGeometry.clampYAboveKeyboard(
+                savedY, bubbleHeight, screenHeight, statusBar, 0, margin));
+    }
 }
