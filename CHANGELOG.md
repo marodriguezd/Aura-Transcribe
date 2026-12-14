@@ -85,6 +85,13 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **The bubble now goes home before it hides.** After dictating and
+  moving to another field, the bubble could vanish from where it had
+  parked next to the text instead of returning to its saved spot
+  first — the hide and the trip home raced, and the hide won. The
+  trip now completes before the bubble hides, and if the hide lands
+  first the bubble is placed on its saved spot while invisible, so
+  it always reappears from home.
 - **Status lines now speak your language everywhere.** The Settings
   voice-model card showed the engine's raw English status ("Ready",
   "Loading model...", error details) while the Models screen already
@@ -103,6 +110,37 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   device language) and, on a clear mismatch, transcribes that stretch
   once more with the expected language set. Ordinary dictation in the
   expected language is untouched.
+- **Corrections you make after dictating are learned again.** The
+  floating bubble watches the field it dictated into for a correction
+  to learn from, but the watch ran on a 30-second clock that started
+  at the insertion — re-read the text, think, and fix it a minute
+  later, and the correction was silently dropped, so the dictionary
+  never learned anything. The watch now lasts as long as the field
+  session it belongs to (it ends when you leave the field's window or
+  dictate again), and a correction still pending when the next
+  dictation lands is counted instead of discarded. The two-sighting
+  rule is unchanged: the same correction seen twice joins the
+  dictionary.
+- **Live dictation can no longer deliver a flipped language either.**
+  The check above covered recordings and file transcription, but a
+  live streaming session decides its language once, on its own, and a
+  short phrase could still come back in the wrong alphabet — Greek
+  letters for Spanish speech, with the spoken punctuation commands
+  left unconverted because they no longer matched. A streaming
+  session now keeps its audio, and when the finished dictation's
+  writing system clearly mismatches the expected language, the
+  session is transcribed once more with that language set before
+  anything is delivered. Ordinary dictation is untouched, and live
+  subtitles are unchanged.
+- **"Borra eso" now takes back the dictation before it.** The spoken
+  scratch command used to work only inside a single dictation, where
+  it drops the last sentence; dictated on its own, after the previous
+  dictation was already in the field, it landed as literal text (or
+  vanished into the clean-up) and the earlier text stayed. The
+  floating bubble now recognises a dictation that is only the command
+  and removes exactly what its previous dictation inserted — nothing
+  else: if you typed or edited after dictating, the command leaves
+  your text alone.
 
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 

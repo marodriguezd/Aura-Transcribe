@@ -33,6 +33,15 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
     private static volatile FloatingDictationAccessibilityService sInstance = null;
     private AccessibilityNodeInfo mLastFocusedNode = null;
 
+    /** The last text this service inserted into another app's field and
+     * the package it went to: the only delivery a later scratch command
+     * ("borra eso" dictated on its own) may take back. Recorded by every
+     * successful insertion, replaced by the next one and consumed by
+     * the scratch that removes it. Guarded by {@code this}, like
+     * {@link #mLastFocusedNode}. */
+    private String mLastInsertedText = null;
+    private String mLastInsertedPackage = null;
+
     private final Object mEditLock = new Object();
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mLearningExecutor = Executors.newSingleThreadExecutor(r -> {
@@ -578,16 +587,22 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
                 boolean isPassword = targetNode.isPassword();
                 String targetPkg = packageOf(targetNode);
                 String ownPkg = ownPackageName();
-                cancelEditObservation();
+                // A correction still pending on the previous insertion
+                // is evaluated, not discarded, before this insertion
+                // supersedes its window; flushing first also keeps the
+                // paste's own text-changed event out of the old window.
+                flushEditObservation();
                 if (setClipboardSafely(this, text)
                         && targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                     Log.i(TAG, "Inserted text via ACTION_PASTE");
                     observeInsertion(isPassword, targetPkg, ownPkg, text);
+                    recordLastInsertion(isPassword, targetPkg, ownPkg, text);
                     return true;
                 }
                 if (insertWithSetText(targetNode, text)) {
                     Log.i(TAG, "Inserted text via ACTION_SET_TEXT at cursor");
                     observeInsertion(isPassword, targetPkg, ownPkg, text);
+                    recordLastInsertion(isPassword, targetPkg, ownPkg, text);
                     return true;
                 }
             }
@@ -616,6 +631,80 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
         startEditObservation(text.toString(), targetPkg);
     }
 
+    private void recordLastInsertion(boolean isPassword, String targetPkg, String ownPkg,
+                                     CharSequence text) {
+        if (isPassword || targetPkg.isEmpty() || targetPkg.equals(ownPkg)) return;
+        synchronized (this) {
+            mLastInsertedText = text.toString();
+            mLastInsertedPackage = targetPkg;
+        }
+    }
+
+    /**
+     * Takes back the last insertion this service made into another
+     * app's field — the bubble's answer to a dictation that IS the
+     * scratch command. Only the recorded insertion can go: the focused
+     * field must still belong to the same package and still hold the
+     * inserted text in a shape {@link ScratchDeletion} accepts, so a
+     * scratch can never delete text the user wrote or edited after
+     * dictating. Returns whether anything was removed.
+     */
+    public static boolean scratchLastInsertion() {
+        FloatingDictationAccessibilityService service = sInstance;
+        if (service == null) return false;
+        return service.performScratch();
+    }
+
+    private boolean performScratch() {
+        final String insertedText;
+        final String insertedPackage;
+        synchronized (this) {
+            insertedText = mLastInsertedText;
+            insertedPackage = mLastInsertedPackage;
+        }
+        if (insertedText == null || insertedPackage == null) return false;
+        AccessibilityNodeInfo targetNode = findInsertTarget();
+        try {
+            if (targetNode == null || !targetNode.isEditable() || !targetNode.isEnabled()
+                    || targetNode.isPassword()) return false;
+            if (!insertedPackage.equals(packageOf(targetNode))) return false;
+            targetNode.refresh();
+            CharSequence currentSeq = targetNode.getText();
+            String current = currentSeq == null ? "" : currentSeq.toString();
+            ScratchDeletion.Result removal =
+                    ScratchDeletion.withoutLastInsertion(current, insertedText);
+            if (removal == null) return false;
+            // The removal is the command's doing, not a user edit: the
+            // correction learner must not read it as a correction.
+            cancelEditObservation();
+            Bundle args = new Bundle();
+            args.putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, removal.text);
+            if (!targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                return false;
+            }
+            Bundle selArgs = new Bundle();
+            selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT,
+                    removal.caret);
+            selArgs.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT,
+                    removal.caret);
+            targetNode.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs);
+            synchronized (this) {
+                if (insertedText.equals(mLastInsertedText)) {
+                    mLastInsertedText = null;
+                    mLastInsertedPackage = null;
+                }
+            }
+            Log.i(TAG, "Scratch removed the last insertion");
+            return true;
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Error performing scratch removal", e);
+            return false;
+        } finally {
+            if (targetNode != null) release(targetNode);
+        }
+    }
+
     private static boolean insertWithSetText(AccessibilityNodeInfo node, CharSequence text) {
         node.refresh();
         int selStart = node.getTextSelectionStart();
@@ -636,16 +725,23 @@ public class FloatingDictationAccessibilityService extends AccessibilityService 
 
     private void startEditObservation(String insertedText, String targetPackage) {
         if (insertedText == null || insertedText.trim().isEmpty()) return;
+        // The outgoing window is evaluated before it is superseded:
+        // a correction the debounce has not flushed yet still teaches.
+        flushEditObservation();
         synchronized (mEditLock) {
-            mMainHandler.removeCallbacks(mEditDebounceRunnable);
-            if (mEditObservation != null) mEditObservation.cancel();
-            // The accessibility path observes patiently (a longer,
-            // edit-restarted window): a correction made after re-reading
-            // the inserted text still teaches. The IME's own observer
-            // keeps the default window — that file is frozen.
+            // The accessibility path observes for the field session,
+            // not for a span of seconds: the old insertion-anchored
+            // deadline (30 s, slid only by an edit that had already
+            // landed) silently dropped every correction made after
+            // re-reading the text at a human pace. The window is
+            // session-anchored — this service ends it by evaluating on
+            // window-state change or supersession, or cancelling on
+            // unbind — and the 30 s survives only as the post-edit
+            // slide. The IME's own observer keeps the default window —
+            // that file is frozen.
             mEditObservation = new CorrectionLearner.ObservationWindow(
                     insertedText, targetPackage, SystemClock.elapsedRealtime(),
-                    CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true);
+                    CorrectionLearner.ACCESSIBILITY_OBSERVATION_WINDOW_MS, true, true);
         }
     }
 

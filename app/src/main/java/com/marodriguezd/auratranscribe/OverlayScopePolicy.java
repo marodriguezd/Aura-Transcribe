@@ -36,6 +36,37 @@ final class OverlayScopePolicy {
         return snoozed && !sessionActive;
     }
 
+    /** The trip back to the saved spot runs as-is; nothing about the
+     * scope hide changes. */
+    static final int HOMECOMING_PLAIN = 0;
+
+    /** The trip runs first and the scope hide is re-armed when the pill
+     * lands, so the hide can never cancel the trip mid-flight. */
+    static final int HOMECOMING_SEQUENCED = 1;
+
+    /** The hide already landed: the window is placed on the saved spot
+     * invisibly, so it never reappears at its anchored spot. */
+    static final int HOMECOMING_SNAP = 2;
+
+    /**
+     * How a trip back to the saved spot treats the scope hide. Focus
+     * loss posts the hide ({@link #HIDE_DELAY_MS}) and starts the trip
+     * in the same breath, but the trip first reads the saved spot off
+     * the main thread — when that read lands after the delay, the hide
+     * has already won: its animator cancel kills the trip wherever it
+     * stands and the window goes GONE at its anchored spot instead of
+     * at home (device-observed: GONE at x=141 with the saved spot at
+     * x=913). The focus-loss trip therefore sequences the hide
+     * ({@code sequenceHide}): still visible, the pending hide is held
+     * and re-armed on arrival; already hidden, the window is snapped
+     * home unseen. Trips that did not come from focus loss (service
+     * start commands) never touch the hide.
+     */
+    static int homecoming(boolean sequenceHide, boolean hidden) {
+        if (!sequenceHide) return HOMECOMING_PLAIN;
+        return hidden ? HOMECOMING_SNAP : HOMECOMING_SEQUENCED;
+    }
+
     /**
      * Whether the keyboard counts as visible from the two height
      * readings the overlay has: the height cached from its own window

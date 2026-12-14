@@ -480,7 +480,7 @@ public final class CorrectionLearner {
     public static final class ObservationWindow {
         private final String originalInserted, targetPackage;
         private final long startedAtMs, windowMs;
-        private final boolean restartOnEdit;
+        private final boolean restartOnEdit, sessionAnchored;
         private String latestObserved;
         private long lastEditAtMs;
         private boolean hasEdit, finalized;
@@ -498,17 +498,38 @@ public final class CorrectionLearner {
          */
         public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs,
                                  long windowMs, boolean restartOnEdit) {
+            this(originalInserted, targetPackage, startedAtMs, windowMs, restartOnEdit, false);
+        }
+
+        /**
+         * A session-anchored window: the clock does not close it before
+         * the first edit lands. The insertion-anchored deadline silently
+         * dropped every correction a user made after re-reading the
+         * dictated text at their own pace (the accessibility window's
+         * 30 s ran out minutes before the fix in real use, and the
+         * learner recorded nothing at all). The owner ends the session
+         * instead — the accessibility service evaluates the window when
+         * the field's window changes, when a new insertion supersedes
+         * it, or when the service unbinds — so the observation lasts
+         * exactly as long as the field session that received the
+         * insertion. Once an edit lands, the usual sliding deadline
+         * applies again, so a half-finished correction still closes.
+         */
+        public ObservationWindow(String originalInserted, String targetPackage, long startedAtMs,
+                                 long windowMs, boolean restartOnEdit, boolean sessionAnchored) {
             this.originalInserted = originalInserted != null ? originalInserted : "";
             this.targetPackage = targetPackage != null ? targetPackage : "";
             this.startedAtMs = startedAtMs;
             this.windowMs = windowMs > 0 ? windowMs : OBSERVATION_WINDOW_MS;
             this.restartOnEdit = restartOnEdit;
+            this.sessionAnchored = sessionAnchored;
         }
 
         public String getOriginalInserted() { return originalInserted; }
         public String getTargetPackage() { return targetPackage; }
 
         private long deadlineMs() {
+            if (sessionAnchored && !hasEdit) return Long.MAX_VALUE;
             return (restartOnEdit && hasEdit ? lastEditAtMs : startedAtMs) + windowMs;
         }
 

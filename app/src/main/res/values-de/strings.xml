@@ -429,6 +429,7 @@
     <string name="floating_status_idle">Tippe auf die Blase, um zu sprechen</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
+    <string name="floating_status_deleted">Letztes Diktat gelöscht</string>
     <string name="floating_status_problem">Etwas ist schiefgegangen</string>
     <string name="floating_status_inserted">✓ Eingefügt</string>
     <string name="floating_status_copied">✓ Kopiert — zum Einfügen lange drücken</string>
