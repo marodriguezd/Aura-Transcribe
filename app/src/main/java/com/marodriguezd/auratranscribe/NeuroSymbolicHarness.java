@@ -277,10 +277,16 @@ public final class NeuroSymbolicHarness {
     // split the transcript into chunks that provably fit.
     // ------------------------------------------------------------------
 
-    /** Conservative chars-per-token divisor: real tokenizers average
-     *  better than this, so an estimate built on it never under-counts
-     *  ordinary dictation text. */
+    /** Conservative chars-per-token divisor for alphabetic text: real
+     *  tokenizers average better than this, so an estimate built on it
+     *  never under-counts ordinary alphabetic dictation text. */
     static final double ESTIMATED_CHARS_PER_TOKEN = 2.0;
+
+    /** Chars-per-token divisor for CJK text: the shipped models'
+     *  tokenizers emit roughly one token per CJK character, so the
+     *  alphabetic divisor would under-count a Chinese prompt by up to
+     *  half and could declare a fit the engine then refuses. */
+    static final double ESTIMATED_CHARS_PER_TOKEN_CJK = 1.0;
 
     /** Fixed allowance for the chat-template special tokens the engine
      *  wraps around the system and user messages. */
@@ -292,7 +298,40 @@ public final class NeuroSymbolicHarness {
 
     public static int estimateTokens(String text) {
         if (text == null || text.isEmpty()) return 0;
-        return (int) Math.ceil(text.length() / ESTIMATED_CHARS_PER_TOKEN);
+        return (int) Math.ceil(text.length() / charsPerToken(text));
+    }
+
+    /** The chars-per-token divisor that applies to {@code text}: the
+     *  CJK divisor when the text is predominantly CJK characters, the
+     *  conservative alphabetic divisor otherwise. Callers converting a
+     *  token budget back into a character budget for a known text use
+     *  this too, so both directions agree on the same text. */
+    static double charsPerToken(String text) {
+        return isPredominantlyCjk(text)
+                ? ESTIMATED_CHARS_PER_TOKEN_CJK : ESTIMATED_CHARS_PER_TOKEN;
+    }
+
+    private static boolean isPredominantlyCjk(String text) {
+        if (text == null || text.isEmpty()) return false;
+        int total = 0;
+        int cjk = 0;
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            total++;
+            if (isCjk(codePoint)) cjk++;
+            i += Character.charCount(codePoint);
+        }
+        return cjk * 2 > total;
+    }
+
+    private static boolean isCjk(int codePoint) {
+        return (codePoint >= 0x2E80 && codePoint <= 0x303F)
+                || (codePoint >= 0x3040 && codePoint <= 0x30FF)
+                || (codePoint >= 0x3400 && codePoint <= 0x4DBF)
+                || (codePoint >= 0x4E00 && codePoint <= 0x9FFF)
+                || (codePoint >= 0xAC00 && codePoint <= 0xD7AF)
+                || (codePoint >= 0xF900 && codePoint <= 0xFAFF)
+                || (codePoint >= 0xFF00 && codePoint <= 0xFF60);
     }
 
     public static int estimatePromptTokens(String systemPrompt, String userPrompt) {
