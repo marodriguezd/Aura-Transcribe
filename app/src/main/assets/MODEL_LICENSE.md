@@ -103,7 +103,7 @@ relicensed by this repository.
 
 ### Canary 180M Flash (CC-BY-4.0)
 
-**Artifact:** `canary-180m-flash-q8_0.gguf` (218,447,552 bytes)
+**Artifact:** `canary-180m-flash-Q8_0.gguf` (218,447,552 bytes)
 **SHA-256:** `e13c7f5d0952b056a027cfffec13e3a3a134d1608babed24f983568f141e297c`
 **Base model:** [nvidia/canary-180m-flash](https://huggingface.co/nvidia/canary-180m-flash) by NVIDIA Corporation
 **GGUF conversion:** [epapanita/canary-180m-flash-gguf](https://huggingface.co/epapanita/canary-180m-flash-gguf), pinned at revision `df29a9b3faef9844a68571c8ba201787aa38bee8`
