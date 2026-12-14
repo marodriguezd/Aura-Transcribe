@@ -2,6 +2,7 @@ package com.marodriguezd.auratranscribe;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -105,5 +106,25 @@ public class OverlayScopePolicyTest {
     public void theHideDelayToleratesARecreatedField() {
         assertTrue(OverlayScopePolicy.HIDE_DELAY_MS >= 250L);
         assertTrue(OverlayScopePolicy.HIDE_DELAY_MS <= 1_000L);
+    }
+
+    @Test
+    public void theFocusLossHomecomingSequencesOrSnapsTheHide() {
+        // Trips that did not come from focus loss (service start
+        // commands) never touch the hide, hidden or not.
+        assertEquals(OverlayScopePolicy.HOMECOMING_PLAIN,
+                OverlayScopePolicy.homecoming(false, false));
+        assertEquals(OverlayScopePolicy.HOMECOMING_PLAIN,
+                OverlayScopePolicy.homecoming(false, true));
+        // Focus loss, pill still visible: the hide waits out the trip
+        // and is re-armed once the pill is home, so it cannot cancel
+        // the move mid-flight and leave the pill GONE at its anchor.
+        assertEquals(OverlayScopePolicy.HOMECOMING_SEQUENCED,
+                OverlayScopePolicy.homecoming(true, false));
+        // Focus loss, hide already landed while the saved spot was
+        // being read: the window is placed home invisibly instead of
+        // staying GONE at its anchored spot.
+        assertEquals(OverlayScopePolicy.HOMECOMING_SNAP,
+                OverlayScopePolicy.homecoming(true, true));
     }
 }

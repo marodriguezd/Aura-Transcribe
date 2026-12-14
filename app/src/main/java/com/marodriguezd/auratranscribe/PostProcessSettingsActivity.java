@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputLayout;
@@ -68,6 +69,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity
     private MaterialSwitch switchEnabled;
     private MaterialSwitch switchVoiceEdit;
     private AutoCompleteTextView dropdownProvider;
+    private ChipGroup chipGroupStyle;
+    private View layoutPromptProfile;
+    private View rowPromptButtons;
+    private View layoutPromptEditor;
     private AutoCompleteTextView dropdownPromptProfile;
     private Button btnPromptNew;
     private Button btnPromptDelete;
@@ -93,6 +98,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
 
     private final List<String> promptProfileIds = new ArrayList<>();
     private String selectedPromptId;
+    private boolean syncingStyleChips;
 
     private final Map<String, String> storedPromptBodies = new HashMap<>();
 
@@ -243,6 +249,10 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         switchEnabled = findViewById(R.id.switch_pp_enabled);
         switchVoiceEdit = findViewById(R.id.switch_pp_voice_edit);
         dropdownProvider = findViewById(R.id.dropdown_provider);
+        chipGroupStyle = findViewById(R.id.chip_group_style);
+        layoutPromptProfile = findViewById(R.id.layout_prompt_profile);
+        rowPromptButtons = findViewById(R.id.row_prompt_buttons);
+        layoutPromptEditor = findViewById(R.id.layout_prompt_editor);
         dropdownPromptProfile = findViewById(R.id.dropdown_prompt_profile);
         btnPromptNew = findViewById(R.id.btn_prompt_new);
         btnPromptDelete = findViewById(R.id.btn_prompt_delete);
@@ -280,6 +290,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         dropdownPromptProfile.setOnItemClickListener((parent, view, position, id) -> {
             if (position < 0 || position >= promptProfileIds.size()) return;
             selectPrompt(promptProfileIds.get(position));
+            syncStyleChips();
         });
         View btnOpenStyle = findViewById(R.id.btn_open_style);
         if (btnOpenStyle != null) {
@@ -295,6 +306,80 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         btnPromptNew.setOnClickListener(v -> createPromptProfile());
         btnPromptDelete.setOnClickListener(v -> deleteOrResetSelectedPrompt());
         btnAppProfileRules.setOnClickListener(v -> showAppRulesDialog());
+        setupStyleChips();
+    }
+
+    private void setupStyleChips() {
+        chipGroupStyle.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (syncingStyleChips || checkedIds.isEmpty()) return;
+            onStyleChipChecked(styleChipTag(checkedIds.get(0)));
+        });
+    }
+
+    private static String styleChipTag(int chipId) {
+        if (chipId == R.id.chip_style_formal) return PromptProfiles.FORMAL_ID;
+        if (chipId == R.id.chip_style_casual) return PromptProfiles.CASUAL_ID;
+        if (chipId == R.id.chip_style_very_casual) return PromptProfiles.VERY_CASUAL_ID;
+        if (chipId == R.id.chip_style_custom) return StyleChips.CUSTOM_TAG;
+        return null;
+    }
+
+    private static int styleChipId(String tag) {
+        if (PromptProfiles.FORMAL_ID.equals(tag)) return R.id.chip_style_formal;
+        if (PromptProfiles.CASUAL_ID.equals(tag)) return R.id.chip_style_casual;
+        if (PromptProfiles.VERY_CASUAL_ID.equals(tag)) return R.id.chip_style_very_casual;
+        if (StyleChips.CUSTOM_TAG.equals(tag)) return R.id.chip_style_custom;
+        return -1;
+    }
+
+    /**
+     * A style preset chip selects its profile through the same path
+     * as the dropdown and folds the custom-profile management away;
+     * the Custom chip unfolds that management and lands the editor on
+     * a custom profile or, when none exists yet, on the default
+     * template every custom profile is born from.
+     */
+    private void onStyleChipChecked(String tag) {
+        if (tag == null) return;
+        if (StyleChips.isCustomTag(tag)) {
+            String entry = StyleChips.customEntrySelection(selectedPromptId, promptProfileIds);
+            if (!entry.equals(selectedPromptId)) selectPrompt(entry);
+            setCustomManagementVisible(true);
+        } else {
+            selectPrompt(tag);
+            setCustomManagementVisible(false);
+        }
+    }
+
+    /** Reflects the current selection in the chip row and the fold. */
+    private void syncStyleChips() {
+        if (chipGroupStyle == null) return;
+        String chip = StyleChips.chipForProfile(selectedPromptId);
+        if (chip == null) chip = StyleChips.CUSTOM_TAG;
+        int chipId = styleChipId(chip);
+        syncingStyleChips = true;
+        try {
+            if (chipId != -1 && chipGroupStyle.getCheckedChipId() != chipId) {
+                chipGroupStyle.check(chipId);
+            }
+        } finally {
+            syncingStyleChips = false;
+        }
+        setCustomManagementVisible(StyleChips.showsCustomManagement(chip));
+    }
+
+    private void setCustomManagementVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (layoutPromptProfile != null) layoutPromptProfile.setVisibility(visibility);
+        if (rowPromptButtons != null) rowPromptButtons.setVisibility(visibility);
+        if (layoutPromptEditor != null) layoutPromptEditor.setVisibility(visibility);
+    }
+
+    private void setStyleChipsEnabled(boolean enabled) {
+        if (chipGroupStyle == null) return;
+        for (int i = 0; i < chipGroupStyle.getChildCount(); i++) {
+            chipGroupStyle.getChildAt(i).setEnabled(enabled);
+        }
     }
 
     private void setupEnableSwitch() {
@@ -322,6 +407,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         btnTestConnection.setOnClickListener(v -> testConnection(btnTestConnection));
         switchVoiceEdit.setEnabled(false);
         dropdownProvider.setEnabled(false);
+        setStyleChipsEnabled(false);
         dropdownPromptProfile.setEnabled(false);
         btnPromptNew.setEnabled(false);
         btnPromptDelete.setEnabled(false);
@@ -351,7 +437,9 @@ public class PostProcessSettingsActivity extends AppCompatActivity
                 switchVoiceEdit.setEnabled(true);
                 editApiUrl.setText(apiUrl);
                 editModel.setText(modelName);
-                applyLoadedPrompts(profileIds, bodies, activeProfileId);
+                applyLoadedPrompts(profileIds, bodies,
+                        StyleChips.initialSelection(activeProfileId));
+                setStyleChipsEnabled(true);
                 dropdownPromptProfile.setEnabled(true);
                 btnPromptNew.setEnabled(true);
                 btnPromptDelete.setEnabled(true);
@@ -432,6 +520,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         dropdownPromptProfile.setText(promptLabel(selectedPromptId), false);
         editPrompt.setText(promptBodyFor(selectedPromptId));
         updatePromptActions();
+        syncStyleChips();
     }
 
     private void selectPrompt(String id) {

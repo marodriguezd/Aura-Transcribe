@@ -81,6 +81,15 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:layout_marginBottom="8dp"/>
 
+                    <TextView
+                        android:id="@+id/txt_active_pack"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorPrimary"
+                        android:visibility="gone"
+                        android:layout_marginBottom="8dp"/>
+
                     <LinearLayout
                         android:id="@+id/import_area"
                         android:layout_width="match_parent"
@@ -140,18 +149,10 @@
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_recommended_packs"
+                        android:id="@+id/btn_recommendations"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/models_recommended_packs"
-                        android:layout_marginBottom="8dp"/>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_recommended_models"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/models_recommended_models"
+                        android:text="@string/models_recommendations"
                         android:layout_marginBottom="8dp"/>
 
                     <com.google.android.material.button.MaterialButton

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_subtitle">Vollständig offline, privat und schnell.</string>
+    <string name="setup_card_title">Aura einrichten</string>
+    <string name="setup_card_subtitle">Ein paar kurze Schritte, und Aura kann überall diktieren. Der letzte ist optional.</string>
+    <string name="setup_step_model">Ein Sprachmodell herunterladen</string>
+    <string name="setup_step_overlay">Die schwebende Blase über anderen Apps erlauben</string>
+    <string name="setup_step_accessibility">Optional: Bedienungshilfe — direktes Einfügen und Lernen aus deinen Korrekturen</string>
 
     <string name="section_ime">Alternative: Sprachtastatur</string>
     <string name="desc_ime">Lieber eine eigene Tastatur? Aktiviere die Aura-Transcribe-Tastatur und wechsle über den Tastaturumschalter zu ihr, wenn du Spracheingabe als eigene Tastatur nutzen möchtest.</string>
@@ -48,17 +53,20 @@
     <string name="subtitle_source_language_saved">Audiosprache gespeichert</string>
 
     <string name="setting_subtitle_translation">Untertitel-Übersetzung</string>
-    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Für die Übersetzung ist eine Engine auf dem Gerät nötig, die dieser Build noch nicht enthält; die Untertitel bleiben daher vorerst in der Originalsprache.</string>
+    <string name="setting_subtitle_translation_desc">Übersetzt Live-Untertitel nach der Erkennung. „Auto (Originalsprache)“ behält die gesprochene Sprache. Die Übersetzung läuft auf dem Gerät mit Google ML Kit: Das Sprachpaket wird beim ersten Bedarf heruntergeladen (über Google Play Services) und funktioniert danach offline; ohne das Paket bleiben die Untertitel in der Originalsprache.</string>
     <string name="subtitle_translation_auto">Auto (Originalsprache)</string>
     <string name="live_subs_title">Live-Untertitel</string>
     <string name="live_subs_desc">Wähle die Untertitelsprache und starte dann die Untertitelung des Geräteaudios.</string>
     <string name="subtitle_translation_saved">Untertitel-Übersetzung gespeichert</string>
     <string name="subs_translation_unavailable">Untertitel-Übersetzung ist auf diesem Gerät nicht verfügbar; es wird die Originalsprache angezeigt.</string>
+    <string name="subtitle_translation_downloading">Übersetzungsmodell wird heruntergeladen…</string>
+    <string name="subtitle_translation_ready">Übersetzungsmodell bereit</string>
+    <string name="subtitle_translation_download_failed">Das Übersetzungsmodell konnte nicht heruntergeladen werden; die Untertitel bleiben in der Originalsprache</string>
 
     <string name="models_title">Sprachmodelle</string>
     <string name="models_section">Sprachmodell</string>
     <string name="models_active_section">Aktives Modell</string>
-    <string name="models_recommended_packs">Empfohlene Pakete</string>
+    <string name="models_recommendations">Empfehlungen</string>
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Empfohlene Modelle</string>
     <string name="modelpack_dialog_title">Modellpakete</string>
@@ -66,15 +74,21 @@
     <string name="modelpack_standard_title">Standard-Paket</string>
     <string name="modelpack_quality_title">Qualitäts-Paket</string>
     <string name="modelpack_pieces">%1$s für Diktate · %2$s für die lokale Nachbearbeitung</string>
+    <string name="modelpack_why_light">Warum dieses Paket: das leichteste Paar — schnelles Diktat fertiger Sätze und einfache lokale Nachbearbeitung, auch auf bescheidenen Geräten.</string>
+    <string name="modelpack_why_standard">Warum dieses Paket: Live-Diktat, das Ihre Wörter beim Sprechen zeigt, mit starker, ausgewogener lokaler Nachbearbeitung.</string>
+    <string name="modelpack_why_quality">Warum dieses Paket: das genaueste Diktat für fertige Sätze und Aufnahmen, mit dem größten Nachbearbeitungsmodell.</string>
     <string name="modelpack_degraded_note">Auf diesem Handy ist das Nachbearbeitungsmodell %1$s — das volle braucht mehr RAM.</string>
     <string name="modelpack_quality_no_german">Das Nachbearbeitungsmodell deckt kein Deutsch ab.</string>
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>
+    <string name="modelpack_active_line">Aktives Paket: %1$s</string>
     <string name="modelpack_status_installed">Installiert</string>
     <string name="modelpack_status_install">Paket installieren</string>
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
     <string name="modelpack_status_needs_tier">Für Handys mit %1$s</string>
     <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte Datei; beim Installieren wird sie ersetzt</string>
+    <string name="modelpack_unverified_confirm">Ein Teil dieses Pakets ist unter dem richtigen Namen auf dem Telefon, aber es ist nicht die geprüfte Katalogdatei. Erneut herunterladen und ersetzen?</string>
+    <string name="modelpack_redownload">Erneut herunterladen</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
@@ -82,7 +96,6 @@
     <string name="pack_install_failed">Das Paket %1$s konnte nicht installiert werden. Es wurde nichts aktiviert.</string>
     <string name="pack_activated">Paket aktiviert: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional für 8 GB+ RAM · Q4_K_M (~1,9 GB) — stärkste Nachbearbeitung hier (EN/FR/ES/IT/PT/ZH/AR/RU), aber ohne Deutsch</string>
-    <string name="models_recommended_packs_title">Empfohlene Modelle</string>
     <string name="model_desc_parakeet110m">Nur Englisch, klein und schnell</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash mehrsprachiges ASR – ultraschnell und leicht (210 MB)</string>
     <string name="model_desc_sensevoice">Englisch, Chinesisch, Kantonesisch, Japanisch, Koreanisch; schnell</string>
@@ -187,6 +200,11 @@
     <string name="pp_prompt_formal_name">Formell</string>
     <string name="pp_prompt_casual_name">Locker</string>
     <string name="pp_prompt_very_casual_name">Sehr locker</string>
+    <string name="pp_style_chips_label">Stil der Nachbearbeitung</string>
+    <string name="pp_style_chip_custom">Benutzerdefiniert</string>
+    <string name="first_run_style_body">Das Paket bereinigt deine Diktate auch auf diesem Telefon. Wähle jetzt den Ton dieser Bereinigung — du kannst ihn jederzeit in den Einstellungen ändern.</string>
+    <string name="first_run_style_continue">Weiter</string>
+    <string name="first_run_style_skip">Überspringen</string>
     <string name="pp_style_section">Stil</string>
     <string name="pp_style_english_only">Stilregeln gelten nur für Diktate auf Englisch.</string>
     <string name="pp_style_context_personal">Privat</string>
@@ -255,12 +273,17 @@
     <string name="cw_card_title">Eigene Wörter</string>
     <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie deine Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
     <string name="cw_card_button">Eigene Wörter bearbeiten</string>
+    <string name="dict_candidates_pending">%1$d gelernte Wörter zu prüfen</string>
+
     <string name="cw_title">Eigene Wörter</string>
     <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch deinen Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
     <string name="cw_save_error">Das Wörterbuch konnte nicht gespeichert werden</string>
     <string name="cw_auto_learn_enable">Korrigierte Wörter automatisch lernen</string>
+    <string name="cw_auto_learn_desc">Aura lernt, wenn du ein Wort direkt nach dem Diktieren korrigierst: Die Korrektur wird gespeichert und beim zweiten Mal in dein Wörterbuch übernommen. In anderen Apps kann Aura deine Korrekturen nur sehen, solange die Aura-Tastatur oder der Bedienungshilfedienst aktiv ist; Änderungen in Notizen lehren Aura immer.</string>
+    <string name="cw_auto_learn_status_active">Lernen ist gerade aktiv.</string>
+    <string name="cw_auto_learn_status_no_surface">Eingeschaltet, beobachtet andere Apps aber gerade nicht: Wechsle zur Aura-Tastatur oder aktiviere den Bedienungshilfedienst, damit Aura deine Korrekturen dort sehen kann.</string>
     <string name="cw_search_hint">Wörter suchen</string>
     <string name="cw_empty">Noch keine eigenen Wörter. Füge Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
     <string name="cw_no_results">Kein Wort passt zu deiner Suche.</string>
@@ -282,8 +305,20 @@
     <string name="cw_candidate_discard">Verwerfen</string>
     <string name="cw_candidate_accepted">Zum Wörterbuch hinzugefügt</string>
     <string name="cw_candidate_discarded">Kandidat verworfen</string>
+    <string name="cw_origin_learned">Aus deinen Korrekturen gelernt</string>
     <string name="cw_pair_invalid">Ein Ersetzungspaar braucht Text auf beiden Seiten von =&gt;</string>
     <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
+    <string name="cw_terms_title">Begriffe</string>
+    <string name="cw_terms_subtitle">Namen, Marken und Fachwörter mit ihrer korrekten Schreibweise. Klingt ein diktiertes Wort wie einer dieser Begriffe, schreibt Aura stattdessen den Begriff — schon beim ersten Verhören, bevor es irgendeine Korrektur gibt.</string>
+    <string name="cw_terms_empty">Noch keine Begriffe. Füge die Namen und Wörter hinzu, die genau richtig geschrieben werden sollen.</string>
+    <string name="cw_terms_add">Begriff hinzufügen</string>
+    <string name="cw_term_add_title">Begriff hinzufügen</string>
+    <string name="cw_term_edit_title">Begriff bearbeiten</string>
+    <string name="cw_term_hint">Begriff</string>
+    <string name="cw_term_invalid">Ein Begriff ist nur die korrekte Schreibweise — für einen Ersatz füge oben ein Paar wie madriz =&gt; Madrid hinzu</string>
+    <string name="cw_term_delete_title">Begriff löschen?</string>
+    <string name="cw_term_delete_message">„%1$s“ wird aus deinen Begriffen entfernt.</string>
+    <string name="cw_term_deleted">Begriff gelöscht</string>
     <string name="snip_card_button">Snippets bearbeiten</string>
     <string name="snip_title">Snippets</string>
     <string name="snip_subtitle">Sag beim Diktieren eine Auslösephrase, und Aura fügt stattdessen den gespeicherten Text ein: eine E-Mail-Signatur, eine Adresse, eine Standardantwort. Funktioniert in der schwebenden Blase, mit jedem Modell, vollständig offline.</string>
@@ -313,7 +348,8 @@
 
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
-    <string name="model_choice_body">Es ist kein Modell enthalten. Beide Empfehlungen wiegen ähnlich viel; wähle die passende für deine Nutzung.</string>
+    <string name="model_choice_body">Es ist kein Modell enthalten. Beginne mit dem für dein Telefon empfohlenen Paket — Diktat und lokale Nachbearbeitung zusammen eingerichtet — oder wähle unten ein einzelnes Sprachmodell.</string>
+    <string name="model_choice_pack_badge">Für dein Telefon empfohlen</string>
     <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
     <string name="model_grade_for">Note für %1$s: %2$s</string>
@@ -349,6 +385,7 @@
     <string name="rec_listening_tap_stop">Ich höre zu… (tippen zum Beenden)</string>
     <string name="rec_processing">Verarbeite…</string>
     <string name="rec_refining">Verfeinere…</string>
+    <string name="rec_cancelled">Abgebrochen</string>
     <string name="file_preparing">Vorbereiten…</string>
     <string name="file_loading_model">Modell wird geladen…</string>
     <string name="file_decoding_audio">Audio wird dekodiert…</string>
@@ -365,12 +402,14 @@
     <string name="file_error_no_speech">Fehler: in der Audiodatei wurde keine Sprache erkannt</string>
     <string name="file_error_decode">Fehler: Die Audiodatei konnte nicht dekodiert werden.</string>
     <string name="file_error_timeout">Zeitüberschreitung beim Warten auf ein Transkriptionssegment</string>
+    <string name="file_error_transcription_failed">Die Transkription ist fehlgeschlagen. Das Sprachmodell hat ein Problem gemeldet; versuche es erneut oder wähle ein anderes Modell.</string>
     <string name="subs_grant_overlay_permission">Bitte erteile die Berechtigung \'Über anderen Apps anzeigen\'</string>
     <string name="subs_enable_overlay_app_settings">Aktiviere \'Über anderen Apps anzeigen\' in den App-Einstellungen</string>
     <string name="subs_enable_overlay_settings">Bitte aktiviere die Overlay-Berechtigung in den Einstellungen</string>
     <string name="subs_overlay_required">Overlay-Berechtigung für Untertitel erforderlich</string>
     <string name="subs_screen_capture_denied">Bildschirmaufnahme verweigert</string>
     <string name="subs_waiting_for_audio">Warten auf Audio…</string>
+    <string name="subs_status_problem">Untertitel angehalten: Beim Sprachmodell ist ein Problem aufgetreten</string>
     <string name="subs_notification_active">Live-Untertitel aktiv</string>
     <string name="subs_notification_recording">Internes Audio wird aufgenommen…</string>
     <string name="subs_notification_stop">Stopp</string>
@@ -379,6 +418,7 @@
     <string name="action_cancel">Abbrechen</string>
     <string name="action_stop">Stopp</string>
     <string name="ime_cancelled">Transkription abgebrochen</string>
+    <string name="ime_status_problem">Etwas ist schiefgegangen</string>
     <string name="file_cancelled">Transkription abgebrochen</string>
     <string name="debug_model_cannot_create_dir">Modellverzeichnis konnte nicht erstellt werden</string>
     <string name="debug_model_checksum_mismatch">Prüfsumme stimmt nicht: erwartet %1$s, erhalten %2$s</string>
@@ -397,6 +437,8 @@
     <string name="floating_status_idle">Tippe auf die Blase, um zu sprechen</string>
     <string name="floating_status_transcribing">Transkribieren…</string>
     <string name="floating_status_ready">Bereit</string>
+    <string name="floating_status_deleted">Letztes Diktat gelöscht</string>
+    <string name="floating_status_problem">Etwas ist schiefgegangen</string>
     <string name="floating_status_inserted">✓ Eingefügt</string>
     <string name="floating_status_copied">✓ Kopiert — zum Einfügen lange drücken</string>
     <string name="floating_dismiss_description">Blase vorerst ausblenden</string>
@@ -404,6 +446,9 @@
     <string name="floating_notification_hidden_body">Blase ausgeblendet – zum Anzeigen tippen</string>
     <string name="floating_action_insert">Einfügen</string>
     <string name="floating_hint_tap_or_hold">Tippen zum Diktieren · Blase halten zum Sprechen</string>
+    <string name="floating_tutorial_title">Deine Blase stellt sich vor</string>
+    <string name="floating_tutorial_body">Tippe auf die Blase, um zu diktieren, oder halte sie gedrückt, während du sprichst, und lass zum Fertigstellen los. Ziehe sie auf das ✕, um sie für zehn Minuten zu verstecken. Wo dein Text landet: Mit eingeschalteter Bedienungshilfe wird er direkt in das Feld getippt; ohne sie wartet er in der Zwischenablage, und die Schaltfläche „Einfügen“ auf dieser Karte setzt ihn ein.</string>
+    <string name="floating_tutorial_dismiss">Verstanden</string>
     <string name="floating_session_limit_warning">Noch 1 Minute für dieses Diktat</string>
     <string name="floating_action_more">Weitere Aktionen</string>
     <string name="floating_bubble_mode_compact">Kompakte Blase</string>
@@ -412,10 +457,10 @@
     <string name="floating_overlay_permission_msg">Bitte erteile die Berechtigung „Über anderen Apps anzeigen“, um die schwebende Diktierblase zu verwenden.</string>
     <string name="restricted_guide_title">Ein zusätzlicher Schritt von Android</string>
     <string name="restricted_guide_intro">Aura wurde von außerhalb von Google Play installiert, daher blockiert Android diese Berechtigung, bis du einmalig eingeschränkte Einstellungen zulässt. Das dauert weniger als eine Minute:</string>
-    <string name="restricted_guide_step1">1. Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
-    <string name="restricted_guide_step2">2. Tippe oben rechts auf die drei Punkte (⋮), wähle „Eingeschränkte Einstellungen zulassen“ und bestätige mit PIN oder Fingerabdruck.</string>
-    <string name="restricted_guide_step3_overlay">3. Komm hierher zurück und schalte die Blase erneut ein: Android lässt dich nun „Über anderen Apps einblenden“ erlauben.</string>
-    <string name="restricted_guide_step3_accessibility">3. Komm hierher zurück und fahre fort: Android lässt dich nun den Bedienungshilfen-Dienst von Aura einschalten.</string>
+    <string name="restricted_guide_step1">Öffne die App-Info-Seite von Aura (Schaltfläche unten).</string>
+    <string name="restricted_guide_step2">Tippe oben rechts auf die drei Punkte (⋮), wähle „Eingeschränkte Einstellungen zulassen“ und bestätige mit PIN oder Fingerabdruck.</string>
+    <string name="restricted_guide_step3_overlay">Komm hierher zurück und schalte die Blase erneut ein: Android lässt dich nun „Über anderen Apps einblenden“ erlauben.</string>
+    <string name="restricted_guide_step3_accessibility">Komm hierher zurück und fahre fort: Android lässt dich nun den Bedienungshilfen-Dienst von Aura einschalten.</string>
     <string name="restricted_guide_open_app_info">App-Info öffnen</string>
     <string name="restricted_guide_continue">Schon erledigt — weiter</string>
     <string name="restricted_guide_later">Nicht jetzt</string>
@@ -429,14 +474,20 @@
     <string name="a11y_disclosure_title">Diktierten Text automatisch einfügen?</string>
     <string name="a11y_disclosure_intro">Aura Transcribe kann das Diktierte direkt in das Textfeld schreiben, das du gerade in einer anderen App verwendest. Android erlaubt das nur mit Bedienungshilfen-Zugriff, deshalb entscheidest du: hier steht genau, was das bedeutet, bevor du gefragt wirst.</string>
     <string name="a11y_disclosure_what_title">Was die App sehen kann</string>
-    <string name="a11y_disclosure_what_body">Solange das aktiv ist, kann der Dienst das Textfeld lesen, in dem gerade dein Cursor steht, um dein Diktat dort einzufügen und den Cursor richtig zu setzen. Er liest keine anderen Bildschirminhalte, durchsucht deine Apps nicht und sammelt oder speichert nicht, was im Feld steht.</string>
+    <string name="a11y_disclosure_what_body">Solange das aktiv ist, kann der Dienst das Textfeld lesen, in dem gerade dein Cursor steht, um dein Diktat dort einzufügen und den Cursor richtig zu setzen. Er liest keine anderen Bildschirminhalte, durchsucht deine Apps nicht und sammelt oder speichert nicht, was im Feld steht. Er bemerkt auch die Änderungen, die du an gerade eingefügtem Text vornimmst, und lernt so aus deinen Korrekturen.</string>
     <string name="a11y_disclosure_why_title">Warum sie optional ist</string>
     <string name="a11y_disclosure_why_body">Alles andere funktioniert auch ohne. Ist der Bedienungshilfen-Zugriff aus, wird dein Diktat in die Zwischenablage kopiert und du fügst es selbst ein: ein Schritt mehr, keine zusätzliche Berechtigung.</string>
+    <string name="a11y_disclosure_unlocks_title">Was sie freischaltet</string>
+    <string name="a11y_disclosure_unlocks_body">Mit dem Bedienungshilfen-Zugriff schalten sich drei Dinge ein. Dein Diktat wird direkt in das Feld eingefügt, ohne den Umweg über die Zwischenablage. Die schwebende Blase folgt dem Textfeld, das du gerade verwendest, und verankert sich neben deinem Cursor. Und Aura lernt aus deinen Korrekturen: Wenn du ein Wort verbesserst, das sie gerade eingefügt hat, merkt sie sich die Korrektur in deinem persönlichen Wörterbuch — nur auf diesem Gerät —, damit dasselbe Wort beim nächsten Mal richtig herauskommt.</string>
     <string name="a11y_disclosure_control_title">Du behältst die Kontrolle</string>
     <string name="a11y_disclosure_control_body">Nichts wird aktiviert, bis du es in den Android-Einstellungen einschaltest, und du kannst es dort jederzeit widerrufen oder indem du die schwebende Blase in Aura Transcribe ausschaltest.</string>
     <string name="a11y_disclosure_consent">Weiter zu den Bedienungshilfen-Einstellungen</string>
     <string name="a11y_disclosure_decline">Jetzt nicht</string>
     <string name="a11y_disclosure_no_settings">Die Android-Einstellungen konnten auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="a11y_disclosure_status_enabled">Die Bedienungshilfe ist eingeschaltet. Die schwebende Blase kann dein Diktat jetzt direkt einfügen und aus deinen Korrekturen lernen. Tippe auf „Fertig“, schalte die Blase ein und probiere ein Diktat aus.</string>
+    <string name="a11y_disclosure_status_not_yet">Die Bedienungshilfe ist noch nicht eingeschaltet. Wenn Android den Schalter blockiert hat, tippe auf „Erneut versuchen“: Die Anleitung zeigt dir zuerst, wie du eingeschränkte Einstellungen erlaubst. Schalte Aura danach in den Bedienungshilfen-Einstellungen ein.</string>
+    <string name="a11y_disclosure_done">Fertig</string>
+    <string name="a11y_disclosure_retry">Erneut versuchen</string>
     <string name="a11y_copied_to_clipboard">In die Zwischenablage kopiert – füge es dort ein, wo du willst</string>
     <string name="accessibility_paste_failed">Einfügen fehlgeschlagen</string>
     <string name="floating_card_title">Schwebendes Diktat &amp; Bedienungshilfen</string>
@@ -445,6 +496,7 @@
     <string name="desc_floating_field_scope">Die Blase erscheint, wenn du ein Textfeld in einer anderen App fokussierst, und tritt sonst beiseite. Erfordert Zugriff auf Bedienungshilfen.</string>
     <string name="btn_overlay_permission">Overlay-Berechtigung</string>
     <string name="btn_accessibility_permission">Bedienungshilfen-Berechtigung</string>
+    <string name="desc_floating_accessibility_gain">Mit Bedienungshilfe: Dein Diktat wird direkt in das Feld getippt, und Aura lernt die Wörter, die du korrigierst.</string>
 
     <!-- Audioeingang & Mikrofone -->
     <string name="section_audio_input">Audioeingang &amp; Mikrofone</string>
@@ -479,7 +531,7 @@
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
     <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Nachbearbeitung und die Formell/Locker-Presets auf kleinen Geräten</string>
-    <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · Q4_K_M (~1,0 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
+    <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · UD-IQ2_M (~0,7 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>
     <string name="pp_local_model_fit_too_large">Zu groß für den RAM dieses Geräts — wird übersprungen, um Abstürze zu vermeiden</string>
@@ -527,6 +579,9 @@
     <string name="home_history_search_hint">Verlauf durchsuchen</string>
     <string name="home_history_no_results">Keine Diktate entsprechen deiner Suche.</string>
     <string name="home_history_delete">Eintrag löschen</string>
+    <string name="home_history_raw_label">Rohtranskript</string>
+    <string name="home_history_show_raw">Rohtranskript anzeigen</string>
+    <string name="home_history_hide_raw">Rohtranskript ausblenden</string>
     <string name="home_history_today">Heute</string>
     <string name="home_history_yesterday">Gestern</string>
     <string name="settings_tab_appearance">Erscheinungsbild</string>

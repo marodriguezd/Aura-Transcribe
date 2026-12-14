@@ -8,6 +8,7 @@ use jni::JNIEnv;
 
 use crate::assets;
 use crate::jni_util::JvmGlobalRef;
+use crate::lang_guard::{GuardAction, LangGuard};
 
 const ACTIVE_MODEL_FILE: &str = "active_model";
 
@@ -156,12 +157,24 @@ impl Engine {
         })
     }
 
-    fn subtitle_language(&mut self) -> Option<String> {
-        let tag = self
-            .lang_file
+    /// The pinned model language, when one is set (an `auto` value or a
+    /// missing file means none). Re-read on every call, like
+    /// `effective_language`, so a settings change applies without a reload.
+    fn pinned_language(&self) -> Option<String> {
+        read_config(&self.lang_file).filter(|s| !s.eq_ignore_ascii_case("auto"))
+    }
+
+    /// The subtitle source language, when one is set (never the fallback
+    /// chain — `subtitle_language` adds that on top).
+    fn subtitle_source_language(&self) -> Option<String> {
+        self.lang_file
             .parent()
             .and_then(|dir| read_config(&dir.join(SUBTITLE_SOURCE_LANGUAGE_FILE)))
-            .filter(|tag| !tag.eq_ignore_ascii_case("auto"));
+            .filter(|tag| !tag.eq_ignore_ascii_case("auto"))
+    }
+
+    fn subtitle_language(&mut self) -> Option<String> {
+        let tag = self.subtitle_source_language();
         tag.or_else(|| self.effective_language())
     }
 
@@ -190,33 +203,104 @@ impl Engine {
         samples: Vec<f32>,
         task: Option<transcribe_cpp::Task>,
     ) -> Result<String, String> {
-        if samples.len() <= MAX_RUN_SAMPLES {
-            return self.run_with_task(&samples, task);
-        }
+        let mut guard = self.lang_guard(task);
+        transcribe_pieces(&samples, |piece| self.run_guarded(piece, task, &mut guard))
+    }
 
-        let mut text = String::new();
-        let mut rest: &[f32] = &samples;
-        while !rest.is_empty() {
-            let take = if rest.len() <= MAX_RUN_SAMPLES {
-                rest.len()
-            } else {
-                crate::audio::find_quietest_split(
-                    rest,
-                    MAX_RUN_SAMPLES - SPLIT_SEARCH_SAMPLES,
-                    MAX_RUN_SAMPLES,
-                )
-            };
-            let piece = self.run_with_task(&rest[..take], task)?;
-            let piece = piece.trim();
-            if !piece.is_empty() {
-                if !text.is_empty() {
-                    text.push(' ');
-                }
-                text.push_str(piece);
-            }
-            rest = &rest[take..];
+    /// Re-run a whole buffer with one language forced, piece by piece:
+    /// the streaming guard's retry. The output is accepted as it comes
+    /// back — no second guard pass, exactly like the batch guard
+    /// accepts its forced re-run of a single piece. The task is the
+    /// engine's own, as in a dictation stream.
+    fn transcribe_forced(&mut self, samples: &[f32], tag: &str) -> Result<String, String> {
+        transcribe_pieces(samples, |piece| self.run_with_task_forced(piece, None, tag))
+    }
+
+    /// The script guard for one batch call. Translate runs are excluded:
+    /// their output language is by design not the source language. The
+    /// fixed tag is the pinned model language when one is set, else —
+    /// for subtitle runs — the subtitle source language; the device
+    /// language rides along as the prior and the fallback force tag.
+    fn lang_guard(&self, task: Option<transcribe_cpp::Task>) -> LangGuard {
+        if task.unwrap_or(self.task) != transcribe_cpp::Task::Transcribe {
+            return LangGuard::inactive();
         }
+        let fixed = self.pinned_language().or_else(|| {
+            if task.is_some() {
+                self.subtitle_source_language()
+            } else {
+                None
+            }
+        });
+        let device = self
+            .device_lang
+            .clone()
+            .filter(|tag| !tag.eq_ignore_ascii_case("auto"));
+        LangGuard::new(fixed, device)
+    }
+
+    /// Run one batch piece and apply the script guard to its output: on
+    /// a confident script mismatch, re-run the piece exactly once with
+    /// the expected language forced and accept that output
+    /// unconditionally. A failed retry keeps the original text — the
+    /// guard must never make a piece worse than no guard at all.
+    fn run_guarded(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        guard: &mut LangGuard,
+    ) -> Result<String, String> {
+        let text = self.run_with_task(samples, task)?;
+        let text = match guard.check(&text) {
+            GuardAction::NoRetry => text,
+            GuardAction::RetryWith(tag) => {
+                log::warn!(
+                    "asr language guard: piece script mismatches the expected \
+                     language; re-running it once with '{tag}' forced"
+                );
+                match self.run_with_task_forced(samples, task, &tag) {
+                    Ok(retried) => retried,
+                    Err(e) => {
+                        log::warn!(
+                            "asr language guard: forced re-run failed ({e}); \
+                             keeping the original piece"
+                        );
+                        text
+                    }
+                }
+            }
+        };
+        guard.observe(&text);
         Ok(text)
+    }
+
+    /// The language guard for a finished streaming session — the batch
+    /// guard's twin. A native-detect model running on Auto decides the
+    /// language per session, and a short or ambiguous dictation can
+    /// flip scripts («hola coma…» coming back in Greek letters); the
+    /// stream was created with no language to force, so the remedy is
+    /// the batch one: check the final's dominant script and, on a
+    /// confident mismatch, re-run the retained session audio exactly
+    /// once with the expected language forced, accepting that output.
+    /// The retry runs before `correct_or_raw`, so the cleanup's spoken
+    /// commands see the corrected language. Live partials are not
+    /// revisited — only the delivered final is. Subtitle streams are
+    /// exempt: their sessions are unbounded and their finals are
+    /// emitted progressively. A failed retry keeps the streamed text —
+    /// the guard must never make a session worse than no guard at all.
+    fn guard_stream_final(
+        &mut self,
+        surface: StreamSurface,
+        text: String,
+        session_audio: &[f32],
+    ) -> String {
+        if surface != StreamSurface::Dictation || session_audio.is_empty() {
+            return text;
+        }
+        let guard = self.lang_guard(None);
+        guard_stream_text(&guard, text, |tag| {
+            self.transcribe_forced(session_audio, tag)
+        })
     }
 
     fn run_with_task(
@@ -224,13 +308,36 @@ impl Engine {
         samples: &[f32],
         task: Option<transcribe_cpp::Task>,
     ) -> Result<String, String> {
+        self.run_with_task_hint(samples, task, None)
+    }
+
+    fn run_with_task_forced(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        forced: &str,
+    ) -> Result<String, String> {
+        self.run_with_task_hint(samples, task, Some(forced.to_string()))
+    }
+
+    fn run_with_task_hint(
+        &mut self,
+        samples: &[f32],
+        task: Option<transcribe_cpp::Task>,
+        forced: Option<String>,
+    ) -> Result<String, String> {
         let is_subtitle = task == Some(transcribe_cpp::Task::Transcribe);
         let task = task.unwrap_or(self.task);
 
-        let mut hint = if is_subtitle {
-            self.subtitle_language()
-        } else {
-            self.effective_language()
+        let mut hint = match forced {
+            Some(tag) => Some(tag),
+            None => {
+                if is_subtitle {
+                    self.subtitle_language()
+                } else {
+                    self.effective_language()
+                }
+            }
         };
         loop {
             let opts = transcribe_cpp::RunOptions {
@@ -316,10 +423,22 @@ impl Engine {
         let mut last_emitted = String::new();
         let mut cadence_ms: u64 = 0;
         let mut chunk: Vec<f32> = Vec::with_capacity(4096);
+        // Dictation sessions retain their audio so the language guard
+        // can re-run the session once if the final comes back in the
+        // wrong script (see `guard_stream_final`). Sessions are capped
+        // (60 s on the recognition service, 300 s on the voice-session
+        // surfaces), so the copy stays under ~19 MB — the streaming
+        // pump keeps an equivalent copy for its batch fallback.
+        // Subtitle streams are live and unbounded: they retain nothing
+        // and stay exempt from the guard.
+        let mut session_audio: Vec<f32> = Vec::new();
         let mut stopping = false;
         loop {
             chunk.clear();
             drain(&mut chunk);
+            if surface == StreamSurface::Dictation {
+                session_audio.extend_from_slice(&chunk);
+            }
             if !chunk.is_empty() {
                 total_fed += chunk.len();
                 stream
@@ -349,6 +468,12 @@ impl Engine {
                     .map_err(|e| format!("stream finalize: {}", e))?;
                 let t = stream.text();
                 let final_text = t.display().trim().to_string();
+                // The stream holds the session's mutable borrow until
+                // it is dropped, and the guard's forced re-run needs
+                // the session — so the stream ends here, before the
+                // guard runs. Nothing below uses it again.
+                drop(stream);
+                let final_text = self.guard_stream_final(surface, final_text, &session_audio);
                 let audio_secs = total_fed as f64 / 16_000.0;
                 let wall_secs = started.elapsed().as_secs_f64();
                 let rtf = if audio_secs > 0.0 {
@@ -455,24 +580,104 @@ fn retry_primary_language(hint: &mut Option<String>, msg: &str) {
     }
 }
 
+/// Split a buffer into cold-run pieces of at most `MAX_RUN_SAMPLES`,
+/// cutting at the quietest point near the cap, run each piece and join
+/// the non-empty outputs with single spaces. Shared by the guarded
+/// batch path and the streaming guard's forced re-run, so both split a
+/// long buffer the same way.
+fn transcribe_pieces(
+    samples: &[f32],
+    mut run_piece: impl FnMut(&[f32]) -> Result<String, String>,
+) -> Result<String, String> {
+    if samples.len() <= MAX_RUN_SAMPLES {
+        return run_piece(samples);
+    }
+
+    let mut text = String::new();
+    let mut rest: &[f32] = samples;
+    while !rest.is_empty() {
+        let take = if rest.len() <= MAX_RUN_SAMPLES {
+            rest.len()
+        } else {
+            crate::audio::find_quietest_split(
+                rest,
+                MAX_RUN_SAMPLES - SPLIT_SEARCH_SAMPLES,
+                MAX_RUN_SAMPLES,
+            )
+        };
+        let piece = run_piece(&rest[..take])?;
+        let piece = piece.trim();
+        if !piece.is_empty() {
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(piece);
+        }
+        rest = &rest[take..];
+    }
+    Ok(text)
+}
+
+/// Decide a finished stream's fate under the language guard, running
+/// `retry` (the forced re-run of the retained session audio) only on a
+/// confident script mismatch. Split from `Engine::guard_stream_final`
+/// so the decision is testable without a model.
+fn guard_stream_text(
+    guard: &LangGuard,
+    text: String,
+    mut retry: impl FnMut(&str) -> Result<String, String>,
+) -> String {
+    match guard.check(&text) {
+        GuardAction::NoRetry => text,
+        GuardAction::RetryWith(tag) => {
+            log::warn!(
+                "asr language guard: stream final script mismatches the expected \
+                 language; re-running the session once with '{tag}' forced"
+            );
+            match retry(&tag) {
+                Ok(retried) => retried,
+                Err(e) => {
+                    log::warn!(
+                        "asr language guard: forced stream re-run failed ({e}); \
+                         keeping the streamed text"
+                    );
+                    text
+                }
+            }
+        }
+    }
+}
+
 fn correct_or_raw(text: String, use_ephemeral: bool, dictation: bool) -> String {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let corrected = if use_ephemeral {
-            crate::corrector::correct_if_enabled(&text)
+        if dictation {
+            // Dictation: the dictionary corrector no longer runs here. It
+            // is the pipeline's LAST text stage, applied on the Java side
+            // (FinalDictionaryStage, over this module's corrector through
+            // AsrEngineBridge.nativeCorrectText) at each surface's
+            // delivery funnel — after the deterministic cleanup below and
+            // after any LLM post-processing — so the user's corrections
+            // are sovereign over the final text and a model can never
+            // reintroduce a word the user always corrects. Only the
+            // cleanup (aura_core::cleanup, the always-on on-device
+            // counterpart of Wispr's cloud cleanup) runs in the engine
+            // now; the Settings toggle writes the `dictation_cleanup`
+            // marker, absent means on.
+            if crate::corrector::cleanup_enabled() {
+                crate::corrector::clean_dictation(&text)
+            } else {
+                text.clone()
+            }
         } else {
-            crate::corrector::correct_persistent_only(&text)
-        };
-        // Deterministic cleanup (aura_core::cleanup) is the always-on,
-        // on-device counterpart of Wispr's cloud cleanup: it runs on final
-        // dictation text only — subtitles keep their own display pipeline
-        // and file transcription stays verbatim — after the dictionary
-        // corrector and before the optional LLM post-processing, which
-        // receives the already-cleaned text. The Settings toggle writes
-        // the `dictation_cleanup` marker; absent means on.
-        if dictation && crate::corrector::cleanup_enabled() {
-            crate::corrector::clean_dictation(&corrected)
-        } else {
-            corrected
+            // Non-dictation pipelines (live subtitles, file transcription)
+            // keep the corrector here: nothing runs after it there — no
+            // cleanup, no refinement stage — so it is already their last
+            // text transform, and their behaviour is unchanged.
+            if use_ephemeral {
+                crate::corrector::correct_if_enabled(&text)
+            } else {
+                crate::corrector::correct_persistent_only(&text)
+            }
         }
     }))
     .unwrap_or_else(|_| {
@@ -694,6 +899,96 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
         let _ = env.exception_clear();
     }
     unloaded.into()
+}
+
+/// The relocated final dictionary stage's native seam: applies the
+/// persistent dictionary (custom words and `wrong => right` pairs, the
+/// same file the engine's corrector reads) to a finished dictation text.
+/// The Java side calls this after any post-processing, at each surface's
+/// delivery funnel, so the correction learner — which observes the
+/// delivered text — and this application see the same final forms. Any
+/// failure returns the input unchanged: a dictionary problem must never
+/// cost the user their dictation.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeCorrectText(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+    text: jni::objects::JString,
+) -> jni::sys::jstring {
+    // The JavaStr returned by get_string borrows `text`; scope it into an
+    // owned String first so the error path below may move `text`.
+    let input = {
+        match env.get_string(&text) {
+            Ok(s) => Some(String::from(s)),
+            Err(_) => None,
+        }
+    };
+    let input = match input {
+        Some(s) => s,
+        None => {
+            crate::jni_util::clear_exception(&mut env, "nativeCorrectText get_string");
+            return text.into_raw();
+        }
+    };
+    let corrected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::corrector::correct_persistent_only(&input)
+    }))
+    .unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeCorrectText panicked; returning input");
+        input.clone()
+    });
+    match env.new_string(&corrected) {
+        Ok(s) => s.into_raw(),
+        Err(_) => {
+            crate::jni_util::clear_exception(&mut env, "nativeCorrectText new_string");
+            text.into_raw()
+        }
+    }
+}
+
+/// The cross-dictation scratch signal: whether a finished dictation
+/// text is the scratch command (`borra eso` / "scratch that") and
+/// nothing else. The deterministic cleanup deliberately never erases a
+/// lone dictation, so a surface that owns an earlier delivery asks
+/// here — before any post-processing — and, on true, takes back its
+/// own previous insertion instead of delivering the command as text.
+/// Any failure answers false: a detection problem must never delete
+/// user text or swallow a dictation.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeIsScratchCommand(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+    text: jni::objects::JString,
+) -> jni::sys::jboolean {
+    let input = {
+        match env.get_string(&text) {
+            Ok(s) => Some(String::from(s)),
+            Err(_) => None,
+        }
+    };
+    let input = match input {
+        Some(s) => s,
+        None => {
+            crate::jni_util::clear_exception(&mut env, "nativeIsScratchCommand get_string");
+            return jni::sys::JNI_FALSE;
+        }
+    };
+    let scratch = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        crate::corrector::is_scratch_command(&input)
+    }))
+    .unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeIsScratchCommand panicked; answering false");
+        false
+    });
+    scratch.into()
 }
 
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
@@ -936,6 +1231,119 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    // The exact output of the device round that motivated the streaming
+    // guard: Spanish speech («hola coma prueba punto») delivered by a
+    // native-detect model in Greek letters.
+    const GREEK_FLIP: &str = "Όλα κόμμα preva";
+    const SPANISH_FINAL: &str = "hola coma prueba punto";
+
+    #[test]
+    fn stream_guard_retries_a_greek_flip_with_the_device_language() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let seen_tag = RefCell::new(String::new());
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |tag| {
+            *seen_tag.borrow_mut() = tag.to_string();
+            Ok(SPANISH_FINAL.to_string())
+        });
+        assert_eq!(seen_tag.borrow().as_str(), "es-ES");
+        assert_eq!(text, SPANISH_FINAL);
+    }
+
+    #[test]
+    fn stream_guard_retries_a_greek_flip_with_the_pinned_language() {
+        let guard = LangGuard::new(Some("es".to_string()), None);
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |tag| {
+            assert_eq!(tag, "es");
+            Ok(SPANISH_FINAL.to_string())
+        });
+        assert_eq!(text, SPANISH_FINAL);
+    }
+
+    #[test]
+    fn stream_guard_keeps_the_streamed_text_when_the_retry_fails() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |_| {
+            Err("model gone".to_string())
+        });
+        assert_eq!(text, GREEK_FLIP);
+    }
+
+    #[test]
+    fn stream_guard_leaves_a_matching_final_untouched() {
+        let guard = LangGuard::new(None, Some("es-ES".to_string()));
+        let retried = std::cell::Cell::new(false);
+        let text = guard_stream_text(&guard, SPANISH_FINAL.to_string(), |_| {
+            retried.set(true);
+            Ok("unreachable".to_string())
+        });
+        assert_eq!(text, SPANISH_FINAL);
+        assert!(!retried.get());
+    }
+
+    #[test]
+    fn stream_guard_without_any_language_stays_silent() {
+        // Auto with no device prior: nothing to expect, nothing to force.
+        let guard = LangGuard::new(None, None);
+        let retried = std::cell::Cell::new(false);
+        let text = guard_stream_text(&guard, GREEK_FLIP.to_string(), |_| {
+            retried.set(true);
+            Ok("unreachable".to_string())
+        });
+        assert_eq!(text, GREEK_FLIP);
+        assert!(!retried.get());
+    }
+
+    #[test]
+    fn pieces_run_a_short_buffer_in_one_piece() {
+        let samples = vec![0.25f32; 32_000];
+        let calls = RefCell::new(0usize);
+        let text = transcribe_pieces(&samples, |piece| {
+            *calls.borrow_mut() += 1;
+            assert_eq!(piece.len(), 32_000);
+            Ok("hola".to_string())
+        })
+        .expect("one piece runs");
+        assert_eq!(text, "hola");
+        assert_eq!(*calls.borrow(), 1);
+    }
+
+    #[test]
+    fn pieces_split_a_long_buffer_at_the_cap_and_join_with_spaces() {
+        let samples = vec![0.5f32; MAX_RUN_SAMPLES + 160_000];
+        let lengths = RefCell::new(Vec::new());
+        let text = transcribe_pieces(&samples, |piece| {
+            lengths.borrow_mut().push(piece.len());
+            Ok("pieza".to_string())
+        })
+        .expect("pieces run");
+        let lengths = lengths.borrow();
+        assert_eq!(lengths.len(), 2);
+        assert!(lengths.iter().all(|&len| len <= MAX_RUN_SAMPLES));
+        assert_eq!(lengths.iter().sum::<usize>(), samples.len());
+        assert_eq!(text, "pieza pieza");
+    }
+
+    #[test]
+    fn pieces_skip_empty_outputs_and_propagate_errors() {
+        let samples = vec![0.5f32; MAX_RUN_SAMPLES + 160_000];
+        let call = RefCell::new(0usize);
+        let text = transcribe_pieces(&samples, |_| {
+            let mut call = call.borrow_mut();
+            *call += 1;
+            Ok(if *call == 1 {
+                String::new()
+            } else {
+                "hola".to_string()
+            })
+        })
+        .expect("pieces run");
+        assert_eq!(text, "hola");
+
+        let failing = transcribe_pieces(&samples[..100], |_| Err("boom".to_string()));
+        assert_eq!(failing, Err("boom".to_string()));
+    }
 
     #[test]
     fn asr_busy_guard_tracks_active_clients_and_blocks_idle_unload() {

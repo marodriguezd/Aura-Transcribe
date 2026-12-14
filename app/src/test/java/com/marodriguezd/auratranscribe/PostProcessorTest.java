@@ -72,6 +72,8 @@ public class PostProcessorTest {
         boolean voiceEditEnabled = true;
         String voiceEditPrompt = "";
         String providerId = "custom";
+        String dictationLanguage = null;
+        String builtInProfileId = null;
         String localModelPath = "";
         int localThreads = DeviceMemoryPolicy.BASELINE_THREADS;
         int localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
@@ -124,6 +126,16 @@ public class PostProcessorTest {
             // body counts as the default built-in only while unmodified.
             String body = getPromptBodyForApp(appPackage);
             return body != null && body.trim().equals(defaultBuiltInBody.trim());
+        }
+
+        @Override
+        public String getDictationLanguage() {
+            return dictationLanguage;
+        }
+
+        @Override
+        public String getBuiltInProfileIdForApp(String appPackage) {
+            return builtInProfileId;
         }
 
         @Override
@@ -272,6 +284,35 @@ public class PostProcessorTest {
         // (in the system message), never duplicated as a user message.
         String full = body.toString();
         assertEquals(1, countOccurrences(full, "hola mundo"));
+    }
+
+    @Test
+    public void cloudRequestCarriesTheSharedTemperatureAndNoLocalDirective() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.url = server.url("/").toString();
+        settings.prompt = "Just fix grammar.";
+        server.enqueue(new MockResponse().setBody(completionJson("fixed")));
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>("pending");
+        newProcessor(settings, new Object()).process("raw text",
+                callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:fixed", outcome.get());
+
+        RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+        assertNotNull(request);
+        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        // One temperature standard on both refinement paths: the cloud
+        // payload pins the same low value the local sampler uses,
+        // instead of inheriting the provider's default.
+        assertEquals(PostProcessor.CLOUD_TEMPERATURE,
+                body.getDouble("temperature"), 0.0001);
+        assertEquals(0.2, body.getDouble("temperature"), 0.0001);
+        // The /no_think directive belongs to the local engine path
+        // only; a cloud request must never carry it.
+        assertFalse(body.toString().contains("/no_think"));
     }
 
     @Test
@@ -1545,9 +1586,95 @@ public class PostProcessorTest {
         new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
                 .process("hola mundo", callback("ok:", "err:", outcome, done));
         assertTrue(done.await(5, TimeUnit.SECONDS));
-        assertEquals("Ctx=hola mundo", capturedSystem.get());
+        // Every local system prompt ends with the /no_think directive
+        // (buildLocalPrompt appends it for the local engine only).
+        assertEquals("Ctx=hola mundo\n/no_think", capturedSystem.get());
         assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
         assertEquals("ok:Refined locally.", outcome.get());
+    }
+
+    /** Runner that records the prompts it is handed and answers with a
+     *  fixed refinement, for the localised-prompt wiring tests. */
+    private static final class CapturingLocalRunner implements PostProcessor.LocalLlmRunner {
+        final AtomicReference<String> systemPrompt = new AtomicReference<>();
+        final AtomicReference<String> userPrompt = new AtomicReference<>();
+
+        @Override public boolean isAvailable() { return true; }
+
+        @Override
+        public boolean loadModel(String modelPath, int threads, int contextSize) {
+            return true;
+        }
+
+        @Override
+        public String generate(String system, String user, int maxTokens) {
+            systemPrompt.set(system);
+            userPrompt.set(user);
+            return "Texto refinado.";
+        }
+
+        @Override public void cancel() { }
+    }
+
+    private String runLocalDictation(FakeSettings settings, CapturingLocalRunner runner,
+                                     String text) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(text, callback("ok:", "err:", outcome, done));
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        return outcome.get();
+    }
+
+    @Test
+    public void localPathSwapsAnUnmodifiedPresetForItsLocalizedVariant() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "EN BASE ${output}";
+        settings.defaultBuiltInBody = "factory default";
+        settings.builtInProfileId = PromptProfiles.FORMAL_ID;
+        settings.dictationLanguage = "es";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "quiero ir el jueves");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        // The Spanish formal body reached the engine, not the English one.
+        assertTrue(runner.systemPrompt.get().startsWith("Eres un postprocesador"));
+        assertTrue(runner.systemPrompt.get().contains("quiero ir el jueves"));
+        assertTrue(runner.systemPrompt.get().contains("**Estilo - Formal:**"));
+        assertFalse(runner.systemPrompt.get().contains("EN BASE"));
+        assertEquals("Apply the instructions to the transcript above.", runner.userPrompt.get());
+    }
+
+    @Test
+    public void localPathLocalizesTheDefaultCompactPrompt() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "factory default";
+        settings.defaultBuiltInBody = "factory default";
+        settings.dictationLanguage = "de";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "wir treffen uns morgen");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        assertTrue(runner.systemPrompt.get().startsWith("Bereinige das diktierte Transkript"));
+        assertTrue(runner.systemPrompt.get().endsWith("/no_think"));
+        assertEquals("wir treffen uns morgen", runner.userPrompt.get());
+    }
+
+    @Test
+    public void localPathNeverSwapsACustomPrompt() throws Exception {
+        FakeSettings settings = localSettings();
+        settings.prompt = "Custom=${output}";
+        settings.defaultBuiltInBody = "factory default";
+        settings.builtInProfileId = null; // custom profile: nothing may be swapped
+        settings.dictationLanguage = "es";
+        CapturingLocalRunner runner = new CapturingLocalRunner();
+
+        String outcome = runLocalDictation(settings, runner, "hola mundo");
+
+        assertEquals("ok:Texto refinado.", outcome);
+        assertEquals("Custom=hola mundo\n/no_think", runner.systemPrompt.get());
     }
 
     @Test
@@ -1599,7 +1726,7 @@ public class PostProcessorTest {
         assertTrue(done1.await(5, TimeUnit.SECONDS));
         assertEquals("ok:refined locally.", out1.get());
         assertFalse("local_llm must never touch readApiKey()", settings.readApiKeyCalled.get());
-        assertEquals("App=com.whatsapp Before=Hello ${output} Out=hola mundo",
+        assertEquals("App=com.whatsapp Before=Hello ${output} Out=hola mundo\n/no_think",
                 capturedSystem.get());
         assertEquals("Apply the instructions to the transcript above.", capturedUser.get());
 
@@ -1611,7 +1738,7 @@ public class PostProcessorTest {
 
         assertTrue(done2.await(5, TimeUnit.SECONDS));
         assertEquals("ok:Refined locally.", out2.get());
-        assertEquals("VOICE_EDIT Sel=make this better Cmd=translate to Spanish",
+        assertEquals("VOICE_EDIT Sel=make this better Cmd=translate to Spanish\n/no_think",
                 capturedSystem.get());
     }
 

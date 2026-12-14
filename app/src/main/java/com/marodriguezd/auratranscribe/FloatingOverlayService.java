@@ -96,6 +96,7 @@ public class FloatingOverlayService extends Service {
     private ImageView mMoreButton;
     private View mActionStrip;
     private View mPanelRoot;
+    private View mTutorialRoot;
     private View mRecordCircle;
     private ValueAnimator mPulseAnimator;
     private TextView mStatusText;
@@ -406,6 +407,17 @@ public class FloatingOverlayService extends Service {
         mMoreButton = mOverlayView.findViewById(R.id.floating_more_button);
         mActionStrip = mOverlayView.findViewById(R.id.floating_action_strip);
         mPanelRoot = mOverlayView.findViewById(R.id.floating_panel_root);
+        mTutorialRoot = mOverlayView.findViewById(R.id.floating_tutorial_root);
+        View tutorialDismiss = mOverlayView.findViewById(R.id.floating_tutorial_dismiss);
+        if (tutorialDismiss != null) {
+            tutorialDismiss.setOnClickListener(v -> {
+                dismissTutorial();
+                if (!mSession.isRecording() && !mSession.isResultPending()
+                        && mTranscribedResult == null && isPanelVisible()) {
+                    collapsePanel();
+                }
+            });
+        }
 
         mStatusText = mOverlayView.findViewById(R.id.floating_status_text);
         mProgress = mOverlayView.findViewById(R.id.floating_progress);
@@ -440,6 +452,30 @@ public class FloatingOverlayService extends Service {
         installAccessibilityListeners();
         seedScopeFromCurrentFocus();
         scheduleInactivityTimer();
+        maybeShowFirstUseTutorial();
+    }
+
+    /**
+     * First-use tutorial (piece 4.4): the first time the bubble is set
+     * up, the card opens once with the gestures explained — hold to
+     * talk, drag to dismiss, where the text lands. The
+     * {@code floating_tutorial_seen} marker is written when the user
+     * dismisses it (or starts a session), so it never comes back; a
+     * theme-driven view rebuild while it is still unseen simply shows
+     * it again, which is still the first use.
+     */
+    private void maybeShowFirstUseTutorial() {
+        if (mTutorialRoot == null) return;
+        if (new SettingsManager(this).isFloatingTutorialSeen()) return;
+        mTutorialRoot.setVisibility(View.VISIBLE);
+        expandPanel();
+    }
+
+    /** Hides the first-use tutorial and records that it has been seen. */
+    private void dismissTutorial() {
+        if (mTutorialRoot == null || mTutorialRoot.getVisibility() != View.VISIBLE) return;
+        mTutorialRoot.setVisibility(View.GONE);
+        new SettingsManager(this).setFloatingTutorialSeen();
     }
 
     private View inflateThemedOverlay() {
@@ -511,7 +547,7 @@ public class FloatingOverlayService extends Service {
         handleImeVisibility(0);
         mScope.scheduleHide();
 
-        returnToSavedSpot();
+        returnToSavedSpot(true);
     }
 
     /** The IME height the WindowManager metrics report right now
@@ -610,15 +646,31 @@ public class FloatingOverlayService extends Service {
     }
 
     private void returnToSavedSpot() {
+        returnToSavedSpot(false);
+    }
+
+    /**
+     * Sends the idle pill back to the saved spot. With
+     * {@code sequenceHide} (the focus-loss path) the trip also settles
+     * the scope hide that focus loss posted alongside it, per
+     * {@link OverlayScopePolicy#homecoming}: the pending hide is held
+     * until the pill lands and re-armed there, and if the hide already
+     * landed while the saved spot was being read, the window is placed
+     * home invisibly instead of staying GONE at its anchored spot.
+     * Either way the pill ends up hidden at home, never mid-trip.
+     */
+    private void returnToSavedSpot(boolean sequenceHide) {
         if (mIsDestroyed || mParams == null || mOverlayView == null
                 || mWindowManager == null) return;
         if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
-        if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+        if (mSnooze.isSnoozed() || isSessionActive()) return;
+        if (!sequenceHide && mScope.isHidden()) return;
         readSavedBubblePosition(saved -> {
             if (mIsDestroyed || mParams == null || mOverlayView == null
                     || mWindowManager == null || !canMoveWindow()) return;
             if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
-            if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+            if (mSnooze.isSnoozed() || isSessionActive()) return;
+            if (!sequenceHide && mScope.isHidden()) return;
             // Heading home idle: the square is what travels back, not the
             // capsule row the pill may have worn while anchored.
             updatePillGlyph();
@@ -630,6 +682,27 @@ public class FloatingOverlayService extends Service {
             int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
                     ? mBubbleRoot.getHeight() : pillWindowHeightPx();
             int targetY = displacedYForKeyboard(spot[1], bubbleHeight);
+            int homecoming = OverlayScopePolicy.homecoming(sequenceHide, mScope.isHidden());
+            if (homecoming == OverlayScopePolicy.HOMECOMING_SNAP) {
+                // Already GONE where it was anchored: nobody can see
+                // the jump, so place the window home directly, the way
+                // the startup read paints the saved spot.
+                mBubbleX = spot[0];
+                mBubbleY = targetY;
+                mParams.x = spot[0];
+                mParams.y = targetY;
+                updateWindowLayout();
+                return;
+            }
+            if (homecoming == OverlayScopePolicy.HOMECOMING_SEQUENCED) {
+                // Hold the hide focus loss posted until the pill is
+                // home; the scope re-decides from there. A refocus in
+                // the meantime cancels this move, and a cancelled move
+                // never runs its end action, so no stale hide is armed.
+                mScope.cancelHide();
+                animateMoveTo(spot[0], targetY, mScope::scheduleHide);
+                return;
+            }
             if (spot[0] == currentMoveTargetX() && targetY == currentMoveTargetY()) return;
             animateMoveTo(spot[0], targetY, null);
         });
@@ -1270,7 +1343,12 @@ public class FloatingOverlayService extends Service {
     }
 
     private void saveBubblePosition() {
-        mPendingBubblePosition.set(mBubbleX + "," + mBubbleY);
+        // Every save funnels through here, including ones that land while
+        // the keyboard displaces the bubble (destroy, settle, shrink):
+        // persist the resting Y (mPreImeY while displaced), never the
+        // keyboard-avoidance Y currently painted in mBubbleY.
+        mPendingBubblePosition.set(OverlayBubblePosition.format(
+                mBubbleX, OverlayBubblePosition.restingY(mBubbleY, mPreImeY)));
         if (mPositionWriter != null && !mPositionWriter.isShutdown()) {
             mPositionWriter.execute(mWriteBubblePosition);
         }
@@ -1394,6 +1472,9 @@ public class FloatingOverlayService extends Service {
     }
 
     private void startRecordingSession() {
+        // Engaging with the bubble ends the first-use tutorial: the
+        // gestures are being used, so the explanation has done its job.
+        dismissTutorial();
         if (mSession.isResultPending()) {
             if (mPanelRoot == null || mPanelRoot.getVisibility() != View.VISIBLE) expandPanel();
             return;
@@ -1619,22 +1700,33 @@ public class FloatingOverlayService extends Service {
     }
 
     private void deliverFinalText(String text) {
-        // Snippets expand exactly once, here, on the finished text: every
-        // delivery path converges on this method (raw transcript,
-        // post-processing success, post-processing error and the
-        // cancel-retry of the raw transcript), and expanding after any
-        // post-processing keeps the saved text verbatim — a model never
-        // rewrites an expansion. insertPendingResult / retryPillPaste
-        // re-deliver the stored mTranscribedResult directly and never
-        // re-enter this method, so nothing can expand twice.
+        // The final dictionary stage runs first, here, on the finished
+        // text: every delivery path converges on this method (raw
+        // transcript, post-processing success, post-processing error and
+        // the cancel-retry of the raw transcript), so the dictionary is
+        // the last word on every one of them, after any refinement.
+        text = FinalDictionaryStage.apply(text);
+        // Snippets expand exactly once, here, on the finished text:
+        // expanding after the dictionary stage and any post-processing
+        // keeps the saved text verbatim — neither a model nor the
+        // corrector ever rewrites an expansion. insertPendingResult /
+        // retryPillPaste re-deliver the stored mTranscribedResult
+        // directly and never re-enter this method, so nothing can
+        // expand twice.
         refreshSnippetsAsync();
         text = SnippetExpander.expand(text, mSnippets);
         // Wispr-style home (feat/wispr-home): the hook that feeds the
         // on-device dictation history from this surface, recording the
         // final (expanded) text. Runs on a background thread inside
         // DictationHistory.record, so this callback stays O(1).
+        // The raw side of the entry is mLastRawTranscript: the transcript
+        // exactly as onTextTranscribed received it from the engine —
+        // before post-processing, the dictionary stage and the snippet
+        // expansion above — and every path into this method (raw, refined,
+        // error fallback, cancel-retry) belongs to that same transcript.
         DictationHistory.record(getApplicationContext(), text,
-                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS);
+                DictationHistory.SURFACE_BUBBLE, DictationHistory.UNKNOWN_DURATION_MS,
+                mLastRawTranscript);
         resetTranscriptionState();
         mTranscribedResult = text;
         if (mProgress != null) mProgress.setVisibility(View.GONE);
@@ -2956,7 +3048,11 @@ public class FloatingOverlayService extends Service {
                 if (wasRecording) AudioDeviceManager.releaseMicrophone(FloatingOverlayService.this);
                 stopPulseAnimation();
                 applyOverlayIconTints();
-                resetIdleChrome(mLastStatus);
+                // mLastStatus is the raw engine "Error: ..." string: the
+                // card shows the localised problem line, the raw text
+                // goes to the log.
+                Log.w(TAG, "Engine reported a problem: " + mLastStatus);
+                resetIdleChrome(getString(R.string.floating_status_problem));
             }
         });
     }
@@ -3002,6 +3098,34 @@ public class FloatingOverlayService extends Service {
         });
     }
 
+    /**
+     * A dictation that IS the scratch command ("borra eso" / "scratch
+     * that", detected natively by {@link AsrEngineBridge#isScratchCommand}
+     * against the same command table the cleanup uses). The command
+     * itself is never delivered, refined or recorded in the history;
+     * instead the accessibility service takes back the insertion it
+     * made for the previous dictation — the deterministic cleanup can
+     * only scratch inside one text, so reaching the delivery before it
+     * is this surface's job, through the service that pasted it and
+     * remembers exactly what it pasted. A result still waiting on the
+     * card (its delivery failed or went to the clipboard, so nothing
+     * was inserted anywhere) is discarded the same way: it, too, is
+     * the last dictation.
+     */
+    private void handleScratchCommand() {
+        FloatingDictationAccessibilityService.scratchLastInsertion();
+        if (mTranscribedResult != null) {
+            mTranscribedResult = null;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+        }
+        resetTranscriptionState();
+        resetIdleChrome(getString(R.string.floating_status_deleted));
+        if (mBubbleRoot != null) {
+            mBubbleRoot.announceForAccessibility(
+                    getString(R.string.floating_status_deleted));
+        }
+    }
+
     public void onTextTranscribed(String text, int sessionId) {
         postForSession(sessionId, () -> {
             if (text == null || text.trim().isEmpty()) {
@@ -3010,9 +3134,20 @@ public class FloatingOverlayService extends Service {
                 return;
             }
 
+            SettingsManager settings = new SettingsManager(this);
+            if (settings.isDictationCleanupEnabled()
+                    && AsrEngineBridge.isScratchCommand(text)) {
+                // A dictation that IS the scratch command is handled
+                // here, before any post-processing: nothing is refined,
+                // delivered or recorded — the command takes back this
+                // surface's previous delivery instead (see
+                // handleScratchCommand).
+                handleScratchCommand();
+                return;
+            }
+
             mLastRawTranscript = text;
             final DictationContext dictationContext = mSessionDictationContext;
-            SettingsManager settings = new SettingsManager(this);
 
             if (settings.isPostProcessSwitchedOn()) {
                 mLastStatus = "Processing...";

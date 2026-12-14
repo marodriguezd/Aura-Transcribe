@@ -167,6 +167,21 @@ public final class NeuroSymbolicHarness {
         }
     }
 
+    /** Directive the local engines (Qwen3 family, SmolLM3) honour to
+     *  skip their reasoning pass. Without it they generate a
+     *  {@code <think>} block that the output sanitizer then discards —
+     *  latency paid for tokens nobody reads. {@link #buildLocalPrompt}
+     *  appends it to every system prompt bound for the local engine,
+     *  and only there: it is added at local-prompt assembly time, never
+     *  baked into a prompt body, so cloud requests never see it. */
+    static final String NO_THINK_DIRECTIVE = "/no_think";
+
+    private static String withNoThinkDirective(String systemPrompt) {
+        String safe = systemPrompt != null ? systemPrompt : "";
+        if (safe.contains(NO_THINK_DIRECTIVE)) return safe;
+        return safe.isEmpty() ? NO_THINK_DIRECTIVE : safe + "\n" + NO_THINK_DIRECTIVE;
+    }
+
     private NeuroSymbolicHarness() {}
 
     public static PreResult preProcess(String rawTranscript,
@@ -203,6 +218,28 @@ public final class NeuroSymbolicHarness {
                                                String preparedText,
                                                DictationContext ctx,
                                                boolean isVoiceEditMode) {
+        return buildLocalPrompt(resolvedPrompt, isDefaultBuiltInPrompt,
+                preparedText, ctx, isVoiceEditMode, null);
+    }
+
+    /**
+     * The same assembly with the dictation language known: on the
+     * default built-in path the compact system prompt is the localised
+     * one from {@link LocalizedRefinementPrompts} when the language is
+     * one of the six shipped ones — the small local models follow a
+     * compact prompt written in the language they are cleaning, with
+     * worked examples in it, more reliably than the English one. An
+     * unknown language (or {@code null}) keeps the shipped English
+     * compact prompt verbatim. The non-default path is unchanged: the
+     * caller already swapped an unmodified built-in preset body for its
+     * localised variant before calling.
+     */
+    public static LocalPrompt buildLocalPrompt(String resolvedPrompt,
+                                               boolean isDefaultBuiltInPrompt,
+                                               String preparedText,
+                                               DictationContext ctx,
+                                               boolean isVoiceEditMode,
+                                               String dictationLanguage) {
         String safePrepared = preparedText != null ? preparedText : "";
         DictationContext safeCtx = ctx != null ? ctx : DictationContext.EMPTY;
         String cappedBefore = capTail(safeCtx.getTextBeforeCursor(), LOCAL_TEXT_BEFORE_MAX_CHARS);
@@ -210,10 +247,12 @@ public final class NeuroSymbolicHarness {
                 safeCtx.getAppPackage(), cappedBefore, safeCtx.getSelectedText());
 
         if (isDefaultBuiltInPrompt && !isVoiceEditMode) {
+            String localized = LocalizedRefinementPrompts.compactPrompt(dictationLanguage);
+            String compactBase = localized != null ? localized : COMPACT_LOCAL_SYSTEM_PROMPT;
             String system = cappedBefore.isEmpty()
-                    ? COMPACT_LOCAL_SYSTEM_PROMPT
-                    : COMPACT_LOCAL_SYSTEM_PROMPT + "\nText before cursor: " + cappedBefore;
-            return new LocalPrompt(system, safePrepared);
+                    ? compactBase
+                    : compactBase + "\nText before cursor: " + cappedBefore;
+            return new LocalPrompt(withNoThinkDirective(system), safePrepared);
         }
 
         boolean injected = resolvedPrompt != null && resolvedPrompt.contains("${output}");
@@ -223,7 +262,7 @@ public final class NeuroSymbolicHarness {
         String userPrompt = injected
                 ? "Apply the instructions to the transcript above."
                 : safePrepared;
-        return new LocalPrompt(cleanSystem, userPrompt);
+        return new LocalPrompt(withNoThinkDirective(cleanSystem), userPrompt);
     }
 
     // ------------------------------------------------------------------

@@ -11,6 +11,11 @@ pub use aura_core::phonetic::*;
 
 pub const CUSTOM_WORDS_FILE: &str = "custom_words";
 
+/// The dictionary's second source: the terms list (one correct spelling
+/// per line, no wrong side), edited by hand on the Dictionary screen
+/// and merged over `custom_words` by [`load_dict`].
+pub const DICTIONARY_TERMS_FILE: &str = "dictionary_terms";
+
 pub const DICTATION_CLEANUP_FILE: &str = "dictation_cleanup";
 
 /// Whether the deterministic dictation cleanup runs on final dictation
@@ -37,7 +42,10 @@ static FILES_DIR: Lazy<Mutex<Option<PathBuf>>> = Lazy::new(|| Mutex::new(None));
 
 #[derive(Clone)]
 struct CachedDict {
-    mtime: SystemTime,
+    /// Modification times of the two dictionary sources; `None` for a
+    /// source that does not exist. Either one changing reloads both.
+    custom_words_mtime: Option<SystemTime>,
+    terms_mtime: Option<SystemTime>,
     dict: Arc<Dictionary>,
 }
 
@@ -120,52 +128,69 @@ pub fn correct_persistent_only(text: &str) -> String {
     correct(text, &dict)
 }
 
+fn file_mtime(dir: &Path, name: &str) -> Option<SystemTime> {
+    std::fs::metadata(dir.join(name)).ok()?.modified().ok()
+}
+
+fn read_source(dir: &Path, name: &str) -> String {
+    match std::fs::read_to_string(dir.join(name)) {
+        Ok(s) => s,
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                log::warn!(
+                    "{}: failed to read {}: {}",
+                    name,
+                    dir.join(name).display(),
+                    e
+                );
+            }
+            String::new()
+        }
+    }
+}
+
+/// The persistent dictionary, combined from its two sources: the
+/// replacement pairs in `custom_words` and the terms list in
+/// `dictionary_terms`. The terms are merged over the pairs file's own
+/// entries; precedence between a pair and a term is the matcher's, not
+/// the merge order's (pairs always claim a span before plain terms).
 fn load_dict() -> Option<Arc<Dictionary>> {
     let dir = FILES_DIR
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .clone()?;
-    let path = dir.join(CUSTOM_WORDS_FILE);
-    let metadata = match std::fs::metadata(&path) {
-        Ok(m) => m,
-        Err(_) => {
-            *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = None;
-            return None;
-        }
-    };
-    let mtime = match metadata.modified() {
-        Ok(t) => t,
-        Err(_) => {
-            *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = None;
-            return None;
-        }
-    };
+    let custom_words_mtime = file_mtime(&dir, CUSTOM_WORDS_FILE);
+    let terms_mtime = file_mtime(&dir, DICTIONARY_TERMS_FILE);
+    if custom_words_mtime.is_none() && terms_mtime.is_none() {
+        *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        return None;
+    }
 
     {
         let cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(cached) = cache.as_ref() {
-            if cached.mtime == mtime {
+            if cached.custom_words_mtime == custom_words_mtime && cached.terms_mtime == terms_mtime
+            {
                 return Some(cached.dict.clone());
             }
         }
     }
 
-    let raw = match std::fs::read_to_string(&path) {
-        Ok(s) => s,
-        Err(e) => {
-            log::warn!("custom_words: failed to read {}: {}", path.display(), e);
-            return None;
-        }
-    };
-    let dict = parse_dict(&raw);
+    let mut dict = parse_dict(&read_source(&dir, CUSTOM_WORDS_FILE));
+    let terms = parse_terms(&read_source(&dir, DICTIONARY_TERMS_FILE));
+    let terms_count = terms.len();
+    dict.merge(terms);
     log::info!(
-        "custom_words: loaded {} single + {} multi term(s)",
+        "dictionary: loaded {} single + {} multi term(s) and {} pair(s), {} of them from the terms list",
         dict.single.len(),
-        dict.multi.values().map(|v| v.len()).sum::<usize>()
+        dict.multi.values().map(|v| v.len()).sum::<usize>(),
+        dict.pairs.values().map(|v| v.len()).sum::<usize>(),
+        terms_count
     );
     let dict = Arc::new(dict);
     *CACHE.lock().unwrap_or_else(|p| p.into_inner()) = Some(CachedDict {
-        mtime,
+        custom_words_mtime,
+        terms_mtime,
         dict: dict.clone(),
     });
     Some(dict)
