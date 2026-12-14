@@ -156,23 +156,32 @@ targets, so the inventory is metadata, not proof of what ships in the APK.
 
 ## 4. Android runtime dependencies
 
-The resolved `:app:releaseRuntimeClasspath` inventory contained **97 modules**
-when regenerated 2026-10-19:
+The resolved `:app:releaseRuntimeClasspath` inventory contains **94 modules**,
+regenerated 2026-12-14 with the ML Kit restoration:
 
 | Declared license | Modules |
 |---|---|
-| Apache-2.0 (in its several textual spellings) | 91 |
+| Apache-2.0 (in its several textual spellings) | 88 |
 | Android Software Development Kit License | 3 |
 | ML Kit Terms of Service | 2 |
 | Blank manifest field (reconciled below) | 1 |
 
-The 2026-12 GPL-3.0 relicense removed the only proprietary entries in that
-inventory: the 2 ML Kit modules and the 3 Google Play Services modules
-declaring the Android SDK terms, which entered the graph solely as ML Kit's
-transitives (no other `com.google.android.gms` dependency is declared).
-No module in the resolved runtime graph is now distributed under proprietary
-terms — that was a precondition of the relicense (§1) — and the table above
-is regenerated with the next license report.
+AndroidX, Material Components, OkHttp, Kotlin standard-library artifacts and
+Google Play Services are Apache-2.0. Three Google Play Services modules declare
+the [Android SDK terms](https://developer.android.com/studio/terms.html); the two
+ML Kit modules declare the [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms),
+and Google ML Kit has separate [usage and attribution guidelines](https://developers.google.com/ml-kit/language/translation/translation-terms).
+Those provider terms are **not** replaced by the application's GPL-3.0 license
+and must be evaluated by whoever redistributes the app.
+
+The ML Kit modules, and the Play Services modules declaring the Android SDK
+terms, enter the graph solely as ML Kit Translate's transitives (no other
+`com.google.android.gms` dependency is declared). ML Kit Translate was removed
+for the 2026-12 GPL-3.0 relicense and deliberately reintroduced by the
+maintainer's decision of 2026-12-13, which restored live-subtitle translation
+and dropped F-Droid as a distribution channel; the application's own code
+remains GPL-3.0-only (§1), and ML Kit is the one sanctioned proprietary
+exception.
 
 One metadata inconsistency was reconciled manually: `org.jspecify:jspecify:1.0.0`
 has a blank license-name field in its manifest while its POM declares

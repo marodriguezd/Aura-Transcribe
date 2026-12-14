@@ -54,12 +54,15 @@
     <string name="subtitle_source_language_saved">Audio language saved</string>
 
     <string name="setting_subtitle_translation">Subtitle translation</string>
-    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Translation needs an on-device engine that this build does not include yet, so subtitles stay in the original language for now.</string>
+    <string name="setting_subtitle_translation_desc">Translate live subtitles after recognizing them. “Auto (original language)” keeps the language spoken. Translation runs on-device with Google ML Kit: the language pack downloads the first time it is needed (through Google Play Services) and works offline afterwards; without the pack, subtitles stay in the original language.</string>
     <string name="subtitle_translation_auto">Auto (original language)</string>
     <string name="live_subs_title">Live subtitles</string>
     <string name="live_subs_desc">Choose the subtitle language, then start captioning your device audio.</string>
     <string name="subtitle_translation_saved">Subtitle translation saved</string>
     <string name="subs_translation_unavailable">Subtitle translation isn\'t available on this device; showing the original language.</string>
+    <string name="subtitle_translation_downloading">Downloading the translation model…</string>
+    <string name="subtitle_translation_ready">Translation model ready</string>
+    <string name="subtitle_translation_download_failed">Couldn\'t download the translation model; subtitles stay in the original language</string>
 
     <string name="recognition_service_label" translatable="false">Aura Transcribe</string>
 
