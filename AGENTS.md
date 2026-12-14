@@ -145,10 +145,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
+- **Parity is 38/38 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (34 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -233,6 +233,15 @@ different pipeline.
    punctuation/break commands and scratch-that, and number-word→digit
    conversion of unambiguous ES/EN cardinal compositions (two words or
    more; lone number words and guarded literal uses stay words).
+   Scratch-that inside one text only ever drops that text's last
+   sentence; a dictation that is the command alone is a separate shape
+   the cleanup leaves literal and `cleanup::is_scratch_command` reports
+   (over `AsrEngineBridge.nativeIsScratchCommand`), so the bubble —
+   before any refinement, and only while this stage is enabled — can
+   take back its own previous delivery through the accessibility
+   service that inserted it. The other surfaces do not act on the
+   signal: the popup and the recognition service hand their results to
+   a caller and own no field, and the IME is frozen (§11.5).
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -362,8 +371,8 @@ where a surface has no test (the file surface's engine choice is §11.4).
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
 - **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Qwen3-1.7B (≈1.20 GB, MID; on BASELINE
-  its companion degrades to Qwen3-0.6B), Calidad = Parakeet V3 + SmolLM3-3B
+  BASELINE), Estándar = Nemotron + Qwen3-0.6B (≈893 MB, MID; on BASELINE
+  the same pair is offered, tight), Calidad = Parakeet V3 + SmolLM3-3B
   (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /
@@ -455,7 +464,12 @@ exists in this project) — device verification covers it.
   that still shows the keyboard vetoes the close). On API 26–29 there is
   no metrics signal and the pill stays. Hiding is `View.GONE` on the attached window after
   `HIDE_DELAY_MS = 400` — never `stopSelf`; the foreground service keeps
-  running so reappearing is instant.
+  running so reappearing is instant. On the focus-loss path the trip
+  back to the saved spot is sequenced with that hide
+  (`OverlayScopePolicy.homecoming`): the pending hide is held until the
+  pill lands and re-armed there, and a hide that landed first leaves
+  the window placed home invisibly — the pill is never hidden
+  mid-trip at its anchored spot.
 - **Push-to-talk and caps:** holding the pill records after
   `HOLD_TO_TALK_DELAY_MS = 200` and releasing submits; a drag cancels the
   hold. `DictationSessionLimit` caps one session at 5 minutes with a

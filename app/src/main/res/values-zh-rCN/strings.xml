@@ -447,6 +447,7 @@
     <string name="floating_status_idle">点击气泡说话</string>
     <string name="floating_status_transcribing">正在转写…</string>
     <string name="floating_status_ready">就绪</string>
+    <string name="floating_status_deleted">已删除上一条听写</string>
     <string name="floating_status_problem">出了点问题</string>
     <string name="floating_status_inserted">✓ 已插入</string>
     <string name="floating_status_copied">✓ 已复制——长按即可粘贴</string>

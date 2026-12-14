@@ -55,6 +55,13 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   English "billion".
 
 ### Changed
+- **The Standard pack's cleanup model is now Qwen3 0.6B.** The 1.7B
+  companion refined too slowly on a phone CPU — sixteen to twenty-six
+  seconds per dictation on a mid-range device — so the Standard pack
+  pairs Nemotron with the same fast 0.6B companion as the Light pack,
+  on every phone tier. The pack's download shrinks from about
+  1.20 GB to about 893 MB, and the 1.7B remains available as a loose
+  model for anyone who prefers it.
 - **No on-device model thinks — ever.** Reasoning is now disabled
   for all local generation as a standing rule: on a phone, the memory
   and compute budget is not spent on thinking passes that cleanup
@@ -89,6 +96,13 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **The bubble now goes home before it hides.** After dictating and
+  moving to another field, the bubble could vanish from where it had
+  parked next to the text instead of returning to its saved spot
+  first — the hide and the trip home raced, and the hide won. The
+  trip now completes before the bubble hides, and if the hide lands
+  first the bubble is placed on its saved spot while invisible, so
+  it always reappears from home.
 - **Status lines now speak your language everywhere.** The Settings
   voice-model card showed the engine's raw English status ("Ready",
   "Loading model...", error details) while the Models screen already
@@ -129,6 +143,15 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   session is transcribed once more with that language set before
   anything is delivered. Ordinary dictation is untouched, and live
   subtitles are unchanged.
+- **"Borra eso" now takes back the dictation before it.** The spoken
+  scratch command used to work only inside a single dictation, where
+  it drops the last sentence; dictated on its own, after the previous
+  dictation was already in the field, it landed as literal text (or
+  vanished into the clean-up) and the earlier text stayed. The
+  floating bubble now recognises a dictation that is only the command
+  and removes exactly what its previous dictation inserted — nothing
+  else: if you typed or edited after dictating, the command leaves
+  your text alone.
 
 ## [1.1.2] - 2026-12-13 (versionCode 64)
 

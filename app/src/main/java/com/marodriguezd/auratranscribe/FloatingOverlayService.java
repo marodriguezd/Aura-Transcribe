@@ -547,7 +547,7 @@ public class FloatingOverlayService extends Service {
         handleImeVisibility(0);
         mScope.scheduleHide();
 
-        returnToSavedSpot();
+        returnToSavedSpot(true);
     }
 
     /** The IME height the WindowManager metrics report right now
@@ -646,15 +646,31 @@ public class FloatingOverlayService extends Service {
     }
 
     private void returnToSavedSpot() {
+        returnToSavedSpot(false);
+    }
+
+    /**
+     * Sends the idle pill back to the saved spot. With
+     * {@code sequenceHide} (the focus-loss path) the trip also settles
+     * the scope hide that focus loss posted alongside it, per
+     * {@link OverlayScopePolicy#homecoming}: the pending hide is held
+     * until the pill lands and re-armed there, and if the hide already
+     * landed while the saved spot was being read, the window is placed
+     * home invisibly instead of staying GONE at its anchored spot.
+     * Either way the pill ends up hidden at home, never mid-trip.
+     */
+    private void returnToSavedSpot(boolean sequenceHide) {
         if (mIsDestroyed || mParams == null || mOverlayView == null
                 || mWindowManager == null) return;
         if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
-        if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+        if (mSnooze.isSnoozed() || isSessionActive()) return;
+        if (!sequenceHide && mScope.isHidden()) return;
         readSavedBubblePosition(saved -> {
             if (mIsDestroyed || mParams == null || mOverlayView == null
                     || mWindowManager == null || !canMoveWindow()) return;
             if (mScope.isFieldFocused() || isFieldScopeEnabled()) return;
-            if (mSnooze.isSnoozed() || mScope.isHidden() || isSessionActive()) return;
+            if (mSnooze.isSnoozed() || isSessionActive()) return;
+            if (!sequenceHide && mScope.isHidden()) return;
             // Heading home idle: the square is what travels back, not the
             // capsule row the pill may have worn while anchored.
             updatePillGlyph();
@@ -666,6 +682,27 @@ public class FloatingOverlayService extends Service {
             int bubbleHeight = (mBubbleRoot != null && mBubbleRoot.getHeight() > 0)
                     ? mBubbleRoot.getHeight() : pillWindowHeightPx();
             int targetY = displacedYForKeyboard(spot[1], bubbleHeight);
+            int homecoming = OverlayScopePolicy.homecoming(sequenceHide, mScope.isHidden());
+            if (homecoming == OverlayScopePolicy.HOMECOMING_SNAP) {
+                // Already GONE where it was anchored: nobody can see
+                // the jump, so place the window home directly, the way
+                // the startup read paints the saved spot.
+                mBubbleX = spot[0];
+                mBubbleY = targetY;
+                mParams.x = spot[0];
+                mParams.y = targetY;
+                updateWindowLayout();
+                return;
+            }
+            if (homecoming == OverlayScopePolicy.HOMECOMING_SEQUENCED) {
+                // Hold the hide focus loss posted until the pill is
+                // home; the scope re-decides from there. A refocus in
+                // the meantime cancels this move, and a cancelled move
+                // never runs its end action, so no stale hide is armed.
+                mScope.cancelHide();
+                animateMoveTo(spot[0], targetY, mScope::scheduleHide);
+                return;
+            }
             if (spot[0] == currentMoveTargetX() && targetY == currentMoveTargetY()) return;
             animateMoveTo(spot[0], targetY, null);
         });
@@ -3061,6 +3098,34 @@ public class FloatingOverlayService extends Service {
         });
     }
 
+    /**
+     * A dictation that IS the scratch command ("borra eso" / "scratch
+     * that", detected natively by {@link AsrEngineBridge#isScratchCommand}
+     * against the same command table the cleanup uses). The command
+     * itself is never delivered, refined or recorded in the history;
+     * instead the accessibility service takes back the insertion it
+     * made for the previous dictation — the deterministic cleanup can
+     * only scratch inside one text, so reaching the delivery before it
+     * is this surface's job, through the service that pasted it and
+     * remembers exactly what it pasted. A result still waiting on the
+     * card (its delivery failed or went to the clipboard, so nothing
+     * was inserted anywhere) is discarded the same way: it, too, is
+     * the last dictation.
+     */
+    private void handleScratchCommand() {
+        FloatingDictationAccessibilityService.scratchLastInsertion();
+        if (mTranscribedResult != null) {
+            mTranscribedResult = null;
+            if (mInsertButton != null) mInsertButton.setVisibility(View.GONE);
+        }
+        resetTranscriptionState();
+        resetIdleChrome(getString(R.string.floating_status_deleted));
+        if (mBubbleRoot != null) {
+            mBubbleRoot.announceForAccessibility(
+                    getString(R.string.floating_status_deleted));
+        }
+    }
+
     public void onTextTranscribed(String text, int sessionId) {
         postForSession(sessionId, () -> {
             if (text == null || text.trim().isEmpty()) {
@@ -3069,9 +3134,20 @@ public class FloatingOverlayService extends Service {
                 return;
             }
 
+            SettingsManager settings = new SettingsManager(this);
+            if (settings.isDictationCleanupEnabled()
+                    && AsrEngineBridge.isScratchCommand(text)) {
+                // A dictation that IS the scratch command is handled
+                // here, before any post-processing: nothing is refined,
+                // delivered or recorded — the command takes back this
+                // surface's previous delivery instead (see
+                // handleScratchCommand).
+                handleScratchCommand();
+                return;
+            }
+
             mLastRawTranscript = text;
             final DictationContext dictationContext = mSessionDictationContext;
-            SettingsManager settings = new SettingsManager(this);
 
             if (settings.isPostProcessSwitchedOn()) {
                 mLastStatus = "Processing...";
