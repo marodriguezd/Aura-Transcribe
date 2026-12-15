@@ -1,7 +1,9 @@
-# Aura Transcribe v1.1.2
+# Aura Transcribe v1.2.0
 
-Aura Transcribe 1.1.2 is a focused fix for the floating bubble when the accessibility service is off. On some phones the bubble could appear late or not at all, and once it was on screen it stayed there even after the keyboard closed or you went back to the home screen. The cause is now understood and fixed: those phones never deliver keyboard show and hide events to a floating window like Aura's, so the bubble was listening for a signal that never arrives.
+Aura Transcribe 1.2.0 makes the Standard pack a dual-recognizer pack. It now installs two speech models side by side: Nemotron, which drives the voice keyboard with live partials, and Parakeet, the floating bubble's own pick for fast, accurate dictation, with the Qwen3 0.6B companion still cleaning up every text on-device. The pack weighs about 1.38 GB, and the first-run chooser and the Models screen explain the split before you download anything.
 
-The bubble now checks the keyboard state directly, several times a second, and follows it faithfully: it appears when a text field and its keyboard come up, and it leaves when the keyboard does. If your phone did deliver those events, nothing changes for you; the direct check and the events now agree, and the guard against flicker stays in place.
+The Light pack downloads again: its Canary model's pinned file name had the wrong letter case for the model host, so every fresh install failed at the first step. That is fixed, and verified end to end on a real phone.
 
-Nothing else changes in this build. Recognition is still fully on your device, your downloaded models, history and settings carry over, and the update installs in place over the previous release.
+The floating bubble also stops disappearing after you paste: the system's clipboard popup no longer convinces Aura that you left the field. Live-subtitle translation is back, fully on-device once its language pack lands; history entries can show the raw transcript the recognizer heard; the dictionary learns your key terms by name; and dictated number phrases — "mil novecientos ochenta y dos" — arrive as digits.
+
+Recognition stays entirely on your phone, and your models, history and settings carry over.
