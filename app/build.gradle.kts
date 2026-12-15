@@ -44,6 +44,16 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 65 = v1.2.0 (2026-12-15): the Standard pack
+        // becomes a dual-recognizer pack (Nemotron on the keyboard,
+        // Parakeet on the bubble, Qwen3 0.6B cleaning up), the Light
+        // pack's Canary download works again (its pinned file name had
+        // the wrong case for Hugging Face), the bubble no longer
+        // vanishes after a paste, live-subtitle translation returns
+        // (ML Kit, on-device), history shows the raw transcript, the
+        // dictionary gains a terms list, and dictated number phrases
+        // become digits deterministically. Updates 1.1.2 in place:
+        // same identity, same key.
         // versionCode 64 = v1.1.2 (2026-12-13): the floating bubble
         // without accessibility now follows the keyboard on devices
         // whose platform never dispatches IME insets to the overlay
@@ -112,8 +122,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 64
-        versionName = "1.1.2"
+        versionCode = 65
+        versionName = "1.2.0"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
