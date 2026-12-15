@@ -2,9 +2,21 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-15 (versionCode 65)
 
 ### Added
+- **The Standard pack is now a dual-recognizer pack.** Alongside
+  Nemotron and the Qwen3 0.6B cleanup companion, the pack installs
+  Parakeet TDT 0.6B v3 as a second speech model: Nemotron activates
+  as the engine's one active model (it drives the voice keyboard
+  with live partials), and Parakeet is installed and hash-verified
+  as the floating bubble's own pick, one tap away in its model
+  selector. The download queue grows to three pieces — speech
+  model, second speech model, cleanup model — each verified before
+  install, and the pack now weighs about 1.38 GB in total. On a
+  BASELINE phone the trio no longer fits, so the chooser asks for a
+  higher tier there and keeps recommending the Light pack; the
+  Light and Quality packs are unchanged.
 - **Live-subtitle translation is back.** The on-device ML Kit
   translation engine returns behind the same subtitle pipeline:
   pick a target language on the Live subtitles screen and finalized
@@ -78,9 +90,9 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   companion refined too slowly on a phone CPU — sixteen to twenty-six
   seconds per dictation on a mid-range device — so the Standard pack
   pairs Nemotron with the same fast 0.6B companion as the Light pack,
-  on every phone tier. The pack's download shrinks from about
-  1.20 GB to about 893 MB, and the 1.7B remains available as a loose
-  model for anyone who prefers it.
+  on every phone tier. The pack's original two pieces shrink from
+  about 1.20 GB to about 893 MB, and the 1.7B remains available as a
+  loose model for anyone who prefers it.
 - **No on-device model thinks — ever.** Reasoning is now disabled
   for all local generation as a standing rule: on a phone, the memory
   and compute budget is not spent on thinking passes that cleanup
@@ -115,6 +127,24 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   sticks.
 
 ### Fixed
+- **The Light pack can be installed again.** A fresh install always
+  failed at its first piece: the catalogue pinned the Canary 180M
+  Flash file with the wrong letter case (`q8_0` instead of `Q8_0`),
+  and the model host's paths are case-sensitive, so the download
+  URL answered 404. The pinned URL and the installed file name now
+  carry the exact case of the published file; the catalogue's own
+  consistency test pins the two together from now on. No existing
+  install was affected — no Canary download had ever succeeded.
+- **The bubble no longer vanishes after a paste.** Pasting raises
+  the system's clipboard overlay, and its window-state event made
+  the accessibility service drop the text field it was watching —
+  the field never lost focus, but the bubble hid and stayed hidden.
+  A window-state change from a transient system window (SystemUI,
+  the framework, the clipboard overlay above all) no longer counts
+  as leaving the field: the service keeps its field and re-verifies
+  it once the window settles, and every successful paste of Aura's
+  own schedules the same re-verification. A window change from any
+  other app still clears the field at once.
 - **Interrupted downloads no longer leak their temp files.** If the
   app process died in the middle of a model download — a reboot, a
   kill, a crash — the partial file stayed in the model folder
