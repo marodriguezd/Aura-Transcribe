@@ -1,6 +1,6 @@
 # Aura Transcribe
 
-[![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B%20(API%2026--37)-blue.svg)](https://developer.android.com)
+[![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-blue.svg)](https://developer.android.com)
 [![Architecture](https://img.shields.io/badge/ABI-arm64--v8a-orange.svg)](#requirements--compatibility)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
@@ -10,11 +10,30 @@ Aura Transcribe is an on-device speech-to-text application and voice input servi
 
 The application functions across multiple Android integration points, providing standard keyboard voice typing, a standalone input method editor (IME), a floating dictation overlay, live captions for system audio, and offline audio file transcription.
 
+**English** · [Español](README_ES.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [Italiano](README_IT.md) · [中文](README_ZH.md)
+
+## Download
+
+Get the APK from the [releases page](https://github.com/marodriguezd/Aura-Transcribe/releases) and install it on an arm64 Android device (Android 8.0 or newer; see [Requirements & Compatibility](#requirements--compatibility)). No speech model is bundled: on first run the app offers the model pack recommended for your phone, downloads it from its pinned catalogue and verifies its SHA-256 before installing it. From there you can dictate from the voice keyboard, the floating bubble or the popup, and everything runs on the device. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Screenshots
 
 | Home | Recording | Live subtitles |
 | --- | --- | --- |
 | ![Home screen](.screenshots/screenshot_home.png) | ![Recording screen](.screenshots/screenshot_recording.png) | ![Live subtitles](.screenshots/screenshot_subtitles.png) |
+
+**Contents**
+
+- [Key Features](#key-features)
+- [Privacy and Processing Behavior](#privacy-and-processing-behavior)
+- [Requirements & Compatibility](#requirements--compatibility)
+- [Basic Usage](#basic-usage)
+- [Keyboard Interoperability](#keyboard-interoperability)
+- [Building from Source](#building-from-source)
+- [Continuous Integration and Release Publication](#continuous-integration-and-release-publication)
+- [Model Delivery Notes](#model-delivery-notes)
+- [Known Limitations](#known-limitations)
+- [Attribution](#attribution)
 
 ---
 
@@ -56,8 +75,8 @@ The application functions across multiple Android integration points, providing 
 - **JDK:** 17 (LTS)
 - **Android SDK:** Platform `android-37` (Android 17)
 - **Android NDK:** `28.2.13676358`
-- **Rust Toolchain:** Rust `1.78.0+` (2021 edition) with target `aarch64-linux-android`
-- **cargo-ndk:** Latest release (`cargo install cargo-ndk`)
+- **Rust Toolchain:** Rust stable (2021 edition) with target `aarch64-linux-android`
+- **cargo-ndk:** `4.1.2` (the version CI pins; `cargo install cargo-ndk --version 4.1.2`)
 - **CMake & Ninja:** Required for native build dependencies
 
 Cross-compilation is supported on `linux-x86_64`, `linux-aarch64`, `darwin-x86_64`, `darwin-arm64` (Apple Silicon), and Windows hosts.
@@ -174,15 +193,10 @@ native build and no Android SDK.
 
 ### Model delivery
 
-Neither artifact carries the speech model. The GGUF is a separately licensed data asset,
-so packaging it would tie the app's download size and its licence surface to one
-model; v1.0.6 and earlier shipped it in the APK base module and in a
-`:model_assets` install-time asset pack. The app now downloads models in-app from
-its pinned catalogue of nine (revision, exact size and SHA-256 verified for each),
-and the model list also imports any other `.gguf` the user brings.
-
-The `MODEL_LICENSE.md` and `MODEL_NOTICE.md` documents still ship inside both
-artifacts, so the terms of the model the user picks travel with the app.
+Neither artifact carries the speech model: the app downloads models in-app from
+its pinned catalogue of nine, and the model list also imports any other `.gguf`
+the user brings. The full rationale and the terms that ship inside both artifacts
+are in [Model Delivery Notes](#model-delivery-notes).
 
 ### Checks CI enforces automatically
 
@@ -208,19 +222,20 @@ The release workflow runs the same validation gates first, then in `build-releas
 
 Artifact upload and `Create Release` run only when `startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.validation_only == false)` holds and every gate above has passed.
 
-### Checks that have not run
+### Checks that run on a device, not in CI
 
 Instrumentation tests (`:app:assembleDebugAndroidTest`) and runtime validation on
 physical phones, tablets, foldables, or Bluetooth headsets require a real arm64
 device. No arm64 device or emulator is available in GitHub Actions runners, so
-instrumentation tests are compiled in CI rather than executed there.
+instrumentation tests are compiled in CI rather than executed there, and each
+release is exercised on a physical phone before it leaves pre-release status.
 
-The release workflow's signing path has likewise not been exercised end to end
-with real production credentials in this environment (no `release.keystore`,
-`KEYSTORE_BASE64`, `STORE_PASS`, `KEY_ALIAS` or `KEY_PASS` is available locally).
-What is verified locally is the failure behavior: without credentials the output
-is unsigned and unpublishable, and an artifact signed with the repository debug
-key is rejected.
+The release workflow's signing path is exercised on every `v*` tag: the published
+artifacts are built and signed in CI with the project's persistent keystore and
+verified against the pinned certificate fingerprint. A local build has no access
+to those credentials, so what is verified locally is the failure behavior:
+without credentials the output is unsigned and unpublishable, and an artifact
+signed with the repository debug key is rejected.
 
 ---
 
