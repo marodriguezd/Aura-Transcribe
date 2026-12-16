@@ -487,6 +487,15 @@ public class PostProcessor {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
         /**
+         * The user's idle-unload choice for the local model, or
+         * {@code UNSET} when they never chose: the per-tier policy
+         * ({@code DeviceMemoryPolicy.idleUnloadDelayMs}) then decides,
+         * exactly as before the setting existed.
+         */
+        default DeviceMemoryPolicy.IdleUnloadPreference getIdleUnloadPreference() {
+            return DeviceMemoryPolicy.IdleUnloadPreference.UNSET;
+        }
+        /**
          * Whether the prompt resolved for {@code appPackage} is the shipped
          * default built-in prompt with its factory body unmodified. This
          * decides whether the local path may use the compact harness prompt,
@@ -906,6 +915,24 @@ public class PostProcessor {
                     deliverLocalSuccess(handle, callback, fallbackText);
                     return;
                 }
+                if (!forceRequest && !isVoiceEditMode
+                        && NeuroSymbolicHarness.exceedsLlmRefinementBudget(pre.cleanedText)) {
+                    // Conservative refinement for long dictations: beyond
+                    // the harness budget the generation cap forces the
+                    // small local model to compress the dictation, the
+                    // regime where it drops and moves whole sentences —
+                    // so no LLM call at all, and the deterministic text
+                    // (the same fallback every verification failure
+                    // delivers) is the result. Voice-edit requests are
+                    // exempt: their input is a selection, not a stream,
+                    // and they bypass the faithfulness guards by design.
+                    debugLog("Local LLM skipped: dictation above the refinement budget ("
+                            + pre.cleanedText.length() + " chars, "
+                            + NeuroSymbolicHarness.estimateTokens(pre.cleanedText)
+                            + " tokens) — deterministic text delivered");
+                    deliverLocalSuccess(handle, callback, fallbackText);
+                    return;
+                }
                 if (!localRunner.isAvailable()) {
                     deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             LOCAL_ENGINE_UNAVAILABLE_ERROR);
@@ -1132,8 +1159,15 @@ public class PostProcessor {
                 if (scheduleUnload && !handle.abandoned.get()) {
                     long unloadDelay = idleUnloadDelayOverrideMs >= 0L
                             ? idleUnloadDelayOverrideMs
-                            : DeviceMemoryPolicy.idleUnloadDelayMs(ramTier);
-                    idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay);
+                            : DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                                    settings.getIdleUnloadPreference(), ramTier);
+                    // A negative delay is the NEVER choice: no idle
+                    // unload is scheduled. The trim, provider-switch
+                    // and model-removal unloads are separate paths and
+                    // still apply.
+                    if (unloadDelay >= 0L) {
+                        idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay);
+                    }
                 }
             }
         });

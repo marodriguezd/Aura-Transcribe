@@ -353,7 +353,7 @@ public class ModelPacksTest {
     }
 
     @Test
-    public void evaluateOnStandardCountsTheSecondSpeechPiece() {
+    public void evaluateOnStandardCountsOneSpeechModelAsComplete() {
         ModelDownloadCatalog.Entry nemotron =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
         ModelDownloadCatalog.Entry parakeet =
@@ -365,18 +365,115 @@ public class ModelPacksTest {
         Map<String, Long> llmFiles = new HashMap<>();
         asrFiles.put(nemotron.fileName, nemotron.sizeBytes);
         llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
-        ModelPacks.PackState noBubble = ModelPacks.evaluate(standard, asrFiles, llmFiles);
-        // Nemotron + companion in place but the bubble model missing:
-        // the pack is not installed and exactly Parakeet's bytes are due.
-        assertFalse(noBubble.allInstalled());
-        assertFalse(noBubble.allAsrInstalled());
-        assertEquals(ModelPacks.PieceState.MISSING, noBubble.extraAsrState);
-        assertEquals(parakeet.sizeBytes, noBubble.missingBytes);
+        ModelPacks.PackState oneEngine = ModelPacks.evaluate(standard, asrFiles, llmFiles);
+        // Nemotron + companion in place, the bubble model missing:
+        // since 2026-12-16 that is a complete single-engine Standard,
+        // not an incomplete dual — nothing is due, and the installed
+        // engine is the one activation would write.
+        assertTrue(oneEngine.allInstalled());
+        assertTrue(oneEngine.speechSatisfied());
+        assertFalse(oneEngine.allAsrInstalled());
+        assertEquals(ModelPacks.PieceState.MISSING, oneEngine.extraAsrState);
+        assertEquals(0L, oneEngine.missingBytes);
+        assertEquals(ModelLanguageGrades.NEMOTRON, oneEngine.installedAsrKey());
 
+        // The mirror image (Parakeet only) is equally complete.
+        Map<String, Long> parakeetFiles = new HashMap<>();
+        parakeetFiles.put(parakeet.fileName, parakeet.sizeBytes);
+        ModelPacks.PackState bubbleOnly = ModelPacks.evaluate(standard, parakeetFiles, llmFiles);
+        assertTrue(bubbleOnly.allInstalled());
+        assertEquals(ModelLanguageGrades.PARAKEET_V3, bubbleOnly.installedAsrKey());
+
+        // Adding the second engine later changes nothing about the
+        // pack being complete; it just makes it the dual form.
         asrFiles.put(parakeet.fileName, parakeet.sizeBytes);
         ModelPacks.PackState full = ModelPacks.evaluate(standard, asrFiles, llmFiles);
         assertTrue(full.allInstalled());
+        assertTrue(full.allAsrInstalled());
         assertEquals(0L, full.missingBytes);
+
+        // With no speech model at all, completing the pack costs the
+        // cheapest engine plus the companion — never both engines.
+        ModelPacks.PackState empty = ModelPacks.evaluate(
+                standard, new HashMap<>(), new HashMap<>());
+        assertFalse(empty.allInstalled());
+        assertEquals(parakeet.sizeBytes + qwen06.sizeBytes, empty.missingBytes);
+    }
+
+    @Test
+    public void singleEngineVariantTotalsAndFit() {
+        // Nemotron 495,831,520 + Qwen3 0.6B 396,705,472.
+        ModelPacks.ResolvedPack nemotronOnly = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.NEMOTRON);
+        assertEquals(892_536_992L, nemotronOnly.totalBytes());
+        assertEquals(ModelLanguageGrades.NEMOTRON, nemotronOnly.primaryAsrKey());
+        assertEquals(1, nemotronOnly.asrKeys.length);
+        // ~851 MiB on MID is a plain fit, not the trio's tight warning.
+        assertEquals(ModelPacks.Availability.AVAILABLE, nemotronOnly.availability);
+        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, nemotronOnly.pairFit);
+
+        // Parakeet 485,425,504 + Qwen3 0.6B 396,705,472.
+        ModelPacks.ResolvedPack parakeetOnly = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.PARAKEET_V3);
+        assertEquals(882_130_976L, parakeetOnly.totalBytes());
+        assertEquals(ModelLanguageGrades.PARAKEET_V3, parakeetOnly.primaryAsrKey());
+
+        // On BASELINE the dual asks for a higher tier, but a single
+        // engine (~841-851 MiB) fits under the 950 MiB tight cap: the
+        // variant is honestly available there, with the warning.
+        ModelPacks.ResolvedPack baseline = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, BASELINE, ModelLanguageGrades.PARAKEET_V3);
+        assertEquals(ModelPacks.Availability.AVAILABLE, baseline.availability);
+        assertTrue(baseline.installable());
+        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, baseline.pairFit);
+
+        // A key the pack does not carry is not a variant: the full
+        // pack resolves, exactly as resolve() does.
+        ModelPacks.ResolvedPack foreign = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.CANARY_180M);
+        assertEquals(1_377_962_496L, foreign.totalBytes());
+        assertEquals(2, foreign.asrKeys.length);
+    }
+
+    @Test
+    public void evaluateOnSingleEngineVariantJudgesOnlyTheChosenEngine() {
+        ModelDownloadCatalog.Entry nemotron =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
+        ModelDownloadCatalog.Entry parakeet =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
+        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        ModelPacks.ResolvedPack variant = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.PARAKEET_V3);
+
+        Map<String, Long> asrFiles = new HashMap<>();
+        Map<String, Long> llmFiles = new HashMap<>();
+        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+        ModelPacks.PackState noEngine = ModelPacks.evaluate(variant, asrFiles, llmFiles);
+        assertFalse(noEngine.allInstalled());
+        assertEquals(parakeet.sizeBytes, noEngine.missingBytes);
+
+        // The other engine being on the phone does not satisfy this
+        // variant — but it does satisfy the pack in full form.
+        asrFiles.put(nemotron.fileName, nemotron.sizeBytes);
+        ModelPacks.PackState wrongEngine = ModelPacks.evaluate(variant, asrFiles, llmFiles);
+        assertFalse(wrongEngine.allInstalled());
+        assertEquals(parakeet.sizeBytes, wrongEngine.missingBytes);
+
+        asrFiles.put(parakeet.fileName, parakeet.sizeBytes);
+        ModelPacks.PackState done = ModelPacks.evaluate(variant, asrFiles, llmFiles);
+        assertTrue(done.allInstalled());
+        assertEquals(0L, done.missingBytes);
+        assertEquals(ModelLanguageGrades.PARAKEET_V3, done.installedAsrKey());
+    }
+
+    @Test
+    public void activePackRecognisesTheParakeetOnlyStandard() {
+        // Parakeet + the 0.6B companion used to match no pack at all
+        // (Quality pairs Parakeet with the 3B companion): it is the
+        // single-engine Standard.
+        assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.PARAKEET_V3),
+                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
     }
 
     @Test

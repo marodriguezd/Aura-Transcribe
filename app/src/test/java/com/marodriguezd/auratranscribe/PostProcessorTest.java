@@ -78,6 +78,8 @@ public class PostProcessorTest {
         int localThreads = DeviceMemoryPolicy.BASELINE_THREADS;
         int localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
         DeviceMemoryPolicy.RamTier ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        DeviceMemoryPolicy.IdleUnloadPreference idleUnloadPreference =
+                DeviceMemoryPolicy.IdleUnloadPreference.UNSET;
         AtomicBoolean readApiKeyCalled = new AtomicBoolean(false);
 
         @Override
@@ -171,6 +173,11 @@ public class PostProcessorTest {
         @Override
         public DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return ramTier;
+        }
+
+        @Override
+        public DeviceMemoryPolicy.IdleUnloadPreference getIdleUnloadPreference() {
+            return idleUnloadPreference;
         }
     }
 
@@ -2058,6 +2065,94 @@ public class PostProcessorTest {
         assertEquals(1, unloadCount.get());
     }
 
+    private static PostProcessor.LocalLlmRunner unloadCountingRunner(
+            AtomicInteger unloadCount, CountDownLatch unloadLatch) {
+        return new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Hola mundo.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+
+            @Override
+            public void unloadIfLoaded() {
+                unloadCount.incrementAndGet();
+                unloadLatch.countDown();
+            }
+        };
+    }
+
+    @Test
+    public void localLlmNeverPreferenceKeepsTheModelLoadedOnTheBaselineTier() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        // BASELINE would unload immediately under the tier policy; the
+        // user's NEVER choice must win and schedule nothing at all.
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        settings.idleUnloadPreference = DeviceMemoryPolicy.IdleUnloadPreference.NEVER;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(),
+                unloadCountingRunner(unloadCount, unloadLatch), 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertFalse("NEVER must not unload after inference",
+                unloadLatch.await(700, TimeUnit.MILLISECONDS));
+        assertEquals(0, unloadCount.get());
+    }
+
+    @Test
+    public void localLlmImmediatePreferenceOverridesTheHighTierWindow() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        // HIGH would keep the model for 180 s under the tier policy;
+        // the user's IMMEDIATE choice must win.
+        settings.ramTier = DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS;
+        settings.idleUnloadPreference = DeviceMemoryPolicy.IdleUnloadPreference.IMMEDIATE;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(),
+                unloadCountingRunner(unloadCount, unloadLatch), 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertTrue("IMMEDIATE must unload at once even on the HIGH tier",
+                unloadLatch.await(2, TimeUnit.SECONDS));
+        assertEquals(1, unloadCount.get());
+    }
+
     // Audit branch 4 — local context fit: raise, then chunk
 
     /** Runner that echoes its user prompt back, so postVerify accepts it,
@@ -2140,22 +2235,53 @@ public class PostProcessorTest {
                 runner.loadContextSize.get() <= LocalLlmBridge.MAX_CONTEXT_SIZE);
     }
 
-    @Test
-    public void localLlmChunksDictationThatFitsNoContextAndVerifiesEachChunk()
-            throws Exception {
-        FakeSettings settings = localSettings();
-        settings.localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
+    /** Runner that counts its loads and generations and echoes its user
+     *  prompt back, for the refinement-budget boundary tests. */
+    private static final class CountingLocalRunner implements PostProcessor.LocalLlmRunner {
+        final AtomicInteger loadCalls = new AtomicInteger();
+        final AtomicInteger generateCalls = new AtomicInteger();
 
+        @Override public boolean isAvailable() { return true; }
+
+        @Override
+        public boolean loadModel(String modelPath, int threads, int contextSize) {
+            loadCalls.incrementAndGet();
+            return true;
+        }
+
+        @Override
+        public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+            generateCalls.incrementAndGet();
+            return userPrompt;
+        }
+
+        @Override public void cancel() { }
+    }
+
+    private static String longDictation(int sentences) {
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 110; i++) {
+        for (int i = 0; i < sentences; i++) {
             if (i > 0) sb.append(' ');
             sb.append("La frase ").append(i)
                     .append(" del dictado largo contiene palabras suficientes"
                             + " para sumar volumen.");
         }
-        String dictation = sb.toString();
+        return sb.toString();
+    }
 
-        EchoLocalRunner runner = new EchoLocalRunner();
+    @Test
+    public void localLlmDeliversDeterministicTextAboveTheRefinementBudget()
+            throws Exception {
+        FakeSettings settings = localSettings();
+        // ~8,500 characters: beyond the refinement budget and beyond
+        // every context size — the conservative rule delivers the
+        // deterministic text without loading or generating anything.
+        // (This dictation used to be generated in chunks; the budget
+        // rule supersedes the chunk path for dictation.)
+        String dictation = longDictation(110);
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+
+        CountingLocalRunner runner = new CountingLocalRunner();
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>();
         new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
@@ -2163,22 +2289,68 @@ public class PostProcessorTest {
                         callback("ok:", "err:", outcome, done));
 
         assertTrue(done.await(5, TimeUnit.SECONDS));
-        assertEquals("chunked echo must reassemble the full dictation",
+        assertEquals("the full dictation is delivered, deterministically cleaned",
                 "ok:" + dictation, outcome.get());
-        assertTrue("a dictation beyond the 4096 ceiling must be generated in chunks, saw "
-                        + runner.generatedUserPrompts.size(),
-                runner.generatedUserPrompts.size() >= 2);
-        assertEquals("chunking loads at the context ceiling",
-                LocalLlmBridge.MAX_CONTEXT_SIZE, runner.loadContextSize.get());
-        for (String chunkPrompt : runner.generatedUserPrompts) {
-            assertTrue("each chunk prompt must fit the loaded context",
-                    NeuroSymbolicHarness.promptFitsContext(
-                            NeuroSymbolicHarness.estimatePromptTokens(
-                                    NeuroSymbolicHarness.COMPACT_LOCAL_SYSTEM_PROMPT,
-                                    chunkPrompt),
-                            LocalLlmBridge.DEFAULT_MAX_TOKENS,
-                            LocalLlmBridge.MAX_CONTEXT_SIZE));
-        }
+        assertEquals("no model load above the refinement budget",
+                0, runner.loadCalls.get());
+        assertEquals("no generation above the refinement budget",
+                0, runner.generateCalls.get());
+    }
+
+    @Test
+    public void localLlmStillRefinesJustBelowTheRefinementBudget() throws Exception {
+        FakeSettings settings = localSettings();
+        // ~1,550 characters ≈ 775 estimated tokens: below the budget, so
+        // the LLM path runs and its (echoed) refinement is delivered.
+        String dictation = longDictation(20);
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+
+        CountingLocalRunner runner = new CountingLocalRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:" + dictation, outcome.get());
+        assertEquals(1, runner.loadCalls.get());
+        assertEquals("one single-pass generation below the budget",
+                1, runner.generateCalls.get());
+    }
+
+    @Test
+    public void localLlmFallsBackWhenTheRefinementPermutesSentences() throws Exception {
+        FakeSettings settings = localSettings();
+        String dictation = "primero reviso el correo de la mañana. "
+                + "después preparo el informe de ventas.";
+
+        PostProcessor.LocalLlmRunner runner = new PostProcessor.LocalLlmRunner() {
+            @Override public boolean isAvailable() { return true; }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Después preparo el informe de ventas. "
+                        + "Primero reviso el correo de la mañana.";
+            }
+
+            @Override public void cancel() { }
+        };
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("a permuted refinement is discarded for the deterministic text",
+                "ok:" + dictation, outcome.get());
     }
 
     @Test
