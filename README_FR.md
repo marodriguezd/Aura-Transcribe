@@ -21,6 +21,8 @@ Récupérez l'APK depuis la [page des releases](https://github.com/marodriguezd/
 | Accueil | Enregistrement | Sous-titres en direct |
 | --- | --- | --- |
 | ![Écran d'accueil](.screenshots/screenshot_home.png) | ![Écran d'enregistrement](.screenshots/screenshot_recording.png) | ![Sous-titres en direct](.screenshots/screenshot_subtitles.png) |
+| Modèles vocaux | | |
+| ![Écran des modèles vocaux](.screenshots/screenshot_models.png) | | |
 
 **Sommaire**
 

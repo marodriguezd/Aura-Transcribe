@@ -21,6 +21,8 @@ Scarica l'APK dalla [pagina delle release](https://github.com/marodriguezd/Aura-
 | Home | Registrazione | Sottotitoli in tempo reale |
 | --- | --- | --- |
 | ![Schermata home](.screenshots/screenshot_home.png) | ![Schermata di registrazione](.screenshots/screenshot_recording.png) | ![Sottotitoli in tempo reale](.screenshots/screenshot_subtitles.png) |
+| Modelli vocali | | |
+| ![Schermata modelli vocali](.screenshots/screenshot_models.png) | | |
 
 **Indice**
 
