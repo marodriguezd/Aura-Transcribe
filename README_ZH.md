@@ -21,6 +21,8 @@ Aura Transcribe 是一款在设备本地运行的 Android 语音转文字应用�
 | 主页 | 录音 | 实时字幕 |
 | --- | --- | --- |
 | ![主页界面](.screenshots/screenshot_home.png) | ![录音界面](.screenshots/screenshot_recording.png) | ![实时字幕](.screenshots/screenshot_subtitles.png) |
+| 语音模型 | | |
+| ![语音模型界面](.screenshots/screenshot_models.png) | | |
 
 **目录**
 

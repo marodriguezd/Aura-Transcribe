@@ -21,6 +21,8 @@ Descarga el APK desde la [página de releases](https://github.com/marodriguezd/A
 | Inicio | Grabación | Subtítulos en directo |
 | --- | --- | --- |
 | ![Pantalla de inicio](.screenshots/screenshot_home.png) | ![Pantalla de grabación](.screenshots/screenshot_recording.png) | ![Subtítulos en directo](.screenshots/screenshot_subtitles.png) |
+| Modelos de voz | | |
+| ![Pantalla de modelos de voz](.screenshots/screenshot_models.png) | | |
 
 **Contenido**
 
