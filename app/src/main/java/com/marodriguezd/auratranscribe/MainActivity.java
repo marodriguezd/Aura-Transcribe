@@ -1788,11 +1788,60 @@ public class MainActivity extends AppCompatActivity {
         packDesc.setText(desc);
         packDesc.setVisibility(View.VISIBLE);
         content.findViewById(R.id.model_option_pack).setOnClickListener(v -> {
+            if (resolved.def.extraAsrKey != null) {
+                // The one pack with an engine choice: ask which
+                // speech model(s) to install before the style step.
+                showFirstRunEngineChoice(resolved, dialog);
+                return;
+            }
             selectedFirstRunPack = resolved;
             dialog.dismiss();
             showFirstRunStyleStep();
         });
     }
+
+    /**
+     * The first-run form of the Standard pack's engine choice (the
+     * same choice the Models screen offers): each speech model alone,
+     * with its size and the surface it serves, or both together.
+     * Picking one hands that variant to the style step and the
+     * download, exactly like picking the pack itself does.
+     */
+    private void showFirstRunEngineChoice(ModelPacks.ResolvedPack resolved,
+                                          AlertDialog chooserDialog) {
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        java.util.List<ModelPacks.ResolvedPack> options = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (String key : resolved.def.asrKeys()) {
+            ModelPacks.ResolvedPack variant =
+                    ModelPacks.resolveVariant(resolved.def.id, tier, key);
+            if (variant == null || !variant.installable()) continue;
+            ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(key);
+            if (entry == null) continue;
+            options.add(variant);
+            boolean live = key.equals(ModelLanguageGrades.NEMOTRON);
+            labels.add(getString(live
+                            ? R.string.modelpack_engine_nemotron
+                            : R.string.modelpack_engine_parakeet)
+                    + " · " + formatModelSize(variant.totalBytes())
+                    + " — " + getString(live
+                            ? R.string.modelpack_engine_trait_live
+                            : R.string.modelpack_engine_trait_phrases));
+        }
+        options.add(resolved);
+        labels.add(getString(R.string.modelpack_engine_both) + " · "
+                + formatModelSize(resolved.totalBytes()));
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.modelpack_choose_engine_title)
+                .setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+                    selectedFirstRunPack = options.get(which);
+                    chooserDialog.dismiss();
+                    showFirstRunStyleStep();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
 
     /**
      * The first-run step that follows the pack choice: the same style
@@ -1887,21 +1936,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Hands the chosen pack to the download service: both pieces
+     * Hands the chosen pack to the download service: its pieces
      * download in order and, on full success, the service activates
      * the pair and switches local post-processing on (the pack
      * contract). Pieces already on the phone in verified form are
-     * skipped by the service itself, so both keys always go in.
+     * skipped by the service itself, so all keys always go in. A
+     * single-engine variant carries only its chosen speech key, and
+     * that key is the one activation makes active.
      */
     private void startFirstRunPackDownload(ModelPacks.ResolvedPack pack) {
-        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(pack.def.asrKey);
+        ModelDownloadCatalog.Entry asr =
+                ModelDownloadCatalog.forKey(pack.primaryAsrKey());
+        String extraAsrKey = pack.asrKeys.length < 2 ? null : pack.asrKeys[1];
         LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(pack.llmKey);
         if (asr == null || llm == null) return;
         if (ModelDownloadService.snapshot().isActive()) return;
         pendingFirstRunPackTitle = getString(packTitleRes(pack.def.id));
         statusText.setText(R.string.debug_model_downloading);
         ModelDownloadService.startPackDownload(this, pendingFirstRunPackTitle,
-                pack.def.asrKey, null, pack.def.extraAsrKey, null, pack.llmKey, null,
+                pack.primaryAsrKey(), null, extraAsrKey, null, pack.llmKey, null,
                 asr.fileName, llm.fileName);
     }
 
