@@ -615,9 +615,9 @@
     <string name="home_history_search_hint">搜索历史</string>
     <string name="home_history_no_results">没有与搜索匹配的听写。</string>
     <string name="home_history_delete">删除条目</string>
-    <string name="home_history_raw_label">原始转录</string>
-    <string name="home_history_show_raw">显示原始转录</string>
-    <string name="home_history_hide_raw">隐藏原始转录</string>
+    <string name="home_history_raw_label">精修前</string>
+    <string name="home_history_show_raw">显示精修前的文本</string>
+    <string name="home_history_hide_raw">隐藏精修前的文本</string>
     <string name="home_history_today">今天</string>
     <string name="home_history_yesterday">昨天</string>
     <string name="settings_tab_appearance">外观</string>
