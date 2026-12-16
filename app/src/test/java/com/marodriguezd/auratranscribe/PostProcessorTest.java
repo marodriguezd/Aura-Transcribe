@@ -78,6 +78,8 @@ public class PostProcessorTest {
         int localThreads = DeviceMemoryPolicy.BASELINE_THREADS;
         int localContextSize = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE;
         DeviceMemoryPolicy.RamTier ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        DeviceMemoryPolicy.IdleUnloadPreference idleUnloadPreference =
+                DeviceMemoryPolicy.IdleUnloadPreference.UNSET;
         AtomicBoolean readApiKeyCalled = new AtomicBoolean(false);
 
         @Override
@@ -171,6 +173,11 @@ public class PostProcessorTest {
         @Override
         public DeviceMemoryPolicy.RamTier getDeviceRamTier() {
             return ramTier;
+        }
+
+        @Override
+        public DeviceMemoryPolicy.IdleUnloadPreference getIdleUnloadPreference() {
+            return idleUnloadPreference;
         }
     }
 
@@ -2054,6 +2061,94 @@ public class PostProcessorTest {
         assertTrue(done.await(5, TimeUnit.SECONDS));
         assertEquals("ok:Hola mundo.", out.get());
         assertTrue("BASELINE_4GB must unload immediately after inference",
+                unloadLatch.await(2, TimeUnit.SECONDS));
+        assertEquals(1, unloadCount.get());
+    }
+
+    private static PostProcessor.LocalLlmRunner unloadCountingRunner(
+            AtomicInteger unloadCount, CountDownLatch unloadLatch) {
+        return new PostProcessor.LocalLlmRunner() {
+            @Override
+            public boolean isAvailable() {
+                return true;
+            }
+
+            @Override
+            public boolean loadModel(String modelPath, int threads, int contextSize) {
+                return true;
+            }
+
+            @Override
+            public String generate(String systemPrompt, String userPrompt, int maxTokens) {
+                return "Hola mundo.";
+            }
+
+            @Override
+            public void cancel() {
+            }
+
+            @Override
+            public void unloadIfLoaded() {
+                unloadCount.incrementAndGet();
+                unloadLatch.countDown();
+            }
+        };
+    }
+
+    @Test
+    public void localLlmNeverPreferenceKeepsTheModelLoadedOnTheBaselineTier() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        // BASELINE would unload immediately under the tier policy; the
+        // user's NEVER choice must win and schedule nothing at all.
+        settings.ramTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB;
+        settings.idleUnloadPreference = DeviceMemoryPolicy.IdleUnloadPreference.NEVER;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(),
+                unloadCountingRunner(unloadCount, unloadLatch), 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertFalse("NEVER must not unload after inference",
+                unloadLatch.await(700, TimeUnit.MILLISECONDS));
+        assertEquals(0, unloadCount.get());
+    }
+
+    @Test
+    public void localLlmImmediatePreferenceOverridesTheHighTierWindow() throws Exception {
+        FakeSettings settings = new FakeSettings();
+        settings.providerId = SettingsManager.PROVIDER_LOCAL_LLM;
+        settings.localModelPath = "/data/llm_models/qwen2.5-0.5b-q4_k_m.gguf";
+        // HIGH would keep the model for 180 s under the tier policy;
+        // the user's IMMEDIATE choice must win.
+        settings.ramTier = DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS;
+        settings.idleUnloadPreference = DeviceMemoryPolicy.IdleUnloadPreference.IMMEDIATE;
+
+        AtomicInteger unloadCount = new AtomicInteger(0);
+        CountDownLatch unloadLatch = new CountDownLatch(1);
+        PostProcessor processor = new PostProcessor(
+                settings, null, null, new Object(),
+                unloadCountingRunner(unloadCount, unloadLatch), 5_000L,
+                path -> 400L * DeviceMemoryPolicy.MIB, null, -1L);
+
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> out = new AtomicReference<>();
+        processor.process("hola mundo", DictationContext.EMPTY,
+                callback("ok:", "err:", out, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:Hola mundo.", out.get());
+        assertTrue("IMMEDIATE must unload at once even on the HIGH tier",
                 unloadLatch.await(2, TimeUnit.SECONDS));
         assertEquals(1, unloadCount.get());
     }
