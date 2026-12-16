@@ -107,6 +107,13 @@
     <string name="modelpack_status_unverified">A file with the right name is here, but it is not the verified one; installing replaces it</string>
     <string name="modelpack_unverified_confirm">One of this pack\'s pieces is on the phone under the right name, but it is not the verified catalog file. Download it again and replace it?</string>
     <string name="modelpack_redownload">Download again</string>
+    <string name="modelpack_choose_engine_title">Choose a speech model</string>
+    <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
+    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_both">Both speech models</string>
+    <string name="modelpack_engine_trait_live">live dictation on the keyboard</string>
+    <string name="modelpack_engine_trait_phrases">finished phrases in the bubble</string>
+    <string name="modelpack_standard_choice_note">You can also install just one of the two speech models and add the other later.</string>
     <string name="modelpack_tier_baseline">4 GB RAM or less</string>
     <string name="modelpack_tier_mid">around 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM or more</string>
