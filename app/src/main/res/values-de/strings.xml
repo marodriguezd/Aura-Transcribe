@@ -533,6 +533,13 @@
     <string name="pp_local_model_label">Lokales GGUF-Modell</string>
     <string name="pp_local_model_none">Kein GGUF-Modell ausgewählt</string>
     <string name="pp_local_model_manage">Lokale Modelle verwalten</string>
+    <string name="pp_idle_unload_label">Lokales Modell im Speicher behalten</string>
+    <string name="pp_idle_unload_desc">Wie lange das lokale Modell zur Nachbearbeitung nach der letzten Nachbearbeitung geladen bleibt. Ein geladenes Modell macht das nächste Diktat schneller, nutzt aber mehr Speicher. Android kann es trotzdem entladen, wenn das System Speicher benötigt.</string>
+    <string name="pp_idle_unload_auto">Automatisch (je nach Gerätespeicher)</string>
+    <string name="pp_idle_unload_immediate">Sofort entladen</string>
+    <string name="pp_idle_unload_2min">Nach 2 Minuten</string>
+    <string name="pp_idle_unload_5min">Nach 5 Minuten</string>
+    <string name="pp_idle_unload_never">Bei Inaktivität nie entladen</string>
     <string name="pp_local_model_required">Importiere und wähle zuerst ein lokales GGUF-Modell aus</string>
     <string name="pp_local_engine_unavailable">Die lokale LLM-Engine ist auf diesem Gerät nicht verfügbar</string>
     <string name="pp_local_models_title">Lokale LLM-Modelle</string>

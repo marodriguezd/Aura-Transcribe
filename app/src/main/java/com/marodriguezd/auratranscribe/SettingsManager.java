@@ -292,6 +292,17 @@ public class SettingsManager implements PostProcessor.PostProcessorSettings {
     }
 
     @Override
+    public DeviceMemoryPolicy.IdleUnloadPreference getIdleUnloadPreference() {
+        return DeviceMemoryPolicy.parseIdleUnloadPreference(
+                readMarker(MarkerStore.PP_LOCAL_IDLE_UNLOAD));
+    }
+
+    public void setIdleUnloadPreference(DeviceMemoryPolicy.IdleUnloadPreference preference) {
+        writeMarker(MarkerStore.PP_LOCAL_IDLE_UNLOAD,
+                DeviceMemoryPolicy.idleUnloadPreferenceMarkerValue(preference));
+    }
+
+    @Override
     public DeviceMemoryPolicy.RamTier getDeviceRamTier() {
         try {
             android.app.ActivityManager am =

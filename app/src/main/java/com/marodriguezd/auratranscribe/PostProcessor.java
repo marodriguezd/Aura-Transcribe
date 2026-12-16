@@ -487,6 +487,15 @@ public class PostProcessor {
             return DeviceMemoryPolicy.RamTier.BASELINE_4GB;
         }
         /**
+         * The user's idle-unload choice for the local model, or
+         * {@code UNSET} when they never chose: the per-tier policy
+         * ({@code DeviceMemoryPolicy.idleUnloadDelayMs}) then decides,
+         * exactly as before the setting existed.
+         */
+        default DeviceMemoryPolicy.IdleUnloadPreference getIdleUnloadPreference() {
+            return DeviceMemoryPolicy.IdleUnloadPreference.UNSET;
+        }
+        /**
          * Whether the prompt resolved for {@code appPackage} is the shipped
          * default built-in prompt with its factory body unmodified. This
          * decides whether the local path may use the compact harness prompt,
@@ -1132,8 +1141,15 @@ public class PostProcessor {
                 if (scheduleUnload && !handle.abandoned.get()) {
                     long unloadDelay = idleUnloadDelayOverrideMs >= 0L
                             ? idleUnloadDelayOverrideMs
-                            : DeviceMemoryPolicy.idleUnloadDelayMs(ramTier);
-                    idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay);
+                            : DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                                    settings.getIdleUnloadPreference(), ramTier);
+                    // A negative delay is the NEVER choice: no idle
+                    // unload is scheduled. The trim, provider-switch
+                    // and model-removal unloads are separate paths and
+                    // still apply.
+                    if (unloadDelay >= 0L) {
+                        idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay);
+                    }
                 }
             }
         });

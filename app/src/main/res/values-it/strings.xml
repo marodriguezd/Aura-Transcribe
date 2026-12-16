@@ -533,6 +533,13 @@
     <string name="pp_local_model_label">Modello GGUF locale</string>
     <string name="pp_local_model_none">Nessun modello GGUF selezionato</string>
     <string name="pp_local_model_manage">Gestisci modelli locali</string>
+    <string name="pp_idle_unload_label">Mantieni il modello locale in memoria</string>
+    <string name="pp_idle_unload_desc">Per quanto tempo il modello locale di rifinitura resta caricato dopo l\'ultima rifinitura. Mantenerlo caricato rende la dettatura successiva più veloce, ma usa più memoria. Android può comunque scaricarlo quando il sistema ha bisogno di memoria.</string>
+    <string name="pp_idle_unload_auto">Automatico (in base alla memoria del dispositivo)</string>
+    <string name="pp_idle_unload_immediate">Scarica subito</string>
+    <string name="pp_idle_unload_2min">Dopo 2 minuti</string>
+    <string name="pp_idle_unload_5min">Dopo 5 minuti</string>
+    <string name="pp_idle_unload_never">Non scaricare mai per inattività</string>
     <string name="pp_local_model_required">Importa e seleziona prima un modello GGUF locale</string>
     <string name="pp_local_engine_unavailable">Il motore LLM locale non è disponibile su questo dispositivo</string>
     <string name="pp_local_models_title">Modelli LLM locali</string>
