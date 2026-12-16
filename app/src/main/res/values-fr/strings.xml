@@ -90,6 +90,13 @@
     <string name="modelpack_status_unverified">Un fichier portant le bon nom est présent, mais ce n\'est pas le fichier vérifié ; l\'installation le remplace</string>
     <string name="modelpack_unverified_confirm">Un élément de ce pack est sur le téléphone sous le bon nom, mais ce n\'est pas le fichier vérifié du catalogue. Le télécharger à nouveau et le remplacer ?</string>
     <string name="modelpack_redownload">Télécharger à nouveau</string>
+    <string name="modelpack_choose_engine_title">Choisir un modèle vocal</string>
+    <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
+    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_both">Les deux modèles vocaux</string>
+    <string name="modelpack_engine_trait_live">dictée en direct sur le clavier</string>
+    <string name="modelpack_engine_trait_phrases">phrases complètes dans la bulle</string>
+    <string name="modelpack_standard_choice_note">Vous pouvez aussi n\'installer qu\'un seul des deux modèles vocaux et ajouter l\'autre plus tard.</string>
     <string name="modelpack_tier_baseline">4 Go de RAM ou moins</string>
     <string name="modelpack_tier_mid">environ 6 Go de RAM</string>
     <string name="modelpack_tier_high">8 Go de RAM ou plus</string>

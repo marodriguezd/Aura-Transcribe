@@ -395,7 +395,12 @@ where a surface has no test (the file surface's engine choice is §11.4).
   MID — the dual-ASR pack: Nemotron activates as the engine's one
   active speech model, Parakeet installs verified as the bubble's
   pick; on BASELINE the trio no longer fits and asks for a higher
-  tier), Calidad = Parakeet V3 + SmolLM3-3B
+  tier). Since 2026-12-16 the Standard installer offers an engine
+  choice — Nemotron only, Parakeet only, or both: a single-engine
+  Standard (chosen engine + Qwen3-0.6B, ≈893/882 MB) is a complete
+  pack (its engine activates; the other can be added later), and a
+  single-engine variant fits BASELINE with the tight warning and
+  MID outright, Calidad = Parakeet V3 + SmolLM3-3B
   (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /

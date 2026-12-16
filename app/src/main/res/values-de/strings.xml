@@ -90,6 +90,13 @@
     <string name="modelpack_status_unverified">Eine Datei mit dem richtigen Namen ist vorhanden, aber sie ist nicht die verifizierte Datei; beim Installieren wird sie ersetzt</string>
     <string name="modelpack_unverified_confirm">Ein Teil dieses Pakets ist unter dem richtigen Namen auf dem Telefon, aber es ist nicht die geprüfte Katalogdatei. Erneut herunterladen und ersetzen?</string>
     <string name="modelpack_redownload">Erneut herunterladen</string>
+    <string name="modelpack_choose_engine_title">Sprachmodell wählen</string>
+    <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
+    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_both">Beide Sprachmodelle</string>
+    <string name="modelpack_engine_trait_live">Live-Diktat auf der Tastatur</string>
+    <string name="modelpack_engine_trait_phrases">fertige Sätze in der Blase</string>
+    <string name="modelpack_standard_choice_note">Du kannst auch nur eines der beiden Sprachmodelle installieren und das andere später hinzufügen.</string>
     <string name="modelpack_tier_baseline">4 GB RAM oder weniger</string>
     <string name="modelpack_tier_mid">etwa 6 GB RAM</string>
     <string name="modelpack_tier_high">8 GB RAM oder mehr</string>
