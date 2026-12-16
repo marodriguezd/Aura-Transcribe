@@ -554,6 +554,13 @@
     <string name="pp_local_model_label">本地 GGUF 模型</string>
     <string name="pp_local_model_none">未选择 GGUF 模型</string>
     <string name="pp_local_model_manage">管理本地模型</string>
+    <string name="pp_idle_unload_label">将本地模型保留在内存中</string>
+    <string name="pp_idle_unload_desc">本地润色模型在最后一次润色后保持加载的时长。保持加载可让下一次听写更快，但会占用更多内存。当系统需要内存时，Android 仍可将其卸载。</string>
+    <string name="pp_idle_unload_auto">自动（根据设备内存）</string>
+    <string name="pp_idle_unload_immediate">立即卸载</string>
+    <string name="pp_idle_unload_2min">2 分钟后</string>
+    <string name="pp_idle_unload_5min">5 分钟后</string>
+    <string name="pp_idle_unload_never">空闲时从不卸载</string>
     <string name="pp_local_model_required">请先导入并选择一个本地 GGUF 模型</string>
     <string name="pp_local_engine_unavailable">此设备不支持本地 LLM 引擎</string>
     <string name="pp_local_models_title">本地 LLM 模型</string>
