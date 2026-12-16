@@ -594,9 +594,9 @@
     <string name="home_history_search_hint">Buscar en el historial</string>
     <string name="home_history_no_results">Ningún dictado coincide con tu búsqueda.</string>
     <string name="home_history_delete">Eliminar entrada</string>
-    <string name="home_history_raw_label">Transcripción en bruto</string>
-    <string name="home_history_show_raw">Mostrar transcripción en bruto</string>
-    <string name="home_history_hide_raw">Ocultar transcripción en bruto</string>
+    <string name="home_history_raw_label">Antes del refinado</string>
+    <string name="home_history_show_raw">Mostrar texto antes del refinado</string>
+    <string name="home_history_hide_raw">Ocultar texto antes del refinado</string>
     <string name="home_history_today">Hoy</string>
     <string name="home_history_yesterday">Ayer</string>
     <string name="settings_tab_appearance">Apariencia</string>
