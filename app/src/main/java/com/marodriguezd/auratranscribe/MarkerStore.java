@@ -23,6 +23,9 @@ final class MarkerStore {
     static final String PP_VOICE_EDIT = "pp_voice_edit";
     static final String PP_LOCAL_THREADS = "pp_local_threads";
     static final String PP_LOCAL_CTX = "pp_local_ctx";
+    // User's idle-unload window for the local refinement model
+    // (DeviceMemoryPolicy.IdleUnloadPreference); absent = per-tier policy.
+    static final String PP_LOCAL_IDLE_UNLOAD = "pp_local_idle_unload";
     static final String MIC_MODE = "mic_mode";
     static final String AUTO_LEARN_WORDS = "auto_learn_words";
     static final String FLOATING_FIELD_SCOPE = "floating_text_field_scope";
@@ -144,7 +147,8 @@ final class MarkerStore {
             CLOUD_ASR_API_URL,
             CLOUD_ASR_MODEL,
             CLOUD_ASR_API_KEY_ENC,
-            DICTIONARY_TERMS
+            DICTIONARY_TERMS,
+            PP_LOCAL_IDLE_UNLOAD
     };
 
     private MarkerStore() {

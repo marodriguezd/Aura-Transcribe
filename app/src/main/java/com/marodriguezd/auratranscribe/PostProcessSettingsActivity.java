@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
@@ -84,6 +85,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
     private View layoutLocalModel;
     private TextView txtLocalModelSummary;
     Button btnManageLocalModels;
+    private Spinner spinnerIdleUnload;
     private EditText editApiUrl;
     private EditText editApiKey;
     private AutoCompleteTextView editModel;
@@ -236,6 +238,62 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         setupPromptDropdown();
         setupEnableSwitch();
         setupActions();
+        setupIdleUnloadSpinner();
+    }
+
+    /** Spinner order for the idle-unload choices; index 0 is UNSET,
+     *  the automatic per-tier policy. */
+    private static final DeviceMemoryPolicy.IdleUnloadPreference[] IDLE_UNLOAD_ORDER = {
+            DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
+            DeviceMemoryPolicy.IdleUnloadPreference.IMMEDIATE,
+            DeviceMemoryPolicy.IdleUnloadPreference.TWO_MINUTES,
+            DeviceMemoryPolicy.IdleUnloadPreference.FIVE_MINUTES,
+            DeviceMemoryPolicy.IdleUnloadPreference.NEVER,
+    };
+
+    /**
+     * The idle-unload window applies at once (like the model choice
+     * above it, it is a plain marker, not part of the staged Save
+     * flow): the next local refinement reads the stored value when it
+     * finishes and schedules — or, for NEVER, skips — its unload.
+     */
+    private void setupIdleUnloadSpinner() {
+        if (spinnerIdleUnload == null) return;
+        int[] labelRes = {
+                R.string.pp_idle_unload_auto,
+                R.string.pp_idle_unload_immediate,
+                R.string.pp_idle_unload_2min,
+                R.string.pp_idle_unload_5min,
+                R.string.pp_idle_unload_never,
+        };
+        List<String> labels = new ArrayList<>(labelRes.length);
+        for (int res : labelRes) labels.add(getString(res));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerIdleUnload.setAdapter(adapter);
+        spinnerIdleUnload.setSelection(
+                idleUnloadIndex(settings.getIdleUnloadPreference()), false);
+        spinnerIdleUnload.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= IDLE_UNLOAD_ORDER.length) return;
+                DeviceMemoryPolicy.IdleUnloadPreference chosen = IDLE_UNLOAD_ORDER[position];
+                if (chosen == settings.getIdleUnloadPreference()) return;
+                settings.setIdleUnloadPreference(chosen);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    private static int idleUnloadIndex(DeviceMemoryPolicy.IdleUnloadPreference preference) {
+        for (int i = 0; i < IDLE_UNLOAD_ORDER.length; i++) {
+            if (IDLE_UNLOAD_ORDER[i] == preference) return i;
+        }
+        return 0;
     }
 
     private void applyInsets() {
@@ -263,6 +321,7 @@ public class PostProcessSettingsActivity extends AppCompatActivity
         layoutLocalModel = findViewById(R.id.layout_local_model);
         txtLocalModelSummary = findViewById(R.id.txt_local_model_summary);
         btnManageLocalModels = findViewById(R.id.btn_manage_local_models);
+        spinnerIdleUnload = findViewById(R.id.spinner_idle_unload);
         editApiUrl = findViewById(R.id.edit_api_url);
         editApiKey = findViewById(R.id.edit_api_key);
         editModel = findViewById(R.id.edit_model);

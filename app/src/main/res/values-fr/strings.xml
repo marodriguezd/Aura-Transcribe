@@ -533,6 +533,13 @@
     <string name="pp_local_model_label">Modèle GGUF local</string>
     <string name="pp_local_model_none">Aucun modèle GGUF sélectionné</string>
     <string name="pp_local_model_manage">Gérer les modèles locaux</string>
+    <string name="pp_idle_unload_label">Garder le modèle local en mémoire</string>
+    <string name="pp_idle_unload_desc">Durée pendant laquelle le modèle local de retouche reste chargé après la dernière retouche. Le garder chargé rend la dictée suivante plus rapide, mais utilise plus de mémoire. Android peut toujours le décharger si le système a besoin de mémoire.</string>
+    <string name="pp_idle_unload_auto">Automatique (selon la mémoire de l\'appareil)</string>
+    <string name="pp_idle_unload_immediate">Décharger immédiatement</string>
+    <string name="pp_idle_unload_2min">Après 2 minutes</string>
+    <string name="pp_idle_unload_5min">Après 5 minutes</string>
+    <string name="pp_idle_unload_never">Ne jamais décharger en cas d\'inactivité</string>
     <string name="pp_local_model_required">Importez et sélectionnez d\'abord un modèle GGUF local</string>
     <string name="pp_local_engine_unavailable">Le moteur LLM local n\'est pas disponible sur cet appareil</string>
     <string name="pp_local_models_title">Modèles LLM locaux</string>
