@@ -915,6 +915,24 @@ public class PostProcessor {
                     deliverLocalSuccess(handle, callback, fallbackText);
                     return;
                 }
+                if (!forceRequest && !isVoiceEditMode
+                        && NeuroSymbolicHarness.exceedsLlmRefinementBudget(pre.cleanedText)) {
+                    // Conservative refinement for long dictations: beyond
+                    // the harness budget the generation cap forces the
+                    // small local model to compress the dictation, the
+                    // regime where it drops and moves whole sentences —
+                    // so no LLM call at all, and the deterministic text
+                    // (the same fallback every verification failure
+                    // delivers) is the result. Voice-edit requests are
+                    // exempt: their input is a selection, not a stream,
+                    // and they bypass the faithfulness guards by design.
+                    debugLog("Local LLM skipped: dictation above the refinement budget ("
+                            + pre.cleanedText.length() + " chars, "
+                            + NeuroSymbolicHarness.estimateTokens(pre.cleanedText)
+                            + " tokens) — deterministic text delivered");
+                    deliverLocalSuccess(handle, callback, fallbackText);
+                    return;
+                }
                 if (!localRunner.isAvailable()) {
                     deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             LOCAL_ENGINE_UNAVAILABLE_ERROR);
