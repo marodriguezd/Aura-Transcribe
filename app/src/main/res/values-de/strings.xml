@@ -594,9 +594,9 @@
     <string name="home_history_search_hint">Verlauf durchsuchen</string>
     <string name="home_history_no_results">Keine Diktate entsprechen deiner Suche.</string>
     <string name="home_history_delete">Eintrag löschen</string>
-    <string name="home_history_raw_label">Rohtranskript</string>
-    <string name="home_history_show_raw">Rohtranskript anzeigen</string>
-    <string name="home_history_hide_raw">Rohtranskript ausblenden</string>
+    <string name="home_history_raw_label">Vor der Verfeinerung</string>
+    <string name="home_history_show_raw">Text vor der Verfeinerung anzeigen</string>
+    <string name="home_history_hide_raw">Text vor der Verfeinerung ausblenden</string>
     <string name="home_history_today">Heute</string>
     <string name="home_history_yesterday">Gestern</string>
     <string name="settings_tab_appearance">Erscheinungsbild</string>
