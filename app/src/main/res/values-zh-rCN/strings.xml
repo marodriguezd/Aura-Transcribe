@@ -104,6 +104,13 @@
     <string name="modelpack_status_unverified">已有一个同名文件，但它不是经过校验的那个；安装时会将其替换</string>
     <string name="modelpack_unverified_confirm">此包的一个组件以正确的名称存在于手机上，但它不是目录中经过验证的文件。重新下载并替换它吗？</string>
     <string name="modelpack_redownload">重新下载</string>
+    <string name="modelpack_choose_engine_title">选择语音模型</string>
+    <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
+    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_both">两个语音模型都装</string>
+    <string name="modelpack_engine_trait_live">在键盘上实时听写</string>
+    <string name="modelpack_engine_trait_phrases">在气泡中转写完整句子</string>
+    <string name="modelpack_standard_choice_note">你也可以只安装两个语音模型中的一个，稍后再添加另一个。</string>
     <string name="modelpack_tier_baseline">4 GB 内存或更少</string>
     <string name="modelpack_tier_mid">约 6 GB 内存</string>
     <string name="modelpack_tier_high">8 GB 内存或更多</string>
