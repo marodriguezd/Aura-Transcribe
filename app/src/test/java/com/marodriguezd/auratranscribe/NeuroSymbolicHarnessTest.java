@@ -128,6 +128,77 @@ public class NeuroSymbolicHarnessTest {
     }
 
     @Test
+    public void orderGuardRejectsPermutedSentences() {
+        NeuroSymbolicHarness.PreResult p = pre("primero reviso el correo de la mañana. "
+                + "después preparo el informe de ventas. "
+                + "por último llamo al cliente para confirmar.");
+
+        // Adjacent swap: same words, same length, no invariant touched —
+        // only the order guard can catch this.
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_ORDER, p,
+                "Después preparo el informe de ventas. "
+                        + "Primero reviso el correo de la mañana. "
+                        + "Por último llamo al cliente para confirmar.");
+
+        // The shape observed in daily use: the output opens with what
+        // was dictated last.
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_ORDER, p,
+                "Por último llamo al cliente para confirmar. "
+                        + "Primero reviso el correo de la mañana. "
+                        + "Después preparo el informe de ventas.");
+    }
+
+    @Test
+    public void orderGuardAcceptsLegitimateCleanupInTheSameOrder() {
+        NeuroSymbolicHarness.PreResult p = pre("bueno pues mañana reviso el informe "
+                + "y luego llamo a maría. el presupuesto es de 100 euros y no hay "
+                + "ninguna prisa. después envío el resumen al equipo.");
+
+        // Fillers dropped, capitalisation and punctuation fixed, accents
+        // restored — every sentence still in its place.
+        NeuroSymbolicHarness.VerificationResult res = post(
+                "Mañana reviso el informe y luego llamo a María. "
+                        + "El presupuesto es de 100 euros y no hay ninguna prisa. "
+                        + "Después envío el resumen al equipo.", p);
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+    }
+
+    @Test
+    public void orderGuardAcceptsTwoSentencesMergedIntoOne() {
+        NeuroSymbolicHarness.PreResult p = pre("reviso el correo por la mañana. "
+                + "luego preparo el informe de ventas.");
+
+        NeuroSymbolicHarness.VerificationResult res = post(
+                "Reviso el correo por la mañana y luego preparo el informe de ventas.", p);
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+    }
+
+    @Test
+    public void orderGuardIgnoresTextsWithoutTwoSentences() {
+        NeuroSymbolicHarness.PreResult p = pre("solo una frase sin más contenido");
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED,
+                post("Solo una frase sin más contenido.", p).verdict());
+        assertTrue(NeuroSymbolicHarness.preservesSentenceOrder(
+                "una sola frase aquí", "Aquí una sola frase."));
+    }
+
+    @Test
+    public void refinementBudgetIsTwiceTheGenerationCeilingInTokens() {
+        assertEquals(2 * DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS,
+                NeuroSymbolicHarness.LLM_REFINEMENT_MAX_INPUT_TOKENS);
+        // Alphabetic text estimates at 2.0 chars/token: the boundary is
+        // 2,048 characters, and one more token crosses it.
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(repeat('a', 2048)));
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(repeat('a', 2050)));
+        // CJK text estimates at 1.0 char/token: the same token budget is
+        // crossed at 1,025 characters.
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(repeat('漢', 1024)));
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(repeat('漢', 1025)));
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(""));
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(null));
+    }
+
+    @Test
     public void cursorContinuationAlignmentLowercasesMidSentenceButRespectsBoundariesAndAcronyms() {
         DictationContext midSentence = DictationContext.of("com.notes", "Mañana revisamos el ", "");
         NeuroSymbolicHarness.PreResult p =

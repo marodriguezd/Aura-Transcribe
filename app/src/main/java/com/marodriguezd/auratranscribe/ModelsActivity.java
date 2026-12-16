@@ -1020,18 +1020,18 @@ public class ModelsActivity extends AppCompatActivity
 
     private PackStates computePackStates() {
         DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
-        java.util.Map<String, Long> asrFiles = dirFileSizes(modelsDir());
-        java.util.Map<String, Long> llmFiles = llmFileSizes();
-        java.util.Set<String> asrVerified = verifiedAsrFiles();
-        java.util.Set<String> llmVerified = verifiedLlmFiles();
         ModelPacks.PackDef[] defs = ModelPacks.defs();
         ModelPacks.PackState[] states = new ModelPacks.PackState[defs.length];
         for (int i = 0; i < defs.length; i++) {
-            states[i] = ModelPacks.evaluate(
-                    ModelPacks.resolve(defs[i].id, tier), asrFiles, llmFiles,
-                    asrVerified, llmVerified);
+            states[i] = evaluatePack(ModelPacks.resolve(defs[i].id, tier));
         }
         return new PackStates(states, ModelPacks.recommendedPackForTier(tier));
+    }
+
+    /** Evaluates one resolved pack (or variant) against the phone. */
+    private ModelPacks.PackState evaluatePack(ModelPacks.ResolvedPack resolved) {
+        return ModelPacks.evaluate(resolved, dirFileSizes(modelsDir()), llmFileSizes(),
+                verifiedAsrFiles(), verifiedLlmFiles());
     }
 
     /**
@@ -1100,7 +1100,7 @@ public class ModelsActivity extends AppCompatActivity
         ((TextView) row.findViewById(R.id.txt_link_name))
                 .setText(packTitleRes(state.resolved.def.id));
         ((TextView) row.findViewById(R.id.txt_link_size))
-                .setText(Formatter.formatShortFileSize(this, state.resolved.totalBytes()));
+                .setText(Formatter.formatShortFileSize(this, packRowBytes(state)));
         ((TextView) row.findViewById(R.id.txt_link_desc))
                 .setText(packDescText(state, asrName, llmName));
         TextView gradeView = row.findViewById(R.id.txt_link_grade);
@@ -1112,23 +1112,63 @@ public class ModelsActivity extends AppCompatActivity
         gradeView.setVisibility(View.VISIBLE);
     }
 
+    /**
+     * The size a pack row advertises: the full resolution's total,
+     * except a choice pack standing on a single installed engine,
+     * whose honest size is that engine plus the companion.
+     */
+    private long packRowBytes(ModelPacks.PackState state) {
+        if (state.resolved.def.extraAsrKey != null
+                && state.speechSatisfied() && !state.allAsrInstalled()) {
+            String installedKey = state.installedAsrKey();
+            ModelDownloadCatalog.Entry asr = installedKey == null
+                    ? null : ModelDownloadCatalog.forKey(installedKey);
+            LlmDownloadCatalog.Entry llm =
+                    LlmDownloadCatalog.forKey(state.resolved.llmKey);
+            if (asr != null && llm != null) return asr.sizeBytes + llm.sizeBytes;
+        }
+        return state.resolved.totalBytes();
+    }
+
     private String packDescText(ModelPacks.PackState state, String asrName, String llmName) {
         StringBuilder text;
-        if (state.resolved.def.extraAsrKey != null) {
+        if (state.resolved.def.extraAsrKey != null && state.speechSatisfied()
+                && !state.allAsrInstalled()) {
+            // Standing on one engine: name the pieces it actually has,
+            // not the dual it did not download.
+            String installedKey = state.installedAsrKey();
+            ModelDownloadCatalog.Entry installed = installedKey == null
+                    ? null : ModelDownloadCatalog.forKey(installedKey);
+            String installedName = installed != null
+                    ? asrDisplayName(installed) : asrName;
+            text = new StringBuilder(
+                    getString(R.string.modelpack_pieces, installedName, llmName));
+        } else if (state.resolved.def.extraAsrKey != null) {
             ModelDownloadCatalog.Entry extra =
                     ModelDownloadCatalog.forKey(state.resolved.def.extraAsrKey);
             String extraName = extra != null
                     ? asrDisplayName(extra) : state.resolved.def.extraAsrKey;
             text = new StringBuilder(getString(
                     R.string.modelpack_pieces_dual, asrName, extraName, llmName));
+            if (!state.speechSatisfied()) {
+                // Before the choice is made, say it exists: one of the
+                // two speech models is enough to install the pack.
+                text.append(' ').append(getString(R.string.modelpack_standard_choice_note));
+            }
         } else {
             text = new StringBuilder(
                     getString(R.string.modelpack_pieces, asrName, llmName));
         }
         // What the pair is for, not just what it contains: the gain
         // (live or finished-phrase dictation, cleanup strength) is the
-        // reason to pick one pack over another.
-        text.append(' ').append(getString(packWhyRes(state.resolved.def.id)));
+        // reason to pick one pack over another. A single-engine
+        // Standard skips its why line: the dual text promises both
+        // surfaces, and this install only carries one of them.
+        boolean singleEngine = state.resolved.def.extraAsrKey != null
+                && state.speechSatisfied() && !state.allAsrInstalled();
+        if (!singleEngine) {
+            text.append(' ').append(getString(packWhyRes(state.resolved.def.id)));
+        }
         if (state.resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             // Said before installing, never after a silent failure.
             text.append(' ').append(getString(R.string.modelpack_degraded_note, llmName));
@@ -1139,11 +1179,27 @@ public class ModelsActivity extends AppCompatActivity
         return text.toString();
     }
 
+    /**
+     * True when a choice pack's full form does not fit this phone but
+     * a single-engine variant does — the pack is then installable in
+     * that form, and its row must not claim it needs a higher tier.
+     */
+    private boolean anySingleVariantInstallable(ModelPacks.PackState state) {
+        if (state.resolved.def.extraAsrKey == null) return false;
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        for (String key : state.resolved.def.asrKeys()) {
+            ModelPacks.ResolvedPack variant =
+                    ModelPacks.resolveVariant(state.resolved.def.id, tier, key);
+            if (variant != null && variant.installable()) return true;
+        }
+        return false;
+    }
+
     private String packStatusText(ModelPacks.PackState state) {
         if (state.allInstalled()) {
             return getString(R.string.modelpack_status_installed);
         }
-        if (!state.resolved.installable()) {
+        if (!state.resolved.installable() && !anySingleVariantInstallable(state)) {
             return getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier)));
         }
@@ -1153,7 +1209,7 @@ public class ModelsActivity extends AppCompatActivity
             // catalog file, and installing replaces it.
             return getString(R.string.modelpack_status_unverified);
         }
-        if (state.allAsrInstalled()) {
+        if (state.speechSatisfied()) {
             return getString(R.string.modelpack_status_missing_llm,
                     Formatter.formatShortFileSize(this, state.missingBytes));
         }
@@ -1167,12 +1223,12 @@ public class ModelsActivity extends AppCompatActivity
     private void onPackTapped(ModelPacks.PackState state) {
         String title = getString(packTitleRes(state.resolved.def.id));
         if (state.allInstalled()) {
-            activatePackLocally(state.resolved);
+            activatePackLocally(state.resolved, state);
             snackbar(getString(R.string.pack_activated, title));
             refreshList();
             return;
         }
-        if (!state.resolved.installable()) {
+        if (!state.resolved.installable() && !anySingleVariantInstallable(state)) {
             snackbar(getString(R.string.modelpack_status_needs_tier,
                     getString(tierNameRes(state.resolved.def.minTier))));
             return;
@@ -1186,34 +1242,109 @@ public class ModelsActivity extends AppCompatActivity
                     .setTitle(title)
                     .setMessage(R.string.modelpack_unverified_confirm)
                     .setPositiveButton(R.string.modelpack_redownload,
-                            (d, w) -> startPackInstallChecked(state, title))
+                            (d, w) -> beginPackInstall(state, title))
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
             return;
         }
-        startPackInstallChecked(state, title);
+        beginPackInstall(state, title);
     }
 
-    private void startPackInstallChecked(ModelPacks.PackState state, String title) {
+    /**
+     * Routes a pack install: a choice pack with no working speech
+     * model yet asks which engine to install (one, the other, or
+     * both); a choice pack already standing on one engine completes
+     * as that engine's variant; anything else installs as resolved.
+     */
+    private void beginPackInstall(ModelPacks.PackState state, String title) {
+        if (state.resolved.def.extraAsrKey != null && !state.speechSatisfied()) {
+            showEngineChoiceDialog(state, title);
+            return;
+        }
+        ModelPacks.ResolvedPack effective = state.resolved;
+        ModelPacks.PackState effectiveState = state;
+        if (state.resolved.def.extraAsrKey != null && !state.allAsrInstalled()) {
+            // One engine is already here: complete the pack around
+            // it instead of downloading the other engine unasked.
+            DeviceMemoryPolicy.RamTier tier =
+                    new SettingsManager(this).getDeviceRamTier();
+            ModelPacks.ResolvedPack variant = ModelPacks.resolveVariant(
+                    state.resolved.def.id, tier, state.installedAsrKey());
+            if (variant != null) {
+                effective = variant;
+                effectiveState = evaluatePack(variant);
+            }
+        }
+        startPackInstallChecked(effectiveState, effective, title);
+    }
+
+    /**
+     * The Standard pack's engine choice: each speech model alone
+     * (with its size and the surface it serves) or both together.
+     * Only forms that fit this phone are offered.
+     */
+    private void showEngineChoiceDialog(ModelPacks.PackState state, String title) {
+        DeviceMemoryPolicy.RamTier tier = new SettingsManager(this).getDeviceRamTier();
+        java.util.List<ModelPacks.ResolvedPack> options = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (String key : state.resolved.def.asrKeys()) {
+            ModelPacks.ResolvedPack variant =
+                    ModelPacks.resolveVariant(state.resolved.def.id, tier, key);
+            if (variant == null || !variant.installable()) continue;
+            ModelDownloadCatalog.Entry entry = ModelDownloadCatalog.forKey(key);
+            if (entry == null) continue;
+            options.add(variant);
+            labels.add(asrDisplayName(entry) + " · "
+                    + Formatter.formatShortFileSize(this, variant.totalBytes())
+                    + " — " + getString(key.equals(ModelLanguageGrades.NEMOTRON)
+                            ? R.string.modelpack_engine_trait_live
+                            : R.string.modelpack_engine_trait_phrases));
+        }
+        if (state.resolved.installable()) {
+            options.add(state.resolved);
+            labels.add(getString(R.string.modelpack_engine_both) + " · "
+                    + Formatter.formatShortFileSize(this, state.resolved.totalBytes()));
+        }
+        if (options.isEmpty()) {
+            snackbar(getString(R.string.modelpack_status_needs_tier,
+                    getString(tierNameRes(state.resolved.def.minTier))));
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.modelpack_choose_engine_title)
+                .setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+                    ModelPacks.ResolvedPack chosen = options.get(which);
+                    startPackInstallChecked(evaluatePack(chosen), chosen, title);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void startPackInstallChecked(ModelPacks.PackState state,
+                                         ModelPacks.ResolvedPack resolved,
+                                         String title) {
         ModelDownloadService.Snapshot snapshot = ModelDownloadService.snapshot();
         if (snapshot.isActive()) {
             snackbar(getString(R.string.model_download_busy, snapshot.displayName));
             return;
         }
-        startPackInstall(state, title);
+        startPackInstall(state, resolved, title);
     }
 
-    private void startPackInstall(ModelPacks.PackState state, String title) {
-        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(state.resolved.def.asrKey);
-        ModelDownloadCatalog.Entry extraAsr = state.resolved.def.extraAsrKey == null
-                ? null : ModelDownloadCatalog.forKey(state.resolved.def.extraAsrKey);
-        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(state.resolved.llmKey);
+    private void startPackInstall(ModelPacks.PackState state,
+                                  ModelPacks.ResolvedPack resolved, String title) {
+        ModelDownloadCatalog.Entry asr =
+                ModelDownloadCatalog.forKey(resolved.primaryAsrKey());
+        ModelDownloadCatalog.Entry extraAsr = resolved.asrKeys.length < 2
+                ? null : ModelDownloadCatalog.forKey(resolved.asrKeys[1]);
+        LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
         String asrKey = state.asrState == ModelPacks.PieceState.INSTALLED
-                ? null : state.resolved.def.asrKey;
-        String extraAsrKey = state.extraAsrState == ModelPacks.PieceState.INSTALLED
-                ? null : state.resolved.def.extraAsrKey;
+                ? null : resolved.primaryAsrKey();
+        String extraAsrKey = extraAsr == null
+                || state.extraAsrState == ModelPacks.PieceState.INSTALLED
+                ? null : resolved.asrKeys[1];
         String llmKey = state.llmState == ModelPacks.PieceState.INSTALLED
-                ? null : state.resolved.llmKey;
+                ? null : resolved.llmKey;
         Runnable start = () -> ModelDownloadService.startPackDownload(
                 this, title,
                 asrKey, asr != null ? asrDisplayName(asr) : null,
@@ -1225,8 +1356,14 @@ public class ModelsActivity extends AppCompatActivity
     }
 
     /** Activates an already-installed pack without downloading anything. */
-    private void activatePackLocally(ModelPacks.ResolvedPack resolved) {
-        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(resolved.def.asrKey);
+    private void activatePackLocally(ModelPacks.ResolvedPack resolved,
+                                     ModelPacks.PackState state) {
+        // The model activation writes is an installed speech piece of
+        // the pack: the primary when it is here, the other engine
+        // when a single-engine install stands on it alone.
+        String activateKey = state != null ? state.installedAsrKey() : null;
+        if (activateKey == null) activateKey = resolved.primaryAsrKey();
+        ModelDownloadCatalog.Entry asr = ModelDownloadCatalog.forKey(activateKey);
         LlmDownloadCatalog.Entry llm = LlmDownloadCatalog.forKey(resolved.llmKey);
         if (asr != null) selectModel(asr.fileName);
         if (llm != null) {

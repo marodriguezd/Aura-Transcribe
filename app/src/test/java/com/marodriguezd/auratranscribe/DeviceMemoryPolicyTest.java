@@ -99,6 +99,56 @@ public class DeviceMemoryPolicyTest {
     }
 
     @Test
+    public void anUnsetIdleUnloadPreferenceFallsBackToTheTierPolicy() {
+        for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
+            assertEquals(DeviceMemoryPolicy.idleUnloadDelayMs(tier),
+                    DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                            DeviceMemoryPolicy.IdleUnloadPreference.UNSET, tier));
+        }
+        assertEquals(90_000L, DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                null, DeviceMemoryPolicy.RamTier.MID_6GB));
+    }
+
+    @Test
+    public void aChosenIdleUnloadPreferenceOverridesTheTierPolicy() {
+        assertEquals(0L, DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                DeviceMemoryPolicy.IdleUnloadPreference.IMMEDIATE,
+                DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS));
+        assertEquals(120_000L, DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                DeviceMemoryPolicy.IdleUnloadPreference.TWO_MINUTES,
+                DeviceMemoryPolicy.RamTier.BASELINE_4GB));
+        assertEquals(300_000L, DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                DeviceMemoryPolicy.IdleUnloadPreference.FIVE_MINUTES,
+                DeviceMemoryPolicy.RamTier.MID_6GB));
+    }
+
+    @Test
+    public void theNeverIdleUnloadPreferenceResolvesToTheNeverSentinelOnEveryTier() {
+        for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
+            assertEquals(DeviceMemoryPolicy.NEVER_IDLE_UNLOAD_MS,
+                    DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                            DeviceMemoryPolicy.IdleUnloadPreference.NEVER, tier));
+        }
+    }
+
+    @Test
+    public void idleUnloadPreferenceMarkerValuesRoundTrip() {
+        for (DeviceMemoryPolicy.IdleUnloadPreference preference
+                : DeviceMemoryPolicy.IdleUnloadPreference.values()) {
+            assertEquals(preference, DeviceMemoryPolicy.parseIdleUnloadPreference(
+                    DeviceMemoryPolicy.idleUnloadPreferenceMarkerValue(preference)));
+        }
+        assertEquals("", DeviceMemoryPolicy.idleUnloadPreferenceMarkerValue(
+                DeviceMemoryPolicy.IdleUnloadPreference.UNSET));
+        assertEquals(DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
+                DeviceMemoryPolicy.parseIdleUnloadPreference(null));
+        assertEquals(DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
+                DeviceMemoryPolicy.parseIdleUnloadPreference(""));
+        assertEquals(DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
+                DeviceMemoryPolicy.parseIdleUnloadPreference("whenever"));
+    }
+
+    @Test
     public void tokenBudgetsClampShortDictationsAndGiveVoiceEditsTheMaximum() {
         assertEquals(48, DeviceMemoryPolicy.computeAdaptiveMaxTokens(10, false, 512));
         assertEquals(132, DeviceMemoryPolicy.computeAdaptiveMaxTokens(220, false, 512));
