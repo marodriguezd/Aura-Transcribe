@@ -21,6 +21,8 @@ Get the APK from the [releases page](https://github.com/marodriguezd/Aura-Transc
 | Home | Recording | Live subtitles |
 | --- | --- | --- |
 | ![Home screen](.screenshots/screenshot_home.png) | ![Recording screen](.screenshots/screenshot_recording.png) | ![Live subtitles](.screenshots/screenshot_subtitles.png) |
+| Voice models | | |
+| ![Voice models screen](.screenshots/screenshot_models.png) | | |
 
 **Contents**
 
