@@ -1,10 +1,13 @@
 package com.marodriguezd.auratranscribe;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -69,7 +72,8 @@ public final class NeuroSymbolicHarness {
         FALLBACK_LENGTH,
         FALLBACK_NUMBERS,
         FALLBACK_NEGATION,
-        FALLBACK_URL_EMAIL
+        FALLBACK_URL_EMAIL,
+        FALLBACK_ORDER
     }
 
     public static final class InvariantSnapshot {
@@ -293,6 +297,32 @@ public final class NeuroSymbolicHarness {
     /** Headroom the native engine itself demands: it errors out when
      *  prompt tokens + 8 exceed the loaded context size. */
     static final int ENGINE_CONTEXT_HEADROOM_TOKENS = 8;
+
+    /** Input size above which the local stage no longer asks the LLM to
+     *  regenerate a dictation at all and delivers the deterministic text
+     *  instead (conservative refinement for long dictations). The
+     *  generation budget caps at {@link DeviceMemoryPolicy#MAX_ADAPTIVE_TOKENS}
+     *  (512) output tokens, so at twice that many input tokens the model
+     *  would have to compress the dictation by more than half merely to
+     *  fit its own answer into the budget — the regime where the small
+     *  on-device models drop and move whole sentences (observed in daily
+     *  use, 2026-12-16). At the harness estimate of 2.0 chars/token this
+     *  is ≈2,048 characters, roughly two minutes of dictation; the
+     *  chunking boundary (≈4,600 characters, §1.5 of the study) sits far
+     *  above it, so a dictation this long no longer reaches the chunk
+     *  path either. Below the threshold the order guard in
+     *  {@link #postVerify} is the protection instead. */
+    public static final int LLM_REFINEMENT_MAX_INPUT_TOKENS =
+            2 * DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS;
+
+    /** Whether a cleaned dictation is beyond the conservative-refinement
+     *  budget: longer than {@link #LLM_REFINEMENT_MAX_INPUT_TOKENS}
+     *  estimated tokens. Token-based (not char-based) so CJK dictation,
+     *  estimated at one token per character, is measured on the same
+     *  scale the generation budget uses. */
+    public static boolean exceedsLlmRefinementBudget(String cleanedText) {
+        return estimateTokens(cleanedText) > LLM_REFINEMENT_MAX_INPUT_TOKENS;
+    }
 
     public static int estimateTokens(String text) {
         if (text == null || text.isEmpty()) return 0;
@@ -518,6 +548,10 @@ public final class NeuroSymbolicHarness {
                 }
             }
 
+            if (!preservesSentenceOrder(cleanedInput, candidate)) {
+                return new VerificationResult(fallback, Verdict.FALLBACK_ORDER);
+            }
+
             candidate = restoreProtectedTokenCasing(candidate, inv.protectedTokens);
 
             candidate = applyCursorContinuationAlignment(
@@ -525,6 +559,127 @@ public final class NeuroSymbolicHarness {
         }
 
         return new VerificationResult(candidate, Verdict.ACCEPTED);
+    }
+
+    /** Minimum bag-of-words Dice similarity for an output sentence to
+     *  count as the same sentence as an input sentence in the order
+     *  guard. Low enough that legitimate cleanup (fillers dropped,
+     *  punctuation and capitalisation fixed, number words turned into
+     *  digits, a dictionary correction) stays well above it; a moved
+     *  sentence keeps its words, so it matches at ≈1.0 wherever it
+     *  landed — similarity is never what acquits a permutation. */
+    static final double ORDER_MATCH_MIN_SIMILARITY = 0.5;
+
+    /**
+     * The order guard: every input sentence must find its counterpart in
+     * the output <em>in the same relative order</em>. The invariant
+     * checks above are blind to sequence (numbers are compared as a set,
+     * negations only counted), so a free regeneration that emits the
+     * dictation's sentences permuted — the small local models' observed
+     * failure on longer dictations — passed them all; this is the check
+     * that catches it, and a rejection falls back to the deterministic
+     * text like every other verdict.
+     *
+     * <p>Matching is sentence-by-sentence, monotonic: an input sentence
+     * is matched to the most similar output sentence at or after the
+     * previous match. A sentence with no forward match is looked for
+     * behind the frontier: a strong match there that no earlier input
+     * sentence consumed means the sentence emigrated backwards and the
+     * output is rejected. Two tolerances keep legitimate cleanup from
+     * tripping it: a backward match against an already-consumed output
+     * sentence is read as the model merging two input sentences into
+     * one (allowed), and an input sentence with no strong match anywhere
+     * (dropped or rewritten beyond recognition) is not an order fault —
+     * the length and invariant guards own that case. Texts with fewer
+     * than two sentences on either side have nothing to permute.
+     */
+    static boolean preservesSentenceOrder(String input, String output) {
+        List<String> inSentences = splitSentences(input);
+        List<String> outSentences = splitSentences(output);
+        if (inSentences.size() < 2 || outSentences.size() < 2) return true;
+
+        List<Map<String, Integer>> inBags = new ArrayList<>(inSentences.size());
+        for (String sentence : inSentences) inBags.add(wordBag(sentence));
+        List<Map<String, Integer>> outBags = new ArrayList<>(outSentences.size());
+        for (String sentence : outSentences) outBags.add(wordBag(sentence));
+
+        boolean[] consumed = new boolean[outSentences.size()];
+        int searchFrom = 0;
+        for (int i = 0; i < inSentences.size(); i++) {
+            int bestPos = -1;
+            double bestSim = 0.0;
+            for (int j = searchFrom; j < outSentences.size(); j++) {
+                double sim = bagSimilarity(inBags.get(i), outBags.get(j));
+                if (sim > bestSim) {
+                    bestSim = sim;
+                    bestPos = j;
+                }
+            }
+            if (bestPos >= 0 && bestSim >= ORDER_MATCH_MIN_SIMILARITY) {
+                if (!consumed[bestPos]) {
+                    consumed[bestPos] = true;
+                    searchFrom = bestPos + 1;
+                }
+                // A match against an already-consumed output sentence is
+                // a merge of this input sentence into that one: allowed,
+                // and the frontier does not move.
+                continue;
+            }
+            for (int j = 0; j < searchFrom; j++) {
+                if (!consumed[j]
+                        && bagSimilarity(inBags.get(i), outBags.get(j))
+                                >= ORDER_MATCH_MIN_SIMILARITY) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Sentences of a whitespace-normalized text: paragraphs first, then
+     *  the same sentence boundary {@link #splitIntoChunks} prefers. */
+    private static List<String> splitSentences(String text) {
+        List<String> sentences = new ArrayList<>();
+        if (text == null || text.isEmpty()) return sentences;
+        for (String paragraph : text.split("\n", -1)) {
+            for (String sentence : paragraph.split("(?<=[.!?…])\\s+")) {
+                String trimmed = sentence.trim();
+                if (!trimmed.isEmpty()) sentences.add(trimmed);
+            }
+        }
+        return sentences;
+    }
+
+    /** Multiset of a sentence's words, lowercased and stripped of
+     *  diacritics: the ASR side often lacks the accents the refinement
+     *  restores (and vice versa), and case is exactly what cleanup is
+     *  allowed to change — neither may count as a different word. */
+    private static Map<String, Integer> wordBag(String sentence) {
+        Map<String, Integer> bag = new HashMap<>();
+        Matcher m = WORD_TOKEN_PATTERN.matcher(sentence);
+        while (m.find()) {
+            String word = Normalizer.normalize(
+                    m.group().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                    .replaceAll("\\p{M}+", "");
+            if (!word.isEmpty()) bag.merge(word, 1, Integer::sum);
+        }
+        return bag;
+    }
+
+    /** Dice coefficient over two word multisets: 1.0 for identical bags,
+     *  0.0 for disjoint ones. */
+    private static double bagSimilarity(Map<String, Integer> a, Map<String, Integer> b) {
+        if (a.isEmpty() || b.isEmpty()) return 0.0;
+        int sizeA = 0;
+        for (int count : a.values()) sizeA += count;
+        int sizeB = 0;
+        for (int count : b.values()) sizeB += count;
+        int intersection = 0;
+        for (Map.Entry<String, Integer> entry : a.entrySet()) {
+            Integer other = b.get(entry.getKey());
+            if (other != null) intersection += Math.min(entry.getValue(), other);
+        }
+        return (2.0 * intersection) / (sizeA + sizeB);
     }
 
     static String normalizeWhitespace(String input) {
