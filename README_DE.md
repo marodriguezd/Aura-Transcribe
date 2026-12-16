@@ -21,6 +21,8 @@ Laden Sie die APK von der [Releases-Seite](https://github.com/marodriguezd/Aura-
 | Start | Aufnahme | Live-Untertitel |
 | --- | --- | --- |
 | ![Startbildschirm](.screenshots/screenshot_home.png) | ![Aufnahmebildschirm](.screenshots/screenshot_recording.png) | ![Live-Untertitel](.screenshots/screenshot_subtitles.png) |
+| Sprachmodelle | | |
+| ![Sprachmodelle-Bildschirm](.screenshots/screenshot_models.png) | | |
 
 **Inhalt**
 
