@@ -1,5 +1,5 @@
-use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject};
 
 use crate::voice_session::VoiceSessionSlot;
 
@@ -8,7 +8,7 @@ static RECOG_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActivity_initNative(
     env: JNIEnv,
     _class: JClass,
@@ -20,7 +20,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActi
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActivity_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
@@ -31,7 +31,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActi
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActivity_startRecording(
     env: JNIEnv,
     _class: JClass,
@@ -44,7 +44,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActi
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActivity_stopRecording(
     env: JNIEnv,
     _class: JClass,
@@ -55,7 +55,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActi
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RecognizeActivity_cancelRecording(
     env: JNIEnv,
     _class: JClass,

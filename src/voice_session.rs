@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use jni::objects::JObject;
 use jni::JNIEnv;
+use jni::objects::JObject;
 
 use crate::audio::{EndpointVad, SendStream, StreamOutcome};
 use crate::engine;
@@ -295,28 +295,30 @@ pub fn start_recording(
         let target_ref_mon = state.target_ref.clone();
         let ep_monitor = endpoint;
         let started_at = Instant::now();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(100));
-            if !session_active_monitor.load(Ordering::SeqCst) {
-                return;
-            }
-            let done = match &ep_monitor {
-                Some(vad) => {
-                    vad.expired(AUTO_STOP_SILENCE_MS, AUTO_STOP_NO_SPEECH_MS, MAX_SESSION_MS)
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_millis(100));
+                if !session_active_monitor.load(Ordering::SeqCst) {
+                    return;
                 }
-                None => started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS),
-            };
-            if done {
-                if session_active_monitor.swap(false, Ordering::SeqCst) {
-                    if let Ok(mut env) = jvm_mon.attach_current_thread_permanently() {
+                let done = match &ep_monitor {
+                    Some(vad) => {
+                        vad.expired(AUTO_STOP_SILENCE_MS, AUTO_STOP_NO_SPEECH_MS, MAX_SESSION_MS)
+                    }
+                    None => started_at.elapsed() >= Duration::from_millis(MAX_SESSION_MS),
+                };
+                if done {
+                    if session_active_monitor.swap(false, Ordering::SeqCst)
+                        && let Ok(mut env) = jvm_mon.attach_current_thread_permanently()
+                    {
                         crate::jni_util::notify_auto_stop_with_session(
                             &mut env,
                             target_ref_mon.as_obj(),
                             session_id,
                         );
                     }
+                    return;
                 }
-                return;
             }
         });
     }
@@ -526,34 +528,43 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
             return;
         }
 
-        if let Some(eng_arc) = engine::get_engine() {
-            let res = engine::transcribe_shared(&eng_arc, buffer);
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+        match engine::get_engine() {
+            Some(eng_arc) => {
+                let res = engine::transcribe_shared(&eng_arc, buffer);
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
 
-            if session_cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            match res {
-                Ok(text) => {
-                    deliver_transcript(&mut env, obj, &text, state_session_id, &session_cancelled);
+                if session_cancelled.load(Ordering::SeqCst) {
+                    return;
                 }
-                Err(e) => notify_error(
+                match res {
+                    Ok(text) => {
+                        deliver_transcript(
+                            &mut env,
+                            obj,
+                            &text,
+                            state_session_id,
+                            &session_cancelled,
+                        );
+                    }
+                    Err(e) => notify_error(
+                        &mut env,
+                        obj,
+                        &format!("Error: {}", e),
+                        state_session_id,
+                        &session_cancelled,
+                    ),
+                }
+            }
+            _ => {
+                crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
+                notify_error(
                     &mut env,
                     obj,
-                    &format!("Error: {}", e),
+                    "Error: model not loaded",
                     state_session_id,
                     &session_cancelled,
-                ),
+                );
             }
-        } else {
-            crate::corrector::clear_ephemeral_context_if_gen(ephemeral_gen);
-            notify_error(
-                &mut env,
-                obj,
-                "Error: model not loaded",
-                state_session_id,
-                &session_cancelled,
-            );
         }
     });
 }

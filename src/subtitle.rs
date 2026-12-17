@@ -1,13 +1,13 @@
 use crossbeam_channel;
-use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject};
 use once_cell::sync::Lazy;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::engine;
-use crate::jni_util::{attach_thread, JvmGlobalRef};
+use crate::jni_util::{JvmGlobalRef, attach_thread};
 
 static GENERATION: AtomicU32 = AtomicU32::new(0);
 
@@ -320,12 +320,11 @@ fn clear_stream_on_failure(
 
 fn degrade_to_batch(generation: u32) {
     let mut guard = LIVE_STATE.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(state) = guard.as_mut() {
-        if state.generation == generation
-            && clear_stream_on_failure(&mut state.pipeline, &mut state.stream_tx)
-        {
-            log::warn!("subtitle streaming disabled for this session; using the batch pipeline");
-        }
+    if let Some(state) = guard.as_mut()
+        && state.generation == generation
+        && clear_stream_on_failure(&mut state.pipeline, &mut state.stream_tx)
+    {
+        log::warn!("subtitle streaming disabled for this session; using the batch pipeline");
     }
 }
 
@@ -456,7 +455,7 @@ fn run_stream_worker(
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_initNative(
     env: JNIEnv,
     _class: JClass,
@@ -619,74 +618,81 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
                     );
                     gap_pending = true;
                 }
-            } else if let Some(engine_arc) = engine::get_engine() {
-                let _job_busy = engine::AsrBusyGuard::acquire();
+            } else {
+                match engine::get_engine() {
+                    Some(engine_arc) => {
+                        let _job_busy = engine::AsrBusyGuard::acquire();
 
-                if job.generation != GENERATION.load(Ordering::SeqCst) {
-                    continue;
-                }
-                let audio_secs = job.samples.len() as f64 / SAMPLE_RATE as f64;
-                let started = std::time::Instant::now();
-
-                let res = engine::transcribe_subtitle(&engine_arc, job.samples);
-                let elapsed = started.elapsed().as_secs_f64();
-                log::info!(
-                    "Subtitle {} job: {:.1}s audio in {:.2}s (lag {:.1}s)",
-                    if job.is_final { "final" } else { "partial" },
-                    audio_secs,
-                    elapsed,
-                    lag as f64 / SAMPLE_RATE as f64,
-                );
-
-                let sample = (elapsed / audio_secs * 1000.0) as u32;
-                let old = rtf_milli.load(Ordering::SeqCst);
-                let ema = if old == 0 {
-                    sample
-                } else {
-                    (old * 7 + sample * 3) / 10
-                };
-                rtf_milli.store(ema, Ordering::SeqCst);
-
-                match res {
-                    Ok(r) => {
                         if job.generation != GENERATION.load(Ordering::SeqCst) {
                             continue;
                         }
-                        let text = r.trim();
+                        let audio_secs = job.samples.len() as f64 / SAMPLE_RATE as f64;
+                        let started = std::time::Instant::now();
 
-                        if job.is_final {
-                            clear_partial_text(&worker_partial_text);
-                        } else if job.end_sample >= worker_segment_epoch.load(Ordering::SeqCst) {
-                            store_partial_text(&worker_partial_text, text);
-                        }
-                        if !text.is_empty() && gap_pending {
-                            deliver(&mut env, service_obj, "…", true);
-                            gap_pending = false;
-                        }
-                        if !text.is_empty() || job.is_final {
-                            deliver(&mut env, service_obj, text, job.is_final);
+                        let res = engine::transcribe_subtitle(&engine_arc, job.samples);
+                        let elapsed = started.elapsed().as_secs_f64();
+                        log::info!(
+                            "Subtitle {} job: {:.1}s audio in {:.2}s (lag {:.1}s)",
+                            if job.is_final { "final" } else { "partial" },
+                            audio_secs,
+                            elapsed,
+                            lag as f64 / SAMPLE_RATE as f64,
+                        );
+
+                        let sample = (elapsed / audio_secs * 1000.0) as u32;
+                        let old = rtf_milli.load(Ordering::SeqCst);
+                        let ema = if old == 0 {
+                            sample
+                        } else {
+                            (old * 7 + sample * 3) / 10
+                        };
+                        rtf_milli.store(ema, Ordering::SeqCst);
+
+                        match res {
+                            Ok(r) => {
+                                if job.generation != GENERATION.load(Ordering::SeqCst) {
+                                    continue;
+                                }
+                                let text = r.trim();
+
+                                if job.is_final {
+                                    clear_partial_text(&worker_partial_text);
+                                } else if job.end_sample
+                                    >= worker_segment_epoch.load(Ordering::SeqCst)
+                                {
+                                    store_partial_text(&worker_partial_text, text);
+                                }
+                                if !text.is_empty() && gap_pending {
+                                    deliver(&mut env, service_obj, "…", true);
+                                    gap_pending = false;
+                                }
+                                if !text.is_empty() || job.is_final {
+                                    deliver(&mut env, service_obj, text, job.is_final);
+                                }
+                            }
+                            Err(e) => {
+                                log::warn!(
+                                    "subtitle {} job failed ({}); dropping {:.1}s of audio",
+                                    if job.is_final { "final" } else { "partial" },
+                                    e,
+                                    audio_secs,
+                                );
+                                if lost_job_marks_gap(job.is_final) {
+                                    gap_pending = true;
+                                }
+                            }
                         }
                     }
-                    Err(e) => {
+                    _ => {
                         log::warn!(
-                            "subtitle {} job failed ({}); dropping {:.1}s of audio",
+                            "subtitle {} job dropped: engine not loaded yet ({:.1}s of audio)",
                             if job.is_final { "final" } else { "partial" },
-                            e,
-                            audio_secs,
+                            job.samples.len() as f64 / SAMPLE_RATE as f64,
                         );
                         if lost_job_marks_gap(job.is_final) {
                             gap_pending = true;
                         }
                     }
-                }
-            } else {
-                log::warn!(
-                    "subtitle {} job dropped: engine not loaded yet ({:.1}s of audio)",
-                    if job.is_final { "final" } else { "partial" },
-                    job.samples.len() as f64 / SAMPLE_RATE as f64,
-                );
-                if lost_job_marks_gap(job.is_final) {
-                    gap_pending = true;
                 }
             }
 
@@ -701,7 +707,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
@@ -719,7 +725,7 @@ thread_local! {
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleService_pushAudio(
     env: JNIEnv,
     _class: JClass,
