@@ -19,7 +19,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * SPIKE (P4) — hosts a [ComposeView] inside the floating bubble's
+ * Hosts a [ComposeView] inside the floating bubble's
  * accessibility-overlay window with a hand-driven lifecycle.
  *
  * A `Service` is not a `LifecycleOwner`, and the overlay window is
@@ -46,19 +46,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * the service that owns this host.
  *
  * Composition disposal is pinned explicitly to
- * [ViewCompositionStrategy.DisposeOnDetachedFromWindow]: today's
- * overlay tears its view down on `removeView` (theme re-inflation,
- * destroy), and the Compose host keeps that contract instead of the
- * strategy default, which would follow the lifecycle instead.
- * [dispose] is still the hard stop: it destroys the lifecycle, drops
- * the composition synchronously and clears the store, so a destroyed
- * service leaves nothing composed behind.
+ * [ViewCompositionStrategy.DisposeOnDetachedFromWindow]: the overlay
+ * tears its view down on `removeView` (destroy), and the Compose host
+ * keeps that contract instead of the strategy default, which would
+ * follow the lifecycle instead. [dispose] is still the hard stop: it
+ * destroys the lifecycle, drops the composition synchronously and
+ * clears the store, so a destroyed service leaves nothing composed
+ * behind.
  *
- * State flows live here, not in the composable: the service (the
- * implementation PR) pushes a new [BubblePillState] wherever it calls
- * `updatePillGlyph()` today, and the live audio level wherever it
- * calls `WaveformView.setLevel` today (`onAudioLevel`, already posted
- * to the main handler). The composition only reads.
+ * State flows live here, not in the composable: the service pushes a
+ * new [BubblePillState] wherever it called `updatePillGlyph()` in the
+ * View era, the live audio level wherever it called
+ * `WaveformView.setLevel` (`onAudioLevel`, already posted to the main
+ * handler), and the card's [BubbleCardState] wherever it repainted the
+ * card's chrome. The composition only reads.
  */
 class BubbleComposeHost(context: Context) :
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -79,8 +80,30 @@ class BubbleComposeHost(context: Context) :
     /** What the pill paints; written by the owner, read by the composition. */
     val pillState = MutableStateFlow(BubblePillState.RESTING)
 
+    /** What the expanded card paints; written by the owner, read by the composition. */
+    val cardState = MutableStateFlow(BubbleCardState())
+
     /** Latest engine audio level in `[0, 1]`; the waveform's only input. */
     val audioLevel = MutableStateFlow(0f)
+
+    /** Whether the card replaces the pill inside the window. The
+     * service's expand/collapse owns it; the window's own size follows
+     * through the service's window-params work, as before. */
+    val panelOpen = MutableStateFlow(false)
+
+    /** Whether the overlay window is on screen (spike risk R4). The
+     * View era never drew a GONE view, but a composition stays alive
+     * while its view is GONE: the scope controller pushes this with
+     * every show/hide so the waveform's frame loop pauses instead of
+     * composing into a window nobody sees, mid-session hides included. */
+    val windowVisible = MutableStateFlow(true)
+
+    /** Dark theme for the bubble's `AuraTheme`, following the app's
+     * ThemePrefs marker (spike risk R2): the service pushes it at setup
+     * and wherever the View era re-inflated for a theme change, so what
+     * the user picked in Settings is what the bubble wears — not the
+     * host app's night mode underneath it. */
+    val darkTheme = MutableStateFlow(false)
 
     val view: ComposeView = ComposeView(context).apply {
         setViewTreeLifecycleOwner(this@BubbleComposeHost)
@@ -113,8 +136,8 @@ class BubbleComposeHost(context: Context) :
     }
 
     /** Terminal teardown, mirroring the service's `onDestroy` order for
-     * the view today: detach first (the caller removes the view from
-     * the window), then this — destroy, dispose, clear. Idempotent. */
+     * the view: detach first (the caller removes the view from the
+     * window), then this — destroy, dispose, clear. Idempotent. */
     fun dispose() {
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
