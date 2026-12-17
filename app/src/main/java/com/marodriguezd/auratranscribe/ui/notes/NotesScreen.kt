@@ -1,0 +1,301 @@
+package com.marodriguezd.auratranscribe.ui.notes
+
+import android.content.res.Configuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.NotesStore
+import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
+/** The two dialogs of the screen; the editor carries the note being
+ *  edited, or null when writing a new one. */
+private sealed interface NotesDialog {
+    data class Edit(val existing: NotesStore.Entry?) : NotesDialog
+    data class Delete(val note: NotesStore.Entry) : NotesDialog
+}
+
+// The Notes screen: the toolbar with its close button, the subtitle,
+// the notes newest first and the + button, in the house's Compose
+// language. The state and every action stay in NotesActivity; this is
+// rendering only, and the save lambda runs the old dialog's exact
+// validation. The old screen had no search and no row dividers.
+@Composable
+fun NotesScreen(
+    notes: List<NotesStore.Entry>,
+    onBack: () -> Unit,
+    onCopyNote: (String) -> Unit,
+    onSaveNote: (existing: NotesStore.Entry?, typed: String) -> Unit,
+    onDeleteNote: (NotesStore.Entry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dialog by remember { mutableStateOf<NotesDialog?>(null) }
+    val timeFormat = remember {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.getDefault())
+    }
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.notes_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(imageVector = Icons.Filled.Close, contentDescription = null)
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { dialog = NotesDialog.Edit(null) }) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.notes_add),
+                )
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.notes_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+            if (notes.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.notes_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(top = 48.dp, bottom = 16.dp),
+                    )
+                }
+            } else {
+                items(notes, key = { it.timestampMillis }) { note ->
+                    NoteRow(
+                        note = note,
+                        timeLabel = timeFormat.format(Date(note.timestampMillis)),
+                        onCopy = { onCopyNote(note.text) },
+                        onEdit = { dialog = NotesDialog.Edit(note) },
+                        onDelete = { dialog = NotesDialog.Delete(note) },
+                    )
+                }
+            }
+        }
+    }
+    when (val current = dialog) {
+        is NotesDialog.Edit -> NoteEditDialog(
+            existing = current.existing,
+            onConfirm = { typed ->
+                onSaveNote(current.existing, typed)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        is NotesDialog.Delete -> NoteDeleteDialog(
+            onConfirm = {
+                onDeleteNote(current.note)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        null -> Unit
+    }
+}
+
+@Composable
+private fun NoteRow(
+    note: NotesStore.Entry,
+    timeLabel: String,
+    onCopy: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(onClick = onCopy)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = timeLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = note.text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onEdit) {
+            Icon(
+                imageVector = Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.notes_edit),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.notes_delete),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoteEditDialog(
+    existing: NotesStore.Entry?,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember {
+        val initial = existing?.text ?: ""
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (existing != null) R.string.notes_edit_title else R.string.notes_add_title
+                )
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.notes_hint)) },
+                minLines = 3,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
+            )
+        },
+        confirmButton = {
+            AuraTextButton(onClick = { onConfirm(text.text) }) {
+                Text(stringResource(R.string.cw_save))
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun NoteDeleteDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notes_delete_title)) },
+        text = { Text(stringResource(R.string.notes_delete_message)) },
+        confirmButton = {
+            AuraTextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.notes_delete))
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NotesScreenLightPreview() {
+    AuraTheme(darkTheme = false) {
+        NotesScreenPreviewContent()
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun NotesScreenDarkPreview() {
+    AuraTheme(darkTheme = true) {
+        NotesScreenPreviewContent()
+    }
+}
+
+@Composable
+private fun NotesScreenPreviewContent() {
+    NotesScreen(
+        notes = listOf(
+            NotesStore.Entry(1765962000000L, "Comprar café y llamar a Clara"),
+            NotesStore.Entry(1765875600000L, "Dictado que acabó en el portapapeles"),
+        ),
+        onBack = {},
+        onCopyNote = {},
+        onSaveNote = { _, _ -> },
+        onDeleteNote = {},
+    )
+}
