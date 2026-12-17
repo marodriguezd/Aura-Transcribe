@@ -437,30 +437,29 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
                 // An explicit pair wins over a plain multi-word term.
                 if let (Some(pairs), Some(wrong_terms)) =
                     (dict.pairs.get(&window), pair_terms.get(&window))
+                    && let Some(pair) = best_pair(&joined, pairs, wrong_terms)
                 {
-                    if let Some(pair) = best_pair(&joined, pairs, wrong_terms) {
-                        let right = match &segments[word_indices[i]] {
-                            Segment::Word(orig) => pair_replacement(&pair.right, orig),
-                            Segment::Sep(_) => pair.right.clone(),
-                        };
-                        replace_span(&mut output, i, window, &right);
-                        matched = true;
-                        i += window;
-                        break;
-                    }
+                    let right = match &segments[word_indices[i]] {
+                        Segment::Word(orig) => pair_replacement(&pair.right, orig),
+                        Segment::Sep(_) => pair.right.clone(),
+                    };
+                    replace_span(&mut output, i, window, &right);
+                    matched = true;
+                    i += window;
+                    break;
                 }
-                if let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty()) {
-                    if let Some(term) = best_term(&joined, candidates) {
-                        for (j, tw) in term.split_whitespace().enumerate() {
-                            let seg_idx = word_indices[i + j];
-                            if let Segment::Word(orig) = &segments[seg_idx] {
-                                output[seg_idx] = apply_case(tw, orig);
-                            }
+                if let Some(candidates) = dict.multi.get(&window).filter(|c| !c.is_empty())
+                    && let Some(term) = best_term(&joined, candidates)
+                {
+                    for (j, tw) in term.split_whitespace().enumerate() {
+                        let seg_idx = word_indices[i + j];
+                        if let Segment::Word(orig) = &segments[seg_idx] {
+                            output[seg_idx] = apply_case(tw, orig);
                         }
-                        matched = true;
-                        i += window;
-                        break;
                     }
+                    matched = true;
+                    i += window;
+                    break;
                 }
             }
         }
@@ -531,16 +530,16 @@ pub fn correct_with_ephemeral_terms(text: &str, dict: &Dictionary, ephemeral: &[
         // A single-word pair also wins over the plain term and the ephemeral
         // context terms, and its right side is emitted exactly as written
         // (modulo the sentence-initial capital — see `pair_replacement`).
-        if let (Some(pairs), Some(wrong_terms)) = (dict.pairs.get(&1), pair_terms.get(&1)) {
-            if let Some(pair) = best_pair(w, pairs, wrong_terms) {
-                let right = match &segments[word_indices[i]] {
-                    Segment::Word(orig) => pair_replacement(&pair.right, orig),
-                    Segment::Sep(_) => pair.right.clone(),
-                };
-                replace_span(&mut output, i, 1, &right);
-                i += 1;
-                continue;
-            }
+        if let (Some(pairs), Some(wrong_terms)) = (dict.pairs.get(&1), pair_terms.get(&1))
+            && let Some(pair) = best_pair(w, pairs, wrong_terms)
+        {
+            let right = match &segments[word_indices[i]] {
+                Segment::Word(orig) => pair_replacement(&pair.right, orig),
+                Segment::Sep(_) => pair.right.clone(),
+            };
+            replace_span(&mut output, i, 1, &right);
+            i += 1;
+            continue;
         }
         let matched_term = best_term(w, &dict.single).or_else(|| {
             (!ephemeral.is_empty())

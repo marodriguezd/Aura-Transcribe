@@ -81,7 +81,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 2.5.0 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
-| Rust | edition 2021, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
+| Rust | edition 2024, `rust-version` 1.100.1, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
 | transcribe-cpp | 0.6.0 | `Cargo.toml` |
 | llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161` | `crates/aura-llm/Cargo.toml` |
 | cpal / jni | 0.15 / 0.21 | `Cargo.toml` |

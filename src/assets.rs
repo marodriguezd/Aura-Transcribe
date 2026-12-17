@@ -1,9 +1,9 @@
-use jni::objects::JObject;
 use jni::JNIEnv;
+use jni::objects::JObject;
 use std::path::PathBuf;
 
 macro_rules! jni_result {
-    ($env:expr, $ctx:expr, $call:expr) => {{
+    ($env:expr_2021, $ctx:expr_2021, $call:expr_2021) => {{
         match $call {
             Ok(val) => Ok(val),
             Err(e) => {
@@ -17,14 +17,14 @@ macro_rules! jni_result {
 fn jni_get_string(env: &mut JNIEnv, ctx: &str, obj: JObject) -> anyhow::Result<String> {
     let jstr = jni::objects::JString::from(obj);
     // Bind the result before returning so the `JavaStr` temporary is dropped first.
-    let out = match env.get_string(&jstr) {
+
+    match env.get_string(&jstr) {
         Ok(s) => Ok(String::from(s)),
         Err(e) => {
             crate::jni_util::clear_exception(env, ctx);
             Err(anyhow::anyhow!("{}: {}", ctx, e))
         }
-    };
-    out
+    }
 }
 
 pub fn files_dir(env: &mut JNIEnv, context: &JObject) -> anyhow::Result<PathBuf> {

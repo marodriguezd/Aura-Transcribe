@@ -5,7 +5,7 @@ Verifies both directions of the Java <-> Rust bridge:
 
 * every ``native`` method declared under ``app/src/main/java`` has a matching
   exported symbol in ``src/**/*.rs``;
-* every ``#[no_mangle]`` ``pub unsafe extern "system" fn Java_...`` export is
+* every ``#[no_mangle]`` / ``#[unsafe(no_mangle)]`` ``pub unsafe extern "system" fn Java_...`` export is
   consumed by a Java declaration.
 
 Expected symbol (JNI short name): ``Java_`` + mangled package/class path
@@ -521,7 +521,7 @@ def scan_rust(root: Path) -> list[RustExport]:
             # The symbol only exists if the attribute sits between the previous
             # item's closing brace and this signature (literals are stripped).
             window = code[code.rfind("}", 0, match.start()) + 1 : match.start()]
-            if "#[no_mangle]" not in window:
+            if "#[no_mangle]" not in window and "#[unsafe(no_mangle)]" not in window:
                 continue
             exports.append(
                 RustExport(

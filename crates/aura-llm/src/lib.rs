@@ -1,11 +1,11 @@
 pub mod engine;
 pub mod sanitize;
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use jni::objects::{JClass, JObject, JString};
-use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject, JString};
+use jni::sys::{JNI_FALSE, JNI_TRUE, jboolean, jint, jstring};
 
 #[cfg(target_os = "android")]
 mod android_log {
@@ -106,7 +106,7 @@ fn jni_guard<'local, T>(
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeLoadModel(
     mut env: JNIEnv,
     _class: JClass,
@@ -132,7 +132,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeGenerate(
     mut env: JNIEnv,
     _class: JClass,
@@ -173,7 +173,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeCancel(
     mut env: JNIEnv,
     _class: JClass,
@@ -184,7 +184,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeUnload(
     mut env: JNIEnv,
     _class: JClass,

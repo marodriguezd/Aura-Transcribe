@@ -1,5 +1,5 @@
-use aura_core::context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
-use aura_core::corrector::{correct, correct_with_ephemeral, parse_dict, Dictionary};
+use aura_core::context::{DEFAULT_MAX_EPHEMERAL_TERMS, extract_ephemeral_terms};
+use aura_core::corrector::{Dictionary, correct, correct_with_ephemeral, parse_dict};
 
 #[test]
 fn test_negative_sentences_zero_spurious_substitutions() {

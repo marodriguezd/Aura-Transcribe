@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject};
 use once_cell::sync::Lazy;
 
 use crate::audio::{EndpointVad, SendStream, StreamOutcome};
@@ -113,7 +113,7 @@ fn call_partial(env: &mut JNIEnv, obj: &JObject, text: &str, session_id: i32) {
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_initNative(
     env: JNIEnv,
     _class: JClass,
@@ -134,7 +134,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_startListening(
     mut env: JNIEnv,
     _class: JClass,
@@ -231,7 +231,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_stopListening(
     _env: JNIEnv,
     _class: JClass,
@@ -249,7 +249,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(
     _env: JNIEnv,
     _class: JClass,
@@ -270,12 +270,14 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognit
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_destroyNative(
     env: JNIEnv,
     class: JClass,
 ) {
-    Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(env, class);
+    unsafe {
+        Java_com_marodriguezd_auratranscribe_VoiceRecognitionService_cancelNative(env, class);
+    }
 }
 
 fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
@@ -293,16 +295,16 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
     let rms = crate::audio::fast_rms(data);
     let level = (rms * 6.0).clamp(0.0, 1.0);
 
-    if shared.vad.observe(data.len(), level) {
-        if let Ok(mut env) = shared.jvm.attach_current_thread_permanently() {
-            jni_util::call_and_clear(
-                &mut env,
-                shared.target.as_obj(),
-                "onBeginningOfSpeech",
-                "(I)V",
-                &[shared.session_id.into()],
-            );
-        }
+    if shared.vad.observe(data.len(), level)
+        && let Ok(mut env) = shared.jvm.attach_current_thread_permanently()
+    {
+        jni_util::call_and_clear(
+            &mut env,
+            shared.target.as_obj(),
+            "onBeginningOfSpeech",
+            "(I)V",
+            &[shared.session_id.into()],
+        );
     }
 
     let now_ms = shared.vad.elapsed_ms();
@@ -519,10 +521,10 @@ fn finalize_path(streaming_active: bool) -> FinalizePath {
 
 fn clear_session(shared: &Arc<Endpoint>) {
     let mut guard = SESSION.lock().unwrap_or_else(|p| p.into_inner());
-    if let Some(s) = guard.as_ref() {
-        if Arc::ptr_eq(&s.shared, shared) {
-            *guard = None;
-        }
+    if let Some(s) = guard.as_ref()
+        && Arc::ptr_eq(&s.shared, shared)
+    {
+        *guard = None;
     }
 }
 

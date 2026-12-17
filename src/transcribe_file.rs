@@ -1,9 +1,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use jni::JNIEnv;
 use jni::objects::{JClass, JFloatArray, JObject};
 use jni::sys::jint;
-use jni::JNIEnv;
 use once_cell::sync::Lazy;
 
 use crate::engine;
@@ -31,7 +31,7 @@ fn cancel_flag(cancel_slot: &Mutex<Option<Arc<AtomicBool>>>) {
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_initNative(
     env: JNIEnv,
     _class: JClass,
@@ -82,7 +82,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
@@ -95,7 +95,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_transcribeAudio(
     mut env: JNIEnv,
     _class: JClass,
@@ -115,15 +115,15 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
                 .as_ref()
                 .map(|s| (s.jvm.clone(), s.target_ref.clone()))
         };
-        if let Some((jvm, target_ref)) = target {
-            if let Ok(mut env) = jvm.attach_current_thread() {
-                jni_util::notify_status_with_session(
-                    &mut env,
-                    target_ref.as_obj(),
-                    "Error: no audio data to transcribe",
-                    op_id,
-                );
-            }
+        if let Some((jvm, target_ref)) = target
+            && let Ok(mut env) = jvm.attach_current_thread()
+        {
+            jni_util::notify_status_with_session(
+                &mut env,
+                target_ref.as_obj(),
+                "Error: no audio data to transcribe",
+                op_id,
+            );
         }
         return;
     }
@@ -180,33 +180,43 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
         if cancelled.load(Ordering::SeqCst) {
             return;
         }
-        if let Some(eng_arc) = engine::get_engine() {
-            jni_util::notify_status_with_session(&mut env, obj, "Transcribing...", op_id);
+        match engine::get_engine() {
+            Some(eng_arc) => {
+                jni_util::notify_status_with_session(&mut env, obj, "Transcribing...", op_id);
 
-            let res = engine::transcribe_file_shared(&eng_arc, buffer);
+                let res = engine::transcribe_file_shared(&eng_arc, buffer);
 
-            if cancelled.load(Ordering::SeqCst) {
-                return;
-            }
-            match res {
-                Ok(text) => {
-                    if !cancelled.load(Ordering::SeqCst) {
-                        jni_util::notify_text_with_session(&mut env, obj, &text, op_id);
+                if cancelled.load(Ordering::SeqCst) {
+                    return;
+                }
+                match res {
+                    Ok(text) => {
+                        if !cancelled.load(Ordering::SeqCst) {
+                            jni_util::notify_text_with_session(&mut env, obj, &text, op_id);
+                        }
+                    }
+                    Err(e) => {
+                        if !cancelled.load(Ordering::SeqCst) {
+                            jni_util::notify_status_with_session(
+                                &mut env,
+                                obj,
+                                &format!("Error: {}", e),
+                                op_id,
+                            );
+                        }
                     }
                 }
-                Err(e) => {
-                    if !cancelled.load(Ordering::SeqCst) {
-                        jni_util::notify_status_with_session(
-                            &mut env,
-                            obj,
-                            &format!("Error: {}", e),
-                            op_id,
-                        );
-                    }
+            }
+            _ => {
+                if !cancelled.load(Ordering::SeqCst) {
+                    jni_util::notify_status_with_session(
+                        &mut env,
+                        obj,
+                        "Error: model not loaded",
+                        op_id,
+                    );
                 }
             }
-        } else if !cancelled.load(Ordering::SeqCst) {
-            jni_util::notify_status_with_session(&mut env, obj, "Error: model not loaded", op_id);
         }
     });
 }
@@ -214,7 +224,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFileActivity_cancelTranscription(
     _env: JNIEnv,
     _class: JClass,

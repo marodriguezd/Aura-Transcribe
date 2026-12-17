@@ -294,10 +294,10 @@ impl LangGuard {
     /// Record a piece's accepted text, establishing the expected
     /// family from it when none is known yet.
     pub fn observe(&mut self, text: &str) {
-        if self.expected.is_none() {
-            if let Some(script) = dominant_script(text) {
-                self.expected = Some(family_of_script(script));
-            }
+        if self.expected.is_none()
+            && let Some(script) = dominant_script(text)
+        {
+            self.expected = Some(family_of_script(script));
         }
     }
 }

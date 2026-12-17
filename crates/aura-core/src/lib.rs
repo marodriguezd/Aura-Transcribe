@@ -6,11 +6,11 @@ pub mod phonetic;
 
 pub use bigram::{bigram_cosine, compute_bigrams, cosine_similarity_precomputed};
 pub use cleanup::clean_dictation;
-pub use context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
+pub use context::{DEFAULT_MAX_EPHEMERAL_TERMS, extract_ephemeral_terms};
 pub use corrector::{
-    apply_case, best_term, best_term_ephemeral, build_ephemeral_terms, build_term, correct,
-    correct_with_ephemeral, correct_with_ephemeral_terms, is_word_char, parse_dict, tokenize,
-    Dictionary, Segment, Term, MAX_PHONETIC_DISTANCE,
+    Dictionary, MAX_PHONETIC_DISTANCE, Segment, Term, apply_case, best_term, best_term_ephemeral,
+    build_ephemeral_terms, build_term, correct, correct_with_ephemeral,
+    correct_with_ephemeral_terms, is_word_char, parse_dict, tokenize,
 };
 pub use phonetic::{collapse_duplicates, levenshtein_distance, phonetic_distance, phonetic_key};
 

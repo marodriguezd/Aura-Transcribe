@@ -168,11 +168,11 @@ fn load_dict() -> Option<Arc<Dictionary>> {
 
     {
         let cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(cached) = cache.as_ref() {
-            if cached.custom_words_mtime == custom_words_mtime && cached.terms_mtime == terms_mtime
-            {
-                return Some(cached.dict.clone());
-            }
+        if let Some(cached) = cache.as_ref()
+            && cached.custom_words_mtime == custom_words_mtime
+            && cached.terms_mtime == terms_mtime
+        {
+            return Some(cached.dict.clone());
         }
     }
 

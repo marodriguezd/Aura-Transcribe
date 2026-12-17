@@ -1,5 +1,5 @@
-use jni::objects::{JClass, JObject, JString};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject, JString};
 
 use crate::voice_session::VoiceSessionSlot;
 
@@ -8,7 +8,7 @@ static IME_STATE: VoiceSessionSlot = VoiceSessionSlot::new();
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_initNative(
     env: JNIEnv,
     _class: JClass,
@@ -20,7 +20,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMeth
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_cleanupNative(
     _env: JNIEnv,
     _class: JClass,
@@ -31,7 +31,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMeth
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_setEphemeralContext(
     mut env: JNIEnv,
     _class: JClass,
@@ -43,7 +43,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMeth
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_startRecording(
     env: JNIEnv,
     _class: JClass,
@@ -56,7 +56,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMeth
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_stopRecording(
     env: JNIEnv,
     _class: JClass,
@@ -67,7 +67,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMeth
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_RustInputMethodService_cancelRecording(
     env: JNIEnv,
     _class: JClass,
