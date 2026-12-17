@@ -4,9 +4,11 @@
 Verifies both directions of the Java <-> Rust bridge:
 
 * every ``native`` method declared under ``app/src/main/java`` has a matching
-  exported symbol in ``src/**/*.rs``;
+  exported symbol in ``src/**/*.rs`` — a Kotlin ``external fun`` declaration
+  counts exactly like a Java ``native`` one (the 1.3.0 migration moves
+  classes to Kotlin without moving the JNI boundary);
 * every ``#[no_mangle]`` / ``#[unsafe(no_mangle)]`` ``pub unsafe extern "system" fn Java_...`` export is
-  consumed by a Java declaration.
+  consumed by a Java or Kotlin declaration.
 
 Expected symbol (JNI short name): ``Java_`` + mangled package/class path
 (``.`` -> ``_``, ``_`` -> ``_1``, ``$`` -> ``_00024`` for nested classes) +
@@ -60,8 +62,23 @@ class RustExport:
 
 
 PACKAGE_RE = re.compile(r"^\s*package\s+([\w.$]+)\s*;", re.MULTILINE)
+KOTLIN_PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)\s*$", re.MULTILINE)
 
 NATIVE_KEYWORD_RE = re.compile(r"\bnative\b")
+EXTERNAL_KEYWORD_RE = re.compile(r"\bexternal\b")
+# A Kotlin JNI declaration: optional visibility/modifier keywords,
+# `external`, more optional modifiers, then `fun <name>(` (Kotlin allows
+# the modifiers on either side of `external`). Anything else around an
+# `external` keyword is not a declaration shape this gate understands
+# and fails closed below.
+_KOTLIN_MODIFIERS = (
+    r"(?:public|private|protected|internal|override|final|open|abstract|"
+    r"suspend)"
+)
+EXTERNAL_FUN_RE = re.compile(
+    r"(?:" + _KOTLIN_MODIFIERS + r"\s+)*\bexternal\s+(?:"
+    + _KOTLIN_MODIFIERS + r"\s+)*fun\s+([A-Za-z_$][\w$]*)\s*\("
+)
 IDENTIFIER_TAIL_RE = re.compile(r"([A-Za-z_$][\w$]*)\s*$")
 
 CLASS_RE = re.compile(r"\b(?:class|interface|enum|record)\s+([A-Za-z_$][\w$]*)")
@@ -457,8 +474,8 @@ def scan_java(root: Path) -> tuple[list[JavaDecl], list[tuple[str, int]]]:
     if not java_root.is_dir():
         raise GateError(f"Java source tree not found: {java_root}")
     java_files = sorted(java_root.rglob("*.java"))
-    if not java_files:
-        raise GateError(f"no .java files under {java_root}")
+    if not java_files and not any(java_root.rglob("*.kt")):
+        raise GateError(f"no .java or .kt files under {java_root}")
     decls: list[JavaDecl] = []
     unparsed: list[tuple[str, int]] = []
     for path in java_files:
@@ -490,6 +507,60 @@ def scan_java(root: Path) -> tuple[list[JavaDecl], list[tuple[str, int]]]:
                     line=line_of(code, match.start()),
                 )
             )
+    return decls, unparsed
+
+
+def scan_kotlin(root: Path) -> tuple[list[JavaDecl], list[tuple[str, int]]]:
+    """Kotlin ``external fun`` declarations under the same source root.
+
+    Same contract as :func:`scan_java`: the package line carries no
+    semicolon, the enclosing type comes from the same brace frames, and
+    every ``external`` keyword the declaration regex does not consume is
+    reported unparsed so the caller fails closed. ``external`` is only
+    meaningful on a class member, so a declaration outside any class
+    frame is a structural error, as on the Java side.
+    """
+    java_root = root / "app" / "src" / "main" / "java"
+    if not java_root.is_dir():
+        raise GateError(f"Java source tree not found: {java_root}")
+    decls: list[JavaDecl] = []
+    unparsed: list[tuple[str, int]] = []
+    for path in sorted(java_root.rglob("*.kt")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        code = strip_comments_and_strings(text)
+        pkg_match = PACKAGE_RE.search(code) or KOTLIN_PACKAGE_RE.search(code)
+        package = pkg_match.group(1) if pkg_match else ""
+        frames = class_frames(code)
+        consumed: set[int] = set()
+        for match in EXTERNAL_FUN_RE.finditer(code):
+            # The declaration may open with modifiers; the fail-closed
+            # cross-check keys on the `external` keyword itself, whose
+            # first occurrence inside the match is the keyword (no
+            # modifier in the list contains it).
+            keyword = EXTERNAL_KEYWORD_RE.search(match.group(0))
+            external_pos = match.start() + (keyword.start() if keyword else 0)
+            consumed.add(external_pos)
+            class_path = enclosing_class(external_pos, frames)
+            if class_path is None:
+                raise GateError(
+                    f"external declaration outside a class: {path}"
+                )
+            method = match.group(1)
+            decls.append(
+                JavaDecl(
+                    symbol=jni_symbol(package, class_path, method),
+                    package=package,
+                    class_path=class_path,
+                    method=method,
+                    file=relative(path, root),
+                    line=line_of(code, external_pos),
+                )
+            )
+        for match in EXTERNAL_KEYWORD_RE.finditer(code):
+            if match.start() not in consumed:
+                unparsed.append(
+                    (relative(path, root), line_of(code, match.start()))
+                )
     return decls, unparsed
 
 
@@ -548,6 +619,9 @@ def load_allowlist(path: Path | None) -> set[str]:
 def run_gate(root: Path, allowlist_path: Path | None = None) -> int:
     try:
         decls, unparsed = scan_java(root)
+        kotlin_decls, kotlin_unparsed = scan_kotlin(root)
+        decls += kotlin_decls
+        unparsed += kotlin_unparsed
         exports = scan_rust(root)
         allowlist = load_allowlist(allowlist_path)
     except GateError as exc:
@@ -556,23 +630,24 @@ def run_gate(root: Path, allowlist_path: Path | None = None) -> int:
         return 1
 
     print(
-        f"Scanned {len(decls)} Java native declaration(s) "
+        f"Scanned {len(decls)} Java/Kotlin native declaration(s) "
         f"and {len(exports)} Rust JNI export(s)."
     )
 
     errors: list[str] = []
 
-    # Fail closed: a `native` keyword the parser did not turn into a
-    # declaration must never be silently skipped (that is how a declaration
-    # gap would smuggle an UnsatisfiedLinkError past this gate).
+    # Fail closed: a `native`/`external` keyword the parser did not turn
+    # into a declaration must never be silently skipped (that is how a
+    # declaration gap would smuggle an UnsatisfiedLinkError past this
+    # gate).
     if unparsed:
         errors.append(
-            f"ERROR: {len(unparsed)} unparsed `native` declaration(s) — "
+            f"ERROR: {len(unparsed)} unparsed native declaration(s) — "
             f"extend the gate parser"
         )
         for file_name, line in sorted(unparsed):
             errors.append(
-                f"ERROR: {file_name}:{line}: `native` token without a parsed "
+                f"ERROR: {file_name}:{line}: native token without a parsed "
                 f"declaration"
             )
 
