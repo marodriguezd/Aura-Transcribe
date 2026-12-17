@@ -13,7 +13,7 @@ object CredentialRead {
         return legacyValue ?: ""
     }
 
-    interface MarkerDecoder {
+    fun interface MarkerDecoder {
         fun decode(encoded: String): String?
     }
 

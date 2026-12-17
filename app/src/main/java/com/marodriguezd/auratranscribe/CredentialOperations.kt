@@ -5,11 +5,11 @@ import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 class CredentialOperations {
-    interface Operation {
+    fun interface Operation {
         fun run(): Boolean
     }
 
-    interface Completion {
+    fun interface Completion {
         fun onCompleted(success: Boolean)
     }
 
