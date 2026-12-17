@@ -16,13 +16,13 @@ public class StartupMigrationOrderingTest {
 
     @Test
     public void migrationRunsSynchronouslyBeforeTheBootstrapThread() throws IOException {
-        String app = RepoSource.read("app/src/main/java/com/marodriguezd/auratranscribe/App.java");
-        int onCreate = app.indexOf("public void onCreate()");
+        String app = RepoSource.read("app/src/main/java/com/marodriguezd/auratranscribe/App.kt");
+        int onCreate = app.indexOf("override fun onCreate()");
         assertTrue("App.onCreate is missing", onCreate >= 0);
 
         String body = app.substring(onCreate);
         int migrate = body.indexOf("SettingsManager.migrateIfNeeded(this)");
-        int bootstrap = body.indexOf("new Thread(");
+        int bootstrap = body.indexOf("Thread(");
         assertTrue("App.onCreate must call SettingsManager.migrateIfNeeded", migrate >= 0);
         assertTrue("App.onCreate must start its bootstrap work on a background thread",
                 bootstrap > migrate);
@@ -30,15 +30,15 @@ public class StartupMigrationOrderingTest {
 
     @Test
     public void migrationIsNotPostedToAnotherThread() throws IOException {
-        String app = RepoSource.read("app/src/main/java/com/marodriguezd/auratranscribe/App.java");
-        int onCreate = app.indexOf("public void onCreate()");
-        String body = app.substring(onCreate, app.indexOf("\n    @Override", onCreate + 1));
+        String app = RepoSource.read("app/src/main/java/com/marodriguezd/auratranscribe/App.kt");
+        int onCreate = app.indexOf("override fun onCreate()");
+        String body = app.substring(onCreate, app.indexOf("\n    override fun", onCreate + 1));
 
         int migrate = body.indexOf("SettingsManager.migrateIfNeeded(this)");
         String beforeMigration = body.substring(0, migrate);
         assertTrue("the migration must not be deferred with post()",
-                !beforeMigration.contains("post("));
+                !beforeMigration.contains("post(") && !beforeMigration.contains("post {"));
         assertTrue("the migration must not be deferred to an executor",
-                !beforeMigration.contains("execute("));
+                !beforeMigration.contains("execute(") && !beforeMigration.contains("execute {"));
     }
 }
