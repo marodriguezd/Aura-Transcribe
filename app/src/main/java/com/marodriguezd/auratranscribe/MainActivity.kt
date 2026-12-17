@@ -1547,13 +1547,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadCustomWords(): String =
-        MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "")
+        MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "") ?: ""
 
     private fun saveCustomWords(content: String): Boolean {
         val trimmed = content.trim()
         if (trimmed.isEmpty()) {
             MarkerFileHelper.delete(this, MarkerStore.CUSTOM_WORDS)
-            return MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "").isEmpty()
+            return MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "").isNullOrEmpty()
         }
         MarkerFileHelper.writeString(this, MarkerStore.CUSTOM_WORDS, trimmed)
         return trimmed == MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, null)

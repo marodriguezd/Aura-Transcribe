@@ -223,7 +223,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         MarkerIo.executor().execute {
             val snapshot = HashMap<String, String>()
             for (key in CONFIG_KEYS) {
-                snapshot[key] = MarkerFileHelper.readString(this, key, "")
+                snapshot[key] = MarkerFileHelper.readString(this, key, "") ?: ""
             }
             // The engine implements only the CPU backend, and the
             // Models card now says so as plain text instead of offering
@@ -637,7 +637,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
      */
     private fun refreshList() {
         MarkerIo.executor().execute {
-            var active = MarkerFileHelper.readString(this, MarkerStore.ACTIVE_MODEL, "")
+            var active = MarkerFileHelper.readString(this, MarkerStore.ACTIVE_MODEL, "") ?: ""
 
             val names = ArrayList<String>()
             val sizes = HashMap<String, Long>()
