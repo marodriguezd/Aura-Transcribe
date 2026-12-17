@@ -1,6 +1,7 @@
 import com.github.jk1.license.render.*
 import java.io.File
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -310,6 +311,19 @@ android {
     }
 }
 
+// Kotlin (1.3.0 pass 0): AGP 9's built-in Kotlin is live before any .kt
+// source exists, so the migration's first Kotlin file needs no build
+// change; the KGP version (2.5.0) is pinned on the root buildscript
+// classpath, since applying the kotlin-android plugin is forbidden by
+// AGP 9. The toolchain and target match the Java side (17, see
+// compileOptions above).
+kotlin {
+    jvmToolchain(17)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 // The tasks this invocation runs, read once at configuration time: the
 // release-signing guard below consults it.
 val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfterLast(':') }
@@ -365,7 +379,7 @@ dependencies {
     // Material/AppCompat transitively pull the legacy kotlin-stdlib-jdk7/jdk8:1.6.21
     // (via kotlinx-coroutines-android), whose classes were folded into
     // kotlin-stdlib in Kotlin 1.8 — causing duplicate-class build failures.
-    // Align them with the resolved kotlin-stdlib (1.8.22), where they are empty
+    // Align them with the resolved kotlin-stdlib (2.5.0), where they are empty
     // stubs. See https://kotlinlang.org/docs/whatsnew18.html#kotlin-stdlib
     constraints {
         implementation(libs.kotlin.stdlib.jdk7)
