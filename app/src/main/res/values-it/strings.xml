@@ -175,7 +175,6 @@
     <string name="models_backend_desc">L\'inferenza viene eseguita sulla CPU, con accelerazione ARM NEON, dot-product e fp16. È l\'unico motore implementato dall\'app, quindi è l\'unico disponibile qui. L\'accelerazione NPU (NNAPI) e GPU (Vulkan) non è implementata.</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
-    <string name="section_appearance">Aspetto</string>
     <string name="theme_system">Predefinito di sistema</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
@@ -196,7 +195,6 @@
     <string name="voice_help_body">Come usarlo\n• Apri qualsiasi app e tocca il microfono di una tastiera/app supportata. Appare un piccolo pannello, parli, tocchi per fermare e il testo viene inserito. (Attiva «Arresto automatico dopo il silenzio» nelle impostazioni per farlo fermare da solo.)\n\nQuali tastiere aprono il pannello vocale\n• Microsoft SwiftKey (non open source) e la ricerca vocale dei siti web aprono il pannello direttamente.\n• AnySoftKeyboard è la via open source al pannello: il suo tasto microfono lo apre finché nessuna tastiera vocale è attivata sul sistema.\n\nAltre tastiere open source\n• HeliBoard, FlorisBoard, OpenBoard, Fossify Keyboard e Unexpected Keyboard non aprono il pannello: il loro tasto microfono passa alla tastiera «Aura Transcribe». Attivala una volta (vedi «Alternativa: tastiera vocale»), parla lì e torna indietro con il suo tasto di cambio tastiera. FUTO Keyboard include una propria immissione vocale.\n• Gboard usa solo l\'immissione vocale di Google e non può usare affatto questa app.\n\nSe si apre l\'immissione vocale di SwiftKey\n• Impostazioni → Immissione avanzata → disattiva «Immissione vocale multimodale».\n• Poi tocca di nuovo il microfono e scegli «Aura Transcribe».\n\nSe Android chiede quale app usare\n• Scegli «Aura Transcribe» e tocca «Sempre».\n\nSe si apre sempre un\'altra app\n• Apri Impostazioni → App → quell\'app → «Apri per impostazione predefinita» → Cancella impostazioni predefinite, e riprova.</string>
     <string name="pp_card_title">Post-elaborazione con IA</string>
     <string name="pp_card_subtitle">Perfeziona le trascrizioni con un LLM compatibile con OpenAI.</string>
-    <string name="pp_card_button">Impostazioni di post-elaborazione</string>
     <string name="pp_enable">Attiva la post-elaborazione con IA</string>
     <string name="pp_provider">Fornitore</string>
     <string name="pp_api_url">URL di base (compatibile con OpenAI)</string>
@@ -528,6 +526,7 @@
 
     <!-- App UI language (auto = follow system) -->
     <string name="setting_language">Lingua dell\'app</string>
+    <string name="setting_theme">Tema</string>
     <string name="language_auto">Automatico (sistema)</string>
     <string name="ime_subtype_voice">Voce</string>
     <!-- On-device LLM post-processing (local_llm) -->
@@ -541,6 +540,8 @@
     <string name="pp_idle_unload_2min">Dopo 2 minuti</string>
     <string name="pp_idle_unload_5min">Dopo 5 minuti</string>
     <string name="pp_idle_unload_never">Non scaricare mai per inattività</string>
+    <string name="pp_long_texts_label">Testi lunghi</string>
+        <string name="pp_long_texts_value">Solo deterministico</string>
     <string name="pp_local_model_required">Importa e seleziona prima un modello GGUF locale</string>
     <string name="pp_local_engine_unavailable">Il motore LLM locale non è disponibile su questo dispositivo</string>
     <string name="pp_local_models_title">Modelli LLM locali</string>
@@ -613,6 +614,7 @@
     <string name="settings_tab_subtitles">Sottotitoli</string>
     <string name="settings_tab_ai">IA</string>
     <string name="settings_tab_general">Generale</string>
+    <string name="settings_footer_on_device">Tutto viene elaborato su questo dispositivo</string>
     <string name="nav_home">Home</string>
     <string name="nav_dictionary">Dizionario</string>
     <string name="nav_style">Stile</string>
