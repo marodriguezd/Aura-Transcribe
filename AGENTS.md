@@ -242,7 +242,8 @@ different pipeline.
    take back its own previous delivery through the accessibility
    service that inserted it. The other surfaces do not act on the
    signal: the popup and the recognition service hand their results to
-   a caller and own no field, and the IME is frozen (§11.5).
+   a caller and own no field, and the IME (§11.5) does not act on it
+   either.
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -635,22 +636,55 @@ on hardware is device-verified only.
 `CloudAsrRequestsTest`, `FileAudioChunksTest`. The activity flow itself is
 **discipline only** (device-verified).
 
-### 11.5 IME — frozen, out of scope
+### 11.5 IME — Compose, unfrozen by the maintainer's express order
 
-Do not modify `RustInputMethodService.java`, `res/layout/ime_layout.xml`,
-`res/drawable/bg_ime_key.xml`, `res/drawable/bg_ime_record.xml` or
-`res/drawable/bg_dictation_card.xml` (today referenced only by
-`ime_layout.xml`). Floating-card work uses the dedicated
-`overlay_floating_dictation.xml` / `bg_floating_card.xml`. Exceptions
-granted so far, each expressly ordered by the maintainer with the
-affected pin refreshed in the same change: the mechanical package
-rename (PR #84), snippet expansion in the IME (PR #109), the
-localised IME status (PR #115) and the final dictionary stage wiring
-in `commitFinalText`. The IME does not record into
-`DictationHistory`.
-**Enforced by:** `scripts/check_repo_hygiene.py` (check 6: the five files
-are pinned by SHA-256; updating a pin in the same change is the explicit,
-reviewable act of unfreezing).
+The IME was frozen until 2026-12-17, when the maintainer expressly
+unfroze it for the 1.3.0 migration (decision D1, corrected the same
+day: the IME goes to Compose too — total purity, no exceptions). The
+five pinned files are gone or converted: `RustInputMethodService` is
+Kotlin now, its input view is Jetpack Compose (`ui/ime/`:
+`ImeComposeHost` carries the hand-driven lifecycle recipe of the
+bubble host, §11.1; `ImeKeyboard` paints the status row, the
+dictation card, the record surface and the key row), and
+`ime_layout.xml` with its drawables (`bg_ime_key`, `bg_ime_record`,
+`bg_dictation_card`) is deleted. The SHA-256 pins in
+`scripts/check_repo_hygiene.py` were retired in the same change,
+entry by entry, as each file was touched — the sanctioned way to
+lift the freeze. The exceptions granted while the freeze stood
+remain the record: the mechanical package rename (PR #84), snippet
+expansion in the IME (PR #109), the localised IME status (PR #115)
+and the final dictionary stage wiring in `commitFinalText`.
+
+What holds the IME's behaviour now:
+
+- The service's native declarations and the callbacks Rust invokes
+  by name keep their exact names and signatures (§6) — the class is
+  still `.RustInputMethodService`, so the JNI exports do not move.
+- `commitFinalText` remains the single delivery funnel: final
+  dictionary stage → snippet expansion (its cache refreshed off the
+  main thread) → trailing space unless replacing a selection →
+  `commitTranscribedText`, with the edit-observation window opened
+  on what was actually inserted. The IME does not record into
+  `DictationHistory`.
+- Keys fire on DOWN; backspace and space repeat after 400 ms and
+  then every 50 ms. Enter performs the declared editor action
+  (GO/SEARCH/SEND/NEXT without `IME_FLAG_NO_ENTER_ACTION`) or sends
+  a raw ENTER. The post-processing toggle keeps its asynchronous
+  usable-check; switching it off mid-refinement cancels the
+  refinement and re-delivers the raw transcript.
+- Partials paint in the dictation card (unlike the bubble, §11.1);
+  the status line is always localised — the raw engine status goes
+  to the log only (PR #115).
+
+**Enforced by:** `scripts/check_jni_callbacks.py` and
+`scripts/check_jni_parity.py` for the boundary (§6); JVM tests
+`NativeSessionPolicyTest`, `SnippetExpanderTest`,
+`FinalDictionaryStageTest`, `DictationContextTest` and
+`CorrectionLearnerTest` for the funnel's stages. No JVM test drives
+the service itself (no Robolectric/Mockito in this project), so the
+input view's behaviour — window height, insets per OEM, TalkBack,
+first-frame cost — is device-verified under the three-phase
+protocol.
 
 ### 11.6 Home and navigation
 
@@ -798,8 +832,10 @@ tests and both run in the gauntlet. The pre-release policy is
   its closing section (the tracker's §8, next exact action) before making
   changes, and update it in the same working session as any code or
   layout change.
-- **Frozen surfaces:** the IME (§11.5) and Rust (§7) are out of scope
-  unless the maintainer expressly asks. Never weaken or `@Ignore` an
+- **Frozen surfaces:** Rust (§7) is out of scope unless the maintainer
+  expressly asks. The IME was frozen until the maintainer expressly
+  unfroze it for the Compose migration (2026-12-17); it is ordinary
+  code now, with §11.5 as its contract. Never weaken or `@Ignore` an
   existing test to make a change pass.
 
 **Enforced by:** `scripts/check_repo_hygiene.py` keeps the internal
@@ -811,10 +847,9 @@ cannot hold it for you.
 
 Honest list of load-bearing rules that still rest on discipline alone.
 Everything mechanizable that used to sit here — JNI callback
-names/signatures (§6), the frozen-IME hashes (§11.5), the NDK version
-sync (§3) and the `allowBackup`/extraction-rules posture (§4) — gained
-its gate with the gauntlet; what remains has no known cheap machine
-check:
+names/signatures (§6), the NDK version sync (§3) and the
+`allowBackup`/extraction-rules posture (§4) — gained its gate with
+the gauntlet; what remains has no known cheap machine check:
 
 1. **JNI load order (§6)** — the pattern is uniform in code; no test
    pins it.
