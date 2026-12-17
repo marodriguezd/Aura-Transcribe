@@ -50,27 +50,28 @@ pub fn extract_ephemeral_terms(context: &str, max_terms: usize) -> Vec<String> {
         let ends_sentence = token_ends_sentence(raw_token);
 
         let cleaned = raw_token.trim_matches(SURROUNDING_PUNCT);
-        if !cleaned.is_empty() && !is_ignored_noise(cleaned) {
-            if let Some(is_technical) = classify_token(cleaned, token_sentence_start) {
-                dedup
-                    .entry(cleaned.to_lowercase())
-                    .and_modify(|e| {
-                        if is_technical || !e.is_technical {
-                            *e = Candidate {
-                                term: cleaned.to_string(),
-                                is_technical,
-                                pos: token_pos,
-                            };
-                        } else {
-                            e.pos = token_pos;
-                        }
-                    })
-                    .or_insert_with(|| Candidate {
-                        term: cleaned.to_string(),
-                        is_technical,
-                        pos: token_pos,
-                    });
-            }
+        if !cleaned.is_empty()
+            && !is_ignored_noise(cleaned)
+            && let Some(is_technical) = classify_token(cleaned, token_sentence_start)
+        {
+            dedup
+                .entry(cleaned.to_lowercase())
+                .and_modify(|e| {
+                    if is_technical || !e.is_technical {
+                        *e = Candidate {
+                            term: cleaned.to_string(),
+                            is_technical,
+                            pos: token_pos,
+                        };
+                    } else {
+                        e.pos = token_pos;
+                    }
+                })
+                .or_insert_with(|| Candidate {
+                    term: cleaned.to_string(),
+                    is_technical,
+                    pos: token_pos,
+                });
         }
 
         at_sentence_start = ends_sentence;

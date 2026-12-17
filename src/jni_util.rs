@@ -1,8 +1,8 @@
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
 
-use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::JNIEnv;
+use jni::objects::{GlobalRef, JObject, JString, JValue};
 
 struct JvmGlobalRefInner {
     jvm: Arc<jni::JavaVM>,

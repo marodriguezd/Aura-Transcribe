@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use llama_cpp_2::context::params::{KvCacheType, LlamaContextParams};
 use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
@@ -145,13 +145,12 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     let context_size = clamp_context_size(context_size);
 
     let mut guard = lock_state();
-    if let Some(loaded) = guard.as_ref() {
-        if loaded.model_path == trimmed_path
-            && loaded.threads == threads
-            && loaded.context_size == context_size
-        {
-            return Ok(());
-        }
+    if let Some(loaded) = guard.as_ref()
+        && loaded.model_path == trimmed_path
+        && loaded.threads == threads
+        && loaded.context_size == context_size
+    {
+        return Ok(());
     }
 
     if let Some(prev) = guard.take() {

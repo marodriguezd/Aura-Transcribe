@@ -146,51 +146,51 @@ fn remove_fillers(tokens: &[Token]) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
     let mut i = 0;
     while i < tokens.len() {
-        if let Token::Word(w) = &tokens[i] {
-            if FILLERS.contains(&w.to_lowercase().as_str()) {
-                let next = tokens.get(i + 1);
-                if let Some(Token::Sep(sep)) = next {
-                    if is_light_sep(sep) {
-                        // Drop the filler and its trailing separator; when a
-                        // comma was involved and a word follows, keep one
-                        // space so the comma keeps its following space.
-                        let comma = sep.contains(',')
-                            || matches!(out.last(), Some(Token::Sep(s)) if s.trim_end().ends_with(','));
-                        let after = tokens.get(i + 2);
-                        i += 2;
-                        if comma && matches!(after, Some(Token::Word(_))) {
-                            out.push(Token::Sep(" ".to_string()));
-                        }
-                        continue;
-                    }
+        if let Token::Word(w) = &tokens[i]
+            && FILLERS.contains(&w.to_lowercase().as_str())
+        {
+            let next = tokens.get(i + 1);
+            if let Some(Token::Sep(sep)) = next
+                && is_light_sep(sep)
+            {
+                // Drop the filler and its trailing separator; when a
+                // comma was involved and a word follows, keep one
+                // space so the comma keeps its following space.
+                let comma = sep.contains(',')
+                    || matches!(out.last(), Some(Token::Sep(s)) if s.trim_end().ends_with(','));
+                let after = tokens.get(i + 2);
+                i += 2;
+                if comma && matches!(after, Some(Token::Word(_))) {
+                    out.push(Token::Sep(" ".to_string()));
                 }
-                // Filler at the end (or before real punctuation): drop a
-                // trailing comma from the separator before it, if any.
-                enum Trailing {
-                    None,
-                    DropSep,
-                    StripComma,
-                }
-                let action = match out.last() {
-                    Some(Token::Sep(sep)) if is_light_sep(sep) => Trailing::DropSep,
-                    Some(Token::Sep(sep)) if sep.trim_end().ends_with(',') => Trailing::StripComma,
-                    _ => Trailing::None,
-                };
-                match action {
-                    Trailing::DropSep => {
-                        out.pop();
-                    }
-                    Trailing::StripComma => {
-                        if let Some(Token::Sep(sep)) = out.last_mut() {
-                            let trimmed = sep.trim_end().trim_end_matches(',').to_string();
-                            *sep = format!("{trimmed} ");
-                        }
-                    }
-                    Trailing::None => {}
-                }
-                i += 1;
                 continue;
             }
+            // Filler at the end (or before real punctuation): drop a
+            // trailing comma from the separator before it, if any.
+            enum Trailing {
+                None,
+                DropSep,
+                StripComma,
+            }
+            let action = match out.last() {
+                Some(Token::Sep(sep)) if is_light_sep(sep) => Trailing::DropSep,
+                Some(Token::Sep(sep)) if sep.trim_end().ends_with(',') => Trailing::StripComma,
+                _ => Trailing::None,
+            };
+            match action {
+                Trailing::DropSep => {
+                    out.pop();
+                }
+                Trailing::StripComma => {
+                    if let Some(Token::Sep(sep)) = out.last_mut() {
+                        let trimmed = sep.trim_end().trim_end_matches(',').to_string();
+                        *sep = format!("{trimmed} ");
+                    }
+                }
+                Trailing::None => {}
+            }
+            i += 1;
+            continue;
         }
         out.push(tokens[i].clone());
         i += 1;
@@ -551,19 +551,19 @@ fn fire_command(
         Token::Word(w) => Some(w.to_lowercase()),
         _ => None,
     });
-    if let Some(p) = &prev_word {
-        if cmd.block_prev.contains(&p.as_str()) {
-            return None;
-        }
+    if let Some(p) = &prev_word
+        && cmd.block_prev.contains(&p.as_str())
+    {
+        return None;
     }
     let next_word = tokens[end..].iter().find_map(|t| match t {
         Token::Word(w) => Some(w.to_lowercase()),
         _ => None,
     });
-    if let Some(nx) = &next_word {
-        if cmd.block_next.contains(&nx.as_str()) {
-            return None;
-        }
+    if let Some(nx) = &next_word
+        && cmd.block_next.contains(&nx.as_str())
+    {
+        return None;
     }
     match cmd.kind {
         CommandKind::Punct(ch) => {
@@ -659,10 +659,10 @@ fn fire_command(
             // punctuation, a break, or one a command just emitted).
             let mut bounds: Vec<usize> = Vec::new();
             for (idx, t) in out.iter().enumerate() {
-                if let Token::Sep(s) = t {
-                    if s.chars().any(|c| matches!(c, '.' | '!' | '?' | '…' | '\n')) {
-                        bounds.push(idx);
-                    }
+                if let Token::Sep(s) = t
+                    && s.chars().any(|c| matches!(c, '.' | '!' | '?' | '…' | '\n'))
+                {
+                    bounds.push(idx);
                 }
             }
             let last = *bounds.last()?;
@@ -718,20 +718,19 @@ fn resolve_commands(tokens: &[Token]) -> Vec<Token> {
     let mut open_parens = 0usize;
     let mut i = 0;
     while i < tokens.len() {
-        if matches!(tokens[i], Token::Word(_)) {
-            if let Some((cmd, end)) = match_command(tokens, i) {
-                if let Some(next) = fire_command(
-                    cmd,
-                    tokens,
-                    end,
-                    &mut out,
-                    &mut open_quotes,
-                    &mut open_parens,
-                ) {
-                    i = next;
-                    continue;
-                }
-            }
+        if matches!(tokens[i], Token::Word(_))
+            && let Some((cmd, end)) = match_command(tokens, i)
+            && let Some(next) = fire_command(
+                cmd,
+                tokens,
+                end,
+                &mut out,
+                &mut open_quotes,
+                &mut open_parens,
+            )
+        {
+            i = next;
+            continue;
         }
         if let Token::Sep(s) = &tokens[i] {
             for c in s.chars() {
@@ -845,10 +844,10 @@ fn es_unit(w: &str) -> Option<u32> {
 fn parse_es_tail(words: &[String], i: usize) -> Option<(u32, usize)> {
     let w = words.get(i)?.as_str();
     if let Some(t) = es_tens(w) {
-        if words.get(i + 1).map(String::as_str) == Some("y") {
-            if let Some(u) = words.get(i + 2).and_then(|n| es_unit(n)) {
-                return Some((t + u, i + 3));
-            }
+        if words.get(i + 1).map(String::as_str) == Some("y")
+            && let Some(u) = words.get(i + 2).and_then(|n| es_unit(n))
+        {
+            return Some((t + u, i + 3));
         }
         return Some((t, i + 1));
     }
@@ -1014,10 +1013,10 @@ fn parse_en_group(words: &[String], i: usize) -> Option<(u32, usize)> {
     };
     if let Some(m) = mult {
         let base = m * 100;
-        if words.get(i + 2).map(String::as_str) == Some("and") {
-            if let Some((t, e)) = parse_en_tail(words, i + 3) {
-                return Some((base + t, e));
-            }
+        if words.get(i + 2).map(String::as_str) == Some("and")
+            && let Some((t, e)) = parse_en_tail(words, i + 3)
+        {
+            return Some((base + t, e));
         }
         if let Some((t, e)) = parse_en_tail(words, i + 2) {
             return Some((base + t, e));
@@ -1030,10 +1029,10 @@ fn parse_en_group(words: &[String], i: usize) -> Option<(u32, usize)> {
 /// What may follow `thousand`: a full group, or `and` plus a sub-hundred
 /// tail ("one thousand and five").
 fn parse_en_after_thousand(words: &[String], j: usize) -> Option<(u32, usize)> {
-    if words.get(j).map(String::as_str) == Some("and") {
-        if let Some((t, e)) = parse_en_tail(words, j + 1) {
-            return Some((t, e));
-        }
+    if words.get(j).map(String::as_str) == Some("and")
+        && let Some((t, e)) = parse_en_tail(words, j + 1)
+    {
+        return Some((t, e));
     }
     parse_en_group(words, j)
 }
@@ -1227,12 +1226,11 @@ fn number_span_ok(
         // An idiom head behind the Spanish `de` continuation blocks the
         // phrase just as it does directly after it
         // (`un millón de gracias`, `dos millones de veces`).
-        if next == "de" {
-            if let Some(after_de) = words.get(end + 1).map(String::as_str) {
-                if NUMBER_BLOCK_NEXT.contains(&after_de) || after_de == "veces" {
-                    return false;
-                }
-            }
+        if next == "de"
+            && let Some(after_de) = words.get(end + 1).map(String::as_str)
+            && (NUMBER_BLOCK_NEXT.contains(&after_de) || after_de == "veces")
+        {
+            return false;
         }
         // Hyperbole with a spelled-out round scale: "dos mil veces",
         // "a thousand times", "dos millones de veces" — the count is

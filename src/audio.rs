@@ -1,10 +1,10 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use jni::objects::JObject;
 use jni::JNIEnv;
+use jni::objects::JObject;
 
 use crate::engine;
 use crate::jni_util::JvmGlobalRef;
