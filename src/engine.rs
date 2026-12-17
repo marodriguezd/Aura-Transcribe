@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use jni::objects::JObject;
 use jni::JNIEnv;
+use jni::objects::JObject;
 
 use crate::assets;
 use crate::jni_util::JvmGlobalRef;
@@ -540,7 +540,7 @@ impl Drop for AsrBusyGuard {
 fn purge_native_allocator() {
     const M_PURGE: libc::c_int = -101;
     const M_PURGE_ALL: libc::c_int = -104;
-    extern "C" {
+    unsafe extern "C" {
         fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
     }
     // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly.
@@ -885,7 +885,7 @@ pub fn unload_if_idle() -> bool {
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeUnloadIfIdle(
     env: JNIEnv,
     _class: jni::objects::JClass,
@@ -913,7 +913,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeCorrectText(
     mut env: JNIEnv,
     _class: jni::objects::JClass,
@@ -962,7 +962,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeIsScratchCommand(
     mut env: JNIEnv,
     _class: jni::objects::JClass,
@@ -1061,16 +1061,15 @@ pub fn ensure_loaded_from_thread(target_ref: &JvmGlobalRef) -> Result<(), String
             *state = LoadState::Loading;
             drop(state);
 
-            let result = if let Ok(mut env) = jvm.attach_current_thread() {
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let result = match jvm.attach_current_thread() {
+                Ok(mut env) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     do_load(&mut env, target_ref.as_obj())
                 }))
                 .unwrap_or_else(|_| {
                     log::error!("model load panicked; reporting failure for retry");
                     Err("model load failed unexpectedly, please try again".to_string())
-                })
-            } else {
-                Err("Failed to attach JNI thread".to_string())
+                }),
+                _ => Err("Failed to attach JNI thread".to_string()),
             };
 
             let mut state = lock.lock().unwrap_or_else(|p| p.into_inner());

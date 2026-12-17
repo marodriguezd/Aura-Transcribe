@@ -1,12 +1,12 @@
 use crate::engine;
 use crate::jni_util::JvmGlobalRef;
-use jni::objects::{JClass, JObject};
 use jni::JNIEnv;
+use jni::objects::{JClass, JObject};
 
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_ModelsActivity_reloadModelNative(
     env: JNIEnv,
     _class: JClass,

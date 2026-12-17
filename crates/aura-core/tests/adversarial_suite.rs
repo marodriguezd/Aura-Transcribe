@@ -206,7 +206,7 @@ fn test_large_repetitive_fuzz_stress() {
 
 #[test]
 fn test_tokenize_and_diacritics_preservation() {
-    use aura_core::corrector::{correct, tokenize, Segment};
+    use aura_core::corrector::{Segment, correct, tokenize};
 
     let sample = "¡Hola, señor! ¿Cómo estás hoy en el año 2026? Pingüino y cigüeña.";
     let tokens = tokenize(sample);
@@ -226,7 +226,7 @@ fn test_tokenize_and_diacritics_preservation() {
 
 #[test]
 fn test_ephemeral_pipeline_unicode_punctuation_and_priority() {
-    use aura_core::context::{extract_ephemeral_terms, DEFAULT_MAX_EPHEMERAL_TERMS};
+    use aura_core::context::{DEFAULT_MAX_EPHEMERAL_TERMS, extract_ephemeral_terms};
     use aura_core::corrector::{correct_with_ephemeral, parse_dict};
 
     let screen_context = "¡Hola! En Málaga trabajamos con (Nemotron3), «Peña», \
