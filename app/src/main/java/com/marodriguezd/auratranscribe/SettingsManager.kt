@@ -33,7 +33,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
 
     override fun isPostProcessSwitchedOn(): Boolean {
         return isPostProcessMarkerSet()
-            && isProviderAvailable(getProviderId())
+            && isProviderAvailable(providerId)
     }
 
     fun isPostProcessMarkerSet(): Boolean {
@@ -45,14 +45,14 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     }
 
     fun setPostProcessEnabled(enabled: Boolean) {
-        val effective = enabled && isProviderAvailable(getProviderId())
+        val effective = enabled && isProviderAvailable(providerId)
         sCachedMarkerEnabled = effective
         MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective)
         if (!effective) unloadLocalLlmAsync()
     }
 
     fun setPostProcessEnabledAsync(enabled: Boolean) {
-        val effective = enabled && isProviderAvailable(getProviderId())
+        val effective = enabled && isProviderAvailable(providerId)
         sCachedMarkerEnabled = effective
         CREDENTIAL_OPS.submit(
             {
@@ -113,7 +113,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     ) {
         val cb = callback ?: return
         CREDENTIAL_OPS.submitValue(
-            { resolve.apply(getProviderId()) },
+            { resolve.apply(providerId) },
             callbackExecutor,
             { result -> cb.accept(result == true) }
         )
@@ -129,7 +129,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     private fun readApiKeyOnLane(): ApiKeyRead {
         val own = readOwnApiKeyOnLane()
         if (own.status() != ApiKeyRead.Status.ABSENT) return own
-        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+        if (!ByokKeySharing.providersCoincide(providerId, getCloudAsrProviderId())) {
             return own
         }
         return ByokKeySharing.withFallback(own, readOwnCloudAsrApiKeyOnLane())
@@ -167,14 +167,15 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         writeMarker(MarkerStore.PP_API_URL, url)
     }
 
-    override fun getProviderId(): String {
-        val cached = sCachedProviderId
-        if (cached != null) return cached
-        val value = readMarker(MarkerStore.PP_PROVIDER)
-        val resolved = if (value == null || value.isEmpty()) "custom" else value
-        sCachedProviderId = resolved
-        return resolved
-    }
+    override val providerId: String
+        get() {
+            val cached = sCachedProviderId
+            if (cached != null) return cached
+            val value = readMarker(MarkerStore.PP_PROVIDER)
+            val resolved = if (value == null || value.isEmpty()) "custom" else value
+            sCachedProviderId = resolved
+            return resolved
+        }
 
     fun setProviderId(id: String?) {
         val resolved = if (id == null || id.isEmpty()) "custom" else id
@@ -224,11 +225,10 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         )
     }
 
-    override fun getIdleUnloadPreference(): DeviceMemoryPolicy.IdleUnloadPreference {
-        return DeviceMemoryPolicy.parseIdleUnloadPreference(
+    override val idleUnloadPreference: DeviceMemoryPolicy.IdleUnloadPreference
+        get() = DeviceMemoryPolicy.parseIdleUnloadPreference(
             readMarker(MarkerStore.PP_LOCAL_IDLE_UNLOAD)
         )
-    }
 
     fun setIdleUnloadPreference(preference: DeviceMemoryPolicy.IdleUnloadPreference?) {
         writeMarker(
@@ -237,19 +237,20 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         )
     }
 
-    override fun getDeviceRamTier(): DeviceMemoryPolicy.RamTier {
-        try {
-            val am = appContext.getSystemService(Context.ACTIVITY_SERVICE)
-                as? android.app.ActivityManager
-            if (am != null) {
-                val mi = android.app.ActivityManager.MemoryInfo()
-                am.getMemoryInfo(mi)
-                return DeviceMemoryPolicy.classifyTier(mi.totalMem, am.isLowRamDevice)
+    override val deviceRamTier: DeviceMemoryPolicy.RamTier
+        get() {
+            try {
+                val am = appContext.getSystemService(Context.ACTIVITY_SERVICE)
+                    as? android.app.ActivityManager
+                if (am != null) {
+                    val mi = android.app.ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(mi)
+                    return DeviceMemoryPolicy.classifyTier(mi.totalMem, am.isLowRamDevice)
+                }
+            } catch (ignored: Exception) {
             }
-        } catch (ignored: Exception) {
+            return DeviceMemoryPolicy.RamTier.BASELINE_4GB
         }
-        return DeviceMemoryPolicy.RamTier.BASELINE_4GB
-    }
 
     private fun readIntMarker(fileName: String, defaultValue: Int): Int {
         val raw = readMarker(fileName)
@@ -262,7 +263,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     }
 
     override fun getEffectiveApiUrl(): String {
-        val p = providerById(getProviderId())
+        val p = providerById(providerId)
         if (p.baseUrl != null) return p.baseUrl
         return getApiUrl()
     }
@@ -350,7 +351,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     private fun readCloudAsrApiKeyOnLane(): ApiKeyRead {
         val own = readOwnCloudAsrApiKeyOnLane()
         if (own.status() != ApiKeyRead.Status.ABSENT) return own
-        if (!ByokKeySharing.providersCoincide(getProviderId(), getCloudAsrProviderId())) {
+        if (!ByokKeySharing.providersCoincide(providerId, getCloudAsrProviderId())) {
             return own
         }
         return ByokKeySharing.withFallback(own, readOwnApiKeyOnLane())
