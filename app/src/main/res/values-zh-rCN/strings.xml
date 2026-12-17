@@ -176,7 +176,6 @@
     <string name="models_backend_desc">推理在 CPU 上运行，使用 ARM NEON 点积和 fp16 加速。这是引擎实现的唯一后端，也是此处提供的唯一选项。NPU（NNAPI）和 GPU（Vulkan）加速尚未实现。</string>
     <string name="models_backend_cpu">CPU（ARM NEON + 点积 + fp16）</string>
 
-    <string name="section_appearance">外观</string>
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
@@ -199,7 +198,6 @@
     <!-- AI post-processing (fork addition) -->
     <string name="pp_card_title">AI 后期处理</string>
     <string name="pp_card_subtitle">用兼容 OpenAI 的 LLM 润色转写结果。</string>
-    <string name="pp_card_button">后期处理设置</string>
     <string name="pp_enable">启用 AI 后期处理</string>
     <string name="pp_provider">服务商</string>
     <string name="pp_api_url">基础 URL（兼容 OpenAI）</string>
@@ -549,6 +547,7 @@
 
     <!-- App UI language (auto = follow system) -->
     <string name="setting_language">应用语言</string>
+    <string name="setting_theme">主题</string>
     <string name="language_auto">自动（跟随系统）</string>
     <string name="ime_subtype_voice">语音</string>
     <!-- On-device LLM post-processing (local_llm) -->
@@ -562,6 +561,8 @@
     <string name="pp_idle_unload_2min">2 分钟后</string>
     <string name="pp_idle_unload_5min">5 分钟后</string>
     <string name="pp_idle_unload_never">空闲时从不卸载</string>
+    <string name="pp_long_texts_label">长文本</string>
+        <string name="pp_long_texts_value">仅确定性处理</string>
     <string name="pp_local_model_required">请先导入并选择一个本地 GGUF 模型</string>
     <string name="pp_local_engine_unavailable">此设备不支持本地 LLM 引擎</string>
     <string name="pp_local_models_title">本地 LLM 模型</string>
@@ -634,6 +635,7 @@
     <string name="settings_tab_subtitles">字幕</string>
     <string name="settings_tab_ai">AI</string>
     <string name="settings_tab_general">通用</string>
+    <string name="settings_footer_on_device">一切都在此设备上处理</string>
     <string name="nav_home">首页</string>
     <string name="nav_dictionary">词典</string>
     <string name="nav_style">风格</string>

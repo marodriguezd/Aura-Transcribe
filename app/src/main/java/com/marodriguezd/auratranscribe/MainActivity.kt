@@ -6,7 +6,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,16 +15,8 @@ import android.speech.RecognizerIntent
 import android.text.TextUtils
 import android.util.Log
 import android.util.SparseArray
-import android.util.TypedValue
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CompoundButton
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioGroup
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -47,12 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import androidx.core.widget.ImageViewCompat
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.components.AuraBottomBar
 import com.marodriguezd.auratranscribe.ui.components.AuraDestination
@@ -61,6 +50,8 @@ import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryState
 import com.marodriguezd.auratranscribe.ui.home.HomePipelineState
 import com.marodriguezd.auratranscribe.ui.home.HomeScreen
 import com.marodriguezd.auratranscribe.ui.home.HomeSetupState
+import com.marodriguezd.auratranscribe.ui.settings.SettingsScreen
+import com.marodriguezd.auratranscribe.ui.settings.SettingsState
 import com.marodriguezd.auratranscribe.ui.style.StyleProfileItem
 import com.marodriguezd.auratranscribe.ui.style.StyleScreen
 import com.marodriguezd.auratranscribe.ui.style.StyleState
@@ -83,9 +74,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * `activity_main` view tree — toolbar plus the four destination
  * containers — inflated once in [onCreate] and bound exactly as the
  * view-based activity bound it. Home's container is a [ComposeView]
- * running [HomeScreen] since the P2 home piece and Dictionary's runs
- * DictionaryScreen since the P2 dictionary piece; the other
- * destinations' contents stay views until their P2 screen rewrites.
+ * running [HomeScreen] since the P2 home piece, Dictionary's runs
+ * DictionaryScreen since the P2 dictionary piece, Style's runs
+ * StyleScreen since the P2 style piece and Settings' runs
+ * SettingsScreen since the P2 settings piece: every destination is
+ * Compose now, and only the toolbar above them stays a view.
  *
  * The base class stays [AppCompatActivity] (a ComponentActivity, so
  * [setContent] applies unchanged): the hosted views are inflated through
@@ -176,13 +169,9 @@ class MainActivity : AppCompatActivity() {
                 pendingFloatingStart = false
                 val granted = result[Manifest.permission.RECORD_AUDIO]
                 if (granted == true) {
-                    val switchFloating =
-                        contentRoot.findViewById<MaterialSwitch>(R.id.switch_floating_mode)
-                    if (switchFloating != null) {
-                        switchFloating.isChecked = true
-                    } else {
-                        startFloatingService()
-                    }
+                    // The answer the switch flow was waiting on: run
+                    // the turn-on again, now with the mic granted.
+                    onFloatingModeChange(true)
                 } else {
                     snackbar(getString(R.string.floating_need_mic_body))
                 }
@@ -292,12 +281,15 @@ class MainActivity : AppCompatActivity() {
     private val modelProbeGeneration = AtomicInteger()
     private var modelProbeInFlight = false
 
-    private lateinit var statusText: TextView
-    private lateinit var voiceStatusText: TextView
-    private lateinit var voiceStatusIcon: ImageView
-    private lateinit var voiceGrantButton: Button
-    private lateinit var voiceTryButton: Button
-    private lateinit var startSubsButton: Button
+    // Settings (Compose since the P2 settings piece): the screen
+    // renders this state; the activity keeps every load, write and
+    // permission flow the view binds ran, with their exact bodies.
+    // The engine status line the first-run flows write to is the
+    // state's modelStatus field. The mic test's level is its own
+    // state: it changes at audio rate, and the screen's level view
+    // reads it without re-rendering the whole destination.
+    private var settings by mutableStateOf(SettingsState())
+    private var micLevel by mutableStateOf(0f)
 
     // Dictionary (Compose since the P2 dictionary piece): the editor
     // that used to be CustomWordsActivity lives in the destination
@@ -367,11 +359,6 @@ class MainActivity : AppCompatActivity() {
     private var styleUseBusy = false
     private var styleAutoBusy = false
 
-    /** Direct-use lookup on the hosted root (the layout guarantees the
-     *  view, exactly as the old Activity.findViewById call sites did). */
-    @Suppress("UNCHECKED_CAST")
-    private fun <T : View> find(id: Int): T = contentRoot.findViewById(id) as T
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -381,20 +368,13 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT
         )
 
-        bindHeaderActions()
+        bindSettings()
         setupBottomNav(savedInstanceState)
         bindStyle()
         bindHome()
         bindDictionary()
-        bindMarkerSwitches()
-        setupSubtitleLines()
-        setupLanguageSpinner()
-        setupThemeGroup()
 
         updateVoiceInputStatus()
-        bindFloatingModeControls()
-        bindMicModeControls()
-        setupMicDiagnostics()
 
         ModelDownloadService.addListener(firstRunDownloadListener)
         maybeDownloadDebugModel()
@@ -763,173 +743,206 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindHeaderActions() {
-        statusText = find(R.id.text_status)
-        voiceStatusText = find(R.id.text_voice_status)
-        voiceStatusIcon = find(R.id.img_voice_status)
-        voiceGrantButton = find(R.id.btn_voice_grant)
-        voiceTryButton = find(R.id.btn_voice_try)
-        startSubsButton = find(R.id.btn_subs_start)
-        val imeSettingsButton = find<Button>(R.id.btn_ime_settings)
-        val voiceHelpButton = find<Button>(R.id.btn_voice_help)
-
-        voiceGrantButton.setOnClickListener { checkAndRequestPermissions() }
-        voiceTryButton.setOnClickListener { launchVoiceTest() }
-        voiceHelpButton.setOnClickListener { showHelpDialog() }
-        imeSettingsButton.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-        startSubsButton.setOnClickListener {
-            startActivity(Intent(this, LiveSubtitleActivity::class.java))
-        }
-
-        openOnClick(R.id.btn_models, ModelsActivity::class.java)
-        openOnClick(R.id.btn_post_process, PostProcessSettingsActivity::class.java)
-        bindBackupActions()
-    }
-
-    private fun bindBackupActions() {
-        val exportButton = contentRoot.findViewById<View>(R.id.btn_backup_export)
-        if (exportButton != null) {
-            exportButton.setOnClickListener {
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                intent.addCategory(Intent.CATEGORY_OPENABLE)
-                intent.type = "application/json"
-                intent.putExtra(Intent.EXTRA_TITLE, "aura-backup.json")
-                backupExportLauncher.launch(intent)
-            }
-        }
-        val importButton = contentRoot.findViewById<View>(R.id.btn_backup_import)
-        if (importButton != null) {
-            importButton.setOnClickListener {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                intent.addCategory(Intent.CATEGORY_OPENABLE)
-                intent.type = "application/json"
-                backupImportLauncher.launch(intent)
-            }
-        }
-    }
-
-    private fun openOnClick(viewId: Int, target: Class<*>) {
-        find<View>(viewId).setOnClickListener {
-            startActivity(Intent(this, target))
-        }
-    }
-
-    private fun bindMarkerSwitches() {
-        bindMarkerSwitch(R.id.switch_auto_record, MarkerStore.AUTO_RECORD, false)
-        bindMarkerSwitch(R.id.switch_select_transcription, MarkerStore.SELECT_TRANSCRIPTION, false)
-        bindMarkerSwitch(R.id.switch_pause_audio, MarkerStore.PAUSE_AUDIO, false)
-        bindMarkerSwitch(R.id.switch_record_background, MarkerStore.STOP_ON_HIDE, true)
-        bindMarkerSwitch(R.id.switch_auto_stop, MarkerStore.AUTO_STOP, false)
-        bindCleanupSwitch()
-    }
-
     /**
-     * The dictation-cleanup switch is a flag marker (absent = on), not an
-     * existence marker, so it binds through [SettingsManager] like
-     * the floating field-scope switch instead of [bindMarkerSwitch].
-     * The Rust engine reads the same marker on every final dictation.
+     * Settings (Compose since the P2 settings piece): the screen
+     * renders the activity's [settings] state and reports every action
+     * back here, so the loads, the writes and the permission flows run
+     * exactly as the view binds ran them. The initial state is the old
+     * binds' initial derivation (the theme group's check, the language
+     * spinner's selection, the marker switches' existence reads, the
+     * mic test's device line); the refresh steps below then re-derive
+     * the floating and mic states, as the binds' own refreshes did.
      */
-    private fun bindCleanupSwitch() {
-        val cleanupSwitch =
-            contentRoot.findViewById<MaterialSwitch>(R.id.switch_dictation_cleanup) ?: return
-        cleanupSwitch.isChecked = SettingsManager(this).isDictationCleanupEnabled
-        cleanupSwitch.setOnCheckedChangeListener { _, isChecked ->
-            SettingsManager(this).setDictationCleanupEnabled(isChecked)
-        }
-    }
-
-    private fun setupSubtitleLines() {
-        val subsLinesGroup = find<RadioGroup>(R.id.rg_subtitle_lines)
-        val subsLines = SubtitlePrefs.getMaxLines(this)
-        if (subsLines == 4) {
-            subsLinesGroup.check(R.id.rb_subs_4)
-        } else if (subsLines == 0) {
-            subsLinesGroup.check(R.id.rb_subs_all)
-        } else {
-            subsLinesGroup.check(R.id.rb_subs_2)
-        }
-        subsLinesGroup.setOnCheckedChangeListener { _, checkedId ->
-            val lines = if (checkedId == R.id.rb_subs_4) 4
-            else if (checkedId == R.id.rb_subs_all) 0 else 2
-            SubtitlePrefs.setMaxLines(this, lines)
-        }
-    }
-
-    private fun setupLanguageSpinner() {
-        val languageSpinner = contentRoot.findViewById<Spinner>(R.id.spinner_language)
-        if (languageSpinner != null) {
-            val languageTags = ArrayList<String>()
-            languageTags.add(LocalePrefs.AUTO)
-            languageTags.addAll(LocalePrefs.SUPPORTED)
-            val languageLabels = ArrayList<String>()
-            for (tag in languageTags) {
-                if (LocalePrefs.AUTO == tag) {
-                    languageLabels.add(getString(R.string.language_auto))
-                } else {
-                    languageLabels.add(LocalePrefs.nativeName(tag))
-                }
-            }
-            val languageAdapter = ArrayAdapter(
-                this,
-                android.R.layout.simple_spinner_item,
-                languageLabels
-            )
-            languageAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
-            )
-            languageSpinner.adapter = languageAdapter
-            val currentTag = LocalePrefs.getTag(this)
-            val selected = languageTags.indexOf(currentTag)
-            var languageInit = true
-            languageSpinner.setSelection(Math.max(selected, 0), false)
-            languageSpinner.onItemSelectedListener =
-                object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(
-                        parent: AdapterView<*>?,
-                        view: View?,
-                        position: Int,
-                        id: Long
-                    ) {
-                        if (languageInit) {
-                            languageInit = false
-                            return
+    private fun bindSettings() {
+        val settingsManager = SettingsManager(this)
+        settings = SettingsState(
+            themeMode = ThemePrefs.getMode(this),
+            languageTag = LocalePrefs.getTag(this),
+            voiceMessage = getString(R.string.voice_status_ready),
+            connectedMicsText = getString(R.string.desc_audio_input),
+            micDeviceText = getString(
+                R.string.mic_test_active_device,
+                AudioDeviceManager.getActiveInputDeviceName(this)
+            ),
+            modelStatus = getString(R.string.status_checking),
+            idleUnload = settingsManager.idleUnloadPreference,
+            autoRecord = MarkerFileHelper.exists(this, MarkerStore.AUTO_RECORD),
+            pauseAudio = MarkerFileHelper.exists(this, MarkerStore.PAUSE_AUDIO),
+            selectTranscription =
+                MarkerFileHelper.exists(this, MarkerStore.SELECT_TRANSCRIPTION),
+            recordBackground = !MarkerFileHelper.exists(this, MarkerStore.STOP_ON_HIDE),
+            autoStop = MarkerFileHelper.exists(this, MarkerStore.AUTO_STOP),
+            dictationCleanup = settingsManager.isDictationCleanupEnabled,
+            subtitleLines = SubtitlePrefs.getMaxLines(this),
+        )
+        val settingsView = contentRoot.findViewById<ComposeView>(R.id.scroll_settings)
+        settingsView.setContent {
+            AuraTheme {
+                SettingsScreen(
+                    state = settings,
+                    micLevel = micLevel,
+                    onThemeChange = { setThemeMode(it) },
+                    onLanguageChange = { setLanguageTag(it) },
+                    onVoiceGrantClick = { checkAndRequestPermissions() },
+                    onVoiceTryClick = { launchVoiceTest() },
+                    onVoiceHelpClick = { showHelpDialog() },
+                    onFloatingChange = { onFloatingModeChange(it) },
+                    onOverlayPermissionClick = {
+                        if (!RestrictedSettingsGuide.showIfNeeded(
+                                this,
+                                RestrictedSettingsGuide.Target.OVERLAY,
+                                this::openOverlayPermissionSettings, null
+                            )
+                        ) {
+                            openOverlayPermissionSettings()
                         }
-                        val tag = languageTags[position]
-                        if (tag != LocalePrefs.getTag(this@MainActivity)) {
-                            LocalePrefs.setTag(this@MainActivity, tag)
+                    },
+                    onAccessibilityPermissionClick = {
+                        try {
+                            startActivity(
+                                Intent(this, AccessibilityDisclosureActivity::class.java)
+                            )
+                        } catch (t: RuntimeException) {
+                            Log.e(TAG, "Error opening the accessibility disclosure", t)
                         }
+                    },
+                    onFieldScopeChange = { onFieldScopeChange(it) },
+                    onMicModeChange = { onMicModeChange(it) },
+                    onMicTestClick = {
+                        if (isMicTesting) stopMicTest() else startMicTest()
+                    },
+                    onSubsStartClick = {
+                        startActivity(Intent(this, LiveSubtitleActivity::class.java))
+                    },
+                    onModelsClick = {
+                        startActivity(Intent(this, ModelsActivity::class.java))
+                    },
+                    onPostProcessClick = {
+                        startActivity(Intent(this, PostProcessSettingsActivity::class.java))
+                    },
+                    onIdleUnloadChange = { preference ->
+                        SettingsManager(this).setIdleUnloadPreference(preference)
+                        settings = settings.copy(idleUnload = preference)
+                    },
+                    onImeSettingsClick = {
+                        startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    },
+                    onAutoRecordChange = {
+                        onMarkerSwitch(MarkerStore.AUTO_RECORD, false, it)
+                    },
+                    onPauseAudioChange = {
+                        onMarkerSwitch(MarkerStore.PAUSE_AUDIO, false, it)
+                    },
+                    onSelectTranscriptionChange = {
+                        onMarkerSwitch(MarkerStore.SELECT_TRANSCRIPTION, false, it)
+                    },
+                    onRecordBackgroundChange = {
+                        onMarkerSwitch(MarkerStore.STOP_ON_HIDE, true, it)
+                    },
+                    onAutoStopChange = {
+                        onMarkerSwitch(MarkerStore.AUTO_STOP, false, it)
+                    },
+                    onCleanupChange = { checked ->
+                        // A flag marker (absent = on), not an existence
+                        // marker: it writes through SettingsManager, as
+                        // its old bind did. The Rust engine reads the
+                        // same marker on every final dictation.
+                        SettingsManager(this).setDictationCleanupEnabled(checked)
+                        settings = settings.copy(dictationCleanup = checked)
+                    },
+                    onSubtitleLinesChange = { lines ->
+                        SubtitlePrefs.setMaxLines(this, lines)
+                        settings = settings.copy(subtitleLines = lines)
+                    },
+                    onBackupExportClick = {
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        intent.addCategory(Intent.CATEGORY_OPENABLE)
+                        intent.type = "application/json"
+                        intent.putExtra(Intent.EXTRA_TITLE, "aura-backup.json")
+                        backupExportLauncher.launch(intent)
+                    },
+                    onBackupImportClick = {
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        intent.addCategory(Intent.CATEGORY_OPENABLE)
+                        intent.type = "application/json"
+                        backupImportLauncher.launch(intent)
                     }
+                )
+            }
+        }
+        refreshFloatingModeControls()
+        refreshMicModeControls()
+        refreshModelRows()
+    }
 
-                    override fun onNothingSelected(parent: AdapterView<*>?) {}
-                }
+    /** One of the general card's existence markers: the switch state
+     *  is the marker's existence, inverted for STOP_ON_HIDE (whose
+     *  switch reads "record in background"). The write is the old
+     *  marker-switch listener's, on the marker-io lane. */
+    private fun onMarkerSwitch(fileName: String, inverted: Boolean, checked: Boolean) {
+        MarkerIo.setExistsAsync(this, fileName, checked != inverted)
+        settings = when (fileName) {
+            MarkerStore.AUTO_RECORD -> settings.copy(autoRecord = checked)
+            MarkerStore.PAUSE_AUDIO -> settings.copy(pauseAudio = checked)
+            MarkerStore.SELECT_TRANSCRIPTION ->
+                settings.copy(selectTranscription = checked)
+            MarkerStore.STOP_ON_HIDE -> settings.copy(recordBackground = checked)
+            MarkerStore.AUTO_STOP -> settings.copy(autoStop = checked)
+            else -> settings
         }
     }
 
-    private fun setupThemeGroup() {
-        val themeGroup = find<RadioGroup>(R.id.rg_theme)
-        when (ThemePrefs.getMode(this)) {
-            AppCompatDelegate.MODE_NIGHT_NO -> themeGroup.check(R.id.rb_theme_light)
-            AppCompatDelegate.MODE_NIGHT_YES -> themeGroup.check(R.id.rb_theme_dark)
-            else -> themeGroup.check(R.id.rb_theme_system)
-        }
-        themeGroup.setOnCheckedChangeListener { _, checkedId ->
-            val newMode = when (checkedId) {
-                R.id.rb_theme_light -> AppCompatDelegate.MODE_NIGHT_NO
-                R.id.rb_theme_dark -> AppCompatDelegate.MODE_NIGHT_YES
-                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            }
-            if (newMode != ThemePrefs.getMode(this)) {
-                ThemePrefs.setMode(this, newMode)
-                if (isServiceRunning(FloatingOverlayService::class.java)) {
-                    try {
-                        startService(Intent(this, FloatingOverlayService::class.java))
-                    } catch (ignored: Throwable) {
-                    }
+    /** The theme radio group's write: a changed mode is stored and a
+     *  running overlay service is restarted so it re-reads it. */
+    private fun setThemeMode(newMode: Int) {
+        if (newMode != ThemePrefs.getMode(this)) {
+            ThemePrefs.setMode(this, newMode)
+            if (isServiceRunning(FloatingOverlayService::class.java)) {
+                try {
+                    startService(Intent(this, FloatingOverlayService::class.java))
+                } catch (ignored: Throwable) {
                 }
             }
         }
+        settings = settings.copy(themeMode = newMode)
+    }
+
+    /** The language spinner's write (its init guard has no Compose
+     *  counterpart: the picker only reports a user's tap). */
+    private fun setLanguageTag(tag: String) {
+        if (tag != LocalePrefs.getTag(this)) {
+            LocalePrefs.setTag(this, tag)
+        }
+        settings = settings.copy(languageTag = LocalePrefs.getTag(this))
+    }
+
+    /** The post-processing row's value: the active local cleanup
+     *  model's display name, derived exactly as the Models screen
+     *  derives its active pack — the companion counts only while the
+     *  local stage is the selected provider. Off the UI thread: the
+     *  derivation reads markers and the model store. */
+    private fun refreshModelRows() {
+        MarkerIo.executor().execute {
+            val settingsManager = SettingsManager(this)
+            var llmName: String? = null
+            if (SettingsManager.PROVIDER_LOCAL_LLM == settingsManager.providerId) {
+                val active = LocalLlmModelStore(filesDir).activeModelName
+                if (active != null) {
+                    llmName = LlmDownloadCatalog.forFileName(active)?.displayName
+                }
+            }
+            val name = llmName
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                settings = settings.copy(localLlmName = name)
+            }
+        }
+    }
+
+    /** The engine status line the models block and the first-run
+     *  flows share (the old text_status view). */
+    private fun setModelStatus(@StringRes res: Int) {
+        settings = settings.copy(modelStatus = getString(res))
     }
 
     override fun onResume() {
@@ -939,6 +952,7 @@ class MainActivity : AppCompatActivity() {
         refreshFloatingModeControls()
         refreshSetupCard()
         refreshMicModeControls()
+        refreshModelRows()
         refreshHistory()
         refreshHomePipeline()
         refreshDictionary()
@@ -951,75 +965,57 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Floating-mode and mic-mode controls (feat/app-layer-dedup): the
-    // views are looked up and their listeners created once in the bind
-    // step (from onCreate); onResume only re-derives the displayed
-    // state through the refresh step. Before this split, onResume ran
-    // the full setup — findViewById plus fresh listeners — on every
-    // return to the screen.
-    private var switchFloatingMode: MaterialSwitch? = null
-    private var switchFieldScope: MaterialSwitch? = null
-    private var rgMicMode: RadioGroup? = null
-    private var floatingModeListener: CompoundButton.OnCheckedChangeListener? = null
-    private var fieldScopeListener: CompoundButton.OnCheckedChangeListener? = null
-    private var micModeListener: RadioGroup.OnCheckedChangeListener? = null
-
-    private fun bindFloatingModeControls() {
-        switchFloatingMode = contentRoot.findViewById(R.id.switch_floating_mode)
-        val btnOverlayPerm =
-            contentRoot.findViewById<Button>(R.id.btn_floating_overlay_permission)
-        val btnAccessibilityPerm =
-            contentRoot.findViewById<Button>(R.id.btn_floating_accessibility_permission)
-
-        val floatingSwitch = switchFloatingMode ?: return
-
-        bindPermissionButtons(btnOverlayPerm, btnAccessibilityPerm)
-
-        floatingModeListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
-            if (!isChecked) {
-                stopService(Intent(this, FloatingOverlayService::class.java))
-            } else if (!Settings.canDrawOverlays(this)) {
-                floatingSwitch.isChecked = false
-                if (!RestrictedSettingsGuide.showIfNeeded(
-                        this,
-                        RestrictedSettingsGuide.Target.OVERLAY,
-                        this::openOverlayPermissionSettings, null
-                    )
-                ) {
-                    UiNotify.longToast(this, R.string.floating_overlay_permission_msg)
-                    openOverlayPermissionSettings()
-                }
-            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                pendingFloatingStart = true
-                floatingSwitch.isChecked = false
-                floatingMicPermissionLauncher.launch(
-                    arrayOf(Manifest.permission.RECORD_AUDIO)
+    /** The floating switch's change flow, as its view listener ran
+     *  it: off stops the service; on needs the overlay permission
+     *  first (with the restricted-settings guide on sideloaded
+     *  installs), then the microphone permission, and only then
+     *  starts. A blocked turn-on leaves the switch off. Home's start
+     *  button and the mic permission answer land here too — they used
+     *  to flip the switch view so this same flow ran. */
+    private fun onFloatingModeChange(isChecked: Boolean) {
+        if (!isChecked) {
+            settings = settings.copy(floatingEnabled = false)
+            stopService(Intent(this, FloatingOverlayService::class.java))
+        } else if (!Settings.canDrawOverlays(this)) {
+            settings = settings.copy(floatingEnabled = false)
+            if (!RestrictedSettingsGuide.showIfNeeded(
+                    this,
+                    RestrictedSettingsGuide.Target.OVERLAY,
+                    this::openOverlayPermissionSettings, null
                 )
-            } else {
-                startFloatingService()
+            ) {
+                UiNotify.longToast(this, R.string.floating_overlay_permission_msg)
+                openOverlayPermissionSettings()
+            }
+        } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingFloatingStart = true
+            settings = settings.copy(floatingEnabled = false)
+            floatingMicPermissionLauncher.launch(
+                arrayOf(Manifest.permission.RECORD_AUDIO)
+            )
+        } else {
+            settings = settings.copy(floatingEnabled = true)
+            startFloatingService()
+        }
+    }
+
+    /** The field-scope switch's write: store it and tell a running
+     *  overlay service to re-read it. */
+    private fun onFieldScopeChange(isChecked: Boolean) {
+        settings = settings.copy(fieldScopeEnabled = isChecked)
+        SettingsManager(this).setFloatingFieldScopeEnabled(isChecked)
+        if (isServiceRunning(FloatingOverlayService::class.java)) {
+            try {
+                startService(
+                    Intent(this, FloatingOverlayService::class.java)
+                        .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE)
+                )
+            } catch (t: Throwable) {
+                Log.e(TAG, "Error refreshing the floating scope", t)
             }
         }
-
-        switchFieldScope = contentRoot.findViewById(R.id.switch_floating_field_scope)
-        if (switchFieldScope != null) {
-            fieldScopeListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
-                SettingsManager(this).setFloatingFieldScopeEnabled(isChecked)
-                if (isServiceRunning(FloatingOverlayService::class.java)) {
-                    try {
-                        startService(
-                            Intent(this, FloatingOverlayService::class.java)
-                                .setAction(FloatingOverlayService.ACTION_REFRESH_SCOPE)
-                        )
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Error refreshing the floating scope", t)
-                    }
-                }
-            }
-        }
-
-        refreshFloatingModeControls()
     }
 
     // Set-up checklist on Home (piece 4.5): the model, the overlay
@@ -1038,46 +1034,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshFloatingModeControls() {
-        val floatingSwitch = switchFloatingMode ?: return
-        val listener = floatingModeListener ?: return
-
-        floatingSwitch.setOnCheckedChangeListener(null)
-        val canOverlay = Settings.canDrawOverlays(this)
-        floatingSwitch.isChecked =
-            canOverlay && isServiceRunning(FloatingOverlayService::class.java)
-        floatingSwitch.setOnCheckedChangeListener(listener)
-
-        val fieldScope = switchFieldScope
-        val scopeListener = fieldScopeListener
-        if (fieldScope != null && scopeListener != null) {
-            fieldScope.setOnCheckedChangeListener(null)
-            fieldScope.isChecked = SettingsManager(this).isFloatingFieldScopeEnabled
-            fieldScope.setOnCheckedChangeListener(scopeListener)
-        }
-    }
-
-    private fun bindPermissionButtons(btnOverlayPerm: Button?, btnAccessibilityPerm: Button?) {
-        if (btnOverlayPerm != null) {
-            btnOverlayPerm.setOnClickListener {
-                if (!RestrictedSettingsGuide.showIfNeeded(
-                        this,
-                        RestrictedSettingsGuide.Target.OVERLAY,
-                        this::openOverlayPermissionSettings, null
-                    )
-                ) {
-                    openOverlayPermissionSettings()
-                }
-            }
-        }
-        if (btnAccessibilityPerm != null) {
-            btnAccessibilityPerm.setOnClickListener {
-                try {
-                    startActivity(Intent(this, AccessibilityDisclosureActivity::class.java))
-                } catch (t: RuntimeException) {
-                    Log.e(TAG, "Error opening the accessibility disclosure", t)
-                }
-            }
-        }
+        settings = settings.copy(
+            floatingEnabled = Settings.canDrawOverlays(this) &&
+                isServiceRunning(FloatingOverlayService::class.java),
+            fieldScopeEnabled = SettingsManager(this).isFloatingFieldScopeEnabled
+        )
     }
 
     private fun openOverlayPermissionSettings() {
@@ -1093,91 +1054,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindMicModeControls() {
-        rgMicMode = contentRoot.findViewById(R.id.rg_mic_mode)
-        val group = rgMicMode ?: return
-
-        micModeListener = RadioGroup.OnCheckedChangeListener { _, checkedId ->
-            val newMode: String
-            if (checkedId == R.id.rb_mic_bluetooth) {
-                newMode = AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                    != PackageManager.PERMISSION_GRANTED
-                ) {
-                    permissionsLauncher.launch(
-                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
-                    )
-                }
-            } else if (checkedId == R.id.rb_mic_builtin) {
-                newMode = AudioDeviceManager.MIC_MODE_BUILTIN_ONLY
-            } else {
-                newMode = AudioDeviceManager.MIC_MODE_AUTO
-            }
-            SettingsManager(this).setMicMode(newMode)
-            updateConnectedMicsList()
+    /** The mic-mode radio group's write: choosing Bluetooth asks for
+     *  the nearby-devices permission first (API 31+); the mode is
+     *  stored either way and the connected-devices line refreshed. */
+    private fun onMicModeChange(newMode: String) {
+        if (newMode == AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY
+            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionsLauncher.launch(
+                arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+            )
         }
-        group.setOnCheckedChangeListener(micModeListener)
-
-        refreshMicModeControls()
+        SettingsManager(this).setMicMode(newMode)
+        settings = settings.copy(micMode = newMode)
+        updateConnectedMicsList()
     }
 
     private fun refreshMicModeControls() {
-        val group = rgMicMode ?: return
-        val listener = micModeListener ?: return
-
         AudioDeviceManager.withMicMode(this) { currentMode ->
             if (isFinishing || isDestroyed) return@withMicMode
-            group.setOnCheckedChangeListener(null)
-            if (AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY == currentMode) {
-                group.check(R.id.rb_mic_bluetooth)
-            } else if (AudioDeviceManager.MIC_MODE_AUTO == currentMode) {
-                group.check(R.id.rb_mic_auto)
-            } else {
-                group.check(R.id.rb_mic_builtin)
-            }
-            group.setOnCheckedChangeListener(listener)
+            settings = settings.copy(micMode = currentMode)
         }
 
         updateConnectedMicsList()
     }
 
     private fun updateConnectedMicsList() {
-        val txtConnected = contentRoot.findViewById<TextView>(R.id.text_connected_mics)
-            ?: return
-
         val connected = AudioDeviceManager.getConnectedInputDevices(this)
-        if (connected.isNotEmpty()) {
+        val text = if (connected.isNotEmpty()) {
             val sb = StringBuilder(getString(R.string.desc_audio_input))
             sb.append("\n\n").append(getString(R.string.mic_connected_label)).append(" ")
             sb.append(TextUtils.join(", ", connected))
-            txtConnected.text = sb.toString()
+            sb.toString()
         } else {
-            txtConnected.setText(R.string.desc_audio_input)
+            getString(R.string.desc_audio_input)
         }
+        settings = settings.copy(connectedMicsText = text)
     }
 
     private val micTestBridge = AudioRecordBridge()
     private var isMicTesting = false
-
-    private fun setupMicDiagnostics() {
-        val btnTest = contentRoot.findViewById<MaterialButton>(R.id.btn_mic_test)
-        val txtDevice = contentRoot.findViewById<TextView>(R.id.text_active_mic_device)
-        if (btnTest == null) return
-
-        if (txtDevice != null) {
-            val activeName = AudioDeviceManager.getActiveInputDeviceName(this)
-            txtDevice.text = getString(R.string.mic_test_active_device, activeName)
-        }
-
-        btnTest.setOnClickListener {
-            if (isMicTesting) {
-                stopMicTest()
-            } else {
-                startMicTest()
-            }
-        }
-    }
 
     private fun startMicTest() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -1193,17 +1111,12 @@ class MainActivity : AppCompatActivity() {
     private fun startMicTestWithMode(micMode: String) {
         if (isFinishing || isDestroyed) return
 
-        val btnTest = contentRoot.findViewById<MaterialButton>(R.id.btn_mic_test)
-        val levelView = contentRoot.findViewById<MicLevelView>(R.id.mic_test_level_view)
-        val micIcon = contentRoot.findViewById<ImageView>(R.id.mic_test_icon)
-        val txtDevice = contentRoot.findViewById<TextView>(R.id.text_active_mic_device)
-
         val started = micTestBridge.start(this, micMode, object : AudioRecordBridge.Callback {
             override fun onAudioChunk(directBuffer: ByteBuffer, bytesRead: Int) {}
 
             override fun onAudioLevel(level: Float) {
                 runOnUiThread {
-                    if (levelView != null && isMicTesting) levelView.setLevel(level)
+                    if (isMicTesting) micLevel = level
                 }
             }
 
@@ -1214,15 +1127,14 @@ class MainActivity : AppCompatActivity() {
 
         if (started) {
             isMicTesting = true
-            if (btnTest != null) btnTest.setText(R.string.mic_test_btn_stop)
-            if (txtDevice != null) {
-                val activeName = AudioDeviceManager.getActiveInputDeviceName(this)
-                txtDevice.text = getString(R.string.mic_test_active_device, activeName)
-            }
-            if (micIcon != null) {
-                val isBt = AudioDeviceManager.shouldShowHeadsetIcon(this)
-                micIcon.setImageResource(if (isBt) R.drawable.ic_headset else R.drawable.ic_mic)
-            }
+            settings = settings.copy(
+                micTesting = true,
+                micDeviceText = getString(
+                    R.string.mic_test_active_device,
+                    AudioDeviceManager.getActiveInputDeviceName(this)
+                ),
+                micHeadset = AudioDeviceManager.shouldShowHeadsetIcon(this)
+            )
         } else {
             AudioDeviceManager.releaseMicrophone(this)
         }
@@ -1233,14 +1145,8 @@ class MainActivity : AppCompatActivity() {
         isMicTesting = false
         micTestBridge.stop()
         AudioDeviceManager.releaseMicrophone(this)
-
-        val btnTest = contentRoot.findViewById<MaterialButton>(R.id.btn_mic_test)
-        val levelView = contentRoot.findViewById<MicLevelView>(R.id.mic_test_level_view)
-        val micIcon = contentRoot.findViewById<ImageView>(R.id.mic_test_icon)
-
-        if (btnTest != null) btnTest.setText(R.string.mic_test_btn_start)
-        if (levelView != null) levelView.setLevel(0f)
-        if (micIcon != null) micIcon.setImageResource(R.drawable.ic_mic)
+        micLevel = 0f
+        settings = settings.copy(micTesting = false, micHeadset = false)
     }
 
     private fun startFloatingService() {
@@ -1273,19 +1179,29 @@ class MainActivity : AppCompatActivity() {
             PackageManager.PERMISSION_GRANTED
 
         if (!micGranted) {
-            setVoiceStatus(false, getString(R.string.voice_status_need_mic))
-            voiceGrantButton.visibility = View.VISIBLE
-            voiceTryButton.isEnabled = false
+            settings = settings.copy(
+                voiceReady = false,
+                voiceMessage = getString(R.string.voice_status_need_mic),
+                voiceGrantVisible = true,
+                voiceTryEnabled = false
+            )
             return
         }
 
-        voiceGrantButton.visibility = View.GONE
-        voiceTryButton.isEnabled = true
-
         if (isOurAppDefaultRecognizer()) {
-            setVoiceStatus(true, getString(R.string.voice_status_ready))
+            settings = settings.copy(
+                voiceReady = true,
+                voiceMessage = getString(R.string.voice_status_ready),
+                voiceGrantVisible = false,
+                voiceTryEnabled = true
+            )
         } else {
-            setVoiceStatus(false, getString(R.string.voice_status_almost))
+            settings = settings.copy(
+                voiceReady = false,
+                voiceMessage = getString(R.string.voice_status_almost),
+                voiceGrantVisible = false,
+                voiceTryEnabled = true
+            )
         }
     }
 
@@ -1294,27 +1210,6 @@ class MainActivity : AppCompatActivity() {
         val resolved = packageManager.resolveActivity(recog, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved != null && resolved.activityInfo != null &&
             packageName == resolved.activityInfo.packageName
-    }
-
-    private fun setVoiceStatus(ready: Boolean, message: String) {
-        voiceStatusText.text = message
-        voiceStatusIcon.setImageResource(
-            if (ready) R.drawable.ic_check_circle else R.drawable.ic_error
-        )
-        val tint = if (ready) {
-            ContextCompat.getColor(this, R.color.status_ok)
-        } else {
-            themeColor(androidx.appcompat.R.attr.colorError)
-        }
-        ImageViewCompat.setImageTintList(voiceStatusIcon, ColorStateList.valueOf(tint))
-
-        voiceStatusIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    private fun themeColor(attrRes: Int): Int {
-        val tv = TypedValue()
-        theme.resolveAttribute(attrRes, tv, true)
-        return if (tv.resourceId != 0) ContextCompat.getColor(this, tv.resourceId) else tv.data
     }
 
     private fun launchVoiceTest() {
@@ -1391,11 +1286,7 @@ class MainActivity : AppCompatActivity() {
                     onStatsClick = {
                         startActivity(Intent(this, InsightsActivity::class.java))
                     },
-                    onStartDictating = {
-                        val floatingSwitch =
-                            contentRoot.findViewById<MaterialSwitch>(R.id.switch_floating_mode)
-                        if (floatingSwitch != null) floatingSwitch.isChecked = true
-                    },
+                    onStartDictating = { onFloatingModeChange(true) },
                     onPipelineFixClick = { homePipelineFixAction?.invoke() },
                     onNotesClick = {
                         startActivity(Intent(this, NotesActivity::class.java))
@@ -1772,15 +1663,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindMarkerSwitch(switchId: Int, fileName: String, inverted: Boolean) {
-        val sw = find<CompoundButton>(switchId)
-        sw.isChecked = MarkerFileHelper.exists(this, fileName) != inverted
-        sw.setOnCheckedChangeListener { _, isChecked ->
-            val shouldExist = isChecked != inverted
-            MarkerIo.setExistsAsync(this, fileName, shouldExist)
-        }
-    }
-
     private fun checkAndRequestPermissions() {
         val needed = ArrayList<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -1809,13 +1691,13 @@ class MainActivity : AppCompatActivity() {
                 Log.w(TAG, "Engine reported a model problem: $status")
             }
             when (kind) {
-                ModelStatusText.Kind.READY -> statusText.setText(R.string.status_ready)
-                ModelStatusText.Kind.LOADING -> statusText.setText(R.string.models_loading)
-                else -> statusText.setText(R.string.models_status_problem)
+                ModelStatusText.Kind.READY -> setModelStatus(R.string.status_ready)
+                ModelStatusText.Kind.LOADING -> setModelStatus(R.string.models_loading)
+                else -> setModelStatus(R.string.models_status_problem)
             }
 
             if (status != null && status.startsWith("Ready")) {
-                startSubsButton.isEnabled = true
+                settings = settings.copy(subsStartEnabled = true)
             }
         }
     }
@@ -1827,7 +1709,7 @@ class MainActivity : AppCompatActivity() {
             // top of it. A single speech-model download is adopted as
             // the first-run one, so its completion still loads the
             // engine when this screen comes back (e.g. after rotation).
-            statusText.setText(R.string.debug_model_downloading)
+            setModelStatus(R.string.debug_model_downloading)
             if (snapshot.kind == ModelDownloadService.Kind.ASR
                 && snapshot.packTitle == null
             ) {
@@ -1861,14 +1743,14 @@ class MainActivity : AppCompatActivity() {
             // onFirstRunDownloadState, which clears the key on every
             // terminal state; probing here in the meantime would only
             // re-show the chooser on top of the running download.
-            statusText.setText(R.string.debug_model_downloading)
+            setModelStatus(R.string.debug_model_downloading)
             return
         }
         if (pendingFirstRunPackTitle != null) {
             // Same asynchronous gap as the loose path, for a pack
             // install handed to the service: its outcome arrives via
             // onFirstRunPackState.
-            statusText.setText(R.string.debug_model_downloading)
+            setModelStatus(R.string.debug_model_downloading)
             return
         }
         if (modelChooserShowing) return
@@ -1876,7 +1758,7 @@ class MainActivity : AppCompatActivity() {
         if (modelProbeInFlight) return
         modelProbeInFlight = true
 
-        statusText.setText(R.string.status_checking)
+        setModelStatus(R.string.status_checking)
 
         val generation = modelProbeGeneration.incrementAndGet()
 
@@ -1925,7 +1807,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage(body)
             .setView(content)
             .setNegativeButton(R.string.debug_model_cancel) { _, _ ->
-                statusText.setText(R.string.debug_model_cancelled)
+                setModelStatus(R.string.debug_model_cancelled)
             }
             .setCancelable(false)
             .create()
@@ -2173,7 +2055,7 @@ class MainActivity : AppCompatActivity() {
         val entry = ModelDownloadCatalog.forKey(selectedModelKey) ?: return
         if (ModelDownloadService.snapshot().isActive) return
         pendingFirstRunKey = entry.key
-        statusText.setText(R.string.debug_model_downloading)
+        setModelStatus(R.string.debug_model_downloading)
         ModelDownloadService.startDownloadAndActivate(this, entry.key, null)
     }
 
@@ -2193,7 +2075,7 @@ class MainActivity : AppCompatActivity() {
         if (asr == null || llm == null) return
         if (ModelDownloadService.snapshot().isActive) return
         pendingFirstRunPackTitle = getString(packTitleRes(pack.def.id))
-        statusText.setText(R.string.debug_model_downloading)
+        setModelStatus(R.string.debug_model_downloading)
         ModelDownloadService.startPackDownload(
             this, pendingFirstRunPackTitle,
             pack.primaryAsrKey(), null, extraAsrKey, null, pack.llmKey, null,
@@ -2216,11 +2098,11 @@ class MainActivity : AppCompatActivity() {
         when (snapshot.status) {
             ModelDownloadService.Status.DOWNLOADING,
             ModelDownloadService.Status.VERIFYING ->
-                statusText.setText(R.string.debug_model_downloading)
+                setModelStatus(R.string.debug_model_downloading)
 
             ModelDownloadService.Status.DONE -> {
                 pendingFirstRunKey = null
-                statusText.setText(R.string.debug_model_downloaded)
+                setModelStatus(R.string.debug_model_downloaded)
                 initNative(this)
                 // A loose first-run model lands the user on the ASR stage
                 // alone; when a cleanup model is already on the device,
@@ -2249,7 +2131,7 @@ class MainActivity : AppCompatActivity() {
 
             ModelDownloadService.Status.CANCELLED -> {
                 pendingFirstRunKey = null
-                statusText.setText(R.string.debug_model_cancelled)
+                setModelStatus(R.string.debug_model_cancelled)
             }
 
             else -> {}
@@ -2267,11 +2149,11 @@ class MainActivity : AppCompatActivity() {
         when (snapshot.status) {
             ModelDownloadService.Status.DOWNLOADING,
             ModelDownloadService.Status.VERIFYING ->
-                statusText.setText(R.string.debug_model_downloading)
+                setModelStatus(R.string.debug_model_downloading)
 
             ModelDownloadService.Status.DONE -> {
                 pendingFirstRunPackTitle = null
-                statusText.setText(R.string.debug_model_downloaded)
+                setModelStatus(R.string.debug_model_downloaded)
                 initNative(this)
             }
 
@@ -2291,7 +2173,7 @@ class MainActivity : AppCompatActivity() {
 
             ModelDownloadService.Status.CANCELLED -> {
                 pendingFirstRunPackTitle = null
-                statusText.setText(R.string.debug_model_cancelled)
+                setModelStatus(R.string.debug_model_cancelled)
             }
 
             else -> {}
@@ -2300,7 +2182,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onModelDownloadFailed(reason: String) {
         val message = getString(R.string.debug_model_error, reason)
-        statusText.setText(message)
+        settings = settings.copy(modelStatus = message)
         showModelChooser(message)
     }
 

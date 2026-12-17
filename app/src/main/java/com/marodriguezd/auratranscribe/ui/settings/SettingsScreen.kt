@@ -1,0 +1,914 @@
+package com.marodriguezd.auratranscribe.ui.settings
+
+import android.content.res.Configuration
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.marodriguezd.auratranscribe.AudioDeviceManager
+import com.marodriguezd.auratranscribe.BuildConfig
+import com.marodriguezd.auratranscribe.DeviceMemoryPolicy
+import com.marodriguezd.auratranscribe.LocalePrefs
+import com.marodriguezd.auratranscribe.MicLevelView
+import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.SubtitlePrefs
+import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+
+/** The Settings destination as MainActivity renders it: every value
+ *  the old cards showed, already resolved (the voice status line, the
+ *  connected-microphones text, the engine status line and the active
+ *  local cleanup model's name are strings the activity composes). The
+ *  mic test's live level is not here — it changes at audio rate and
+ *  travels as its own parameter. */
+data class SettingsState(
+    val themeMode: Int = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
+    val languageTag: String = LocalePrefs.AUTO,
+    val voiceReady: Boolean = false,
+    val voiceMessage: String = "",
+    val voiceGrantVisible: Boolean = false,
+    val voiceTryEnabled: Boolean = false,
+    val floatingEnabled: Boolean = false,
+    val fieldScopeEnabled: Boolean = false,
+    val connectedMicsText: String = "",
+    val micMode: String = AudioDeviceManager.MIC_MODE_BUILTIN_ONLY,
+    val micTesting: Boolean = false,
+    val micHeadset: Boolean = false,
+    val micDeviceText: String = "",
+    val modelStatus: String = "",
+    val localLlmName: String? = null,
+    val idleUnload: DeviceMemoryPolicy.IdleUnloadPreference =
+        DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
+    val subsStartEnabled: Boolean = true,
+    val autoRecord: Boolean = false,
+    val pauseAudio: Boolean = false,
+    val selectTranscription: Boolean = false,
+    val recordBackground: Boolean = false,
+    val autoStop: Boolean = false,
+    val dictationCleanup: Boolean = true,
+    val subtitleLines: Int = 2,
+)
+
+private enum class SettingsPicker { THEME, LANGUAGE, IDLE_UNLOAD }
+
+private val THEME_OPTIONS: List<Pair<Int, Int>> = listOf(
+    AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM to R.string.theme_system,
+    AppCompatDelegate.MODE_NIGHT_NO to R.string.theme_light,
+    AppCompatDelegate.MODE_NIGHT_YES to R.string.theme_dark,
+)
+
+private val IDLE_UNLOAD_OPTIONS: List<Pair<DeviceMemoryPolicy.IdleUnloadPreference, Int>> =
+    listOf(
+        DeviceMemoryPolicy.IdleUnloadPreference.UNSET to R.string.pp_idle_unload_auto,
+        DeviceMemoryPolicy.IdleUnloadPreference.IMMEDIATE to R.string.pp_idle_unload_immediate,
+        DeviceMemoryPolicy.IdleUnloadPreference.TWO_MINUTES to R.string.pp_idle_unload_2min,
+        DeviceMemoryPolicy.IdleUnloadPreference.FIVE_MINUTES to R.string.pp_idle_unload_5min,
+        DeviceMemoryPolicy.IdleUnloadPreference.NEVER to R.string.pp_idle_unload_never,
+    )
+
+private val MIC_MODE_OPTIONS: List<Pair<String, Int>> = listOf(
+    AudioDeviceManager.MIC_MODE_AUTO to R.string.mic_mode_auto,
+    AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY to R.string.mic_mode_bluetooth,
+    AudioDeviceManager.MIC_MODE_BUILTIN_ONLY to R.string.mic_mode_builtin,
+)
+
+private val SUBTITLE_LINE_OPTIONS: List<Pair<Int, Int>> = listOf(
+    2 to R.string.subtitle_lines_2,
+    4 to R.string.subtitle_lines_4,
+    0 to R.string.subtitle_lines_all,
+)
+
+// The Settings destination in the Wispr schema of the Figma frame:
+// the title, the groups under small green headings and flat rows —
+// label at the left, current value and chevron at the right for the
+// pickers and the navigation rows, switches inline. The frame draws
+// a summary (Models / Refinement / Interface), so what it does not
+// draw keeps the destination's own grouping (Appearance / Voice /
+// Subtitles / AI / General) and its old order inside each group: the
+// voice status and its three actions, the floating card's permission
+// buttons and field-scope switch, the microphone test with its live
+// level view, the six general switches, the backup pair. The state
+// and every action stay in MainActivity; this is rendering only, and
+// the lambdas run the old binds' exact writes and flows.
+@Composable
+fun SettingsScreen(
+    state: SettingsState,
+    micLevel: Float,
+    onThemeChange: (Int) -> Unit,
+    onLanguageChange: (String) -> Unit,
+    onVoiceGrantClick: () -> Unit,
+    onVoiceTryClick: () -> Unit,
+    onVoiceHelpClick: () -> Unit,
+    onFloatingChange: (Boolean) -> Unit,
+    onOverlayPermissionClick: () -> Unit,
+    onAccessibilityPermissionClick: () -> Unit,
+    onFieldScopeChange: (Boolean) -> Unit,
+    onMicModeChange: (String) -> Unit,
+    onMicTestClick: () -> Unit,
+    onSubsStartClick: () -> Unit,
+    onModelsClick: () -> Unit,
+    onPostProcessClick: () -> Unit,
+    onIdleUnloadChange: (DeviceMemoryPolicy.IdleUnloadPreference) -> Unit,
+    onImeSettingsClick: () -> Unit,
+    onAutoRecordChange: (Boolean) -> Unit,
+    onPauseAudioChange: (Boolean) -> Unit,
+    onSelectTranscriptionChange: (Boolean) -> Unit,
+    onRecordBackgroundChange: (Boolean) -> Unit,
+    onAutoStopChange: (Boolean) -> Unit,
+    onCleanupChange: (Boolean) -> Unit,
+    onSubtitleLinesChange: (Int) -> Unit,
+    onBackupExportClick: () -> Unit,
+    onBackupImportClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var picker by remember { mutableStateOf<SettingsPicker?>(null) }
+    val languageTags = remember { listOf(LocalePrefs.AUTO) + LocalePrefs.SUPPORTED }
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.nav_settings),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+        }
+        item { GroupHeading(R.string.settings_tab_appearance, top = 8.dp) }
+        item {
+            ValueRow(
+                label = stringResource(R.string.setting_theme),
+                value = stringResource(
+                    THEME_OPTIONS.firstOrNull { it.first == state.themeMode }?.second
+                        ?: R.string.theme_system
+                ),
+                onClick = { picker = SettingsPicker.THEME },
+            )
+        }
+        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+        item {
+            ValueRow(
+                label = stringResource(R.string.setting_language),
+                value = languageLabel(state.languageTag),
+                onClick = { picker = SettingsPicker.LANGUAGE },
+            )
+        }
+        item { GroupHeading(R.string.settings_tab_voice) }
+        item {
+            Row(
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mic),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text(
+                    text = stringResource(R.string.section_voice),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 12.dp).weight(1f),
+                )
+                Icon(
+                    painter = painterResource(
+                        if (state.voiceReady) {
+                            R.drawable.ic_check_circle
+                        } else {
+                            R.drawable.ic_error
+                        }
+                    ),
+                    contentDescription = null,
+                    tint = if (state.voiceReady) {
+                        colorResource(R.color.status_ok)
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        item {
+            Text(
+                text = state.voiceMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+        if (state.voiceGrantVisible) {
+            item {
+                AuraButton(
+                    onClick = onVoiceGrantClick,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                ) {
+                    Text(stringResource(R.string.btn_voice_grant))
+                }
+            }
+        }
+        item {
+            AuraButton(
+                onClick = onVoiceTryClick,
+                enabled = state.voiceTryEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_voice_try))
+            }
+        }
+        item {
+            AuraTextButton(
+                onClick = onVoiceHelpClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_voice_help))
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mic),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text(
+                    text = stringResource(R.string.floating_card_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 12.dp).weight(1f),
+                )
+                Switch(
+                    checked = state.floatingEnabled,
+                    onCheckedChange = onFloatingChange,
+                )
+            }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.floating_card_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        item {
+            AuraButton(
+                onClick = onOverlayPermissionClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_overlay_permission))
+            }
+        }
+        item {
+            AuraButton(
+                onClick = onAccessibilityPermissionClick,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text(stringResource(R.string.btn_accessibility_permission))
+            }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.desc_floating_accessibility_gain),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.switch_floating_field_scope),
+                desc = stringResource(R.string.desc_floating_field_scope),
+                checked = state.fieldScopeEnabled,
+                onCheckedChange = onFieldScopeChange,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        item { BlockTitle(R.drawable.ic_mic, R.string.section_audio_input) }
+        item {
+            Text(
+                text = state.connectedMicsText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        for ((mode, labelRes) in MIC_MODE_OPTIONS) {
+            item {
+                RadioRow(
+                    label = stringResource(labelRes),
+                    selected = state.micMode == mode,
+                    onClick = { onMicModeChange(mode) },
+                )
+            }
+        }
+        item {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.mic_test_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        item {
+            Text(
+                text = stringResource(R.string.mic_test_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 12.dp),
+            ) {
+                Box(Modifier.size(56.dp)) {
+                    AndroidView(
+                        factory = { context -> MicLevelView(context) },
+                        update = { view -> view.setLevel(micLevel) },
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Icon(
+                        painter = painterResource(
+                            if (state.micHeadset) {
+                                R.drawable.ic_headset
+                            } else {
+                                R.drawable.ic_mic
+                            }
+                        ),
+                        contentDescription = stringResource(R.string.mic_test_title),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp).align(Alignment.Center),
+                    )
+                }
+                Text(
+                    text = state.micDeviceText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+        }
+        item {
+            AuraButton(
+                onClick = onMicTestClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(
+                        if (state.micTesting) {
+                            R.string.mic_test_btn_stop
+                        } else {
+                            R.string.mic_test_btn_start
+                        }
+                    )
+                )
+            }
+        }
+        item { GroupHeading(R.string.settings_tab_subtitles) }
+        item { BlockTitle(R.drawable.ic_subtitles, R.string.section_subs) }
+        item {
+            Text(
+                text = stringResource(R.string.desc_subs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+        item {
+            AuraButton(
+                onClick = onSubsStartClick,
+                enabled = state.subsStartEnabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_subs_start))
+            }
+        }
+        item { GroupHeading(R.string.settings_tab_ai) }
+        item { BlockTitle(R.drawable.ic_model, R.string.models_section) }
+        item {
+            Text(
+                text = stringResource(R.string.models_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        item {
+            Text(
+                text = state.modelStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+        item {
+            AuraButton(
+                onClick = onModelsClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_models))
+            }
+        }
+        item {
+            ValueRow(
+                label = stringResource(R.string.pp_card_title),
+                value = state.localLlmName,
+                supporting = stringResource(R.string.pp_card_subtitle),
+                onClick = onPostProcessClick,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+        item {
+            ValueRow(
+                label = stringResource(R.string.pp_idle_unload_label),
+                value = stringResource(
+                    IDLE_UNLOAD_OPTIONS.firstOrNull { it.first == state.idleUnload }?.second
+                        ?: R.string.pp_idle_unload_auto
+                ),
+                supporting = stringResource(R.string.pp_idle_unload_desc),
+                onClick = { picker = SettingsPicker.IDLE_UNLOAD },
+            )
+        }
+        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+        item {
+            ValueRow(
+                label = stringResource(R.string.pp_long_texts_label),
+                value = stringResource(R.string.pp_long_texts_value),
+                onClick = null,
+            )
+        }
+        item { GroupHeading(R.string.settings_tab_general) }
+        item { BlockTitle(R.drawable.ic_keyboard_switch, R.string.section_ime) }
+        item {
+            Text(
+                text = stringResource(R.string.desc_ime),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+        }
+        item {
+            AuraButton(
+                onClick = onImeSettingsClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.btn_ime_settings))
+            }
+        }
+        item { BlockTitle(R.drawable.ic_settings, R.string.section_settings) }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_auto_record),
+                desc = stringResource(R.string.setting_auto_record_desc),
+                checked = state.autoRecord,
+                onCheckedChange = onAutoRecordChange,
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_pause_audio),
+                desc = stringResource(R.string.setting_pause_audio_desc),
+                checked = state.pauseAudio,
+                onCheckedChange = onPauseAudioChange,
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_select_transcription),
+                desc = stringResource(R.string.setting_select_transcription_desc),
+                checked = state.selectTranscription,
+                onCheckedChange = onSelectTranscriptionChange,
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_record_background),
+                desc = stringResource(R.string.setting_record_background_desc),
+                checked = state.recordBackground,
+                onCheckedChange = onRecordBackgroundChange,
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_auto_stop),
+                desc = stringResource(R.string.setting_auto_stop_desc),
+                checked = state.autoStop,
+                onCheckedChange = onAutoStopChange,
+            )
+        }
+        item {
+            SwitchRow(
+                label = stringResource(R.string.setting_dictation_cleanup),
+                desc = stringResource(R.string.setting_dictation_cleanup_desc),
+                checked = state.dictationCleanup,
+                onCheckedChange = onCleanupChange,
+            )
+        }
+        item {
+            Column(Modifier.padding(top = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.setting_subtitle_lines),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.setting_subtitle_lines_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                )
+                Row {
+                    for ((lines, labelRes) in SUBTITLE_LINE_OPTIONS) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable { onSubtitleLinesChange(lines) }
+                                .padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = state.subtitleLines == lines,
+                                onClick = { onSubtitleLinesChange(lines) },
+                            )
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item { BlockTitle(R.drawable.ic_dictionary, R.string.backup_title) }
+        item {
+            Text(
+                text = stringResource(R.string.backup_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        item {
+            AuraButton(
+                onClick = onBackupExportClick,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.backup_export))
+            }
+        }
+        item {
+            AuraButton(
+                onClick = onBackupImportClick,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Text(stringResource(R.string.backup_import))
+            }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME +
+                    " · " + stringResource(R.string.settings_footer_on_device),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        }
+    }
+    when (picker) {
+        SettingsPicker.THEME -> PickerDialog(
+            titleRes = R.string.setting_theme,
+            options = THEME_OPTIONS.map { stringResource(it.second) },
+            selectedIndex = THEME_OPTIONS.indexOfFirst { it.first == state.themeMode }
+                .coerceAtLeast(0),
+            onSelect = { index ->
+                picker = null
+                onThemeChange(THEME_OPTIONS[index].first)
+            },
+            onDismiss = { picker = null },
+        )
+        SettingsPicker.LANGUAGE -> PickerDialog(
+            titleRes = R.string.setting_language,
+            options = languageTags.map { languageLabel(it) },
+            selectedIndex = languageTags.indexOf(state.languageTag).coerceAtLeast(0),
+            onSelect = { index ->
+                picker = null
+                onLanguageChange(languageTags[index])
+            },
+            onDismiss = { picker = null },
+        )
+        SettingsPicker.IDLE_UNLOAD -> PickerDialog(
+            titleRes = R.string.pp_idle_unload_label,
+            options = IDLE_UNLOAD_OPTIONS.map { stringResource(it.second) },
+            selectedIndex = IDLE_UNLOAD_OPTIONS.indexOfFirst { it.first == state.idleUnload }
+                .coerceAtLeast(0),
+            onSelect = { index ->
+                picker = null
+                onIdleUnloadChange(IDLE_UNLOAD_OPTIONS[index].first)
+            },
+            onDismiss = { picker = null },
+        )
+        null -> {}
+    }
+}
+
+@Composable
+private fun languageLabel(tag: String): String =
+    if (tag == LocalePrefs.AUTO) {
+        stringResource(R.string.language_auto)
+    } else {
+        LocalePrefs.nativeName(tag)
+    }
+
+@Composable
+private fun GroupHeading(@StringRes textRes: Int, top: Dp = 24.dp) {
+    Text(
+        text = stringResource(textRes).uppercase(),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = top, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun BlockTitle(
+    @DrawableRes iconRes: Int,
+    @StringRes titleRes: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(top = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}
+
+// One flat row of the frame: the label at the left (with its optional
+// supporting line), the current value and a chevron at the right when
+// the row acts. A null onClick makes it a plain information row.
+@Composable
+private fun ValueRow(
+    label: String,
+    value: String?,
+    supporting: String? = null,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (supporting != null) {
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        if (value != null) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    desc: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (desc != null) {
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun RadioRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+// The pickers of the frame's value rows: the same options in the same
+// order the spinners and radio groups offered, applied on tap — the
+// write the old controls made the moment a choice landed.
+@Composable
+private fun PickerDialog(
+    @StringRes titleRes: Int,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = {
+            Column {
+                options.forEachIndexed { index, label ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onSelect(index) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = index == selectedIndex,
+                            onClick = { onSelect(index) },
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SettingsScreenLightPreview() {
+    AuraTheme(darkTheme = false) {
+        SettingsScreenPreviewContent()
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SettingsScreenDarkPreview() {
+    AuraTheme(darkTheme = true) {
+        SettingsScreenPreviewContent()
+    }
+}
+
+@Composable
+private fun SettingsScreenPreviewContent() {
+    SettingsScreen(
+        state = SettingsState(
+            themeMode = AppCompatDelegate.MODE_NIGHT_YES,
+            languageTag = "es",
+            voiceReady = true,
+            voiceMessage = "Voice input is ready.",
+            micMode = AudioDeviceManager.MIC_MODE_AUTO,
+            micDeviceText = "Active device: Phone microphone",
+            modelStatus = "Ready",
+            localLlmName = "Qwen3 0.6B",
+            idleUnload = DeviceMemoryPolicy.IdleUnloadPreference.TWO_MINUTES,
+            autoRecord = true,
+            recordBackground = true,
+            dictationCleanup = true,
+            subtitleLines = SubtitlePrefs.DEFAULT_MAX_LINES,
+        ),
+        micLevel = 0.4f,
+        onThemeChange = {},
+        onLanguageChange = {},
+        onVoiceGrantClick = {},
+        onVoiceTryClick = {},
+        onVoiceHelpClick = {},
+        onFloatingChange = {},
+        onOverlayPermissionClick = {},
+        onAccessibilityPermissionClick = {},
+        onFieldScopeChange = {},
+        onMicModeChange = {},
+        onMicTestClick = {},
+        onSubsStartClick = {},
+        onModelsClick = {},
+        onPostProcessClick = {},
+        onIdleUnloadChange = {},
+        onImeSettingsClick = {},
+        onAutoRecordChange = {},
+        onPauseAudioChange = {},
+        onSelectTranscriptionChange = {},
+        onRecordBackgroundChange = {},
+        onAutoStopChange = {},
+        onCleanupChange = {},
+        onSubtitleLinesChange = {},
+        onBackupExportClick = {},
+        onBackupImportClick = {},
+    )
+}
