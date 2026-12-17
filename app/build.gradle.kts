@@ -360,6 +360,16 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    // The floating bubble's Compose host (P4) drives a Lifecycle,
+    // ViewModelStore and SavedStateRegistry by hand inside the overlay
+    // window, and the pill animates through animation-core: all four are
+    // used directly, so they are declared explicitly instead of arriving
+    // transitively through activity-compose / Material3.
+    implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.savedstate)
+    implementation(libs.androidx.compose.animation.core)
+
     // AI post-processing layer (fork addition): HTTP client for the
     // OpenAI-compatible /chat/completions endpoint.
     implementation(libs.okhttp)
