@@ -1,0 +1,395 @@
+package com.marodriguezd.auratranscribe
+
+import android.content.Context
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.Base64
+import java.util.Calendar
+import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.regex.Pattern
+
+/**
+ * Lightweight on-device history of finished dictations, feeding the Wispr-style
+ * home (stats card + full, searchable history list). No new database, no
+ * SharedPreferences, no new permissions: one marker-style file in
+ * `filesDir()`, written atomically through [MarkerFileHelper],
+ * exactly like the other plain markers.
+ *
+ * Format: one line per entry, newest first,
+ * `<epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>]]]`.
+ * Base64 keeps tabs and newlines inside a dictation from breaking the line
+ * format, and malformed lines are skipped on load instead of failing the
+ * whole history. The trailing fields are optional: files written before
+ * they existed load with a `null` surface,
+ * [UNKNOWN_DURATION_MS] and a `null` raw text, and the writer
+ * only appends them when a surface, a duration or a raw text is known, so
+ * old and new lines mix freely in one file. The raw text is the transcript
+ * as the surface received it from the ASR engine, before refinement, the
+ * dictionary stage and snippet expansion; it is stored only when it differs
+ * from the delivered text (see [normalizeRawText]), so the history
+ * screen can show what the pipeline changed. The file is capped at
+ * [MAX_ENTRIES] entries and each text at [MAX_TEXT_CHARS]
+ * characters; the whole load → prepend → write cycle stays cheap because
+ * recording runs on a background executor.
+ *
+ * Every surface that delivers a finished dictation records into it: the
+ * floating overlay ([SURFACE_BUBBLE]), the voice popup
+ * ([SURFACE_POPUP]), the system recognition service
+ * ([SURFACE_SERVICE]) and file transcription ([SURFACE_FILE]).
+ * The IME is the one exception: its delivery path lives entirely inside the
+ * frozen `RustInputMethodService` (and the Rust bridges), so it cannot
+ * be fed without touching a frozen file — see progress.md §2.AK. Recording
+ * runs on a shared single-thread executor so delivery callbacks stay O(1)
+ * and never do disk I/O on the UI thread, and the whole cycle is serialized
+ * under [RECORD_LOCK]: two dictations delivered back to back can no
+ * longer read the same file state and silently overwrite each other's entry.
+ */
+object DictationHistory {
+    const val FILE_NAME = MarkerStore.DICTATION_HISTORY
+    const val MAX_ENTRIES = 500
+    const val MAX_TEXT_CHARS = 2000
+
+    /** Surface tags stored in the optional third field of an entry line. */
+    const val SURFACE_BUBBLE = "bubble"
+    const val SURFACE_IME = "ime"
+    const val SURFACE_POPUP = "popup"
+    const val SURFACE_FILE = "file"
+    const val SURFACE_SERVICE = "service"
+
+    /** Duration value for entries whose surface did not measure one. */
+    const val UNKNOWN_DURATION_MS = -1L
+
+    /** Serializes the load → prepend → write cycle of [record]. */
+    private val RECORD_LOCK = Any()
+
+    /** One reusable writer thread for every recorded dictation. */
+    private val RECORD_EXECUTOR: ExecutorService =
+        Executors.newSingleThreadExecutor { runnable ->
+            val thread = Thread(runnable, "dictation-history")
+            thread.isDaemon = true
+            thread
+        }
+
+    /** One finished dictation. */
+    class Entry(
+        @JvmField val timestampMillis: Long,
+        @JvmField val text: String,
+        @JvmField val surface: String?,
+        @JvmField val durationMs: Long,
+        @JvmField val rawText: String?
+    ) {
+        constructor(timestampMillis: Long, text: String) :
+            this(timestampMillis, text, null, UNKNOWN_DURATION_MS, null)
+
+        constructor(timestampMillis: Long, text: String, surface: String?, durationMs: Long) :
+            this(timestampMillis, text, surface, durationMs, null)
+
+        fun wordCount(): Int {
+            return countWords(text)
+        }
+
+        /** True when a distinct raw transcript is stored for comparison. */
+        fun hasRawText(): Boolean {
+            return rawText != null && rawText != text
+        }
+
+        /** Same stored entry: same timestamp and same text. */
+        fun sameEntry(other: Entry?): Boolean {
+            return other != null
+                && timestampMillis == other.timestampMillis
+                && text == other.text
+        }
+    }
+
+    /**
+     * Records one finished dictation off the calling thread. Blank or null
+     * text is ignored, so empty results never pollute the history.
+     */
+    @JvmStatic
+    fun record(context: Context?, text: String?) {
+        record(context, text, null, UNKNOWN_DURATION_MS)
+    }
+
+    /** Records with the producing surface and, when known, its duration. */
+    @JvmStatic
+    fun record(context: Context?, text: String?, surface: String?, durationMs: Long) {
+        record(context, text, surface, durationMs, null)
+    }
+
+    /**
+     * Records with the surface, its duration and the raw ASR transcript the
+     * surface started from, so the history can show what the pipeline
+     * changed. A raw text that matches the delivered text is not stored
+     * (see [normalizeRawText]).
+     */
+    @JvmStatic
+    fun record(
+        context: Context?,
+        text: String?,
+        surface: String?,
+        durationMs: Long,
+        rawText: String?
+    ) {
+        if (context == null || text == null || text.trim { it <= ' ' }.isEmpty()) return
+        val appContext = context.applicationContext
+        val copy = text
+        RECORD_EXECUTOR.execute {
+            record(
+                appContext.filesDir, copy, System.currentTimeMillis(),
+                surface, durationMs, rawText
+            )
+        }
+    }
+
+    /**
+     * Synchronous variant used by [record] and by
+     * tests: prepends the dictation, caps the list and rewrites the file.
+     * Returns the stored entries, newest first. The full cycle runs under
+     * [RECORD_LOCK] so concurrent callers cannot lose each other's
+     * entries.
+     */
+    @JvmStatic
+    fun record(filesDir: File?, text: String?, nowMillis: Long): List<Entry> {
+        return record(filesDir, text, nowMillis, null, UNKNOWN_DURATION_MS)
+    }
+
+    /** Synchronous variant that also stores the surface and duration. */
+    @JvmStatic
+    fun record(
+        filesDir: File?,
+        text: String?,
+        nowMillis: Long,
+        surface: String?,
+        durationMs: Long
+    ): List<Entry> {
+        return record(filesDir, text, nowMillis, surface, durationMs, null)
+    }
+
+    /** Synchronous variant that also stores the raw ASR transcript. */
+    @JvmStatic
+    fun record(
+        filesDir: File?,
+        text: String?,
+        nowMillis: Long,
+        surface: String?,
+        durationMs: Long,
+        rawText: String?
+    ): List<Entry> {
+        synchronized(RECORD_LOCK) {
+            val entries = load(filesDir)
+            if (text == null || text.trim { it <= ' ' }.isEmpty()) return entries
+            var trimmed = text.trim { it <= ' ' }
+            if (trimmed.length > MAX_TEXT_CHARS) {
+                trimmed = trimmed.substring(0, MAX_TEXT_CHARS)
+            }
+            entries.add(
+                0, Entry(
+                    nowMillis, trimmed, surface, durationMs,
+                    normalizeRawText(rawText, trimmed)
+                )
+            )
+            while (entries.size > MAX_ENTRIES) {
+                entries.removeAt(entries.size - 1)
+            }
+            write(filesDir, entries)
+            return entries
+        }
+    }
+
+    /**
+     * The stored form of a raw transcript: trimmed, capped at
+     * [MAX_TEXT_CHARS], and null when there is nothing to compare —
+     * a null or blank raw text, or one that matches the delivered text, so
+     * unchanged dictations carry no redundant copy.
+     */
+    @JvmStatic
+    fun normalizeRawText(rawText: String?, deliveredText: String?): String? {
+        if (rawText == null || deliveredText == null) return null
+        val trimmed = rawText.trim { it <= ' ' }
+        if (trimmed.isEmpty() || trimmed == deliveredText) return null
+        if (trimmed.length > MAX_TEXT_CHARS) {
+            return trimmed.substring(0, MAX_TEXT_CHARS)
+        }
+        return trimmed
+    }
+
+    /**
+     * Removes the one stored entry matching `entry` (timestamp + text)
+     * and rewrites the file. Returns true when an entry was removed. Runs
+     * under [RECORD_LOCK] so it cannot race a concurrent record.
+     */
+    @JvmStatic
+    fun deleteEntry(filesDir: File?, entry: Entry?): Boolean {
+        if (filesDir == null || entry == null) return false
+        synchronized(RECORD_LOCK) {
+            val entries = load(filesDir)
+            for (i in entries.indices) {
+                if (entries[i].sameEntry(entry)) {
+                    entries.removeAt(i)
+                    write(filesDir, entries)
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
+    /** Loads the stored entries, newest first. Never null, never throws. */
+    @JvmStatic
+    fun load(filesDir: File?): MutableList<Entry> {
+        val entries = ArrayList<Entry>()
+        if (filesDir == null) return entries
+        val raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null)
+        if (raw == null || raw.isEmpty()) return entries
+        for (line in Pattern.compile("\n").split(raw)) {
+            val entry = parseLine(line)
+            if (entry != null) entries.add(entry)
+        }
+        entries.sortWith { a, b -> java.lang.Long.compare(b.timestampMillis, a.timestampMillis) }
+        return entries
+    }
+
+    /**
+     * Entries whose text contains `query`, case-insensitive. A null or
+     * blank query returns every entry, so the home list can pass the raw
+     * search-box content. Order is preserved.
+     */
+    @JvmStatic
+    fun search(entries: List<Entry>?, query: String?): List<Entry> {
+        val result = ArrayList<Entry>()
+        if (entries == null) return result
+        if (query == null || query.trim { it <= ' ' }.isEmpty()) {
+            result.addAll(entries)
+            return result
+        }
+        val needle = query.trim { it <= ' ' }.lowercase(Locale.ROOT)
+        for (entry in entries) {
+            if (entry.text.lowercase(Locale.ROOT).contains(needle)) result.add(entry)
+        }
+        return result
+    }
+
+    /** Words across all entries, for the home stats card. */
+    @JvmStatic
+    fun totalWords(entries: List<Entry>?): Long {
+        var total: Long = 0
+        if (entries == null) return total
+        for (entry in entries) {
+            total += entry.wordCount()
+        }
+        return total
+    }
+
+    /** Entries dictated on the same local calendar day as `nowMillis`. */
+    @JvmStatic
+    fun today(entries: List<Entry>?, nowMillis: Long): List<Entry> {
+        val result = ArrayList<Entry>()
+        if (entries == null) return result
+        for (entry in entries) {
+            if (isSameDay(entry.timestampMillis, nowMillis)) result.add(entry)
+        }
+        return result
+    }
+
+    /** Word count of one text: whitespace-separated tokens. */
+    @JvmStatic
+    fun countWords(text: String?): Int {
+        if (text == null) return 0
+        val trimmed = text.trim { it <= ' ' }
+        if (trimmed.isEmpty()) return 0
+        return Pattern.compile("\\s+").split(trimmed).size
+    }
+
+    @JvmStatic
+    fun isSameDay(firstMillis: Long, secondMillis: Long): Boolean {
+        val first = Calendar.getInstance()
+        first.timeInMillis = firstMillis
+        val second = Calendar.getInstance()
+        second.timeInMillis = secondMillis
+        return first.get(Calendar.YEAR) == second.get(Calendar.YEAR)
+            && first.get(Calendar.DAY_OF_YEAR) == second.get(Calendar.DAY_OF_YEAR)
+    }
+
+    private fun parseLine(line: String?): Entry? {
+        if (line == null) return null
+        val fields = Pattern.compile("\t").split(line, -1)
+        if (fields.size < 2) return null
+        val timestamp: Long
+        try {
+            timestamp = fields[0].toLong()
+        } catch (e: NumberFormatException) {
+            return null
+        }
+        val encoded = fields[1]
+        if (encoded.isEmpty()) return null
+        val text: String
+        try {
+            val bytes = Base64.getDecoder().decode(encoded)
+            text = String(bytes, StandardCharsets.UTF_8)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        if (text.trim { it <= ' ' }.isEmpty()) return null
+        var surface: String? = null
+        var durationMs = UNKNOWN_DURATION_MS
+        var rawText: String? = null
+        if (fields.size >= 3 && fields[2].isNotEmpty()) surface = fields[2]
+        if (fields.size >= 4) {
+            try {
+                durationMs = fields[3].toLong()
+            } catch (e: NumberFormatException) {
+                durationMs = UNKNOWN_DURATION_MS
+            }
+        }
+        if (fields.size >= 5 && fields[4].isNotEmpty()) {
+            try {
+                val decoded = String(
+                    Base64.getDecoder().decode(fields[4]),
+                    StandardCharsets.UTF_8
+                )
+                // A corrupt raw field costs the comparison, never the entry.
+                if (decoded.trim { it <= ' ' }.isNotEmpty()) rawText = decoded
+            } catch (e: IllegalArgumentException) {
+                rawText = null
+            }
+        }
+        return Entry(timestamp, text, surface, durationMs, rawText)
+    }
+
+    private fun write(filesDir: File?, entries: List<Entry>) {
+        if (filesDir == null) return
+        val sb = StringBuilder()
+        for (entry in entries) {
+            sb.append(entry.timestampMillis).append('\t')
+                .append(
+                    Base64.getEncoder().encodeToString(
+                        entry.text.toByteArray(StandardCharsets.UTF_8)
+                    )
+                )
+            if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS
+                || entry.rawText != null
+            ) {
+                sb.append('\t').append(entry.surface ?: "")
+                if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null) {
+                    // The duration slot stays (empty when unknown) whenever
+                    // a raw text follows, so the fields stay positional.
+                    sb.append('\t')
+                    if (entry.durationMs != UNKNOWN_DURATION_MS) {
+                        sb.append(entry.durationMs)
+                    }
+                    if (entry.rawText != null) {
+                        sb.append('\t').append(
+                            Base64.getEncoder().encodeToString(
+                                entry.rawText.toByteArray(StandardCharsets.UTF_8)
+                            )
+                        )
+                    }
+                }
+            }
+            sb.append('\n')
+        }
+        MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString())
+    }
+}
