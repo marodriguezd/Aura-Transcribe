@@ -56,7 +56,7 @@ internal class CloudAsrClient {
                                             HttpErrorText.statusMessage(response.code),
                                             providerErrorDetail(body))))
                 }
-                return if (config.provider.shape
+                return if (config.provider!!.shape
                         == CloudAsrProviders.Shape.GEMINI_GENERATE_CONTENT)
                     CloudAsrRequests.parseGeminiTranscription(body)
                 else
