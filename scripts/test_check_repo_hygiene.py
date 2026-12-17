@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -255,15 +256,17 @@ class NewJavaSourceTest(unittest.TestCase):
         self.assertEqual(hyg.find_new_java_violations(subset), [])
 
 
-class FrozenImeTest(unittest.TestCase):
+class FrozenFilesTest(unittest.TestCase):
     def test_matching_hashes_pass(self):
         self.assertEqual(hyg.find_frozen_violations(dict(hyg.FROZEN_FILE_HASHES)), [])
 
     def test_changed_file_is_reported(self):
-        hashes = dict(hyg.FROZEN_FILE_HASHES)
+        # The registry is empty since the §11.5 IME pins were retired
+        # in the 1.3.0 Compose migration, so exercise the machinery
+        # with a synthetic pin rather than a real file.
         path = "app/src/main/res/layout/ime_layout.xml"
-        hashes[path] = "0" * 64
-        violations = hyg.find_frozen_violations(hashes)
+        with mock.patch.dict(hyg.FROZEN_FILE_HASHES, {path: "f" * 64}):
+            violations = hyg.find_frozen_violations({path: "0" * 64})
         self.assertEqual(len(violations), 1)
         self.assertIn("ime_layout.xml", violations[0])
         self.assertIn("frozen", violations[0])
