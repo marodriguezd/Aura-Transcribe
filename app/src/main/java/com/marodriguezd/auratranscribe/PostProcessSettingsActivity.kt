@@ -239,7 +239,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 if (position < 0 || position >= IDLE_UNLOAD_ORDER.size) return
                 val chosen = IDLE_UNLOAD_ORDER[position]
                 if (chosen == settings.idleUnloadPreference) return
-                settings.idleUnloadPreference = chosen
+                settings.setIdleUnloadPreference(chosen)
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {
@@ -429,9 +429,9 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     private fun loadInitialSettingsAsync() {
         localModelExecutor.execute {
             val storedProviderId = settings.providerId
-            val apiUrl = settings.apiUrl
-            val modelName = settings.modelName
-            val voiceEdit = settings.isVoiceEditEnabled
+            val apiUrl = settings.getApiUrl()
+            val modelName = settings.getModelName()
+            val voiceEdit = settings.isVoiceEditEnabled()
             val activeProfileId = settings.activePromptProfileId
             val profileIds = settings.promptProfileIds
             val bodies = readPromptBodies(profileIds)
@@ -516,7 +516,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         btnRefreshModels?.isEnabled = enabled
     }
 
-    private fun promptLabel(id: String?): String {
+    private fun promptLabel(id: String?): String? {
         return settings.getPromptProfileLabel(id)
     }
 
@@ -568,14 +568,14 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             val stored = storedPromptBodies[id]
             if (stored != null) return stored
         }
-        return settings.defaultPrompt
+        return settings.getDefaultPrompt()
     }
 
     private fun stashPromptDraft() {
         val currentId = selectedPromptId ?: return
         val body = editPrompt.text.toString()
         val stored = storedPromptBodies[currentId]
-        val baseline = stored ?: settings.defaultPrompt
+        val baseline = stored ?: settings.getDefaultPrompt()
         if (body == baseline) {
             draftPromptBodies.remove(currentId)
         } else if (body.trim().isEmpty()
@@ -622,7 +622,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                         stashPromptDraft()
 
                         var body = editPrompt.text.toString()
-                        if (body.trim().isEmpty()) body = settings.defaultPrompt
+                        if (body.trim().isEmpty()) body = settings.getDefaultPrompt()
                         val finalBody = body
                         runPromptMutation(
                             btnPromptNew, null,
@@ -733,7 +733,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
 
     private fun showAppRulesDialog() {
         localModelExecutor.execute {
-            val rules = settings.appProfileRules.loadAll()
+            val rules = settings.getAppProfileRules().loadAll()
             mainHandler.post {
                 if (!isFinishing && !isDestroyed) {
                     val builder = MaterialAlertDialogBuilder(this)
@@ -778,7 +778,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             .setPositiveButton(R.string.pp_prompt_delete) { _, _ ->
                 if (!isFinishing && !isDestroyed) {
                     localModelExecutor.execute {
-                        settings.appProfileRules.removeRule(appPackage)
+                        settings.getAppProfileRules().removeRule(appPackage)
                         mainHandler.post {
                             if (!isFinishing && !isDestroyed) {
                                 UiNotify.shortToast(
@@ -882,7 +882,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         else
             SettingsManager.PROMPT_DEFAULT_ID
         localModelExecutor.execute {
-            settings.appProfileRules.putRule(pkg, targetId)
+            settings.getAppProfileRules().putRule(pkg, targetId)
             mainHandler.post {
                 if (!isFinishing && !isDestroyed) {
                     UiNotify.shortToast(this, R.string.pp_app_rule_saved)
@@ -1080,10 +1080,10 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
 
         setSaving(true)
         localModelExecutor.execute {
-            settings.providerId = providerToSave
-            settings.apiUrl = apiUrlToSave
-            settings.modelName = modelToSave
-            settings.isVoiceEditEnabled = voiceEditToSave
+            settings.setProviderId(providerToSave)
+            settings.setApiUrl(apiUrlToSave)
+            settings.setModelName(modelToSave)
+            settings.setVoiceEditEnabled(voiceEditToSave)
             val saved = saveDrafts(draftsSnapshot)
             settings.setActivePromptProfileId(promptIdToSave)
             if (isLocalLlm) {

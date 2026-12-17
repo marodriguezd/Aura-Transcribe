@@ -57,10 +57,10 @@ object RefinementActivation {
     @JvmStatic
     fun probeActivatableModel(settings: SettingsManager): String? {
         if (!LocalLlmBridge.isNativeAvailable()) return null
-        val store = settings.localLlmModelStore
+        val store = settings.getLocalLlmModelStore()
         val usable = ArrayList<LocalLlmModelStore.ModelEntry>()
         for (entry in store.listModels()) {
-            val file = File(store.modelsDir, entry.name)
+            val file = File(store.getModelsDir(), entry.name)
             if (LocalLlmModelStore.isValidGgufHeader(file)) usable.add(entry)
         }
         return chooseModel(
@@ -77,7 +77,7 @@ object RefinementActivation {
      */
     @JvmStatic
     fun activateWithModel(settings: SettingsManager, modelFileName: String) {
-        val store = settings.localLlmModelStore
+        val store = settings.getLocalLlmModelStore()
         if (modelFileName != store.activeModelName) {
             store.setActiveModel(modelFileName)
         }
