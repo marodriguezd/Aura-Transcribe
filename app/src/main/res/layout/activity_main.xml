@@ -20,10 +20,11 @@
 
     <!-- Bottom navigation (feat/bottom-nav): four destinations, one
          ScrollView each, so a destination keeps its own scroll position
-         when switching away and back, and rotation restores it through the
-         ScrollView's own saved state. The bar sits above the gesture bar:
-         SystemBars.pad(main_root) already applies the navigation-bar inset
-         as root padding, so no inset is applied here again. -->
+         when switching away and back, and rotation restores it through
+         the ScrollView's own saved state. Since the 1.3.0 shell this
+         layout is hosted inside MainActivity's Compose Scaffold: the
+         bar itself is the Compose AuraBottomBar, and the Scaffold
+         applies the system-bar insets around this root. -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -1545,12 +1546,4 @@
         </LinearLayout>
     </ScrollView>
     </FrameLayout>
-
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/nav_main"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainer"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/nav_main" />
 </LinearLayout>
