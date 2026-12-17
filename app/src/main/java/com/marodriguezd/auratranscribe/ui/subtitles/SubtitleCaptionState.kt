@@ -3,7 +3,7 @@ package com.marodriguezd.auratranscribe.ui.subtitles
 /**
  * Immutable snapshot of what the live-subtitle caption surface paints —
  * the Compose-era replacement for the service's `TextView.setText(...)`
- * calls (P6 spike).
+ * calls.
  *
  * The snapshot carries the **visible window only**: the service has
  * already run every decision that produces it — the stabilizer
