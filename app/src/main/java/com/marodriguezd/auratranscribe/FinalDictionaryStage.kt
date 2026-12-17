@@ -31,7 +31,7 @@ object FinalDictionaryStage {
 
     @Volatile
     private var sCorrector: UnaryOperator<String> =
-        UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) }
+        UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) ?: text }
 
     /** Returns {@code text} with the dictionary applied. */
     @Suppress("UNCHECKED_CAST")
@@ -52,6 +52,6 @@ object FinalDictionaryStage {
 
     @JvmStatic
     fun resetCorrectorForTest() {
-        sCorrector = UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) }
+        sCorrector = UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) ?: text }
     }
 }
