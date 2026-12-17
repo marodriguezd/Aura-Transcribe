@@ -22,12 +22,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.R
 
 /**
- * The live-subtitle caption surface as a composable (P6 spike) — the
+ * The live-subtitle caption surface as a composable — the retired
  * `res/layout/service_subtitle.xml` tree restated one-to-one:
  *
  * - outer frame: 12 dp padding around the card (the layout's root);
@@ -40,7 +41,7 @@ import com.marodriguezd.auratranscribe.R
  *   (`@dimen/min_touch_target`) with 12 dp inner padding, described by
  *   `@string/action_close`; tapping it runs [onClose], which in the
  *   service sends itself `ACTION_STOP` — the same intent the XML
- *   button's listener sends today.
+ *   button's listener sent.
  *
  * The surface paints the [SubtitleCaptionState] snapshot and nothing
  * else: no windowing, no stabilization, no measurement lives here.
@@ -48,17 +49,24 @@ import com.marodriguezd.auratranscribe.R
  * [SubtitleCaptionState.partialTailStart] to the end, coloured with
  * the base colour at the `withPartialAlpha` factor (191/255 of the
  * alpha — for the opaque scrim foreground, an alpha of 191/255),
- * exactly the `ForegroundColorSpan` the service builds today.
+ * exactly the `ForegroundColorSpan` the service built before.
+ *
+ * The text's laid-out width in px is reported through
+ * [onTextWidthChanged]: the service's overflow-cut measurer must be
+ * fed the composition's real text width (the old code read
+ * `TextView.getWidth()` minus padding), and this is the only place
+ * that width exists.
  *
  * Dragging is **not** here: the service's root-view touch listener
  * operates on the window params, not on the content, and attaches to
- * the host's `ComposeView` unchanged (see `SubtitleComposeSpike`).
+ * the host's `ComposeView` unchanged (see `SubtitleCaptionAdapter`).
  */
 @Composable
 fun SubtitleCaption(
     state: SubtitleCaptionState,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onTextWidthChanged: (Int) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxWidth().padding(12.dp)) {
         Row(
@@ -70,7 +78,9 @@ fun SubtitleCaption(
         ) {
             Text(
                 text = captionText(state),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .onSizeChanged { onTextWidthChanged(it.width) },
                 style = TextStyle(
                     color = ScrimForeground,
                     fontSize = 18.sp,
