@@ -1063,8 +1063,8 @@ class PostProcessor(
 
         fun enterGeneratingPhase() {
             phase = PHASE_GENERATING
-            phaseDeadlineMs = System.currentTimeMillis() + timeoutMs
-                    + Math.min(timeoutMs, LOCAL_WATCHDOG_GRACE_MS)
+            phaseDeadlineMs = System.currentTimeMillis() + timeoutMs +
+                    Math.min(timeoutMs, LOCAL_WATCHDOG_GRACE_MS)
         }
 
         /**
@@ -1260,9 +1260,9 @@ class PostProcessor(
                     basePrompt.systemPrompt, basePrompt.userPrompt)
             // Reserve the worst-case generation budget so every chunk prompt
             // plus its own adaptive maxTokens stays inside the context.
-            val chunkTokenBudget = contextSize - baseTokens
-                    - LocalLlmBridge.DEFAULT_MAX_TOKENS
-                    - NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS
+            val chunkTokenBudget = contextSize - baseTokens -
+                    LocalLlmBridge.DEFAULT_MAX_TOKENS -
+                    NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS
             val maxChunkChars = Math.max(MIN_LOCAL_CHUNK_CHARS,
                     (chunkTokenBudget
                             * NeuroSymbolicHarness.charsPerToken(pre.cleanedText)).toInt())
