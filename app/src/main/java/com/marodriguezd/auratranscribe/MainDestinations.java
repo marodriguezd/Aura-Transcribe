@@ -45,7 +45,7 @@ public final class MainDestinations {
         public final int menuItemId;
         /** The container view that holds this destination's content
          *  (a ScrollView, or a ComposeView for the destinations already
-         *  rewritten — Home and Dictionary). */
+         *  rewritten — Home, Dictionary and Style). */
         public final int scrollViewId;
 
         Destination(int menuItemId, int scrollViewId) {

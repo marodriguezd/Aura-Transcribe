@@ -218,8 +218,6 @@
     <string name="first_run_style_body">Le pack nettoie aussi vos dictées sur ce téléphone. Choisissez maintenant le ton de ce nettoyage : vous pouvez le changer à tout moment dans les Réglages.</string>
     <string name="first_run_style_continue">Continuer</string>
     <string name="first_run_style_skip">Passer</string>
-    <string name="pp_style_section">Style</string>
-    <string name="pp_style_english_only">Les règles de style s\'appliquent uniquement aux dictées en anglais.</string>
     <string name="pp_style_context_personal">Personnel</string>
     <string name="pp_style_context_work">Travail</string>
     <string name="pp_style_context_email">E-mail</string>
@@ -234,7 +232,6 @@
     <string name="pp_style_desc_casual">Ponctuation légère</string>
     <string name="pp_style_desc_very_casual">Style conversation, sans majuscules</string>
     <string name="pp_style_desc_custom">Votre propre prompt</string>
-    <string name="pp_preset_cards_title">Styles prédéfinis</string>
     <string name="pp_style_use_context">Utiliser ce style</string>
     <string name="pp_style_stop_using_context">Ne plus utiliser ce style</string>
     <string name="pp_style_active_for">Actif pour la dictée : %1$s</string>
@@ -246,6 +243,7 @@
     <string name="pp_style_active_auto">Actif pour la dictée : Automatique (selon l\'application)</string>
     <string name="pp_style_auto_activated">Style automatique activé : l\'application dans laquelle vous dictez choisit le style</string>
     <string name="pp_style_auto_explains">Automatique choisit le style selon l\'application dans laquelle vous dictez : les applications de messagerie utilisent Personnel, le chat de travail utilise Travail, les applications d\'e-mail utilisent E-mail et tout le reste utilise Autre. Une règle pour une application précise garde la priorité.</string>
+    <string name="pp_style_footer_note">Le style s\'applique lorsque vous dictez avec le nettoyage IA activé.</string>
     <string name="pp_prompt_new">Nouveau</string>
     <string name="pp_prompt_delete">Supprimer</string>
     <string name="pp_prompt_reset">Restaurer</string>
