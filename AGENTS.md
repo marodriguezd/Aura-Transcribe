@@ -75,12 +75,12 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | compileSdk / targetSdk / minSdk | 37 / 37 / 26 | `app/build.gradle.kts` |
 | ABI | `arm64-v8a` only; 16 KB page alignment | `app/build.gradle.kts` (`abiFilters`) |
 | CPU floor | ARMv8.2-A + dotprod + fp16 (`GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16`) | `app/build.gradle.kts`, `.cargo/config.toml` |
-| Java | 17 only — **no Kotlin source, no Jetpack Compose** | `app/build.gradle.kts` (`VERSION_17`) |
+| Java / Kotlin | Java 17 (legacy sources) + Kotlin 2.5.0 (all new code) — **no Jetpack Compose yet** | `app/build.gradle.kts`, `gradle/libs.versions.toml` |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
-| kotlin-stdlib constraint | 1.8.22 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
+| kotlin-stdlib constraint | 2.5.0 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
 | Rust | edition 2021, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
 | transcribe-cpp | 0.6.0 | `Cargo.toml` |
 | llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161` | `crates/aura-llm/Cargo.toml` |
@@ -681,12 +681,14 @@ cards), SETTINGS (everything else, grouped Appearance / Voice / Subtitles
   `pp_style_casual`, `pp_style_very_casual`) must stay single XML lines
   with `\n` escapes: AAPT2 collapses literal newlines.
 - No un-desugared JDK 11+ APIs (`List.of()`/`Set.of()` and friends) in
-  app code. No Kotlin sources under `app/src/`.
+  Java app code. No **new** Java sources under `app/src/`: new code is
+  Kotlin (the 1.3.0 migration); the Java files tracked when Kotlin
+  entered the build are the frozen baseline.
 
 **Enforced by:** `scripts/check_translations.py` — every locale must have
 exactly the base's translatable string names (missing or extra names
 fail), no blank values, and identical format-placeholder sets; the
-no-Kotlin rule by `scripts/check_repo_hygiene.py` (check 9). aapt runs
+no-new-Java rule by `scripts/check_repo_hygiene.py` (check 9). aapt runs
 inside the CI builds, and `:app:lintDebug` is a hard gate (§4).
 **Discipline only:** the 48 dp rule, the hex rule, the R-class rule and
 the desugaring rule (lint catches individual cases, no gate asserts the

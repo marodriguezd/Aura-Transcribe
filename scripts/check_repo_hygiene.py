@@ -31,11 +31,13 @@ Checks (all cheap, no network, no SDK):
   8. Backup posture: the manifest must declare
      ``android:allowBackup="false"`` and both backup-rule files must
      exclude every domain (root, file, database, sharedpref, external).
-  9. No Kotlin sources: no tracked ``*.kt`` file under ``app/src/`` (the
-     project is Java 17 only; Gradle's own ``*.kts`` build scripts live
-     outside ``app/src/`` and are not sources).
+  9. No new Java sources: Kotlin is the standard since the 1.3.0 pass 0.
+     Tracked ``*.kt`` files are allowed anywhere; a tracked ``*.java``
+     file under ``app/src/`` that is not in the frozen baseline inventory
+     (``BASELINE_JAVA_FILES`` below) fails — existing Java files may be
+     edited or deleted, but new code is born in Kotlin.
 
-Checks 6–8 anchor on the real app repository: they run only when
+Checks 6–9 anchor on the real app repository: they run only when
 ``app/build.gradle.kts`` is tracked, so synthetic fixture repositories in
 the gate's own tests are unaffected.
 
@@ -214,9 +216,288 @@ NDK_INSTALL_RE = re.compile(r'"ndk;([^"]+)"')
 ALLOW_BACKUP_FALSE_RE = re.compile(r'android:allowBackup\s*=\s*"false"')
 
 
-def is_kotlin_source(path):
-    """Kotlin source files are forbidden under app/src/ (Java 17 only)."""
-    return path.startswith("app/src/") and path.endswith(".kt")
+# Check 9 baseline: every ``*.java`` file tracked under ``app/src/`` when
+# Kotlin 2.5.0 entered the build (1.3.0 pass 0, 2026-12-17). Java is
+# legacy: these files may be edited or deleted (deletion is the migration
+# working), but no new ``.java`` file may be born — new code is Kotlin.
+# Removing an entry is only ever needed when its file is renamed to a
+# path that is itself new Java, which the gate exists to forbid.
+BASELINE_JAVA_FILES = frozenset({
+    "app/src/androidTest/java/com/marodriguezd/auratranscribe/AndroidCredentialKeyProviderTest.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AccessibilityDisclosureActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AndroidCredentialKeyProvider.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ApiKeyRead.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/App.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AppCategoryClassifier.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AppProfileRules.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AsrEngineBridge.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AudioDeviceManager.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AudioFocusPauser.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AudioRecordBridge.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/AudioRoutingPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/BackupArchive.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/BoundedSourceCopy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ByokKeySharing.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CaptionSegmentBuffer.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CaptionWindow.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CloudAsrClient.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CloudAsrConfig.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CloudAsrProviders.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CloudAsrRequests.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CloudRefinementStage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CommittedTranscript.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CorrectionLearner.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CredentialMigration.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CredentialOperations.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CredentialRead.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CredentialRedaction.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/CustomWordsActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DeviceMemoryPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DeviceStorage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DictationContext.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DictationHistory.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DictationSessionLimit.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/DictionaryTerms.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/FileAudioChunks.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/FileSha256.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/FinalDictionaryStage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/FloatingDictationAccessibilityService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/HttpErrorText.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/InputFieldHeuristic.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/InsightsActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/InsightsChartView.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/InsightsStats.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LanEndpointPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LatestValue.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LiveSubtitleActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LiveSubtitleService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LlmDownloadCatalog.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalLlmBridge.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalLlmModelStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalLlmRefinementStage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalModelSettings.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalePrefs.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/LocalizedRefinementPrompts.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MainActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MainDestinations.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MarkerFileHelper.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MarkerIo.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MarkerStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MicLevelView.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/MlKitTranslationBackend.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelAvailability.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadProgress.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelImportHelper.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelLanguageGrades.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelPacks.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelRecommendation.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelStatusText.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelSurfaceRecommendation.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ModelsActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NativeLibraries.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NativeSessionPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NeuroSymbolicHarness.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NoRefinementStage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NotesActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NotesStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/NotificationPermissionFlow.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/Notifications.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OnDeviceSubtitleTranslator.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OrphanPartSweep.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubbleMode.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayBubblePosition.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayDelivery.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayDismissTarget.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayGestures.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayNotifications.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayPillPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayScopeController.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayScopePolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlaySessionController.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlaySnoozeController.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayTheming.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/OverlayWindowGeometry.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/PostProcessSettingsActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/PostProcessor.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/PromptProfiles.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/PromptTemplate.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ProviderEndpoint.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ReasoningOutput.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RecognitionSessionPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RecognizeActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RefinementActivation.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RefinementStage.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RefinementStages.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RestrictedSettingsGuide.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/RustInputMethodService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ScratchDeletion.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SecureCredentialStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SettingsManager.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SnippetExpander.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SnippetStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SnippetsActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SourceLanguageResolver.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SrtFormatter.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/StyleChips.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/StyleContexts.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleAudioLoop.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleContextWindow.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleCueLog.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleDisplayStabilizer.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitlePartialPolicy.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitlePrefs.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleSrtStore.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleTextMetrics.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleTranslationQueue.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleTranslationTargets.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SubtitleTranslator.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/SystemBars.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/TextFieldSelection.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/ThemePrefs.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/TranscribeFileActivity.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/UiNotify.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/VerifiedInstalls.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/VoiceRecognitionService.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/WavEncoder.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/WaveformEnvelope.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/WaveformView.java",
+    "app/src/main/java/com/marodriguezd/auratranscribe/WindowStateFocusPolicy.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AccessibilityInsertionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AppCategoryClassifierTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AppProfileRulesTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AsrEngineBridgeTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AudioDeviceManagerTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AudioRecordBridgeTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AudioRoutingPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/AuraTranscribeBrandingTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/BackupArchiveTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/BoundedSourceCopyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ByokKeySharingTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CallRegistryTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CaptionSegmentBufferTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CaptionWindowTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CloudAsrClientTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CloudAsrProvidersTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CloudAsrRequestsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CommittedTranscriptTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CorrectionLearnerTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CredentialMigrationTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CredentialOperationsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CredentialReadTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/CredentialRedactionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/DeviceMemoryPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/DictationContextTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/DictationHistoryTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/DictationSessionLimitTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/DictionaryTermsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/FileAudioChunksTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/FileSha256Test.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/FinalDictionaryStageTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/FloatingOverlayTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/HttpErrorTextTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/InputFieldHeuristicTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/InsightsStatsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LanEndpointPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LatestValueTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LiveSubtitleSessionLifecycleTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LlmDownloadCatalogTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LocalLlmBridgeTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LocalLlmModelStoreTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LocalModelSettingsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/LocalizedRefinementPromptsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/MainDestinationsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/MarkerFileHelperTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/MarkerStoreTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelAvailabilityTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelDownloadCatalogTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelDownloadProgressTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelImportHelperTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelLanguageGradesTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelPacksTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelRecommendationTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelStatusTextTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ModelSurfaceRecommendationTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/NativeSessionPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/NeuroSymbolicHarnessTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/NotesStoreTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/NotificationPermissionFlowTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OnDeviceSubtitleTranslatorTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OrphanPartSweepTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubbleModeTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayBubblePositionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayDeliveryTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayDismissTargetTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayGesturesTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayNotificationsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayPillPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayScopePolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlaySessionControllerTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlaySnoozeControllerTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayThemingTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/OverlayWindowGeometryTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PackActivationParityTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PostProcessConfigurationGuardTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PostProcessorTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PromptProfilesTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PromptResolutionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/PromptTemplateTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ProviderEndpointTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ReasoningOutputTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/RecogServiceCallbackSafetyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/RecognitionSessionPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/RefinementActivationTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/RefinementStagesTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/RepoSource.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ScratchDeletionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SecureCredentialStoreTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SessionIdVisibilityTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SnippetExpanderTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SnippetStoreTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SourceLanguageResolverTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SrtFormatterTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/StartupMigrationOrderingTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/StyleChipsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/StyleContextsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleAudioLoopTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleCueLogTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleDisplayStabilizerTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitlePartialPolicyTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitlePrefsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleTextMetricsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleTranslationPipelineTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleTranslationQueueTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/SubtitleTranslationTargetsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/TextFieldSelectionTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/VerifiedInstallsTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/WavEncoderTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/WaveformEnvelopeTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/WindowStateFocusPolicyTest.java",
+})
+
+
+def find_new_java_violations(tracked_paths):
+    """Java files under app/src/ outside the frozen baseline (check 9).
+
+    ``tracked_paths`` is the repository's tracked-file list. Returns
+    human-readable violation strings, one per new ``.java`` file.
+    """
+    violations = []
+    for path in tracked_paths:
+        normalized = path.replace("\\", "/")
+        if (
+            normalized.startswith("app/src/")
+            and normalized.endswith(".java")
+            and normalized not in BASELINE_JAVA_FILES
+        ):
+            violations.append(
+                "tracked Java source '%s' is not in the frozen baseline; "
+                "Java is legacy since the 1.3.0 pass 0 — write new code "
+                "in Kotlin" % normalized
+            )
+    return violations
 
 
 def find_frozen_violations(hashes):
@@ -330,13 +611,6 @@ def run_checks(repo_root):
     for path in tracked:
         full = os.path.join(repo_root, path)
 
-        if is_kotlin_source(path):
-            violations.append(
-                "tracked Kotlin source '%s'; the project is Java 17 only "
-                "(no Kotlin sources under app/src/)" % path
-            )
-            continue
-
         if path in FROZEN_FILE_HASHES and os.path.isfile(full):
             with open(full, "rb") as handle:
                 frozen_hashes[path] = hashlib.sha256(handle.read()).hexdigest()
@@ -379,6 +653,7 @@ def run_checks(repo_root):
                 if path in wanted_texts:
                     texts[path] = text
     if GRADLE_KTS_PATH in tracked:
+        violations.extend(find_new_java_violations(tracked))
         violations.extend(find_frozen_violations(frozen_hashes))
         violations.extend(
             find_ndk_violations(
