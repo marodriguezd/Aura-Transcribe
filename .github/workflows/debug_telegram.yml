@@ -95,6 +95,7 @@ jobs:
         retention-days: 30
 
     - name: Alert Validation Failure to Telegram
+      continue-on-error: true
       if: failure() && github.event_name != 'pull_request'
       env:
         TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -290,6 +291,7 @@ jobs:
     # Telegram notification (the secrets do not exist on fork builds, and PR
     # authors should not be able to trigger chat messages).
     - name: Send APK to Telegram
+      continue-on-error: true
       if: github.event_name != 'pull_request'
       env:
         TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -328,6 +330,7 @@ jobs:
           app/build/reports/
 
     - name: Alert Build Failure to Telegram
+      continue-on-error: true
       if: failure() && github.event_name != 'pull_request'
       env:
         TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
