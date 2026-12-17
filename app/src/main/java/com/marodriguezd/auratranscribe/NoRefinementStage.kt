@@ -1,4 +1,4 @@
-package com.marodriguezd.auratranscribe;
+package com.marodriguezd.auratranscribe
 
 /**
  * The explicit off stage of the pipeline: no backend refines the
@@ -12,16 +12,16 @@ package com.marodriguezd.auratranscribe;
  * configuration is visible in the settings screen instead of sending
  * traffic to a provider that no longer exists.
  */
-final class NoRefinementStage implements RefinementStage {
+class NoRefinementStage : RefinementStage {
 
-    @Override
-    public Kind kind() {
-        return Kind.NONE;
+    override fun kind(): RefinementStage.Kind {
+        return RefinementStage.Kind.NONE
     }
 
-    @Override
-    public void refine(PostProcessor processor, String rawText, DictationContext context,
-                       boolean forceRequest, PostProcessor.PostProcessCallback callback) {
-        processor.runUnavailableStage(rawText, callback, forceRequest);
+    override fun refine(
+        processor: PostProcessor, rawText: String, context: DictationContext,
+        forceRequest: Boolean, callback: PostProcessor.PostProcessCallback
+    ) {
+        processor.runUnavailableStage(rawText, callback, forceRequest)
     }
 }

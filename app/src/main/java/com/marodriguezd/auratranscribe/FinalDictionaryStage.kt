@@ -1,6 +1,6 @@
-package com.marodriguezd.auratranscribe;
+package com.marodriguezd.auratranscribe
 
-import java.util.function.UnaryOperator;
+import java.util.function.UnaryOperator
 
 /**
  * The dictation pipeline's final text stage: the dictionary, applied
@@ -27,26 +27,31 @@ import java.util.function.UnaryOperator;
  * not pass through here: the engine still applies the corrector inside
  * those pipelines, where it is already their last text transform.
  */
-public final class FinalDictionaryStage {
+object FinalDictionaryStage {
 
-    private static volatile UnaryOperator<String> sCorrector =
-            AsrEngineBridge::correctFinalText;
-
-    private FinalDictionaryStage() {
-    }
+    @Volatile
+    private var sCorrector: UnaryOperator<String> =
+        UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) }
 
     /** Returns {@code text} with the dictionary applied. */
-    public static String apply(String text) {
-        if (text == null || text.trim().isEmpty()) return text;
-        String corrected = sCorrector.apply(text);
-        return corrected != null ? corrected : text;
+    @Suppress("UNCHECKED_CAST")
+    @JvmStatic
+    fun apply(text: String?): String? {
+        if (text == null || text.trim().isEmpty()) return text
+        // Viewed as UnaryOperator<String?> so a corrector returning null
+        // flows to the null check below instead of tripping the
+        // intrinsic null check the String-typed signature would insert.
+        val corrected = (sCorrector as UnaryOperator<String?>).apply(text)
+        return corrected ?: text
     }
 
-    static void setCorrectorForTest(UnaryOperator<String> corrector) {
-        sCorrector = corrector;
+    @JvmStatic
+    fun setCorrectorForTest(corrector: UnaryOperator<String>) {
+        sCorrector = corrector
     }
 
-    static void resetCorrectorForTest() {
-        sCorrector = AsrEngineBridge::correctFinalText;
+    @JvmStatic
+    fun resetCorrectorForTest() {
+        sCorrector = UnaryOperator { text -> AsrEngineBridge.correctFinalText(text) }
     }
 }
