@@ -17,7 +17,6 @@ import android.text.TextUtils
 import android.util.Log
 import android.util.SparseArray
 import android.util.TypedValue
-import android.view.LayoutInflater
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -51,10 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -65,6 +61,9 @@ import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryState
 import com.marodriguezd.auratranscribe.ui.home.HomePipelineState
 import com.marodriguezd.auratranscribe.ui.home.HomeScreen
 import com.marodriguezd.auratranscribe.ui.home.HomeSetupState
+import com.marodriguezd.auratranscribe.ui.style.StyleProfileItem
+import com.marodriguezd.auratranscribe.ui.style.StyleScreen
+import com.marodriguezd.auratranscribe.ui.style.StyleState
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -343,13 +342,19 @@ class MainActivity : AppCompatActivity() {
     // is the active dictation context, and carries the "Use this style"
     // action; the style itself is picked in the card list below it — one
     // card per profile with the same example sentence in that tone, the
-    // resolved one marked with a primary stroke and a check. Tapping a
-    // card writes the viewed context's rule at once (MainActivity has no
-    // Save button; this is the direct write the old "Change style"
-    // dropdown performed — the dropdown is gone). Before this branch the
-    // cards instead set the global profile; the global profile is now
-    // only the fallback a context without a rule resolves to, and it is
-    // still picked in the post-processing screen's prompt editor.
+    // resolved one marked. Tapping a card writes the viewed context's
+    // rule at once (MainActivity has no Save button; this is the direct
+    // write the old "Change style" dropdown performed — the dropdown is
+    // gone). Before this branch the cards instead set the global profile;
+    // the global profile is now only the fallback a context without a
+    // rule resolves to, and it is still picked in the post-processing
+    // screen's prompt editor.
+    //
+    // Compose since the P2 style piece: StyleScreen renders the [style]
+    // snapshot; the activity keeps the loads and every write below, with
+    // the old binds' exact bodies, and rebuilds the snapshot through
+    // refreshStyleState() wherever the binds repainted a view.
+    private var style by mutableStateOf(StyleState())
     private var styleSettings: SettingsManager? = null
     private var styleContexts: StyleContexts? = null
     private val styleRules = HashMap<String, String>()
@@ -359,12 +364,8 @@ class MainActivity : AppCompatActivity() {
     private var activeStyleContext: String? = null
     private var styleContextAuto = false
     private var styleLoaded = false
-    private var toggleStyleContext: MaterialButtonToggleGroup? = null
-    private var txtStyleApplies: TextView? = null
-    private var txtStyleActive: TextView? = null
-    private var btnStyleUse: Button? = null
-    private var btnStyleAuto: Button? = null
-    private var layoutPresetCards: LinearLayout? = null
+    private var styleUseBusy = false
+    private var styleAutoBusy = false
 
     /** Direct-use lookup on the hosted root (the layout guarantees the
      *  view, exactly as the old Activity.findViewById call sites did). */
@@ -382,7 +383,7 @@ class MainActivity : AppCompatActivity() {
 
         bindHeaderActions()
         setupBottomNav(savedInstanceState)
-        setupStyleSection()
+        bindStyle()
         bindHome()
         bindDictionary()
         bindMarkerSwitches()
@@ -487,29 +488,30 @@ class MainActivity : AppCompatActivity() {
     private fun AuraDestination.toMainDestination(): MainDestinations.Destination =
         MainDestinations.fromOrdinal(ordinal)
 
-    private fun setupStyleSection() {
+    private fun bindStyle() {
         styleSettings = SettingsManager(this)
         styleContexts = StyleContexts(filesDir)
-        toggleStyleContext =
-            contentRoot.findViewById(R.id.toggle_style_context)
-        txtStyleApplies = contentRoot.findViewById(R.id.txt_style_applies)
-        txtStyleActive = contentRoot.findViewById(R.id.txt_style_active)
-        btnStyleUse = contentRoot.findViewById(R.id.btn_style_use)
-        btnStyleAuto = contentRoot.findViewById(R.id.btn_style_auto)
-        layoutPresetCards = contentRoot.findViewById(R.id.layout_preset_cards)
-        val toggle = toggleStyleContext ?: return
-        toggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val context = contextForButtonId(checkedId)
-            if (context == null || context == selectedStyleContext) {
-                return@addOnButtonCheckedListener
+        val styleView = contentRoot.findViewById<ComposeView>(R.id.scroll_style)
+        styleView.setContent {
+            AuraTheme {
+                StyleScreen(
+                    state = style,
+                    onSelectContext = { selectStyleContext(it) },
+                    onUseClick = { toggleActiveStyleContext() },
+                    onAutoClick = { toggleStyleAuto() },
+                    onSelectProfile = { applyStyleCardToContext(it) }
+                )
             }
-            selectedStyleContext = context
-            refreshStyleCard()
-            rebuildStyleCards()
         }
-        btnStyleUse?.setOnClickListener { toggleActiveStyleContext() }
-        btnStyleAuto?.setOnClickListener { toggleStyleAuto() }
+    }
+
+    /** Browsing the context tabs only changes the viewed context; the
+     *  active dictation context changes solely through the Use action
+     *  ([toggleActiveStyleContext]), as the toggle group behaved. */
+    private fun selectStyleContext(context: String) {
+        if (context == selectedStyleContext) return
+        selectedStyleContext = context
+        refreshStyleState()
     }
 
     /** Marker-file I/O for the Style destination, off the main thread. */
@@ -541,28 +543,11 @@ class MainActivity : AppCompatActivity() {
                 activePromptProfileId = activeProfile
                 if (activeContext != null && StyleContexts.isValidContext(activeContext)) {
                     selectedStyleContext = activeContext
-                    toggleStyleContext?.check(buttonIdForContext(activeContext))
                 }
-                refreshStyleCard()
-                rebuildStyleCards()
+                refreshStyleState()
                 styleLoaded = true
             }
         }
-    }
-
-    private fun contextForButtonId(checkedId: Int): String? {
-        if (checkedId == R.id.btn_style_work) return StyleContexts.WORK
-        if (checkedId == R.id.btn_style_email) return StyleContexts.EMAIL
-        if (checkedId == R.id.btn_style_other) return StyleContexts.OTHER
-        if (checkedId == R.id.btn_style_personal) return StyleContexts.PERSONAL
-        return null
-    }
-
-    private fun buttonIdForContext(context: String): Int {
-        if (StyleContexts.WORK == context) return R.id.btn_style_work
-        if (StyleContexts.EMAIL == context) return R.id.btn_style_email
-        if (StyleContexts.OTHER == context) return R.id.btn_style_other
-        return R.id.btn_style_personal
     }
 
     /**
@@ -573,7 +558,8 @@ class MainActivity : AppCompatActivity() {
     private fun toggleActiveStyleContext() {
         val context = selectedStyleContext
         val turningOff = context == activeStyleContext
-        btnStyleUse?.isEnabled = false
+        styleUseBusy = true
+        refreshStyleState()
         val contexts = styleContexts ?: return
         runStyleIo {
             val saved = if (turningOff) {
@@ -583,13 +569,13 @@ class MainActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                btnStyleUse?.isEnabled = true
+                styleUseBusy = false
                 if (saved) {
                     activeStyleContext = if (turningOff) null else context
                     // Pinning (or clearing) a context replaces Automatic:
                     // both live in the same marker.
                     if (!turningOff) styleContextAuto = false
-                    refreshStyleCard()
+                    refreshStyleState()
                     UiNotify.shortToast(
                         this,
                         if (turningOff) {
@@ -603,7 +589,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else {
                     UiNotify.shortToast(this, R.string.pp_prompt_save_failed)
-                    refreshStyleCard()
+                    refreshStyleState()
                 }
             }
         }
@@ -617,7 +603,8 @@ class MainActivity : AppCompatActivity() {
      */
     private fun toggleStyleAuto() {
         val turningOff = styleContextAuto
-        btnStyleAuto?.isEnabled = false
+        styleAutoBusy = true
+        refreshStyleState()
         val contexts = styleContexts ?: return
         runStyleIo {
             val saved = if (turningOff) {
@@ -627,11 +614,11 @@ class MainActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                btnStyleAuto?.isEnabled = true
+                styleAutoBusy = false
                 if (saved) {
                     styleContextAuto = !turningOff
                     if (!turningOff) activeStyleContext = null
-                    refreshStyleCard()
+                    refreshStyleState()
                     UiNotify.shortToast(
                         this,
                         if (turningOff) {
@@ -642,7 +629,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else {
                     UiNotify.shortToast(this, R.string.pp_prompt_save_failed)
-                    refreshStyleCard()
+                    refreshStyleState()
                 }
             }
         }
@@ -690,95 +677,59 @@ class MainActivity : AppCompatActivity() {
     private fun promptLabel(id: String): String? = styleSettings?.getPromptProfileLabel(id)
 
     /**
-     * The slim context card: what the viewed context is for, which context
-     * (if any) is active for dictation, and the Use/Stop button label.
-     * The style itself is shown — and picked — in the card list
-     * ([rebuildStyleCards]), so this card no longer repeats the
-     * resolved profile's name, description or example.
+     * Rebuilds the screen's snapshot from the loaded fields: the viewed
+     * context and its applies line, which context (if any) is active
+     * for dictation, the Use/Automatic button labels, and one card item
+     * per prompt profile (built-ins first, then the user's own prompts)
+     * with the profile the viewed context resolves to — its own rule,
+     * else the global profile — marked resolved. This is the single
+     * repaint the old refreshStyleCard + rebuildStyleCards pair did.
      */
-    private fun refreshStyleCard() {
-        val applies = txtStyleApplies ?: return
-        if (promptProfileIds.isEmpty()) return
-        applies.setText(styleAppliesRes(selectedStyleContext))
-        btnStyleAuto?.setText(
-            if (styleContextAuto) R.string.pp_style_stop_auto else R.string.pp_style_use_auto
-        )
-        if (styleContextAuto) {
-            txtStyleActive?.setText(R.string.pp_style_active_auto)
-            btnStyleUse?.setText(R.string.pp_style_use_context)
-        } else if (activeStyleContext == null) {
-            txtStyleActive?.setText(R.string.pp_style_active_none)
-            btnStyleUse?.setText(R.string.pp_style_use_context)
-        } else {
-            txtStyleActive?.setText(
-                getString(R.string.pp_style_active_for, styleContextLabel(activeStyleContext!!))
-            )
-            btnStyleUse?.setText(
-                if (activeStyleContext == selectedStyleContext) {
-                    R.string.pp_style_stop_using_context
-                } else {
-                    R.string.pp_style_use_context
-                }
-            )
-        }
-    }
-
-    /**
-     * The single style choice surface: one card per prompt profile
-     * (built-ins first, then the user's own prompts), each with its name,
-     * short description and the same example sentence formatted in that
-     * style — the Wispr Flow Personal Style screen, adapted. The cards
-     * belong to the context being viewed: the card for the profile that
-     * context resolves to (its own rule, else the global profile) is
-     * marked with a primary stroke and a check, and tapping a card
-     * writes that context's rule at once — the direct write the removed
-     * "Change style" dropdown used to perform.
-     */
-    private fun rebuildStyleCards() {
-        val cards = layoutPresetCards ?: return
-        cards.removeAllViews()
-        if (promptProfileIds.isEmpty()) return
+    private fun refreshStyleState() {
         val resolvedId = StyleContexts.resolveProfileId(
             styleRules, selectedStyleContext,
             activePromptProfileId, HashSet(promptProfileIds)
         )
-        val inflater = LayoutInflater.from(this)
-        val density = resources.displayMetrics.density
-        for (id in promptProfileIds) {
-            val profileId = id
-            val cardView = inflater.inflate(R.layout.item_preset_card, cards, false)
-            val card = cardView as MaterialCardView
-            val selected = profileId == resolvedId
-            card.strokeWidth = (density * (if (selected) 2 else 1) + 0.5f).toInt()
-            card.setStrokeColor(
-                ColorStateList.valueOf(
-                    MaterialColors.getColor(
-                        card,
-                        if (selected) {
-                            androidx.appcompat.R.attr.colorPrimary
-                        } else {
-                            com.google.android.material.R.attr.colorOutlineVariant
-                        }
-                    )
-                )
+        val activeText: String
+        val useLabelRes: Int
+        if (styleContextAuto) {
+            activeText = getString(R.string.pp_style_active_auto)
+            useLabelRes = R.string.pp_style_use_context
+        } else if (activeStyleContext == null) {
+            activeText = getString(R.string.pp_style_active_none)
+            useLabelRes = R.string.pp_style_use_context
+        } else {
+            activeText = getString(
+                R.string.pp_style_active_for, styleContextLabel(activeStyleContext!!)
             )
-            card.contentDescription = promptLabel(profileId)
-            cardView.findViewById<TextView>(R.id.txt_preset_title)
-                .setText(promptLabel(profileId))
-            cardView.findViewById<TextView>(R.id.txt_preset_desc)
-                .setText(styleDescRes(profileId))
-            cardView.findViewById<TextView>(R.id.txt_preset_example)
-                .setText(styleExampleRes(profileId))
-            val check = cardView.findViewById<ImageView>(R.id.img_preset_selected)
-            ImageViewCompat.setImageTintList(
-                check, ColorStateList.valueOf(
-                    MaterialColors.getColor(check, androidx.appcompat.R.attr.colorPrimary)
-                )
-            )
-            check.visibility = if (selected) View.VISIBLE else View.INVISIBLE
-            cardView.setOnClickListener { applyStyleCardToContext(profileId) }
-            cards.addView(cardView)
+            useLabelRes = if (activeStyleContext == selectedStyleContext) {
+                R.string.pp_style_stop_using_context
+            } else {
+                R.string.pp_style_use_context
+            }
         }
+        style = StyleState(
+            selectedContext = selectedStyleContext,
+            appliesRes = styleAppliesRes(selectedStyleContext),
+            activeText = activeText,
+            useLabelRes = useLabelRes,
+            autoLabelRes = if (styleContextAuto) {
+                R.string.pp_style_stop_auto
+            } else {
+                R.string.pp_style_use_auto
+            },
+            useEnabled = !styleUseBusy,
+            autoEnabled = !styleAutoBusy,
+            profiles = promptProfileIds.map { id ->
+                StyleProfileItem(
+                    id = id,
+                    label = promptLabel(id) ?: "",
+                    descRes = styleDescRes(id),
+                    exampleRes = styleExampleRes(id),
+                    resolved = id == resolvedId
+                )
+            }
+        )
     }
 
     /**
@@ -799,14 +750,14 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (saved) {
                     styleRules[context] = profileId
-                    rebuildStyleCards()
+                    refreshStyleState()
                     UiNotify.shortToast(
                         this,
                         getString(R.string.pp_style_saved_for, styleContextLabel(context))
                     )
                 } else {
                     UiNotify.shortToast(this, R.string.pp_prompt_save_failed)
-                    rebuildStyleCards()
+                    refreshStyleState()
                 }
             }
         }

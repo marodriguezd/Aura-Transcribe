@@ -218,8 +218,6 @@
     <string name="first_run_style_body">Il pacchetto ripulisce anche le tue dettature su questo telefono. Scegli ora il tono di questa pulizia: puoi cambiarlo quando vuoi nelle Impostazioni.</string>
     <string name="first_run_style_continue">Continua</string>
     <string name="first_run_style_skip">Salta</string>
-    <string name="pp_style_section">Stile</string>
-    <string name="pp_style_english_only">Le regole di stile si applicano solo alle dettature in inglese.</string>
     <string name="pp_style_context_personal">Personale</string>
     <string name="pp_style_context_work">Lavoro</string>
     <string name="pp_style_context_email">Email</string>
@@ -234,7 +232,6 @@
     <string name="pp_style_desc_casual">Punteggiatura leggera</string>
     <string name="pp_style_desc_very_casual">Stile chat, senza maiuscole</string>
     <string name="pp_style_desc_custom">Il tuo prompt</string>
-    <string name="pp_preset_cards_title">Stili predefiniti</string>
     <string name="pp_style_use_context">Usa questo stile</string>
     <string name="pp_style_stop_using_context">Smetti di usare questo stile</string>
     <string name="pp_style_active_for">Attivo per la dettatura: %1$s</string>
@@ -246,6 +243,7 @@
     <string name="pp_style_active_auto">Attivo per la dettatura: Automatico (in base all\'app)</string>
     <string name="pp_style_auto_activated">Stile automatico attivo: l\'app in cui detti sceglie lo stile</string>
     <string name="pp_style_auto_explains">Automatico sceglie lo stile in base all\'app in cui detti: le app di messaggistica usano Personale, la chat di lavoro usa Lavoro, le app di posta usano Email e tutto il resto usa Altro. Una regola per un\'app specifica ha comunque la precedenza.</string>
+    <string name="pp_style_footer_note">Lo stile si applica quando detti con la pulizia IA attiva.</string>
     <string name="pp_prompt_new">Nuovo</string>
     <string name="pp_prompt_delete">Elimina</string>
     <string name="pp_prompt_reset">Ripristina</string>

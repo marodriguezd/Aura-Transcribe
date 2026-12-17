@@ -218,8 +218,6 @@
     <string name="first_run_style_body">Das Paket bereinigt deine Diktate auch auf diesem Telefon. Wähle jetzt den Ton dieser Bereinigung — du kannst ihn jederzeit in den Einstellungen ändern.</string>
     <string name="first_run_style_continue">Weiter</string>
     <string name="first_run_style_skip">Überspringen</string>
-    <string name="pp_style_section">Stil</string>
-    <string name="pp_style_english_only">Stilregeln gelten nur für Diktate auf Englisch.</string>
     <string name="pp_style_context_personal">Privat</string>
     <string name="pp_style_context_work">Arbeit</string>
     <string name="pp_style_context_email">E-Mail</string>
@@ -234,7 +232,6 @@
     <string name="pp_style_desc_casual">Leichte Zeichensetzung</string>
     <string name="pp_style_desc_very_casual">Chat-Stil, keine Großbuchstaben</string>
     <string name="pp_style_desc_custom">Eigener Prompt</string>
-    <string name="pp_preset_cards_title">Stil-Vorlagen</string>
     <string name="pp_style_use_context">Diesen Stil verwenden</string>
     <string name="pp_style_stop_using_context">Diesen Stil nicht mehr verwenden</string>
     <string name="pp_style_active_for">Beim Diktieren aktiv: %1$s</string>
@@ -246,6 +243,7 @@
     <string name="pp_style_active_auto">Aktiv für Diktat: Automatisch (nach App)</string>
     <string name="pp_style_auto_activated">Automatischer Stil an — die App, in die du diktierst, wählt den Stil</string>
     <string name="pp_style_auto_explains">Automatisch wählt den Stil nach der App, in die du diktierst: Messenger-Apps nutzen Privat, Arbeits-Chat nutzt Arbeit, E-Mail-Apps nutzen E-Mail und alles andere nutzt Sonstige. Eine Regel für eine bestimmte App hat weiterhin Vorrang.</string>
+    <string name="pp_style_footer_note">Der Stil wird angewendet, wenn du mit aktivierter KI-Bereinigung diktierst.</string>
     <string name="pp_prompt_new">Neu</string>
     <string name="pp_prompt_delete">Löschen</string>
     <string name="pp_prompt_reset">Zurücksetzen</string>
