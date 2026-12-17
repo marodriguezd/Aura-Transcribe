@@ -72,6 +72,8 @@ class JniParityGateTest(unittest.TestCase):
         java_files: dict[str, str],
         rust_files: dict[str, str],
         test_java_files: dict[str, str] | None = None,
+        kotlin_files: dict[str, str] | None = None,
+        test_kotlin_files: dict[str, str] | None = None,
     ) -> Path:
         (self.tmp / "app" / "src" / "main" / "java").mkdir(parents=True, exist_ok=True)
         (self.tmp / "src").mkdir(parents=True, exist_ok=True)
@@ -80,6 +82,14 @@ class JniParityGateTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
         for rel, content in (test_java_files or {}).items():
+            path = self.tmp / "app" / "src" / "test" / "java" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        for rel, content in (kotlin_files or {}).items():
+            path = self.tmp / "app" / "src" / "main" / "java" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        for rel, content in (test_kotlin_files or {}).items():
             path = self.tmp / "app" / "src" / "test" / "java" / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
@@ -107,6 +117,96 @@ class JniParityGateTest(unittest.TestCase):
         root = self.build_tree(
             {"com/example/Hello.java": "package com.example;\npublic class Hello {\n    private native void greet();\n}\n"},
             {"hello.rs": rust_export("Java_com_example_Hello_greet")},
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(1, self.verified_count(out))
+
+    def test_kotlin_external_fun_passes(self) -> None:
+        root = self.build_tree(
+            {},
+            {"hello.rs": rust_export("Java_com_example_Hello_greet")},
+            kotlin_files={
+                "com/example/Hello.kt": (
+                    "package com.example\n\n"
+                    "class Hello {\n"
+                    "    private external fun greet()\n"
+                    "}\n"
+                )
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(1, self.verified_count(out))
+
+    def test_kotlin_external_fun_without_export_fails(self) -> None:
+        root = self.build_tree(
+            {},
+            {"hello.rs": "pub fn unrelated() {}\n"},
+            kotlin_files={
+                "com/example/Hello.kt": (
+                    "package com.example\n\n"
+                    "class Hello {\n"
+                    "    private external fun greet()\n"
+                    "}\n"
+                )
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("Java_com_example_Hello_greet", out)
+        self.assertIn("without Rust export", out)
+
+    def test_kotlin_external_in_companion_resolves_to_outer_class(self) -> None:
+        # A modifier chain before `fun` still parses; the frame logic is
+        # the Java one, so an external fun directly in the class body is
+        # attributed to the class itself.
+        root = self.build_tree(
+            {},
+            {"hello.rs": rust_export("Java_com_example_Hello_greet")},
+            kotlin_files={
+                "com/example/Hello.kt": (
+                    "package com.example\n\n"
+                    "class Hello : SomeActivity() {\n"
+                    "    @JvmStatic\n"
+                    "    internal external fun greet()\n"
+                    "}\n"
+                )
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(1, self.verified_count(out))
+
+    def test_unparsed_kotlin_external_fails_closed(self) -> None:
+        root = self.build_tree(
+            {},
+            {"hello.rs": rust_export("Java_com_example_Hello_greet")},
+            kotlin_files={
+                "com/example/Hello.kt": (
+                    "package com.example\n\n"
+                    "class Hello {\n"
+                    "    external val greet: Int\n"
+                    "}\n"
+                )
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("unparsed", out)
+
+    def test_kotlin_test_sources_are_not_scanned(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": "package com.example;\npublic class Hello {\n    private native void greet();\n}\n"},
+            {"hello.rs": rust_export("Java_com_example_Hello_greet")},
+            test_kotlin_files={
+                "com/example/HelloTest.kt": (
+                    "package com.example\n\n"
+                    "class HelloTest {\n"
+                    "    private external fun ghost()\n"
+                    "}\n"
+                )
+            },
         )
         code, out = self.run_gate(root)
         self.assertEqual(0, code, out)

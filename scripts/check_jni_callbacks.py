@@ -103,6 +103,35 @@ def jni_param_to_java(token):
     return token
 
 
+# Kotlin primitive names map onto the Java names the pins compare
+# against; reference types (String, File …) keep their simple name.
+KOTLIN_PRIMITIVE_MAP = {
+    "Int": "int",
+    "Float": "float",
+    "Boolean": "boolean",
+    "Long": "long",
+    "Double": "double",
+    "Byte": "byte",
+    "Char": "char",
+    "Short": "short",
+}
+
+
+def _kotlin_param_type(chunk):
+    """Type token of a Kotlin ``name: Type`` parameter chunk.
+
+    Drops the default value (``= …``), the nullable marker (``?``) and
+    any package prefix, mirroring the Java normalisation below.
+    """
+    type_part = chunk.split(":", 1)[1].split("=", 1)[0].strip()
+    tokens = type_part.split()
+    if not tokens:
+        return ""
+    token = tokens[0].rstrip("?").replace("...", "").replace("[]", "")
+    token = token.rsplit(".", 1)[-1]
+    return KOTLIN_PRIMITIVE_MAP.get(token, token)
+
+
 def java_declared_params(java_text, name):
     """All parameter-type lists declared for methods called ``name``.
 
@@ -110,7 +139,9 @@ def java_declared_params(java_text, name):
     ``int`` …); a call site's chunk starts with an argument expression,
     which does not match a pinned type list except by coincidence of a
     variable named exactly like a type — accepted precision for a
-    guardrail, and the gate's own tests pin the behaviour.
+    guardrail, and the gate's own tests pin the behaviour. Kotlin
+    declarations (``name: Type`` chunks, the 1.3.0 migration) are read
+    with the same normalisation.
     """
     found = []
     for match in re.finditer(r"\b%s\s*\(([^)]*)\)" % re.escape(name), java_text):
@@ -120,6 +151,9 @@ def java_declared_params(java_text, name):
             continue
         params = []
         for chunk in raw.split(","):
+            if ":" in chunk:
+                params.append(_kotlin_param_type(chunk))
+                continue
             tokens = chunk.strip().split()
             if not tokens:
                 continue
@@ -183,8 +217,8 @@ def check_callbacks(rust_texts, java_texts):
             wanted = [jni_param_to_java(tok) for tok in jni_params(sig)]
             if wanted not in declared:
                 violations.append(
-                    "no Java declaration matches Rust callback '%s' with "
-                    "signature %s (parameters %s)"
+                    "no Java/Kotlin declaration matches Rust callback '%s' "
+                    "with signature %s (parameters %s)"
                     % (name, sig, ", ".join(wanted) or "none")
                 )
     return violations
@@ -208,6 +242,9 @@ def main(argv=None):
     repo_root = os.getcwd()
     rust_texts = collect_texts(repo_root, RUST_ROOTS, ".rs")
     java_texts = collect_texts(repo_root, (JAVA_ROOT,), ".java")
+    # Kotlin sources (1.3.0 migration) declare callbacks too; they are
+    # scanned with the same pins, keyed by their own paths.
+    java_texts.update(collect_texts(repo_root, (JAVA_ROOT,), ".kt"))
     violations = check_callbacks(rust_texts, java_texts)
     if violations:
         for violation in violations:
