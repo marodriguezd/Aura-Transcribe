@@ -41,9 +41,9 @@ public class PackActivationParityTest {
     @Test
     public void localPackActivationEnablesPostProcessing() throws IOException {
         String activity = RepoSource.read(
-                "app/src/main/java/com/marodriguezd/auratranscribe/ModelsActivity.java");
+                "app/src/main/java/com/marodriguezd/auratranscribe/ModelsActivity.kt");
         assertFullPackActivation(
-                methodBody(activity, "void activatePackLocally("), "activatePackLocally");
+                methodBody(activity, "fun activatePackLocally("), "activatePackLocally");
     }
 
     @Test
