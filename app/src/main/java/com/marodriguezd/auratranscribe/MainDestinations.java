@@ -14,8 +14,9 @@ package com.marodriguezd.auratranscribe;
  * <ul>
  *   <li>HOME — the three Wispr-style home cards (stats, start dictating,
  *       Today).</li>
- *   <li>DICTIONARY — the custom-words section, which opens the dictionary
- *       editor.</li>
+ *   <li>DICTIONARY — the dictionary editor itself (words and pairs,
+ *       pending learned candidates, terms), in Compose since the P2
+ *       dictionary piece.</li>
  *   <li>STYLE — the style contexts (Personal / Work / Email / Other) with
  *       the per-context style card and the preset cards, moved here from
  *       the post-processing screen so the Style destination owns them.</li>
@@ -43,7 +44,8 @@ public final class MainDestinations {
         /** Menu item id in {@code @menu/nav_main}. */
         public final int menuItemId;
         /** The container view that holds this destination's content
-         *  (a ScrollView, or Home's ComposeView since the P2 home piece). */
+         *  (a ScrollView, or a ComposeView for the destinations already
+         *  rewritten — Home and Dictionary). */
         public final int scrollViewId;
 
         Destination(int menuItemId, int scrollViewId) {

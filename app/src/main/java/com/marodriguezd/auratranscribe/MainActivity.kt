@@ -60,6 +60,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.components.AuraBottomBar
 import com.marodriguezd.auratranscribe.ui.components.AuraDestination
+import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryScreen
+import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryState
 import com.marodriguezd.auratranscribe.ui.home.HomePipelineState
 import com.marodriguezd.auratranscribe.ui.home.HomeScreen
 import com.marodriguezd.auratranscribe.ui.home.HomeSetupState
@@ -72,6 +74,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -80,8 +84,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * `activity_main` view tree — toolbar plus the four destination
  * containers — inflated once in [onCreate] and bound exactly as the
  * view-based activity bound it. Home's container is a [ComposeView]
- * running [HomeScreen] since the P2 home piece; the other destinations'
- * contents stay views until their P2 screen rewrites.
+ * running [HomeScreen] since the P2 home piece and Dictionary's runs
+ * DictionaryScreen since the P2 dictionary piece; the other
+ * destinations' contents stay views until their P2 screen rewrites.
  *
  * The base class stays [AppCompatActivity] (a ComponentActivity, so
  * [setContent] applies unchanged): the hosted views are inflated through
@@ -295,8 +300,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var voiceTryButton: Button
     private lateinit var startSubsButton: Button
 
-    /** Dictionary card: pending CorrectionLearner candidates count. */
-    private var dictCandidatesText: TextView? = null
+    // Dictionary (Compose since the P2 dictionary piece): the editor
+    // that used to be CustomWordsActivity lives in the destination
+    // itself, against its Figma frame. The screen renders this state;
+    // the activity keeps the loads, the persistence and every action,
+    // with the old screen's exact bodies, all serialized on the same
+    // single "custom-words-io" executor the old screen used.
+    private var dictionary by mutableStateOf(DictionaryState())
+    private lateinit var dictSettings: SettingsManager
+    private val dictExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "custom-words-io").apply { isDaemon = true }
+    }
 
     // Home (feat/wispr-home, Compose since the P2 home piece): the
     // screen renders these states; the activity keeps owning the loads,
@@ -370,6 +384,7 @@ class MainActivity : AppCompatActivity() {
         setupBottomNav(savedInstanceState)
         setupStyleSection()
         bindHome()
+        bindDictionary()
         bindMarkerSwitches()
         setupSubtitleLines()
         setupLanguageSpinner()
@@ -817,36 +832,9 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, LiveSubtitleActivity::class.java))
         }
 
-        dictCandidatesText = contentRoot.findViewById(R.id.text_dict_candidates)
         openOnClick(R.id.btn_models, ModelsActivity::class.java)
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity::class.java)
-        openOnClick(R.id.btn_custom_words, CustomWordsActivity::class.java)
-        openOnClick(R.id.btn_snippets, SnippetsActivity::class.java)
         bindBackupActions()
-    }
-
-    /**
-     * The Dictionary card advertises pending learned candidates, so a
-     * word the learner is holding never stays invisible until the user
-     * happens to open the dictionary screen (piece 3.6; the candidates
-     * themselves are reviewed in CustomWordsActivity). The candidates
-     * file is read off the UI thread.
-     */
-    private fun refreshDictCandidates() {
-        if (dictCandidatesText == null) return
-        Thread({
-            val count = CorrectionLearner(filesDir).loadCandidates().size
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val current = dictCandidatesText ?: return@runOnUiThread
-                if (count > 0) {
-                    current.text = getString(R.string.dict_candidates_pending, count)
-                    current.visibility = View.VISIBLE
-                } else {
-                    current.visibility = View.GONE
-                }
-            }
-        }, "dict-candidates").start()
     }
 
     private fun bindBackupActions() {
@@ -1002,7 +990,7 @@ class MainActivity : AppCompatActivity() {
         refreshMicModeControls()
         refreshHistory()
         refreshHomePipeline()
-        refreshDictCandidates()
+        refreshDictionary()
 
         maybeDownloadDebugModel()
         // A custom prompt created or deleted in the post-processing screen
@@ -1325,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         ModelDownloadService.removeListener(firstRunDownloadListener)
         stopMicTest()
+        dictExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -1472,6 +1461,260 @@ class MainActivity : AppCompatActivity() {
         // Honest zero state until the first load lands.
         renderHistory(ArrayList())
         refreshHistory()
+    }
+
+    /**
+     * Dictionary (Compose since the P2 dictionary piece): the screen
+     * renders the activity's dictionary state and reports every action
+     * back here, so the load, the persistence and the validation run
+     * exactly as the old CustomWordsActivity ran them — including the
+     * terms migration on load, which may rewrite custom_words before
+     * the pairs list shows the result.
+     */
+    private fun bindDictionary() {
+        dictSettings = SettingsManager(this)
+        val dictView = contentRoot.findViewById<ComposeView>(R.id.scroll_dictionary)
+        dictView.setContent {
+            AuraTheme {
+                DictionaryScreen(
+                    state = dictionary,
+                    onAutoLearnChange = { setAutoLearn(it) },
+                    onSaveWord = { existing, typed -> saveWord(existing, typed) },
+                    onDeleteWord = { deleteWord(it) },
+                    onSaveTerm = { existing, typed -> saveTerm(existing, typed) },
+                    onDeleteTerm = { deleteTerm(it) },
+                    onAcceptCandidate = { acceptCandidate(it) },
+                    onDiscardCandidate = { discardCandidate(it) },
+                    onSnippetsClick = {
+                        startActivity(Intent(this, SnippetsActivity::class.java))
+                    }
+                )
+            }
+        }
+        refreshDictionary()
+    }
+
+    private fun refreshDictionary() {
+        dictExecutor.execute {
+            val autoLearn = dictSettings.isAutoLearnWordsEnabled
+            // The terms migration runs first: it may rewrite
+            // custom_words, and the pairs list must show the result.
+            val loadedTerms = DictionaryTerms(filesDir).migratePlainTerms()
+            val loaded = loadCustomWords()
+            val parsed = CorrectionLearner.parseCustomWords(loaded)
+            val loadedCandidates = CorrectionLearner(filesDir).loadCandidates()
+            val loadedOrigins = CorrectionLearner(filesDir).loadLearnedOrigins()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                dictionary = DictionaryState(
+                    loaded = true,
+                    autoLearn = autoLearn,
+                    autoLearnStatusRes = autoLearnStatusRes(autoLearn),
+                    words = ArrayList(parsed),
+                    learnedOrigins = loadedOrigins,
+                    candidates = ArrayList(loadedCandidates.keys),
+                    terms = ArrayList(loadedTerms)
+                )
+            }
+        }
+    }
+
+    /**
+     * The honest state of the auto-learn switch: on is not enough — the
+     * learner can only watch edits through the accessibility service or
+     * the Aura keyboard (plus the app's own Notes), so when neither
+     * surface is live the screen says so instead of letting the user
+     * believe corrections are being learned.
+     */
+    private fun autoLearnStatusRes(enabled: Boolean): Int? {
+        if (!enabled) return null
+        val observing = FloatingDictationAccessibilityService.isEnabled() ||
+            isAuraKeyboardSelected()
+        return if (observing) {
+            R.string.cw_auto_learn_status_active
+        } else {
+            R.string.cw_auto_learn_status_no_surface
+        }
+    }
+
+    private fun isAuraKeyboardSelected(): Boolean {
+        val current = Settings.Secure.getString(
+            contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD
+        )
+        return current != null && current.startsWith(packageName) &&
+            current.contains(RustInputMethodService::class.java.simpleName)
+    }
+
+    private fun setAutoLearn(enabled: Boolean) {
+        dictionary = dictionary.copy(
+            autoLearn = enabled,
+            autoLearnStatusRes = autoLearnStatusRes(enabled)
+        )
+        dictExecutor.execute { dictSettings.setAutoLearnWordsEnabled(enabled) }
+    }
+
+    /** The word dialog's confirm, with the old dialog's exact checks:
+     *  a pair line is normalised to `wrong => right`, a dangling `=>`
+     *  and a case-insensitive duplicate are refused with their toasts. */
+    private fun saveWord(existing: String?, typedRaw: String) {
+        var typed = typedRaw.trim()
+        if (typed.isEmpty() || typed.contains("\n")) {
+            UiNotify.shortToast(this, R.string.cw_word_empty)
+            return
+        }
+        val pair = CorrectionLearner.parsePair(typed)
+        if (pair != null) {
+            typed = pair[0] + " => " + pair[1]
+        } else if (typed.contains("=>")) {
+            UiNotify.shortToast(this, R.string.cw_pair_invalid)
+            return
+        }
+        for (word in dictionary.words) {
+            if (word != existing && word.equals(typed, ignoreCase = true)) {
+                UiNotify.shortToast(this, R.string.cw_word_duplicate)
+                return
+            }
+        }
+        val updated = LinkedHashSet(dictionary.words)
+        if (existing != null) updated.remove(existing)
+        updated.add(typed)
+        persistWords(updated, toastSaved = true)
+    }
+
+    private fun deleteWord(word: String) {
+        val updated = LinkedHashSet(dictionary.words)
+        updated.remove(word)
+        persistWords(updated, toastSaved = false)
+        UiNotify.shortToast(this, R.string.cw_word_deleted)
+    }
+
+    private fun persistWords(updated: Set<String>, toastSaved: Boolean) {
+        val removed = LinkedHashSet(dictionary.words)
+        removed.removeAll(updated)
+        val content = updated.joinToString("\n")
+        dictExecutor.execute {
+            val saved = saveCustomWords(content)
+            if (saved && removed.isNotEmpty()) {
+                val learner = CorrectionLearner(filesDir)
+                learner.removeCandidates(removed)
+                // A deleted or edited-away entry loses its learned
+                // origin with it; its replacement counts as by hand.
+                learner.forgetLearnedOrigins(removed)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (saved) {
+                    val origins = LinkedHashSet(dictionary.learnedOrigins)
+                    origins.removeAll(removed)
+                    dictionary = dictionary.copy(
+                        words = ArrayList(updated), learnedOrigins = origins
+                    )
+                    if (toastSaved) UiNotify.shortToast(this@MainActivity, R.string.cw_saved)
+                } else {
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
+                }
+            }
+        }
+    }
+
+    /** The term dialog's confirm, with the old dialog's exact checks:
+     *  a term is only the correct spelling — a `=>` is refused and
+     *  pointed at the pairs list above. */
+    private fun saveTerm(existing: String?, typedRaw: String) {
+        val typed = typedRaw.trim()
+        if (typed.isEmpty() || typed.contains("\n")) {
+            UiNotify.shortToast(this, R.string.cw_word_empty)
+            return
+        }
+        if (typed.contains("=>")) {
+            UiNotify.shortToast(this, R.string.cw_term_invalid)
+            return
+        }
+        for (term in dictionary.terms) {
+            if (term != existing && term.equals(typed, ignoreCase = true)) {
+                UiNotify.shortToast(this, R.string.cw_word_duplicate)
+                return
+            }
+        }
+        val updated = LinkedHashSet(dictionary.terms)
+        if (existing != null) updated.remove(existing)
+        updated.add(typed)
+        persistTerms(updated, toastSaved = true)
+    }
+
+    private fun deleteTerm(term: String) {
+        val updated = LinkedHashSet(dictionary.terms)
+        updated.remove(term)
+        persistTerms(updated, toastSaved = false)
+        UiNotify.shortToast(this, R.string.cw_term_deleted)
+    }
+
+    private fun persistTerms(updated: Set<String>, toastSaved: Boolean) {
+        dictExecutor.execute {
+            val saved = DictionaryTerms(filesDir).saveTerms(updated)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (saved) {
+                    dictionary = dictionary.copy(terms = ArrayList(updated))
+                    if (toastSaved) UiNotify.shortToast(this@MainActivity, R.string.cw_saved)
+                } else {
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
+                }
+            }
+        }
+    }
+
+    private fun acceptCandidate(candidate: String) {
+        dictExecutor.execute {
+            val promoted = CorrectionLearner(filesDir).promoteCandidate(candidate)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (promoted) {
+                    val words = ArrayList(dictionary.words)
+                    if (!words.contains(candidate)) words.add(candidate)
+                    val origins = LinkedHashSet(dictionary.learnedOrigins)
+                    origins.add(candidate)
+                    val candidates = ArrayList(dictionary.candidates)
+                    candidates.remove(candidate)
+                    dictionary = dictionary.copy(
+                        words = words, learnedOrigins = origins, candidates = candidates
+                    )
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_candidate_accepted)
+                } else {
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
+                }
+            }
+        }
+    }
+
+    private fun discardCandidate(candidate: String) {
+        dictExecutor.execute {
+            val removed = CorrectionLearner(filesDir).removeCandidate(candidate)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (removed) {
+                    val candidates = ArrayList(dictionary.candidates)
+                    candidates.remove(candidate)
+                    dictionary = dictionary.copy(candidates = candidates)
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_candidate_discarded)
+                } else {
+                    UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
+                }
+            }
+        }
+    }
+
+    private fun loadCustomWords(): String =
+        MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "")
+
+    private fun saveCustomWords(content: String): Boolean {
+        val trimmed = content.trim()
+        if (trimmed.isEmpty()) {
+            MarkerFileHelper.delete(this, MarkerStore.CUSTOM_WORDS)
+            return MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, "").isEmpty()
+        }
+        MarkerFileHelper.writeString(this, MarkerStore.CUSTOM_WORDS, trimmed)
+        return trimmed == MarkerFileHelper.readString(this, MarkerStore.CUSTOM_WORDS, null)
     }
 
     /**

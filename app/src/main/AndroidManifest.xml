@@ -36,8 +36,8 @@
          the public SDK (android.Manifest.permission has no such constant), so an app
          targeting a modern SDK can never be granted it; declaring it only advertised
          access the app could not hold. Users manage custom vocabulary directly in
-         CustomWordsActivity, backed by the app's own custom_words marker read by
-         the native phonetic corrector. -->
+         the Dictionary destination, backed by the app's own custom_words marker
+         read by the native phonetic corrector. -->
 
     <!-- Package visibility (Android 11+): lets resolveActivity()/queryIntentActivities()
          for the speech intent see other handlers, so MainActivity can tell whether this
@@ -95,12 +95,6 @@
         <activity
             android:name=".PostProcessSettingsActivity"
             android:label="@string/pp_card_title"
-            android:exported="false" />
-
-        <!-- Custom words dictionary editor (fork addition) -->
-        <activity
-            android:name=".CustomWordsActivity"
-            android:label="@string/cw_title"
             android:exported="false" />
 
         <!-- Quick notes (scratchpad): manual notes plus the dictations
