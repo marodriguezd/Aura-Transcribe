@@ -1,0 +1,1421 @@
+package com.marodriguezd.auratranscribe
+
+import android.os.Handler
+import android.util.Log
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+import java.io.File
+import java.io.IOException
+import java.util.ArrayDeque
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.BooleanSupplier
+import java.util.function.Consumer
+import java.util.function.ToLongFunction
+
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.ConnectionPool
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody
+
+class PostProcessor(
+        settings: PostProcessorSettings,
+        uiHandler: Handler?,
+        validator: BooleanSupplier?,
+        owner: Any?,
+        localRunner: LocalLlmRunner?,
+        localTimeoutMs: Long,
+        modelSizeProvider: ToLongFunction<String>?,
+        idleUnloadCoordinator: IdleUnloadCoordinator?,
+        idleUnloadDelayOverrideMs: Long) {
+    private val settings: PostProcessorSettings = settings
+    private val uiHandler: Handler? = uiHandler
+    private val validator: BooleanSupplier? = validator
+    private val owner: Any? = owner
+    private val localRunner: LocalLlmRunner = localRunner ?: PRODUCTION_LOCAL_RUNNER
+    private val localTimeoutMs: Long =
+            if (localTimeoutMs > 0) localTimeoutMs else LOCAL_INFERENCE_TIMEOUT_MS
+    private val modelSizeProvider: ToLongFunction<String> =
+            modelSizeProvider ?: PRODUCTION_MODEL_SIZE_PROVIDER
+    private val idleUnloadCoordinator: IdleUnloadCoordinator =
+            idleUnloadCoordinator ?: PRODUCTION_IDLE_UNLOAD
+    private val idleUnloadDelayOverrideMs: Long = idleUnloadDelayOverrideMs
+
+    constructor(settings: SettingsManager) : this(settings, null, null, null)
+
+    constructor(settings: SettingsManager, uiHandler: Handler?) :
+            this(settings, uiHandler, null, null)
+
+    constructor(settings: SettingsManager, uiHandler: Handler?,
+                validator: BooleanSupplier?) :
+            this(settings, uiHandler, validator, null)
+
+    constructor(settings: SettingsManager, uiHandler: Handler?,
+                validator: BooleanSupplier?, owner: Any?) :
+            this(settings as PostProcessorSettings, uiHandler, validator, owner)
+
+    constructor(settings: PostProcessorSettings, uiHandler: Handler?,
+                validator: BooleanSupplier?, owner: Any?) :
+            this(settings, uiHandler, validator, owner,
+                    PRODUCTION_LOCAL_RUNNER, LOCAL_INFERENCE_TIMEOUT_MS)
+
+    constructor(settings: PostProcessorSettings, uiHandler: Handler?,
+                validator: BooleanSupplier?, owner: Any?,
+                localRunner: LocalLlmRunner?, localTimeoutMs: Long) :
+            this(settings, uiHandler, validator, owner, localRunner, localTimeoutMs,
+                    PRODUCTION_MODEL_SIZE_PROVIDER, PRODUCTION_IDLE_UNLOAD, -1L)
+
+    fun process(rawText: String?, callback: PostProcessCallback) {
+        process(rawText, DictationContext.EMPTY, callback)
+    }
+
+    fun process(rawText: String?, context: DictationContext?,
+                callback: PostProcessCallback) {
+        processInternal(rawText, context ?: DictationContext.EMPTY,
+                callback, false)
+    }
+
+    fun testConnection(callback: PostProcessCallback) {
+        processInternal(DIAGNOSTIC_INPUT, DictationContext.EMPTY, object : PostProcessCallback {
+            override fun onSuccess(refinedText: String) {
+                if (DIAGNOSTIC_MARKER == refinedText.trim()) {
+                    callback.onSuccess(refinedText)
+                } else {
+                    callback.onError("Provider responded, but the diagnostic marker was not returned")
+                }
+            }
+            override fun onError(error: String) { callback.onError(error) }
+        }, true)
+    }
+
+    private fun processInternal(rawText: String?, context: DictationContext?,
+                                callback: PostProcessCallback, forceRequest: Boolean) {
+        if (rawText == null || rawText.trim().isEmpty()) {
+            dispatchToUi { callback.onSuccess(rawText ?: "") }
+            return
+        }
+
+        val safeContext = context ?: DictationContext.EMPTY
+        runPrep { startProcessInternal(rawText, safeContext, callback, forceRequest) }
+    }
+
+    private fun runPrep(prepTask: Runnable) {
+        if (uiHandler != null) {
+            PP_PREP_EXECUTOR.execute(prepTask)
+        } else {
+            prepTask.run()
+        }
+    }
+
+    private fun startProcessInternal(rawText: String, safeContext: DictationContext,
+                                     callback: PostProcessCallback, forceRequest: Boolean) {
+        val v = validator
+        if (v != null && !v.getAsBoolean()) return
+
+        // The one routing point of the pipeline's refinement stage:
+        // RefinementStages resolves the configured provider to the stage
+        // that serves this request (on-device LLM, cloud provider, or no
+        // refinement), so every surface and every local/cloud combination
+        // flows through the same contract instead of branching here.
+        RefinementStages.resolve(settings.providerId)
+                .refine(this, rawText, safeContext, forceRequest, callback)
+    }
+
+    /** Stage entry point for [CloudRefinementStage]. */
+    fun runCloudStage(rawText: String, safeContext: DictationContext,
+                      callback: PostProcessCallback, forceRequest: Boolean) {
+        settings.readApiKey(continuationExecutor()) { credential ->
+            val v = validator
+            if (v == null || v.getAsBoolean()) {
+                val providerAvailable =
+                        SettingsManager.isProviderAvailable(settings.providerId)
+                val usable = credential != null && credential.hasCredential()
+                if (!forceRequest && !(settings.isPostProcessSwitchedOn()
+                        && providerAvailable && usable)) {
+                    dispatchToUi { callback.onSuccess(rawText) }
+                } else {
+                    runRequest(rawText, safeContext, callback, forceRequest,
+                            credential?.key() ?: "",
+                            credential != null
+                                    && credential.status() == ApiKeyRead.Status.UNREADABLE)
+                }
+            }
+        }
+    }
+
+    /**
+     * Stage entry point for [NoRefinementStage]: the configured
+     * provider is not in the catalogue, so nothing may refine. An
+     * ordinary dictation delivers the raw transcript; a forced
+     * (diagnostic) run reports the provider as unavailable instead of
+     * sending traffic to a provider that no longer exists. These are
+     * exactly the outcomes the cloud path produced for an unavailable
+     * provider before the stage routing existed.
+     */
+    fun runUnavailableStage(rawText: String, callback: PostProcessCallback,
+                            forceRequest: Boolean) {
+        if (forceRequest) {
+            dispatchToUi { callback.onError(UNAVAILABLE_PROVIDER_ERROR) }
+        } else {
+            dispatchToUi { callback.onSuccess(rawText) }
+        }
+    }
+
+    private fun runRequest(rawText: String, context: DictationContext,
+                           callback: PostProcessCallback,
+                           forceRequest: Boolean, apiKey: String?,
+                           credentialUnreadable: Boolean) {
+        if (!SettingsManager.isProviderAvailable(settings.providerId)) {
+            dispatchToUi { callback.onError(UNAVAILABLE_PROVIDER_ERROR) }
+            return
+        }
+
+        val completionUrl = ProviderEndpoint.chatCompletions(
+                settings.getEffectiveApiUrl())
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            dispatchToUi { callback.onError(if (credentialUnreadable)
+                UNREADABLE_API_KEY_ERROR else MISSING_API_KEY_ERROR) }
+            return
+        }
+        val model = settings.getModelName()
+        val rendered = buildRenderedMessages(rawText, context, forceRequest)
+
+        try {
+            val messages = JSONArray()
+            if (!rendered.systemPrompt.isEmpty()) {
+                messages.put(JSONObject().put("role", "system")
+                        .put("content", rendered.systemPrompt))
+            }
+            messages.put(JSONObject().put("role", "user").put("content", rendered.userPrompt))
+            val json = JSONObject()
+                    .put("model", model)
+                    .put("stream", false)
+                    .put("temperature", CLOUD_TEMPERATURE)
+                    .put("messages", messages)
+            val body = json.toString().toRequestBody(JSON)
+            val requestBuilder = Request.Builder()
+                    .url(completionUrl)
+                    .addHeader("Accept", "application/json")
+                    .post(body)
+            if (!apiKey.isEmpty()) requestBuilder.addHeader("Authorization", "Bearer " + apiKey)
+            val call = getSharedClient().newCall(requestBuilder.build())
+            CallRegistry.register(call, owner)
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    CallRegistry.unregister(call)
+                    val message = e.message ?: "Post-processing request failed"
+                    debugLog("API call failed: " + message)
+                    dispatchToUi { callback.onError("Network error: " + message) }
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    CallRegistry.unregister(call)
+
+                    response.use { responseResource ->
+                        if (!forceRequest && !settings.isPostProcessSwitchedOn()) {
+                            dispatchToUi { callback.onSuccess(rawText) }
+                            return
+                        }
+
+                        val responseBody = successfulBody(responseResource) { error ->
+                            callback.onError(error)
+                        } ?: return
+
+                        try {
+                            val choices = JSONObject(
+                                    readBoundedResponseBody(responseBody))
+                                    .getJSONArray("choices")
+                            val message = if (choices.length() == 0)
+                                null else choices.getJSONObject(0).optJSONObject("message")
+                            val resultText = if (message != null)
+                                message.optString("content", "").trim() else ""
+                            if (resultText.isEmpty()) {
+                                dispatchToUi { callback.onError("Empty response from AI") }
+                            } else {
+                                dispatchToUi { callback.onSuccess(
+                                        if (forceRequest || settings.isPostProcessSwitchedOn())
+                                            resultText else rawText) }
+                            }
+                        } catch (e: Exception) {
+                            val error = "Invalid AI response"
+                            debugLog("Failed to parse API response: "
+                                    + e.javaClass.simpleName)
+                            dispatchToUi { callback.onError(error) }
+                        }
+                    }
+                }
+            })
+        } catch (e: Exception) {
+            val error = e.message ?: "Failed to create post-processing request"
+            debugLog("Failed to create post-processing request: "
+                    + e.javaClass.simpleName)
+            dispatchToUi { callback.onError("Request setup error: " + error) }
+        }
+    }
+
+    private fun buildRenderedMessages(rawText: String, context: DictationContext?,
+                                      forceRequest: Boolean): RenderedMessages {
+        // Always resolve through getPromptBodyForApp, even with no package:
+        // the resolution itself degrades per-app rule -> active style
+        // context -> global profile, so surfaces that dictate without a
+        // package (voice popup, recognition service, file transcription)
+        // still get the user's active style context.
+        val resolvedPrompt = settings.getPromptBodyForApp(
+                if (context != null) context.appPackage else "")
+        val systemInstruction = PromptTemplate.select(
+                resolvedPrompt,
+                context,
+                !forceRequest && settings.isVoiceEditEnabled(),
+                settings.getVoiceEditPrompt())
+        val injected = systemInstruction != null
+                && systemInstruction.contains("\${output}")
+        var activeSystemInstruction = systemInstruction
+        if (forceRequest) {
+            val diagnosticInstruction = "\n\nDIAGNOSTIC MODE: For this diagnostic request only, " +
+                    "return exactly " + DIAGNOSTIC_MARKER + " and nothing else."
+            activeSystemInstruction = (activeSystemInstruction ?: "") + diagnosticInstruction
+        }
+        val renderedSystem = PromptTemplate.render(activeSystemInstruction, rawText, context)
+        val cleanSystem = renderedSystem?.trim() ?: ""
+        val userPrompt = if (injected)
+            "Apply the instructions to the transcript above."
+        else
+            rawText
+        return RenderedMessages(cleanSystem, userPrompt)
+    }
+
+    /**
+     * Arms the per-request watchdog BEFORE the task is queued. The
+     * watchdog is the backstop for every path on which the task itself
+     * cannot deliver: a task that never starts because a predecessor's
+     * native call never returned, a native generation that ignores the
+     * cancel flag, a native load that never returns. It is phase-aware
+     * (see [LocalRequestHandle]): it never shortens the cooperative
+     * deadlines — the load keeps its generous bound and generation keeps
+     * the inference timeout, which the in-task timer enforces first via
+     * the cancel flag — it only guarantees that SOME deadline resolves
+     * every request, exactly once, and un-wedges the queue behind it.
+     */
+    private fun armLocalWatchdog(handle: LocalRequestHandle) {
+        scheduleLocalWatchdogCheck(handle)
+    }
+
+    private fun scheduleLocalWatchdogCheck(handle: LocalRequestHandle) {
+        val delayMs = Math.max(0L,
+                handle.phaseDeadlineMs - System.currentTimeMillis())
+        handle.watchdogFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
+                { onLocalWatchdogFired(handle) }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    private fun onLocalWatchdogFired(handle: LocalRequestHandle) {
+        if (handle.phase == LocalRequestHandle.PHASE_DONE) return
+        val now = System.currentTimeMillis()
+        if (now < handle.phaseDeadlineMs) {
+            // The request changed phase since this check was scheduled
+            // (it started, or reached generation): re-check at the new
+            // phase's own deadline instead of acting on the stale one.
+            scheduleLocalWatchdogCheck(handle)
+            return
+        }
+        if (handle.phase == LocalRequestHandle.PHASE_QUEUED) {
+            val active = LOCAL_WORK_QUEUE.activeHandle()
+            val queueProgressing = active != null && active !== handle
+                    && now - handle.submitTimeMs < LOCAL_LOAD_WATCHDOG_MS
+            if (queueProgressing) {
+                // A predecessor is legitimately busy (a long load is not
+                // budgeted by the inference timeout): wait another round.
+                // The predecessor's own watchdog resolves it if it is the
+                // stuck one, which advances the queue to this request.
+                handle.phaseDeadlineMs = now + handle.timeoutMs
+                scheduleLocalWatchdogCheck(handle)
+                return
+            }
+        }
+        // The phase deadline passed with no delivery: ask the engine to
+        // stop cooperatively first (the same cancel the in-task timer
+        // issues), then resolve the request from here. If the task body
+        // delivers at the same moment, tryDeliver lets exactly one side
+        // through; only the side that delivered retires the queue slot.
+        handle.cancel()
+        if (deliverLocalFallbackOrError(handle, handle.fallbackText, handle.callback,
+                handle.forceRequest, "Local post-processing cancelled or timed out")) {
+            LOCAL_WORK_QUEUE.abandon(handle)
+        }
+    }
+
+    /** Stage entry point for [LocalLlmRefinementStage]. */
+    fun runLocalLlmRequest(rawText: String, context: DictationContext?,
+                           callback: PostProcessCallback,
+                           forceRequest: Boolean) {
+        val handle = LocalRequestHandle(
+                localRunner, callback, forceRequest, rawText, localTimeoutMs)
+        LOCAL_REQUESTS[handle] = owner ?: LOCAL_NO_OWNER
+        armLocalWatchdog(handle)
+
+        LOCAL_WORK_QUEUE.submit(handle,
+                Runnable { runLocalLlmTask(handle, rawText, context, callback, forceRequest) })
+    }
+
+    private fun runLocalLlmTask(handle: LocalRequestHandle, rawText: String,
+                                context: DictationContext?,
+                                callback: PostProcessCallback, forceRequest: Boolean) {
+        handle.enterRunningPhase()
+        var timeoutFuture: ScheduledFuture<*>? = null
+        var scheduleUnload = false
+        var ramTier: DeviceMemoryPolicy.RamTier = DeviceMemoryPolicy.RamTier.BASELINE_4GB
+        var fallbackText = rawText
+        try {
+            val appPackage = if (context != null) context.appPackage else ""
+            // Same rule as the cloud path: always resolve through
+            // getPromptBodyForApp so the active style context applies
+            // on surfaces that dictate without an app package too.
+            val resolvedPrompt = settings.getPromptBodyForApp(appPackage)
+            val voiceEditPrompt = settings.getVoiceEditPrompt()
+            val isVoiceEditMode = !forceRequest
+                    && context != null
+                    && !context.selectedText.isEmpty()
+                    && (resolvedPrompt == null || !resolvedPrompt.contains("\${selected_text}"))
+                    && settings.isVoiceEditEnabled()
+                    && voiceEditPrompt != null
+                    && !voiceEditPrompt.trim().isEmpty()
+
+            val pre = NeuroSymbolicHarness.preProcess(
+                    rawText, context, isVoiceEditMode)
+            fallbackText = if (forceRequest) rawText else pre.deterministicFallbackText
+            handle.fallbackText = fallbackText
+
+            idleUnloadCoordinator.cancelPending()
+
+            if (handle.cancelled.get()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        "Local post-processing cancelled")
+                return
+            }
+            val v = validator
+            if (v != null && !v.getAsBoolean()) return
+            if (!forceRequest && !settings.isPostProcessSwitchedOn()) {
+                deliverLocalSuccess(handle, callback, fallbackText)
+                return
+            }
+            if (!forceRequest && !isVoiceEditMode
+                    && NeuroSymbolicHarness.exceedsLlmRefinementBudget(pre.cleanedText)) {
+                // Conservative refinement for long dictations: beyond
+                // the harness budget the generation cap forces the
+                // small local model to compress the dictation, the
+                // regime where it drops and moves whole sentences —
+                // so no LLM call at all, and the deterministic text
+                // (the same fallback every verification failure
+                // delivers) is the result. Voice-edit requests are
+                // exempt: their input is a selection, not a stream,
+                // and they bypass the faithfulness guards by design.
+                debugLog("Local LLM skipped: dictation above the refinement budget ("
+                        + pre.cleanedText.length + " chars, "
+                        + NeuroSymbolicHarness.estimateTokens(pre.cleanedText)
+                        + " tokens) — deterministic text delivered")
+                deliverLocalSuccess(handle, callback, fallbackText)
+                return
+            }
+            if (!localRunner.isAvailable()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        LOCAL_ENGINE_UNAVAILABLE_ERROR)
+                return
+            }
+            val modelPath = settings.getLocalModelPath()
+            if (modelPath == null || modelPath.trim().isEmpty()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        MISSING_LOCAL_MODEL_ERROR)
+                return
+            }
+            val trimmedModelPath = modelPath.trim()
+
+            ramTier = settings.deviceRamTier
+            val modelSizeBytes = modelSizeProvider.applyAsLong(trimmedModelPath)
+            val fit =
+                    DeviceMemoryPolicy.evaluateModelFit(ramTier, modelSizeBytes)
+            if (fit == DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
+                debugLog("Local LLM skipped: model fit TOO_LARGE for tier " + ramTier)
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        LOCAL_MODEL_TOO_LARGE_ERROR)
+                return
+            }
+
+            val systemPrompt: String
+            val userPrompt: String
+            val maxTokens: Int
+            val contextSize: Int
+            val chunkJobs: List<LocalChunkJob>?
+            val configuredContextSize =
+                    LocalLlmBridge.clampContextSize(settings.getLocalContextSize())
+            if (forceRequest) {
+                // The local diagnostic must exercise the real dictation path:
+                // the same harness prompt a dictation builds, with the
+                // diagnostic text as its input — not the cloud rendering.
+                val diagnosticInstruction = "DIAGNOSTIC MODE: For this diagnostic " +
+                        "request only, return exactly " + DIAGNOSTIC_MARKER +
+                        " and nothing else."
+                val diagPrompt =
+                        NeuroSymbolicHarness.buildLocalPrompt(
+                                diagnosticInstruction, false, rawText, context, false)
+                systemPrompt = diagPrompt.systemPrompt
+                userPrompt = diagPrompt.userPrompt
+                maxTokens = 64
+                contextSize = NeuroSymbolicHarness.contextSizeForFit(
+                        configuredContextSize,
+                        NeuroSymbolicHarness.estimatePromptTokens(systemPrompt, userPrompt),
+                        maxTokens)
+                chunkJobs = null
+            } else {
+                var effectivePrompt = PromptTemplate.select(
+                        resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt)
+                val isDefaultBuiltIn = !isVoiceEditMode
+                        && settings.isUsingDefaultBuiltInPromptForApp(appPackage)
+                // Localised prompts for the small on-device models:
+                // when the resolved prompt is an unmodified built-in
+                // preset, swap its body for the variant in the
+                // dictation language (few-shots included); the
+                // default profile's compact prompt is localised
+                // inside buildLocalPrompt from the same language.
+                // A user-edited or custom prompt is never swapped —
+                // getBuiltInProfileIdForApp answers null for those —
+                // and an unknown language leaves every prompt as
+                // shipped. The cloud path never sees any of this.
+                val dictationLanguage = settings.getDictationLanguage()
+                if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                    val localizedBody = LocalizedRefinementPrompts.presetBody(
+                            dictationLanguage,
+                            settings.getBuiltInProfileIdForApp(appPackage))
+                    if (localizedBody != null) effectivePrompt = localizedBody
+                }
+                val localPrompt =
+                        NeuroSymbolicHarness.buildLocalPrompt(
+                                effectivePrompt,
+                                isDefaultBuiltIn,
+                                pre.cleanedText,
+                                context,
+                                isVoiceEditMode,
+                                dictationLanguage)
+                systemPrompt = localPrompt.systemPrompt
+                userPrompt = localPrompt.userPrompt
+                maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                        pre.cleanedText.length,
+                        isVoiceEditMode,
+                        LocalLlmBridge.DEFAULT_MAX_TOKENS)
+                val promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
+                        systemPrompt, userPrompt)
+                val fittedContextSize = NeuroSymbolicHarness.contextSizeForFit(
+                        configuredContextSize, promptTokens, maxTokens)
+                contextSize = fittedContextSize
+                if (isVoiceEditMode || NeuroSymbolicHarness.promptFitsContext(
+                        promptTokens, maxTokens, fittedContextSize)) {
+                    chunkJobs = null
+                } else {
+                    // The whole dictation does not fit even at the context
+                    // ceiling: generate it in chunks that provably fit,
+                    // verify each chunk against its own invariants and
+                    // concatenate. Voice-edit requests keep the single-shot
+                    // path above (their input is a selection, not a stream).
+                    chunkJobs = buildLocalChunkJobs(effectivePrompt, isDefaultBuiltIn,
+                            pre, context, fittedContextSize, dictationLanguage)
+                }
+            }
+
+            val threads = settings.getLocalThreads()
+
+            if (handle.cancelled.get()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        "Local post-processing cancelled")
+                return
+            }
+
+            scheduleUnload = true
+            val loadStartNs = System.nanoTime()
+            val loaded = localRunner.loadModel(trimmedModelPath, threads, contextSize)
+            val loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStartNs)
+            if (!loaded) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        "Failed to load on-device GGUF model")
+                return
+            }
+            if (handle.cancelled.get()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        "Local post-processing cancelled")
+                return
+            }
+
+            // The inference timeout budgets generation only, so it starts
+            // once the model is loaded. The native load is NOT cancelable
+            // (load_model never checks the cancel flag) and loading a
+            // 1–2 GB GGUF on a baseline device can take a large share of
+            // the budget by itself; a cancel requested during the load is
+            // still honoured by the check above, before any generation.
+            // The watchdog's phase moves with it: from here its deadline
+            // is this same inference timeout (plus its grace), so a
+            // generation that ignores the cancel flag is resolved by
+            // the watchdog instead of wedging the queue.
+            handle.enterGeneratingPhase()
+            timeoutFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
+                    { handle.cancel() }, localTimeoutMs, TimeUnit.MILLISECONDS)
+
+            val genStartNs = System.nanoTime()
+            val finalDelivered: String
+            if (chunkJobs != null) {
+                val assembled = StringBuilder()
+                var chunkFallbacks = 0
+                for (job in chunkJobs) {
+                    if (handle.cancelled.get()) {
+                        deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                                "Local post-processing cancelled or timed out")
+                        return
+                    }
+                    val chunkGenerated = localRunner.generate(
+                            job.prompt.systemPrompt, job.prompt.userPrompt, job.maxTokens)
+                    if (handle.cancelled.get()) {
+                        deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                                "Local post-processing cancelled or timed out")
+                        return
+                    }
+                    val chunkVerified =
+                            NeuroSymbolicHarness.postVerify(
+                                    chunkGenerated, job.pre, job.context, false)
+                    if (chunkVerified.verdict()
+                            != NeuroSymbolicHarness.Verdict.ACCEPTED) {
+                        chunkFallbacks++
+                    }
+                    if (assembled.length > 0) assembled.append(job.separatorBefore)
+                    assembled.append(chunkVerified.finalText())
+                }
+                val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs)
+                infoLog("local_llm completed (chunked): loadMs=" + loadMs
+                        + ", genMs=" + genMs
+                        + ", chunks=" + chunkJobs.size
+                        + ", chunkFallbacks=" + chunkFallbacks
+                        + ", ctx=" + contextSize
+                        + ", tier=" + ramTier)
+                finalDelivered = assembled.toString()
+            } else {
+                val generated = localRunner.generate(systemPrompt, userPrompt, maxTokens)
+                val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs)
+                if (handle.cancelled.get()) {
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                            "Local post-processing cancelled or timed out")
+                    return
+                }
+
+                if (forceRequest) {
+                    infoLog("local_llm diagnostic completed: loadMs=" + loadMs
+                            + ", genMs=" + genMs + ", tier=" + ramTier)
+                    val trimmed = generated?.trim() ?: ""
+                    if (trimmed.isEmpty()) {
+                        deliverLocalFallbackOrError(handle, fallbackText, callback, true,
+                                "Empty response from on-device LLM")
+                        return
+                    }
+                    deliverLocalSuccess(handle, callback, trimmed)
+                    return
+                }
+
+                val verified =
+                        NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode)
+                infoLog("local_llm completed: loadMs=" + loadMs
+                        + ", genMs=" + genMs
+                        + ", verdict=" + verified.verdict()
+                        + ", ctx=" + contextSize
+                        + ", tier=" + ramTier)
+                finalDelivered = verified.finalText()
+            }
+            val switchedOn = settings.isPostProcessSwitchedOn()
+            deliverLocalSuccess(handle, callback,
+                    if (switchedOn) finalDelivered else fallbackText)
+        } catch (e: Exception) {
+            debugLog("Local LLM post-processing failed: " + e.javaClass.simpleName)
+            deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                    "On-device LLM failed")
+        } finally {
+            timeoutFuture?.cancel(false)
+            val watchdog = handle.watchdogFuture
+            watchdog?.cancel(false)
+            LOCAL_REQUESTS.remove(handle)
+            // An abandoned task (the watchdog resolved it and retired
+            // its executor) must not schedule the idle unload: the
+            // request that replaced it may be using the model now.
+            if (scheduleUnload && !handle.abandoned.get()) {
+                val unloadDelay = if (idleUnloadDelayOverrideMs >= 0L)
+                    idleUnloadDelayOverrideMs
+                else
+                    DeviceMemoryPolicy.effectiveIdleUnloadDelayMs(
+                            settings.idleUnloadPreference, ramTier)
+                // A negative delay is the NEVER choice: no idle
+                // unload is scheduled. The trim, provider-switch
+                // and model-removal unloads are separate paths and
+                // still apply.
+                if (unloadDelay >= 0L) {
+                    idleUnloadCoordinator.scheduleUnload(localRunner, unloadDelay)
+                }
+            }
+        }
+    }
+
+    /** Delivers a successful local result, claiming the request's single
+     *  delivery: if the watchdog already resolved the request, this is a
+     *  no-op. Returns whether this call delivered. */
+    private fun deliverLocalSuccess(handle: LocalRequestHandle,
+                                    callback: PostProcessCallback, text: String): Boolean {
+        if (!handle.tryDeliver()) return false
+        dispatchToUi { callback.onSuccess(text) }
+        return true
+    }
+
+    /** Delivers the local fallback (the raw/deterministic text) or, for a
+     *  forced diagnostic request, the error — claiming the request's
+     *  single delivery exactly as [deliverLocalSuccess] does.
+     *  Returns whether this call delivered. */
+    private fun deliverLocalFallbackOrError(handle: LocalRequestHandle, rawText: String,
+                                            callback: PostProcessCallback,
+                                            forceRequest: Boolean, error: String): Boolean {
+        if (!handle.tryDeliver()) return false
+        if (forceRequest) {
+            dispatchToUi { callback.onError(error) }
+        } else {
+            dispatchToUi { callback.onSuccess(rawText) }
+        }
+        return true
+    }
+
+    private fun continuationExecutor(): Executor {
+        return if (uiHandler != null) PP_PREP_EXECUTOR else Executor { it.run() }
+    }
+
+    private fun dispatchToUi(action: Runnable) {
+        val guarded = Runnable {
+            val v = validator
+            if (v == null || v.getAsBoolean()) {
+                action.run()
+            }
+        }
+        val handler = uiHandler
+        if (handler != null) {
+            handler.post(guarded)
+        } else {
+            guarded.run()
+        }
+    }
+
+    fun fetchModels(callback: ModelsCallback) {
+        runPrep { startFetchModels(callback) }
+    }
+
+    private fun startFetchModels(callback: ModelsCallback) {
+        val v = validator
+        if (v != null && !v.getAsBoolean()) return
+        // The model list belongs to the cloud stage; the local stage has
+        // no remote list to fetch. The provider-to-backend mapping is the
+        // resolver's, here as everywhere else.
+        if (RefinementStages.resolve(settings.providerId).kind()
+                == RefinementStage.Kind.LOCAL_LLM) {
+            dispatchToUi { callback.onError(MISSING_LOCAL_MODEL_ERROR) }
+            return
+        }
+        val resolvedModelsUrl = ProviderEndpoint.models(
+                settings.getEffectiveApiUrl())
+
+        settings.readApiKey(continuationExecutor()) { credential ->
+            val v2 = validator
+            if (v2 == null || v2.getAsBoolean()) {
+                val apiKey = credential?.key() ?: ""
+                val unreadable = credential != null
+                        && credential.status() == ApiKeyRead.Status.UNREADABLE
+                if (apiKey.trim().isEmpty()) {
+                    dispatchToUi { callback.onError(if (unreadable)
+                        UNREADABLE_API_KEY_ERROR else MISSING_API_KEY_ERROR) }
+                } else {
+                    runFetchModels(resolvedModelsUrl, callback, apiKey)
+                }
+            }
+        }
+    }
+
+    private fun runFetchModels(modelsUrl: String, callback: ModelsCallback,
+                               apiKey: String) {
+        val request: Request
+        try {
+            val requestBuilder = Request.Builder().url(modelsUrl).get()
+            if (!apiKey.isEmpty()) requestBuilder.addHeader("Authorization", "Bearer " + apiKey)
+            request = requestBuilder.build()
+        } catch (e: Exception) {
+            debugLog("Failed to create model-list request: " + e.javaClass.simpleName)
+            dispatchToUi { callback.onError("Invalid provider URL") }
+            return
+        }
+
+        val call = getSharedClient().newCall(request)
+        CallRegistry.register(call, owner)
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                CallRegistry.unregister(call)
+                val message = e.message ?: "Request failed"
+                dispatchToUi { callback.onError(message) }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                CallRegistry.unregister(call)
+                response.use { responseResource ->
+                    val responseBody = successfulBody(responseResource) { error ->
+                        callback.onError(error)
+                    } ?: return
+                    try {
+                        val data = readBoundedResponseBody(responseBody)
+                        val json = JSONObject(data)
+                        val array = json.getJSONArray("data")
+                        val models = java.util.ArrayList<String>()
+                        for (i in 0 until array.length()) {
+                            models.add(array.getJSONObject(i).getString("id"))
+                        }
+                        Collections.sort(models)
+                        dispatchToUi { callback.onSuccess(models) }
+                    } catch (e: Exception) {
+                        debugLog("Failed to parse model list: "
+                                + e.javaClass.simpleName)
+                        dispatchToUi { callback.onError("Invalid model-list response") }
+                    }
+                }
+            }
+        })
+    }
+
+    @Throws(IOException::class)
+    private fun successfulBody(response: Response, onError: Consumer<String>): ResponseBody? {
+        if (!response.isSuccessful) {
+            val error = describeHttpError(response)
+            debugLog(error)
+            dispatchToUi { onError.accept(error) }
+            return null
+        }
+        val body = response.body
+        if (body == null) dispatchToUi { onError.accept("Empty response body") }
+        return body
+    }
+
+    interface PostProcessCallback {
+        fun onSuccess(refinedText: String)
+        fun onError(error: String)
+    }
+
+    interface ModelsCallback {
+        fun onSuccess(models: List<String>)
+        fun onError(error: String)
+    }
+
+    interface LocalLlmRunner {
+        fun isAvailable(): Boolean
+        fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean
+        fun generate(systemPrompt: String?, userPrompt: String?, maxTokens: Int): String?
+        fun cancel()
+        fun unloadIfLoaded() {
+        }
+    }
+
+    interface PostProcessorSettings {
+        fun isPostProcessSwitchedOn(): Boolean
+        fun getEffectiveApiUrl(): String?
+        fun readApiKey(callbackExecutor: Executor,
+                       callback: Consumer<ApiKeyRead>)
+        fun getModelName(): String?
+        fun getActivePromptBody(): String?
+
+        fun getPromptBodyForApp(appPackage: String): String? = getActivePromptBody()
+        fun isVoiceEditEnabled(): Boolean = true
+        fun getVoiceEditPrompt(): String? = ""
+        val providerId: String?
+            get() = "custom"
+        fun getLocalModelPath(): String? = ""
+        fun getLocalThreads(): Int = DeviceMemoryPolicy.BASELINE_THREADS
+        fun getLocalContextSize(): Int = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
+        val deviceRamTier: DeviceMemoryPolicy.RamTier
+            get() = DeviceMemoryPolicy.RamTier.BASELINE_4GB
+        /**
+         * The user's idle-unload choice for the local model, or
+         * {@code UNSET} when they never chose: the per-tier policy
+         * ({@code DeviceMemoryPolicy.idleUnloadDelayMs}) then decides,
+         * exactly as before the setting existed.
+         */
+        val idleUnloadPreference: DeviceMemoryPolicy.IdleUnloadPreference
+            get() = DeviceMemoryPolicy.IdleUnloadPreference.UNSET
+        /**
+         * Whether the prompt resolved for {@code appPackage} is the shipped
+         * default built-in prompt with its factory body unmodified. This
+         * decides whether the local path may use the compact harness prompt,
+         * so it must be answered from the resolved profile, never guessed
+         * from the body alone (an empty or custom body is not the default).
+         * Every implementation must state its own semantics.
+         */
+        fun isUsingDefaultBuiltInPromptForApp(appPackage: String): Boolean
+
+        /**
+         * The canonical dictation language the local stage should
+         * prompt in ({@code en}, {@code es}, {@code de}, {@code fr},
+         * {@code it} or {@code zh}), or {@code null} when no language
+         * can be named — the localised-prompt swap then simply does not
+         * happen and the shipped English prompts apply, exactly as
+         * before. The language is the dictation's (the pinned ASR
+         * language, else the device-language prior), never the UI
+         * locale.
+         */
+        fun getDictationLanguage(): String? = null
+
+        /**
+         * The built-in profile id the prompt for {@code appPackage}
+         * resolved to when that prompt is an <em>unmodified</em>
+         * built-in — no saved override, no legacy body — or {@code null}
+         * when the resolved prompt is a user profile, a user-edited
+         * body, or anything else that must reach the model verbatim.
+         * Only an unmodified built-in may be swapped for its localised
+         * variant on the local stage.
+         */
+        fun getBuiltInProfileIdForApp(appPackage: String): String? = null
+    }
+
+    /**
+     * Serial queue for local LLM work, with a poison escape. Tasks run one
+     * at a time on a single-thread executor, as they always have; the
+     * difference is that the queue owns the pending list itself, so when
+     * the watchdog resolves a request whose native call never returned,
+     * [abandon] can retire the poisoned executor (its thread stays
+     * stuck in native code for as long as the engine ignores the cancel
+     * flag) and start the next queued request on a fresh one. Without
+     * this, one hung generation blocked every later local request
+     * forever: queued tasks never started, never armed their inference
+     * timeout and never delivered their callbacks.
+     */
+    private class LocalWorkQueue {
+        private class QueuedTask(val handle: LocalRequestHandle, val body: Runnable)
+
+        private val pending = ArrayDeque<QueuedTask>()
+        private var executor: ExecutorService = newLocalExecutor()
+        private var active: QueuedTask? = null
+
+        @Synchronized
+        fun submit(handle: LocalRequestHandle, body: Runnable) {
+            pending.addLast(QueuedTask(handle, body))
+            pumpLocked()
+        }
+
+        @Synchronized
+        fun activeHandle(): LocalRequestHandle? {
+            return active?.handle
+        }
+
+        private fun pumpLocked() {
+            if (active != null) return
+            val next = pending.pollFirst() ?: return
+            active = next
+            executor.execute {
+                try {
+                    next.body.run()
+                } finally {
+                    taskFinished(next)
+                }
+            }
+        }
+
+        @Synchronized
+        private fun taskFinished(task: QueuedTask) {
+            if (active !== task) return // abandoned earlier; queue already advanced
+            active = null
+            pumpLocked()
+        }
+
+        /**
+         * Drops a request the watchdog has already resolved. A still-queued
+         * request is simply removed; the active one additionally retires
+         * its executor — the stuck native call keeps that (daemon) thread,
+         * but it can no longer block the queue — and the next request
+         * starts on the replacement executor. The abandoned task's own
+         * completion path is disarmed by its handle, so if the native call
+         * ever does return, it delivers nothing and schedules nothing.
+         */
+        @Synchronized
+        fun abandon(handle: LocalRequestHandle) {
+            handle.abandoned.set(true)
+            val current = active
+            if (current != null && current.handle === handle) {
+                active = null
+                val poisoned = executor
+                executor = newLocalExecutor()
+                poisoned.shutdownNow()
+                pumpLocked()
+            } else {
+                pending.removeIf { task -> task.handle === handle }
+            }
+        }
+
+        companion object {
+            private fun newLocalExecutor(): ExecutorService {
+                return Executors.newSingleThreadExecutor(daemonThreads("local-llm-exec"))
+            }
+        }
+    }
+
+    class IdleUnloadCoordinator(private val scheduler: ScheduledExecutorService) {
+        private val lock = Any()
+        private var pending: ScheduledFuture<*>? = null
+        private var generation = 0L
+
+        fun cancelPending() {
+            synchronized(lock) {
+                generation++
+                val p = pending
+                if (p != null) {
+                    p.cancel(false)
+                    pending = null
+                }
+            }
+        }
+
+        fun scheduleUnload(runner: LocalLlmRunner?, delayMs: Long) {
+            if (runner == null) return
+            if (delayMs <= 0L) {
+                cancelPending()
+                unloadQuietly(runner)
+                return
+            }
+            synchronized(lock) {
+                val expectedGen = ++generation
+                val p = pending
+                if (p != null) p.cancel(false)
+                pending = scheduler.schedule({
+                    var proceed = false
+                    synchronized(lock) {
+                        if (generation == expectedGen) {
+                            pending = null
+                            proceed = true
+                        }
+                    }
+                    if (proceed) unloadQuietly(runner)
+                }, delayMs, TimeUnit.MILLISECONDS)
+            }
+        }
+
+        companion object {
+            private fun unloadQuietly(runner: LocalLlmRunner) {
+                try {
+                    runner.unloadIfLoaded()
+                } catch (ignored: Exception) {
+                }
+            }
+        }
+    }
+
+    private class LocalRequestHandle(
+            val runner: LocalLlmRunner,
+            val callback: PostProcessCallback,
+            val forceRequest: Boolean,
+            rawText: String,
+            val timeoutMs: Long) {
+        val submitTimeMs: Long = System.currentTimeMillis()
+        val cancelled = AtomicBoolean(false)
+        /** Set when the watchdog resolved this request and retired its
+         *  executor: a native call that returns afterwards must deliver
+         *  nothing and schedule nothing (its delivery loses the
+         *  [delivered] race anyway; this also disarms the task's
+         *  idle-unload scheduling, which could otherwise unload the model
+         *  under the request that replaced it). */
+        val abandoned = AtomicBoolean(false)
+        private val delivered = AtomicBoolean(false)
+        /** Best fallback known so far: the raw transcript until the task
+         *  computes its deterministic fallback, then that. Read by the
+         *  watchdog when it resolves the request itself. */
+        @Volatile
+        var fallbackText: String = rawText
+
+        @Volatile
+        var phase: Int = PHASE_QUEUED
+
+        @Volatile
+        var phaseDeadlineMs: Long = submitTimeMs + timeoutMs
+
+        @Volatile
+        var watchdogFuture: ScheduledFuture<*>? = null
+
+        fun cancel() {
+            if (cancelled.compareAndSet(false, true)) runner.cancel()
+        }
+
+        fun enterRunningPhase() {
+            phase = PHASE_RUNNING
+            phaseDeadlineMs = System.currentTimeMillis() + LOCAL_LOAD_WATCHDOG_MS
+        }
+
+        fun enterGeneratingPhase() {
+            phase = PHASE_GENERATING
+            phaseDeadlineMs = System.currentTimeMillis() + timeoutMs
+                    + Math.min(timeoutMs, LOCAL_WATCHDOG_GRACE_MS)
+        }
+
+        /**
+         * Claims the single delivery of this request's callback. The
+         * winner — the task body on its normal paths, or the watchdog
+         * resolving a request whose native call never returned — is the
+         * only side that dispatches to the callback; the request also
+         * stops counting as in-flight here, whichever side wins.
+         */
+        fun tryDeliver(): Boolean {
+            if (!delivered.compareAndSet(false, true)) return false
+            phase = PHASE_DONE
+            val watchdog = watchdogFuture
+            if (watchdog != null) watchdog.cancel(false)
+            LOCAL_REQUESTS.remove(this)
+            return true
+        }
+
+        companion object {
+            /** The request is waiting in [LocalWorkQueue]. Its watchdog
+             *  deadline is one inference timeout from submission: a queued
+             *  request may wait behind a healthy predecessor (the watchdog
+             *  then re-arms), but never beyond [LOCAL_LOAD_WATCHDOG_MS]
+             *  of total queue wait. */
+            const val PHASE_QUEUED = 0
+            /** The task body is running its preparation and the native model
+             *  load. The load is not cancelable and is not budgeted by the
+             *  inference timeout, so this phase's watchdog deadline is the
+             *  generous [LOCAL_LOAD_WATCHDOG_MS]. */
+            const val PHASE_RUNNING = 1
+            /** A native generation is in flight. The in-task inference timer
+             *  is the cooperative deadline; the watchdog deadline adds the
+             *  grace on top for a generation that ignores the cancel flag. */
+            const val PHASE_GENERATING = 2
+            /** The callback has been delivered (exactly once). */
+            const val PHASE_DONE = 3
+        }
+    }
+
+    /** One generation unit of a dictation split to fit the local context:
+     *  its own prompt, its own pre-processing (invariants are verified per
+     *  chunk) and the separator that rejoins it to the previous chunk. */
+    private class LocalChunkJob(
+            val prompt: NeuroSymbolicHarness.LocalPrompt,
+            val pre: NeuroSymbolicHarness.PreResult,
+            val context: DictationContext?,
+            val separatorBefore: String?,
+            val maxTokens: Int)
+
+    private class RenderedMessages(val systemPrompt: String, val userPrompt: String)
+
+    class CallRegistry private constructor() {
+        companion object {
+            private val OWNERS: MutableMap<Call, Any> = ConcurrentHashMap()
+
+            private val NO_OWNER = Any()
+
+            @JvmStatic
+            fun register(call: Call?, owner: Any?) {
+                if (call != null) OWNERS[call] = owner ?: NO_OWNER
+            }
+
+            @JvmStatic
+            fun unregister(call: Call?) {
+                if (call != null) OWNERS.remove(call)
+            }
+
+            @JvmStatic
+            fun cancelAll() {
+                for (call in OWNERS.keys) if (!call.isCanceled()) call.cancel()
+            }
+
+            @JvmStatic
+            fun cancelAllForOwner(owner: Any?) {
+                if (owner == null) return
+                for (entry in OWNERS.entries) {
+                    if (entry.value === owner) cancelQuietly(entry.key)
+                }
+            }
+
+            private fun cancelQuietly(call: Call) {
+                if (!call.isCanceled()) call.cancel()
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "PostProcessor"
+        private const val DIAGNOSTIC_INPUT = "This is a diagnostic post-processing test."
+        private const val DIAGNOSTIC_MARKER = "POSTPROCESS_DIAGNOSTIC_OK"
+        private val JSON: MediaType = "application/json; charset=utf-8".toMediaType()
+        const val CANCEL_ACTION = "com.marodriguezd.auratranscribe.CANCEL_PP"
+        const val MISSING_API_KEY_ERROR =
+                "API key required; open post-processing settings"
+        const val UNREADABLE_API_KEY_ERROR =
+                "Stored API key could not be read; re-enter it in post-processing settings"
+        const val UNAVAILABLE_PROVIDER_ERROR =
+                "Selected post-processing provider is unavailable"
+        const val MISSING_LOCAL_MODEL_ERROR =
+                "On-device GGUF model required; open post-processing settings"
+        const val LOCAL_ENGINE_UNAVAILABLE_ERROR =
+                "On-device LLM engine is unavailable on this device"
+        const val LOCAL_MODEL_TOO_LARGE_ERROR =
+                "Selected GGUF model is too large for this device's RAM"
+        const val LOCAL_INFERENCE_TIMEOUT_MS = 30_000L
+        /** Fixed sampling temperature for cloud post-processing requests:
+         *  the same low value the local engine's sampler uses, so both
+         *  refinement paths share one standard instead of the cloud path
+         *  silently inheriting each provider's default. */
+        const val CLOUD_TEMPERATURE = 0.2
+        private const val CONNECT_TIMEOUT_SECONDS = 30
+        private const val READ_TIMEOUT_SECONDS = 60
+        private const val WRITE_TIMEOUT_SECONDS = 60
+        private const val CALL_TIMEOUT_SECONDS = 90
+        const val MAX_RESPONSE_BODY_BYTES = 1024 * 1024
+
+        @Volatile
+        private var sharedClient: OkHttpClient? = null
+        private val CLIENT_LOCK = Any()
+
+        /** Generous bound for the local model's load phase, watched by the
+         *  per-request watchdog. The inference timeout deliberately does NOT
+         *  budget the load (the native load is not cancelable, and loading a
+         *  large GGUF on a baseline device may take a large share of the
+         *  inference budget by itself — pinned by
+         *  {@code localLlmInferenceTimeoutStartsAfterModelLoad}); this bound
+         *  exists only so a native load that never returns cannot wedge the
+         *  local queue forever either. */
+        private const val LOCAL_LOAD_WATCHDOG_MS = 120_000L
+
+        /** Extra time the per-request watchdog grants beyond the phase
+         *  deadline before it resolves a request itself: the cooperative
+         *  path (in-task inference timer → native cancel flag → the task
+         *  delivers the fallback) gets the first chance, and only a native
+         *  call that ignores the flag outlives the grace. */
+        private const val LOCAL_WATCHDOG_GRACE_MS = 2_000L
+
+        /** Floor for one chunk of a split dictation, in characters: below this
+         *  the per-chunk prompt overhead would dominate the generation. */
+        private const val MIN_LOCAL_CHUNK_CHARS = 240
+
+        private val LOCAL_WORK_QUEUE = LocalWorkQueue()
+        private val LOCAL_LLM_TIMEOUT_SCHEDULER: ScheduledExecutorService =
+                Executors.newSingleThreadScheduledExecutor(daemonThreads("local-llm-timeout"))
+        private val LOCAL_LLM_IDLE_UNLOAD_SCHEDULER: ScheduledExecutorService =
+                Executors.newSingleThreadScheduledExecutor(
+                        daemonThreads("local-llm-idle-unload"))
+        private val PP_PREP_EXECUTOR: ExecutorService =
+                Executors.newSingleThreadExecutor(daemonThreads("pp-prep"))
+
+        private val PRODUCTION_IDLE_UNLOAD =
+                IdleUnloadCoordinator(LOCAL_LLM_IDLE_UNLOAD_SCHEDULER)
+
+        private val PRODUCTION_MODEL_SIZE_PROVIDER =
+                ToLongFunction<String> { path ->
+                    if (path != null && !path.isEmpty()) File(path).length() else 0L
+                }
+
+        private val PRODUCTION_LOCAL_RUNNER: LocalLlmRunner = object : LocalLlmRunner {
+            override fun isAvailable(): Boolean {
+                return LocalLlmBridge.isNativeAvailable()
+            }
+            override fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean {
+                return LocalLlmBridge.loadModel(modelPath, threads, contextSize)
+            }
+            override fun generate(systemPrompt: String?, userPrompt: String?,
+                                  maxTokens: Int): String? {
+                return LocalLlmBridge.generate(systemPrompt, userPrompt, maxTokens)
+            }
+            override fun cancel() { LocalLlmBridge.cancel() }
+            override fun unloadIfLoaded() { LocalLlmBridge.unloadIfLoaded() }
+        }
+
+        private val LOCAL_REQUESTS: MutableMap<LocalRequestHandle, Any> =
+                ConcurrentHashMap()
+        private val LOCAL_NO_OWNER = Any()
+
+        private fun daemonThreads(name: String): ThreadFactory {
+            return ThreadFactory { runnable ->
+                val thread = Thread(runnable, name)
+                thread.isDaemon = true
+                thread
+            }
+        }
+
+        private fun buildLocalChunkJobs(
+                effectivePrompt: String?, isDefaultBuiltIn: Boolean,
+                pre: NeuroSymbolicHarness.PreResult, context: DictationContext?,
+                contextSize: Int, dictationLanguage: String?): List<LocalChunkJob> {
+            val basePrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                    effectivePrompt, isDefaultBuiltIn, "", context, false, dictationLanguage)
+            val baseTokens = NeuroSymbolicHarness.estimatePromptTokens(
+                    basePrompt.systemPrompt, basePrompt.userPrompt)
+            // Reserve the worst-case generation budget so every chunk prompt
+            // plus its own adaptive maxTokens stays inside the context.
+            val chunkTokenBudget = contextSize - baseTokens
+                    - LocalLlmBridge.DEFAULT_MAX_TOKENS
+                    - NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS
+            val maxChunkChars = Math.max(MIN_LOCAL_CHUNK_CHARS,
+                    (chunkTokenBudget
+                            * NeuroSymbolicHarness.charsPerToken(pre.cleanedText)).toInt())
+            val chunks =
+                    NeuroSymbolicHarness.splitIntoChunks(pre.cleanedText, maxChunkChars)
+            val jobs = java.util.ArrayList<LocalChunkJob>()
+            for (i in chunks.indices) {
+                val chunk = chunks[i]
+                // Only the first chunk continues the text before the cursor;
+                // later chunks start mid-dictation, so cursor alignment and the
+                // before-cursor prompt suffix must not apply to them.
+                val chunkContext = if (i == 0) context else DictationContext.EMPTY
+                val chunkPre =
+                        NeuroSymbolicHarness.preProcess(chunk.text, chunkContext, false)
+                val chunkPrompt =
+                        NeuroSymbolicHarness.buildLocalPrompt(
+                                effectivePrompt, isDefaultBuiltIn, chunkPre.cleanedText,
+                                chunkContext, false, dictationLanguage)
+                val chunkMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                        chunkPre.cleanedText.length, false, LocalLlmBridge.DEFAULT_MAX_TOKENS)
+                jobs.add(LocalChunkJob(chunkPrompt, chunkPre, chunkContext,
+                        chunk.separatorBefore, chunkMaxTokens))
+            }
+            return jobs
+        }
+
+        private fun getSharedClient(): OkHttpClient {
+            sharedClient?.let { return it }
+            return synchronized(CLIENT_LOCK) {
+                sharedClient ?: buildProductionClient().also { sharedClient = it }
+            }
+        }
+
+        @JvmStatic
+        fun buildProductionClient(): OkHttpClient {
+            return OkHttpClient.Builder()
+                    .connectTimeout(CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    .readTimeout(READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    .writeTimeout(WRITE_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    // A total bound for the whole call: the per-phase timeouts
+                    // alone let a server that drips bytes hold a dictation on
+                    // "Processing…" forever. No automatic retry either — a
+                    // re-sent POST can double the cost on a paid provider, and
+                    // the caller already falls back to the raw transcript.
+                    .callTimeout(CALL_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(false)
+                    .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+                    .build()
+        }
+
+        @JvmStatic
+        fun setSharedClientForTests(client: OkHttpClient?) {
+            sharedClient = client
+        }
+
+        @JvmStatic
+        fun resetSharedClientForTests() {
+            sharedClient = null
+        }
+
+        @JvmStatic
+        fun hasInFlightLocalRequests(): Boolean {
+            return !LOCAL_REQUESTS.isEmpty()
+        }
+
+        @JvmStatic
+        fun cancelAll() {
+            CallRegistry.cancelAll()
+            for (handle in LOCAL_REQUESTS.keys) handle.cancel()
+        }
+
+        @JvmStatic
+        fun cancelAllFor(owner: Any?) {
+            CallRegistry.cancelAllForOwner(owner)
+            if (owner == null) return
+            for (entry in LOCAL_REQUESTS.entries) {
+                if (entry.value === owner) entry.key.cancel()
+            }
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        private fun readBoundedResponseBody(body: ResponseBody?): String {
+            if (body == null) throw IOException("Empty response body")
+            val input = body.byteStream()
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            var read: Int
+            while (input.read(buffer).also { read = it } != -1) {
+                total += read
+                if (total > MAX_RESPONSE_BODY_BYTES) {
+                    throw IOException("Response body exceeds "
+                            + MAX_RESPONSE_BODY_BYTES + " bytes")
+                }
+                out.write(buffer, 0, read)
+            }
+            var charset: java.nio.charset.Charset = java.nio.charset.StandardCharsets.UTF_8
+            val contentType = body.contentType()
+            if (contentType != null) {
+                val parsed = contentType.charset(charset)
+                if (parsed != null) charset = parsed
+            }
+            return String(out.toByteArray(), charset)
+        }
+
+        @JvmStatic
+        @Throws(IOException::class)
+        private fun describeHttpError(response: Response): String {
+            val code = response.code
+            var message = HttpErrorText.statusMessage(code)
+
+            if (BuildConfig.DEBUG && response.body != null) {
+                try {
+                    val body = readBoundedResponseBody(response.body)
+                    val providerMessage = extractProviderErrorMessage(body)
+                    message = HttpErrorText.withDetail(message, providerMessage)
+                } catch (e: IOException) {
+                    debugLog("Could not read provider error body: "
+                            + e.javaClass.simpleName)
+                }
+            }
+            return HttpErrorText.format(code, message)
+        }
+
+        @JvmStatic
+        private fun extractProviderErrorMessage(body: String?): String {
+            if (body == null || body.trim().isEmpty()) return ""
+            try {
+                val root = JSONObject(body)
+                val error = root.optJSONObject("error")
+                val message = if (error != null) error.optString("message", "") else ""
+                return CredentialRedaction.redact(message)
+            } catch (ignored: Exception) {
+                return ""
+            }
+        }
+
+        @JvmStatic
+        private fun infoLog(message: String) {
+            try {
+                Log.i(TAG, message)
+            } catch (ignored: Throwable) {
+            }
+        }
+
+        @JvmStatic
+        private fun debugLog(message: String) {
+            if (!BuildConfig.DEBUG) return
+            try {
+                Log.d(TAG, message)
+            } catch (ignored: Throwable) {
+            }
+        }
+    }
+}
