@@ -1,4 +1,4 @@
-package com.marodriguezd.auratranscribe;
+package com.marodriguezd.auratranscribe
 
 /**
  * The refinement stage of Aura's one fixed dictation pipeline:
@@ -42,16 +42,18 @@ package com.marodriguezd.auratranscribe;
 interface RefinementStage {
 
     /** Which backend serves the stage; the resolver's whole vocabulary. */
-    enum Kind {
+    enum class Kind {
         /** No provider serves the stage: the raw transcript is delivered. */
         NONE,
+
         /** The on-device GGUF LLM ({@code libaura_llm.so}), fully offline. */
         LOCAL_LLM,
+
         /** An OpenAI-compatible HTTP provider (user's own key, BYOK). */
         CLOUD
     }
 
-    Kind kind();
+    fun kind(): Kind
 
     /**
      * Runs this stage for one final transcript.
@@ -68,6 +70,8 @@ interface RefinementStage {
      * @param callback     receives the refined text, or the raw text when
      *                     the stage cannot or must not refine
      */
-    void refine(PostProcessor processor, String rawText, DictationContext context,
-                boolean forceRequest, PostProcessor.PostProcessCallback callback);
+    fun refine(
+        processor: PostProcessor, rawText: String, context: DictationContext,
+        forceRequest: Boolean, callback: PostProcessor.PostProcessCallback
+    )
 }
