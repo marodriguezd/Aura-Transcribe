@@ -53,9 +53,58 @@ def java_fixture():
     }
 
 
+def kotlin_fixture():
+    return {
+        "app/src/main/java/x/Receivers.kt": (
+            "class Receivers {\n"
+            "  fun onStatusUpdate(s: String?) {}\n"
+            "  fun onStatusUpdate(s: String, id: Int) {}\n"
+            "  fun onTextTranscribed(s: String, id: Int) {}\n"
+            "  fun onPartialText(s: String, id: Int) {}\n"
+            "  fun onAudioLevel(level: Float, id: Int) {}\n"
+            "  fun onRmsChanged(rms: Float, id: Int) {}\n"
+            "  fun onError(code: Int, extra: Int) {}\n"
+            "  fun onResults(s: String, id: Int) {}\n"
+            "  fun onReadyForSpeech(id: Int) {}\n"
+            "  fun onBeginningOfSpeech(id: Int) {}\n"
+            "  fun onEndOfSpeech(id: Int) {}\n"
+            "  fun onSubtitleText(s: String, isFinal: Boolean) {}\n"
+            "  fun onAutoStop(id: Int) {}\n"
+            "}\n"
+        ),
+    }
+
+
 class CallbackGateTest(unittest.TestCase):
     def test_fixture_passes(self):
         self.assertEqual(gate.check_callbacks(rust_fixture(), java_fixture()), [])
+
+    def test_kotlin_fixture_passes(self):
+        self.assertEqual(
+            gate.check_callbacks(rust_fixture(), kotlin_fixture()), []
+        )
+
+    def test_kotlin_wrong_arity_is_reported(self):
+        java = kotlin_fixture()
+        java["app/src/main/java/x/Receivers.kt"] = java[
+            "app/src/main/java/x/Receivers.kt"
+        ].replace(
+            "fun onSubtitleText(s: String, isFinal: Boolean) {}",
+            "fun onSubtitleText(s: String) {}",
+        )
+        violations = gate.check_callbacks(rust_fixture(), java)
+        self.assertTrue(any("onSubtitleText" in v for v in violations))
+
+    def test_kotlin_wrong_type_is_reported(self):
+        java = kotlin_fixture()
+        java["app/src/main/java/x/Receivers.kt"] = java[
+            "app/src/main/java/x/Receivers.kt"
+        ].replace(
+            "fun onError(code: Int, extra: Int) {}",
+            "fun onError(message: String) {}",
+        )
+        violations = gate.check_callbacks(rust_fixture(), java)
+        self.assertTrue(any("onError" in v for v in violations))
 
     def test_new_signature_literal_is_reported(self):
         rust = rust_fixture()

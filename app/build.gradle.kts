@@ -353,6 +353,7 @@ dependencies {
     // tooling is debug-only, its preview annotations ship with the app so
     // the first migrated screens can use @Preview from day one.
     implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
