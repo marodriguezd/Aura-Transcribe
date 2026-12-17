@@ -22,10 +22,12 @@ Checks (all cheap, no network, no SDK):
      declare ``android:process`` on any component. Every surface shares one
      process, one microphone stream and one engine instance; a split process
      would silently break that contract, so the manifest itself is gated.
-  6. Frozen IME files: the five files of AGENTS.md §11.5 are pinned by
-     SHA-256 below. Changing one changes its hash and fails the gate;
-     updating the pin in the same change is the explicit, reviewable act
-     of unfreezing.
+  6. Frozen files: files pinned by SHA-256 in ``FROZEN_FILE_HASHES``
+     below fail the gate when changed or missing; updating the pin in
+     the same change is the explicit, reviewable act of unfreezing.
+     The registry is currently empty: the five IME pins of AGENTS.md
+     §11.5 were retired entry by entry in the 1.3.0 Compose migration,
+     when the maintainer expressly unfroze the IME (2026-12-17).
   7. NDK version sync: the ``ndkVersion`` in ``app/build.gradle.kts`` and
      the ``ndk;<version>`` installs in both CI workflows must agree.
   8. Backup posture: the manifest must declare
@@ -195,21 +197,13 @@ EXTRACTION_RULES_PATH = "app/src/main/res/xml/data_extraction_rules.xml"
 BACKUP_RULES_PATH = "app/src/main/res/xml/backup_rules.xml"
 BACKUP_DOMAINS = ("root", "file", "database", "sharedpref", "external")
 
-# AGENTS.md §11.5: the IME is frozen. These SHA-256 pins are the gate;
-# changing a file without updating its pin here fails CI, and updating
-# the pin is the explicit, reviewable act of unfreezing.
-FROZEN_FILE_HASHES = {
-    "app/src/main/java/com/marodriguezd/auratranscribe/RustInputMethodService.java":
-        "b992589169f4a64f153717f40b347378424f2a8c005bff707bc4eeb61d4f23cb",
-    "app/src/main/res/layout/ime_layout.xml":
-        "1aba8414dd174d869ce4c609f4c29451b64299faba522ea5cd6af4f40df7605e",
-    "app/src/main/res/drawable/bg_ime_key.xml":
-        "f50af576f4b25db5c1a6f74487850f2f15184f78e0d8c415c1078b03f8baf709",
-    "app/src/main/res/drawable/bg_ime_record.xml":
-        "63759e79a47ba014a83ed2a2e4f2d56cccca3e67a400fb40701275be205fecfd",
-    "app/src/main/res/drawable/bg_dictation_card.xml":
-        "3d3c49a8140d5f42aaac3d86d727472eb6174086d1de52c84fc2f93222b8a0c5",
-}
+# SHA-256 pins for frozen files (AGENTS.md §11.5 carried the IME's).
+# Changing a pinned file without updating its pin here fails CI, and
+# updating the pin is the explicit, reviewable act of unfreezing. The
+# registry is empty since the 1.3.0 IME migration retired the five
+# §11.5 pins entry by entry — the maintainer expressly unfroze the IME
+# on 2026-12-17 — and the machinery stays for any future freeze.
+FROZEN_FILE_HASHES = {}
 
 NDK_VERSION_RE = re.compile(r'ndkVersion\s*=\s*"([^"]+)"')
 NDK_INSTALL_RE = re.compile(r'"ndk;([^"]+)"')
@@ -513,15 +507,15 @@ def find_frozen_violations(hashes):
         actual = hashes.get(path)
         if actual is None:
             violations.append(
-                "frozen IME file '%s' is not tracked; the IME freeze "
-                "(AGENTS.md §11.5) pins it by hash" % path
+                "frozen file '%s' is not tracked; it is pinned by hash "
+                "in scripts/check_repo_hygiene.py" % path
             )
         elif actual != pinned:
             violations.append(
-                "frozen IME file '%s' changed (sha256 %s != pinned %s); "
-                "the IME is frozen (AGENTS.md §11.5) — update the pin in "
-                "scripts/check_repo_hygiene.py in the same change to "
-                "unfreeze it deliberately" % (path, actual, pinned)
+                "frozen file '%s' changed (sha256 %s != pinned %s); "
+                "update the pin in scripts/check_repo_hygiene.py in "
+                "the same change to unfreeze it deliberately"
+                % (path, actual, pinned)
             )
     return violations
 

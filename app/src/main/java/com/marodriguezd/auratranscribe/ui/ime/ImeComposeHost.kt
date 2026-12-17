@@ -39,8 +39,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * dispose()           ON_DESTROY + disposeComposition() + viewModelStore.clear()
  * ```
  *
- * The deltas against the overlay host — the whole point of the P5
- * spike — are about *who drives the attachment*:
+ * The deltas against the overlay host are about *who drives the
+ * attachment*:
  *
  * - The overlay service adds and removes its view itself; here the
  *   **framework** attaches/detaches the returned view on its own

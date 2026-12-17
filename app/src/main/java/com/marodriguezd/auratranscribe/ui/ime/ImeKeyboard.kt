@@ -6,6 +6,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,11 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,23 +56,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import kotlinx.coroutines.withTimeoutOrNull
 
-// The repeat cadence of `RustInputMethodService.installRepeatKey`
-// (REPEAT_INITIAL_DELAY / REPEAT_INTERVAL). The implementation piece
-// sources these from the service; the spike mirrors the values so the
-// press behaviour it proves is the production behaviour.
+// The repeat cadence of the View-era `installRepeatKey`
+// (REPEAT_INITIAL_DELAY / REPEAT_INTERVAL), owned here now that the
+// repeat itself lives in the repeat key's press handling.
 private const val REPEAT_INITIAL_DELAY_MS = 400L
 private const val REPEAT_INTERVAL_MS = 50L
 
 /**
- * The IME's input view as composables — the spike twin of
- * `ime_layout.xml`, section by section:
+ * The IME's input view as composables — `ime_layout.xml`'s sections,
+ * one to one:
  *
  * - status row: status text, the "AI Fix" switch, the cancel action
- *   (the layout's ProgressBar is never shown by the current service —
- *   `updateUiState()` sets it GONE unconditionally — so the spike does
- *   not render one; that is parity, not an omission)
+ *   (the layout's ProgressBar was never shown by the service —
+ *   `updateUiState()` set it GONE unconditionally — so it is not
+ *   rendered; that is parity, not an omission, and the dead chrome
+ *   retired with the layout)
  * - the dictation card with the live partial (`bg_dictation_card`)
  * - the record surface: level halo, record circle, hint
  * - the key row: switch keyboard / space / enter / backspace on
@@ -83,6 +90,31 @@ private const val REPEAT_INTERVAL_MS = 50L
  * (`ia-ime.webp`) shows: dark surface, green halo and record disc,
  * tonal keys.
  */
+/**
+ * The input view's root composable — what the service hands to
+ * `ImeComposeHost.setContent`. It collects the host's flows (the
+ * overlay root, `BubbleOverlayRoot`, does the same job for the
+ * bubble) and dresses the keyboard in `AuraTheme`, whose dark side
+ * follows the ThemePrefs marker the service pushes into
+ * [ImeComposeHost.darkTheme] at input-view creation — the Compose
+ * spelling of the night-wrapped inflation context the View era used.
+ */
+@Composable
+fun ImeInputView(host: ImeComposeHost, callbacks: ImeCallbacks) {
+    val state by host.uiState.collectAsState()
+    val level by host.audioLevel.collectAsState()
+    val visible by host.windowVisible.collectAsState()
+    val darkTheme by host.darkTheme.collectAsState()
+    AuraTheme(darkTheme = darkTheme) {
+        ImeKeyboard(
+            state = state,
+            audioLevel = level,
+            windowVisible = visible,
+            callbacks = callbacks,
+        )
+    }
+}
+
 @Composable
 fun ImeKeyboard(
     state: ImeUiState,
@@ -206,7 +238,21 @@ private fun ImeRecordSurface(
             .height(132.dp)
             // recordContainer.setEnabled + setAlpha(0.5): the whole
             // surface dims and stops answering while the engine is busy.
-            .alpha(if (state.recordEnabled) 1f else 0.5f),
+            .alpha(if (state.recordEnabled) 1f else 0.5f)
+            // The View-era tap target was the whole 132 dp container
+            // (recordContainer's own click listener), not just the
+            // circle: the surface keeps that target, with the hint as
+            // its TalkBack description, as the spike's circle had it.
+            // No press indication: the container had no background,
+            // so a tap showed nothing — unlike the keys, whose
+            // bg_ime_key ripple the plain clickable keeps by default.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = state.recordEnabled,
+                role = Role.Button,
+            ) { callbacks.onRecordTap() }
+            .semantics { contentDescription = state.hintText },
         contentAlignment = Alignment.Center,
     ) {
         ImeMicHalo(level = audioLevel, active = windowVisible && state.recording)
@@ -220,12 +266,7 @@ private fun ImeRecordSurface(
             modifier = Modifier
                 .size(84.dp)
                 .clip(CircleShape)
-                .background(circleColor)
-                .clickable(
-                    enabled = state.recordEnabled,
-                    role = Role.Button,
-                ) { callbacks.onRecordTap() }
-                .semantics { contentDescription = state.hintText },
+                .background(circleColor),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -366,6 +407,10 @@ private fun ImeRepeatKey(
     modifier: Modifier = Modifier,
     onPress: () -> Unit,
 ) {
+    // The bg_ime_key ripple, fed by hand: the repeat runs on raw
+    // pointer input, so the press interactions that drive the
+    // indication are emitted from the press loop itself.
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = ImeKeySurface(modifier)
             .semantics {
@@ -376,9 +421,11 @@ private fun ImeRepeatKey(
                 // fires the same single press.
                 onClick { onPress(); true }
             }
+            .indication(interactionSource, ripple())
             .repeatOnPress(
                 initialDelayMs = REPEAT_INITIAL_DELAY_MS,
                 intervalMs = REPEAT_INTERVAL_MS,
+                interactionSource = interactionSource,
                 action = onPress,
             ),
         contentAlignment = Alignment.Center,
@@ -396,25 +443,27 @@ private fun ImeRepeatKey(
  * `installRepeatKey`'s `OnTouchListener`: fire once on DOWN, again
  * after [initialDelayMs], then every [intervalMs] until the pointer
  * leaves. `clickable` cannot express this (it fires on release), so
- * the spike proves the behaviour on raw pointer input: the down
- * change is consumed in the initial pass so nothing else in the
- * composition reacts to the press, and the repeat is a deadline the
- * event loop waits on (`withTimeoutOrNull` around the next event),
- * so no second coroutine ever races the pointer scope. No press
- * indication is installed here — the XML keys get
- * theirs from the `bg_ime_key` ripple; parity of the indication is a
- * device-pass detail for the implementation piece.
+ * the behaviour runs on raw pointer input: the down change is
+ * consumed in the initial pass so nothing else in the composition
+ * reacts to the press, and the repeat is a deadline the event loop
+ * waits on (`withTimeoutOrNull` around the next event), so no second
+ * coroutine ever races the pointer scope. The press is also reported
+ * to [interactionSource], so the key shows the same ripple the XML
+ * keys got from `bg_ime_key`.
  */
 private fun Modifier.repeatOnPress(
     initialDelayMs: Long,
     intervalMs: Long,
+    interactionSource: MutableInteractionSource,
     action: () -> Unit,
-): Modifier = pointerInput(action) {
+): Modifier = pointerInput(action, interactionSource) {
     awaitPointerEventScope {
         while (true) {
             val down = awaitPointerEvent(PointerEventPass.Initial)
             val change = down.changes.firstOrNull { it.changedToDown() } ?: continue
             change.consume()
+            val press = PressInteraction.Press(change.position)
+            interactionSource.tryEmit(press)
             action()
             // The repeater is a deadline, not a second coroutine:
             // await events until the next fire time, fire, advance
@@ -436,6 +485,7 @@ private fun Modifier.repeatOnPress(
                     released = true
                 }
             }
+            interactionSource.tryEmit(PressInteraction.Release(press))
         }
     }
 }
