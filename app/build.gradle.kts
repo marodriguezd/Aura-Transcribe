@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     id("com.github.jk1.dependency-license-report") version "3.1.4"
 }
 
@@ -231,6 +232,10 @@ android {
         // BuildConfig generation by default; without this flag the
         // referenced classes do not compile.
         buildConfig = true
+        // Jetpack Compose (1.3.0 pass 0): the compiler plugin is applied
+        // above and the BOM is on the classpath; no Compose sources exist
+        // yet — the build is ready for the first migrated screen.
+        compose = true
     }
 
     compileOptions {
@@ -337,6 +342,15 @@ dependencies {
 
     // Material Components (Material 3 / Material You). Pulls in AppCompat.
     implementation(libs.material)
+
+    // Jetpack Compose (1.3.0 pass 0): versions come from the BOM platform;
+    // tooling is debug-only, its preview annotations ship with the app so
+    // the first migrated screens can use @Preview from day one.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 
     // AI post-processing layer (fork addition): HTTP client for the
     // OpenAI-compatible /chat/completions endpoint.
