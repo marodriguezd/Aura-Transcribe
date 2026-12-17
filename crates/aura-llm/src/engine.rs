@@ -42,7 +42,7 @@ fn purge_native_allocator() {
     use std::os::raw::c_int;
     const M_PURGE: c_int = -101;
     const M_PURGE_ALL: c_int = -104;
-    extern "C" {
+    unsafe extern "C" {
         fn mallopt(param: c_int, value: c_int) -> c_int;
     }
     // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly
