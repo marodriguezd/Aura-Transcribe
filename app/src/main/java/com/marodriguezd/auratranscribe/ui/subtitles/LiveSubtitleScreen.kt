@@ -1,0 +1,349 @@
+package com.marodriguezd.auratranscribe.ui.subtitles
+
+import android.content.res.Configuration
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraCard
+import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+
+/**
+ * The subtitle screen's render state: the two language pickers (tags
+ * and their display labels, built by the activity exactly as the old
+ * spinners built them) and whether a finished session's .srt waits to
+ * be saved. The activity owns the state and every action;
+ * [LiveSubtitleScreen] only renders.
+ */
+data class LiveSubtitleState(
+    val sourceTags: List<String> = emptyList(),
+    val sourceLabels: List<String> = emptyList(),
+    val sourceIndex: Int = 0,
+    val targetTags: List<String> = emptyList(),
+    val targetLabels: List<String> = emptyList(),
+    val targetIndex: Int = 0,
+    val srtAvailable: Boolean = false,
+)
+
+/** Which of the screen's two language pickers is open, if any. */
+private enum class SubtitlePicker { SOURCE, TARGET }
+
+// The live-subtitles start screen: the title and description, the
+// card with the source-language and translation pickers, the start
+// button, the save-last-session button (only while a stored .srt
+// exists) and the advanced text button — the old layout's rows in the
+// house's Compose language, with the old layout's spacing. The
+// pickers follow the Settings screen's shape: a value row that opens
+// a radio dialog and applies on tap, the write the spinner's listener
+// made the moment a choice landed.
+@Composable
+fun LiveSubtitleScreen(
+    state: LiveSubtitleState,
+    advancedCommands: Pair<String, String>?,
+    onSourceSelected: (Int) -> Unit,
+    onTargetSelected: (Int) -> Unit,
+    onStartClick: () -> Unit,
+    onSaveSrtClick: () -> Unit,
+    onAdvancedClick: () -> Unit,
+    onCopyAllowCommand: () -> Unit,
+    onAdvancedDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var picker by remember { mutableStateOf<SubtitlePicker?>(null) }
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.live_subs_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.live_subs_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+            item {
+                AuraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            text = stringResource(R.string.setting_subtitle_source_language),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.setting_subtitle_source_language_desc
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        SelectorRow(
+                            label = state.sourceLabels.getOrNull(state.sourceIndex) ?: "",
+                            onClick = { picker = SubtitlePicker.SOURCE },
+                            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.setting_subtitle_translation),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.setting_subtitle_translation_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        SelectorRow(
+                            label = state.targetLabels.getOrNull(state.targetIndex) ?: "",
+                            onClick = { picker = SubtitlePicker.TARGET },
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+            item {
+                AuraButton(
+                    onClick = onStartClick,
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                ) {
+                    Text(stringResource(R.string.btn_subs_start))
+                }
+            }
+            if (state.srtAvailable) {
+                item {
+                    OutlinedButton(
+                        onClick = onSaveSrtClick,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.subs_save_last_session_srt))
+                    }
+                }
+            }
+            item {
+                AuraTextButton(
+                    onClick = onAdvancedClick,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.btn_subs_advanced))
+                }
+            }
+        }
+    }
+    when (picker) {
+        SubtitlePicker.SOURCE -> PickerDialog(
+            titleRes = R.string.setting_subtitle_source_language,
+            options = state.sourceLabels,
+            selectedIndex = state.sourceIndex,
+            onSelect = { index ->
+                picker = null
+                onSourceSelected(index)
+            },
+            onDismiss = { picker = null },
+        )
+        SubtitlePicker.TARGET -> PickerDialog(
+            titleRes = R.string.setting_subtitle_translation,
+            options = state.targetLabels,
+            selectedIndex = state.targetIndex,
+            onSelect = { index ->
+                picker = null
+                onTargetSelected(index)
+            },
+            onDismiss = { picker = null },
+        )
+        null -> Unit
+    }
+    if (advancedCommands != null) {
+        AdvancedDialog(
+            commands = advancedCommands,
+            onCopy = onCopyAllowCommand,
+            onDismiss = onAdvancedDismiss,
+        )
+    }
+}
+
+/** The old spinner's face: the selected label and the drop-down arrow
+ *  on a 48 dp row; tapping opens the picker dialog. */
+@Composable
+private fun SelectorRow(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Filled.ArrowDropDown,
+            contentDescription = null,
+        )
+    }
+}
+
+// The picker's dialog, in the Settings screen's shape: the same
+// options in the same order the spinner offered, applied on tap. The
+// list scrolls — the source list is longer than the Settings pickers'.
+@Composable
+private fun PickerDialog(
+    @StringRes titleRes: Int,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(titleRes)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEachIndexed { index, label ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onSelect(index) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = index == selectedIndex,
+                            onClick = { onSelect(index) },
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+/** The PROJECT_MEDIA appops help: the old Material dialog's title,
+ *  body (with the two adb commands interpolated) and its two actions
+ *  — OK closes, Copy puts the allow command on the clipboard. */
+@Composable
+private fun AdvancedDialog(
+    commands: Pair<String, String>,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.subs_advanced_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.subs_advanced_body, commands.first, commands.second))
+            }
+        },
+        confirmButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onCopy) {
+                Text(stringResource(R.string.subs_advanced_copy))
+            }
+        },
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LiveSubtitleScreenLightPreview() {
+    AuraTheme(darkTheme = false) {
+        LiveSubtitleScreenPreviewContent()
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun LiveSubtitleScreenDarkPreview() {
+    AuraTheme(darkTheme = true) {
+        LiveSubtitleScreenPreviewContent()
+    }
+}
+
+@Composable
+private fun LiveSubtitleScreenPreviewContent() {
+    val labels = listOf("Automatic", "English (en-US)", "Español (es-ES)")
+    LiveSubtitleScreen(
+        state = LiveSubtitleState(
+            sourceTags = listOf("auto", "en-US", "es-ES"),
+            sourceLabels = labels,
+            sourceIndex = 0,
+            targetTags = listOf("auto", "en-US", "es-ES"),
+            targetLabels = labels,
+            targetIndex = 1,
+            srtAvailable = true,
+        ),
+        advancedCommands = null,
+        onSourceSelected = {},
+        onTargetSelected = {},
+        onStartClick = {},
+        onSaveSrtClick = {},
+        onAdvancedClick = {},
+        onCopyAllowCommand = {},
+        onAdvancedDismiss = {},
+    )
+}
