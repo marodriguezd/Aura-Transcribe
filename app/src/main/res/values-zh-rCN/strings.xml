@@ -221,8 +221,6 @@
     <string name="first_run_style_body">此套餐还会在本机为你的听写做清理。现在选择清理的语气——随时可在设置中更改。</string>
     <string name="first_run_style_continue">继续</string>
     <string name="first_run_style_skip">跳过</string>
-    <string name="pp_style_section">风格</string>
-    <string name="pp_style_english_only">风格规则仅适用于英语听写。</string>
     <string name="pp_style_context_personal">个人</string>
     <string name="pp_style_context_work">工作</string>
     <string name="pp_style_context_email">邮件</string>
@@ -237,7 +235,6 @@
     <string name="pp_style_desc_casual">轻标点</string>
     <string name="pp_style_desc_very_casual">聊天风格，不用大写</string>
     <string name="pp_style_desc_custom">您自己的提示词</string>
-    <string name="pp_preset_cards_title">预设风格</string>
     <string name="pp_style_use_context">使用此风格</string>
     <string name="pp_style_stop_using_context">停止使用此风格</string>
     <string name="pp_style_active_for">听写时启用：%1$s</string>
@@ -249,6 +246,7 @@
     <string name="pp_style_active_auto">听写时启用：自动（按应用）</string>
     <string name="pp_style_auto_activated">自动风格已开启 — 由您听写所在的应用选择风格</string>
     <string name="pp_style_auto_explains">自动模式会根据您听写所在的应用选择风格：聊天应用使用“个人”，工作聊天使用“工作”，邮件应用使用“邮件”，其余应用使用“其他”。为某个具体应用设置的规则仍然优先。</string>
+    <string name="pp_style_footer_note">开启 AI 清理听写时将应用此风格。</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
     <string name="pp_prompt_reset">恢复</string>
