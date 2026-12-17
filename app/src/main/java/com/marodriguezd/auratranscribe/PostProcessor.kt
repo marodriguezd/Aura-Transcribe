@@ -833,12 +833,12 @@ class PostProcessor(
     interface PostProcessorSettings {
         fun isPostProcessSwitchedOn(): Boolean
         fun getEffectiveApiUrl(): String?
-        fun readApiKey(callbackExecutor: Executor,
-                       callback: Consumer<ApiKeyRead>)
+        fun readApiKey(callbackExecutor: Executor?,
+                       callback: Consumer<ApiKeyRead>?)
         fun getModelName(): String?
         fun getActivePromptBody(): String?
 
-        fun getPromptBodyForApp(appPackage: String): String? = getActivePromptBody()
+        fun getPromptBodyForApp(appPackage: String?): String? = getActivePromptBody()
         fun isVoiceEditEnabled(): Boolean = true
         fun getVoiceEditPrompt(): String? = ""
         val providerId: String?
@@ -864,7 +864,7 @@ class PostProcessor(
          * from the body alone (an empty or custom body is not the default).
          * Every implementation must state its own semantics.
          */
-        fun isUsingDefaultBuiltInPromptForApp(appPackage: String): Boolean
+        fun isUsingDefaultBuiltInPromptForApp(appPackage: String?): Boolean
 
         /**
          * The canonical dictation language the local stage should
@@ -887,7 +887,7 @@ class PostProcessor(
          * Only an unmodified built-in may be swapped for its localised
          * variant on the local stage.
          */
-        fun getBuiltInProfileIdForApp(appPackage: String): String? = null
+        fun getBuiltInProfileIdForApp(appPackage: String?): String? = null
     }
 
     /**
@@ -1373,7 +1373,7 @@ class PostProcessor(
         @Throws(IOException::class)
         private fun describeHttpError(response: Response): String {
             val code = response.code
-            var message = HttpErrorText.statusMessage(code)
+            var message: String? = HttpErrorText.statusMessage(code)
 
             if (BuildConfig.DEBUG && response.body != null) {
                 try {

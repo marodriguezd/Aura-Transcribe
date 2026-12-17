@@ -193,10 +193,10 @@ internal object CloudAsrRequests {
         if (wav == null || wav.isEmpty()) {
             throw CloudAsrException("no audio to transcribe")
         }
-        if (wav.size.toLong() > config.provider.maxAudioBytes) {
+        if (wav.size.toLong() > config.provider!!.maxAudioBytes) {
             throw CloudAsrException("audio chunk exceeds the provider's size limit")
         }
-        return if (config.provider.shape == CloudAsrProviders.Shape.GEMINI_GENERATE_CONTENT)
+        return if (config.provider!!.shape == CloudAsrProviders.Shape.GEMINI_GENERATE_CONTENT)
             buildGeminiTranscription(config, wav)
         else
             buildOpenAiTranscription(config, wav)
