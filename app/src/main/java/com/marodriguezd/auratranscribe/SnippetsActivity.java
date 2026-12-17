@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 /**
  * Snippets screen (Wispr Flow Snippets, adapted): a searchable list of
  * voice-triggered snippets with a + button to add one and edit/delete per
- * row, mirroring {@link CustomWordsActivity}. Snippets live in the
+ * row, mirroring the dictionary editor. Snippets live in the
  * {@code snippets} marker ({@link SnippetStore}); expansion happens in
  * {@link SnippetExpander} on the overlay's final text, with or without
  * post-processing.

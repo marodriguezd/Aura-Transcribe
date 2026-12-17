@@ -36,7 +36,7 @@ head being judged.
   **Enforced by:** dependency set in `app/build.gradle.kts` +
   `gradle/libs.versions.toml` (reviewed in CI builds); the no-account /
   no-telemetry posture itself is **discipline only**.
-- Surfaces (11 activities in `app/src/main/AndroidManifest.xml`): voice
+- Surfaces (10 activities in `app/src/main/AndroidManifest.xml`): voice
   keyboard (IME, `RustInputMethodService`), system recognition service
   (`VoiceRecognitionService`), dictation popup (`RecognizeActivity`),
   floating dictation bubble (`FloatingOverlayService` + optional
@@ -76,7 +76,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | ABI | `arm64-v8a` only; 16 KB page alignment | `app/build.gradle.kts` (`abiFilters`) |
 | CPU floor | ARMv8.2-A + dotprod + fp16 (`GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16`) | `app/build.gradle.kts`, `.cargo/config.toml` |
 | Java / Kotlin | Java 17 (legacy sources) + Kotlin 2.5.0 (all new code) | `app/build.gradle.kts`, `gradle/libs.versions.toml` |
-| Jetpack Compose | BOM 2026.12.00 (UI 1.13.1, Material3 1.5.0); compiler plugin at the Kotlin version; MainActivity's shell (Scaffold + bottom bar) and the Home destination are Compose; the other destinations' contents still XML until their P2 pieces | `gradle/libs.versions.toml`, `app/build.gradle.kts` |
+| Jetpack Compose | BOM 2026.12.00 (UI 1.13.1, Material3 1.5.0); compiler plugin at the Kotlin version; MainActivity's shell (Scaffold + bottom bar) and the Home and Dictionary destinations are Compose; the other destinations' contents still XML until their P2 pieces | `gradle/libs.versions.toml`, `app/build.gradle.kts` |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
@@ -197,7 +197,7 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 | `models.rs` | `ModelsActivity` | exactly one export (`reloadModelNative` → `engine::reset()`); listing/importing GGUF files is **Java-side** |
 | `transcribe_file.rs` | `TranscribeFileActivity` | chunked decode with `opId`; previous state's cancel flag set on re-init/cleanup |
 | `assets.rs`, `jni_util.rs`, `main_activity.rs` | internal / `MainActivity` | JNI string reads (`jni_get_string`) and `files_dir()` with deterministic exception clearing; no asset extraction of any kind remains |
-| `crates/aura-core` (`phonetic.rs`, `corrector.rs`, `cleanup.rs`) | `CustomWordsActivity`, engine | ES+EN phonetic key (seseo `ce→se`/`ci→si`, yeísmo `ll→y`, `ñ→ny`, `gü→gw`, accented vowels folded), Levenshtein ≤ 2 (≤ 1 for keys ≤ 4 chars) + bigram-cosine tiebreak; deterministic dictation cleanup (§8) |
+| `crates/aura-core` (`phonetic.rs`, `corrector.rs`, `cleanup.rs`) | the Dictionary destination (`MainActivity` + `DictionaryScreen`), engine | ES+EN phonetic key (seseo `ce→se`/`ci→si`, yeísmo `ll→y`, `ñ→ny`, `gü→gw`, accented vowels folded), Levenshtein ≤ 2 (≤ 1 for keys ≤ 4 chars) + bigram-cosine tiebreak; deterministic dictation cleanup (§8) |
 | `crates/aura-llm` | `LocalLlmBridge`, `LocalLlmModelStore` | isolated `libaura_llm.so`, lazily loaded; models in `filesDir()/llm_models/` |
 
 Rust code (`src/`, `crates/`) is out of scope for changes unless the
@@ -659,7 +659,7 @@ reviewable act of unfreezing).
 Insights, start dictating, today's history), DICTIONARY (dictionary
 editor, snippets alongside), STYLE (style contexts and preset prompt
 cards), SETTINGS (everything else, grouped Appearance / Voice / Subtitles
-/ AI / General). The manifest declares exactly the 11 activities of §1.
+/ AI / General). The manifest declares exactly the 10 activities of §1.
 **Enforced by:** `MainDestinationsTest`; the inventory itself is
 **discipline only**.
 

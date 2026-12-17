@@ -283,12 +283,7 @@
     <string name="pp_app_rule_deleted">Regel entfernt</string>
 
     <!-- Benutzerwörterbuch (Fork-Zusatz): phonetische Nachbearbeitung -->
-    <string name="cw_card_title">Eigene Wörter</string>
-    <string name="cw_card_subtitle">Ersetzt falsch erkannte Wörter, die wie deine Begriffe klingen. Funktioniert mit jedem Modell, vollständig offline.</string>
-    <string name="cw_card_button">Eigene Wörter bearbeiten</string>
-    <string name="dict_candidates_pending">%1$d gelernte Wörter zu prüfen</string>
 
-    <string name="cw_title">Eigene Wörter</string>
     <string name="cw_subtitle">Liste Wörter auf, die korrekt erkannt werden sollen. Ein Wort in der Transkription, das wie eines dieser Wörter klingt, wird durch deinen Begriff ersetzt. Funktioniert mit jedem Sprachmodell; vollständig offline. Ein Paar in der Form falsch =&gt; richtig ersetzt die falsche Form durch die richtige.</string>
     <string name="cw_save">Speichern</string>
     <string name="cw_saved">Gespeichert</string>
@@ -298,6 +293,7 @@
     <string name="cw_auto_learn_status_active">Lernen ist gerade aktiv.</string>
     <string name="cw_auto_learn_status_no_surface">Eingeschaltet, beobachtet andere Apps aber gerade nicht: Wechsle zur Aura-Tastatur oder aktiviere den Bedienungshilfedienst, damit Aura deine Korrekturen dort sehen kann.</string>
     <string name="cw_search_hint">Wörter suchen</string>
+    <string name="cw_empty_title">Deine Wörter erscheinen hier</string>
     <string name="cw_empty">Noch keine eigenen Wörter. Füge Namen, Orte und Begriffe hinzu, die korrekt erkannt werden sollen.</string>
     <string name="cw_no_results">Kein Wort passt zu deiner Suche.</string>
     <string name="cw_add_word">Wort hinzufügen</string>
