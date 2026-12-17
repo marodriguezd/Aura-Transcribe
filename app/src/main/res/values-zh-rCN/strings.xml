@@ -286,12 +286,7 @@
     <string name="pp_app_rule_deleted">规则已移除</string>
 
     <!-- Custom words dictionary (fork addition): phonetic post-correction -->
-    <string name="cw_card_title">自定义词语</string>
-    <string name="cw_card_subtitle">把发音与您的术语相近的误识别词语替换掉。适用于所有模型，完全离线。</string>
-    <string name="cw_card_button">编辑自定义词语</string>
-    <string name="dict_candidates_pending">%1$d 个学到的词待确认</string>
 
-    <string name="cw_title">自定义词语</string>
     <string name="cw_subtitle">列出希望被正确识别的词语。转写文本中发音相近的词会被替换为您的术语。适用于任何语音模型；完全离线。写成 错误 =&gt; 正确 的词对会把错误形式替换为正确形式。</string>
     <string name="cw_save">保存</string>
     <string name="cw_saved">已保存</string>
@@ -301,6 +296,7 @@
     <string name="cw_auto_learn_status_active">学习功能当前处于启用状态。</string>
     <string name="cw_auto_learn_status_no_surface">已开启，但当前未在观察其他应用：切换到 Aura 键盘或启用无障碍服务，Aura 才能在那里看到你的纠正。</string>
     <string name="cw_search_hint">搜索单词</string>
+    <string name="cw_empty_title">你的词语会显示在这里</string>
     <string name="cw_empty">暂无自定义单词。请添加希望正确识别的姓名、地名和术语。</string>
     <string name="cw_no_results">没有与搜索匹配的单词。</string>
     <string name="cw_add_word">添加单词</string>
