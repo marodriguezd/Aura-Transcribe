@@ -1,4 +1,4 @@
-package com.marodriguezd.auratranscribe;
+package com.marodriguezd.auratranscribe
 
 /**
  * The one place that resolves a configured post-processing provider to
@@ -16,14 +16,11 @@ package com.marodriguezd.auratranscribe;
  * stateless (all state lives in {@link PostProcessor}, which is handed
  * to each call), so the resolved instances are shared singletons.
  */
-final class RefinementStages {
+object RefinementStages {
 
-    private static final RefinementStage NONE = new NoRefinementStage();
-    private static final RefinementStage LOCAL_LLM = new LocalLlmRefinementStage();
-    private static final RefinementStage CLOUD = new CloudRefinementStage();
-
-    private RefinementStages() {
-    }
+    private val NONE: RefinementStage = NoRefinementStage()
+    private val LOCAL_LLM: RefinementStage = LocalLlmRefinementStage()
+    private val CLOUD: RefinementStage = CloudRefinementStage()
 
     /**
      * Resolves a provider id from {@link SettingsManager} to its stage.
@@ -33,9 +30,10 @@ final class RefinementStages {
      * transcript and a forced diagnostic run reports the provider as
      * unavailable, exactly as the pre-stage routing did.
      */
-    static RefinementStage resolve(String providerId) {
-        if (SettingsManager.PROVIDER_LOCAL_LLM.equals(providerId)) return LOCAL_LLM;
-        if (SettingsManager.isProviderAvailable(providerId)) return CLOUD;
-        return NONE;
+    @JvmStatic
+    fun resolve(providerId: String?): RefinementStage {
+        if (SettingsManager.PROVIDER_LOCAL_LLM == providerId) return LOCAL_LLM
+        if (SettingsManager.isProviderAvailable(providerId)) return CLOUD
+        return NONE
     }
 }
