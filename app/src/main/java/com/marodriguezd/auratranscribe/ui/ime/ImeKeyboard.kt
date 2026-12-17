@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import kotlinx.coroutines.withTimeoutOrNull
 
 // The repeat cadence of `RustInputMethodService.installRepeatKey`
@@ -83,6 +85,31 @@ private const val REPEAT_INTERVAL_MS = 50L
  * (`ia-ime.webp`) shows: dark surface, green halo and record disc,
  * tonal keys.
  */
+/**
+ * The input view's root composable — what the service hands to
+ * `ImeComposeHost.setContent`. It collects the host's flows (the
+ * overlay root, `BubbleOverlayRoot`, does the same job for the
+ * bubble) and dresses the keyboard in `AuraTheme`, whose dark side
+ * follows the ThemePrefs marker the service pushes into
+ * [ImeComposeHost.darkTheme] at input-view creation — the Compose
+ * spelling of the night-wrapped inflation context the View era used.
+ */
+@Composable
+fun ImeInputView(host: ImeComposeHost, callbacks: ImeCallbacks) {
+    val state by host.uiState.collectAsState()
+    val level by host.audioLevel.collectAsState()
+    val visible by host.windowVisible.collectAsState()
+    val darkTheme by host.darkTheme.collectAsState()
+    AuraTheme(darkTheme = darkTheme) {
+        ImeKeyboard(
+            state = state,
+            audioLevel = level,
+            windowVisible = visible,
+            callbacks = callbacks,
+        )
+    }
+}
+
 @Composable
 fun ImeKeyboard(
     state: ImeUiState,
