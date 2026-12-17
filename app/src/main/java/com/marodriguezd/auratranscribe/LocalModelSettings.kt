@@ -66,7 +66,7 @@ internal class LocalModelSettings(
             val store = settings.getLocalLlmModelStore()
             val active = store.resolveActiveModelFile()
             val valid = active != null
-            val tier = settings.getDeviceRamTier()
+            val tier = settings.deviceRamTier
             val summary: String
             if (active != null) {
                 val fit = DeviceMemoryPolicy.evaluateModelFit(tier, active.length())
@@ -90,8 +90,8 @@ internal class LocalModelSettings(
         host.ioExecutor().execute {
             val store = settings.getLocalLlmModelStore()
             val models = store.listModels()
-            val activeName = store.getActiveModelName()
-            val tier = settings.getDeviceRamTier()
+            val activeName = store.activeModelName
+            val tier = settings.deviceRamTier
             host.mainHandler().post {
                 if (!host.isGone()) {
                     val builder = MaterialAlertDialogBuilder(ctx())
@@ -238,7 +238,7 @@ internal class LocalModelSettings(
             .setPositiveButton(R.string.pp_prompt_delete) { _, _ ->
                 host.ioExecutor().execute {
                     val store = settings.getLocalLlmModelStore()
-                    val wasActive = fileName == store.getActiveModelName()
+                    val wasActive = fileName == store.activeModelName
                     if (wasActive) LocalLlmBridge.unloadIfLoaded()
                     store.deleteModel(fileName)
                     host.mainHandler().post {
@@ -264,7 +264,7 @@ internal class LocalModelSettings(
     private fun showRecommendedDialog() {
         host.ioExecutor().execute {
             val installed = settings.getLocalLlmModelStore().listModels()
-            val tier = settings.getDeviceRamTier()
+            val tier = settings.deviceRamTier
             val entries = LlmDownloadCatalog.entries()
             host.mainHandler().post {
                 if (!host.isGone()) {
