@@ -1,0 +1,411 @@
+package com.marodriguezd.auratranscribe.ui.bubble
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.WaveformEnvelope
+
+/**
+ * SPIKE (P4) — the floating bubble's pill as a pure composable.
+ *
+ * Renders exactly the two surfaces `FloatingOverlayService` paints
+ * today from `overlay_floating_dictation.xml`:
+ *
+ *  - the resting square (56 dp, 16 dp corners, the Aura mark at 26 dp,
+ *    corner badges for a waiting transcript and a missing accessibility
+ *    service), and
+ *  - the active three-piece capsule ([X] circle · centre pill · [✓] /
+ *    spinner circle, 48 dp pieces, 8 dp gaps, 8 dp shadow margin
+ *    around the row — the window keeps the margin so the 6 dp
+ *    elevation shadows are not clipped, exactly as the XML root's
+ *    padding does).
+ *
+ * Parity notes, by construction:
+ *
+ *  - NO transcript text: the only strings are the content descriptions
+ *    (the same four `floating_bubble_*` resources
+ *    `updatePillDescription` picks between, chosen by the same
+ *    glyph/announcement pair). No `Text` composable exists here.
+ *  - NO gesture handling on the pill body: drag, tap and
+ *    hold-to-talk stay in the service's `PillTouchListener`, attached
+ *    to the host view exactly as it is attached to today's root view —
+ *    it drives the window params, not the painted content. The only
+ *    pointer consumers inside the composition are the two action
+ *    circles' `clickable`, mirroring today's clickable circle wrappers
+ *    (they consume their own taps; the root listener never sees them).
+ *  - The waveform is the REAL one: [BubbleWaveform] runs the same
+ *    [WaveformEnvelope] math, frame rules and bar geometry as
+ *    `WaveformView.onDraw`, fed by the same level values.
+ *
+ * Colours come from [MaterialTheme] (the Verdigrís scheme) where the
+ * XML drawables resolve `?attr/colorSurfaceInverse` /
+ * `?attr/colorOnSurfaceInverse` / `?attr/colorPrimary` against the
+ * service's themed context; the role mapping is one-to-one
+ * (inverseSurface / inverseOnSurface / primary) and is the
+ * implementation PR's to verify on device, pixel by pixel.
+ */
+@Composable
+fun BubblePill(
+    state: BubblePillState,
+    level: Float,
+    onCancel: () -> Unit = {},
+    onConfirm: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(
+        when {
+            state.glyph == BubbleGlyph.BUSY -> R.string.floating_bubble_processing
+            state.glyph == BubbleGlyph.PASTE -> R.string.floating_bubble_paste
+            state.glyph == BubbleGlyph.WARNING -> R.string.floating_bubble_no_accessibility
+            state.glyph == BubbleGlyph.MARK ->
+                when (state.announcement) {
+                    BubbleAnnouncement.PASTE -> R.string.floating_bubble_paste
+                    BubbleAnnouncement.NO_ACCESSIBILITY ->
+                        R.string.floating_bubble_no_accessibility
+                    else -> R.string.floating_bubble_description
+                }
+            else -> R.string.floating_bubble_description
+        }
+    )
+    Box(
+        modifier
+            .padding(8.dp)
+            .semantics { contentDescription = description }
+    ) {
+        if (state.restingSurface) {
+            RestingSquare(state)
+        } else {
+            ActiveCapsule(state, level, onCancel, onConfirm)
+        }
+    }
+}
+
+/** The resting brand square: the Aura mark owns it; state is badges. */
+@Composable
+private fun RestingSquare(state: BubblePillState) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shadowElevation = 6.dp,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Box(Modifier.size(56.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_aura_mark),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier
+                    .size(26.dp)
+                    .align(Alignment.Center),
+            )
+            if (state.restingBadge) {
+                // 10 dp error dot, 6 dp from the top-end corner.
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(top = 6.dp, end = 6.dp)
+                        .size(10.dp)
+                        .align(Alignment.TopEnd),
+                ) {}
+            }
+            if (state.pasteBadge) {
+                // 18 dp paste badge, 4 dp from the top-start corner.
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 4.dp, start = 4.dp)
+                        .size(18.dp)
+                        .align(Alignment.TopStart),
+                ) {
+                    Box {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_content_paste),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier
+                                .size(10.dp)
+                                .align(Alignment.Center),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The active capsule row: [X] · centre pill · [✓]/spinner. */
+@Composable
+private fun ActiveCapsule(
+    state: BubblePillState,
+    level: Float,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(48.dp),
+    ) {
+        if (state.showsCancel) {
+            ActionCircle(
+                background = MaterialTheme.colorScheme.surfaceVariant,
+                onClick = onCancel,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.action_cancel),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.inverseSurface,
+            shadowElevation = 6.dp,
+            modifier = Modifier.height(48.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp),
+            ) {
+                val wave = state.glyph == BubbleGlyph.MIC || state.glyph == BubbleGlyph.BUSY
+                if (wave) {
+                    BubbleWaveform(
+                        level = level,
+                        dimmed = state.glyph == BubbleGlyph.BUSY,
+                        modifier = Modifier.size(width = 56.dp, height = 24.dp),
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(
+                            when (state.glyph) {
+                                BubbleGlyph.PASTE -> R.drawable.ic_content_paste
+                                BubbleGlyph.WARNING -> R.drawable.ic_error
+                                else -> R.drawable.ic_aura_mark
+                            }
+                        ),
+                        contentDescription = null,
+                        tint = if (state.glyph == BubbleGlyph.WARNING) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.inverseOnSurface
+                        },
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        if (state.rightCircle != BubbleRightCircle.HIDDEN) {
+            Spacer(Modifier.width(8.dp))
+            ActionCircle(
+                background = MaterialTheme.colorScheme.primary,
+                onClick = onConfirm,
+            ) {
+                if (state.rightCircle == BubbleRightCircle.SPINNER) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check),
+                        contentDescription = stringResource(R.string.action_stop),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One 48 dp action circle. `clickable` is the Compose counterpart of
+ * today's clickable wrappers: the tap is consumed here and never
+ * reaches the host view's touch listener, as with the XML circles. */
+@Composable
+private fun ActionCircle(
+    background: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = background,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/**
+ * The live waveform, ported — not approximated — from `WaveformView`:
+ * same [WaveformEnvelope] targets, same one-pole advance, same 0.4 s
+ * level timeout, same 50 ms idle cadence, same bar geometry
+ * (unit = w / (count + (count − 1) · 0.65), min height 1.15 · bar
+ * width, max height 0.92 · h, per-bar alpha from the envelope weight),
+ * and the same degradation: with animations disabled or TalkBack's
+ * touch exploration on, the envelope is drawn statically.
+ */
+@Composable
+private fun BubbleWaveform(level: Float, dimmed: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val animate = remember(context) { waveformAnimationsAllowed(context) }
+    val barLevels = remember { FloatArray(WaveformEnvelope.BAR_COUNT) }
+    val currentLevel by rememberUpdatedState(level)
+    var frameTick by remember { mutableLongStateOf(0L) }
+
+    if (animate) {
+        LaunchedEffect(Unit) {
+            var startedNanos = 0L
+            var lastFrameNanos = 0L
+            var lastLevelNanos = 0L
+            var lastDrawNanos = 0L
+            var seenLevel = 0f
+            while (true) {
+                withInfiniteAnimationFrameMillis { frameMs ->
+                    val now = frameMs * 1_000_000L
+                    if (startedNanos == 0L) startedNanos = now
+                    if (currentLevel != seenLevel) {
+                        seenLevel = currentLevel
+                        lastLevelNanos = now
+                    }
+                    var dt = if (lastFrameNanos == 0L) 0f
+                        else (now - lastFrameNanos) / 1_000_000_000f
+                    if (dt > MAX_FRAME_SECONDS) dt = MAX_FRAME_SECONDS
+                    lastFrameNanos = now
+                    val effectiveLevel =
+                        if ((now - lastLevelNanos) / 1_000_000_000f > LEVEL_TIMEOUT_SECONDS) 0f
+                        else seenLevel
+                    val timeSeconds = (now - startedNanos) / 1_000_000_000f
+                    val idle = effectiveLevel <= 0f
+                    // WaveformView re-arms its idle redraw at 50 ms, not
+                    // per frame; keep that cadence (and its cost) here.
+                    if (idle && lastDrawNanos != 0L &&
+                        now - lastDrawNanos < IDLE_FRAME_NANOS
+                    ) {
+                        return@withInfiniteAnimationFrameMillis
+                    }
+                    lastDrawNanos = now
+                    for (i in barLevels.indices) {
+                        val target = if (idle) {
+                            WaveformEnvelope.idleTarget(i, barLevels.size, timeSeconds)
+                        } else {
+                            WaveformEnvelope.target(effectiveLevel, i, barLevels.size, timeSeconds)
+                        }
+                        barLevels[i] = if (idle) target
+                            else WaveformEnvelope.advance(barLevels[i], target, dt)
+                    }
+                    frameTick = now
+                }
+            }
+        }
+    } else {
+        // Static envelope, as WaveformView draws it without animation:
+        // bars sit on their targets and only a new level repaints.
+        val timeSeconds = 0f
+        for (i in barLevels.indices) {
+            barLevels[i] = if (level <= 0f) {
+                WaveformEnvelope.idleTarget(i, barLevels.size, timeSeconds)
+            } else {
+                WaveformEnvelope.target(level, i, barLevels.size, timeSeconds)
+            }
+        }
+    }
+
+    val barColor = MaterialTheme.colorScheme.primary
+    Canvas(modifier.alpha(if (dimmed) PROCESSING_ALPHA else 1f)) {
+        // Reading frameTick is what subscribes this draw to the frame loop.
+        @Suppress("UNUSED_EXPRESSION") frameTick
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val count = barLevels.size
+        val unit = w / (count + (count - 1) * GAP_RATIO)
+        val barWidth = maxOf(1f, unit)
+        val gap = barWidth * GAP_RATIO
+        val radius = barWidth / 2f
+        val rowWidth = count * barWidth + (count - 1) * gap
+        val start = (w - rowWidth) / 2f
+        val minHeight = minOf(barWidth * 1.15f, h)
+        val maxHeight = h * MAX_BAR_HEIGHT_FRACTION
+        val centerY = h / 2f
+        for (i in 0 until count) {
+            val amplitude = barLevels[i].coerceIn(0f, 1f)
+            val height = minHeight + (maxHeight - minHeight) * amplitude
+            val left = start + i * (barWidth + gap)
+            val weight = WaveformEnvelope.weight(i, count)
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(left, centerY - height / 2f),
+                size = Size(barWidth, height),
+                cornerRadius = CornerRadius(radius, radius),
+                alpha = 1f - (1f - weight) * 70f / 255f,
+            )
+        }
+    }
+}
+
+/** `WaveformView.animationsAllowed`, unchanged: system animators off
+ * or TalkBack touch exploration on means a static envelope. */
+private fun waveformAnimationsAllowed(context: Context): Boolean {
+    if (!ValueAnimator.areAnimatorsEnabled()) return false
+    return try {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager?
+        am == null || !am.isTouchExplorationEnabled
+    } catch (t: Throwable) {
+        true
+    }
+}
+
+private const val GAP_RATIO = 0.65f
+private const val MAX_BAR_HEIGHT_FRACTION = 0.92f
+private const val LEVEL_TIMEOUT_SECONDS = 0.4f
+private const val MAX_FRAME_SECONDS = 0.05f
+private const val IDLE_FRAME_NANOS = 50_000_000L
+
+/** Waveform alpha while the pill processes (the service's
+ * BUBBLE_WAVEFORM_PROCESSING_ALPHA: the wave stays visible, faded,
+ * next to the spinner). */
+private const val PROCESSING_ALPHA = 0.35f
