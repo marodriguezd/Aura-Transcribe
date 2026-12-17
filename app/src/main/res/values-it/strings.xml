@@ -283,12 +283,7 @@
     <string name="pp_app_rule_deleted">Regola rimossa</string>
 
     <!-- Dizionario di parole personalizzate (aggiunta del fork): correzione fonetica -->
-    <string name="cw_card_title">Parole personalizzate</string>
-    <string name="cw_card_subtitle">Sostituisce le parole riconosciute male che suonano come i tuoi termini. Funziona con ogni modello, completamente offline.</string>
-    <string name="cw_card_button">Modifica parole personalizzate</string>
-    <string name="dict_candidates_pending">%1$d parole apprese da rivedere</string>
 
-    <string name="cw_title">Parole personalizzate</string>
     <string name="cw_subtitle">Elenca le parole che vuoi far riconoscere correttamente. Una parola nella trascrizione che suona come una di queste viene sostituita con il tuo termine. Funziona con qualsiasi modello vocale; completamente offline. Una coppia scritta come sbagliata =&gt; giusta sostituisce la forma sbagliata con quella giusta.</string>
     <string name="cw_save">Salva</string>
     <string name="cw_saved">Salvato</string>
@@ -298,6 +293,7 @@
     <string name="cw_auto_learn_status_active">L\'apprendimento è attivo in questo momento.</string>
     <string name="cw_auto_learn_status_no_surface">Attivo, ma al momento non osserva le altre app: passa alla tastiera Aura o attiva il servizio di accessibilità in modo che Aura possa vedere lì le tue correzioni.</string>
     <string name="cw_search_hint">Cerca parole</string>
+    <string name="cw_empty_title">Le tue parole appariranno qui</string>
     <string name="cw_empty">Ancora nessuna parola personalizzata. Aggiungi nomi, luoghi e termini da riconoscere correttamente.</string>
     <string name="cw_no_results">Nessuna parola corrisponde alla ricerca.</string>
     <string name="cw_add_word">Aggiungi parola</string>
