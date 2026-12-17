@@ -30,7 +30,13 @@ android {
     // in src/*.rs) all hang on this one name — never change one without the
     // others. It replaced the inherited fork names (`dev.notune.transcribe` /
     // `com.auratranscribe.app`) in the 2026-12-10 identity rename.
-    compileSdk = 37
+    // Compose 1.13 requires compiling against a minor API level of 37.1 or
+    // later (AAR metadata gate); 37.2 is the current stable minor level.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     // Single source of truth for the NDK (P0.4): this exact version is what
     // CI installs (`.github/workflows/*.yml` -> sdkmanager ndk;28.2.13676358)
     // and what README/AGENTS document. Keep all three in sync.

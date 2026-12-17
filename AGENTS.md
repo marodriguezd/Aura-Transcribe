@@ -72,7 +72,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 |---|---|---|
 | Android Gradle Plugin | 9.4.1 | `gradle/libs.versions.toml` |
 | Gradle | 9.8.0 (wrapper, SHA-256 pinned) | `gradle/wrapper/gradle-wrapper.properties` |
-| compileSdk / targetSdk / minSdk | 37 / 37 / 26 | `app/build.gradle.kts` |
+| compileSdk / targetSdk / minSdk | 37.2 / 37 / 26 | `app/build.gradle.kts` |
 | ABI | `arm64-v8a` only; 16 KB page alignment | `app/build.gradle.kts` (`abiFilters`) |
 | CPU floor | ARMv8.2-A + dotprod + fp16 (`GGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16`) | `app/build.gradle.kts`, `.cargo/config.toml` |
 | Java / Kotlin | Java 17 (legacy sources) + Kotlin 2.5.0 (all new code) | `app/build.gradle.kts`, `gradle/libs.versions.toml` |
