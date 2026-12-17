@@ -1,0 +1,580 @@
+package com.marodriguezd.auratranscribe.ui.home
+
+import android.content.res.Configuration
+import android.text.format.DateFormat
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.DictationHistory
+import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraCard
+import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import java.text.NumberFormat
+import java.util.Date
+
+/** The setup checklist as done flags, one per step; the card stays
+ *  until the two essentials (model and overlay) are both in place. */
+data class HomeSetupState(
+    val modelDone: Boolean,
+    val overlayDone: Boolean,
+    val accessibilityDone: Boolean,
+) {
+    val complete: Boolean get() = modelDone && overlayDone
+}
+
+/** The AI-cleanup card: its status line, whether it is the cleaned
+ *  state (which the frame marks with the status pill) and the label of
+ *  the fix action once the activity's probe has armed one. */
+data class HomePipelineState(
+    @StringRes val statusRes: Int? = null,
+    val cleaned: Boolean = false,
+    @StringRes val fixLabelRes: Int? = null,
+)
+
+// The Home destination in the Wispr schema of the Figma frame: the
+// dictation hero with its bubble mock, the stats as one inline row,
+// the history as a flat list and the cleanup card with its pill. The
+// state and every action stay in MainActivity; this is rendering only.
+@Composable
+fun HomeScreen(
+    setup: HomeSetupState,
+    pipeline: HomePipelineState,
+    entries: List<DictationHistory.Entry>,
+    historyDayLabel: (Long) -> String,
+    onModelStepClick: () -> Unit,
+    onOverlayStepClick: () -> Unit,
+    onAccessibilityStepClick: () -> Unit,
+    onStatsClick: () -> Unit,
+    onStartDictating: () -> Unit,
+    onPipelineFixClick: () -> Unit,
+    onNotesClick: () -> Unit,
+    onCopyEntry: (DictationHistory.Entry) -> Unit,
+    onDeleteEntry: (DictationHistory.Entry) -> Unit,
+    onClearHistory: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val visible = remember(entries, query) { DictationHistory.search(entries, query) }
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.welcome_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+        }
+        if (!setup.complete) {
+            item {
+                SetupCard(setup, onModelStepClick, onOverlayStepClick, onAccessibilityStepClick)
+            }
+        }
+        item { HeroCard(onStartDictating) }
+        item { StatsRow(entries, onStatsClick) }
+        item { PipelineCard(pipeline, onPipelineFixClick) }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_history_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                AuraTextButton(onClick = onClearHistory) {
+                    Text(stringResource(R.string.home_history_clear))
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                placeholder = { Text(stringResource(R.string.home_history_search_hint)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }
+        if (visible.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(
+                        if (entries.isEmpty()) {
+                            R.string.home_history_empty
+                        } else {
+                            R.string.home_history_no_results
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                )
+            }
+        } else {
+            itemsIndexed(
+                visible,
+                key = { index, entry -> "${entry.timestampMillis}:$index" },
+            ) { index, entry ->
+                val time = remember(entry.timestampMillis) {
+                    DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
+                }
+                HistoryEntryRow(
+                    entry = entry,
+                    caption = "${historyDayLabel(entry.timestampMillis)} · $time",
+                    onCopy = { onCopyEntry(entry) },
+                    onDelete = { onDeleteEntry(entry) },
+                )
+                if (index < visible.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+            item { Spacer(Modifier.size(16.dp)) }
+        }
+        item { NotesCard(onNotesClick) }
+    }
+}
+
+@Composable
+private fun SetupCard(
+    setup: HomeSetupState,
+    onModelStepClick: () -> Unit,
+    onOverlayStepClick: () -> Unit,
+    onAccessibilityStepClick: () -> Unit,
+) {
+    AuraCard(Modifier.padding(bottom = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.setup_card_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.setup_card_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+            SetupRow("1", setup.modelDone, stringResource(R.string.setup_step_model), onModelStepClick)
+            SetupRow(
+                "2",
+                setup.overlayDone,
+                stringResource(R.string.setup_step_overlay),
+                onOverlayStepClick,
+            )
+            SetupRow(
+                "3",
+                setup.accessibilityDone,
+                stringResource(R.string.setup_step_accessibility),
+                onAccessibilityStepClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupRow(number: String, done: Boolean, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (done) "✓" else number,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}
+
+// The frame's hero: the start card with the bubble mock at its right —
+// a rounded outline holding the mint pill and the keyboard dot grid.
+// The mock is decoration; the button is the card's one action.
+@Composable
+private fun HeroCard(onStartDictating: () -> Unit) {
+    AuraCard(Modifier.padding(bottom = 16.dp)) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_start_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = stringResource(R.string.home_start_steps),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                )
+                Button(
+                    onClick = onStartDictating,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) {
+                    Text(stringResource(R.string.home_start_button))
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .padding(start = 16.dp)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(20.dp),
+                    )
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .clearAndSetSemantics {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .padding(horizontal = 20.dp, vertical = 7.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(4) {
+                                Box(
+                                    Modifier
+                                        .size(5.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                .copy(alpha = 0.35f),
+                                            CircleShape,
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The frame's inline stats: the word count large at the left, the two
+// detail lines at its right; the whole row opens Insights.
+@Composable
+private fun StatsRow(entries: List<DictationHistory.Entry>, onClick: () -> Unit) {
+    val words = remember(entries) {
+        NumberFormat.getIntegerInstance().format(DictationHistory.totalWords(entries))
+    }
+    val todayCount = remember(entries) {
+        DictationHistory.today(entries, System.currentTimeMillis()).size
+    }
+    val description = stringResource(R.string.home_stats_open_insights)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_stats_words, words),
+            style = MaterialTheme.typography.displaySmall,
+        )
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(
+                text = stringResource(R.string.home_stats_spoken_so_far),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.home_stats_detail, entries.size, todayCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
+    val statusRes = pipeline.statusRes
+    val fixLabelRes = pipeline.fixLabelRes
+    AuraCard(Modifier.padding(bottom = 16.dp)) {
+        Column {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.home_pipeline_title),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        text = if (statusRes != null) stringResource(statusRes) else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                if (pipeline.cleaned) {
+                    AuraChip(
+                        label = stringResource(R.string.home_pipeline_on),
+                        selected = true,
+                        onClick = null,
+                    )
+                }
+            }
+            if (fixLabelRes != null) {
+                AuraButton(
+                    onClick = onFixClick,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                ) {
+                    Text(stringResource(fixLabelRes))
+                }
+            } else {
+                Spacer(Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryEntryRow(
+    entry: DictationHistory.Entry,
+    caption: String,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var rawShown by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCopy)
+            .padding(vertical = 12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = entry.text,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (entry.hasRawText()) {
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable { rawShown = !rawShown },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (rawShown) {
+                                R.string.home_history_hide_raw
+                            } else {
+                                R.string.home_history_show_raw
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                if (rawShown) {
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.home_history_raw_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = entry.rawText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.home_history_delete),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotesCard(onClick: () -> Unit) {
+    AuraCard {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_note),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.notes_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_notes_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+            )
+            AuraButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.home_notes_open))
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeScreenLightPreview() {
+    AuraTheme(darkTheme = false) {
+        HomeScreenPreviewContent()
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeScreenDarkPreview() {
+    AuraTheme(darkTheme = true) {
+        HomeScreenPreviewContent()
+    }
+}
+
+@Composable
+private fun HomeScreenPreviewContent() {
+    val now = System.currentTimeMillis()
+    HomeScreen(
+        setup = HomeSetupState(modelDone = false, overlayDone = false, accessibilityDone = false),
+        pipeline = HomePipelineState(statusRes = R.string.home_pipeline_cleaned, cleaned = true),
+        entries = listOf(
+            DictationHistory.Entry(
+                now - 3_600_000, "Esto es una nota de prueba para ver cómo queda el historial.",
+            ),
+            DictationHistory.Entry(
+                now - 7_200_000,
+                "Recuerda que mañana hay que revisar la presentación.",
+                null,
+                DictationHistory.UNKNOWN_DURATION_MS,
+                "recuerda que mañana hay que revisar la presentacion",
+            ),
+        ),
+        historyDayLabel = { "Hoy" },
+        onModelStepClick = {},
+        onOverlayStepClick = {},
+        onAccessibilityStepClick = {},
+        onStatsClick = {},
+        onStartDictating = {},
+        onPipelineFixClick = {},
+        onNotesClick = {},
+        onCopyEntry = {},
+        onDeleteEntry = {},
+        onClearHistory = {},
+    )
+}

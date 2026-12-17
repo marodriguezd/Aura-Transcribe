@@ -576,6 +576,7 @@
     <string name="home_stats_detail">%1$d Diktate · %2$d heute</string>
     <string name="home_pipeline_title">KI-Nachbearbeitung</string>
     <string name="home_pipeline_cleaned">Dein Text kommt bereinigt heraus</string>
+    <string name="home_pipeline_on">Aktiviert</string>
     <string name="home_pipeline_raw">Dein Text kommt unverändert heraus</string>
     <string name="home_pipeline_turn_on">Einschalten</string>
     <string name="home_pipeline_set_up">Einrichten</string>

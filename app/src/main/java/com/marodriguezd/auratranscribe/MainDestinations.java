@@ -7,9 +7,9 @@ package com.marodriguezd.auratranscribe;
  * the home screen is now four top-level destinations in the Wispr Flow
  * sense — one screen per task, reached from a bottom navigation bar —
  * adapted to Aura (no account, no weekly limit, no upsell, no cloud).
- * Each destination owns one {@link android.widget.ScrollView}, so the
- * scroll position of a destination survives switching away and back, and
- * rotation restores it through the ScrollView's own saved state.
+ * Each destination owns one container view, so the scroll position of
+ * a destination survives switching away and back, and rotation restores
+ * it through the container's own saved state.
  *
  * <ul>
  *   <li>HOME — the three Wispr-style home cards (stats, start dictating,
@@ -42,7 +42,8 @@ public final class MainDestinations {
 
         /** Menu item id in {@code @menu/nav_main}. */
         public final int menuItemId;
-        /** The ScrollView that holds this destination's content. */
+        /** The container view that holds this destination's content
+         *  (a ScrollView, or Home's ComposeView since the P2 home piece). */
         public final int scrollViewId;
 
         Destination(int menuItemId, int scrollViewId) {
