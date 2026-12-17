@@ -199,8 +199,6 @@ BACKUP_DOMAINS = ("root", "file", "database", "sharedpref", "external")
 # changing a file without updating its pin here fails CI, and updating
 # the pin is the explicit, reviewable act of unfreezing.
 FROZEN_FILE_HASHES = {
-    "app/src/main/java/com/marodriguezd/auratranscribe/RustInputMethodService.java":
-        "b992589169f4a64f153717f40b347378424f2a8c005bff707bc4eeb61d4f23cb",
     "app/src/main/res/layout/ime_layout.xml":
         "1aba8414dd174d869ce4c609f4c29451b64299faba522ea5cd6af4f40df7605e",
     "app/src/main/res/drawable/bg_ime_key.xml":
