@@ -576,6 +576,7 @@
     <string name="home_stats_detail">%1$d dictados · %2$d hoy</string>
     <string name="home_pipeline_title">Limpieza con IA</string>
     <string name="home_pipeline_cleaned">Tu texto sale limpio</string>
+    <string name="home_pipeline_on">Activada</string>
     <string name="home_pipeline_raw">Tu texto sale tal cual</string>
     <string name="home_pipeline_turn_on">Activar</string>
     <string name="home_pipeline_set_up">Configurar</string>

@@ -13,9 +13,7 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.provider.Settings
 import android.speech.RecognizerIntent
-import android.text.Editable
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.util.Log
 import android.util.SparseArray
 import android.util.TypedValue
@@ -25,7 +23,6 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CompoundButton
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -49,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
@@ -62,6 +60,9 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.components.AuraBottomBar
 import com.marodriguezd.auratranscribe.ui.components.AuraDestination
+import com.marodriguezd.auratranscribe.ui.home.HomePipelineState
+import com.marodriguezd.auratranscribe.ui.home.HomeScreen
+import com.marodriguezd.auratranscribe.ui.home.HomeSetupState
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -69,7 +70,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
-import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -78,9 +78,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * The app shell (1.3.0 piece 1.3): a Compose [Scaffold] whose bottom bar
  * is the Compose [AuraBottomBar] and whose content hosts the existing
  * `activity_main` view tree — toolbar plus the four destination
- * ScrollViews — inflated once in [onCreate] and bound exactly as the
- * view-based activity bound it. The destinations' contents stay views
- * until the P2 screen rewrites; only the shell and the bar are Compose.
+ * containers — inflated once in [onCreate] and bound exactly as the
+ * view-based activity bound it. Home's container is a [ComposeView]
+ * running [HomeScreen] since the P2 home piece; the other destinations'
+ * contents stay views until their P2 screen rewrites.
  *
  * The base class stays [AppCompatActivity] (a ComponentActivity, so
  * [setContent] applies unchanged): the hosted views are inflated through
@@ -297,21 +298,23 @@ class MainActivity : AppCompatActivity() {
     /** Dictionary card: pending CorrectionLearner candidates count. */
     private var dictCandidatesText: TextView? = null
 
-    // Wispr-style home (feat/wispr-home): stats card + Today list.
-    private var homeStatsWordsText: TextView? = null
-    private var homeStatsDetailText: TextView? = null
+    // Home (feat/wispr-home, Compose since the P2 home piece): the
+    // screen renders these states; the activity keeps owning the loads,
+    // the pipeline probe and every action, exactly as the view binds
+    // did. The setup state starts "complete" so the checklist stays
+    // hidden until the first refresh lands, as the layout's gone did.
+    private var homeSetup by mutableStateOf(
+        HomeSetupState(modelDone = true, overlayDone = true, accessibilityDone = false)
+    )
+    private var homePipeline by mutableStateOf(HomePipelineState())
 
-    // Pipeline status line (Wispr-parity Block 1): refined or as-is.
-    private var homePipelineStatusText: TextView? = null
-    private var homePipelineFixButton: Button? = null
+    /** The pipeline card's armed fix, or null while none is offered. */
+    private var homePipelineFixAction: (() -> Unit)? = null
     private val homePipelineGeneration = AtomicInteger()
-    private var homeHistoryList: LinearLayout? = null
-    private var homeHistoryEmptyText: TextView? = null
-    private var homeHistorySearch: EditText? = null
 
-    /** Full, unfiltered history as last loaded; the list renders a
-     *  search-filtered, day-grouped view of it (feat/history-complete). */
-    private var historyEntries: List<DictationHistory.Entry> = ArrayList()
+    /** Full, unfiltered history as last loaded; the screen renders a
+     *  search-filtered view of it (feat/history-complete). */
+    private var historyEntries: List<DictationHistory.Entry> by mutableStateOf(ArrayList())
 
     // Bottom navigation, Style destination (feat/bottom-nav): the style
     // section moved here from PostProcessSettingsActivity so the Style
@@ -366,9 +369,7 @@ class MainActivity : AppCompatActivity() {
         bindHeaderActions()
         setupBottomNav(savedInstanceState)
         setupStyleSection()
-        bindHomeHistory()
-        bindHomePipeline()
-        bindSetupCard()
+        bindHome()
         bindMarkerSwitches()
         setupSubtitleLines()
         setupLanguageSpinner()
@@ -820,7 +821,6 @@ class MainActivity : AppCompatActivity() {
         openOnClick(R.id.btn_models, ModelsActivity::class.java)
         openOnClick(R.id.btn_post_process, PostProcessSettingsActivity::class.java)
         openOnClick(R.id.btn_custom_words, CustomWordsActivity::class.java)
-        openOnClick(R.id.btn_home_notes, NotesActivity::class.java)
         openOnClick(R.id.btn_snippets, SnippetsActivity::class.java)
         bindBackupActions()
     }
@@ -1084,74 +1084,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Set-up checklist on Home (piece 4.5): the model, the overlay
-    // permission and — as an optional extra — Accessibility, each row
-    // leading to the flow that completes it. The card hides itself
-    // once the two essentials are in place; the Accessibility row is
-    // an extra offered while the card is up, not a requirement (its
+    // permission and — as an optional extra — Accessibility. The
+    // screen's rows lead to the flows wired in bindHome; this refresh
+    // only re-derives the three done flags (the card hides itself once
+    // the two essentials are in place; the Accessibility row is an
+    // extra offered while the card is up, not a requirement — its
     // permanent home is the floating card in Settings).
-    private var setupCard: View? = null
-    private var setupModelBadge: TextView? = null
-    private var setupOverlayBadge: TextView? = null
-    private var setupAccessibilityBadge: TextView? = null
-
-    private fun bindSetupCard() {
-        setupCard = contentRoot.findViewById(R.id.card_home_setup)
-        setupModelBadge = contentRoot.findViewById(R.id.badge_setup_model)
-        setupOverlayBadge = contentRoot.findViewById(R.id.badge_setup_overlay)
-        setupAccessibilityBadge = contentRoot.findViewById(R.id.badge_setup_accessibility)
-        if (setupCard == null) return
-
-        val modelRow = contentRoot.findViewById<View>(R.id.row_setup_model)
-        if (modelRow != null) {
-            modelRow.setOnClickListener {
-                if (!ModelAvailability.isModelReady(filesDir)) {
-                    startActivity(Intent(this, ModelsActivity::class.java))
-                }
-            }
-        }
-        val overlayRow = contentRoot.findViewById<View>(R.id.row_setup_overlay)
-        if (overlayRow != null) {
-            overlayRow.setOnClickListener {
-                if (!Settings.canDrawOverlays(this)) {
-                    if (!RestrictedSettingsGuide.showIfNeeded(
-                            this,
-                            RestrictedSettingsGuide.Target.OVERLAY,
-                            this::openOverlayPermissionSettings, null
-                        )
-                    ) {
-                        openOverlayPermissionSettings()
-                    }
-                }
-            }
-        }
-        val accessibilityRow = contentRoot.findViewById<View>(R.id.row_setup_accessibility)
-        if (accessibilityRow != null) {
-            accessibilityRow.setOnClickListener {
-                if (!FloatingDictationAccessibilityService.isEnabled()) {
-                    try {
-                        startActivity(Intent(this, AccessibilityDisclosureActivity::class.java))
-                    } catch (t: RuntimeException) {
-                        Log.e(TAG, "Error opening the accessibility disclosure", t)
-                    }
-                }
-            }
-        }
-        refreshSetupCard()
-    }
-
     private fun refreshSetupCard() {
-        val card = setupCard ?: return
-        val modelReady = ModelAvailability.isModelReady(filesDir)
-        val overlayGranted = Settings.canDrawOverlays(this)
-        val accessibilityOn = FloatingDictationAccessibilityService.isEnabled()
-        markSetupRow(setupModelBadge, modelReady, "1")
-        markSetupRow(setupOverlayBadge, overlayGranted, "2")
-        markSetupRow(setupAccessibilityBadge, accessibilityOn, "3")
-        card.visibility = if (modelReady && overlayGranted) View.GONE else View.VISIBLE
-    }
-
-    private fun markSetupRow(badge: TextView?, done: Boolean, number: String) {
-        badge?.text = if (done) "✓" else number
+        homeSetup = HomeSetupState(
+            modelDone = ModelAvailability.isModelReady(filesDir),
+            overlayDone = Settings.canDrawOverlays(this),
+            accessibilityDone = FloatingDictationAccessibilityService.isEnabled()
+        )
     }
 
     private fun refreshFloatingModeControls() {
@@ -1460,57 +1404,74 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Wispr-style home (feat/wispr-home): the stats card, the "Start
-     * dictating!" card and the Today list live above the settings cards.
-     * The start button only flips the floating-bubble switch, so the existing
-     * overlay/mic permission flow runs unchanged.
+     * Home (feat/wispr-home; Compose since the P2 home piece): the
+     * screen renders the activity's home states and reports every tap
+     * back here, so the loads, the pipeline probe and the actions run
+     * exactly as the view binds ran them. The start button only flips
+     * the floating-bubble switch, so the existing overlay/mic
+     * permission flow runs unchanged.
      */
-    private fun bindHomeHistory() {
-        homeStatsWordsText = contentRoot.findViewById(R.id.text_home_stats_words)
-        homeStatsDetailText = contentRoot.findViewById(R.id.text_home_stats_detail)
-        homeHistoryList = contentRoot.findViewById(R.id.layout_home_history)
-        homeHistoryEmptyText = contentRoot.findViewById(R.id.text_home_history_empty)
-        homeHistorySearch = contentRoot.findViewById(R.id.edit_home_history_search)
-        homeHistorySearch?.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-            }
-
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                renderHistoryList()
-            }
-
-            override fun afterTextChanged(s: Editable?) {
-            }
-        })
-
-        // Tapping the stats card opens the Insights screen; the card's
-        // numbers and the rest of Home behave exactly as before.
-        val statsCard = contentRoot.findViewById<View>(R.id.card_home_stats)
-        if (statsCard != null) {
-            statsCard.setOnClickListener {
-                startActivity(Intent(this, InsightsActivity::class.java))
+    private fun bindHome() {
+        val homeView = contentRoot.findViewById<ComposeView>(R.id.scroll_home)
+        homeView.setContent {
+            AuraTheme {
+                HomeScreen(
+                    setup = homeSetup,
+                    pipeline = homePipeline,
+                    entries = historyEntries,
+                    historyDayLabel = { historyDayLabel(it, System.currentTimeMillis()) },
+                    onModelStepClick = {
+                        if (!ModelAvailability.isModelReady(filesDir)) {
+                            startActivity(Intent(this, ModelsActivity::class.java))
+                        }
+                    },
+                    onOverlayStepClick = {
+                        if (!Settings.canDrawOverlays(this)) {
+                            if (!RestrictedSettingsGuide.showIfNeeded(
+                                    this,
+                                    RestrictedSettingsGuide.Target.OVERLAY,
+                                    this::openOverlayPermissionSettings, null
+                                )
+                            ) {
+                                openOverlayPermissionSettings()
+                            }
+                        }
+                    },
+                    onAccessibilityStepClick = {
+                        if (!FloatingDictationAccessibilityService.isEnabled()) {
+                            try {
+                                startActivity(
+                                    Intent(this, AccessibilityDisclosureActivity::class.java)
+                                )
+                            } catch (t: RuntimeException) {
+                                Log.e(TAG, "Error opening the accessibility disclosure", t)
+                            }
+                        }
+                    },
+                    onStatsClick = {
+                        startActivity(Intent(this, InsightsActivity::class.java))
+                    },
+                    onStartDictating = {
+                        val floatingSwitch =
+                            contentRoot.findViewById<MaterialSwitch>(R.id.switch_floating_mode)
+                        if (floatingSwitch != null) floatingSwitch.isChecked = true
+                    },
+                    onPipelineFixClick = { homePipelineFixAction?.invoke() },
+                    onNotesClick = {
+                        startActivity(Intent(this, NotesActivity::class.java))
+                    },
+                    onCopyEntry = { copyDictation(it.text) },
+                    onDeleteEntry = { deleteHistoryEntry(it) },
+                    onClearHistory = { clearHistory() }
+                )
             }
         }
-        val startButton = contentRoot.findViewById<Button>(R.id.btn_home_start_dictating)
-        if (startButton != null) {
-            startButton.setOnClickListener {
-                val floatingSwitch =
-                    contentRoot.findViewById<MaterialSwitch>(R.id.switch_floating_mode)
-                if (floatingSwitch != null) floatingSwitch.isChecked = true
-            }
-        }
-        val clearButton = contentRoot.findViewById<View>(R.id.btn_home_history_clear)
-        if (clearButton != null) clearButton.setOnClickListener { clearHistory() }
 
+        refreshSetupCard()
+        refreshHomePipeline()
         // Honest zero state until the first load lands.
         renderHistory(ArrayList())
         refreshHistory()
-    }
-
-    private fun bindHomePipeline() {
-        homePipelineStatusText = contentRoot.findViewById(R.id.text_home_pipeline_status)
-        homePipelineFixButton = contentRoot.findViewById(R.id.btn_home_pipeline_fix)
-        refreshHomePipeline()
     }
 
     /**
@@ -1522,7 +1483,6 @@ class MainActivity : AppCompatActivity() {
      * post-processing screen where a provider can be set up.
      */
     private fun refreshHomePipeline() {
-        if (homePipelineStatusText == null) return
         val generation = homePipelineGeneration.incrementAndGet()
         val settings = SettingsManager(this)
         settings.readPostProcessEnabled(this::runOnUiThread) { enabled ->
@@ -1535,15 +1495,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderHomePipeline(settings: SettingsManager, generation: Int, enabled: Boolean) {
-        if (homePipelineStatusText == null || homePipelineFixButton == null) return
+        homePipelineFixAction = null
         if (enabled) {
-            homePipelineStatusText?.setText(R.string.home_pipeline_cleaned)
-            homePipelineFixButton?.setOnClickListener(null)
-            homePipelineFixButton?.visibility = View.GONE
+            homePipeline = HomePipelineState(
+                statusRes = R.string.home_pipeline_cleaned, cleaned = true
+            )
             return
         }
-        homePipelineStatusText?.setText(R.string.home_pipeline_raw)
-        homePipelineFixButton?.visibility = View.GONE
+        homePipeline = HomePipelineState(statusRes = R.string.home_pipeline_raw)
         // Which fix exists depends on the device: probe off the UI thread,
         // then arm the button (a stale probe never overwrites a newer one).
         Thread({
@@ -1551,21 +1510,21 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (generation != homePipelineGeneration.get()) return@runOnUiThread
-                val fixButton = homePipelineFixButton ?: return@runOnUiThread
                 if (model != null) {
-                    fixButton.setText(R.string.home_pipeline_turn_on)
-                    fixButton.setOnClickListener {
+                    homePipelineFixAction = {
                         RefinementActivation.activateWithModel(settings, model)
                         UiNotify.longToast(this, R.string.refine_activated_toast)
                         refreshHomePipeline()
                     }
+                    homePipeline =
+                        homePipeline.copy(fixLabelRes = R.string.home_pipeline_turn_on)
                 } else {
-                    fixButton.setText(R.string.home_pipeline_set_up)
-                    fixButton.setOnClickListener {
+                    homePipelineFixAction = {
                         startActivity(Intent(this, PostProcessSettingsActivity::class.java))
                     }
+                    homePipeline =
+                        homePipeline.copy(fixLabelRes = R.string.home_pipeline_set_up)
                 }
-                fixButton.visibility = View.VISIBLE
             }
         }, "home-pipeline-probe").start()
     }
@@ -1573,7 +1532,6 @@ class MainActivity : AppCompatActivity() {
     /** Loads the history off the UI thread; the file is small but disk I/O
      *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
     private fun refreshHistory() {
-        if (homeStatsWordsText == null) return
         Thread({
             val entries = DictationHistory.load(filesDir)
             runOnUiThread { renderHistory(entries) }
@@ -1581,95 +1539,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderHistory(entries: List<DictationHistory.Entry>?) {
-        if (homeStatsWordsText == null || homeHistoryList == null) return
         historyEntries = entries ?: ArrayList()
-        val totalWords = DictationHistory.totalWords(historyEntries)
-        homeStatsWordsText?.text = getString(
-            R.string.home_stats_words,
-            NumberFormat.getIntegerInstance().format(totalWords)
-        )
-        val todayEntries = DictationHistory.today(historyEntries, System.currentTimeMillis())
-        homeStatsDetailText?.text = getString(
-            R.string.home_stats_detail,
-            historyEntries.size, todayEntries.size
-        )
-        renderHistoryList()
-    }
-
-    /**
-     * The full history (feat/history-complete): every stored entry, newest
-     * first, grouped under day headers (Today / Yesterday / date) and
-     * filtered by the search box. Stats above always describe the whole
-     * history, never the filtered view.
-     */
-    private fun renderHistoryList() {
-        val list = homeHistoryList ?: return
-        val emptyText = homeHistoryEmptyText ?: return
-        val query = homeHistorySearch?.text?.toString() ?: ""
-        val visible = DictationHistory.search(historyEntries, query)
-
-        list.removeAllViews()
-        if (visible.isEmpty()) {
-            emptyText.setText(
-                if (historyEntries.isEmpty()) {
-                    R.string.home_history_empty
-                } else {
-                    R.string.home_history_no_results
-                }
-            )
-            emptyText.visibility = View.VISIBLE
-            return
-        }
-        emptyText.visibility = View.GONE
-
-        val inflater = layoutInflater
-        val now = System.currentTimeMillis()
-        var previousDayStamp = Long.MIN_VALUE
-        for (entry in visible) {
-            if (previousDayStamp == Long.MIN_VALUE ||
-                !DictationHistory.isSameDay(entry.timestampMillis, previousDayStamp)
-            ) {
-                previousDayStamp = entry.timestampMillis
-                val header = inflater.inflate(R.layout.item_history_day, list, false)
-                header.findViewById<TextView>(R.id.text_history_day)
-                    .setText(historyDayLabel(entry.timestampMillis, now))
-                list.addView(header)
-            }
-            val row = inflater.inflate(R.layout.item_dictation, list, false)
-            row.findViewById<TextView>(R.id.text_dictation_text).setText(entry.text)
-            row.findViewById<TextView>(R.id.text_dictation_time).setText(
-                android.text.format.DateFormat.getTimeFormat(this)
-                    .format(Date(entry.timestampMillis))
-            )
-            // Raw comparison (feat/history-raw-final): entries that stored
-            // a distinct raw transcript get a toggle that reveals it under
-            // the delivered text — what the ASR heard vs what the pipeline
-            // delivered. Entries without one render exactly as before.
-            val rawToggle = row.findViewById<TextView>(R.id.text_dictation_raw_toggle)
-            val rawBlock = row.findViewById<View>(R.id.layout_dictation_raw)
-            if (entry.hasRawText() && rawToggle != null && rawBlock != null) {
-                row.findViewById<TextView>(R.id.text_dictation_raw).setText(entry.rawText)
-                rawToggle.setText(R.string.home_history_show_raw)
-                rawToggle.visibility = View.VISIBLE
-                rawToggle.setOnClickListener {
-                    val show = rawBlock.visibility != View.VISIBLE
-                    rawBlock.visibility = if (show) View.VISIBLE else View.GONE
-                    rawToggle.setText(
-                        if (show) {
-                            R.string.home_history_hide_raw
-                        } else {
-                            R.string.home_history_show_raw
-                        }
-                    )
-                }
-            }
-            row.setOnClickListener { copyDictation(entry.text) }
-            val deleteButton = row.findViewById<View>(R.id.btn_dictation_delete)
-            if (deleteButton != null) {
-                deleteButton.setOnClickListener { deleteHistoryEntry(entry) }
-            }
-            list.addView(row)
-        }
     }
 
     private fun historyDayLabel(timestampMillis: Long, nowMillis: Long): String {

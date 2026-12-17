@@ -610,6 +610,7 @@
     <string name="home_stats_detail">%1$d dictations · %2$d today</string>
     <string name="home_pipeline_title">AI cleanup</string>
     <string name="home_pipeline_cleaned">Your text comes out cleaned up</string>
+    <string name="home_pipeline_on">On</string>
     <string name="home_pipeline_raw">Your text comes out as-is</string>
     <string name="home_pipeline_turn_on">Turn on</string>
     <string name="home_pipeline_set_up">Set up</string>
