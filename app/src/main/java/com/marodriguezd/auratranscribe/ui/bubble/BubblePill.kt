@@ -38,14 +38,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.OverlayPillPolicy
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.WaveformEnvelope
 
 /**
- * SPIKE (P4) — the floating bubble's pill as a pure composable.
+ * The floating bubble's pill as a pure composable.
  *
- * Renders exactly the two surfaces `FloatingOverlayService` paints
- * today from `overlay_floating_dictation.xml`:
+ * Renders exactly the two surfaces `FloatingOverlayService` painted
+ * in the View era from `overlay_floating_dictation.xml`:
  *
  *  - the resting square (56 dp, 16 dp corners, the Aura mark at 26 dp,
  *    corner badges for a waiting transcript and a missing accessibility
@@ -74,11 +75,11 @@ import com.marodriguezd.auratranscribe.WaveformEnvelope
  *    `WaveformView.onDraw`, fed by the same level values.
  *
  * Colours come from [MaterialTheme] (the Verdigrís scheme) where the
- * XML drawables resolve `?attr/colorSurfaceInverse` /
+ * XML drawables resolved `?attr/colorSurfaceInverse` /
  * `?attr/colorOnSurfaceInverse` / `?attr/colorPrimary` against the
  * service's themed context; the role mapping is one-to-one
- * (inverseSurface / inverseOnSurface / primary) and is the
- * implementation PR's to verify on device, pixel by pixel.
+ * (inverseSurface / inverseOnSurface / primary), verified on device,
+ * pixel by pixel, under the Verdigrís doctrine.
  */
 @Composable
 fun BubblePill(
@@ -86,17 +87,18 @@ fun BubblePill(
     level: Float,
     onCancel: () -> Unit = {},
     onConfirm: () -> Unit = {},
+    waveformActive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(
         when {
-            state.glyph == BubbleGlyph.BUSY -> R.string.floating_bubble_processing
-            state.glyph == BubbleGlyph.PASTE -> R.string.floating_bubble_paste
-            state.glyph == BubbleGlyph.WARNING -> R.string.floating_bubble_no_accessibility
-            state.glyph == BubbleGlyph.MARK ->
+            state.glyph == OverlayPillPolicy.Glyph.BUSY -> R.string.floating_bubble_processing
+            state.glyph == OverlayPillPolicy.Glyph.PASTE -> R.string.floating_bubble_paste
+            state.glyph == OverlayPillPolicy.Glyph.WARNING -> R.string.floating_bubble_no_accessibility
+            state.glyph == OverlayPillPolicy.Glyph.MARK ->
                 when (state.announcement) {
-                    BubbleAnnouncement.PASTE -> R.string.floating_bubble_paste
-                    BubbleAnnouncement.NO_ACCESSIBILITY ->
+                    OverlayPillPolicy.RestingAnnouncement.PASTE -> R.string.floating_bubble_paste
+                    OverlayPillPolicy.RestingAnnouncement.NO_ACCESSIBILITY ->
                         R.string.floating_bubble_no_accessibility
                     else -> R.string.floating_bubble_description
                 }
@@ -111,7 +113,7 @@ fun BubblePill(
         if (state.restingSurface) {
             RestingSquare(state)
         } else {
-            ActiveCapsule(state, level, onCancel, onConfirm)
+            ActiveCapsule(state, level, onCancel, onConfirm, waveformActive)
         }
     }
 }
@@ -127,7 +129,9 @@ private fun RestingSquare(state: BubblePillState) {
     ) {
         Box(Modifier.size(56.dp)) {
             Icon(
-                painter = painterResource(R.drawable.ic_aura_mark),
+                painter = painterResource(
+                    if (state.deliveryConfirm) R.drawable.ic_check_circle else R.drawable.ic_aura_mark
+                ),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier
@@ -178,6 +182,7 @@ private fun ActiveCapsule(
     level: Float,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    waveformActive: Boolean,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -207,24 +212,26 @@ private fun ActiveCapsule(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 14.dp),
             ) {
-                val wave = state.glyph == BubbleGlyph.MIC || state.glyph == BubbleGlyph.BUSY
+                val wave = state.glyph == OverlayPillPolicy.Glyph.MIC ||
+                    state.glyph == OverlayPillPolicy.Glyph.BUSY
                 if (wave) {
                     BubbleWaveform(
                         level = level,
-                        dimmed = state.glyph == BubbleGlyph.BUSY,
+                        dimmed = state.glyph == OverlayPillPolicy.Glyph.BUSY,
+                        active = waveformActive,
                         modifier = Modifier.size(width = 56.dp, height = 24.dp),
                     )
                 } else {
                     Icon(
                         painter = painterResource(
                             when (state.glyph) {
-                                BubbleGlyph.PASTE -> R.drawable.ic_content_paste
-                                BubbleGlyph.WARNING -> R.drawable.ic_error
+                                OverlayPillPolicy.Glyph.PASTE -> R.drawable.ic_content_paste
+                                OverlayPillPolicy.Glyph.WARNING -> R.drawable.ic_error
                                 else -> R.drawable.ic_aura_mark
                             }
                         ),
                         contentDescription = null,
-                        tint = if (state.glyph == BubbleGlyph.WARNING) {
+                        tint = if (state.glyph == OverlayPillPolicy.Glyph.WARNING) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.inverseOnSurface
@@ -234,13 +241,13 @@ private fun ActiveCapsule(
                 }
             }
         }
-        if (state.rightCircle != BubbleRightCircle.HIDDEN) {
+        if (state.rightCircle != OverlayPillPolicy.RightCircle.HIDDEN) {
             Spacer(Modifier.width(8.dp))
             ActionCircle(
                 background = MaterialTheme.colorScheme.primary,
                 onClick = onConfirm,
             ) {
-                if (state.rightCircle == BubbleRightCircle.SPINNER) {
+                if (state.rightCircle == OverlayPillPolicy.RightCircle.SPINNER) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(24.dp),
@@ -289,14 +296,20 @@ private fun ActionCircle(
  * touch exploration on, the envelope is drawn statically.
  */
 @Composable
-private fun BubbleWaveform(level: Float, dimmed: Boolean, modifier: Modifier = Modifier) {
+internal fun BubbleWaveform(
+    level: Float,
+    dimmed: Boolean,
+    active: Boolean = true,
+    recording: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val animate = remember(context) { waveformAnimationsAllowed(context) }
     val barLevels = remember { FloatArray(WaveformEnvelope.BAR_COUNT) }
     val currentLevel by rememberUpdatedState(level)
     var frameTick by remember { mutableLongStateOf(0L) }
 
-    if (animate) {
+    if (animate && active) {
         LaunchedEffect(Unit) {
             var startedNanos = 0L
             var lastFrameNanos = 0L
@@ -354,7 +367,11 @@ private fun BubbleWaveform(level: Float, dimmed: Boolean, modifier: Modifier = M
         }
     }
 
-    val barColor = MaterialTheme.colorScheme.primary
+    val barColor = if (recording) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Canvas(modifier.alpha(if (dimmed) PROCESSING_ALPHA else 1f)) {
         // Reading frameTick is what subscribes this draw to the frame loop.
         @Suppress("UNUSED_EXPRESSION") frameTick
@@ -389,7 +406,7 @@ private fun BubbleWaveform(level: Float, dimmed: Boolean, modifier: Modifier = M
 
 /** `WaveformView.animationsAllowed`, unchanged: system animators off
  * or TalkBack touch exploration on means a static envelope. */
-private fun waveformAnimationsAllowed(context: Context): Boolean {
+internal fun waveformAnimationsAllowed(context: Context): Boolean {
     if (!ValueAnimator.areAnimatorsEnabled()) return false
     return try {
         val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager?

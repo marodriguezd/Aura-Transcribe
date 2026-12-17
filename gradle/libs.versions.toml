@@ -8,6 +8,13 @@ agp = "9.4.1"
 androidxCore = "1.19.1"
 androidxAppcompat = "1.8.0"
 androidxActivity = "1.13.0"
+# Lifecycle and SavedState are the versions the Compose BOM / activity
+# stack already resolves transitively today (2.10.0 / 1.5.0); they are
+# pinned here only because the floating bubble's Compose host owns them
+# directly (P4), so the resolution must not move when a transitive
+# provider changes its mind.
+androidxLifecycle = "2.10.0"
+androidxSavedstate = "1.5.0"
 material = "1.14.0"
 okhttp = "4.12.0"
 # 17.0.3 is the first release whose arm64-v8a libtranslate_jni.so is 16 KB
@@ -31,6 +38,10 @@ androidx-core = { module = "androidx.core:core", version.ref = "androidxCore" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppcompat" }
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidxActivity" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime", version.ref = "androidxLifecycle" }
+androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "androidxLifecycle" }
+androidx-savedstate = { module = "androidx.savedstate:savedstate", version.ref = "androidxSavedstate" }
+androidx-compose-animation-core = { module = "androidx.compose.animation:animation-core" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
