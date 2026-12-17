@@ -38,9 +38,12 @@ data class BubbleCardState(
     val insertVisible: Boolean = false,
     /** The action strip (switch, mode, cancel, close) is expanded. */
     val stripExpanded: Boolean = false,
-    /** The chevron rotation jumps instead of animating (touch
-     * exploration is on), as the View-era rotation did. */
-    val instantStripRotation: Boolean = false,
+    /** The header chevron's rotation (0 or 180), pushed by the service
+     * with [chevronAnimated] saying whether the turn animates (200 ms)
+     * or jumps — the View era animated the chevron's rotation unless
+     * touch exploration was on, and snapped it on every panel open. */
+    val chevronRotation: Float = 0f,
+    val chevronAnimated: Boolean = false,
     /** The first-use tutorial block is on the card. */
     val tutorialVisible: Boolean = false,
     /** The record row is on the card (hidden only while the delivery

@@ -191,8 +191,8 @@ private fun HeaderRow(
             }
         }
         val chevronRotation by animateFloatAsState(
-            targetValue = if (state.stripExpanded) 180f else 0f,
-            animationSpec = if (state.instantStripRotation) snap() else tween(200),
+            targetValue = state.chevronRotation,
+            animationSpec = if (state.chevronAnimated) tween(200) else snap(),
             label = "chevronRotation",
         )
         IconButton(onClick = callbacks.onMoreToggle) {
