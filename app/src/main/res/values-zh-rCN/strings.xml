@@ -597,6 +597,7 @@
     <string name="home_stats_detail">共 %1$d 条听写 · 今天 %2$d 条</string>
     <string name="home_pipeline_title">AI 清理</string>
     <string name="home_pipeline_cleaned">你的文字会经过清理</string>
+    <string name="home_pipeline_on">已开启</string>
     <string name="home_pipeline_raw">你的文字将原样输出</string>
     <string name="home_pipeline_turn_on">开启</string>
     <string name="home_pipeline_set_up">去设置</string>
