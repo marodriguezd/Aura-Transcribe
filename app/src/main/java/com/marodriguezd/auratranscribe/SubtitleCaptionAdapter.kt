@@ -20,22 +20,22 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Spike seam for the Compose caption surface (P6): everything the
- * subtitle service would hand to [SubtitleComposeHost] in the
- * implementation piece, built alongside the production service without
- * touching it. The service's display logic is ported here minus its
- * view writes, so the parity claim is checkable in code: same inputs →
- * same [SubtitleCaptionState] the `TextView` shows today.
+ * Display seam between [LiveSubtitleService] and the Compose caption
+ * surface (`ui/subtitles/`): everything the service hands to its
+ * [SubtitleComposeHost]. The service's display logic is ported here
+ * minus its view writes, so the parity claim is checkable in code:
+ * same inputs → same [SubtitleCaptionState] the `TextView` showed.
  *
- * What stays in the service in the implementation (and stays here as
- * caller state): the stabilizer, the committed/segment buffers, the
- * session generations, the monotonic-display guard and the translation
- * orchestration. What moves: only the final `setText` calls become
- * `host.captionState.value = …` pushes of the snapshots computed here.
+ * What stays in the service (as caller state): the stabilizer, the
+ * committed/segment buffers, the session generations, the
+ * monotonic-display guard and the translation orchestration. What
+ * lives here: only the final `setText` replacements — the snapshots
+ * computed by the windowing ports below — plus the window params,
+ * the overflow-cut measurer, the drag listener and the host factory.
  */
-object SubtitleComposeSpike {
+object SubtitleCaptionAdapter {
 
-    private const val TAG = "SubtitleComposeSpike"
+    private const val TAG = "LiveSubtitleService"
 
     // ------------------------------------------------------------------
     // (a) The window: the service's LayoutParams, value for value.
@@ -87,20 +87,26 @@ object SubtitleComposeSpike {
      *
      * Parity trap, kept deliberately: the service builds this layout
      * with the [StaticLayout.Builder] defaults, while the on-screen
-     * `TextView` displays with `breakStrategy="simple"` from the XML.
-     * The two layouts can therefore break lines differently at the
-     * margins. This port preserves the quirk; "fixing" it here would
-     * change today's cuts. The implementation piece should keep the
-     * measurer fed with the composable's real text width (its
-     * `onSizeChanged`) and the same paint, and treat any move to
-     * Compose-native measurement (`TextLayoutResult`) as a separate,
-     * device-verified change.
+     * `TextView` displayed with `breakStrategy="simple"` from the
+     * XML. The two layouts can therefore break lines differently at
+     * the margins. This port preserves the quirk; "fixing" it here
+     * would change the cuts the app has always shown.
+     *
+     * The width arrives through [widthProvider] because in the
+     * Compose world the text width exists only once the caption has
+     * been measured on screen: the provider returns the composition's
+     * real text width (reported by the caption's `onSizeChanged`),
+     * the value the old code read as `TextView.getWidth()` minus its
+     * (zero) padding. Until the first measurement reports, the
+     * provider returns 0 and the cut is 0 — the same answer the old
+     * `width <= 0` guard produced.
      */
     class StaticLayoutCaptionMeasurer(
         private val paint: TextPaint,
-        private val widthPx: Int,
+        private val widthProvider: () -> Int,
     ) : CaptionCutMeasurer {
         override fun overflowCut(visible: String, maxLines: Int): Int {
+            val widthPx = widthProvider()
             if (widthPx <= 0 || visible.isEmpty()) return 0
             val layout = StaticLayout.Builder
                 .obtain(visible, 0, visible.length, paint, widthPx)
@@ -111,8 +117,8 @@ object SubtitleComposeSpike {
     }
 
     /**
-     * The caption paint as the XML declares it: 18 sp, default
-     * typeface, anti-aliased — what `TextView.getPaint()` carries for
+     * The caption paint as the XML declared it: 18 sp, default
+     * typeface, anti-aliased — what `TextView.getPaint()` carried for
      * `service_subtitle.xml`'s text view. (The display shadow is not
      * part of the paint's measurement and is not reproduced here; the
      * composable paints it as a style shadow.)
@@ -137,7 +143,7 @@ object SubtitleComposeSpike {
      * inside the window. Returns the snapshot to push and the new
      * window start the caller stores back into its
      * [CaptionSegmentBuffer] (the service's `setWindowStart` writes).
-     * The span the service builds is the tail range clamped to the
+     * The span the service built is the tail range clamped to the
      * visible text; the tail is a suffix of the full text, so in the
      * snapshot "from [SubtitleCaptionState.partialTailStart] to the
      * end" is that same range.
@@ -183,7 +189,7 @@ object SubtitleComposeSpike {
      * keeps the monotonic guard — both are service state and stay
      * there. Returns the snapshot and the new absolute window start
      * (the service's `mWindowStartAbs` write). With `maxLines <= 0`
-     * the service sets the full text uncut; so does this.
+     * the service set the full text uncut; so does this.
      */
     fun plainState(
         full: String,
@@ -213,11 +219,11 @@ object SubtitleComposeSpike {
      * `makeOverlayDraggable()`'s listener, ported as a factory: it
      * operates on the window [params] and the view's height, never on
      * the painted content, so it attaches to the host's `ComposeView`
-     * exactly as it attaches to the inflated root today. Dispatch
-     * parity: the close button inside the composition consumes its own
-     * taps (as the XML button does), everything else reaches this
-     * listener. [persistY] is the service's
-     * `SubtitlePrefs.setOverlayY` write on UP/CANCEL.
+     * exactly as it attached to the inflated root. Dispatch parity:
+     * the close button inside the composition consumes its own taps
+     * (as the XML button did), everything else reaches this listener.
+     * [persistY] is the service's `SubtitlePrefs.setOverlayY` write
+     * on UP/CANCEL.
      */
     fun dragListener(
         windowManager: WindowManager,
@@ -265,20 +271,30 @@ object SubtitleComposeSpike {
     // ------------------------------------------------------------------
 
     /**
-     * Builds the session's host the way the implementation's
-     * `setupOverlay()` will: owners registered and lifecycle created
-     * **before** `addView`, content set to the caption surface reading
-     * the host's snapshot flow. The caller adds `host.view` with
-     * [windowParams], attaches [dragListener] to it, and on the stop
-     * path removes the view and calls `host.dispose()` — the order
-     * `removeOverlay()` + teardown uses today.
+     * Builds the session's host the way `setupOverlay()` does: owners
+     * registered and lifecycle created **before** `addView`, content
+     * set to the caption surface reading the host's snapshot flow.
+     * The caller pushes the waiting line into the snapshot before
+     * adding `host.view` with [windowParams], attaches [dragListener]
+     * to it, and on the stop path removes the view and calls
+     * `host.dispose()` — the order `removeOverlay()` + teardown uses.
+     * [onTextWidthChanged] feeds the overflow-cut measurer the
+     * caption text's real laid-out width.
      */
-    fun createHost(context: Context, onClose: () -> Unit): SubtitleComposeHost {
+    fun createHost(
+        context: Context,
+        onClose: () -> Unit,
+        onTextWidthChanged: (Int) -> Unit,
+    ): SubtitleComposeHost {
         val host = SubtitleComposeHost(context)
         host.create()
         host.setContent {
             val state by host.captionState.collectAsState()
-            SubtitleCaption(state = state, onClose = onClose)
+            SubtitleCaption(
+                state = state,
+                onClose = onClose,
+                onTextWidthChanged = onTextWidthChanged,
+            )
         }
         return host
     }

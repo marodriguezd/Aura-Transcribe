@@ -21,8 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /**
  * Hosts a [ComposeView] inside the live-subtitle overlay window with a
  * hand-driven lifecycle — the bubble host's recipe
- * (`ui/bubble/BubbleComposeHost`, P4) carried to the subtitle service
- * (P6 spike).
+ * (`ui/bubble/BubbleComposeHost`, P4) carried to the subtitle service.
  *
  * A `Service` is not a `LifecycleOwner`, and the caption window is
  * attached straight to the `WindowManager`, so the host is all three
