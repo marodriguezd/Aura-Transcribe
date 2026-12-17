@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
     id("com.github.jk1.dependency-license-report") version "3.1.4"
 }
 
@@ -29,7 +30,13 @@ android {
     // in src/*.rs) all hang on this one name — never change one without the
     // others. It replaced the inherited fork names (`dev.notune.transcribe` /
     // `com.auratranscribe.app`) in the 2026-12-10 identity rename.
-    compileSdk = 37
+    // Compose 1.13 requires compiling against a minor API level of 37.1 or
+    // later (AAR metadata gate); 37.2 is the current stable minor level.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     // Single source of truth for the NDK (P0.4): this exact version is what
     // CI installs (`.github/workflows/*.yml` -> sdkmanager ndk;28.2.13676358)
     // and what README/AGENTS document. Keep all three in sync.
@@ -231,6 +238,10 @@ android {
         // BuildConfig generation by default; without this flag the
         // referenced classes do not compile.
         buildConfig = true
+        // Jetpack Compose (1.3.0 pass 0): the compiler plugin is applied
+        // above and the BOM is on the classpath; no Compose sources exist
+        // yet — the build is ready for the first migrated screen.
+        compose = true
     }
 
     compileOptions {
@@ -337,6 +348,15 @@ dependencies {
 
     // Material Components (Material 3 / Material You). Pulls in AppCompat.
     implementation(libs.material)
+
+    // Jetpack Compose (1.3.0 pass 0): versions come from the BOM platform;
+    // tooling is debug-only, its preview annotations ship with the app so
+    // the first migrated screens can use @Preview from day one.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 
     // AI post-processing layer (fork addition): HTTP client for the
     // OpenAI-compatible /chat/completions endpoint.
