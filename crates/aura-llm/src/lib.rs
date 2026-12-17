@@ -20,7 +20,7 @@ mod android_log {
     const ANDROID_LOG_ERROR: c_int = 6;
     const TAG: &[u8] = b"aura_llm\0";
 
-    extern "C" {
+    unsafe extern "C" {
         fn __android_log_write(prio: c_int, tag: *const c_char, text: *const c_char) -> c_int;
     }
 

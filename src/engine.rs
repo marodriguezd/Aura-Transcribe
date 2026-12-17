@@ -540,7 +540,7 @@ impl Drop for AsrBusyGuard {
 fn purge_native_allocator() {
     const M_PURGE: libc::c_int = -101;
     const M_PURGE_ALL: libc::c_int = -104;
-    extern "C" {
+    unsafe extern "C" {
         fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
     }
     // SAFETY: Bionic `mallopt` (API 26+) is thread-safe and returns 0 cleanly.
