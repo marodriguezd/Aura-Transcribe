@@ -49,8 +49,8 @@ public class PackActivationParityTest {
     @Test
     public void downloadPackActivationEnablesPostProcessing() throws IOException {
         String service = RepoSource.read(
-                "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadService.java");
+                "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadService.kt");
         assertFullPackActivation(
-                methodBody(service, "void activatePack("), "ModelDownloadService.activatePack");
+                methodBody(service, "fun activatePack("), "ModelDownloadService.activatePack");
     }
 }
