@@ -189,6 +189,27 @@ class RunChecksTest(unittest.TestCase):
         self.assertIn("android:process", violations[0])
         self.assertIn("single-process", violations[0])
 
+    def test_new_java_passes_in_fixture_repo(self):
+        # Check 9 anchors on the real app repository (app/build.gradle.kts
+        # tracked), so a bare fixture is unaffected.
+        self._track("app/src/main/java/com/x/New.java", b"class New {}\n")
+        self.assertEqual(hyg.run_checks(self.root), [])
+
+    def test_new_java_is_reported_in_app_repo(self):
+        # Tracking app/build.gradle.kts anchors checks 6-9; the frozen,
+        # NDK and backup checks also fire on this bare fixture, so assert
+        # on the new-Java violation specifically.
+        self._track("app/build.gradle.kts", b"plugins {}\n")
+        self._track("app/src/main/java/com/x/New.java", b"class New {}\n")
+        violations = hyg.run_checks(self.root)
+        self.assertTrue(any("New.java" in v for v in violations), violations)
+
+    def test_kotlin_source_is_allowed_in_app_repo(self):
+        self._track("app/build.gradle.kts", b"plugins {}\n")
+        self._track("app/src/main/java/com/x/New.kt", b"class New\n")
+        violations = hyg.run_checks(self.root)
+        self.assertFalse(any("New.kt" in v for v in violations), violations)
+
     def test_multiple_violations_all_reported(self):
         self._track(".omg/state.json", b"{}\n")
         self._track("local.properties", b"sdk.dir=/tmp\n")
@@ -196,15 +217,42 @@ class RunChecksTest(unittest.TestCase):
         self.assertEqual(len(violations), 2)
 
 
-class KotlinSourceTest(unittest.TestCase):
-    def test_kotlin_under_app_src_is_flagged(self):
-        self.assertTrue(hyg.is_kotlin_source("app/src/main/java/com/x/Foo.kt"))
-        self.assertTrue(hyg.is_kotlin_source("app/src/test/java/com/x/FooTest.kt"))
+class NewJavaSourceTest(unittest.TestCase):
+    def test_baseline_files_pass(self):
+        sample = sorted(hyg.BASELINE_JAVA_FILES)[:5]
+        self.assertEqual(hyg.find_new_java_violations(sample), [])
 
-    def test_gradle_scripts_and_java_are_allowed(self):
-        self.assertFalse(hyg.is_kotlin_source("app/build.gradle.kts"))
-        self.assertFalse(hyg.is_kotlin_source("build.gradle.kts"))
-        self.assertFalse(hyg.is_kotlin_source("app/src/main/java/com/x/Foo.java"))
+    def test_full_baseline_passes(self):
+        self.assertEqual(
+            hyg.find_new_java_violations(sorted(hyg.BASELINE_JAVA_FILES)), []
+        )
+
+    def test_new_java_under_app_src_is_flagged(self):
+        violations = hyg.find_new_java_violations(
+            ["app/src/main/java/com/x/New.java"]
+        )
+        self.assertEqual(len(violations), 1)
+        self.assertIn("New.java", violations[0])
+        self.assertIn("Kotlin", violations[0])
+
+    def test_kotlin_and_non_app_java_are_allowed(self):
+        self.assertEqual(
+            hyg.find_new_java_violations(
+                [
+                    "app/src/main/java/com/x/New.kt",
+                    "app/src/test/java/com/x/NewTest.kt",
+                    "app/build.gradle.kts",
+                    "build.gradle.kts",
+                    "tools/Foo.java",
+                ]
+            ),
+            [],
+        )
+
+    def test_deleted_baseline_file_is_not_flagged(self):
+        # Absence is fine: deleting a baseline file is the migration working.
+        subset = sorted(hyg.BASELINE_JAVA_FILES)[1:]
+        self.assertEqual(hyg.find_new_java_violations(subset), [])
 
 
 class FrozenImeTest(unittest.TestCase):
