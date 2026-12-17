@@ -132,6 +132,10 @@ class OverlayScopeController(
         // never comes back wearing the look it was hidden in.
         service.updatePillGlyph()
         overlay.visibility = View.VISIBLE
+        // Spike risk R4: the composition stays alive while the window
+        // is GONE, so the host's windowVisible flow follows the same
+        // show/hide points and the waveform's frame loop pauses.
+        service.mHost?.windowVisible?.value = true
         overlay.alpha = if (animate) 0f else 1f
         if (animate) {
             overlay.animate()
@@ -150,6 +154,7 @@ class OverlayScopeController(
         hidden = true
         if (!animate) {
             overlay.visibility = View.GONE
+            service.mHost?.windowVisible?.value = false
             overlay.alpha = 1f
             return
         }
@@ -169,6 +174,7 @@ class OverlayScopeController(
             return
         }
         overlay.visibility = View.GONE
+        service.mHost?.windowVisible?.value = false
         overlay.alpha = 1f
     }
 
