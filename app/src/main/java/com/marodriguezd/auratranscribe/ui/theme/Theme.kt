@@ -89,6 +89,7 @@ fun AuraTheme(
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+        typography = AuraTypography,
         content = content,
     )
 }

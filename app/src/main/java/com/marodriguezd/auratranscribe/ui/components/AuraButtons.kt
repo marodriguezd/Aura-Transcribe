@@ -1,0 +1,94 @@
+package com.marodriguezd.auratranscribe.ui.components
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+
+// The primary action of the frames: a full pill in the theme's primary
+// colours (dark scheme: the light-mint #92D59F with dark text). Colours
+// are MaterialTheme's Button defaults; the wrapper fixes the pill shape.
+@Composable
+fun AuraButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = CircleShape,
+        content = content,
+    )
+}
+
+// The quiet action of the frames (e.g. "Borrar historial"): a text
+// button in the theme's primary colour, same pill shape.
+@Composable
+fun AuraTextButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = CircleShape,
+        content = content,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun AuraButtonsLightPreview() {
+    AuraTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AuraButton(onClick = {}) {
+                Icon(Icons.Filled.Mic, contentDescription = null)
+                Text("Mostrar la burbuja")
+            }
+            AuraTextButton(onClick = {}) {
+                Text("Borrar historial")
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AuraButtonsDarkPreview() {
+    AuraTheme(darkTheme = true) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AuraButton(onClick = {}) {
+                Icon(Icons.Filled.Mic, contentDescription = null)
+                Text("Mostrar la burbuja")
+            }
+            AuraTextButton(onClick = {}) {
+                Text("Borrar historial")
+            }
+        }
+    }
+}
