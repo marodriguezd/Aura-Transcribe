@@ -335,17 +335,17 @@ def check_model_pin(root: Path) -> None:
     # gate watches that single source; a second copy in a UI class is
     # what this check used to police and must not come back.
     catalog = read(
-        root, "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.java"
+        root, "app/src/main/java/com/marodriguezd/auratranscribe/ModelDownloadCatalog.kt"
     )
     if f"{MODEL_REPO}/resolve/main" in catalog:
         fail(
-            "ModelDownloadCatalog.java still downloads the bundled model from "
+            "ModelDownloadCatalog.kt still downloads the bundled model from "
             "resolve/main; pin it to a verified commit"
         )
     for revision in (PINNED_GGUF_REVISION, PARAKEET_REVISION):
-        require_phrase("ModelDownloadCatalog.java", catalog, "/resolve/" + revision)
+        require_phrase("ModelDownloadCatalog.kt", catalog, "/resolve/" + revision)
     for checksum in (MODEL_SHA256, PARAKEET_SHA256):
-        require_phrase("ModelDownloadCatalog.java", catalog, checksum)
+        require_phrase("ModelDownloadCatalog.kt", catalog, checksum)
 
 
 def check_absent_audio(root: Path) -> None:
