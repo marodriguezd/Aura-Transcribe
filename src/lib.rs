@@ -1,5 +1,6 @@
 pub mod assets;
 pub mod audio;
+pub mod backend;
 pub mod corrector;
 pub mod engine;
 pub mod floating;

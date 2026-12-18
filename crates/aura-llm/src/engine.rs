@@ -29,6 +29,10 @@ struct LoadedModel {
     model_path: String,
     threads: u32,
     context_size: u32,
+    /// GPU layers requested for this load (0 = CPU only). Part of the
+    /// load identity: a reload under a different hardware_backend marker
+    /// must not be served by the cache-hit early return in load_model.
+    gpu_layers: u32,
     /// The learned KV-cache quantization preference. It is written once,
     /// by the first generation that probes it, so it keeps its own lock:
     /// the state lock is never held across a generation (see `generate`),
@@ -131,6 +135,54 @@ pub fn unload() {
     }
 }
 
+/// GPU offload for the local LLM (P7 GPU spike).
+///
+/// The `hardware_backend` marker lives in the app's files dir; LLM models
+/// live one level below it (`files/llm_models/`, see LocalLlmModelStore),
+/// so the marker for a model is `<model path>/../../hardware_backend` —
+/// the same file the ASR engine reads. A `"vulkan"` marker asks for full
+/// layer offload; anything else (missing file included) is CPU only,
+/// which is also what the Models screen currently forces the marker to,
+/// so today's behavior is unchanged until the backend is both compiled
+/// in (the crate's `vulkan` feature) and un-forced in the UI.
+///
+/// Offload failure degrades one-way, mirroring the ASR backend module:
+/// a load that fails with GPU layers requested is retried once on CPU
+/// and the process never asks for GPU layers again.
+pub const GPU_LAYERS_ALL: u32 = 999;
+
+static GPU_DEGRADED: AtomicBool = AtomicBool::new(false);
+
+/// Map a `hardware_backend` marker value to a GPU layer count.
+pub fn parse_gpu_layers(raw: Option<&str>) -> u32 {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("vulkan") => GPU_LAYERS_ALL,
+        _ => 0,
+    }
+}
+
+/// The `hardware_backend` marker file governing a model at
+/// `<files>/llm_models/<name>`: two levels up, next to the models dir.
+pub fn marker_path_for_model(model_path: &Path) -> Option<std::path::PathBuf> {
+    model_path
+        .parent()?
+        .parent()
+        .map(|files_dir| files_dir.join("hardware_backend"))
+}
+
+/// GPU layers to request for the next load of `model_path`, honoring the
+/// one-way degradation latch.
+pub fn gpu_layers_for_model_path(model_path: &Path) -> u32 {
+    if GPU_DEGRADED.load(Ordering::Relaxed) {
+        return 0;
+    }
+    let Some(marker) = marker_path_for_model(model_path) else {
+        return 0;
+    };
+    let raw = std::fs::read_to_string(marker).ok();
+    parse_gpu_layers(raw.as_deref())
+}
+
 pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<()> {
     let trimmed_path = model_path.trim();
     if trimmed_path.is_empty() {
@@ -140,7 +192,28 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
     if !path.is_file() {
         return Err(anyhow!("model file does not exist"));
     }
+    let gpu_layers = gpu_layers_for_model_path(path);
+    match load_model_with_layers(trimmed_path, path, threads, context_size, gpu_layers) {
+        Ok(()) => Ok(()),
+        Err(e) if gpu_layers > 0 => {
+            if !GPU_DEGRADED.swap(true, Ordering::Relaxed) {
+                log::warn!(
+                    "aura-llm: GPU layer offload failed ({e:#}); degrading to CPU for this process"
+                );
+            }
+            load_model_with_layers(trimmed_path, path, threads, context_size, 0)
+        }
+        Err(e) => Err(e),
+    }
+}
 
+fn load_model_with_layers(
+    trimmed_path: &str,
+    path: &Path,
+    threads: i32,
+    context_size: i32,
+    gpu_layers: u32,
+) -> Result<()> {
     let threads = clamp_threads(threads);
     let context_size = clamp_context_size(context_size);
 
@@ -149,6 +222,7 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
         && loaded.model_path == trimmed_path
         && loaded.threads == threads
         && loaded.context_size == context_size
+        && loaded.gpu_layers == gpu_layers
     {
         return Ok(());
     }
@@ -160,7 +234,7 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
 
     let backend = get_backend()?;
     let model_params = LlamaModelParams::default()
-        .with_n_gpu_layers(0)
+        .with_n_gpu_layers(gpu_layers)
         .with_use_mmap(true)
         .with_use_mlock(false);
     let model = LlamaModel::load_from_file(backend, path, &model_params)
@@ -170,13 +244,15 @@ pub fn load_model(model_path: &str, threads: i32, context_size: i32) -> Result<(
         model_path: trimmed_path.to_string(),
         threads,
         context_size,
+        gpu_layers,
         quantize_kv: Mutex::new(None),
         model,
     }));
     log::info!(
-        "aura-llm: loaded model (threads={}, context_size={})",
+        "aura-llm: loaded model (threads={}, context_size={}, gpu_layers={})",
         threads,
-        context_size
+        context_size,
+        gpu_layers
     );
     Ok(())
 }
@@ -425,6 +501,52 @@ mod tests {
         let res = generate("system", "user", 16);
         assert!(res.is_err());
         assert!(!is_model_loaded());
+    }
+
+    #[test]
+    fn gpu_layers_parse_only_accepts_an_explicit_vulkan_marker() {
+        assert_eq!(parse_gpu_layers(None), 0);
+        assert_eq!(parse_gpu_layers(Some("")), 0);
+        assert_eq!(parse_gpu_layers(Some("cpu")), 0);
+        assert_eq!(parse_gpu_layers(Some("npu")), 0);
+        assert_eq!(parse_gpu_layers(Some("vulkan")), GPU_LAYERS_ALL);
+        assert_eq!(parse_gpu_layers(Some("  Vulkan \n")), GPU_LAYERS_ALL);
+    }
+
+    #[test]
+    fn gpu_layers_marker_sits_two_levels_above_the_model() {
+        // files/llm_models/<name>.gguf -> files/hardware_backend
+        let model = Path::new("/data/files/llm_models/qwen.gguf");
+        assert_eq!(
+            marker_path_for_model(model),
+            Some(std::path::PathBuf::from("/data/files/hardware_backend"))
+        );
+        // A bare file name has no grandparent: no marker, CPU only.
+        assert_eq!(marker_path_for_model(Path::new("qwen.gguf")), None);
+    }
+
+    #[test]
+    fn gpu_layers_read_the_marker_next_to_the_models_dir() {
+        let _guard = serialized();
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let files_dir = std::env::temp_dir().join(format!("aura_llm_marker_{nonce}"));
+        let models_dir = files_dir.join("llm_models");
+        fs::create_dir_all(&models_dir).expect("create temp models dir");
+        let model = models_dir.join("qwen.gguf");
+
+        // No marker file: CPU only (today's behavior).
+        assert_eq!(gpu_layers_for_model_path(&model), 0);
+        // The marker the Models screen forces today: still CPU only.
+        fs::write(files_dir.join("hardware_backend"), "cpu").expect("write cpu marker");
+        assert_eq!(gpu_layers_for_model_path(&model), 0);
+        // An explicit vulkan marker: full offload requested.
+        fs::write(files_dir.join("hardware_backend"), "vulkan").expect("write vulkan marker");
+        assert_eq!(gpu_layers_for_model_path(&model), GPU_LAYERS_ALL);
+
+        let _ = fs::remove_dir_all(&files_dir);
     }
 
     #[test]
