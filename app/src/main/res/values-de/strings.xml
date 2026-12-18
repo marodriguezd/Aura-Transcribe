@@ -83,6 +83,8 @@
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>
     <string name="modelpack_active_line">Aktives Paket: %1$s</string>
     <string name="modelpack_status_installed">Installiert</string>
+    <string name="model_card_available">Verfügbar</string>
+    <string name="model_card_partial">Teilweise installiert</string>
     <string name="modelpack_status_install">Paket installieren</string>
     <string name="modelpack_status_missing_llm">Nur das Nachbearbeitungsmodell fehlt · %1$s</string>
     <string name="modelpack_status_missing_asr">Nur das Sprachmodell fehlt · %1$s</string>
