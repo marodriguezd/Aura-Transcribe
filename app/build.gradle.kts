@@ -52,6 +52,21 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 68 = v1.3.2 (2026-12-18): the visual phase —
+        // every surface now wears one tinted-glass Verdigrís material
+        // from a single glass kit (app and IME by tinted translucency,
+        // the two overlay windows with real blur-behind where the
+        // device offers it). Home is record-first with the amber
+        // attention card and names the active model; Dictionary reads
+        // as two families, Style profiles are cards with the editor's
+        // budget meter running the write path's own token count,
+        // Settings groups and Notes are glass cards, model packs
+        // carry a ring whose arc is progress while the size stays a
+        // number, the bubble is one glass material in two sizes with
+        // its touch contract intact, the keyboard grows a dictation
+        // panel where only the signal moves, and the caption ribbon
+        // is glass with the in-flight word in mint. Updates 1.3.1 in
+        // place: same identity, same key.
         // versionCode 67 = v1.3.1 (2026-12-18): hotfix for the two
         // defects the 1.3.0 device pass caught — showing the voice
         // keyboard could crash the app (the Compose owners now
@@ -151,8 +166,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 67
-        versionName = "1.3.1"
+        versionCode = 68
+        versionName = "1.3.2"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
