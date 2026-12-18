@@ -242,6 +242,9 @@
     <string name="pp_style_auto_activated">Estilo automático activado: la app en la que dictes elige el estilo</string>
     <string name="pp_style_auto_explains">Automático elige el estilo según la app en la que dictes: las apps de mensajería usan Personal, el chat de trabajo usa Trabajo, las apps de correo usan Correo y todo lo demás usa Otros. Una regla para una app concreta sigue teniendo prioridad.</string>
     <string name="pp_style_footer_note">El estilo se aplica al dictar cuando la limpieza con IA está activada.</string>
+    <string name="pp_style_active_badge">Activo</string>
+    <string name="pp_style_edit">Editar</string>
+    <string name="pp_style_new_profile">Nuevo perfil</string>
     <string name="pp_prompt_new">Nuevo</string>
     <string name="pp_prompt_delete">Eliminar</string>
     <string name="pp_prompt_reset">Restaurar</string>

@@ -242,6 +242,9 @@
     <string name="pp_style_auto_activated">Style automatique activé : l\'application dans laquelle vous dictez choisit le style</string>
     <string name="pp_style_auto_explains">Automatique choisit le style selon l\'application dans laquelle vous dictez : les applications de messagerie utilisent Personnel, le chat de travail utilise Travail, les applications d\'e-mail utilisent E-mail et tout le reste utilise Autre. Une règle pour une application précise garde la priorité.</string>
     <string name="pp_style_footer_note">Le style s\'applique lorsque vous dictez avec le nettoyage IA activé.</string>
+    <string name="pp_style_active_badge">Actif</string>
+    <string name="pp_style_edit">Modifier</string>
+    <string name="pp_style_new_profile">Nouveau profil</string>
     <string name="pp_prompt_new">Nouveau</string>
     <string name="pp_prompt_delete">Supprimer</string>
     <string name="pp_prompt_reset">Restaurer</string>
