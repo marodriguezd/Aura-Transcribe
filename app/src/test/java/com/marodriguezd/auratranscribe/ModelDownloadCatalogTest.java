@@ -33,6 +33,23 @@ public class ModelDownloadCatalogTest {
     }
 
     @Test
+    public void everyEntryCarriesTheDisplayNameTheModelsScreenShows() {
+        // The catalog is the one source for display names (the
+        // Models rows and the Home status line both read them from
+        // here), and each name must stay the pinned link name its
+        // key resolves through ModelLanguageGrades.keyForLinkName.
+        Set<String> names = new HashSet<>();
+        for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+            assertFalse("blank name for " + entry.key,
+                    entry.displayName.trim().isEmpty());
+            assertTrue("duplicate name " + entry.displayName,
+                    names.add(entry.displayName));
+            assertEquals("name of " + entry.key, entry.key,
+                    ModelLanguageGrades.keyForLinkName(entry.displayName));
+        }
+    }
+
+    @Test
     public void everyEntryCarriesAWellFormedPin() {
         Set<String> fileNames = new HashSet<>();
         for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {

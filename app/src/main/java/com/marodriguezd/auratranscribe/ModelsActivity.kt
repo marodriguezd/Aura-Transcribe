@@ -1211,10 +1211,8 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         }
     }
 
-    private fun asrDisplayName(entry: ModelDownloadCatalog.Entry): String {
-        val link = linkForKey(entry.key)
-        return link?.name ?: entry.fileName
-    }
+    private fun asrDisplayName(entry: ModelDownloadCatalog.Entry): String =
+        entry.displayName
 
     /**
      * Catalog speech models whose file on disk carries a valid
@@ -1439,10 +1437,11 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
      * Display rows of the downloads dialog. The rows carry no URL: each
      * row names its [ModelDownloadCatalog] key explicitly in
      * [catalogKey] and the downloadable models resolve through
-     * the catalog, which is the single source for URL, file name, size
-     * and pinned SHA-256, so a row can never drift from what the in-app
-     * download fetches and verifies — and renaming a display name can
-     * no longer break the join in silence. Only the last row — the
+     * the catalog, which is the single source for display name, URL,
+     * file name, size and pinned SHA-256, so a row can never drift
+     * from what the in-app download fetches and verifies — and
+     * renaming a display name can no longer break the join in
+     * silence. Only the last row — the
      * Hugging Face organisation page, for models the catalog does not
      * carry — still opens the browser.
      */
@@ -1512,17 +1511,25 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         private const val BROWSE_URL = "https://huggingface.co/handy-computer"
 
         private val MODEL_LINKS = arrayOf(
-            ModelLink("Parakeet TDT 110M", ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
-            ModelLink("Canary 180M Flash", ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
-            ModelLink("SenseVoice Small", ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
-            ModelLink("Whisper Small", ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
-            ModelLink("Nemotron 3.5 Streaming 0.6B", ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
-            ModelLink("Parakeet TDT 0.6B v3 Q4", ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            ModelLink("Whisper Large-v3-Turbo", ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
-            ModelLink("Qwen3-ASR 0.6B", ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
-            ModelLink("Cohere Transcribe 03-2026", ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "1.6 GB"),
+            modelLink(ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
+            modelLink(ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
+            modelLink(ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
+            modelLink(ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
+            modelLink(ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
+            modelLink(ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
+            modelLink(ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
+            modelLink(ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
+            modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "1.6 GB"),
             ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
         )
+
+        /** A model row: its name is the catalogue's own display
+         *  name for the key, so the rows can never drift from the
+         *  table the downloads resolve through. */
+        private fun modelLink(key: String, descRes: Int, size: String): ModelLink =
+            ModelLink(
+                ModelDownloadCatalog.forKey(key)?.displayName ?: key, key, descRes, size
+            )
 
         private val RECOMMENDED_PACKS = arrayOf(
             RecommendedPack(
