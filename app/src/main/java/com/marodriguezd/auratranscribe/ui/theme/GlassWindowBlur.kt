@@ -1,6 +1,8 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import android.os.Build
 import android.view.WindowManager
+import androidx.annotation.RequiresApi
 
 /**
  * Applies a [GlassBlurPolicy] verdict to a window the app owns —
@@ -21,14 +23,18 @@ import android.view.WindowManager
  * re-applying on a conditions change is idempotent. On pre-31
  * devices the flag bit alone is cleared — it can never have been
  * set through this policy there, and the radius accessors do not
- * exist yet.
+ * exist yet. The radius setter itself is isolated in a
+ * `@RequiresApi` helper below, so lint can verify the contract
+ * the policy's runtime check alone cannot show it.
  */
 object GlassWindowBlur {
 
     fun apply(params: WindowManager.LayoutParams, blurBehindRadiusPx: Int) {
         if (blurBehindRadiusPx > 0) {
             params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-            params.setBlurBehindRadius(blurBehindRadiusPx)
+            if (Build.VERSION.SDK_INT >= GlassBlurPolicy.CROSS_WINDOW_BLUR_MIN_SDK) {
+                setBlurBehindRadius(params, blurBehindRadiusPx)
+            }
         } else {
             clear(params)
         }
@@ -36,8 +42,21 @@ object GlassWindowBlur {
 
     fun clear(params: WindowManager.LayoutParams) {
         params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-        if (android.os.Build.VERSION.SDK_INT >= GlassBlurPolicy.CROSS_WINDOW_BLUR_MIN_SDK) {
-            params.setBlurBehindRadius(0)
+        if (Build.VERSION.SDK_INT >= GlassBlurPolicy.CROSS_WINDOW_BLUR_MIN_SDK) {
+            setBlurBehindRadius(params, 0)
         }
+    }
+
+    /**
+     * [WindowManager.LayoutParams.setBlurBehindRadius] is API 31;
+     * both callers reach this helper only behind the SDK check
+     * against [GlassBlurPolicy.CROSS_WINDOW_BLUR_MIN_SDK] — the
+     * same shape `AudioDeviceManager` uses for its API 31 routing
+     * path. (`FLAG_BLUR_BEHIND` needs no such guard: it is a
+     * compile-time constant, inlined at every access.)
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun setBlurBehindRadius(params: WindowManager.LayoutParams, radiusPx: Int) {
+        params.setBlurBehindRadius(radiusPx)
     }
 }
