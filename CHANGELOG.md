@@ -2,6 +2,17 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.1] - 2026-12-18 (versionCode 67)
+
+### Fixed
+- **Showing the voice keyboard could crash the app.** The Compose
+  owners now install on the IME window anchor the composition
+  actually consults, instead of on the input view alone.
+- **The floating bubble ignored every tap.** The pill's Material3
+  Surface swallowed every touch before it reached the service's
+  touch listener; it is replaced with a paint-identical surface
+  without the touch blocker.
+
 ## [1.3.0] - 2026-12-18 (versionCode 66)
 
 ### Added
