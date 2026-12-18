@@ -48,7 +48,9 @@ import com.marodriguezd.auratranscribe.MicLevelView
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
 /** The Settings destination as MainActivity renders it: every value
@@ -114,18 +116,20 @@ private val SUBTITLE_LINE_OPTIONS: List<Pair<Int, Int>> = listOf(
     0 to R.string.subtitle_lines_all,
 )
 
-// The Settings destination in the Wispr schema of the Figma frame:
-// the title, the groups under small green headings and flat rows —
-// label at the left, current value and chevron at the right for the
-// pickers and the navigation rows, switches inline. The frame draws
-// a summary (Models / Refinement / Interface), so what it does not
-// draw keeps the destination's own grouping (Appearance / Voice /
-// Subtitles / AI / General) and its old order inside each group: the
-// voice status and its three actions, the floating card's permission
-// buttons and field-scope switch, the microphone test with its live
-// level view, the six general switches, the backup pair. The state
-// and every action stay in MainActivity; this is rendering only, and
-// the lambdas run the old binds' exact writes and flows.
+// The Settings destination in the visual phase's decided grammar
+// (DV-6.4 · S1 «Grupos en cristal»): the title in the T3 screen
+// register, then the destination's own groups (Appearance / Voice /
+// Subtitles / AI / General) as tinted-glass cards under their small
+// green headings — the same inventory in the same order as the flat
+// list this skin replaces, each card holding its controls in their
+// current form: label at the left, current value and chevron at the
+// right for the pickers and the navigation rows, switches inline.
+// Inside the groups, the old order stands: the voice status and its
+// three actions, the floating card's permission buttons and
+// field-scope switch, the microphone test with its live level view,
+// the six general switches, the backup pair. The state and every
+// action stay in MainActivity; this is rendering only, and the
+// lambdas run the old binds' exact writes and flows.
 @Composable
 fun SettingsScreen(
     state: SettingsState,
@@ -166,447 +170,382 @@ fun SettingsScreen(
         item {
             Text(
                 text = stringResource(R.string.nav_settings),
-                style = MaterialTheme.typography.headlineSmall,
+                style = AuraT3Type.ScreenHeadline,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
         }
-        item { GroupHeading(R.string.settings_tab_appearance, top = 8.dp) }
         item {
-            ValueRow(
-                label = stringResource(R.string.setting_theme),
-                value = stringResource(
-                    THEME_OPTIONS.firstOrNull { it.first == state.themeMode }?.second
-                        ?: R.string.theme_system
-                ),
-                onClick = { picker = SettingsPicker.THEME },
-            )
-        }
-        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
-        item {
-            ValueRow(
-                label = stringResource(R.string.setting_language),
-                value = languageLabel(state.languageTag),
-                onClick = { picker = SettingsPicker.LANGUAGE },
-            )
-        }
-        item { GroupHeading(R.string.settings_tab_voice) }
-        item {
-            Row(
-                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mic),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(
-                    text = stringResource(R.string.section_voice),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 12.dp).weight(1f),
-                )
-                Icon(
-                    painter = painterResource(
-                        if (state.voiceReady) {
-                            R.drawable.ic_check_circle
-                        } else {
-                            R.drawable.ic_error
-                        }
+            SettingsGroup(R.string.settings_tab_appearance, top = 8.dp) {
+                ValueRow(
+                    label = stringResource(R.string.setting_theme),
+                    value = stringResource(
+                        THEME_OPTIONS.firstOrNull { it.first == state.themeMode }?.second
+                            ?: R.string.theme_system
                     ),
-                    contentDescription = null,
-                    tint = if (state.voiceReady) {
-                        colorResource(R.color.status_ok)
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.size(28.dp),
+                    onClick = { picker = SettingsPicker.THEME },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ValueRow(
+                    label = stringResource(R.string.setting_language),
+                    value = languageLabel(state.languageTag),
+                    onClick = { picker = SettingsPicker.LANGUAGE },
                 )
             }
         }
         item {
-            Text(
-                text = state.voiceMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-        if (state.voiceGrantVisible) {
-            item {
-                AuraButton(
-                    onClick = onVoiceGrantClick,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            SettingsGroup(R.string.settings_tab_voice) {
+                Row(
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.btn_voice_grant))
-                }
-            }
-        }
-        item {
-            AuraButton(
-                onClick = onVoiceTryClick,
-                enabled = state.voiceTryEnabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_voice_try))
-            }
-        }
-        item {
-            AuraTextButton(
-                onClick = onVoiceHelpClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_voice_help))
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_mic),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(
-                    text = stringResource(R.string.floating_card_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(start = 12.dp).weight(1f),
-                )
-                Switch(
-                    checked = state.floatingEnabled,
-                    onCheckedChange = onFloatingChange,
-                )
-            }
-        }
-        item {
-            Text(
-                text = stringResource(R.string.floating_card_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-        item {
-            AuraButton(
-                onClick = onOverlayPermissionClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_overlay_permission))
-            }
-        }
-        item {
-            AuraButton(
-                onClick = onAccessibilityPermissionClick,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.btn_accessibility_permission))
-            }
-        }
-        item {
-            Text(
-                text = stringResource(R.string.desc_floating_accessibility_gain),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.switch_floating_field_scope),
-                desc = stringResource(R.string.desc_floating_field_scope),
-                checked = state.fieldScopeEnabled,
-                onCheckedChange = onFieldScopeChange,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        item { BlockTitle(R.drawable.ic_mic, R.string.section_audio_input) }
-        item {
-            Text(
-                text = state.connectedMicsText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
-        for ((mode, labelRes) in MIC_MODE_OPTIONS) {
-            item {
-                RadioRow(
-                    label = stringResource(labelRes),
-                    selected = state.micMode == mode,
-                    onClick = { onMicModeChange(mode) },
-                )
-            }
-        }
-        item {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
-            )
-        }
-        item {
-            Text(
-                text = stringResource(R.string.mic_test_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
-        item {
-            Text(
-                text = stringResource(R.string.mic_test_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-        item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 12.dp),
-            ) {
-                Box(Modifier.size(56.dp)) {
-                    AndroidView(
-                        factory = { context -> MicLevelView(context) },
-                        update = { view -> view.setLevel(micLevel) },
-                        modifier = Modifier.size(56.dp),
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mic),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.section_voice),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
                     Icon(
                         painter = painterResource(
-                            if (state.micHeadset) {
-                                R.drawable.ic_headset
+                            if (state.voiceReady) {
+                                R.drawable.ic_check_circle
                             } else {
-                                R.drawable.ic_mic
+                                R.drawable.ic_error
                             }
                         ),
-                        contentDescription = stringResource(R.string.mic_test_title),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp).align(Alignment.Center),
+                        contentDescription = null,
+                        tint = if (state.voiceReady) {
+                            colorResource(R.color.status_ok)
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        modifier = Modifier.size(28.dp),
                     )
                 }
                 Text(
-                    text = state.micDeviceText,
+                    text = state.voiceMessage,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
                 )
-            }
-        }
-        item {
-            AuraButton(
-                onClick = onMicTestClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    stringResource(
-                        if (state.micTesting) {
-                            R.string.mic_test_btn_stop
-                        } else {
-                            R.string.mic_test_btn_start
-                        }
+                if (state.voiceGrantVisible) {
+                    AuraButton(
+                        onClick = onVoiceGrantClick,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.btn_voice_grant))
+                    }
+                }
+                AuraButton(
+                    onClick = onVoiceTryClick,
+                    enabled = state.voiceTryEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_voice_try))
+                }
+                AuraTextButton(
+                    onClick = onVoiceHelpClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_voice_help))
+                }
+                Row(
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mic),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
                     )
-                )
-            }
-        }
-        item { GroupHeading(R.string.settings_tab_subtitles) }
-        item { BlockTitle(R.drawable.ic_subtitles, R.string.section_subs) }
-        item {
-            Text(
-                text = stringResource(R.string.desc_subs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-        item {
-            AuraButton(
-                onClick = onSubsStartClick,
-                enabled = state.subsStartEnabled,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_subs_start))
-            }
-        }
-        item { GroupHeading(R.string.settings_tab_ai) }
-        item { BlockTitle(R.drawable.ic_model, R.string.models_section) }
-        item {
-            Text(
-                text = stringResource(R.string.models_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        item {
-            Text(
-                text = state.modelStatus,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-        item {
-            AuraButton(
-                onClick = onModelsClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_models))
-            }
-        }
-        item {
-            ValueRow(
-                label = stringResource(R.string.pp_card_title),
-                value = state.localLlmName,
-                supporting = stringResource(R.string.pp_card_subtitle),
-                onClick = onPostProcessClick,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
-        item {
-            ValueRow(
-                label = stringResource(R.string.pp_idle_unload_label),
-                value = stringResource(
-                    IDLE_UNLOAD_OPTIONS.firstOrNull { it.first == state.idleUnload }?.second
-                        ?: R.string.pp_idle_unload_auto
-                ),
-                supporting = stringResource(R.string.pp_idle_unload_desc),
-                onClick = { picker = SettingsPicker.IDLE_UNLOAD },
-            )
-        }
-        item { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
-        item {
-            ValueRow(
-                label = stringResource(R.string.pp_long_texts_label),
-                value = stringResource(R.string.pp_long_texts_value),
-                onClick = null,
-            )
-        }
-        item { GroupHeading(R.string.settings_tab_general) }
-        item { BlockTitle(R.drawable.ic_keyboard_switch, R.string.section_ime) }
-        item {
-            Text(
-                text = stringResource(R.string.desc_ime),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-        item {
-            AuraButton(
-                onClick = onImeSettingsClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.btn_ime_settings))
-            }
-        }
-        item { BlockTitle(R.drawable.ic_settings, R.string.section_settings) }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_auto_record),
-                desc = stringResource(R.string.setting_auto_record_desc),
-                checked = state.autoRecord,
-                onCheckedChange = onAutoRecordChange,
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_pause_audio),
-                desc = stringResource(R.string.setting_pause_audio_desc),
-                checked = state.pauseAudio,
-                onCheckedChange = onPauseAudioChange,
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_select_transcription),
-                desc = stringResource(R.string.setting_select_transcription_desc),
-                checked = state.selectTranscription,
-                onCheckedChange = onSelectTranscriptionChange,
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_record_background),
-                desc = stringResource(R.string.setting_record_background_desc),
-                checked = state.recordBackground,
-                onCheckedChange = onRecordBackgroundChange,
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_auto_stop),
-                desc = stringResource(R.string.setting_auto_stop_desc),
-                checked = state.autoStop,
-                onCheckedChange = onAutoStopChange,
-            )
-        }
-        item {
-            SwitchRow(
-                label = stringResource(R.string.setting_dictation_cleanup),
-                desc = stringResource(R.string.setting_dictation_cleanup_desc),
-                checked = state.dictationCleanup,
-                onCheckedChange = onCleanupChange,
-            )
-        }
-        item {
-            Column(Modifier.padding(top = 8.dp)) {
+                    Text(
+                        text = stringResource(R.string.floating_card_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 12.dp).weight(1f),
+                    )
+                    Switch(
+                        checked = state.floatingEnabled,
+                        onCheckedChange = onFloatingChange,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.setting_subtitle_lines),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(R.string.floating_card_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                AuraButton(
+                    onClick = onOverlayPermissionClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_overlay_permission))
+                }
+                AuraButton(
+                    onClick = onAccessibilityPermissionClick,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.btn_accessibility_permission))
+                }
+                Text(
+                    text = stringResource(R.string.desc_floating_accessibility_gain),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                SwitchRow(
+                    label = stringResource(R.string.switch_floating_field_scope),
+                    desc = stringResource(R.string.desc_floating_field_scope),
+                    checked = state.fieldScopeEnabled,
+                    onCheckedChange = onFieldScopeChange,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                BlockTitle(R.drawable.ic_mic, R.string.section_audio_input)
+                Text(
+                    text = state.connectedMicsText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                for ((mode, labelRes) in MIC_MODE_OPTIONS) {
+                    RadioRow(
+                        label = stringResource(labelRes),
+                        selected = state.micMode == mode,
+                        onClick = { onMicModeChange(mode) },
+                    )
+                }
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
                 )
                 Text(
-                    text = stringResource(R.string.setting_subtitle_lines_desc),
+                    text = stringResource(R.string.mic_test_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+                Text(
+                    text = stringResource(R.string.mic_test_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 12.dp),
                 )
-                Row {
-                    for ((lines, labelRes) in SUBTITLE_LINE_OPTIONS) {
-                        Row(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clickable { onSubtitleLinesChange(lines) }
-                                .padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = state.subtitleLines == lines,
-                                onClick = { onSubtitleLinesChange(lines) },
-                            )
-                            Text(
-                                text = stringResource(labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                ) {
+                    Box(Modifier.size(56.dp)) {
+                        AndroidView(
+                            factory = { context -> MicLevelView(context) },
+                            update = { view -> view.setLevel(micLevel) },
+                            modifier = Modifier.size(56.dp),
+                        )
+                        Icon(
+                            painter = painterResource(
+                                if (state.micHeadset) {
+                                    R.drawable.ic_headset
+                                } else {
+                                    R.drawable.ic_mic
+                                }
+                            ),
+                            contentDescription = stringResource(R.string.mic_test_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp).align(Alignment.Center),
+                        )
+                    }
+                    Text(
+                        text = state.micDeviceText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                AuraButton(
+                    onClick = onMicTestClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.micTesting) {
+                                R.string.mic_test_btn_stop
+                            } else {
+                                R.string.mic_test_btn_start
+                            }
+                        )
+                    )
+                }
+            }
+        }
+        item {
+            SettingsGroup(R.string.settings_tab_subtitles) {
+                BlockTitle(R.drawable.ic_subtitles, R.string.section_subs)
+                Text(
+                    text = stringResource(R.string.desc_subs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+                AuraButton(
+                    onClick = onSubsStartClick,
+                    enabled = state.subsStartEnabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_subs_start))
+                }
+            }
+        }
+        item {
+            SettingsGroup(R.string.settings_tab_ai) {
+                BlockTitle(R.drawable.ic_model, R.string.models_section)
+                Text(
+                    text = stringResource(R.string.models_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Text(
+                    text = state.modelStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+                AuraButton(
+                    onClick = onModelsClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_models))
+                }
+                ValueRow(
+                    label = stringResource(R.string.pp_card_title),
+                    value = state.localLlmName,
+                    supporting = stringResource(R.string.pp_card_subtitle),
+                    onClick = onPostProcessClick,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ValueRow(
+                    label = stringResource(R.string.pp_idle_unload_label),
+                    value = stringResource(
+                        IDLE_UNLOAD_OPTIONS.firstOrNull { it.first == state.idleUnload }?.second
+                            ?: R.string.pp_idle_unload_auto
+                    ),
+                    supporting = stringResource(R.string.pp_idle_unload_desc),
+                    onClick = { picker = SettingsPicker.IDLE_UNLOAD },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ValueRow(
+                    label = stringResource(R.string.pp_long_texts_label),
+                    value = stringResource(R.string.pp_long_texts_value),
+                    onClick = null,
+                )
+            }
+        }
+        item {
+            SettingsGroup(R.string.settings_tab_general) {
+                BlockTitle(R.drawable.ic_keyboard_switch, R.string.section_ime)
+                Text(
+                    text = stringResource(R.string.desc_ime),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+                AuraButton(
+                    onClick = onImeSettingsClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.btn_ime_settings))
+                }
+                BlockTitle(R.drawable.ic_settings, R.string.section_settings)
+                SwitchRow(
+                    label = stringResource(R.string.setting_auto_record),
+                    desc = stringResource(R.string.setting_auto_record_desc),
+                    checked = state.autoRecord,
+                    onCheckedChange = onAutoRecordChange,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.setting_pause_audio),
+                    desc = stringResource(R.string.setting_pause_audio_desc),
+                    checked = state.pauseAudio,
+                    onCheckedChange = onPauseAudioChange,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.setting_select_transcription),
+                    desc = stringResource(R.string.setting_select_transcription_desc),
+                    checked = state.selectTranscription,
+                    onCheckedChange = onSelectTranscriptionChange,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.setting_record_background),
+                    desc = stringResource(R.string.setting_record_background_desc),
+                    checked = state.recordBackground,
+                    onCheckedChange = onRecordBackgroundChange,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.setting_auto_stop),
+                    desc = stringResource(R.string.setting_auto_stop_desc),
+                    checked = state.autoStop,
+                    onCheckedChange = onAutoStopChange,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.setting_dictation_cleanup),
+                    desc = stringResource(R.string.setting_dictation_cleanup_desc),
+                    checked = state.dictationCleanup,
+                    onCheckedChange = onCleanupChange,
+                )
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text(
+                        text = stringResource(R.string.setting_subtitle_lines),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.setting_subtitle_lines_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                    )
+                    Row {
+                        for ((lines, labelRes) in SUBTITLE_LINE_OPTIONS) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onSubtitleLinesChange(lines) }
+                                    .padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = state.subtitleLines == lines,
+                                    onClick = { onSubtitleLinesChange(lines) },
+                                )
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
-        item { BlockTitle(R.drawable.ic_dictionary, R.string.backup_title) }
-        item {
-            Text(
-                text = stringResource(R.string.backup_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-        item {
-            AuraButton(
-                onClick = onBackupExportClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.backup_export))
-            }
-        }
-        item {
-            AuraButton(
-                onClick = onBackupImportClick,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.backup_import))
+                BlockTitle(R.drawable.ic_dictionary, R.string.backup_title)
+                Text(
+                    text = stringResource(R.string.backup_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                AuraButton(
+                    onClick = onBackupExportClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.backup_export))
+                }
+                AuraButton(
+                    onClick = onBackupImportClick,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.backup_import))
+                }
             }
         }
         item {
@@ -664,6 +603,28 @@ private fun languageLabel(tag: String): String =
         LocalePrefs.nativeName(tag)
     }
 
+// One group of the S1 grammar: the group's green heading over its
+// tinted-glass card (the kit's AuraGlassSurface at its standard
+// strength and squircle), the controls inside keeping their flat
+// list form with the card's own inset. The five groups render
+// through this one shape, in the pinned order the contract test
+// holds (SettingsVisualContractTest).
+@Composable
+private fun SettingsGroup(
+    @StringRes headingRes: Int,
+    top: Dp = 24.dp,
+    content: @Composable () -> Unit,
+) {
+    Column {
+        GroupHeading(headingRes, top = top)
+        AuraGlassSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                content()
+            }
+        }
+    }
+}
+
 @Composable
 private fun GroupHeading(@StringRes textRes: Int, top: Dp = 24.dp) {
     Text(
@@ -698,7 +659,7 @@ private fun BlockTitle(
     }
 }
 
-// One flat row of the frame: the label at the left (with its optional
+// One row of a group card: the label at the left (with its optional
 // supporting line), the current value and a chevron at the right when
 // the row acts. A null onClick makes it a plain information row.
 @Composable
