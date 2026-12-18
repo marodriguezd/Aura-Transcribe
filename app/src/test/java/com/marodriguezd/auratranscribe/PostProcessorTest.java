@@ -2153,7 +2153,9 @@ public class PostProcessorTest {
         assertEquals(1, unloadCount.get());
     }
 
-    // Audit branch 4 — local context fit: raise, then chunk
+    // Audit branch 4 — local context fit: raise to the ceiling; the
+    // dictation budget and the stored-body bound make a split path
+    // unnecessary, so generation is always a single pass.
 
     /** Runner that echoes its user prompt back, so postVerify accepts it,
      *  and records the context size it was loaded with plus every prompt. */
