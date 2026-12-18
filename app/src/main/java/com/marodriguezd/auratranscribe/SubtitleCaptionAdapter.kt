@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleCaption
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleCaptionState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleComposeHost
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import kotlin.math.max
 import kotlin.math.min
 
@@ -47,7 +48,11 @@ object SubtitleCaptionAdapter {
      * TYPE_APPLICATION_OVERLAY, NOT_FOCUSABLE | LAYOUT_IN_SCREEN |
      * KEEP_SCREEN_ON, TRANSLUCENT, gravity BOTTOM, y from
      * [SubtitlePrefs.getOverlayY]. The window does not change; only
-     * what is painted inside it does.
+     * what is painted inside it does. (The one post-build touch is
+     * the service's, not this factory's: the visual phase's window
+     * blur, applied to the returned params through the glass
+     * policy before `addView` — a flag on the same params, like
+     * the bubble service's, never a different window.)
      */
     fun windowParams(overlayY: Int): WindowManager.LayoutParams {
         val params = WindowManager.LayoutParams(
@@ -273,7 +278,10 @@ object SubtitleCaptionAdapter {
     /**
      * Builds the session's host the way `setupOverlay()` does: owners
      * registered and lifecycle created **before** `addView`, content
-     * set to the caption surface reading the host's snapshot flow.
+     * set to the caption surface reading the host's snapshot flow,
+     * wrapped in the house theme the host's pushed [darkTheme] flow
+     * selects — the visual phase's glass strip resolves its tint
+     * and text from the colour scheme, as the bubble's root does.
      * The caller pushes the waiting line into the snapshot before
      * adding `host.view` with [windowParams], attaches [dragListener]
      * to it, and on the stop path removes the view and calls
@@ -290,11 +298,14 @@ object SubtitleCaptionAdapter {
         host.create()
         host.setContent {
             val state by host.captionState.collectAsState()
-            SubtitleCaption(
-                state = state,
-                onClose = onClose,
-                onTextWidthChanged = onTextWidthChanged,
-            )
+            val darkTheme by host.darkTheme.collectAsState()
+            AuraTheme(darkTheme = darkTheme) {
+                SubtitleCaption(
+                    state = state,
+                    onClose = onClose,
+                    onTextWidthChanged = onTextWidthChanged,
+                )
+            }
         }
         return host
     }

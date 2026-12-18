@@ -46,12 +46,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * restarted one (the service's generation guards keep doing their job
  * upstream of this host regardless).
  *
- * Unlike the bubble host there is deliberately **no theme flow**: the
- * caption card's colors are the fixed overlay scrim tokens
- * (`subs_scrim` / `subs_scrim_fg`, the documented scrim exception of
- * AGENTS.md §12), identical in both themes today and in the approved
- * concept image. What the service pushes is only the caption snapshot,
- * wherever it calls `setText` today.
+ * The theme arrives the bubble host's way: a pushed [darkTheme]
+ * flow the service sets at setup from the app's `ThemePrefs`
+ * marker, because the visual phase (DV-6.9) dresses the caption in
+ * the house tinted glass, whose tint and text resolve from the
+ * colour scheme — what the user picked in Settings is what the
+ * strip wears, not the host app's night mode underneath it. Before
+ * that phase the caption wore the fixed overlay scrim tokens and
+ * needed no theme; the glass is what brought the flow here. What
+ * the service pushes is the caption snapshot, wherever it calls
+ * `setText` today, plus this one theme bit per session.
  */
 class SubtitleComposeHost(context: Context) :
     LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -72,6 +76,13 @@ class SubtitleComposeHost(context: Context) :
     /** What the caption surface paints; written by the owner (the
      * service, at its current `setText` sites), read by the composition. */
     val captionState = MutableStateFlow(SubtitleCaptionState.EMPTY)
+
+    /** Dark theme for the caption's `AuraTheme`, following the
+     * app's ThemePrefs marker: the service pushes it at setup,
+     * before the view is added — the bubble host's pushed-theme
+     * recipe (`ui/bubble/BubbleComposeHost`), carried here when
+     * the visual phase gave the strip the house glass. */
+    val darkTheme = MutableStateFlow(false)
 
     val view: ComposeView = ComposeView(context).apply {
         setViewTreeLifecycleOwner(this@SubtitleComposeHost)
