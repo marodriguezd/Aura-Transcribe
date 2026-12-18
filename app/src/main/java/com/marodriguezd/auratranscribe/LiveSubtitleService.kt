@@ -24,6 +24,9 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.IntentCompat
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleCaptionState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleComposeHost
+import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
+import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
+import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -348,6 +351,11 @@ class LiveSubtitleService : Service() {
             },
             onTextWidthChanged = { width -> mCaptionTextWidthPx = width },
         )
+        // The strip wears the app's chosen theme, pushed before the
+        // view is added — the bubble host's recipe (ThemePrefs
+        // marker, never the host app's night mode underneath).
+        val night = ThemePrefs.wrapForNight(this, ThemePrefs.getMode(this))
+        host.darkTheme.value = ThemePrefs.isNight(night)
         host.captionState.value =
             SubtitleCaptionState(getString(R.string.subs_waiting_for_audio))
 
@@ -368,6 +376,7 @@ class LiveSubtitleService : Service() {
         mTranslator = if (mTranslationMode) OnDeviceSubtitleTranslator() else null
 
         val params = SubtitleCaptionAdapter.windowParams(SubtitlePrefs.getOverlayY(this))
+        applyWindowBlur(params)
 
         try {
             windowManager.addView(host.view, params)
@@ -384,6 +393,39 @@ class LiveSubtitleService : Service() {
             },
         )
         return true
+    }
+
+    /**
+     * The caption window's blur-behind, decided by the visual
+     * phase's [GlassBlurPolicy] and applied by [GlassWindowBlur]
+     * (V7, the bubble's V5 route): an overlay window blurs what
+     * sits behind it when the platform offers cross-window blur
+     * (API 31+ and the device's blur setting on), at the kit's
+     * radius; otherwise the flag and the radius stay cleared and
+     * the glass tint stands alone — the tint paints identically
+     * under both mechanisms, so the switch is invisible. Unlike
+     * the bubble, whose blur belongs to its expanded card, the
+     * strip is the whole window, so the verdict is applied once
+     * at setup for the session's life; the same params object
+     * carries the flags through every drag update.
+     */
+    private fun applyWindowBlur(params: WindowManager.LayoutParams) {
+        val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
+            GlassWindowKind.OVERLAY,
+            Build.VERSION.SDK_INT,
+            isCrossWindowBlurAvailable(),
+            resources.displayMetrics.density,
+        )
+        GlassWindowBlur.apply(params, radiusPx)
+    }
+
+    private fun isCrossWindowBlurAvailable(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mWindowManager == null) return false
+        try {
+            return mWindowManager!!.isCrossWindowBlurEnabled
+        } catch (t: Throwable) {
+            return false
+        }
     }
 
     private fun removeOverlay() {
