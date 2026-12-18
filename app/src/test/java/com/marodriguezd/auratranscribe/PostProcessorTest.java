@@ -2320,6 +2320,70 @@ public class PostProcessorTest {
     }
 
     @Test
+    public void localLlmSkipsGenerationWhenTheStoredBodyExceedsTheContextBound()
+            throws Exception {
+        FakeSettings settings = localSettings();
+        // The D3 first-pass witness, inverted: a ~5,300-character
+        // stored body (no placeholder) and a dictation below the
+        // refinement budget. The budget guard measures the dictation
+        // and lets this through, but the assembled prompt overflows
+        // the bridge ceiling — on the pre-bound code the model loaded
+        // at 4,096 and generate() ran twice, once per chunk. With the
+        // bound, a body like this can no longer be stored, and a
+        // legacy one that still reaches the local stage is refused
+        // here: deterministic text, no load, no generation.
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 5300; i++) body.append('a');
+        settings.prompt = body.toString();
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(settings.prompt));
+
+        String dictation = longDictation(25);
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+
+        CountingLocalRunner runner = new CountingLocalRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:" + dictation, outcome.get());
+        assertEquals("no model load for an over-bound stored body",
+                0, runner.loadCalls.get());
+        assertEquals("no generation for an over-bound stored body",
+                0, runner.generateCalls.get());
+    }
+
+    @Test
+    public void localLlmRefinesInOnePassWithTheLargestStorableBody() throws Exception {
+        FakeSettings settings = localSettings();
+        // 5,062 alphabetic characters: the largest plain body whose
+        // assembled worst case still fits the bound exactly.
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 5062; i++) body.append('a');
+        settings.prompt = body.toString();
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(settings.prompt));
+
+        String dictation = longDictation(25);
+        assertFalse(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+
+        EchoLocalRunner runner = new EchoLocalRunner();
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> outcome = new AtomicReference<>();
+        new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
+                .process(dictation, DictationContext.EMPTY,
+                        callback("ok:", "err:", outcome, done));
+
+        assertTrue(done.await(5, TimeUnit.SECONDS));
+        assertEquals("ok:" + dictation, outcome.get());
+        assertEquals("the whole dictation is generated in a single pass",
+                1, runner.generatedUserPrompts.size());
+        assertEquals("the fitted context rises to the bridge ceiling",
+                LocalLlmBridge.MAX_CONTEXT_SIZE, runner.loadContextSize.get());
+    }
+
+    @Test
     public void localLlmFallsBackWhenTheRefinementPermutesSentences() throws Exception {
         FakeSettings settings = localSettings();
         String dictation = "primero reviso el correo de la mañana. "
