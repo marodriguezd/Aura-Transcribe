@@ -14,12 +14,16 @@ data class HomeSetupState(
 }
 
 /** The AI-cleanup card: its status line, whether it is the cleaned
- *  state (which the frame marks with the status pill) and the label of
- *  the fix action once the activity's probe has armed one. */
+ *  state (which the frame marks with the status pill), the label of
+ *  the fix action once the activity's probe has armed one, and the
+ *  active speech model's catalogue display name when one is known
+ *  (null while unknown, and for a model the catalogue does not
+ *  carry: the slim line then shows the sentence alone). */
 data class HomePipelineState(
     @StringRes val statusRes: Int? = null,
     val cleaned: Boolean = false,
     @StringRes val fixLabelRes: Int? = null,
+    val modelName: String? = null,
 )
 
 /** One block of the status zone under the hero, in render order. */
@@ -70,6 +74,15 @@ object HomeStatusPresentation {
     /** The slim line's dot is lit exactly when the pipeline
      *  delivers the cleaned text; an unlit dot is the raw state. */
     fun lineLit(pipeline: HomePipelineState): Boolean = pipeline.cleaned
+
+    /**
+     * The slim line's text (DV-6.1): the active model's catalogue
+     * name ahead of the pipeline's status sentence, joined by the
+     * board's " · " separator — or the sentence alone when no name
+     * is known, so the line never carries a placeholder name.
+     */
+    fun lineText(modelName: String?, statusSentence: String): String =
+        if (modelName.isNullOrBlank()) statusSentence else "$modelName · $statusSentence"
 }
 
 /** The leading glyph of a history entry, by producing surface. */

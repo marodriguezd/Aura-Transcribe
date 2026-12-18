@@ -313,6 +313,14 @@ class MainActivity : AppCompatActivity() {
     )
     private var homePipeline by mutableStateOf(HomePipelineState())
 
+    /** The active speech model's catalogue display name for the
+     *  Home status line, refreshed off the UI thread by
+     *  [refreshHomeModelName]; null while unknown, and for an
+     *  active file the catalogue does not carry. Stamped onto the
+     *  pipeline state as it changes, so the line can name the
+     *  model without the probe owning the derivation. */
+    private var homeModelName: String? = null
+
     /** The pipeline card's armed fix, or null while none is offered. */
     private var homePipelineFixAction: (() -> Unit)? = null
     private val homePipelineGeneration = AtomicInteger()
@@ -955,6 +963,7 @@ class MainActivity : AppCompatActivity() {
         refreshModelRows()
         refreshHistory()
         refreshHomePipeline()
+        refreshHomeModelName()
         refreshDictionary()
 
         maybeDownloadDebugModel()
@@ -1300,6 +1309,7 @@ class MainActivity : AppCompatActivity() {
 
         refreshSetupCard()
         refreshHomePipeline()
+        refreshHomeModelName()
         // Honest zero state until the first load lands.
         renderHistory(ArrayList())
         refreshHistory()
@@ -1579,15 +1589,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The Home status line's model name: the active speech model
+     * resolved through the download catalogue — the same display
+     * name the Models screen shows for it. Off the UI thread (the
+     * derivation reads the active-model marker and the models
+     * directory); a changed name is stamped onto the current
+     * pipeline state, and [renderHomePipeline] carries it into
+     * every fresh state it builds. An active file the catalogue
+     * does not carry resolves to null: the line stays unnamed
+     * rather than showing a name nobody vouches for.
+     */
+    private fun refreshHomeModelName() {
+        MarkerIo.executor().execute {
+            val name = ModelAvailability.activeModelDisplayName(filesDir)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (name != homeModelName) {
+                    homeModelName = name
+                    homePipeline = homePipeline.copy(modelName = name)
+                }
+            }
+        }
+    }
+
     private fun renderHomePipeline(settings: SettingsManager, generation: Int, enabled: Boolean) {
         homePipelineFixAction = null
         if (enabled) {
             homePipeline = HomePipelineState(
-                statusRes = R.string.home_pipeline_cleaned, cleaned = true
+                statusRes = R.string.home_pipeline_cleaned, cleaned = true,
+                modelName = homeModelName
             )
             return
         }
-        homePipeline = HomePipelineState(statusRes = R.string.home_pipeline_raw)
+        homePipeline = HomePipelineState(
+            statusRes = R.string.home_pipeline_raw, modelName = homeModelName
+        )
         // Which fix exists depends on the device: probe off the UI thread,
         // then arm the button (a stale probe never overwrites a newer one).
         Thread({
