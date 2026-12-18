@@ -51,6 +51,8 @@ pub struct Engine {
 
     supports_streaming: bool,
 
+    supports_vocabulary: bool,
+
     native_lang_detect: bool,
 
     stream_ctx_right: Option<i32>,
@@ -115,6 +117,7 @@ impl Engine {
         };
 
         let supports_streaming = caps.supports_streaming;
+        let supports_vocabulary = model.supports(transcribe_cpp::Feature::Vocabulary);
         let native_lang_detect = caps.supports_language_detect;
         let stream_ext = if supports_streaming
             && model.accepts_ext(
@@ -131,11 +134,12 @@ impl Engine {
         };
 
         log::info!(
-            "engine: {} threads, task {:?}, single-pass decode: {}, streaming: {}",
+            "engine: {} threads, task {:?}, single-pass decode: {}, streaming: {}, vocabulary: {}",
             threads,
             task,
             run_ext.is_some(),
-            supports_streaming
+            supports_streaming,
+            supports_vocabulary
         );
         let options = transcribe_cpp::SessionOptions {
             n_threads: threads,
@@ -150,6 +154,7 @@ impl Engine {
             run_ext,
             stream_ext,
             supports_streaming,
+            supports_vocabulary,
             native_lang_detect,
             stream_ctx_right,
             ready_status,
@@ -192,6 +197,24 @@ impl Engine {
 
     pub fn supports_streaming(&self) -> bool {
         self.supports_streaming
+    }
+
+    /// SPIKE (P7): the vocabulary-bias terms for one run — the user's
+    /// dictionary spellings when the spike marker is on
+    /// (`vocab_bias::bias_terms`) and this model declares
+    /// `Feature::Vocabulary`; empty otherwise. The C dispatcher would
+    /// strip the field for unsupported models anyway, but pre-checking
+    /// keeps the per-run cost and the warning off them. An empty list
+    /// is bit-exact with the pre-spike decode.
+    fn bias_vocabulary(&self) -> Vec<String> {
+        if !self.supports_vocabulary {
+            return Vec::new();
+        }
+        let terms = crate::vocab_bias::bias_terms();
+        if !terms.is_empty() {
+            log::debug!("vocab bias: {} term(s) applied", terms.len());
+        }
+        terms
     }
 
     pub fn transcribe(&mut self, samples: Vec<f32>) -> Result<String, String> {
@@ -344,6 +367,7 @@ impl Engine {
                 language: hint.clone(),
                 task,
                 family: self.run_ext.clone(),
+                vocabulary: self.bias_vocabulary(),
                 ..Default::default()
             };
             match self.session.run(samples, &opts) {
@@ -382,6 +406,11 @@ impl Engine {
                 language: hint.clone(),
                 task,
                 family: self.run_ext.clone(),
+                // Accepted by the streaming entry point; the 0.6.0
+                // streaming implementations ignore the field today
+                // (Parakeet logs it once), so this is inert until the
+                // library applies it — and free when it does.
+                vocabulary: self.bias_vocabulary(),
                 ..Default::default()
             };
             let stream_opts = transcribe_cpp::StreamOptions {
