@@ -278,6 +278,15 @@ object BackupArchive {
                     if (PromptProfiles.isSafeId(id)
                         && !PromptProfiles.isBuiltInId(id)
                     ) {
+                        // A body the store would refuse (over the
+                        // local context bound) fails the whole import
+                        // here, loudly, instead of being dropped
+                        // silently at apply time.
+                        if (!NeuroSymbolicHarness.promptBodyFitsLocalContext(value)) {
+                            throw BackupFormatException(
+                                "prompt body exceeds the size limit"
+                            )
+                        }
                         prompts[id] = value
                     }
                 }

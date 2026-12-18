@@ -69,20 +69,45 @@ enum StreamSurface {
     Subtitle,
 }
 
+/// The inputs to [`Engine::load`], bundled into one struct so the load
+/// signature stays within the argument limit as the contract grows.
+struct EngineLoadParams<'a> {
+    model_path: &'a Path,
+    language: Option<String>,
+    device_lang: Option<String>,
+    translate: bool,
+    threads: i32,
+    stream_ctx_right: Option<i32>,
+    lang_file: &'a Path,
+    backend_marker: &'a str,
+}
+
 impl Engine {
-    fn load(
-        model_path: &Path,
-        language: Option<String>,
-        device_lang: Option<String>,
-        translate: bool,
-        threads: i32,
-        stream_ctx_right: Option<i32>,
-        lang_file: &Path,
-    ) -> Result<Engine, String> {
+    fn load(params: EngineLoadParams<'_>) -> Result<Engine, String> {
+        let EngineLoadParams {
+            model_path,
+            language,
+            device_lang,
+            translate,
+            threads,
+            stream_ctx_right,
+            lang_file,
+            backend_marker,
+        } = params;
         if !model_path.is_file() {
             return Err(format!("model file not found: {}", model_path.display()));
         }
-        let model = transcribe_cpp::Model::load(model_path).map_err(|e| e.to_string())?;
+        // The hardware_backend marker is a request, not a promise: the
+        // backend module degrades an unhonorable Vulkan request to CPU
+        // (one-way, for the process) and reports what actually bound.
+        let requested = crate::backend::AsrBackend::parse(Some(backend_marker));
+        let loaded = crate::backend::load_model(model_path, requested)?;
+        log::info!(
+            "engine: hardware backend: requested={} effective={}",
+            requested.name(),
+            loaded.effective.name()
+        );
+        let model = loaded.model;
         let caps = model.capabilities().map_err(|e| e.to_string())?;
 
         let task = if translate && caps.supports_translate {
@@ -1227,15 +1252,16 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
     if let Some(name) = read_config(&files_dir.join(ACTIVE_MODEL_FILE)) {
         let path = files_dir.join("models").join(&name);
         notify_status(env, context, &format!("Loading model {}...", name));
-        return match Engine::load(
-            &path,
+        return match Engine::load(EngineLoadParams {
+            model_path: &path,
             language,
             device_lang,
             translate,
             threads,
             stream_ctx_right,
-            &files_dir.join(MODEL_LANGUAGE_FILE),
-        ) {
+            lang_file: &files_dir.join(MODEL_LANGUAGE_FILE),
+            backend_marker: &hardware_backend,
+        }) {
             Ok(engine) => {
                 notify_status(env, context, install_engine(engine));
                 Ok(())
