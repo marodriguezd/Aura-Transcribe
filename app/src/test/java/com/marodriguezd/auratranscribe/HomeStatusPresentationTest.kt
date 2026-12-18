@@ -107,6 +107,46 @@ class HomeStatusPresentationTest {
     }
 
     @Test
+    fun theLineNamesTheActiveModelAheadOfTheSentence() {
+        assertEquals(
+            "Parakeet TDT 0.6B v3 Q4 · Your text comes out cleaned up",
+            HomeStatusPresentation.lineText(
+                "Parakeet TDT 0.6B v3 Q4", "Your text comes out cleaned up"
+            ),
+        )
+    }
+
+    @Test
+    fun anUnknownModelNameLeavesTheSentenceAlone() {
+        // No model yet, or a file the catalogue does not carry:
+        // the line degrades to exactly the pre-V1.1 content — no
+        // placeholder, no invented name.
+        val sentence = "Your text comes out as-is"
+        assertEquals(sentence, HomeStatusPresentation.lineText(null, sentence))
+        assertEquals(sentence, HomeStatusPresentation.lineText("", sentence))
+        assertEquals(sentence, HomeStatusPresentation.lineText("  ", sentence))
+    }
+
+    @Test
+    fun thePipelineStateCarriesTheModelNameWithoutDisturbingTheMatrix() {
+        // The name rides the state the zone already consumes; the
+        // block matrix and the amber growth rule ignore it.
+        val named = HomePipelineState(
+            statusRes = 1001, cleaned = true, modelName = "Nemotron 3.5 Streaming 0.6B"
+        )
+        assertEquals(
+            listOf(HomeStatusBlock.STATUS_LINE),
+            HomeStatusPresentation.blocks(complete, named),
+        )
+        val namedWithFix = named.copy(fixLabelRes = 1003)
+        assertEquals(
+            listOf(HomeStatusBlock.PIPELINE_CARD),
+            HomeStatusPresentation.blocks(complete, namedWithFix),
+        )
+        assertNull(HomePipelineState().modelName)
+    }
+
+    @Test
     fun theEntryGlyphFollowsTheProducingSurface() {
         assertEquals(
             HomeEntryGlyph.MARK,
