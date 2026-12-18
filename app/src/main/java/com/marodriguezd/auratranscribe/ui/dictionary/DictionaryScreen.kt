@@ -2,27 +2,32 @@ package com.marodriguezd.auratranscribe.ui.dictionary
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -35,7 +40,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -43,7 +52,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.Locale
 
@@ -72,12 +83,17 @@ private sealed interface DictionaryDialog {
     data class TermDelete(val term: String) : DictionaryDialog
 }
 
-// The Dictionary destination in the Wispr schema of the Figma frame:
-// the title with the round + button, the pill search and the words
-// list with its centred empty state. Below the frame's fold the old
-// editor's remaining sections keep their order and behaviour — the
-// auto-learn switch, the pending candidates and the terms — and the
-// snippets entry the destination always carried closes the screen.
+// The Dictionary destination in the C1 grammar of the visual phase
+// (DV-6.2): two families, each with its own shape and its own add
+// action in its header. TÉRMINOS come first as green-tinted glass
+// chips carrying the house glyph — tap one to edit it, its × deletes
+// it. CORRECCIONES follow as glass cards in the from → to shape: the
+// misheard form muted, an arrow, the intended form plain; the pill
+// search sits under that family's header and filters its list, as
+// it always did. The pending candidates stay with the corrections
+// they would join, and the auto-learn switch keeps its place under
+// the subtitle. Nothing here promises the recogniser a bias: both
+// families feed the same deterministic final stage they always fed.
 // The state and every action stay in MainActivity; this is rendering
 // only, and the save lambdas run the old dialogs' exact validation.
 @Composable
@@ -101,29 +117,11 @@ fun DictionaryScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.nav_dictionary),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                FilledIconButton(
-                    onClick = { dialog = DictionaryDialog.WordEdit(null) },
-                    enabled = state.loaded,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.cw_add_word),
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.nav_dictionary),
+                style = AuraT3Type.ScreenHeadline,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
         item {
             Text(
@@ -166,17 +164,39 @@ fun DictionaryScreen(
             }
         }
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-                placeholder = { Text(stringResource(R.string.cw_search_hint)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                enabled = state.loaded,
-                shape = RoundedCornerShape(50),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            DictionarySectionHeader(
+                titleRes = R.string.cw_terms_title,
+                addDescription = stringResource(R.string.cw_terms_add),
+                addEnabled = state.loaded,
+                onAdd = { dialog = DictionaryDialog.TermEdit(null) },
+                modifier = Modifier.padding(top = 24.dp),
             )
+            Text(
+                text = stringResource(R.string.cw_terms_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+        }
+        if (state.terms.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.cw_terms_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                )
+            }
+        } else {
+            item {
+                TermsFlow(
+                    terms = state.terms,
+                    deleteDescription = stringResource(R.string.cw_delete_word),
+                    onEdit = { term -> dialog = DictionaryDialog.TermEdit(term) },
+                    onDelete = { term -> dialog = DictionaryDialog.TermDelete(term) },
+                )
+            }
         }
         if (state.candidates.isNotEmpty()) {
             item {
@@ -212,6 +232,28 @@ fun DictionaryScreen(
                 }
             }
         }
+        item {
+            DictionarySectionHeader(
+                titleRes = R.string.cw_corrections_title,
+                addDescription = stringResource(R.string.cw_add_word),
+                addEnabled = state.loaded,
+                onAdd = { dialog = DictionaryDialog.WordEdit(null) },
+                modifier = Modifier.padding(top = 24.dp),
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                placeholder = { Text(stringResource(R.string.cw_search_hint)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                enabled = state.loaded,
+                shape = RoundedCornerShape(50),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }
         if (state.words.isEmpty()) {
             item {
                 Column(
@@ -243,65 +285,18 @@ fun DictionaryScreen(
                 )
             }
         } else {
-            itemsIndexed(visibleWords, key = { _, word -> "word:$word" }) { index, word ->
-                EntryRow(
-                    text = word,
+            itemsIndexed(visibleWords, key = { _, word -> "word:$word" }) { _, word ->
+                CorrectionCard(
+                    line = word,
                     learned = word in state.learnedOrigins,
                     editDescription = stringResource(R.string.cw_edit_word),
                     deleteDescription = stringResource(R.string.cw_delete_word),
                     onEdit = { dialog = DictionaryDialog.WordEdit(word) },
                     onDelete = { dialog = DictionaryDialog.WordDelete(word) },
                 )
-                if (index < visibleWords.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
             }
         }
         item {
-            Text(
-                text = stringResource(R.string.cw_terms_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
-            )
-            Text(
-                text = stringResource(R.string.cw_terms_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (state.terms.isEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.cw_terms_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
-                )
-            }
-        } else {
-            itemsIndexed(state.terms, key = { _, term -> "term:$term" }) { index, term ->
-                EntryRow(
-                    text = term,
-                    learned = false,
-                    editDescription = stringResource(R.string.cw_edit_word),
-                    deleteDescription = stringResource(R.string.cw_delete_word),
-                    onEdit = { dialog = DictionaryDialog.TermEdit(term) },
-                    onDelete = { dialog = DictionaryDialog.TermDelete(term) },
-                )
-                if (index < state.terms.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
-        }
-        item {
-            AuraButton(
-                onClick = { dialog = DictionaryDialog.TermEdit(null) },
-                enabled = state.loaded,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.cw_terms_add))
-            }
             AuraButton(
                 onClick = onSnippetsClick,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -377,43 +372,193 @@ private fun filterWords(words: List<String>, query: String): List<String> {
     return words.filter { it.lowercase(Locale.ROOT).contains(needle) }
 }
 
+/** One family's header: its name and its own add action, a text
+ *  button whose spoken label is the action's own string (add a
+ *  term, add a word) while the visible label stays the short
+ *  "Add" both families share. */
 @Composable
-private fun EntryRow(
-    text: String,
+private fun DictionarySectionHeader(
+    @StringRes titleRes: Int,
+    addDescription: String,
+    addEnabled: Boolean,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f),
+        )
+        AuraTextButton(
+            onClick = onAdd,
+            enabled = addEnabled,
+            modifier = Modifier.semantics { contentDescription = addDescription },
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.cw_add),
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    }
+}
+
+/** The terms as a wrapping flow of chips, in file order. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TermsFlow(
+    terms: List<String>,
+    deleteDescription: String,
+    onEdit: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        terms.forEach { term ->
+            TermChip(
+                term = term,
+                deleteDescription = deleteDescription,
+                onEdit = { onEdit(term) },
+                onDelete = { onDelete(term) },
+            )
+        }
+    }
+}
+
+/** One term: a pill of green-tinted glass carrying the house glyph.
+ *  The body (glyph and word) is the edit action; the × at the end
+ *  deletes, behind the same confirm dialog the rows used. The word
+ *  itself paints in the plain on-surface tone over the tint — the
+ *  tint says which family it belongs to, the text stays reading
+ *  text. */
+@Composable
+private fun TermChip(
+    term: String,
+    deleteDescription: String,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    AuraGlassSurface(
+        shape = CircleShape,
+        tint = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onEdit)
+                    .padding(start = 14.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_aura_mark),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = term,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = deleteDescription,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/** One correction as a glass card in the from → to shape: a pair
+ *  line shows its misheard form muted, the arrow, and its intended
+ *  form plain; a line that is not a pair shows as it is, with no
+ *  arrow invented for it. The learned caption rides inside the
+ *  card, and edit/delete keep their visible buttons at the end —
+ *  the same dialogs behind them as the rows had. */
+@Composable
+private fun CorrectionCard(
+    line: String,
     learned: Boolean,
     editDescription: String,
     deleteDescription: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    AuraGlassSurface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(text = text, style = MaterialTheme.typography.bodyLarge)
-            if (learned) {
-                Text(
-                    text = stringResource(R.string.cw_origin_learned),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                when (val card = DictionaryWordPresentation.cardFor(line)) {
+                    is DictionaryWordCard.Pair -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = card.wrong,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp).size(20.dp),
+                        )
+                        Text(
+                            text = card.right,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    is DictionaryWordCard.Single -> Text(
+                        text = card.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                if (learned) {
+                    Text(
+                        text = stringResource(R.string.cw_origin_learned),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = editDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        IconButton(onClick = onEdit) {
-            Icon(
-                imageVector = Icons.Filled.Edit,
-                contentDescription = editDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = deleteDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = deleteDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
