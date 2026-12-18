@@ -119,7 +119,7 @@ class ModelsVisualContractTest {
                 "ui/models/ModelCardPresentation.kt"
         )
             .substringAfter("object ModelRingPolicy")
-            .substringBefore("data class ModelCardPresentation")
+            .substringBefore("\n}\n")
         assertFalse(policy.contains("size"))
         assertFalse(policy.contains("Size"))
         assertTrue(policy.contains("fun arcFraction(input: ModelRingInput)"))
