@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +69,11 @@ import com.marodriguezd.auratranscribe.WaveformEnvelope
  *    pointer consumers inside the composition are the two action
  *    circles' `clickable`, mirroring today's clickable circle wrappers
  *    (they consume their own taps; the root listener never sees them).
+ *    That fall-through only holds because the painted surfaces are
+ *    [BubbleSurface], never Material3 `Surface`: a `Surface` installs
+ *    a pointer-input node over its whole area, the host view then
+ *    claims every touch as dispatched-to-composition, and the root
+ *    listener starves (the 1.3.0 tap failure — see [BubbleSurface]).
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
  *    [WaveformEnvelope] math, frame rules and bar geometry as
  *    `WaveformView.onDraw`, fed by the same level values.
@@ -121,7 +125,7 @@ fun BubblePill(
 /** The resting brand square: the Aura mark owns it; state is badges. */
 @Composable
 private fun RestingSquare(state: BubblePillState) {
-    Surface(
+    BubbleSurface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.inverseSurface,
         shadowElevation = 6.dp,
@@ -140,7 +144,7 @@ private fun RestingSquare(state: BubblePillState) {
             )
             if (state.restingBadge) {
                 // 10 dp error dot, 6 dp from the top-end corner.
-                Surface(
+                BubbleSurface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
@@ -151,7 +155,7 @@ private fun RestingSquare(state: BubblePillState) {
             }
             if (state.pasteBadge) {
                 // 18 dp paste badge, 4 dp from the top-start corner.
-                Surface(
+                BubbleSurface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -202,7 +206,7 @@ private fun ActiveCapsule(
             }
             Spacer(Modifier.width(8.dp))
         }
-        Surface(
+        BubbleSurface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.inverseSurface,
             shadowElevation = 6.dp,
@@ -274,7 +278,7 @@ private fun ActionCircle(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Surface(
+    BubbleSurface(
         shape = CircleShape,
         color = background,
         shadowElevation = 6.dp,
