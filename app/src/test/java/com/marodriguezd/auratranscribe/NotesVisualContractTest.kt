@@ -79,8 +79,8 @@ class NotesVisualContractTest {
         val card = cardSource()
         assertTrue(card.contains("R.string.notes_edit"))
         assertTrue(card.contains("R.string.notes_delete"))
-        assertTrue(card.contains("NotesDialog.Edit(note)"))
-        assertTrue(card.contains("NotesDialog.Delete(note)"))
+        assertTrue(card.contains("IconButton(onClick = onEdit)"))
+        assertTrue(card.contains("IconButton(onClick = onDelete)"))
     }
 
     @Test
@@ -88,6 +88,8 @@ class NotesVisualContractTest {
         // Behaviour parity: add/edit and delete run through the
         // same two dialogs and the same activity lambdas.
         val source = screenSource()
+        assertTrue(source.contains("dialog = NotesDialog.Edit(note)"))
+        assertTrue(source.contains("dialog = NotesDialog.Delete(note)"))
         assertTrue(source.contains("is NotesDialog.Edit ->"))
         assertTrue(source.contains("is NotesDialog.Delete ->"))
         assertTrue(source.contains("onSaveNote(current.existing, typed)"))
