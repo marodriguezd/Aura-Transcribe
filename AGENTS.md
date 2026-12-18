@@ -294,7 +294,7 @@ different pipeline.
      guard (§8.1) — never by UI locale; an unknown language keeps the
      shipped English prompt, and a user-edited or custom prompt is
      never swapped. No localised prompt may be longer than the English
-     text it replaces (the local context budget is §8.4's chunking
+     text it replaces (the local context budget is §8.4's context-fit
      arithmetic); the cloud stage always uses the resolved body as
      before. **Enforced by:** `LocalizedRefinementPromptsTest`
      (selection, language × profile coverage, placeholder and length

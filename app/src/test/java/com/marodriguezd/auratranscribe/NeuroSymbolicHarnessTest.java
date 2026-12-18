@@ -243,14 +243,6 @@ public class NeuroSymbolicHarnessTest {
         return sb.toString();
     }
 
-    private static String reconstruct(java.util.List<NeuroSymbolicHarness.TextChunk> chunks) {
-        StringBuilder sb = new StringBuilder();
-        for (NeuroSymbolicHarness.TextChunk chunk : chunks) {
-            sb.append(chunk.separatorBefore).append(chunk.text);
-        }
-        return sb.toString();
-    }
-
     @Test
     public void estimateTokensIsConservativeAndCountsTemplateOverhead() {
         assertEquals(0, NeuroSymbolicHarness.estimateTokens(null));
@@ -350,44 +342,6 @@ public class NeuroSymbolicHarnessTest {
                 repeat('汉', 1464) + "${output}"));
         assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(
                 repeat('汉', 1480) + "${output}"));
-    }
-
-    @Test
-    public void splitIntoChunksRespectsBudgetAndReconstructsTheInput() {
-        String text = "Primera frase del dictado. Segunda frase con algo más de texto.\n"
-                + "Un segundo párrafo completo. Y otra frase final.";
-        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
-                NeuroSymbolicHarness.splitIntoChunks(text, 60);
-        assertTrue(chunks.size() > 1);
-        for (NeuroSymbolicHarness.TextChunk chunk : chunks) {
-            assertTrue("chunk over budget: " + chunk.text.length(),
-                    chunk.text.length() <= 60);
-        }
-        assertEquals("", chunks.get(0).separatorBefore);
-        assertEquals(text, reconstruct(chunks));
-    }
-
-    @Test
-    public void splitIntoChunksHardSplitsASingleOverlongWord() {
-        String word = repeat('a', 250);
-        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
-                NeuroSymbolicHarness.splitIntoChunks(word, 100);
-        assertEquals(3, chunks.size());
-        assertEquals(100, chunks.get(0).text.length());
-        assertEquals(100, chunks.get(1).text.length());
-        assertEquals(50, chunks.get(2).text.length());
-        assertEquals(word, reconstruct(chunks));
-    }
-
-    @Test
-    public void splitIntoChunksKeepsShortAndEmptyTextWhole() {
-        java.util.List<NeuroSymbolicHarness.TextChunk> chunks =
-                NeuroSymbolicHarness.splitIntoChunks("hola mundo", 100);
-        assertEquals(1, chunks.size());
-        assertEquals("hola mundo", chunks.get(0).text);
-        assertEquals("", chunks.get(0).separatorBefore);
-        assertTrue(NeuroSymbolicHarness.splitIntoChunks("", 100).isEmpty());
-        assertTrue(NeuroSymbolicHarness.splitIntoChunks(null, 100).isEmpty());
     }
 
     @Test

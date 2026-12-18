@@ -304,15 +304,17 @@ object NeuroSymbolicHarness {
         return LocalPrompt(withNoThinkDirective(cleanSystem), userPrompt)
     }
 
-    // Local context budgeting: token estimation, fit and chunking.
+    // Local context budgeting: token estimation and fit.
     //
     // The native engine refuses a prompt that comes within
     // ENGINE_CONTEXT_HEADROOM_TOKENS of the loaded context size, and the
     // JNI layer maps that refusal to null, which postVerify then reports
     // as an empty answer: without budgeting, a long dictation silently
-    // loses its LLM refinement. These helpers let the caller first raise
-    // the effective context (up to the bridge ceiling) and otherwise
-    // split the transcript into chunks that provably fit.
+    // loses its LLM refinement. These helpers let the caller raise the
+    // effective context (up to the bridge ceiling); the dictation is
+    // budget-capped and every storable prompt body is bound-capped
+    // (see worstCaseAssembledPromptTokens), so the assembled prompt
+    // always fits and no split path exists.
 
     /** Conservative chars-per-token divisor for alphabetic text: real
      *  tokenizers average better than this, so an estimate built on it
@@ -342,11 +344,9 @@ object NeuroSymbolicHarness {
      *  fit its own answer into the budget — the regime where the small
      *  on-device models drop and move whole sentences (observed in daily
      *  use, 2026-12-16). At the harness estimate of 2.0 chars/token this
-     *  is ≈2,048 characters, roughly two minutes of dictation; the
-     *  chunking boundary (≈4,600 characters, §1.5 of the study) sits far
-     *  above it, so a dictation this long no longer reaches the chunk
-     *  path either. Below the threshold the order guard in
-     *  {@link #postVerify} is the protection instead. */
+     *  is ≈2,048 characters, roughly two minutes of dictation. Below
+     *  the threshold the order guard in {@link #postVerify} is the
+     *  protection instead. */
     const val LLM_REFINEMENT_MAX_INPUT_TOKENS: Int =
         2 * DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS
 
@@ -368,9 +368,7 @@ object NeuroSymbolicHarness {
 
     /** The chars-per-token divisor that applies to {@code text}: the
      *  CJK divisor when the text is predominantly CJK characters, the
-     *  conservative alphabetic divisor otherwise. Callers converting a
-     *  token budget back into a character budget for a known text use
-     *  this too, so both directions agree on the same text. */
+     *  conservative alphabetic divisor otherwise. */
     @JvmStatic
     fun charsPerToken(text: String?): Double {
         return if (isPredominantlyCjk(text)) {
@@ -538,120 +536,6 @@ object NeuroSymbolicHarness {
         return worstCaseAssembledPromptTokens(promptBody) <= MAX_WORST_CASE_PROMPT_TOKENS
     }
 
-    /** One piece of a split transcript. {@code separatorBefore} is the
-     *  separator that preceded this piece in the original text ("", " "
-     *  or "\n"), so concatenating separator + text over all chunks
-     *  reproduces the input exactly. */
-    class TextChunk(text: String?, separatorBefore: String?) {
-        @JvmField
-        val text: String = text ?: ""
-
-        @JvmField
-        val separatorBefore: String = separatorBefore ?: ""
-    }
-
-    /**
-     * Splits {@code text} into chunks of at most {@code maxChunkChars}
-     * characters, preferring paragraph boundaries, then sentence
-     * boundaries, then word boundaries; a single word longer than the
-     * budget is hard-split. The input is expected to be whitespace
-     * normalized (single spaces, single "\n" between paragraphs), as
-     * {@link #preProcess} produces.
-     */
-    @JvmStatic
-    fun splitIntoChunks(text: String?, maxChunkChars: Int): List<TextChunk> {
-        val chunks = ArrayList<TextChunk>()
-        if (text == null || text.isEmpty()) return chunks
-        val budget = Math.max(1, maxChunkChars)
-        if (text.length <= budget) {
-            chunks.add(TextChunk(text, ""))
-            return chunks
-        }
-        val units = ArrayList<Array<String>>()
-        val paragraphs = text.split("\n")
-        for (i in paragraphs.indices) {
-            if (paragraphs[i].isEmpty()) continue
-            addParagraphUnits(units, paragraphs[i], if (i == 0) "" else "\n", budget)
-        }
-        var current: StringBuilder? = null
-        var currentSeparator = ""
-        for (unit in units) {
-            val cur = current
-            if (cur == null) {
-                current = StringBuilder(unit[1])
-                currentSeparator = unit[0]
-                continue
-            }
-            if (cur.length + unit[0].length + unit[1].length <= budget) {
-                cur.append(unit[0]).append(unit[1])
-            } else {
-                chunks.add(TextChunk(cur.toString(), currentSeparator))
-                current = StringBuilder(unit[1])
-                currentSeparator = unit[0]
-            }
-        }
-        if (current != null) chunks.add(TextChunk(current.toString(), currentSeparator))
-        if (chunks.isNotEmpty()) {
-            val first = chunks[0]
-            chunks[0] = TextChunk(first.text, "")
-        }
-        return chunks
-    }
-
-    private fun addParagraphUnits(
-        units: MutableList<Array<String>>, paragraph: String,
-        separatorBefore: String, budget: Int
-    ) {
-        if (paragraph.length <= budget) {
-            units.add(arrayOf(separatorBefore, paragraph))
-            return
-        }
-        val sentences = paragraph.split(Regex("(?<=[.!?…])\\s+"))
-        var first = true
-        for (sentence in sentences) {
-            if (sentence.isEmpty()) continue
-            addSentenceUnits(units, sentence, if (first) separatorBefore else " ", budget)
-            first = false
-        }
-    }
-
-    private fun addSentenceUnits(
-        units: MutableList<Array<String>>, sentence: String,
-        separatorBefore: String, budget: Int
-    ) {
-        var pendingSeparator = separatorBefore
-        val group = StringBuilder()
-        for (word in sentence.split(" ")) {
-            if (word.isEmpty()) continue
-            if (word.length > budget) {
-                if (group.length > 0) {
-                    units.add(arrayOf(pendingSeparator, group.toString()))
-                    group.setLength(0)
-                    pendingSeparator = " "
-                }
-                var k = 0
-                while (k < word.length) {
-                    val piece = word.substring(k, Math.min(word.length, k + budget))
-                    units.add(arrayOf(if (k == 0) pendingSeparator else "", piece))
-                    k += budget
-                }
-                pendingSeparator = " "
-                continue
-            }
-            if (group.length == 0) {
-                group.append(word)
-            } else if (group.length + 1 + word.length <= budget) {
-                group.append(' ').append(word)
-            } else {
-                units.add(arrayOf(pendingSeparator, group.toString()))
-                pendingSeparator = " "
-                group.setLength(0)
-                group.append(word)
-            }
-        }
-        if (group.length > 0) units.add(arrayOf(pendingSeparator, group.toString()))
-    }
-
     @JvmStatic
     fun postVerify(
         llmOutput: String?,
@@ -800,7 +684,7 @@ object NeuroSymbolicHarness {
     }
 
     /** Sentences of a whitespace-normalized text: paragraphs first, then
-     *  the same sentence boundary {@link #splitIntoChunks} prefers. */
+     *  sentence boundaries after terminal punctuation. */
     private fun splitSentences(text: String?): List<String> {
         val sentences = ArrayList<String>()
         if (text == null || text.isEmpty()) return sentences
