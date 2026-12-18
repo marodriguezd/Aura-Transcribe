@@ -131,7 +131,7 @@ class WaveformView : View {
         val radius = barWidth / 2f
         val rowWidth = BAR_COUNT * barWidth + (BAR_COUNT - 1) * gap
         val start = (w - rowWidth) / 2f
-        val minHeight = minOf(barWidth * 1.15f, h.toFloat())
+        val minHeight = WaveformEnvelope.minBarHeight(barWidth, h.toFloat())
         val maxHeight = h * MAX_BAR_HEIGHT_FRACTION
         val centerY = h / 2f
 
