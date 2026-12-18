@@ -58,6 +58,22 @@ class HomeVisualContractTest {
     }
 
     @Test
+    fun statusLineNamesTheActiveModelThroughThePresentationModel() {
+        // The board's line heads the sentence with the active
+        // model's catalogue name: the composition goes through
+        // the pure lineText join over the state's modelName, so
+        // an unknown name degrades to the sentence alone.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val line = source.substringAfter("private fun StatusLine")
+            .substringBefore("private fun HeroSection")
+        assertTrue(line.contains("HomeStatusPresentation.lineText("))
+        assertTrue(line.contains("pipeline.modelName"))
+        val presentation = mainSource("ui/home/HomeStatusPresentation.kt")
+        assertTrue(presentation.contains("fun lineText(modelName: String?, statusSentence: String)"))
+        assertTrue(presentation.contains("val modelName: String? = null"))
+    }
+
+    @Test
     fun amberCardIsTheStrongTertiaryGlass() {
         // The failure card is the kit's glass at Strong strength
         // over the tertiary container — the decided amber — with
