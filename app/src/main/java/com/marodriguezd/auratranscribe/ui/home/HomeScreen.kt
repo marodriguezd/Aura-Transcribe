@@ -2,11 +2,8 @@ package com.marodriguezd.auratranscribe.ui.home
 
 import android.content.res.Configuration
 import android.text.format.DateFormat
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,17 +22,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,49 +38,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.DictationHistory
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraCard
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 import java.text.NumberFormat
 import java.util.Date
 
-/** The setup checklist as done flags, one per step; the card stays
- *  until the two essentials (model and overlay) are both in place. */
-data class HomeSetupState(
-    val modelDone: Boolean,
-    val overlayDone: Boolean,
-    val accessibilityDone: Boolean,
-) {
-    val complete: Boolean get() = modelDone && overlayDone
-}
-
-/** The AI-cleanup card: its status line, whether it is the cleaned
- *  state (which the frame marks with the status pill) and the label of
- *  the fix action once the activity's probe has armed one. */
-data class HomePipelineState(
-    @StringRes val statusRes: Int? = null,
-    val cleaned: Boolean = false,
-    @StringRes val fixLabelRes: Int? = null,
-)
-
-// The Home destination in the Wispr schema of the Figma frame: the
-// dictation hero with its bubble mock, the stats as one inline row,
-// the history as a flat list and the cleanup card with its pill. The
-// state and every action stay in MainActivity; this is rendering only.
+// The Home destination in the I2 shape of the visual phase
+// (DV-6.1, «Grabar primero»): the record disc as the hero, the
+// ready word as the largest quiet type, the status zone as one
+// slim line that grows into the amber card on a problem, and the
+// history as glass cards below. The state classes live with their
+// presentation model in HomeStatusPresentation.kt. The state and
+// every action stay in MainActivity; this is rendering only.
 @Composable
 fun HomeScreen(
     setup: HomeSetupState,
@@ -106,6 +91,7 @@ fun HomeScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(entries, query) { DictationHistory.search(entries, query) }
+    val statusBlocks = HomeStatusPresentation.blocks(setup, pipeline)
     val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -119,14 +105,19 @@ fun HomeScreen(
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
         }
-        if (!setup.complete) {
+        item { HeroSection(onStartDictating) }
+        statusBlocks.forEach { block ->
             item {
-                SetupCard(setup, onModelStepClick, onOverlayStepClick, onAccessibilityStepClick)
+                when (block) {
+                    HomeStatusBlock.SETUP_CARD -> SetupCard(
+                        setup, onModelStepClick, onOverlayStepClick, onAccessibilityStepClick
+                    )
+                    HomeStatusBlock.PIPELINE_CARD -> PipelineCard(pipeline, onPipelineFixClick)
+                    HomeStatusBlock.STATUS_LINE -> StatusLine(pipeline)
+                }
             }
         }
-        item { HeroCard(onStartDictating) }
         item { StatsRow(entries, onStatsClick) }
-        item { PipelineCard(pipeline, onPipelineFixClick) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -173,21 +164,18 @@ fun HomeScreen(
             itemsIndexed(
                 visible,
                 key = { index, entry -> "${entry.timestampMillis}:$index" },
-            ) { index, entry ->
+            ) { _, entry ->
                 val time = remember(entry.timestampMillis) {
                     DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
                 }
-                HistoryEntryRow(
+                HistoryEntryCard(
                     entry = entry,
                     caption = "${historyDayLabel(entry.timestampMillis)} · $time",
                     onCopy = { onCopyEntry(entry) },
                     onDelete = { onDeleteEntry(entry) },
                 )
-                if (index < visible.lastIndex) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
             }
-            item { Spacer(Modifier.size(16.dp)) }
+            item { Spacer(Modifier.size(4.dp)) }
         }
         item { NotesCard(onNotesClick) }
     }
@@ -200,11 +188,12 @@ private fun SetupCard(
     onOverlayStepClick: () -> Unit,
     onAccessibilityStepClick: () -> Unit,
 ) {
-    AuraCard(Modifier.padding(bottom = 16.dp)) {
+    AmberCard(Modifier.padding(bottom = 16.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.setup_card_title),
                 style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.tertiary,
             )
             Text(
                 text = stringResource(R.string.setup_card_subtitle),
@@ -226,6 +215,125 @@ private fun SetupCard(
                 onAccessibilityStepClick,
             )
         }
+    }
+}
+
+// The amber protagonist card of the status zone (DV-2 + DV-6.1's
+// failure rule): the kit's glass at Strong strength over the
+// tertiary container — the deep amber of the dark scheme, its M3
+// tonal derivation in light (DV-5) — with the body text held on
+// the surface color so only the title carries the amber voice.
+// A problem is a state, and this is how a state looks on Home.
+@Composable
+private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    AuraGlassSurface(
+        modifier = modifier,
+        tint = MaterialTheme.colorScheme.tertiaryContainer,
+        strength = GlassStrength.Strong,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
+    }
+}
+
+// The slim status line: the pipeline's one status sentence and its
+// readiness dot in tinted glass. Single-line by contract — the
+// sentence truncates with an ellipsis rather than wrapping, so the
+// zone stays one line tall however long a locale runs.
+@Composable
+private fun StatusLine(pipeline: HomePipelineState) {
+    val statusRes = pipeline.statusRes ?: return
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .background(
+                        if (HomeStatusPresentation.lineLit(pipeline)) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        CircleShape,
+                    )
+            )
+            Text(
+                text = stringResource(statusRes),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+    }
+}
+
+// The I2 hero (DV-6.1, «Grabar primero»): the record action is the
+// screen — a large disc carrying the Aura waveform mark on the
+// house green gradient with a soft glow, the ready word as the
+// largest quiet type (the T3 rest register, AuraT3Type.StateWord)
+// and the shipped steps line as its caption. The disc is the one
+// action: it runs the same start flow the pre-V1 hero card's
+// button ran, and it carries that button's label as its content
+// description. At rest the word names the ready state — the same
+// status_ready string the bubble and the IME already speak.
+@Composable
+private fun HeroSection(onStartDictating: () -> Unit) {
+    val description = stringResource(R.string.home_start_button)
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(208.dp)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(primary.copy(alpha = 0.28f), Color.Transparent)
+                        ),
+                        CircleShape,
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(132.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(secondary, primary)))
+                    .clickable(role = Role.Button, onClick = onStartDictating)
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_aura_mark),
+                    contentDescription = null,
+                    // The mark's own strokes are white and the disc
+                    // is the house green in both schemes.
+                    tint = Color.White,
+                    modifier = Modifier.size(76.dp),
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.status_ready),
+            style = AuraT3Type.StateWord,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            text = stringResource(R.string.home_start_steps),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
@@ -256,87 +364,6 @@ private fun SetupRow(number: String, done: Boolean, label: String, onClick: () -
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 12.dp),
         )
-    }
-}
-
-// The frame's hero: the start card with the bubble mock at its right —
-// a rounded outline holding the mint pill and the keyboard dot grid.
-// The mock is decoration; the button is the card's one action.
-@Composable
-private fun HeroCard(onStartDictating: () -> Unit) {
-    AuraCard(Modifier.padding(bottom = 16.dp)) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.home_start_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    text = stringResource(R.string.home_start_steps),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-                )
-                Button(
-                    onClick = onStartDictating,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) {
-                    Text(stringResource(R.string.home_start_button))
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(20.dp),
-                    )
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .clearAndSetSemantics {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        .padding(horizontal = 20.dp, vertical = 7.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Mic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(
-                    modifier = Modifier.padding(top = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    repeat(3) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            repeat(4) {
-                                Box(
-                                    Modifier
-                                        .size(5.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                .copy(alpha = 0.35f),
-                                            CircleShape,
-                                        )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -382,7 +409,7 @@ private fun StatsRow(entries: List<DictationHistory.Entry>, onClick: () -> Unit)
 private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     val statusRes = pipeline.statusRes
     val fixLabelRes = pipeline.fixLabelRes
-    AuraCard(Modifier.padding(bottom = 16.dp)) {
+    AmberCard(Modifier.padding(bottom = 16.dp)) {
         Column {
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
@@ -392,6 +419,7 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
                     Text(
                         text = stringResource(R.string.home_pipeline_title),
                         style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
                     Text(
                         text = if (statusRes != null) stringResource(statusRes) else "",
@@ -422,89 +450,144 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     }
 }
 
+// One history entry as a tinted-glass card (DV-6.1): the surface
+// chip at the left, the day-and-time caption with the measured
+// duration at its right when the surface recorded one, and the
+// text as calm reading. The whole card keeps the row's copy tap;
+// the delete button and the raw-text expander keep their actions.
 @Composable
-private fun HistoryEntryRow(
+private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
     caption: String,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onCopy)
-            .padding(vertical = 12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = entry.text,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            if (entry.hasRawText()) {
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clickable { rawShown = !rawShown },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onCopy)
+                .padding(16.dp),
+        ) {
+            EntryGlyphChip(entry.surface)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = stringResource(
-                            if (rawShown) {
-                                R.string.home_history_hide_raw
-                            } else {
-                                R.string.home_history_show_raw
-                            }
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp),
+                        text = caption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
-                }
-                if (rawShown) {
-                    Column(Modifier.padding(start = 8.dp)) {
+                    val duration = HomeHistoryFormat.durationText(entry.durationMs)
+                    if (duration != null) {
                         Text(
-                            text = stringResource(R.string.home_history_raw_label),
-                            style = MaterialTheme.typography.labelMedium,
+                            text = duration,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = entry.rawText ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                 }
+                Text(
+                    text = entry.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                if (entry.hasRawText()) {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { rawShown = !rawShown },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = stringResource(
+                                if (rawShown) {
+                                    R.string.home_history_hide_raw
+                                } else {
+                                    R.string.home_history_show_raw
+                                }
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                    }
+                    if (rawShown) {
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(
+                                text = stringResource(R.string.home_history_raw_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = entry.rawText ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.home_history_delete),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.home_history_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    }
+}
+
+// The entry chip: a tonal circle keyed to the producing surface —
+// the waveform mark on the primary container for the bubble, the
+// note glyph on the tertiary container for file transcriptions,
+// the microphone on the secondary container for the rest.
+@Composable
+private fun EntryGlyphChip(surface: String?) {
+    val glyph = HomeHistoryFormat.glyphFor(surface)
+    val container = when (glyph) {
+        HomeEntryGlyph.MARK -> MaterialTheme.colorScheme.primaryContainer
+        HomeEntryGlyph.NOTE -> MaterialTheme.colorScheme.tertiaryContainer
+        HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.secondaryContainer
+    }
+    val content = when (glyph) {
+        HomeEntryGlyph.MARK -> MaterialTheme.colorScheme.onPrimaryContainer
+        HomeEntryGlyph.NOTE -> MaterialTheme.colorScheme.onTertiaryContainer
+        HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Box(
+        modifier = Modifier.size(44.dp).background(container, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(
+                when (glyph) {
+                    HomeEntryGlyph.MARK -> R.drawable.ic_aura_mark
+                    HomeEntryGlyph.NOTE -> R.drawable.ic_note
+                    HomeEntryGlyph.MIC -> R.drawable.ic_mic
+                }
+            ),
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
 
 @Composable
 private fun NotesCard(onClick: () -> Unit) {
-    AuraCard {
+    AuraGlassSurface {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
