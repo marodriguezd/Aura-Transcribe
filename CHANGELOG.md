@@ -2,6 +2,79 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.2] - 2026-12-18 (versionCode 68)
+
+### Changed
+- **Every surface wears one tinted-glass Verdigrís material.** A
+  single glass kit — the slate-green tint at three strengths, the
+  house squircle shapes, a blur policy measured per window kind —
+  now carries the whole interface. Inside the app and the keyboard
+  the glass is tinted translucency; the two overlay windows (the
+  floating bubble and the caption ribbon) add real blur-behind
+  where the device offers cross-window blur, over the identical
+  tint, so the fallback is invisible. The light theme derives
+  tonally from the same tokens.
+- **Home is record-first.** A 132 dp hero disc with the waveform
+  mark starts dictation, the ready state is the largest quiet word
+  on the screen, and the dictation history reads as glass cards
+  carrying the real measured duration. The status compresses to
+  one slim line — which now names the active model, read from the
+  download catalogue as the single source of display names — and
+  grows into an amber protagonist card when setup is incomplete
+  or a pipeline fix is armed. The bottom bar floats in glass with
+  the squircle selected indicator.
+- **Dictionary reads as two clear families.** Terms are green
+  glass chips; corrections are cards that read wrong form → right
+  form with the arrow between, each family with its own add
+  action.
+- **Style profiles are cards.** Each profile shows its name, its
+  one-line description and a fixed before → after example; the
+  active profile's card is the protagonist, and editing opens
+  from the card. The prompt editor gains a budget meter that runs
+  the write path's own worst-case token computation against its
+  cap — a character count would lie in both directions — warming
+  from green to amber to the error colour as the body approaches
+  the bound.
+- **Settings groups and Notes are glass cards.** Settings keeps
+  the same five groups, inventory and order, each group a glass
+  card with its controls unchanged. Notes is a reading room: wide
+  glass cards with the note's first line as title, the body in
+  reading measure and the date quiet at the foot — the entry
+  stores only timestamp and text, so no origin or duration is
+  shown. Notes stays a satellite screen, without the shell's
+  bottom bar.
+- **Model packs carry a ring whose arc is progress and whose size
+  is always a number.** A pure ring policy takes no size input at
+  all; the size label sits at the ring's centre in every state,
+  and the pack being downloaded is its card's protagonist,
+  following the piece actually moving. The classic dialogs shared
+  with the post-processing screen keep their form, and the
+  downloaded-bytes reading does not ship: the download service
+  reports an integer percent, and bytes derived from it would be
+  fabricated precision.
+- **The floating bubble is one glass material in two sizes.** The
+  resting square, the capsule and the expanded card share the
+  tinted glass, and the overlay blur routes through the kit's
+  window policy behind an identical gate. The board's horizontal
+  resting pill does not ship: the resting glyph and the
+  coexisting corner badges are pinned behaviour (§11.1), and the
+  resting square's size feeds the window geometry. The touch
+  contract from 1.3.1 holds — the glass paints no touch blocker.
+- **The keyboard is one glass material, and dictating grows its
+  panel.** Bar, partial card and squircle keys share the tinted
+  glass, the glass-on-glass key distinction carried by tint step,
+  edge and sheen. While dictating, the panel grows by cut on the
+  state grammar: the status word is the largest type on the
+  surface, the oversized waveform is the only thing that moves
+  with the voice, and cancel and confirm keep their fixed slots.
+  The IME owner-anchor plumbing from 1.3.1 is byte-untouched.
+- **The live-caption ribbon is a glass strip.** Full caption
+  width in the tinted glass, the word still being heard in mint
+  at full alpha, finals in the standard text colour, and window
+  blur by the same overlay policy. §11.2 is untouched — the
+  stabilizer, the windowing, the measurer and the lag constants
+  are exactly as before.
+
 ## [1.3.1] - 2026-12-18 (versionCode 67)
 
 ### Fixed
