@@ -143,13 +143,13 @@ What the official docs and production build logs establish:
 
 ## 6. Open items before submission (not blockers for this preparation)
 
-- **Store icon**: done 2026-12-12 — `fastlane/metadata/android/en-US/
-  images/icon.png` is a 512×512 PNG rendered from the adaptive icon's
-  vector sources (background radial gradient + foreground ring, pulse
-  arcs and microphone), stroke-only paths rendered without fill, per
-  the design. If the on-device launcher icon ever shows a solid black
-  disc inside the ring instead, the vector's default fill is the cause
-  and both the vector and this export should be revisited together.
+- **Store icon**: done 2026-12-12, redesigned 2026-12-18 (design C,
+  the 1.3.0 icon) — `fastlane/metadata/android/en-US/images/icon.png`
+  is a 512×512 PNG rendered from the icon masters in `tool/icon/`
+  (slate radial-gradient ground, Verdigris waveform bars and the two
+  subtitle lines), by `tool/icon/generate_icon.py`, which also
+  regenerates the adaptive-icon vector layers and the legacy mipmap
+  set from the same geometry.
 - **Recipe iterations** to expect at submission: the rustup srclib pin
   (drafted at the version evidenced in a Nov 2025 production log),
   `LIBCLANG_PATH` for bindgen, possible `CARGO_BUILD_JOBS` tuning, and

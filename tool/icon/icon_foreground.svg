@@ -1,0 +1,11 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><defs>
+  <radialGradient id="groundGrad" cx="50%" cy="46%" r="75%">
+    <stop offset="0%" stop-color="#1B1E29"/>
+    <stop offset="55%" stop-color="#14161E"/>
+    <stop offset="100%" stop-color="#11131A"/>
+  </radialGradient>
+  <linearGradient id="barGrad" x1="0" y1="151.5" x2="0" y2="320.5" gradientUnits="userSpaceOnUse">
+    <stop offset="0%" stop-color="#A5D48B"/>
+    <stop offset="100%" stop-color="#85D7AE"/>
+  </linearGradient>
+</defs><g transform="translate(256 256) scale(1.15) translate(-256 -273.25)"><g><rect x="124.9" y="215.5" width="21" height="41" rx="10.5" fill="url(#barGrad)"/><rect x="165.1" y="200" width="21" height="72" rx="10.5" fill="url(#barGrad)"/><rect x="205.3" y="176" width="21" height="120" rx="10.5" fill="url(#barGrad)"/><rect x="245.5" y="151.5" width="21" height="169" rx="10.5" fill="url(#barGrad)"/><rect x="285.7" y="176" width="21" height="120" rx="10.5" fill="url(#barGrad)"/><rect x="325.9" y="200" width="21" height="72" rx="10.5" fill="url(#barGrad)"/><rect x="366.1" y="215.5" width="21" height="41" rx="10.5" fill="url(#barGrad)"/><rect x="150" y="336" width="212" height="20" rx="10" fill="#ECE8E5"/><rect x="193.5" y="375" width="125" height="20" rx="10" fill="#ECE8E5"/></g></g></svg>
