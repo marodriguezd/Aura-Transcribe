@@ -76,11 +76,22 @@ impl Engine {
         threads: i32,
         stream_ctx_right: Option<i32>,
         lang_file: &Path,
+        backend_marker: &str,
     ) -> Result<Engine, String> {
         if !model_path.is_file() {
             return Err(format!("model file not found: {}", model_path.display()));
         }
-        let model = transcribe_cpp::Model::load(model_path).map_err(|e| e.to_string())?;
+        // The hardware_backend marker is a request, not a promise: the
+        // backend module degrades an unhonorable Vulkan request to CPU
+        // (one-way, for the process) and reports what actually bound.
+        let requested = crate::backend::AsrBackend::parse(Some(backend_marker));
+        let loaded = crate::backend::load_model(model_path, requested)?;
+        log::info!(
+            "engine: hardware backend: requested={} effective={}",
+            requested.name(),
+            loaded.effective.name()
+        );
+        let model = loaded.model;
         let caps = model.capabilities().map_err(|e| e.to_string())?;
 
         let task = if translate && caps.supports_translate {
@@ -1206,6 +1217,7 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
             threads,
             stream_ctx_right,
             &files_dir.join(MODEL_LANGUAGE_FILE),
+            &hardware_backend,
         ) {
             Ok(engine) => {
                 notify_status(env, context, install_engine(engine));

@@ -15,6 +15,15 @@ license = "GPL-3.0-only"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# P7 GPU spike: compile ggml's Vulkan backend into transcribe-cpp
+# (TRANSCRIBE_VULKAN=ON). Off by default — a build without this feature
+# contains no Vulkan code and behaves exactly like the CPU-only builds
+# before it, whatever the hardware_backend marker says. Enabling it in
+# the shipped build is gated on the device measurement in
+# scripts/bench_gpu.sh; see the spike report.
+vulkan = ["transcribe-cpp/vulkan"]
+
 [dependencies]
 aura-core = { path = "crates/aura-core" }
 cpal = "0.15"
