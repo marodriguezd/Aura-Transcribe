@@ -26,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,7 +88,7 @@ fun BubbleCard(
     modifier: Modifier = Modifier,
 ) {
     val surfaceAlpha = (state.surfaceAlpha.coerceIn(0, 255)) / 255f
-    Surface(
+    BubbleSurface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = surfaceAlpha),
         border = BorderStroke(
