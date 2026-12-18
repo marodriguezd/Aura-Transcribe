@@ -2,17 +2,23 @@ package com.marodriguezd.auratranscribe.ui.style
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,21 +34,27 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.StyleContexts
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraCard
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-/** One preset card as MainActivity renders it: a prompt profile with
- *  its label and the two pinned texts (the short description and the
- *  example sentence in that style). [resolved] marks the profile the
- *  viewed context resolves to — its own rule, else the global one. */
+/** One profile card as MainActivity renders it: a prompt profile
+ *  with its label and the two pinned texts (the short description
+ *  and the example sentence in that style). [resolved] marks the
+ *  profile the viewed context resolves to — its own rule, else the
+ *  global one. [custom] marks the user's own profiles, the ones
+ *  whose card carries the Edit action into the prompt editor. */
 data class StyleProfileItem(
     val id: String,
     val label: String,
     @StringRes val descRes: Int,
     @StringRes val exampleRes: Int,
     val resolved: Boolean,
+    val custom: Boolean = false,
 )
 
 /** The Style destination as MainActivity renders it: the viewed
@@ -70,17 +82,19 @@ private val CONTEXT_LABELS: List<Pair<String, Int>> = listOf(
     StyleContexts.OTHER to R.string.pp_style_context_other,
 )
 
-// The Style destination in the Wispr schema of the Figma frame: the
-// title, the context tabs as one segmented pill bar, the viewed
-// context's applies line and the preset cards — the resolved one
-// expanded with its description as the Verdigris chip and its example
-// sentence, the rest folded to title, description and a chevron. The
-// context card the frame does not draw (which context is active, the
-// Use and Automatic actions, the Automatic explanation) keeps its old
-// order and behaviour between the applies line and the cards, and the
-// frame's closing note ends the screen. The state and every action
-// stay in MainActivity; this is rendering only, and the lambdas run
-// the old binds' exact writes.
+// The Style destination in the Wispr schema, re-skinned by the
+// visual phase (DV-6.3 · E1 «Perfiles como tarjetas»): the title in
+// the T3 rest register, the context tabs as one segmented pill bar,
+// the viewed context's applies line, the context card in the kit's
+// tinted glass (its inventory and behaviour untouched), and one
+// glass card per profile — name in large type, the one-line
+// description, and the fixed before → after example strip at the
+// foot. The resolved profile's card is the protagonist: a primary
+// halo around the glass and the house «Activo» pill. A custom
+// profile's card carries its Edit action, and the new-profile entry
+// sits quietly below the stack. The state and every action stay in
+// MainActivity; this is rendering only, and the lambdas run the old
+// binds' exact writes.
 @Composable
 fun StyleScreen(
     state: StyleState,
@@ -88,6 +102,8 @@ fun StyleScreen(
     onUseClick: () -> Unit,
     onAutoClick: () -> Unit,
     onSelectProfile: (String) -> Unit,
+    onEditProfile: (String) -> Unit,
+    onNewProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -97,7 +113,7 @@ fun StyleScreen(
         item {
             Text(
                 text = stringResource(R.string.nav_style),
-                style = MaterialTheme.typography.headlineSmall,
+                style = AuraT3Type.ScreenHeadline,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
         }
@@ -113,7 +129,7 @@ fun StyleScreen(
             }
         }
         item {
-            AuraCard(
+            AuraGlassSurface(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -149,8 +165,33 @@ fun StyleScreen(
             StylePresetCard(
                 profile = profile,
                 onClick = { onSelectProfile(profile.id) },
+                onEditClick = { onEditProfile(profile.id) },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .heightIn(min = 48.dp)
+                    .clickable(onClick = onNewProfile)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.pp_style_new_profile),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
         item {
             Text(
@@ -202,47 +243,99 @@ private fun ContextTabs(
     }
 }
 
+// One profile as an E1 card in the kit's tinted glass: the name in
+// large type with the «Activo» pill when this is the profile the
+// viewed context resolves to (its card also wears the primary halo
+// and is the stack's protagonist), the one-line description under
+// it, the Edit action on a custom profile's card, and at the foot
+// the example strip — the one raw dictation line and what this
+// profile makes of it. The strip is a fixed factory example (the
+// same sentence every card shares, rendered in the profile's own
+// tone), never a live run of the user's dictation. The whole card
+// keeps the old tap: it writes the profile as the viewed context's
+// rule. The glass paints no pointer node of its own (the kit's
+// contract), so the clickable lives on the content, the caller's
+// deliberate choice as in Inicio's history cards.
 @Composable
 private fun StylePresetCard(
     profile: StyleProfileItem,
     onClick: () -> Unit,
+    onEditClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AuraCard(onClick = onClick, modifier = modifier) {
-        Column(Modifier.padding(16.dp)) {
+    val halo = if (profile.resolved) {
+        Modifier.border(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = AuraSquircleLarge,
+        )
+    } else {
+        Modifier
+    }
+    AuraGlassSurface(modifier = modifier.then(halo)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = profile.label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
                 if (profile.resolved) {
                     AuraChip(
-                        label = stringResource(profile.descRes),
+                        label = stringResource(R.string.pp_style_active_badge),
                         selected = true,
                         onClick = null,
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                }
+                if (profile.custom) {
+                    AuraTextButton(
+                        onClick = onEditClick,
+                        modifier = Modifier.padding(start = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.pp_style_edit))
+                    }
                 }
             }
-            if (profile.resolved) {
+            Text(
+                text = stringResource(profile.descRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = AuraSquircleSmall,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.pp_style_example_raw),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .size(16.dp),
+                )
                 Text(
                     text = stringResource(profile.exampleRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            } else {
-                Text(
-                    text = stringResource(profile.descRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -301,11 +394,21 @@ private fun StyleScreenPreviewContent() {
                     exampleRes = R.string.pp_style_example_very_casual,
                     resolved = false,
                 ),
+                StyleProfileItem(
+                    id = "My style",
+                    label = "My style",
+                    descRes = R.string.pp_style_desc_custom,
+                    exampleRes = R.string.pp_style_example_default,
+                    resolved = false,
+                    custom = true,
+                ),
             ),
         ),
         onSelectContext = {},
         onUseClick = {},
         onAutoClick = {},
         onSelectProfile = {},
+        onEditProfile = {},
+        onNewProfile = {},
     )
 }

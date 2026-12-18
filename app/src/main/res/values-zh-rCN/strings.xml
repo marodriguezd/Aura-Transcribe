@@ -210,6 +210,7 @@
     <string name="pp_models_error">无法获取模型</string>
     <string name="pp_prompt">系统提示词</string>
     <string name="pp_prompt_profile">提示词</string>
+    <string name="pp_prompt_budget">%1$d / %2$d 令牌</string>
     <string name="pp_prompt_default_name">默认</string>
     <string name="pp_prompt_formal_name">正式</string>
     <string name="pp_prompt_casual_name">随意</string>
@@ -245,6 +246,9 @@
     <string name="pp_style_auto_activated">自动风格已开启 — 由您听写所在的应用选择风格</string>
     <string name="pp_style_auto_explains">自动模式会根据您听写所在的应用选择风格：聊天应用使用“个人”，工作聊天使用“工作”，邮件应用使用“邮件”，其余应用使用“其他”。为某个具体应用设置的规则仍然优先。</string>
     <string name="pp_style_footer_note">开启 AI 清理听写时将应用此风格。</string>
+    <string name="pp_style_active_badge">启用中</string>
+    <string name="pp_style_edit">编辑</string>
+    <string name="pp_style_new_profile">新建风格</string>
     <string name="pp_prompt_new">新建</string>
     <string name="pp_prompt_delete">删除</string>
     <string name="pp_prompt_reset">恢复</string>

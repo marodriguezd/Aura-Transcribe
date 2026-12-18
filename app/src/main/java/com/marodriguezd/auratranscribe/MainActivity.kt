@@ -487,7 +487,9 @@ class MainActivity : AppCompatActivity() {
                     onSelectContext = { selectStyleContext(it) },
                     onUseClick = { toggleActiveStyleContext() },
                     onAutoClick = { toggleStyleAuto() },
-                    onSelectProfile = { applyStyleCardToContext(it) }
+                    onSelectProfile = { applyStyleCardToContext(it) },
+                    onEditProfile = { openPromptEditor(it) },
+                    onNewProfile = { openPromptEditorForNew() }
                 )
             }
         }
@@ -714,7 +716,8 @@ class MainActivity : AppCompatActivity() {
                     label = promptLabel(id) ?: "",
                     descRes = styleDescRes(id),
                     exampleRes = styleExampleRes(id),
-                    resolved = id == resolvedId
+                    resolved = id == resolvedId,
+                    custom = !PromptProfiles.isBuiltInId(id)
                 )
             }
         )
@@ -749,6 +752,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * The E1 card's Edit action: the prompt editor opens on that very
+     * profile, its custom management unfolded — the editor honours
+     * the requested id as its initial selection when it still exists.
+     */
+    private fun openPromptEditor(profileId: String) {
+        val intent = Intent(this, PostProcessSettingsActivity::class.java)
+        intent.putExtra(
+            PostProcessSettingsActivity.EXTRA_PROMPT_PROFILE_ID, profileId
+        )
+        startActivity(intent)
+    }
+
+    /**
+     * The E1 new-profile entry below the card stack: the prompt
+     * editor opens on its Custom fold, where the New action and its
+     * name dialog live, exactly as checking the Custom chip lands.
+     */
+    private fun openPromptEditorForNew() {
+        val intent = Intent(this, PostProcessSettingsActivity::class.java)
+        intent.putExtra(PostProcessSettingsActivity.EXTRA_PROMPT_OPEN_CUSTOM, true)
+        startActivity(intent)
     }
 
     /**
