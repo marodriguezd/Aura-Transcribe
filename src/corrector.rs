@@ -99,6 +99,45 @@ pub fn set_files_dir(dir: &Path) {
     *FILES_DIR.lock().unwrap_or_else(|p| p.into_inner()) = Some(dir.to_path_buf());
 }
 
+/// The directory the engine reads its marker/dictionary files from,
+/// once `set_files_dir` has run (every surface's init does).
+pub fn files_dir() -> Option<PathBuf> {
+    FILES_DIR.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// The persistent dictionary's spellings as ASR vocabulary-bias
+/// candidates (the P7 spike seam in `crate::vocab_bias`), in priority
+/// order: replacement pairs' right sides first — the words the user
+/// demonstrably says and wants written that way — then single terms,
+/// then multi-word terms, each group in dictionary order. Raw: the
+/// caller shapes the list (dedupe, cap). Empty when no dictionary is
+/// loaded. This is a *hint list for the recogniser*; the dictionary
+/// itself stays sovereign over the final text (§8.5 of AGENTS.md).
+pub fn bias_candidates() -> Vec<String> {
+    let Some(dict) = load_dict() else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut counts: Vec<usize> = dict.pairs.keys().copied().collect();
+    counts.sort_unstable();
+    for count in counts {
+        for pair in &dict.pairs[&count] {
+            out.push(pair.right.clone());
+        }
+    }
+    for term in &dict.single {
+        out.push(term.text.clone());
+    }
+    let mut counts: Vec<usize> = dict.multi.keys().copied().collect();
+    counts.sort_unstable();
+    for count in counts {
+        for term in &dict.multi[&count] {
+            out.push(term.text.clone());
+        }
+    }
+    out
+}
+
 pub fn correct_if_enabled(text: &str) -> String {
     if text.trim().is_empty() {
         return text.to_string();
