@@ -140,6 +140,16 @@ public class BackupArchiveTest {
         assertInvalid("{\"version\":1,\"prompts\":{\"my-profile\":7}}");
     }
 
+    @Test
+    public void anOverBoundPromptBodyIsRejected() {
+        // A prompt body the store would refuse (over the local
+        // context bound) fails the import validation loudly instead
+        // of being dropped silently when the backup is applied.
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 5300; i++) body.append('a');
+        assertInvalid("{\"version\":1,\"prompts\":{\"big\":\"" + body + "\"}}");
+    }
+
     private void assertInvalid(String json) {
         try {
             BackupArchive.parse(json);
