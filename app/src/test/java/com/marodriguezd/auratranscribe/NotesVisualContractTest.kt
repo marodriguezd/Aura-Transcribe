@@ -1,0 +1,116 @@
+package com.marodriguezd.auratranscribe
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Structural pins for the visual phase's V3 Notas (DV-6.5 · N1
+ * «Lectura primero»), in the [RepoSource] pattern of
+ * `HomeVisualContractTest`: the properties no JVM seam can
+ * exercise — the reading cards' glass, the T3 headline, the date
+ * at the foot, the actions' survival — are pinned against the
+ * sources. The runtime-testable card reading has its own suite
+ * (`NoteCardPresentationTest`).
+ */
+class NotesVisualContractTest {
+
+    private fun screenSource(): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/" +
+            "ui/notes/NotesScreen.kt"
+    )
+
+    private fun cardSource(): String = screenSource()
+        .substringAfter("private fun NoteCard")
+        .substringBefore("private fun NoteEditDialog")
+
+    @Test
+    fun theHeadlineUsesTheT3ScreenRegister() {
+        val source = screenSource()
+        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
+        assertTrue(source.contains("R.string.notes_title"))
+    }
+
+    @Test
+    fun theNewNoteActionIsTheHousePillInTheHeader() {
+        // The board's «+ Nueva nota» pill: the house primary pill
+        // beside the headline, opening the same editor the FAB
+        // opened, under its own spoken label. The FAB is gone.
+        val source = screenSource()
+        assertTrue(source.contains("AuraButton("))
+        assertTrue(source.contains("R.string.notes_add"))
+        assertTrue(source.contains("NotesDialog.Edit(null)"))
+        assertFalse(source.contains("FloatingActionButton"))
+    }
+
+    @Test
+    fun notesAreTintedGlassReadingCards() {
+        // Kit glass, the title/body reading coming from the
+        // JVM-tested presentation model, the whole card still
+        // copying on tap as the old row did.
+        val card = cardSource()
+        assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("NoteCardPresentation.cardFor(note.text)"))
+        assertTrue(card.contains(".clickable(onClick = onCopy)"))
+        assertTrue(card.contains("card.title"))
+        assertTrue(card.contains("card.body"))
+    }
+
+    @Test
+    fun theDateSitsQuietAtTheFootOfTheCard() {
+        // The date renders after the body inside the card, in the
+        // quiet small register — never above the text as the old
+        // row had it.
+        val card = cardSource()
+        assertTrue(card.contains("text = timeLabel"))
+        assertTrue(card.contains("MaterialTheme.typography.bodySmall"))
+        assertTrue(
+            card.indexOf("text = timeLabel") >
+                card.indexOf("card.body")
+        )
+    }
+
+    @Test
+    fun editAndDeleteStayVisibleOnTheCard() {
+        // Behaviour parity: the card's edit and delete are the
+        // same visible icon buttons with the same spoken labels,
+        // opening the same dialogs — never hidden behind a
+        // gesture the old screen did not have.
+        val card = cardSource()
+        assertTrue(card.contains("R.string.notes_edit"))
+        assertTrue(card.contains("R.string.notes_delete"))
+        assertTrue(card.contains("IconButton(onClick = onEdit)"))
+        assertTrue(card.contains("IconButton(onClick = onDelete)"))
+    }
+
+    @Test
+    fun bothDialogsStillBackTheScreen() {
+        // Behaviour parity: add/edit and delete run through the
+        // same two dialogs and the same activity lambdas.
+        val source = screenSource()
+        assertTrue(source.contains("dialog = NotesDialog.Edit(note)"))
+        assertTrue(source.contains("dialog = NotesDialog.Delete(note)"))
+        assertTrue(source.contains("is NotesDialog.Edit ->"))
+        assertTrue(source.contains("is NotesDialog.Delete ->"))
+        assertTrue(source.contains("onSaveNote(current.existing, typed)"))
+        assertTrue(source.contains("onDeleteNote(current.note)"))
+    }
+
+    @Test
+    fun theCardInventsNoMetadata() {
+        // The store holds only timestamp and text (the N3 flag of
+        // the design round): the card must not promise an origin,
+        // a duration or any other field the entry does not have.
+        val card = cardSource()
+        assertFalse(card.contains("duration"))
+        assertFalse(card.contains("origin"))
+        assertFalse(card.contains("note.text.length"))
+    }
+
+    @Test
+    fun theOldRowGrammarIsGone() {
+        val source = screenSource()
+        assertFalse(source.contains("private fun NoteRow"))
+        assertFalse(source.contains("TopAppBar("))
+    }
+}
