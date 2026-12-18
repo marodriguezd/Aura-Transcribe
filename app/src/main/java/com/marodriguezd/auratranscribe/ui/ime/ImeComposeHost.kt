@@ -28,9 +28,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * the input view is attached by the IME framework to the keyboard
  * window — no Activity, no `ComponentActivity`. Compose needs three
  * owners discoverable from the view tree before it will compose; this
- * host is all three and registers itself on the [ComposeView] before
- * the view is returned from `onCreateInputView` (the view-tree lookup
- * checks the view's own tags first):
+ * host is all three, and they are registered at **two** levels,
+ * because Compose looks them up at two different heights:
+ *
+ * - On the [ComposeView] itself, before the view leaves
+ *   `onCreateInputView`: the composition-time lookups
+ *   (`LocalLifecycleOwner` and friends) walk up from inside the
+ *   composition and pass the view, so its own tags answer them.
+ * - On the window's **content child**, at attach time, by
+ *   [ImeInputAnchorFrame] — the frame around the [ComposeView] that
+ *   the service actually returns. Creating the composition resolves
+ *   the window recomposer first, and that resolution anchors at the
+ *   direct child of `android.R.id.content` (the framework's
+ *   `parentPanel` in the IME window, **above** the returned view) and
+ *   walks up from there only: tags on the `ComposeView` are below the
+ *   anchor and invisible to it, and no platform code installs owners
+ *   on a service window's decor chain. Without the frame the lookup
+ *   throws `ViewTreeLifecycleOwner not found from …/parentPanel`
+ *   inside `setInputView` — the 1.3.0 device crash this split fixes.
+ *   The overlay hosts (bubble, subtitles) need no frame: their view
+ *   is added straight to the `WindowManager`, so it **is** its own
+ *   anchor and the first level suffices.
  *
  * ```
  * create()            performRestore(null) + ON_CREATE   (before the return)
@@ -128,6 +146,14 @@ class ImeComposeHost(context: Context) :
             }
         })
     }
+
+    /** The view the service returns from `onCreateInputView`: [view]
+     * inside the anchor frame that installs this host's owners on the
+     * window's content child at attach time (see the class doc for
+     * why the bare [view] cannot be returned). Everything else the
+     * service and the composition touch is [view]; only the
+     * framework-facing hand-off goes through the frame. */
+    val inputView: View = ImeInputAnchorFrame(context, this, view)
 
     /** One-shot setup, before the view is returned from
      * `onCreateInputView`. Restores the (empty, in an IME) saved-state
