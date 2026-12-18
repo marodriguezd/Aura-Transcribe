@@ -313,6 +313,7 @@
     <string name="cw_origin_learned">Imparata dalle tue correzioni</string>
     <string name="cw_pair_invalid">Una coppia di sostituzione richiede testo su entrambi i lati di =&gt;</string>
     <string name="cw_pair_hint">Suggerimento: se Aura capisce sempre male una parola, inserisci una coppia come madriz =&gt; Madrid e la forma sbagliata verrà sostituita automaticamente.</string>
+    <string name="cw_corrections_title">Correzioni</string>
     <string name="cw_terms_title">Termini</string>
     <string name="cw_terms_subtitle">Nomi, marchi e gergo con la loro grafia corretta. Quando una parola dettata somiglia a uno di questi termini, Aura scrive il termine al suo posto — già dalla prima volta che viene capita male, prima che esista qualsiasi correzione.</string>
     <string name="cw_terms_empty">Ancora nessun termine. Aggiungi i nomi e le parole che vuoi vengano scritti esattamente bene.</string>

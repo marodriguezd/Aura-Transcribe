@@ -316,6 +316,7 @@
     <string name="cw_origin_learned">从你的纠正中学到的</string>
     <string name="cw_pair_invalid">替换词对需要在 =&gt; 两侧都填写内容</string>
     <string name="cw_pair_hint">提示：如果 Aura 总是听错某个词，可输入 madriz =&gt; Madrid 这样的词对，错误形式会被自动替换。</string>
+    <string name="cw_corrections_title">纠正</string>
     <string name="cw_terms_title">术语</string>
     <string name="cw_terms_subtitle">带有正确拼写的名称、品牌和行话。当听写的词听起来像其中某个术语时，Aura 会改为写出该术语——即使是第一次听错、在任何纠正存在之前。</string>
     <string name="cw_terms_empty">还没有术语。添加你希望被准确写出的名称和词语。</string>

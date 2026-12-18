@@ -313,6 +313,7 @@
     <string name="cw_origin_learned">Aus deinen Korrekturen gelernt</string>
     <string name="cw_pair_invalid">Ein Ersetzungspaar braucht Text auf beiden Seiten von =&gt;</string>
     <string name="cw_pair_hint">Tipp: Wenn Aura ein Wort immer falsch versteht, gib ein Paar wie madriz =&gt; Madrid ein, und die falsche Form wird automatisch ersetzt.</string>
+    <string name="cw_corrections_title">Korrekturen</string>
     <string name="cw_terms_title">Begriffe</string>
     <string name="cw_terms_subtitle">Namen, Marken und Fachwörter mit ihrer korrekten Schreibweise. Klingt ein diktiertes Wort wie einer dieser Begriffe, schreibt Aura stattdessen den Begriff — schon beim ersten Verhören, bevor es irgendeine Korrektur gibt.</string>
     <string name="cw_terms_empty">Noch keine Begriffe. Füge die Namen und Wörter hinzu, die genau richtig geschrieben werden sollen.</string>
