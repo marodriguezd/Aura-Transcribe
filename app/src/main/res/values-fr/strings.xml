@@ -207,6 +207,7 @@
     <string name="pp_models_error">Impossible de récupérer les modèles</string>
     <string name="pp_prompt">Invite système</string>
     <string name="pp_prompt_profile">Profil d\'invite</string>
+    <string name="pp_prompt_budget">%1$d sur %2$d jetons</string>
     <string name="pp_prompt_default_name">Par défaut</string>
     <string name="pp_prompt_formal_name">Formel</string>
     <string name="pp_prompt_casual_name">Décontracté</string>

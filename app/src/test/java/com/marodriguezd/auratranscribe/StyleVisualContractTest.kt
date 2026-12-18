@@ -82,4 +82,33 @@ class StyleVisualContractTest {
         assertTrue(activity.contains("PostProcessSettingsActivity.EXTRA_PROMPT_PROFILE_ID"))
         assertTrue(activity.contains("PostProcessSettingsActivity.EXTRA_PROMPT_OPEN_CUSTOM"))
     }
+
+    @Test
+    fun theEditorHonoursTheStyleScreenEntries() {
+        // The editor's initial selection runs through the pure
+        // entry rule, fed by the two intent extras — with no extras
+        // (the Settings entries) the rule reduces to the selection
+        // the editor always opened with.
+        val source = mainSource("PostProcessSettingsActivity.kt")
+        assertTrue(source.contains("StyleChips.editorEntrySelection("))
+        assertTrue(source.contains("EXTRA_PROMPT_PROFILE_ID"))
+        assertTrue(source.contains("EXTRA_PROMPT_OPEN_CUSTOM"))
+    }
+
+    @Test
+    fun theEditorMeterRunsTheWritePathsOwnComputation() {
+        // The budget meter under the prompt editor is driven by
+        // PromptBudget — the harness's worst-case measure and cap,
+        // the same numbers PromptProfiles.write enforces — and the
+        // meter's views live in the layout beside the editor.
+        val source = mainSource("PostProcessSettingsActivity.kt")
+        assertTrue(source.contains("PromptBudget.worstCaseTokens(body)"))
+        assertTrue(source.contains("PromptBudget.band(body)"))
+        assertTrue(source.contains("R.string.pp_prompt_budget"))
+        val layout = RepoSource.read(
+            "app/src/main/res/layout/activity_post_process_settings.xml"
+        )
+        assertTrue(layout.contains("progress_prompt_budget"))
+        assertTrue(layout.contains("txt_prompt_budget"))
+    }
 }

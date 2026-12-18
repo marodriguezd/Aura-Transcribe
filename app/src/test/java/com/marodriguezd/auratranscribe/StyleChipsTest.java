@@ -101,6 +101,44 @@ public class StyleChipsTest {
     }
 
     @Test
+    public void editorEntryHonoursAnExistingRequestedProfile() {
+        assertEquals(CUSTOM_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, CUSTOM_ID, false, WITH_CUSTOMS));
+        assertEquals("Work notes", StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, "Work notes", false, WITH_CUSTOMS));
+    }
+
+    @Test
+    public void editorEntryRequestBeatsTheCustomFold() {
+        assertEquals(CUSTOM_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, CUSTOM_ID, true, WITH_CUSTOMS));
+    }
+
+    @Test
+    public void editorEntryIgnoresAnUnknownRequest() {
+        assertEquals(PromptProfiles.FORMAL_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, "No such profile", false, WITH_CUSTOMS));
+        assertEquals(PromptProfiles.CASUAL_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.DEFAULT_ID, "No such profile", false, WITH_CUSTOMS));
+    }
+
+    @Test
+    public void editorEntryOpenCustomLandsWhereTheChipLands() {
+        assertEquals(CUSTOM_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, null, true, WITH_CUSTOMS));
+        assertEquals(PromptProfiles.DEFAULT_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.FORMAL_ID, null, true, NO_CUSTOMS));
+    }
+
+    @Test
+    public void editorEntryWithoutRequestIsTheInitialSelection() {
+        assertEquals(PromptProfiles.CASUAL_ID, StyleChips.editorEntrySelection(
+                PromptProfiles.DEFAULT_ID, null, false, WITH_CUSTOMS));
+        assertEquals(CUSTOM_ID, StyleChips.editorEntrySelection(
+                CUSTOM_ID, null, false, WITH_CUSTOMS));
+    }
+
+    @Test
     public void firstRunSkipKeepsTheDefaultBase() {
         assertEquals(PromptProfiles.DEFAULT_ID,
                 StyleChips.firstRunProfile(PromptProfiles.CASUAL_ID, true));

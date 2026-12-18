@@ -213,6 +213,7 @@
     <string name="pp_models_error">Could not fetch models</string>
     <string name="pp_prompt">System prompt</string>
     <string name="pp_prompt_profile">Prompt</string>
+    <string name="pp_prompt_budget">%1$d of %2$d tokens</string>
     <string name="pp_prompt_default_name">Default</string>
     <string name="pp_prompt_formal_name">Formal</string>
     <string name="pp_prompt_casual_name">Casual</string>

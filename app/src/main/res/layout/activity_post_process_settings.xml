@@ -349,6 +349,22 @@
                             android:inputType="textMultiLine"/>
                     </com.google.android.material.textfield.TextInputLayout>
 
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progress_prompt_budget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        app:indicatorColor="?attr/colorPrimary"
+                        app:trackCornerRadius="2dp"/>
+
+                    <TextView
+                        android:id="@+id/txt_prompt_budget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant"/>
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_open_style"
                         style="@style/Widget.Material3.Button.TextButton"
