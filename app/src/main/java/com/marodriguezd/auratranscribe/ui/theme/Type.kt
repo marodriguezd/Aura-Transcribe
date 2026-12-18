@@ -117,3 +117,54 @@ val AuraTypography = Typography(
         letterSpacing = 0.5.sp,
     ),
 )
+
+/**
+ * The T3 registers of the visual phase (DV-3, decided 2026-12-18:
+ * «Estados protagonistas»). The M3 scale above stays the working
+ * scale of the unmigrated screens; these named styles are the two
+ * registers the migrated surfaces speak in:
+ *
+ * - **Rest is expressive.** A screen at rest has one big word —
+ *   the destination's name on the app screens («Inicio» on board
+ *   `dv3-3`), [ScreenHeadline].
+ * - **Working, the state is the typography.** While Aura records
+ *   or refines, the state word («Grabando») is the largest type
+ *   on the surface, larger than any screen headline: [StateWord].
+ *   The signal (the waveform) sits with it; the quiet facts around
+ *   it (timer, hint) take [StateCaption].
+ *
+ * Surfaces consume these by name, never by copying the numbers:
+ * the register is a design decision, and it lives here exactly
+ * once.
+ */
+object AuraT3Type {
+
+    /** The rest register: a screen's own headline word. */
+    val ScreenHeadline: TextStyle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = 0.sp,
+    )
+
+    /** The protagonist register: the working state's word, the
+     * largest type on its surface while the state lasts. */
+    val StateWord: TextStyle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 40.sp,
+        lineHeight = 48.sp,
+        letterSpacing = 0.sp,
+    )
+
+    /** The quiet line that accompanies the state word (elapsed
+     * time, the localised hint): present, never competing. */
+    val StateCaption: TextStyle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp,
+    )
+}

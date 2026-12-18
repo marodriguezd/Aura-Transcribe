@@ -1,0 +1,109 @@
+package com.marodriguezd.auratranscribe.ui.theme
+
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sign
+
+/**
+ * The house squircle: a rounded rect whose corner arcs follow a
+ * superellipse (exponent 4) instead of a circle — the corners are
+ * fuller, the straights longer, which is the shape the visual
+ * phase's boards specify for the glass furniture, the floating
+ * bar's selected indicator and the IME keys («Squircle · 24–28 dp»
+ * on board `dv2-2`; Miguel's standing note that the indicator must
+ * be an exact squircle, not a pill).
+ *
+ * Implemented on the plain Compose `Path` API on purpose: the
+ * pinned Compose BOM (1.13.1) carries `androidx.graphics:graphics-shapes`
+ * only as a transitive dependency of Material3, and the kit does
+ * not take a direct dependency the version catalogue does not
+ * declare. The corner arc is sampled at [ARC_SEGMENTS] points,
+ * which at UI sizes is indistinguishable from the true curve.
+ *
+ * The radius is clamped to half the short side, exactly like a
+ * rounded rect: a 64×32 indicator with a 16 dp radius is a true
+ * squircle, not a stadium.
+ */
+class AuraSquircleShape(private val cornerRadius: Dp) : Shape {
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val radius = min(
+            with(density) { cornerRadius.toPx() },
+            min(size.width, size.height) / 2f,
+        )
+        return Outline.Generic(squirclePath(size, radius))
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is AuraSquircleShape && other.cornerRadius == cornerRadius
+
+    override fun hashCode(): Int = cornerRadius.hashCode()
+
+    override fun toString(): String = "AuraSquircleShape(cornerRadius=$cornerRadius)"
+
+    private fun squirclePath(size: Size, radius: Float): Path {
+        val width = size.width
+        val height = size.height
+        val path = Path()
+        if (radius <= 0f) {
+            path.addRect(size.toRect())
+            return path
+        }
+        path.moveTo(radius, 0f)
+        path.lineTo(width - radius, 0f)
+        cornerArc(path, centerX = width - radius, centerY = radius, fromDeg = -90f, radius = radius)
+        path.lineTo(width, height - radius)
+        cornerArc(path, centerX = width - radius, centerY = height - radius, fromDeg = 0f, radius = radius)
+        path.lineTo(radius, height)
+        cornerArc(path, centerX = radius, centerY = height - radius, fromDeg = 90f, radius = radius)
+        path.lineTo(0f, radius)
+        cornerArc(path, centerX = radius, centerY = radius, fromDeg = 180f, radius = radius)
+        path.close()
+        return path
+    }
+
+    /**
+     * Appends one corner arc starting at angle [fromDeg] (degrees,
+     * screen coordinates: 0° = +x, 90° = +y) and sweeping 90°. Each
+     * sample maps the circle point through the superellipse power,
+     * which pulls the arc's midpoint outward along the diagonal —
+     * the visible difference from a circular corner.
+     */
+    private fun cornerArc(path: Path, centerX: Float, centerY: Float, fromDeg: Float, radius: Float) {
+        for (step in 1..ARC_SEGMENTS) {
+            val theta = Math.toRadians((fromDeg + 90f * step / ARC_SEGMENTS).toDouble())
+            val cos = Math.cos(theta).toFloat()
+            val sin = Math.sin(theta).toFloat()
+            path.lineTo(
+                centerX + radius * sign(cos) * abs(cos).pow(SUPERELLIPSE_EXPONENT),
+                centerY + radius * sign(sin) * abs(sin).pow(SUPERELLIPSE_EXPONENT),
+            )
+        }
+    }
+
+    private companion object {
+        /** 2/n for the exponent-4 superellipse. */
+        const val SUPERELLIPSE_EXPONENT: Float = 0.5f
+        const val ARC_SEGMENTS: Int = 12
+    }
+}
+
+/** The glass furniture's squircle (board range 24–28 dp). */
+val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(AuraGlass.CornerRadius)
+
+/** Cards and panels inside the glass line. */
+val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(18.dp)
+
+/** Keys and the selected indicator: half the short side of a
+ * 32 dp-tall indicator, so the shape is a true squircle there. */
+val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)

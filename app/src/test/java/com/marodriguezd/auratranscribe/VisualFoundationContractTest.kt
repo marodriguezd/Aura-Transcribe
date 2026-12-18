@@ -1,0 +1,102 @@
+package com.marodriguezd.auratranscribe
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Structural pins for the visual phase's foundation kit (V0), in
+ * the [RepoSource] pattern of `BubbleTouchDispatchContractTest`:
+ * the properties no JVM seam can exercise (a composable's paint
+ * chain, a policy file's purity, a panel's absence of animation)
+ * are pinned against the sources, and the runtime-testable parts
+ * have their own suites (`GlassBlurPolicyTest`,
+ * `AuraStateGrammarTest`).
+ */
+class VisualFoundationContractTest {
+
+    private fun mainSource(relative: String): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/$relative"
+    )
+
+    @Test
+    fun glassSurfaceInstallsNoPointerInputAndNoMaterialSurface() {
+        // The 1.3.0 tap failure's lesson, applied to the new kit:
+        // the glass paints like BubbleSurface — graphicsLayer,
+        // border, background, clip — and never claims touches.
+        val source = mainSource("ui/components/AuraGlassSurface.kt")
+        assertFalse(source.contains("pointerInput("))
+        assertFalse(source.contains("androidx.compose.ui.input.pointer"))
+        assertFalse(source.contains("import androidx.compose.material3.Surface"))
+        val plainSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
+        assertFalse(plainSurfaceCall.containsMatchIn(source))
+    }
+
+    @Test
+    fun glassSurfaceDefaultsAreTheDecidedRecipe() {
+        val source = mainSource("ui/components/AuraGlassSurface.kt")
+        assertTrue(source.contains("shape: Shape = AuraSquircleLarge"))
+        assertTrue(source.contains("strength: GlassStrength = GlassStrength.Standard"))
+        assertTrue(source.contains("contentColorFor(tint)"))
+    }
+
+    @Test
+    fun glassTokensCarryTheBoardNumbers() {
+        val source = mainSource("ui/theme/Glass.kt")
+        assertTrue(source.contains("val CornerRadius: Dp = 26.dp"))
+        assertTrue(source.contains("Standard(0.84f)"))
+        assertTrue(source.contains("const val BLUR_BEHIND_RADIUS_DP: Float = 24f"))
+    }
+
+    @Test
+    fun blurPolicyStaysPureAndNamesItsVerdicts() {
+        // The policy is JVM-tested, which only works while it has
+        // no Android imports; the per-kind verdicts are pinned so
+        // a quiet edit cannot re-route a window kind.
+        val source = mainSource("ui/theme/GlassBlurPolicy.kt")
+        assertFalse(source.contains("import android"))
+        assertTrue(
+            source.contains(
+                "GlassWindowKind.ACTIVITY -> GlassMechanism.TINTED_TRANSLUCENCY"
+            )
+        )
+        assertTrue(
+            source.contains(
+                "GlassWindowKind.IME -> GlassMechanism.TINTED_TRANSLUCENCY"
+            )
+        )
+        assertTrue(source.contains("GlassWindowKind.OVERLAY ->"))
+        assertTrue(source.contains("CROSS_WINDOW_BLUR_MIN_SDK: Int = 31"))
+    }
+
+    @Test
+    fun squircleShapeAndT3RegistersExist() {
+        val shapes = mainSource("ui/theme/Shapes.kt")
+        assertTrue(shapes.contains("class AuraSquircleShape"))
+        assertTrue(shapes.contains("SUPERELLIPSE_EXPONENT: Float = 0.5f"))
+        val type = mainSource("ui/theme/Type.kt")
+        assertTrue(type.contains("object AuraT3Type"))
+        assertTrue(type.contains("val StateWord: TextStyle"))
+        assertTrue(type.contains("val ScreenHeadline: TextStyle"))
+        // The existing scale is untouched for unmigrated screens.
+        assertTrue(type.contains("val AuraTypography = Typography("))
+    }
+
+    @Test
+    fun statePanelCarriesNoAnimationImports() {
+        // DV-4: on a working surface only the signal animates;
+        // the panel that hosts the discrete states must not grow
+        // chrome animation of its own.
+        val source = mainSource("ui/components/AuraStatePanel.kt")
+        assertFalse(source.contains("import androidx.compose.animation"))
+        assertFalse(source.contains("Animatable"))
+        assertTrue(source.contains("AuraStateGeometry.ActionSlot"))
+    }
+
+    @Test
+    fun selectedIndicatorIsTheSquircle() {
+        val source = mainSource("ui/components/AuraSelectedIndicator.kt")
+        assertTrue(source.contains("shape = AuraSquircleSmall"))
+        assertTrue(source.contains(".size(width = 64.dp, height = 32.dp)"))
+    }
+}
