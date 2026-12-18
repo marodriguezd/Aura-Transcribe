@@ -459,7 +459,6 @@ class PostProcessor(
             val userPrompt: String
             val maxTokens: Int
             val contextSize: Int
-            val chunkJobs: List<LocalChunkJob>?
             val configuredContextSize =
                     LocalLlmBridge.clampContextSize(settings.getLocalContextSize())
             if (forceRequest) {
@@ -479,7 +478,6 @@ class PostProcessor(
                         configuredContextSize,
                         NeuroSymbolicHarness.estimatePromptTokens(systemPrompt, userPrompt),
                         maxTokens)
-                chunkJobs = null
             } else {
                 var effectivePrompt = PromptTemplate.select(
                         resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt)
@@ -496,11 +494,33 @@ class PostProcessor(
                 // and an unknown language leaves every prompt as
                 // shipped. The cloud path never sees any of this.
                 val dictationLanguage = settings.getDictationLanguage()
-                if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                val builtInProfileId = if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                    settings.getBuiltInProfileIdForApp(appPackage)
+                } else {
+                    null
+                }
+                if (builtInProfileId != null) {
                     val localizedBody = LocalizedRefinementPrompts.presetBody(
-                            dictationLanguage,
-                            settings.getBuiltInProfileIdForApp(appPackage))
+                            dictationLanguage, builtInProfileId)
                     if (localizedBody != null) effectivePrompt = localizedBody
+                }
+                if (!isVoiceEditMode && !isDefaultBuiltIn && builtInProfileId == null
+                        && !NeuroSymbolicHarness.promptBodyFitsLocalContext(effectivePrompt)) {
+                    // A user body stored before the write-side bound
+                    // existed (or edited by hand) can still overflow
+                    // the local context with a short dictation: the
+                    // ceiling measures the assembled prompt, not the
+                    // dictation. Like the over-budget rule above, the
+                    // local stage then delivers the deterministic text
+                    // instead of loading the model. The stored body is
+                    // left untouched, and the cloud stage — which has
+                    // no such ceiling — keeps using it verbatim.
+                    infoLog("Local LLM skipped: stored prompt body exceeds the local "
+                            + "context bound ("
+                            + (effectivePrompt?.length ?: 0)
+                            + " chars) — deterministic text delivered")
+                    deliverLocalSuccess(handle, callback, fallbackText)
+                    return
                 }
                 val localPrompt =
                         NeuroSymbolicHarness.buildLocalPrompt(
@@ -518,21 +538,16 @@ class PostProcessor(
                         LocalLlmBridge.DEFAULT_MAX_TOKENS)
                 val promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
                         systemPrompt, userPrompt)
-                val fittedContextSize = NeuroSymbolicHarness.contextSizeForFit(
+                // The fitted context is the whole strategy: the
+                // dictation is budget-capped, the stored body is
+                // bound-capped and the shipped prompts are measured,
+                // so the assembled prompt always fits at the ceiling.
+                // Anything that still overflowed would be refused by
+                // the engine and reported as an empty answer, which
+                // the verification below turns into the deterministic
+                // fallback — there is no split path.
+                contextSize = NeuroSymbolicHarness.contextSizeForFit(
                         configuredContextSize, promptTokens, maxTokens)
-                contextSize = fittedContextSize
-                if (isVoiceEditMode || NeuroSymbolicHarness.promptFitsContext(
-                        promptTokens, maxTokens, fittedContextSize)) {
-                    chunkJobs = null
-                } else {
-                    // The whole dictation does not fit even at the context
-                    // ceiling: generate it in chunks that provably fit,
-                    // verify each chunk against its own invariants and
-                    // concatenate. Voice-edit requests keep the single-shot
-                    // path above (their input is a selection, not a stream).
-                    chunkJobs = buildLocalChunkJobs(effectivePrompt, isDefaultBuiltIn,
-                            pre, context, fittedContextSize, dictationLanguage)
-                }
             }
 
             val threads = settings.getLocalThreads()
@@ -574,71 +589,35 @@ class PostProcessor(
 
             val genStartNs = System.nanoTime()
             val finalDelivered: String
-            if (chunkJobs != null) {
-                val assembled = StringBuilder()
-                var chunkFallbacks = 0
-                for (job in chunkJobs) {
-                    if (handle.cancelled.get()) {
-                        deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
-                                "Local post-processing cancelled or timed out")
-                        return
-                    }
-                    val chunkGenerated = localRunner.generate(
-                            job.prompt.systemPrompt, job.prompt.userPrompt, job.maxTokens)
-                    if (handle.cancelled.get()) {
-                        deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
-                                "Local post-processing cancelled or timed out")
-                        return
-                    }
-                    val chunkVerified =
-                            NeuroSymbolicHarness.postVerify(
-                                    chunkGenerated, job.pre, job.context, false)
-                    if (chunkVerified.verdict()
-                            != NeuroSymbolicHarness.Verdict.ACCEPTED) {
-                        chunkFallbacks++
-                    }
-                    if (assembled.length > 0) assembled.append(job.separatorBefore)
-                    assembled.append(chunkVerified.finalText())
-                }
-                val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs)
-                infoLog("local_llm completed (chunked): loadMs=" + loadMs
-                        + ", genMs=" + genMs
-                        + ", chunks=" + chunkJobs.size
-                        + ", chunkFallbacks=" + chunkFallbacks
-                        + ", ctx=" + contextSize
-                        + ", tier=" + ramTier)
-                finalDelivered = assembled.toString()
-            } else {
-                val generated = localRunner.generate(systemPrompt, userPrompt, maxTokens)
-                val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs)
-                if (handle.cancelled.get()) {
-                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
-                            "Local post-processing cancelled or timed out")
-                    return
-                }
-
-                if (forceRequest) {
-                    infoLog("local_llm diagnostic completed: loadMs=" + loadMs
-                            + ", genMs=" + genMs + ", tier=" + ramTier)
-                    val trimmed = generated?.trim() ?: ""
-                    if (trimmed.isEmpty()) {
-                        deliverLocalFallbackOrError(handle, fallbackText, callback, true,
-                                "Empty response from on-device LLM")
-                        return
-                    }
-                    deliverLocalSuccess(handle, callback, trimmed)
-                    return
-                }
-
-                val verified =
-                        NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode)
-                infoLog("local_llm completed: loadMs=" + loadMs
-                        + ", genMs=" + genMs
-                        + ", verdict=" + verified.verdict()
-                        + ", ctx=" + contextSize
-                        + ", tier=" + ramTier)
-                finalDelivered = verified.finalText()
+            val generated = localRunner.generate(systemPrompt, userPrompt, maxTokens)
+            val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - genStartNs)
+            if (handle.cancelled.get()) {
+                deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                        "Local post-processing cancelled or timed out")
+                return
             }
+
+            if (forceRequest) {
+                infoLog("local_llm diagnostic completed: loadMs=" + loadMs
+                        + ", genMs=" + genMs + ", tier=" + ramTier)
+                val trimmed = generated?.trim() ?: ""
+                if (trimmed.isEmpty()) {
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, true,
+                            "Empty response from on-device LLM")
+                    return
+                }
+                deliverLocalSuccess(handle, callback, trimmed)
+                return
+            }
+
+            val verified =
+                    NeuroSymbolicHarness.postVerify(generated, pre, context, isVoiceEditMode)
+            infoLog("local_llm completed: loadMs=" + loadMs
+                    + ", genMs=" + genMs
+                    + ", verdict=" + verified.verdict()
+                    + ", ctx=" + contextSize
+                    + ", tier=" + ramTier)
+            finalDelivered = verified.finalText()
             val switchedOn = settings.isPostProcessSwitchedOn()
             deliverLocalSuccess(handle, callback,
                     if (switchedOn) finalDelivered else fallbackText)
@@ -1104,16 +1083,6 @@ class PostProcessor(
         }
     }
 
-    /** One generation unit of a dictation split to fit the local context:
-     *  its own prompt, its own pre-processing (invariants are verified per
-     *  chunk) and the separator that rejoins it to the previous chunk. */
-    private class LocalChunkJob(
-            val prompt: NeuroSymbolicHarness.LocalPrompt,
-            val pre: NeuroSymbolicHarness.PreResult,
-            val context: DictationContext?,
-            val separatorBefore: String?,
-            val maxTokens: Int)
-
     private class RenderedMessages(val systemPrompt: String, val userPrompt: String)
 
     class CallRegistry private constructor() {
@@ -1202,10 +1171,6 @@ class PostProcessor(
          *  call that ignores the flag outlives the grace. */
         private const val LOCAL_WATCHDOG_GRACE_MS = 2_000L
 
-        /** Floor for one chunk of a split dictation, in characters: below this
-         *  the per-chunk prompt overhead would dominate the generation. */
-        private const val MIN_LOCAL_CHUNK_CHARS = 240
-
         private val LOCAL_WORK_QUEUE = LocalWorkQueue()
         private val LOCAL_LLM_TIMEOUT_SCHEDULER: ScheduledExecutorService =
                 Executors.newSingleThreadScheduledExecutor(daemonThreads("local-llm-timeout"))
@@ -1248,45 +1213,6 @@ class PostProcessor(
                 thread.isDaemon = true
                 thread
             }
-        }
-
-        private fun buildLocalChunkJobs(
-                effectivePrompt: String?, isDefaultBuiltIn: Boolean,
-                pre: NeuroSymbolicHarness.PreResult, context: DictationContext?,
-                contextSize: Int, dictationLanguage: String?): List<LocalChunkJob> {
-            val basePrompt = NeuroSymbolicHarness.buildLocalPrompt(
-                    effectivePrompt, isDefaultBuiltIn, "", context, false, dictationLanguage)
-            val baseTokens = NeuroSymbolicHarness.estimatePromptTokens(
-                    basePrompt.systemPrompt, basePrompt.userPrompt)
-            // Reserve the worst-case generation budget so every chunk prompt
-            // plus its own adaptive maxTokens stays inside the context.
-            val chunkTokenBudget = contextSize - baseTokens -
-                    LocalLlmBridge.DEFAULT_MAX_TOKENS -
-                    NeuroSymbolicHarness.ENGINE_CONTEXT_HEADROOM_TOKENS
-            val maxChunkChars = Math.max(MIN_LOCAL_CHUNK_CHARS,
-                    (chunkTokenBudget
-                            * NeuroSymbolicHarness.charsPerToken(pre.cleanedText)).toInt())
-            val chunks =
-                    NeuroSymbolicHarness.splitIntoChunks(pre.cleanedText, maxChunkChars)
-            val jobs = java.util.ArrayList<LocalChunkJob>()
-            for (i in chunks.indices) {
-                val chunk = chunks[i]
-                // Only the first chunk continues the text before the cursor;
-                // later chunks start mid-dictation, so cursor alignment and the
-                // before-cursor prompt suffix must not apply to them.
-                val chunkContext = if (i == 0) context else DictationContext.EMPTY
-                val chunkPre =
-                        NeuroSymbolicHarness.preProcess(chunk.text, chunkContext, false)
-                val chunkPrompt =
-                        NeuroSymbolicHarness.buildLocalPrompt(
-                                effectivePrompt, isDefaultBuiltIn, chunkPre.cleanedText,
-                                chunkContext, false, dictationLanguage)
-                val chunkMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
-                        chunkPre.cleanedText.length, false, LocalLlmBridge.DEFAULT_MAX_TOKENS)
-                jobs.add(LocalChunkJob(chunkPrompt, chunkPre, chunkContext,
-                        chunk.separatorBefore, chunkMaxTokens))
-            }
-            return jobs
         }
 
         private fun getSharedClient(): OkHttpClient {
