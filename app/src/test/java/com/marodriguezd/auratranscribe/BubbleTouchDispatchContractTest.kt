@@ -25,8 +25,12 @@ import org.junit.Test
  * `FloatingOverlayService` is Android-bound (no Robolectric in this
  * project), so the contract is pinned structurally, like
  * [LiveSubtitleSessionLifecycleTest]: the bubble window's
- * compositions must paint with [com.marodriguezd.auratranscribe.ui.bubble.BubbleSurface]
- * (which installs no pointer-input node), the one deliberate pointer
+ * compositions must paint with
+ * [com.marodriguezd.auratranscribe.ui.bubble.BubbleSurface] or —
+ * since V5 gave the pill and the card the visual phase's glass —
+ * [com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface],
+ * which paints with `BubbleSurface`'s exact chain and likewise
+ * installs no pointer-input node; the one deliberate pointer
  * consumer on the pill body stays the action circles' `clickable`,
  * and the service must keep installing its listener on the host
  * view.
@@ -70,6 +74,35 @@ class BubbleTouchDispatchContractTest {
         val source = bubbleFile("BubbleSurface.kt")
         assertFalse(source.contains("pointerInput("))
         assertFalse(source.contains("androidx.compose.ui.input.pointer"))
+    }
+
+    @Test
+    fun glassSurfaceInstallsNoPointerInput() {
+        // V5 paints the pill's furniture and the card with the
+        // visual phase's glass, so the contract extends to it: the
+        // glass must stay dispatch-transparent in exactly the same
+        // way (its paint chain is BubbleSurface's — see its doc).
+        // VisualFoundationContractTest pins the same property from
+        // the kit's side; here it is pinned as the bubble window's
+        // own contract, so a kit change that broke dispatch would
+        // fail the window's suite by name.
+        val source = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "ui/components/AuraGlassSurface.kt"
+        )
+        assertFalse(source.contains("pointerInput("))
+        assertFalse(source.contains("androidx.compose.ui.input.pointer"))
+        assertFalse(source.contains("import androidx.compose.material3.Surface"))
+    }
+
+    @Test
+    fun bubbleFurniturePaintsWithTheGlassSurface() {
+        // The B1 material itself, pinned: the pill's furniture and
+        // the card's root compose the tinted glass. Reverting one
+        // to the opaque surface (or to any other paint) breaks the
+        // one-material-two-sizes decision this piece implements.
+        assertTrue(bubbleFile("BubblePill.kt").contains("AuraGlassSurface("))
+        assertTrue(bubbleFile("BubbleCard.kt").contains("AuraGlassSurface("))
     }
 
     @Test

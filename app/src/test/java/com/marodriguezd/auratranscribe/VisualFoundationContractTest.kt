@@ -70,6 +70,21 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun bubbleWindowAppliesBlurThroughThePolicy() {
+        // V5 routes the bubble window's blur-behind through the
+        // kit: the service asks the pure policy for the OVERLAY
+        // radius and hands the params to the applier, and never
+        // touches the platform setter itself (the one direct call
+        // the service used to make, with its own radius constant).
+        val source = mainSource("FloatingOverlayService.kt")
+        assertTrue(source.contains("GlassBlurPolicy.blurBehindRadiusPx("))
+        assertTrue(source.contains("GlassWindowKind.OVERLAY"))
+        assertTrue(source.contains("GlassWindowBlur.apply("))
+        assertFalse(source.contains("setBlurBehindRadius"))
+        assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+    }
+
+    @Test
     fun squircleShapeAndT3RegistersExist() {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
