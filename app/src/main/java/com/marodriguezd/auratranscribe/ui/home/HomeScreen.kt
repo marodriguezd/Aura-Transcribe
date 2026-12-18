@@ -240,9 +240,11 @@ private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 // The slim status line: the pipeline's one status sentence and its
-// readiness dot in tinted glass. Single-line by contract — the
-// sentence truncates with an ellipsis rather than wrapping, so the
-// zone stays one line tall however long a locale runs.
+// readiness dot in tinted glass, the sentence headed by the active
+// model's catalogue name when one is known. Single-line by
+// contract — the sentence truncates with an ellipsis rather than
+// wrapping, so the zone stays one line tall however long a locale
+// runs.
 @Composable
 private fun StatusLine(pipeline: HomePipelineState) {
     val statusRes = pipeline.statusRes ?: return
@@ -264,7 +266,9 @@ private fun StatusLine(pipeline: HomePipelineState) {
                     )
             )
             Text(
-                text = stringResource(statusRes),
+                text = HomeStatusPresentation.lineText(
+                    pipeline.modelName, stringResource(statusRes)
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

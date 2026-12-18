@@ -8,7 +8,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ModelAvailabilityTest {
@@ -85,5 +87,37 @@ public class ModelAvailabilityTest {
         assertTrue(new File(modelsDir(), "only.gguf").createNewFile());
         pointAt("only.gguf");
         assertTrue(ModelAvailability.isModelReady(filesDir));
+    }
+
+    @Test
+    public void theDisplayNameIsTheCatalogNameOfTheActiveFile() throws IOException {
+        assertNull(ModelAvailability.activeModelDisplayName(null));
+        assertNull(ModelAvailability.activeModelDisplayName(filesDir));
+
+        ModelDownloadCatalog.Entry parakeet =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
+        assertTrue(new File(modelsDir(), parakeet.fileName).createNewFile());
+        pointAt(parakeet.fileName);
+        assertEquals(parakeet.displayName,
+                ModelAvailability.activeModelDisplayName(filesDir));
+        assertEquals("Parakeet TDT 0.6B v3 Q4",
+                ModelAvailability.activeModelDisplayName(filesDir));
+    }
+
+    @Test
+    public void anUnnameableActiveFileResolvesToNoName() throws IOException {
+        // A file the catalog does not carry (an imported model) is
+        // ready but has no catalog name: null, never the file name.
+        assertTrue(new File(modelsDir(), "imported-custom.gguf").createNewFile());
+        pointAt("imported-custom.gguf");
+        assertTrue(ModelAvailability.isModelReady(filesDir));
+        assertNull(ModelAvailability.activeModelDisplayName(filesDir));
+
+        // A catalog file the marker names but that is gone from
+        // disk is not named either.
+        ModelDownloadCatalog.Entry nemotron =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
+        pointAt(nemotron.fileName);
+        assertNull(ModelAvailability.activeModelDisplayName(filesDir));
     }
 }
