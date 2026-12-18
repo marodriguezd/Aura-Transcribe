@@ -3,11 +3,14 @@ package com.marodriguezd.auratranscribe
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
@@ -26,8 +29,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputLayout
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -56,6 +61,8 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     private var layoutPromptProfile: View? = null
     private var rowPromptButtons: View? = null
     private var layoutPromptEditor: View? = null
+    private var progressPromptBudget: LinearProgressIndicator? = null
+    private var txtPromptBudget: TextView? = null
     private lateinit var dropdownPromptProfile: AutoCompleteTextView
     private lateinit var btnPromptNew: Button
     private lateinit var btnPromptDelete: Button
@@ -202,6 +209,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         bindViews()
         setupProviderDropdown()
         setupPromptDropdown()
+        setupPromptBudget()
         setupEnableSwitch()
         setupActions()
         setupIdleUnloadSpinner()
@@ -261,6 +269,9 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         layoutPromptProfile = findViewById(R.id.layout_prompt_profile)
         rowPromptButtons = findViewById(R.id.row_prompt_buttons)
         layoutPromptEditor = findViewById(R.id.layout_prompt_editor)
+        progressPromptBudget = findViewById(R.id.progress_prompt_budget)
+        progressPromptBudget?.max = BUDGET_BAR_MAX
+        txtPromptBudget = findViewById(R.id.txt_prompt_budget)
         dropdownPromptProfile = findViewById(R.id.dropdown_prompt_profile)
         btnPromptNew = findViewById(R.id.btn_prompt_new)
         btnPromptDelete = findViewById(R.id.btn_prompt_delete)
@@ -376,6 +387,53 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         layoutPromptProfile?.visibility = visibility
         rowPromptButtons?.visibility = visibility
         layoutPromptEditor?.visibility = visibility
+        progressPromptBudget?.visibility = visibility
+        txtPromptBudget?.visibility = visibility
+    }
+
+    /**
+     * The D3 budget meter under the prompt editor: a calm bar that
+     * warms toward the cap, driven live by [PromptBudget] — the
+     * write path's own worst-case computation over the text as
+     * typed, so the meter can never promise room the store would
+     * refuse. It folds with the custom management like the editor
+     * it measures, and every editor fill (initial load, profile
+     * switch) reaches it through the text watcher.
+     */
+    private fun setupPromptBudget() {
+        editPrompt.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {
+            }
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+            }
+
+            override fun afterTextChanged(s: Editable?) {
+                updatePromptBudget()
+            }
+        })
+        updatePromptBudget()
+    }
+
+    private fun updatePromptBudget() {
+        val bar = progressPromptBudget ?: return
+        val label = txtPromptBudget ?: return
+        val body = editPrompt.text?.toString()
+        bar.progress = (PromptBudget.fraction(body) * BUDGET_BAR_MAX).toInt()
+        val colorAttr = when (PromptBudget.band(body)) {
+            PromptBudget.Band.WARM -> com.google.android.material.R.attr.colorTertiary
+            PromptBudget.Band.OVER -> androidx.appcompat.R.attr.colorError
+            PromptBudget.Band.CALM -> androidx.appcompat.R.attr.colorPrimary
+        }
+        bar.setIndicatorColor(MaterialColors.getColor(bar, colorAttr, Color.BLACK))
+        label.text = getString(
+            R.string.pp_prompt_budget,
+            PromptBudget.worstCaseTokens(body), PromptBudget.CAP_TOKENS
+        )
     }
 
     private fun setStyleChipsEnabled(enabled: Boolean) {
@@ -450,7 +508,12 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                     editModel.setText(modelName)
                     applyLoadedPrompts(
                         profileIds, bodies,
-                        StyleChips.initialSelection(activeProfileId)
+                        StyleChips.editorEntrySelection(
+                            activeProfileId,
+                            intent.getStringExtra(EXTRA_PROMPT_PROFILE_ID),
+                            intent.getBooleanExtra(EXTRA_PROMPT_OPEN_CUSTOM, false),
+                            profileIds
+                        )
                     )
                     setStyleChipsEnabled(true)
                     dropdownPromptProfile.isEnabled = true
@@ -1217,6 +1280,18 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     }
 
     companion object {
+
+        /** The Style screen's Edit entry: open the editor on this
+         *  profile id (honoured only while the profile exists). */
+        const val EXTRA_PROMPT_PROFILE_ID = "extra_prompt_profile_id"
+
+        /** The Style screen's new-profile entry: open the editor on
+         *  its Custom fold, where the New action lives. */
+        const val EXTRA_PROMPT_OPEN_CUSTOM = "extra_prompt_open_custom"
+
+        /** Resolution of the budget meter's bar. */
+        private const val BUDGET_BAR_MAX = 1000
+
         private val COMMON_APP_PACKAGES = arrayOf(
             "com.whatsapp",
             "org.telegram.messenger",

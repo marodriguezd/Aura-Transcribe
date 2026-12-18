@@ -1,0 +1,114 @@
+package com.marodriguezd.auratranscribe
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Structural pins for the visual phase's V2 Estilo surface
+ * (DV-6.3 · E1 «Perfiles como tarjetas»), in the [RepoSource]
+ * pattern of `HomeVisualContractTest`: the properties no JVM seam
+ * can exercise — the cards' glass, the active card's halo and
+ * badge, the fixed example strip, the edit and new-profile
+ * entries — are pinned against the sources. The runtime-testable
+ * logic (the editor's entry selection, the budget meter) has its
+ * own suites (`StyleChipsTest`, `PromptBudgetTest`).
+ */
+class StyleVisualContractTest {
+
+    private fun mainSource(relative: String): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/$relative"
+    )
+
+    @Test
+    fun profileCardsAreGlassAndTheOldCardIsGoneFromTheScreen() {
+        // Every card on the screen — profile cards and the context
+        // card alike — is the kit's tinted glass; the pre-visual
+        // AuraCard renders nothing here any more.
+        val source = mainSource("ui/style/StyleScreen.kt")
+        assertTrue(source.contains("AuraGlassSurface("))
+        assertFalse(source.contains("AuraCard("))
+    }
+
+    @Test
+    fun titleIsTheT3RestRegister() {
+        val source = mainSource("ui/style/StyleScreen.kt")
+        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
+    }
+
+    @Test
+    fun theResolvedCardIsTheProtagonist() {
+        // The resolved profile's card wears the primary halo around
+        // the glass and the house selected pill as its «Activo»
+        // badge; the description rides as the card's own line for
+        // every profile, no longer folded into the pill.
+        val source = mainSource("ui/style/StyleScreen.kt")
+        val card = source.substringAfter("private fun StylePresetCard")
+            .substringBefore("@Preview")
+        assertTrue(card.contains("profile.resolved"))
+        assertTrue(card.contains(".border("))
+        assertTrue(card.contains("MaterialTheme.colorScheme.primary"))
+        assertTrue(card.contains("AuraSquircleLarge"))
+        assertTrue(card.contains("R.string.pp_style_active_badge"))
+        assertTrue(card.contains("stringResource(profile.descRes)"))
+    }
+
+    @Test
+    fun everyCardShowsTheFixedExampleStrip() {
+        // The strip pairs the one shared raw dictation line with the
+        // profile's own pinned example — factory strings both, so
+        // the card illustrates the profile and never pretends to
+        // have run the user's dictation through it.
+        val source = mainSource("ui/style/StyleScreen.kt")
+        val card = source.substringAfter("private fun StylePresetCard")
+            .substringBefore("@Preview")
+        assertTrue(card.contains("R.string.pp_style_example_raw"))
+        assertTrue(card.contains("stringResource(profile.exampleRes)"))
+        assertTrue(card.contains("Icons.AutoMirrored.Filled.ArrowForward"))
+    }
+
+    @Test
+    fun editingOpensFromTheCustomCardAndNewSitsBelowTheStack() {
+        val source = mainSource("ui/style/StyleScreen.kt")
+        assertTrue(source.contains("onEditProfile"))
+        assertTrue(source.contains("profile.custom"))
+        assertTrue(source.contains("R.string.pp_style_edit"))
+        assertTrue(source.contains("onNewProfile"))
+        assertTrue(source.contains("R.string.pp_style_new_profile"))
+        // The custom flag is computed where the items are built,
+        // from the one definition of a built-in id.
+        val activity = mainSource("MainActivity.kt")
+        assertTrue(activity.contains("custom = !PromptProfiles.isBuiltInId(id)"))
+        assertTrue(activity.contains("PostProcessSettingsActivity.EXTRA_PROMPT_PROFILE_ID"))
+        assertTrue(activity.contains("PostProcessSettingsActivity.EXTRA_PROMPT_OPEN_CUSTOM"))
+    }
+
+    @Test
+    fun theEditorHonoursTheStyleScreenEntries() {
+        // The editor's initial selection runs through the pure
+        // entry rule, fed by the two intent extras — with no extras
+        // (the Settings entries) the rule reduces to the selection
+        // the editor always opened with.
+        val source = mainSource("PostProcessSettingsActivity.kt")
+        assertTrue(source.contains("StyleChips.editorEntrySelection("))
+        assertTrue(source.contains("EXTRA_PROMPT_PROFILE_ID"))
+        assertTrue(source.contains("EXTRA_PROMPT_OPEN_CUSTOM"))
+    }
+
+    @Test
+    fun theEditorMeterRunsTheWritePathsOwnComputation() {
+        // The budget meter under the prompt editor is driven by
+        // PromptBudget — the harness's worst-case measure and cap,
+        // the same numbers PromptProfiles.write enforces — and the
+        // meter's views live in the layout beside the editor.
+        val source = mainSource("PostProcessSettingsActivity.kt")
+        assertTrue(source.contains("PromptBudget.worstCaseTokens(body)"))
+        assertTrue(source.contains("PromptBudget.band(body)"))
+        assertTrue(source.contains("R.string.pp_prompt_budget"))
+        val layout = RepoSource.read(
+            "app/src/main/res/layout/activity_post_process_settings.xml"
+        )
+        assertTrue(layout.contains("progress_prompt_budget"))
+        assertTrue(layout.contains("txt_prompt_budget"))
+    }
+}

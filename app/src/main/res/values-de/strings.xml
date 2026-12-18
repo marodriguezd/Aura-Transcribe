@@ -207,6 +207,7 @@
     <string name="pp_models_error">Modelle konnten nicht abgerufen werden</string>
     <string name="pp_prompt">System-Prompt</string>
     <string name="pp_prompt_profile">Prompt-Profil</string>
+    <string name="pp_prompt_budget">%1$d von %2$d Tokens</string>
     <string name="pp_prompt_default_name">Standard</string>
     <string name="pp_prompt_formal_name">Formell</string>
     <string name="pp_prompt_casual_name">Locker</string>
@@ -242,6 +243,9 @@
     <string name="pp_style_auto_activated">Automatischer Stil an — die App, in die du diktierst, wählt den Stil</string>
     <string name="pp_style_auto_explains">Automatisch wählt den Stil nach der App, in die du diktierst: Messenger-Apps nutzen Privat, Arbeits-Chat nutzt Arbeit, E-Mail-Apps nutzen E-Mail und alles andere nutzt Sonstige. Eine Regel für eine bestimmte App hat weiterhin Vorrang.</string>
     <string name="pp_style_footer_note">Der Stil wird angewendet, wenn du mit aktivierter KI-Bereinigung diktierst.</string>
+    <string name="pp_style_active_badge">Aktiv</string>
+    <string name="pp_style_edit">Bearbeiten</string>
+    <string name="pp_style_new_profile">Neues Profil</string>
     <string name="pp_prompt_new">Neu</string>
     <string name="pp_prompt_delete">Löschen</string>
     <string name="pp_prompt_reset">Zurücksetzen</string>
