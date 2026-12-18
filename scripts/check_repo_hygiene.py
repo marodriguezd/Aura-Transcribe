@@ -392,6 +392,7 @@ BASELINE_JAVA_FILES = frozenset({
     "app/src/test/java/com/marodriguezd/auratranscribe/FinalDictionaryStageTest.java",
     "app/src/test/java/com/marodriguezd/auratranscribe/FloatingOverlayTest.java",
     "app/src/test/java/com/marodriguezd/auratranscribe/HttpErrorTextTest.java",
+    "app/src/test/java/com/marodriguezd/auratranscribe/ImeComposeOwnerAnchorTest.java",
     "app/src/test/java/com/marodriguezd/auratranscribe/InputFieldHeuristicTest.java",
     "app/src/test/java/com/marodriguezd/auratranscribe/InsightsStatsTest.java",
     "app/src/test/java/com/marodriguezd/auratranscribe/LanEndpointPolicyTest.java",

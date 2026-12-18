@@ -189,7 +189,10 @@ class RustInputMethodService : InputMethodService() {
             // the icon choice is the service-side read it made.
             headsetIcon = AudioDeviceManager.shouldShowHeadsetIcon(this)
             updateUiState()
-            return host.view
+            // The frame, not the bare ComposeView: the frame is
+            // what installs the host's owners on the window anchor
+            // at attach time (see ImeComposeHost / ImeInputAnchorFrame).
+            return host.inputView
         } catch (e: Exception) {
             Log.e(TAG, "Error in onCreateInputView", e)
             val errorView = TextView(this)
