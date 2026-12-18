@@ -97,6 +97,8 @@
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
     <string name="modelpack_active_line">当前模型包：%1$s</string>
     <string name="modelpack_status_installed">已安装</string>
+    <string name="model_card_available">可用</string>
+    <string name="model_card_partial">已部分安装</string>
     <string name="modelpack_status_install">安装模型包</string>
     <string name="modelpack_status_missing_llm">只差清理模型 · %1$s</string>
     <string name="modelpack_status_missing_asr">只差语音模型 · %1$s</string>
