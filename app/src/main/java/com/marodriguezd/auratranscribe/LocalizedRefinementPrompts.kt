@@ -34,9 +34,10 @@ import java.util.Locale
  * checks.
  *
  * <p>Token budget is a hard invariant: the local context is 1024
- * tokens and the harness chunks against it, so no localised prompt may
- * exceed the English text it replaces — every compact stays under the
- * shipped English full base, and every base-plus-clause combination
+ * tokens and the assembled prompt must fit it whole, so no localised
+ * prompt may exceed the English text it replaces — every compact
+ * stays under the shipped English full base, and every base-plus-clause
+ * combination
  * stays under its English counterpart. {@code LocalizedRefinementPromptsTest}
  * pins those lengths against {@code strings.xml}. No body here carries
  * the {@code /no_think} directive: the harness appends it exactly once

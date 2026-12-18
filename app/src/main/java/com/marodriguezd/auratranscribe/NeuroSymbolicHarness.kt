@@ -190,6 +190,13 @@ object NeuroSymbolicHarness {
      *  baked into a prompt body, so cloud requests never see it. */
     const val NO_THINK_DIRECTIVE: String = "/no_think"
 
+    /** The user message of an injected prompt: when the body carries
+     *  {@code ${output}} the transcript rides inside the rendered
+     *  system prompt and this fixed instruction is the whole user
+     *  message {@link #buildLocalPrompt} sends. */
+    const val INJECTED_USER_INSTRUCTION: String =
+        "Apply the instructions to the transcript above."
+
     private fun withNoThinkDirective(systemPrompt: String?): String {
         val safe = systemPrompt ?: ""
         if (safe.contains(NO_THINK_DIRECTIVE)) return safe
@@ -290,22 +297,24 @@ object NeuroSymbolicHarness {
         )
         val cleanSystem = renderedSystem?.trim() ?: ""
         val userPrompt = if (injected) {
-            "Apply the instructions to the transcript above."
+            INJECTED_USER_INSTRUCTION
         } else {
             safePrepared
         }
         return LocalPrompt(withNoThinkDirective(cleanSystem), userPrompt)
     }
 
-    // Local context budgeting: token estimation, fit and chunking.
+    // Local context budgeting: token estimation and fit.
     //
     // The native engine refuses a prompt that comes within
     // ENGINE_CONTEXT_HEADROOM_TOKENS of the loaded context size, and the
     // JNI layer maps that refusal to null, which postVerify then reports
     // as an empty answer: without budgeting, a long dictation silently
-    // loses its LLM refinement. These helpers let the caller first raise
-    // the effective context (up to the bridge ceiling) and otherwise
-    // split the transcript into chunks that provably fit.
+    // loses its LLM refinement. These helpers let the caller raise the
+    // effective context (up to the bridge ceiling); the dictation is
+    // budget-capped and every storable prompt body is bound-capped
+    // (see worstCaseAssembledPromptTokens), so the assembled prompt
+    // always fits and no split path exists.
 
     /** Conservative chars-per-token divisor for alphabetic text: real
      *  tokenizers average better than this, so an estimate built on it
@@ -335,11 +344,9 @@ object NeuroSymbolicHarness {
      *  fit its own answer into the budget — the regime where the small
      *  on-device models drop and move whole sentences (observed in daily
      *  use, 2026-12-16). At the harness estimate of 2.0 chars/token this
-     *  is ≈2,048 characters, roughly two minutes of dictation; the
-     *  chunking boundary (≈4,600 characters, §1.5 of the study) sits far
-     *  above it, so a dictation this long no longer reaches the chunk
-     *  path either. Below the threshold the order guard in
-     *  {@link #postVerify} is the protection instead. */
+     *  is ≈2,048 characters, roughly two minutes of dictation. Below
+     *  the threshold the order guard in {@link #postVerify} is the
+     *  protection instead. */
     const val LLM_REFINEMENT_MAX_INPUT_TOKENS: Int =
         2 * DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS
 
@@ -361,9 +368,7 @@ object NeuroSymbolicHarness {
 
     /** The chars-per-token divisor that applies to {@code text}: the
      *  CJK divisor when the text is predominantly CJK characters, the
-     *  conservative alphabetic divisor otherwise. Callers converting a
-     *  token budget back into a character budget for a known text use
-     *  this too, so both directions agree on the same text. */
+     *  conservative alphabetic divisor otherwise. */
     @JvmStatic
     fun charsPerToken(text: String?): Double {
         return if (isPredominantlyCjk(text)) {
@@ -424,118 +429,111 @@ object NeuroSymbolicHarness {
         return LocalLlmBridge.clampContextSize(Math.max(configured, stepped))
     }
 
-    /** One piece of a split transcript. {@code separatorBefore} is the
-     *  separator that preceded this piece in the original text ("", " "
-     *  or "\n"), so concatenating separator + text over all chunks
-     *  reproduces the input exactly. */
-    class TextChunk(text: String?, separatorBefore: String?) {
-        @JvmField
-        val text: String = text ?: ""
+    /** Largest assembled-prompt estimate that still fits the bridge
+     *  context with the worst-case generation budget reserved:
+     *  {@code LocalLlmBridge.MAX_CONTEXT_SIZE} (4,096) −
+     *  {@link DeviceMemoryPolicy#MAX_ADAPTIVE_TOKENS} (512) −
+     *  {@link #ENGINE_CONTEXT_HEADROOM_TOKENS} (8) = 3,576. A stored
+     *  prompt body whose {@link #worstCaseAssembledPromptTokens} stays
+     *  within this bound fits the context at the ceiling by
+     *  construction, so {@link #promptFitsContext} always holds for it
+     *  and the local stage never has to split a dictation. */
+    const val MAX_WORST_CASE_PROMPT_TOKENS: Int =
+        LocalLlmBridge.MAX_CONTEXT_SIZE - DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS -
+            ENGINE_CONTEXT_HEADROOM_TOKENS
 
-        @JvmField
-        val separatorBefore: String = separatorBefore ?: ""
-    }
+    /** The placeholders {@link PromptTemplate} substitutes, counted
+     *  with the same pattern its render uses: every occurrence is
+     *  replaced, so a body repeating {@code ${output}} multiplies the
+     *  dictation it carries. */
+    private val PROMPT_PLACEHOLDER: Regex =
+        Regex("\\$\\{(output|app_package|text_before|selected_text)\\}")
+
+    /** Length of the suffix {@link #withNoThinkDirective} appends to
+     *  a system prompt that does not carry the directive yet:
+     *  {@code "\n" + "/no_think"}. */
+    private const val NO_THINK_SUFFIX_LENGTH: Int = 10
 
     /**
-     * Splits {@code text} into chunks of at most {@code maxChunkChars}
-     * characters, preferring paragraph boundaries, then sentence
-     * boundaries, then word boundaries; a single word longer than the
-     * budget is hard-split. The input is expected to be whitespace
-     * normalized (single spaces, single "\n" between paragraphs), as
-     * {@link #preProcess} produces.
+     * Upper bound on {@link #estimatePromptTokens} for the prompt the
+     * local stage assembles from a stored user {@code promptBody},
+     * over every dictation within the refinement budget and every
+     * context within the {@link DictationContext} caps. This is the
+     * bound the write paths enforce: the refinement budget caps the
+     * dictation, but nothing else capped the body, and the fit
+     * decision measures the assembled prompt — so an unbounded body
+     * (a long custom profile, a restored backup) could overflow the
+     * bridge ceiling with a short dictation.
+     *
+     * The arithmetic, per placeholder occurrence in the body:
+     * {@code ${output}} is replaced by the prepared dictation, whose
+     * estimate is at most {@link #LLM_REFINEMENT_MAX_INPUT_TOKENS} —
+     * at most twice that many UTF-16 units (alphabetic divisor) and
+     * at most that many CJK characters (CJK divisor);
+     * {@code ${app_package}}, {@code ${text_before}} and
+     * {@code ${selected_text}} are replaced by context fields capped
+     * at 128, {@link #LOCAL_TEXT_BEFORE_MAX_CHARS} (the assembly
+     * cap, tighter than the context's own 400) and 500 units. The
+     * rendered system estimate is then bounded by the estimator's two
+     * cases: the halved length, or — for a predominantly CJK render,
+     * whose length is its CJK count plus a smaller non-CJK code-point
+     * count plus at most one extra UTF-16 unit per such code point —
+     * just under three times the CJK count. The user message adds
+     * the fixed injected instruction when the body injects the
+     * transcript, the whole dictation budget when it does not.
      */
     @JvmStatic
-    fun splitIntoChunks(text: String?, maxChunkChars: Int): List<TextChunk> {
-        val chunks = ArrayList<TextChunk>()
-        if (text == null || text.isEmpty()) return chunks
-        val budget = Math.max(1, maxChunkChars)
-        if (text.length <= budget) {
-            chunks.add(TextChunk(text, ""))
-            return chunks
-        }
-        val units = ArrayList<Array<String>>()
-        val paragraphs = text.split("\n")
-        for (i in paragraphs.indices) {
-            if (paragraphs[i].isEmpty()) continue
-            addParagraphUnits(units, paragraphs[i], if (i == 0) "" else "\n", budget)
-        }
-        var current: StringBuilder? = null
-        var currentSeparator = ""
-        for (unit in units) {
-            val cur = current
-            if (cur == null) {
-                current = StringBuilder(unit[1])
-                currentSeparator = unit[0]
-                continue
+    fun worstCaseAssembledPromptTokens(promptBody: String?): Int {
+        val body = promptBody ?: ""
+        var outputCount = 0L
+        var appPackageCount = 0L
+        var textBeforeCount = 0L
+        var selectedCount = 0L
+        var skeletonLength = body.length.toLong()
+        for (match in PROMPT_PLACEHOLDER.findAll(body)) {
+            when (match.groupValues[1]) {
+                "output" -> outputCount++
+                "app_package" -> appPackageCount++
+                "text_before" -> textBeforeCount++
+                else -> selectedCount++
             }
-            if (cur.length + unit[0].length + unit[1].length <= budget) {
-                cur.append(unit[0]).append(unit[1])
-            } else {
-                chunks.add(TextChunk(cur.toString(), currentSeparator))
-                current = StringBuilder(unit[1])
-                currentSeparator = unit[0]
-            }
+            skeletonLength -= match.value.length
         }
-        if (current != null) chunks.add(TextChunk(current.toString(), currentSeparator))
-        if (chunks.isNotEmpty()) {
-            val first = chunks[0]
-            chunks[0] = TextChunk(first.text, "")
+        var skeletonCjk = 0L
+        for (i in body.indices) {
+            if (isCjk(body[i].code)) skeletonCjk++
         }
-        return chunks
+        val contextUnits = DictationContext.MAX_APP_PACKAGE_LENGTH * appPackageCount +
+            LOCAL_TEXT_BEFORE_MAX_CHARS * textBeforeCount +
+            DictationContext.MAX_SELECTED_TEXT_LENGTH * selectedCount
+        val maxRenderedLength = skeletonLength +
+            2L * LLM_REFINEMENT_MAX_INPUT_TOKENS * outputCount +
+            contextUnits + NO_THINK_SUFFIX_LENGTH
+        val maxRenderedCjk = skeletonCjk +
+            LLM_REFINEMENT_MAX_INPUT_TOKENS * outputCount + contextUnits
+        val systemBound = maxOf(
+            (maxRenderedLength + 1) / 2,
+            minOf(maxRenderedLength, 3 * maxRenderedCjk - 2)
+        )
+        val userBound = if (outputCount > 0) {
+            estimateTokens(INJECTED_USER_INSTRUCTION).toLong()
+        } else {
+            LLM_REFINEMENT_MAX_INPUT_TOKENS.toLong()
+        }
+        val worst = systemBound + userBound + CHAT_TEMPLATE_OVERHEAD_TOKENS
+        return if (worst >= Int.MAX_VALUE) Int.MAX_VALUE else worst.toInt()
     }
 
-    private fun addParagraphUnits(
-        units: MutableList<Array<String>>, paragraph: String,
-        separatorBefore: String, budget: Int
-    ) {
-        if (paragraph.length <= budget) {
-            units.add(arrayOf(separatorBefore, paragraph))
-            return
-        }
-        val sentences = paragraph.split(Regex("(?<=[.!?…])\\s+"))
-        var first = true
-        for (sentence in sentences) {
-            if (sentence.isEmpty()) continue
-            addSentenceUnits(units, sentence, if (first) separatorBefore else " ", budget)
-            first = false
-        }
-    }
-
-    private fun addSentenceUnits(
-        units: MutableList<Array<String>>, sentence: String,
-        separatorBefore: String, budget: Int
-    ) {
-        var pendingSeparator = separatorBefore
-        val group = StringBuilder()
-        for (word in sentence.split(" ")) {
-            if (word.isEmpty()) continue
-            if (word.length > budget) {
-                if (group.length > 0) {
-                    units.add(arrayOf(pendingSeparator, group.toString()))
-                    group.setLength(0)
-                    pendingSeparator = " "
-                }
-                var k = 0
-                while (k < word.length) {
-                    val piece = word.substring(k, Math.min(word.length, k + budget))
-                    units.add(arrayOf(if (k == 0) pendingSeparator else "", piece))
-                    k += budget
-                }
-                pendingSeparator = " "
-                continue
-            }
-            if (group.length == 0) {
-                group.append(word)
-            } else if (group.length + 1 + word.length <= budget) {
-                group.append(' ').append(word)
-            } else {
-                units.add(arrayOf(pendingSeparator, group.toString()))
-                pendingSeparator = " "
-                group.setLength(0)
-                group.append(word)
-            }
-        }
-        if (group.length > 0) units.add(arrayOf(pendingSeparator, group.toString()))
+    /** Whether a stored user prompt body can ever overflow the
+     *  local context: its {@link #worstCaseAssembledPromptTokens}
+     *  stays within {@link #MAX_WORST_CASE_PROMPT_TOKENS}. Enforced
+     *  when a body is stored ({@code PromptProfiles.write}, backup
+     *  import validation) and re-checked on the local path for
+     *  bodies stored before the bound existed, so an over-bound body
+     *  never reaches prompt assembly. */
+    @JvmStatic
+    fun promptBodyFitsLocalContext(promptBody: String?): Boolean {
+        return worstCaseAssembledPromptTokens(promptBody) <= MAX_WORST_CASE_PROMPT_TOKENS
     }
 
     @JvmStatic
@@ -686,7 +684,7 @@ object NeuroSymbolicHarness {
     }
 
     /** Sentences of a whitespace-normalized text: paragraphs first, then
-     *  the same sentence boundary {@link #splitIntoChunks} prefers. */
+     *  sentence boundaries after terminal punctuation. */
     private fun splitSentences(text: String?): List<String> {
         val sentences = ArrayList<String>()
         if (text == null || text.isEmpty()) return sentences
