@@ -1,0 +1,108 @@
+package com.marodriguezd.auratranscribe
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Structural pins for the visual phase's V2 Diccionario (DV-6.2 ·
+ * C1 «Dos familias claras»), in the [RepoSource] pattern of
+ * `HomeVisualContractTest`: the properties no JVM seam can
+ * exercise — the two families' distinct materials, the chip's
+ * glyph, the card's arrow, each family's own add action, the
+ * four dialogs behind them — are pinned against the sources.
+ * The runtime-testable card reading has its own suite
+ * (`DictionaryWordPresentationTest`).
+ */
+class DictionaryVisualContractTest {
+
+    private fun screenSource(): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/" +
+            "ui/dictionary/DictionaryScreen.kt"
+    )
+
+    @Test
+    fun theHeadlineUsesTheT3ScreenRegister() {
+        val source = screenSource()
+        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
+        assertTrue(source.contains("R.string.nav_dictionary"))
+    }
+
+    @Test
+    fun termsAreGreenGlassChipsWithTheHouseGlyph() {
+        // The terms family: kit glass tinted with the primary
+        // container, pill-shaped, carrying the Aura mark.
+        val source = screenSource()
+        val chip = source.substringAfter("private fun TermChip")
+            .substringBefore("private fun CorrectionCard")
+        assertTrue(chip.contains("AuraGlassSurface("))
+        assertTrue(chip.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(chip.contains("shape = CircleShape"))
+        assertTrue(chip.contains("R.drawable.ic_aura_mark"))
+        assertTrue(chip.contains("Icons.Filled.Close"))
+    }
+
+    @Test
+    fun correctionsAreGlassCardsWithTheArrow() {
+        // The corrections family: kit glass cards whose pair
+        // shape comes from the JVM-tested presentation model,
+        // with the arrow between the two forms.
+        val source = screenSource()
+        val card = source.substringAfter("private fun CorrectionCard")
+            .substringBefore("private fun EntryEditDialog")
+        assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("DictionaryWordPresentation.cardFor(line)"))
+        assertTrue(card.contains("Icons.AutoMirrored.Filled.ArrowForward"))
+        assertTrue(card.contains("DictionaryWordCard.Pair"))
+        assertTrue(card.contains("DictionaryWordCard.Single"))
+    }
+
+    @Test
+    fun eachFamilyHasItsOwnHeaderAndAddAction() {
+        // Two named sections; the terms add opens the term
+        // editor, the corrections add opens the word editor, each
+        // under its family's own spoken label.
+        val source = screenSource()
+        assertTrue(source.contains("R.string.cw_terms_title"))
+        assertTrue(source.contains("R.string.cw_corrections_title"))
+        assertTrue(source.contains("R.string.cw_terms_add"))
+        assertTrue(source.contains("R.string.cw_add_word"))
+        assertTrue(source.contains("DictionaryDialog.TermEdit(null)"))
+        assertTrue(source.contains("DictionaryDialog.WordEdit(null)"))
+    }
+
+    @Test
+    fun allFourDialogsStillBackTheFamilies() {
+        // Behaviour parity: add/edit/delete for both stores runs
+        // through the same four dialogs as before the re-skin.
+        val source = screenSource()
+        assertTrue(source.contains("is DictionaryDialog.WordEdit ->"))
+        assertTrue(source.contains("is DictionaryDialog.WordDelete ->"))
+        assertTrue(source.contains("is DictionaryDialog.TermEdit ->"))
+        assertTrue(source.contains("is DictionaryDialog.TermDelete ->"))
+        assertTrue(source.contains("onSaveWord(current.existing, typed)"))
+        assertTrue(source.contains("onSaveTerm(current.existing, typed)"))
+        assertTrue(source.contains("onDeleteWord(current.word)"))
+        assertTrue(source.contains("onDeleteTerm(current.term)"))
+    }
+
+    @Test
+    fun theSearchStillFiltersTheWordsOnly() {
+        val source = screenSource()
+        assertTrue(source.contains("filterWords(state.words, query)"))
+        assertTrue(source.contains("R.string.cw_search_hint"))
+    }
+
+    @Test
+    fun theOldRowGrammarIsGone() {
+        // No stock Material surface anywhere in the screen (the
+        // kit's glass is the only surface), no divider rows, no
+        // round header add button.
+        val source = screenSource()
+        val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
+        assertFalse(stockSurfaceCall.containsMatchIn(source))
+        assertFalse(source.contains("HorizontalDivider"))
+        assertFalse(source.contains("FilledIconButton"))
+        assertFalse(source.contains("EntryRow"))
+    }
+}
