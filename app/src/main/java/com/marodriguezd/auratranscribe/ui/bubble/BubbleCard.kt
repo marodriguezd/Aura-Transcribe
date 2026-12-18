@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -45,6 +43,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** The card's way back into the service: one lambda per control, wired
  * by the service to the same handlers the View-era listeners called. */
@@ -64,13 +64,20 @@ class BubbleCardCallbacks(
  * The expanded card as a pure composable — the panel half of
  * `overlay_floating_dictation.xml`, driven by [BubbleCardState].
  *
- * Layout parity with the XML: surface = `bg_floating_card`
- * (surfaceContainerHighest, 24 dp corners, 1 dp outlineVariant
- * hairline, level-4 elevation), 12 dp padding, a 48 dp header row
+ * Layout parity with the XML: 12 dp padding, a 48 dp header row
  * (status dot · waveform · status text · stop/progress slot ·
  * chevron), the first-use tutorial block, the action strip
  * (post-processing switch · mode · cancel · close), the record row
- * and the Insert button.
+ * and the Insert button. The surface itself is the visual phase's
+ * tinted glass since V5 (B1 · Cápsula de cristal) — the same
+ * material as the pill, grown: [AuraGlassSurface] with the
+ * furniture squircle and the recipe's edge in place of
+ * `bg_floating_card` (surfaceContainerHighest, 24 dp corners,
+ * 1 dp outlineVariant hairline), at the same level-4 elevation.
+ * The surface alpha the service pushes no longer multiplies the
+ * paint; it selects the glass strength (see [glassStrengthFor]),
+ * so the blur coupling `OverlayTheming` computes survives the
+ * material change.
  *
  * Behaviour parity (§11.1): the header stop is visible exactly while
  * [BubbleCardState.recording]; the status and hint lines are the
@@ -87,14 +94,8 @@ fun BubbleCard(
     callbacks: BubbleCardCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    val surfaceAlpha = (state.surfaceAlpha.coerceIn(0, 255)) / 255f
-    BubbleSurface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = surfaceAlpha),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = surfaceAlpha),
-        ),
+    AuraGlassSurface(
+        strength = glassStrengthFor(state.surfaceAlpha),
         shadowElevation = 8.dp,
         modifier = modifier,
     ) {
@@ -123,6 +124,21 @@ fun BubbleCard(
         }
     }
 }
+
+/**
+ * The card's glass strength, translated from the surface alpha the
+ * service pushes ([BubbleCardState.surfaceAlpha] —
+ * `OverlayTheming.cardSurfaceAlpha`'s blur-coupled verdict): with
+ * cross-window blur live (192) the glass goes [GlassStrength.Subtle]
+ * and lets the blur do the legibility work; against the bare scrim
+ * (240, and the not-yet-expanded 255) it goes [GlassStrength.Strong].
+ * The two strengths sit within a point of the alphas they replace
+ * (192/255 ≈ 0.75 against Subtle's 0.74; 240/255 ≈ 0.94 against
+ * Strong's 0.93), so the coupling the service computes — lighter
+ * with blur, near-opaque without — survives the material change.
+ */
+private fun glassStrengthFor(surfaceAlpha: Int): GlassStrength =
+    if (surfaceAlpha <= 200) GlassStrength.Subtle else GlassStrength.Strong
 
 @Composable
 private fun HeaderRow(
