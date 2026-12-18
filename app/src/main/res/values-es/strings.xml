@@ -313,6 +313,7 @@
     <string name="cw_origin_learned">Aprendida de tus correcciones</string>
     <string name="cw_pair_invalid">Un par de reemplazo necesita texto a ambos lados de =&gt;</string>
     <string name="cw_pair_hint">Consejo: si Aura siempre entiende mal una palabra, introduce un par como madriz =&gt; Madrid y la forma incorrecta se reemplazará automáticamente.</string>
+    <string name="cw_corrections_title">Correcciones</string>
     <string name="cw_terms_title">Términos</string>
     <string name="cw_terms_subtitle">Nombres, marcas y jerga con su grafía correcta. Cuando una palabra dictada suena como uno de estos términos, Aura escribe el término en su lugar, incluso la primera vez que lo oye mal, antes de que exista ninguna corrección.</string>
     <string name="cw_terms_empty">Aún no hay términos. Añade los nombres y las palabras que quieres que se escriban exactamente bien.</string>
