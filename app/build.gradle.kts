@@ -52,6 +52,15 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 67 = v1.3.1 (2026-12-18): hotfix for the two
+        // defects the 1.3.0 device pass caught — showing the voice
+        // keyboard could crash the app (the Compose owners now
+        // install on the IME window anchor the composition actually
+        // consults), and the floating bubble ignored every tap (its
+        // Material3 Surface swallowed touches before they reached
+        // the service's touch listener; replaced with a
+        // paint-identical surface without the touch blocker).
+        // Updates 1.3.0 in place: same identity, same key.
         // versionCode 66 = v1.3.0 (2026-12-18): the whole app is
         // rebuilt native — every screen, the voice keyboard itself,
         // the floating bubble and live subtitles are now Kotlin and
@@ -142,8 +151,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 66
-        versionName = "1.3.0"
+        versionCode = 67
+        versionName = "1.3.1"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
