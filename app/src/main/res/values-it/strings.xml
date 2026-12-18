@@ -83,6 +83,8 @@
     <string name="modelpack_recommended_line">Consigliato per il tuo telefono · %1$s</string>
     <string name="modelpack_active_line">Pacchetto attivo: %1$s</string>
     <string name="modelpack_status_installed">Installato</string>
+    <string name="model_card_available">Disponibile</string>
+    <string name="model_card_partial">Installato in parte</string>
     <string name="modelpack_status_install">Installa pacchetto</string>
     <string name="modelpack_status_missing_llm">Manca solo il modello di pulizia · %1$s</string>
     <string name="modelpack_status_missing_asr">Manca solo il modello vocale · %1$s</string>
