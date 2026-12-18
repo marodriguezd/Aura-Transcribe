@@ -104,6 +104,16 @@ val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(AuraGlass.CornerRad
 /** Cards and panels inside the glass line. */
 val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(18.dp)
 
-/** Keys and the selected indicator: half the short side of a
- * 32 dp-tall indicator, so the shape is a true squircle there. */
+/**
+ * The bottom bar's selected block: Mountain's bar, measured on
+ * its real captures (2026-12-19), rounds its 57 dp-tall selected
+ * block at ≈21 dp; the house squircle at 20 dp is that corner in
+ * the house's own shape language (Miguel's standing note: the
+ * selected marker is an exact squircle, never a pill).
+ */
+val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
+
+/** Keys and small markers (bubble pill, IME keys, style chips):
+ * half the short side of a 32 dp-tall key, so the shape is a
+ * true squircle there. */
 val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
