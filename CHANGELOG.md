@@ -2,6 +2,94 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.0] - 2026-12-18 (versionCode 66)
+
+### Added
+- **The Standard pack offers a single-engine choice.** Installing
+  the pack now asks which recognizer you want — Nemotron alone
+  (about 893 MB with the cleanup companion), Parakeet alone
+  (about 882 MB), or both side by side (about 1.38 GB) — instead of
+  always downloading the pair, and the size accounting follows the
+  choice: the pack card and the first-run chooser quote the weight
+  of what you actually picked. Switching later is a Models-screen
+  download away; nothing already installed is removed.
+- **The local model's idle-unload window is configurable.**
+  Post-processing settings gain an idle-unload preference —
+  immediately, two minutes, five minutes, or never — governing how
+  long the on-device cleanup model stays resident after a
+  dictation. Until you choose, the previous per-tier behaviour is
+  kept exactly; the setting is stored in the `pp_local_idle_unload`
+  marker.
+- **A new app icon.** The launcher icon is now a Verdigris voice
+  waveform — bars rising and falling like a spoken phrase — over
+  two soft subtitle lines on the house slate background, drawn as
+  a clean vector master with the full adaptive-icon kit
+  (foreground and monochrome variants, the complete mipmap set),
+  replacing the old microphone-with-ring artwork.
+
+### Changed
+- **The whole interface is rebuilt in Kotlin and Jetpack Compose.**
+  Every screen — Home, Dictionary, Style, Settings, Notes, Models,
+  the pack and model screens — is now Compose, and so are the three
+  surfaces that used to be Views by exception: the voice keyboard
+  (IME) itself, the floating bubble inside its overlay, and the
+  live-subtitle caption surface. The migration went surface by
+  surface with behaviour parity as the gate at each step, and it
+  ends the Java era: the app sources contain no `.java` file at
+  all, the JNI surface is unchanged (38 exports, 13 callback pairs,
+  pinned by the same gates), and your history, dictionary,
+  settings and downloaded models read exactly as before — there is
+  no data migration. The build stack moves with it: Kotlin 2.5.0
+  and the current Compose BOM.
+- **The interface wears Verdigris, the house theme.** The Compose
+  theme carries the green scheme sampled from the fleet's
+  reference render — background #11131A, surface #1A1B23, primary
+  #A5D48B, secondary #85D7AE, tertiary #FFB86A — across every
+  screen and surface, bubble and subtitles included.
+- **The Rust engine moves to edition 2024.** All three crates
+  declare `edition = "2024"` on the pinned Rust 1.100.1 toolchain;
+  the JNI exports carry their explicit `#[unsafe(no_mangle)]`
+  attributes, and the suites end larger than they started
+  (245 Rust tests, 1,041 JVM tests).
+- **Local refinement can no longer reorder your sentences.** The
+  local stage's output is verified against the dictation before
+  delivery: a refinement whose word overlap with the input falls
+  below the guardrail's threshold is rejected in favour of the
+  deterministic result, and above the local input budget the stage
+  is deterministic-only and never loads the model at all. What you
+  said keeps its order; the model may clean, not rearrange.
+- **Custom prompt bodies are bounded, and the refinement chunking
+  is gone.** A custom prompt body is now checked at save, profile
+  creation and backup restore against a worst-case assembled-prompt
+  bound, so a stored prompt can never overflow the local model's
+  context; an inherited over-bound body refines deterministically
+  instead of loading the model, and a backup carrying one is
+  rejected loudly rather than applied in part. With every path
+  sealed, the chunking machinery that used to split long inputs
+  for piecemeal refinement — unreachable in practice — is deleted
+  outright, helpers shared with the live pipeline untouched.
+- **Engine groundwork landed, off by default.** Three spikes sit
+  behind default-off seams and change nothing about recognition in
+  this build: a Vulkan GPU backend behind the existing
+  `hardware_backend` marker (CPU stays the default and the
+  fallback; enabling it waits on the on-device measurement gate —
+  at most 0.70× the CPU real-time factor, identical transcripts,
+  thermals below severe), a Silero VAD segmenter for live
+  subtitles (in host tests it sends 18% less audio to the
+  recognizer and none of it non-speech — the music beds and noise
+  bursts the energy oracle forwards are filtered out), and
+  dictionary biasing of batch recognition from your own terms
+  (supported by the Whisper, Parakeet, Nemotron and Qwen3-ASR
+  engines; streaming ignores it for now). The deterministic
+  dictionary stage remains the sovereign last step in all cases.
+
+### Fixed
+- **The history comparison is labelled "Before refinement".** The
+  raw-transcript comparison in Home history used to carry a label
+  that blurred which side was which; the stored text is now
+  labelled for what it is — the recognizer's output before
+  refinement — in all six locales.
+
 ## [1.2.0] - 2026-12-15 (versionCode 65)
 
 ### Added
