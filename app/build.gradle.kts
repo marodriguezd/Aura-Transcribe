@@ -52,6 +52,18 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 66 = v1.3.0 (2026-12-18): the whole app is
+        // rebuilt native — every screen, the voice keyboard itself,
+        // the floating bubble and live subtitles are now Kotlin and
+        // Jetpack Compose wearing the Verdigrís house theme, no Java
+        // remains, and the Rust engine moves to edition 2024. The
+        // Standard pack offers a single-engine choice (Nemotron,
+        // Parakeet or both), the history comparison is labelled
+        // "Before refinement", the local model's idle-unload window
+        // is configurable, a guardrail keeps local refinement from
+        // reordering sentences, custom prompt bodies are bounded to
+        // the local context, and the app wears a new icon. Updates
+        // 1.2.0 in place: same identity, same key.
         // versionCode 65 = v1.2.0 (2026-12-15): the Standard pack
         // becomes a dual-recognizer pack (Nemotron on the keyboard,
         // Parakeet on the bubble, Qwen3 0.6B cleaning up), the Light
@@ -130,8 +142,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 65
-        versionName = "1.2.0"
+        versionCode = 66
+        versionName = "1.3.0"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
