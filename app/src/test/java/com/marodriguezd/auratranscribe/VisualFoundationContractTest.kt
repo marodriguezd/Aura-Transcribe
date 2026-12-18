@@ -109,9 +109,23 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun selectedIndicatorIsTheSquircle() {
+    fun selectedIndicatorIsTheMountainBlock() {
+        // The 2026-12-19 alignment pass: the selected marker is
+        // Mountain's block — dark-green primaryContainer with its
+        // content in onPrimaryContainer, a fixed 56 dp height and
+        // the 20 dp house squircle, never a stadium pill.
         val source = mainSource("ui/components/AuraSelectedIndicator.kt")
-        assertTrue(source.contains("shape = AuraSquircleSmall"))
-        assertTrue(source.contains(".size(width = 64.dp, height = 32.dp)"))
+        assertTrue(source.contains("shape = AuraSquircleBlock"))
+        assertTrue(source.contains(".height(56.dp)"))
+        assertTrue(
+            source.contains(
+                "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"
+            )
+        )
+        assertTrue(
+            source.contains(
+                "contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer"
+            )
+        )
     }
 }
