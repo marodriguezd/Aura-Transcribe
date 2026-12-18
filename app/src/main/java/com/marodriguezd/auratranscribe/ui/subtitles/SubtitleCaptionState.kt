@@ -10,19 +10,22 @@ package com.marodriguezd.auratranscribe.ui.subtitles
  * (`SubtitleDisplayStabilizer`), the committed/segment buffers, the
  * `CaptionWindow` offset math and the max-lines overflow cut — exactly
  * as it does today before touching the view. The composable windows
- * nothing and stabilizes nothing; it renders [text] and dims the
+ * nothing and stabilizes nothing; it renders [text] and marks the
  * not-yet-final tail. That is what keeps the stabilizer the single
  * source of what is shown: there is no second implementation of its
  * decisions inside the composition to drift from it.
  *
  * [partialTailStart] is the index into [text] where the partial tail
- * begins, rendered at the reduced alpha of
- * `SubtitleDisplayStabilizer.withPartialAlpha` (191/255 of the base
- * alpha) — the same range the service paints today with a
- * `ForegroundColorSpan`. `-1` (or any value outside the text) means
- * everything visible is final. The status lines (waiting for audio,
- * the localised problem line) are plain snapshots with no tail: the
- * adapter picks the string, as the service's call sites do today.
+ * begins — the same range the service once painted with a
+ * `ForegroundColorSpan`. What the range *means* never changed; how
+ * it is marked did, with the visual phase (DV-6.9): the tail now
+ * renders in the house mint (the colour scheme's `secondary`)
+ * instead of at the reduced alpha of
+ * `SubtitleDisplayStabilizer.withPartialAlpha`. `-1` (or any value
+ * outside the text) means everything visible is final. The status
+ * lines (waiting for audio, the localised problem line) are plain
+ * snapshots with no tail: the adapter picks the string, as the
+ * service's call sites do today.
  *
  * Being a value type is load-bearing: pushing an equal snapshot into
  * the host's `StateFlow` is a no-op, so a partial callback that changes
