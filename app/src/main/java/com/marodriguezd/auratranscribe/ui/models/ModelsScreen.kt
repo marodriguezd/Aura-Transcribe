@@ -52,9 +52,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraCard
+import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** One installed-model row: the file name, its formatted size, the
  *  surface/device badge line (null when the model carries no badge)
@@ -67,28 +69,42 @@ data class ModelRowState(
 )
 
 /** One row of the downloads dialog: display name, size label, the
- *  description and the per-language grade line (null when hidden). */
+ *  description and the per-language grade line (null when hidden).
+ *  [installed] is the catalogue's own criterion (the file is here
+ *  with the entry's exact size) and drives the card's ring;
+ *  [showRing] is false for the one row that is not a model at all —
+ *  the organisation page that still browses. */
 data class LinkRowState(
     val name: String,
     val sizeLabel: String,
     val desc: String,
     val gradeLine: String?,
+    val installed: Boolean = false,
+    val showRing: Boolean = true,
 )
 
-/** One real pack row of the recommendations dialog. */
+/** One real pack row of the recommendations dialog. [cardState]
+ *  and [completeness] are the ring's readings, resolved by the
+ *  activity through `ModelRingPolicy` from the pack's own state. */
 data class PackRowState(
     val title: String,
     val sizeLabel: String,
     val desc: String,
     val statusLine: String,
+    val cardState: ModelCardState = ModelCardState.AVAILABLE,
+    val completeness: Float = 0f,
 )
 
-/** One loose-model pick row of the recommendations dialog. */
+/** One loose-model pick row of the recommendations dialog.
+ *  [showRing] is false for the post-processing shortcut, which is
+ *  not a model and carries no size to show as a number. */
 data class PickRowState(
     val name: String,
     val sizeLabel: String,
     val desc: String,
     val gradeLine: String?,
+    val installed: Boolean = false,
+    val showRing: Boolean = true,
 )
 
 /** The two row groups of the recommendations dialog. */
@@ -116,6 +132,10 @@ data class ModelsState(
     val downloadIndeterminate: Boolean = true,
     val downloadPercent: Int = 0,
     val downloadText: String = "",
+    val downloadVerifying: Boolean = false,
+    val downloadTitle: String = "",
+    val downloadPieceLine: String? = null,
+    val downloadSizeLabel: String? = null,
     val llmSummary: String = "",
     val llmManageEnabled: Boolean = true,
     val translateChecked: Boolean = false,
@@ -137,14 +157,18 @@ private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, CLOUD_ENGINE, CLOU
 
 // The Models screen in the house's Compose language: the toolbar, then
 // the old ScrollView's sections in their old order — the local models
-// card, the companion-LLM card, the cloud-ASR card under its section
+// section, the companion-LLM card, the cloud-ASR card under its section
 // heading, and the engine card (language + translate, then advanced).
 // The state and every action stay in ModelsActivity; this is rendering
 // only, and the lambdas run the old controls' exact writes and flows.
-// The concept frame for this surface (ia-paquetes) draws the pack
-// presentation — segmented engine choice, piece rows with sizes, the
-// big download button — which lives in the recommendations dialog and
-// the engine-choice dialog below, in the same language.
+// Since V4 the surface speaks the visual phase's P1 grammar (DV-6.6):
+// the section cards are the kit's tinted glass, every installed model
+// is its own glass card with the state ring (arc = state/progress,
+// size = the number at its centre — ModelRingPolicy), the running
+// download is a protagonist card of the same grammar, and both
+// catalogues' dialog rows are cards of that grammar too. The pack
+// flows — the recommendations dialog, the engine-choice dialog — keep
+// their exact shapes underneath it.
 @Composable
 fun ModelsScreen(
     state: ModelsState,
@@ -212,109 +236,91 @@ fun ModelsScreen(
         ) {
             item { SectionHeading(R.string.models_section_local, top = 8.dp) }
             item {
-                AuraCard(Modifier.padding(bottom = 16.dp)) {
-                    Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(bottom = 16.dp)) {
+                    Text(
+                        text = stringResource(R.string.models_active_section),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.models_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    if (state.downloadVisible) {
+                        DownloadCard(
+                            state = state,
+                            onCancel = onDownloadCancel,
+                        )
+                    }
+                    state.models.forEach { row ->
+                        InstalledModelCard(
+                            row = row,
+                            onSelect = { onModelSelect(row.fileName) },
+                            onDelete = { onModelDelete(row.fileName) },
+                        )
+                    }
+                    Text(
+                        text = state.statusText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    )
+                    if (state.activePackLine != null) {
                         Text(
-                            text = stringResource(R.string.models_active_section),
-                            style = MaterialTheme.typography.titleLarge,
+                            text = state.activePackLine,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
+                    }
+                    if (state.importVisible) {
                         Text(
-                            text = stringResource(R.string.models_desc),
+                            text = state.importText,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        state.models.forEach { row ->
-                            ModelRow(
-                                row = row,
-                                onSelect = { onModelSelect(row.fileName) },
-                                onDelete = { onModelDelete(row.fileName) },
+                        if (state.importIndeterminate) {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { state.importPercent / 100f },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         }
-                        Text(
-                            text = state.statusText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                        )
-                        if (state.activePackLine != null) {
-                            Text(
-                                text = state.activePackLine,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                        }
-                        if (state.importVisible) {
-                            Text(
-                                text = state.importText,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            if (state.importIndeterminate) {
-                                LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    progress = { state.importPercent / 100f },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                )
-                            }
-                        }
-                        if (state.downloadVisible) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = state.downloadText,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                AuraTextButton(onClick = onDownloadCancel) {
-                                    Text(stringResource(R.string.model_download_cancel))
-                                }
-                            }
-                            if (state.downloadIndeterminate) {
-                                LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    progress = { state.downloadPercent / 100f },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                )
-                            }
-                        }
-                        AuraButton(
-                            onClick = onRecommendationsClick,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        ) {
-                            Text(stringResource(R.string.models_recommendations))
-                        }
-                        OutlinedButton(
-                            onClick = onImportClick,
-                            enabled = state.importEnabled,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            shape = CircleShape,
-                        ) {
-                            Text(stringResource(R.string.models_import))
-                        }
-                        Text(
-                            text = stringResource(R.string.models_import_unverified_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        AuraTextButton(
-                            onClick = onLinksClick,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.models_links))
-                        }
+                    }
+                    AuraButton(
+                        onClick = onRecommendationsClick,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.models_recommendations))
+                    }
+                    OutlinedButton(
+                        onClick = onImportClick,
+                        enabled = state.importEnabled,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        shape = CircleShape,
+                    ) {
+                        Text(stringResource(R.string.models_import))
+                    }
+                    Text(
+                        text = stringResource(R.string.models_import_unverified_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    AuraTextButton(
+                        onClick = onLinksClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.models_links))
                     }
                 }
             }
             item {
-                AuraCard(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_llm_section),
@@ -345,7 +351,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_api, top = 0.dp) }
             item {
-                AuraCard(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_cloud_asr_section),
@@ -455,7 +461,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_engine, top = 0.dp) }
             item {
-                AuraCard(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_language_section),
@@ -497,7 +503,7 @@ fun ModelsScreen(
                 }
             }
             item {
-                AuraCard {
+                AuraGlassSurface {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_advanced_section),
@@ -619,7 +625,28 @@ fun ModelsScreen(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     links.forEachIndexed { index, row ->
-                        LinkRow(row = row, onClick = { onLinkClick(index) })
+                        if (row.showRing) {
+                            CatalogueCard(
+                                name = row.name,
+                                desc = row.desc,
+                                footnote = row.gradeLine,
+                                presentation = ModelCardPresentation(
+                                    state = if (row.installed) {
+                                        ModelCardState.INSTALLED
+                                    } else {
+                                        ModelCardState.AVAILABLE
+                                    },
+                                    sizeLabel = row.sizeLabel,
+                                ),
+                                onClick = { onLinkClick(index) },
+                            )
+                        } else {
+                            PlainLinkRow(
+                                name = row.name,
+                                desc = row.desc,
+                                onClick = { onLinkClick(index) },
+                            )
+                        }
                     }
                 }
             },
@@ -638,17 +665,42 @@ fun ModelsScreen(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DialogHeader(R.string.modelpack_dialog_title)
                     recommendations.packs.forEachIndexed { index, row ->
-                        LinkRow(
-                            row = LinkRowState(row.title, row.sizeLabel, row.desc, row.statusLine),
+                        CatalogueCard(
+                            name = row.title,
+                            desc = row.desc,
+                            footnote = row.statusLine,
+                            presentation = ModelCardPresentation(
+                                state = row.cardState,
+                                completeness = row.completeness,
+                                sizeLabel = row.sizeLabel,
+                            ),
                             onClick = { onPackClick(index) },
                         )
                     }
                     DialogHeader(R.string.models_recommended_models)
                     recommendations.picks.forEachIndexed { index, row ->
-                        LinkRow(
-                            row = LinkRowState(row.name, row.sizeLabel, row.desc, row.gradeLine),
-                            onClick = { onPickClick(index) },
-                        )
+                        if (row.showRing) {
+                            CatalogueCard(
+                                name = row.name,
+                                desc = row.desc,
+                                footnote = row.gradeLine,
+                                presentation = ModelCardPresentation(
+                                    state = if (row.installed) {
+                                        ModelCardState.INSTALLED
+                                    } else {
+                                        ModelCardState.AVAILABLE
+                                    },
+                                    sizeLabel = row.sizeLabel,
+                                ),
+                                onClick = { onPickClick(index) },
+                            )
+                        } else {
+                            PlainLinkRow(
+                                name = row.name,
+                                desc = row.desc,
+                                onClick = { onPickClick(index) },
+                            )
+                        }
                     }
                 }
             },
@@ -743,52 +795,207 @@ private fun SectionHeading(textRes: Int, top: androidx.compose.ui.unit.Dp) {
     )
 }
 
+/** One installed model as its own glass card (DV-6.6 · P1): the
+ *  ring at the left reads INSTALLED — a full arc, whatever the
+ *  model's weight — with the size as the number at its centre; the
+ *  active model's arc is the primary green, the rest read in the
+ *  house mint. The selection tap, the radio and the delete button
+ *  are the old row's exact controls. */
 @Composable
-private fun ModelRow(
+private fun InstalledModelCard(
     row: ModelRowState,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
+    AuraGlassSurface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     ) {
-        RadioButton(selected = row.active, onClick = null)
-        Column(
-            Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clickable(onClick = onSelect)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = row.fileName, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = row.sizeLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ModelRingBadge(
+                presentation = ModelCardPresentation(
+                    state = ModelCardState.INSTALLED,
+                    sizeLabel = row.sizeLabel,
+                ),
+                size = 64.dp,
+                arcColor = if (row.active) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.secondary
+                },
             )
-            if (row.badgeLine != null) {
-                Text(
-                    text = row.badgeLine,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+            Column(
+                Modifier.weight(1f).padding(horizontal = 12.dp),
+            ) {
+                Text(text = row.fileName, style = MaterialTheme.typography.bodyLarge)
+                if (row.badgeLine != null) {
+                    Text(
+                        text = row.badgeLine,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            RadioButton(selected = row.active, onClick = null)
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.models_delete),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.models_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
 
-/** One row of the downloads / recommendations dialogs: name and size
- *  on the first line, the description under it and the grade or pack
- *  status line in the theme's primary colour when present. */
+/** The working card (DV-6.6 · P1 + DV-3's working register): while
+ *  a download runs, its card is the section's protagonist — the
+ *  pack's (or model's) name as the card title, the piece currently
+ *  moving named quietly under it, the ring reading the live
+ *  percent with the moving piece's exact size as the number at its
+ *  centre, the wide bar under both, and the shipped progress
+ *  sentence as the largest type on the card. The cancel is the old
+ *  area's exact action. The service reports progress per piece, so
+ *  the card follows the piece; a pack-aggregate percent is not
+ *  data this screen has (see the piece report). */
 @Composable
-private fun LinkRow(
-    row: LinkRowState,
+private fun DownloadCard(
+    state: ModelsState,
+    onCancel: () -> Unit,
+) {
+    val presentation = ModelCardPresentation(
+        state = if (state.downloadVerifying) {
+            ModelCardState.VERIFYING
+        } else {
+            ModelCardState.DOWNLOADING
+        },
+        percent = if (state.downloadIndeterminate) -1 else state.downloadPercent,
+        sizeLabel = state.downloadSizeLabel
+            ?: if (state.downloadPercent >= 0 && !state.downloadIndeterminate) {
+                "${state.downloadPercent} %"
+            } else {
+                ""
+            },
+    )
+    AuraGlassSurface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        strength = GlassStrength.Strong,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ModelRingBadge(presentation = presentation, size = 76.dp)
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text(
+                        text = state.downloadTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    if (state.downloadPieceLine != null) {
+                        Text(
+                            text = state.downloadPieceLine,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (state.downloadIndeterminate) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { state.downloadPercent / 100f },
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            }
+            Text(
+                text = state.downloadText,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            AuraTextButton(onClick = onCancel) {
+                Text(stringResource(R.string.model_download_cancel))
+            }
+        }
+    }
+}
+
+/** One catalogue card of the downloads / recommendations dialogs
+ *  (DV-6.6 · P1): the shared grammar of both catalogues — glass,
+ *  the ring with the size as its centre number, the name with its
+ *  state pill, the description in calm, and the grade or pack
+ *  status line in the theme's primary colour when present. The
+ *  whole card is the old row's tap. */
+@Composable
+private fun CatalogueCard(
+    name: String,
+    desc: String,
+    footnote: String?,
+    presentation: ModelCardPresentation,
+    onClick: () -> Unit,
+) {
+    AuraGlassSurface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ModelRingBadge(presentation = presentation, size = 64.dp)
+            Column(Modifier.padding(start = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val pillRes = when (presentation.state) {
+                        ModelCardState.INSTALLED -> R.string.modelpack_status_installed
+                        ModelCardState.PARTIAL -> R.string.model_card_partial
+                        ModelCardState.AVAILABLE -> R.string.model_card_available
+                        else -> null
+                    }
+                    if (pillRes != null) {
+                        AuraChip(
+                            label = stringResource(pillRes),
+                            selected = presentation.state == ModelCardState.INSTALLED,
+                            onClick = null,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (footnote != null) {
+                    Text(
+                        text = footnote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A dialog row that is not a model — the organisation page that
+ *  still browses, the post-processing shortcut — keeps the old
+ *  flat row: a ring around it would promise a size and a state it
+ *  does not have. */
+@Composable
+private fun PlainLinkRow(
+    name: String,
+    desc: String,
     onClick: () -> Unit,
 ) {
     Column(
@@ -796,31 +1003,12 @@ private fun LinkRow(
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = row.name,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = row.sizeLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(text = name, style = MaterialTheme.typography.titleSmall)
         Text(
-            text = row.desc,
+            text = desc,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (row.gradeLine != null) {
-            Text(
-                text = row.gradeLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
     }
 }
 

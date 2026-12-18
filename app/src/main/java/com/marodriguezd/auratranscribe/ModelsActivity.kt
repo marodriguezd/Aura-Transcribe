@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.models.LinkRowState
+import com.marodriguezd.auratranscribe.ui.models.ModelRingPolicy
 import com.marodriguezd.auratranscribe.ui.models.ModelRowState
 import com.marodriguezd.auratranscribe.ui.models.ModelsScreen
 import com.marodriguezd.auratranscribe.ui.models.ModelsState
@@ -322,6 +323,10 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                     } else {
                         getString(R.string.model_download_downloading, snapshot.displayName)
                     },
+                    downloadVerifying = false,
+                    downloadTitle = snapshot.packTitle ?: snapshot.displayName ?: "",
+                    downloadPieceLine = downloadPieceLine(snapshot),
+                    downloadSizeLabel = downloadPieceSizeLabel(snapshot),
                 )
             }
             ModelDownloadService.Status.VERIFYING -> {
@@ -331,6 +336,10 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                     downloadText = getString(
                         R.string.model_download_verifying, snapshot.displayName
                     ),
+                    downloadVerifying = true,
+                    downloadTitle = snapshot.packTitle ?: snapshot.displayName ?: "",
+                    downloadPieceLine = downloadPieceLine(snapshot),
+                    downloadSizeLabel = downloadPieceSizeLabel(snapshot),
                 )
             }
             ModelDownloadService.Status.DONE -> {
@@ -398,6 +407,39 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                 state = state.copy(downloadVisible = false)
             }
         }
+    }
+
+    /**
+     * The exact size of the piece the download service is currently
+     * moving, resolved from the snapshot's catalogue key — the
+     * number the download card's ring carries at its centre. The
+     * snapshot carries no byte counters, so downloaded bytes are
+     * never derived here: a percent truncated to an integer cannot
+     * be multiplied back into honest bytes.
+     */
+    private fun downloadPieceSizeLabel(
+        snapshot: ModelDownloadService.Snapshot,
+    ): String? {
+        val key = snapshot.modelKey ?: return null
+        val sizeBytes = when (snapshot.kind) {
+            ModelDownloadService.Kind.LLM -> LlmDownloadCatalog.forKey(key)?.sizeBytes
+            else -> ModelDownloadCatalog.forKey(key)?.sizeBytes
+        } ?: return null
+        return Formatter.formatShortFileSize(this, sizeBytes)
+    }
+
+    /**
+     * The download card's quiet line for a pack install: the piece
+     * currently moving, with its exact size. A loose download's card
+     * is titled by the piece itself and needs no second line.
+     */
+    private fun downloadPieceLine(
+        snapshot: ModelDownloadService.Snapshot,
+    ): String? {
+        if (snapshot.packTitle == null) return null
+        val name = snapshot.displayName ?: return null
+        val size = downloadPieceSizeLabel(snapshot)
+        return if (size != null) "$name · $size" else name
     }
 
     private fun setupLanguageControl() {
@@ -793,6 +835,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             ModelRecommendation.recommendForDevice(this)
         )
         linksDialog = MODEL_LINKS.map { link ->
+            val entry = link.catalogKey?.let { ModelDownloadCatalog.forKey(it) }
             LinkRowState(
                 name = link.name,
                 sizeLabel = link.size,
@@ -800,6 +843,12 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                 gradeLine = ModelLanguageGrades.formatGradeLine(
                     resources, languageTag, link.catalogKey, recommendedKey
                 ),
+                // The card's ring reads the same criterion the
+                // download entry point itself applies: the file is
+                // here with the catalogue entry's exact size.
+                installed = entry != null && File(modelsDir(), entry.fileName)
+                    .let { it.isFile && it.length() == entry.sizeBytes },
+                showRing = entry != null,
             )
         }
     }
@@ -867,15 +916,24 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             if (packState.resolved.def.id == packs.recommendedId) {
                 status = getString(R.string.modelpack_recommended_line, status)
             }
+            val completeness = ModelRingPolicy.packCompleteness(
+                packState.speechSatisfied(),
+                packState.llmState == ModelPacks.PieceState.INSTALLED,
+            )
             PackRowState(
                 title = getString(packTitleRes(packState.resolved.def.id)),
                 sizeLabel = Formatter.formatShortFileSize(this, packRowBytes(packState)),
                 desc = packDescText(packState, asrName, llmName),
                 statusLine = status,
+                cardState = ModelRingPolicy.packState(
+                    packState.allInstalled(), completeness
+                ),
+                completeness = completeness,
             )
         }
         val pickRows = RECOMMENDED_PACKS.map { pack ->
             val link = linkForKey(pack.modelKey)
+            val entry = ModelDownloadCatalog.forKey(pack.modelKey)
             PickRowState(
                 name = link?.name ?: getString(pack.titleRes),
                 sizeLabel = link?.size ?: "",
@@ -887,6 +945,9 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                 } else {
                     null
                 },
+                installed = entry != null && File(modelsDir(), entry.fileName)
+                    .let { it.isFile && it.length() == entry.sizeBytes },
+                showRing = !pack.isPostProcessSettings,
             )
         }
         recommendationsDialog = RecommendationsRows(packRows, pickRows)
