@@ -190,6 +190,13 @@ object NeuroSymbolicHarness {
      *  baked into a prompt body, so cloud requests never see it. */
     const val NO_THINK_DIRECTIVE: String = "/no_think"
 
+    /** The user message of an injected prompt: when the body carries
+     *  {@code ${output}} the transcript rides inside the rendered
+     *  system prompt and this fixed instruction is the whole user
+     *  message {@link #buildLocalPrompt} sends. */
+    const val INJECTED_USER_INSTRUCTION: String =
+        "Apply the instructions to the transcript above."
+
     private fun withNoThinkDirective(systemPrompt: String?): String {
         val safe = systemPrompt ?: ""
         if (safe.contains(NO_THINK_DIRECTIVE)) return safe
@@ -290,7 +297,7 @@ object NeuroSymbolicHarness {
         )
         val cleanSystem = renderedSystem?.trim() ?: ""
         val userPrompt = if (injected) {
-            "Apply the instructions to the transcript above."
+            INJECTED_USER_INSTRUCTION
         } else {
             safePrepared
         }
@@ -422,6 +429,113 @@ object NeuroSymbolicHarness {
         if (needed <= configured) return configured
         val stepped = ((needed + 255) / 256) * 256
         return LocalLlmBridge.clampContextSize(Math.max(configured, stepped))
+    }
+
+    /** Largest assembled-prompt estimate that still fits the bridge
+     *  context with the worst-case generation budget reserved:
+     *  {@code LocalLlmBridge.MAX_CONTEXT_SIZE} (4,096) −
+     *  {@link DeviceMemoryPolicy#MAX_ADAPTIVE_TOKENS} (512) −
+     *  {@link #ENGINE_CONTEXT_HEADROOM_TOKENS} (8) = 3,576. A stored
+     *  prompt body whose {@link #worstCaseAssembledPromptTokens} stays
+     *  within this bound fits the context at the ceiling by
+     *  construction, so {@link #promptFitsContext} always holds for it
+     *  and the local stage never has to split a dictation. */
+    const val MAX_WORST_CASE_PROMPT_TOKENS: Int =
+        LocalLlmBridge.MAX_CONTEXT_SIZE - DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS -
+            ENGINE_CONTEXT_HEADROOM_TOKENS
+
+    /** The placeholders {@link PromptTemplate} substitutes, counted
+     *  with the same pattern its render uses: every occurrence is
+     *  replaced, so a body repeating {@code ${output}} multiplies the
+     *  dictation it carries. */
+    private val PROMPT_PLACEHOLDER: Regex =
+        Regex("\\$\\{(output|app_package|text_before|selected_text)\\}")
+
+    /** Length of the suffix {@link #withNoThinkDirective} appends to
+     *  a system prompt that does not carry the directive yet:
+     *  {@code "\n" + "/no_think"}. */
+    private const val NO_THINK_SUFFIX_LENGTH: Int = 10
+
+    /**
+     * Upper bound on {@link #estimatePromptTokens} for the prompt the
+     * local stage assembles from a stored user {@code promptBody},
+     * over every dictation within the refinement budget and every
+     * context within the {@link DictationContext} caps. This is the
+     * bound the write paths enforce: the refinement budget caps the
+     * dictation, but nothing else capped the body, and the fit
+     * decision measures the assembled prompt — so an unbounded body
+     * (a long custom profile, a restored backup) could overflow the
+     * bridge ceiling with a short dictation.
+     *
+     * The arithmetic, per placeholder occurrence in the body:
+     * {@code ${output}} is replaced by the prepared dictation, whose
+     * estimate is at most {@link #LLM_REFINEMENT_MAX_INPUT_TOKENS} —
+     * at most twice that many UTF-16 units (alphabetic divisor) and
+     * at most that many CJK characters (CJK divisor);
+     * {@code ${app_package}}, {@code ${text_before}} and
+     * {@code ${selected_text}} are replaced by context fields capped
+     * at 128, {@link #LOCAL_TEXT_BEFORE_MAX_CHARS} (the assembly
+     * cap, tighter than the context's own 400) and 500 units. The
+     * rendered system estimate is then bounded by the estimator's two
+     * cases: the halved length, or — for a predominantly CJK render,
+     * whose length is its CJK count plus a smaller non-CJK code-point
+     * count plus at most one extra UTF-16 unit per such code point —
+     * just under three times the CJK count. The user message adds
+     * the fixed injected instruction when the body injects the
+     * transcript, the whole dictation budget when it does not.
+     */
+    @JvmStatic
+    fun worstCaseAssembledPromptTokens(promptBody: String?): Int {
+        val body = promptBody ?: ""
+        var outputCount = 0L
+        var appPackageCount = 0L
+        var textBeforeCount = 0L
+        var selectedCount = 0L
+        var skeletonLength = body.length.toLong()
+        for (match in PROMPT_PLACEHOLDER.findAll(body)) {
+            when (match.groupValues[1]) {
+                "output" -> outputCount++
+                "app_package" -> appPackageCount++
+                "text_before" -> textBeforeCount++
+                else -> selectedCount++
+            }
+            skeletonLength -= match.value.length
+        }
+        var skeletonCjk = 0L
+        for (i in body.indices) {
+            if (isCjk(body[i].code)) skeletonCjk++
+        }
+        val contextUnits = DictationContext.MAX_APP_PACKAGE_LENGTH * appPackageCount +
+            LOCAL_TEXT_BEFORE_MAX_CHARS * textBeforeCount +
+            DictationContext.MAX_SELECTED_TEXT_LENGTH * selectedCount
+        val maxRenderedLength = skeletonLength +
+            2L * LLM_REFINEMENT_MAX_INPUT_TOKENS * outputCount +
+            contextUnits + NO_THINK_SUFFIX_LENGTH
+        val maxRenderedCjk = skeletonCjk +
+            LLM_REFINEMENT_MAX_INPUT_TOKENS * outputCount + contextUnits
+        val systemBound = maxOf(
+            (maxRenderedLength + 1) / 2,
+            minOf(maxRenderedLength, 3 * maxRenderedCjk - 2)
+        )
+        val userBound = if (outputCount > 0) {
+            estimateTokens(INJECTED_USER_INSTRUCTION).toLong()
+        } else {
+            LLM_REFINEMENT_MAX_INPUT_TOKENS.toLong()
+        }
+        val worst = systemBound + userBound + CHAT_TEMPLATE_OVERHEAD_TOKENS
+        return if (worst >= Int.MAX_VALUE) Int.MAX_VALUE else worst.toInt()
+    }
+
+    /** Whether a stored user prompt body can ever overflow the
+     *  local context: its {@link #worstCaseAssembledPromptTokens}
+     *  stays within {@link #MAX_WORST_CASE_PROMPT_TOKENS}. Enforced
+     *  when a body is stored ({@code PromptProfiles.write}, backup
+     *  import validation) and re-checked on the local path for
+     *  bodies stored before the bound existed, so an over-bound body
+     *  never reaches prompt assembly. */
+    @JvmStatic
+    fun promptBodyFitsLocalContext(promptBody: String?): Boolean {
+        return worstCaseAssembledPromptTokens(promptBody) <= MAX_WORST_CASE_PROMPT_TOKENS
     }
 
     /** One piece of a split transcript. {@code separatorBefore} is the

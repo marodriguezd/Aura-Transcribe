@@ -52,6 +52,13 @@ object PromptProfiles {
     @JvmStatic
     fun write(filesDir: File?, id: String?, body: String?): Boolean {
         if (!isSafeId(id) || body == null || body.trim { it <= ' ' }.isEmpty()) return false
+        // Every stored body is bounded by the local stage's context
+        // ceiling: the fit decision measures the assembled prompt, so
+        // an unbounded body could overflow the bridge context with a
+        // short dictation. All write paths (settings saves, profile
+        // creation, backup restore) go through here, so the bound is
+        // enforced once, at the store.
+        if (!NeuroSymbolicHarness.promptBodyFitsLocalContext(body)) return false
         val dir = dir(filesDir)
         if (!dir.isDirectory && !dir.mkdirs()) return false
         return MarkerFileHelper.writeStringToFile(dir, id, body)

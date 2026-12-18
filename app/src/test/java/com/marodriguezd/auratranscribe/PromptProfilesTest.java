@@ -51,6 +51,31 @@ public class PromptProfilesTest {
     }
 
     @Test
+    public void anOverBoundBodyIsRefusedAtTheStore() {
+        // The D3 first-pass witness body: ~5,300 alphabetic
+        // characters. Its assembled worst case crosses the local
+        // context bound, so the store refuses it and nothing lands
+        // on disk.
+        String body = repeated('a', 5300);
+        assertFalse(PromptProfiles.write(filesDir, "Big", body));
+        assertNull(PromptProfiles.read(filesDir, "Big"));
+        assertFalse(new File(PromptProfiles.dir(filesDir), "Big").exists());
+    }
+
+    @Test
+    public void aBodyAtTheBoundIsStoredVerbatim() {
+        String body = repeated('a', 5062);
+        assertTrue(PromptProfiles.write(filesDir, "Max", body));
+        assertEquals(body, PromptProfiles.read(filesDir, "Max"));
+    }
+
+    @Test
+    public void aBodyRepeatingTheOutputPlaceholderIsRefused() {
+        assertFalse(PromptProfiles.write(filesDir, "Echo",
+                "${output} ${output} ${output} ${output}"));
+    }
+
+    @Test
     public void theDirectoryIsCreatedOnFirstWrite() {
         assertFalse(PromptProfiles.dir(filesDir).exists());
         assertTrue(PromptProfiles.write(filesDir, "First", "body"));

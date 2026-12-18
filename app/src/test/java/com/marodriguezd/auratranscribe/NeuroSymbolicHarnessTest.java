@@ -296,6 +296,63 @@ public class NeuroSymbolicHarnessTest {
     }
 
     @Test
+    public void worstCaseAssembledPromptTokensBoundsStoredBodies() {
+        // No body: only the /no_think system prompt and a whole
+        // budget of dictation can ever be assembled.
+        assertEquals(1045, NeuroSymbolicHarness.worstCaseAssembledPromptTokens(null));
+        assertEquals(1045, NeuroSymbolicHarness.worstCaseAssembledPromptTokens(""));
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(null));
+
+        // A plain instruction rides with the dictation as the user
+        // message: the dictation budget dominates the bound.
+        assertEquals(1057,
+                NeuroSymbolicHarness.worstCaseAssembledPromptTokens("Rewrite the transcript."));
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext("Rewrite the transcript."));
+
+        // An injected body swaps the user message for the fixed
+        // instruction; the dictation rides inside the system prompt.
+        assertEquals(2098, NeuroSymbolicHarness.worstCaseAssembledPromptTokens("${output}"));
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext("${output}"));
+
+        // The D3 first-pass witness body: ~5,300 alphabetic characters
+        // and no placeholder. Its worst case (2,655 + 1,024 + 16)
+        // crosses the 3,576 bound, so it can no longer be stored.
+        String witness = repeat('a', 5300);
+        assertEquals(3695, NeuroSymbolicHarness.worstCaseAssembledPromptTokens(witness));
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(witness));
+
+        // The alphabetic boundary: 5,062 characters fit exactly
+        // (2,536 + 1,024 + 16 = 3,576); two more do not.
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(repeat('a', 5062)));
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(repeat('a', 5064)));
+    }
+
+    @Test
+    public void worstCaseAssembledPromptTokensCountsEveryPlaceholder() {
+        // Render substitutes EVERY ${output}: four of them carry the
+        // dictation four times and blow the bound on their own.
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(
+                "${output} ${output} ${output} ${output}"));
+
+        // Context placeholders are charged at their caps (500 for the
+        // selection): two of them in a 2,000-character body are
+        // conservatively over the bound even though the body alone
+        // would fit, while one in a short body fits easily.
+        String withSelections = repeat('a', 1968) + "${selected_text}${selected_text}";
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(withSelections));
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(
+                "Use this context: ${selected_text}"));
+
+        // A predominantly CJK body is charged at one token per
+        // character: 1,464 characters plus the injection fit; 1,480
+        // do not.
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(
+                repeat('汉', 1464) + "${output}"));
+        assertFalse(NeuroSymbolicHarness.promptBodyFitsLocalContext(
+                repeat('汉', 1480) + "${output}"));
+    }
+
+    @Test
     public void splitIntoChunksRespectsBudgetAndReconstructsTheInput() {
         String text = "Primera frase del dictado. Segunda frase con algo más de texto.\n"
                 + "Un segundo párrafo completo. Y otra frase final.";

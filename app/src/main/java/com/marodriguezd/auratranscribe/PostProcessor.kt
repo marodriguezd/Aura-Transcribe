@@ -496,11 +496,33 @@ class PostProcessor(
                 // and an unknown language leaves every prompt as
                 // shipped. The cloud path never sees any of this.
                 val dictationLanguage = settings.getDictationLanguage()
-                if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                val builtInProfileId = if (!isVoiceEditMode && !isDefaultBuiltIn) {
+                    settings.getBuiltInProfileIdForApp(appPackage)
+                } else {
+                    null
+                }
+                if (builtInProfileId != null) {
                     val localizedBody = LocalizedRefinementPrompts.presetBody(
-                            dictationLanguage,
-                            settings.getBuiltInProfileIdForApp(appPackage))
+                            dictationLanguage, builtInProfileId)
                     if (localizedBody != null) effectivePrompt = localizedBody
+                }
+                if (!isVoiceEditMode && !isDefaultBuiltIn && builtInProfileId == null
+                        && !NeuroSymbolicHarness.promptBodyFitsLocalContext(effectivePrompt)) {
+                    // A user body stored before the write-side bound
+                    // existed (or edited by hand) can still overflow
+                    // the local context with a short dictation: the
+                    // ceiling measures the assembled prompt, not the
+                    // dictation. Like the over-budget rule above, the
+                    // local stage then delivers the deterministic text
+                    // instead of loading the model. The stored body is
+                    // left untouched, and the cloud stage — which has
+                    // no such ceiling — keeps using it verbatim.
+                    infoLog("Local LLM skipped: stored prompt body exceeds the local "
+                            + "context bound ("
+                            + (effectivePrompt?.length ?: 0)
+                            + " chars) — deterministic text delivered")
+                    deliverLocalSuccess(handle, callback, fallbackText)
+                    return
                 }
                 val localPrompt =
                         NeuroSymbolicHarness.buildLocalPrompt(
