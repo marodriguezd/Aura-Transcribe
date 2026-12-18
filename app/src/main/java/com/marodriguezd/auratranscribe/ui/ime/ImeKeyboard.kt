@@ -300,9 +300,9 @@ private fun ImePartialCard(partialText: String) {
         scrollState.scrollTo(scrollState.maxValue)
     }
     // The dictation card in the bar's own glass (it was
-    // `bg_dictation_card`: surfaceContainerHigh at 28 dp with an
-    // outlineVariant hairline — the recipe's tint and edge are its
-    // V6 spelling, at the furniture squircle).
+    // `bg_dictation_card`: a flat container fill at 28 dp with an
+    // outline hairline — the recipe's tint and edge are its V6
+    // spelling, at the furniture squircle).
     AuraGlassSurface(
         modifier = Modifier
             .fillMaxWidth()
