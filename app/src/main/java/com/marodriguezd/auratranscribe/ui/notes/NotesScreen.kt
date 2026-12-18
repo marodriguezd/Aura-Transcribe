@@ -5,14 +5,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,14 +25,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.NotesStore
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.text.DateFormat
 import java.util.Date
@@ -61,11 +65,17 @@ private sealed interface NotesDialog {
     data class Delete(val note: NotesStore.Entry) : NotesDialog
 }
 
-// The Notes screen: the toolbar with its close button, the subtitle,
-// the notes newest first and the + button, in the house's Compose
-// language. The state and every action stay in NotesActivity; this is
-// rendering only, and the save lambda runs the old dialog's exact
-// validation. The old screen had no search and no row dividers.
+// The Notes screen in the N1 grammar (DV-6.5 · «Lectura primero»): a
+// reading room. The close button keeps its corner, the title is the
+// screen's own headline in the T3 register with the new-note pill
+// beside it, and each note is a wide tinted-glass reading card —
+// its first line as a generous title, the rest as body, the date
+// quiet at the foot. The store holds only timestamp and text, so
+// the card shows nothing else: no origin, no duration, no invented
+// metadata. The state and every action stay in NotesActivity; this
+// is rendering only, and the save lambda runs the old dialog's
+// exact validation. The old screen had no search and no row
+// dividers; the reading room has neither either.
 @Composable
 fun NotesScreen(
     notes: List<NotesStore.Entry>,
@@ -82,57 +92,71 @@ fun NotesScreen(
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.notes_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.Filled.Close, contentDescription = null)
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { dialog = NotesDialog.Edit(null) }) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.notes_add),
-                )
-            }
-        },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp),
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.notes_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                IconButton(onClick = onBack) {
+                    Icon(imageVector = Icons.Filled.Close, contentDescription = null)
+                }
             }
-            if (notes.isEmpty()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
+            ) {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.notes_title),
+                            style = AuraT3Type.ScreenHeadline,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AuraButton(
+                            onClick = { dialog = NotesDialog.Edit(null) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.notes_add))
+                        }
+                    }
+                }
                 item {
                     Text(
-                        text = stringResource(R.string.notes_empty),
+                        text = stringResource(R.string.notes_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(top = 48.dp, bottom = 16.dp),
+                        modifier = Modifier.padding(bottom = 20.dp),
                     )
                 }
-            } else {
-                items(notes, key = { it.timestampMillis }) { note ->
-                    NoteRow(
-                        note = note,
-                        timeLabel = timeFormat.format(Date(note.timestampMillis)),
-                        onCopy = { onCopyNote(note.text) },
-                        onEdit = { dialog = NotesDialog.Edit(note) },
-                        onDelete = { dialog = NotesDialog.Delete(note) },
-                    )
+                if (notes.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.notes_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                                .padding(top = 48.dp, bottom = 16.dp),
+                        )
+                    }
+                } else {
+                    items(notes, key = { it.timestampMillis }) { note ->
+                        NoteCard(
+                            note = note,
+                            timeLabel = timeFormat.format(Date(note.timestampMillis)),
+                            onCopy = { onCopyNote(note.text) },
+                            onEdit = { dialog = NotesDialog.Edit(note) },
+                            onDelete = { dialog = NotesDialog.Delete(note) },
+                        )
+                    }
                 }
             }
         }
@@ -158,47 +182,60 @@ fun NotesScreen(
 }
 
 @Composable
-private fun NoteRow(
+private fun NoteCard(
     note: NotesStore.Entry,
     timeLabel: String,
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clickable(onClick = onCopy)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    val card = NoteCardPresentation.cardFor(note.text)
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Column(
+            Modifier.clickable(onClick = onCopy).padding(20.dp)
+        ) {
             Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = note.text,
-                style = MaterialTheme.typography.bodyLarge,
+                text = card.title,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        IconButton(onClick = onEdit) {
-            Icon(
-                imageVector = Icons.Filled.Edit,
-                contentDescription = stringResource(R.string.notes_edit),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.notes_delete),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (card.body != null) {
+                Text(
+                    text = card.body,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = timeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = stringResource(R.string.notes_edit),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.notes_delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -290,7 +327,11 @@ private fun NotesScreenDarkPreview() {
 private fun NotesScreenPreviewContent() {
     NotesScreen(
         notes = listOf(
-            NotesStore.Entry(1765962000000L, "Comprar café y llamar a Clara"),
+            NotesStore.Entry(
+                1765962000000L,
+                "Lista de la compra\nFruta, verdura y pan de masa madre. " +
+                    "Revisar el aceite y el café antes del jueves.",
+            ),
             NotesStore.Entry(1765875600000L, "Dictado que acabó en el portapapeles"),
         ),
         onBack = {},
