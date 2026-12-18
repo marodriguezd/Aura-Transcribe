@@ -19,7 +19,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraWorkState
  * always had, and this mapping speaks only for the two states the
  * snapshot names outright.
  */
-internal fun ImeUiState.workState(): AuraWorkState = when {
+fun ImeUiState.workState(): AuraWorkState = when {
     recording -> AuraWorkState.RECORDING
     resultPending -> AuraWorkState.REFINING
     else -> AuraWorkState.READY
@@ -32,5 +32,5 @@ internal fun ImeUiState.workState(): AuraWorkState = when {
  * ([ImeUiState.cancelVisible]), so the panel and the cancel it
  * carries appear and leave together, by cut, never mid-state.
  */
-internal val ImeUiState.statePanelVisible: Boolean
+val ImeUiState.statePanelVisible: Boolean
     get() = recording || resultPending
