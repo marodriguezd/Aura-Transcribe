@@ -1,9 +1,9 @@
-# Aura Transcribe v1.2.0
+# Aura Transcribe v1.3.0
 
-Aura Transcribe 1.2.0 makes the Standard pack a dual-recognizer pack. It now installs two speech models side by side: Nemotron, which drives the voice keyboard with live partials, and Parakeet, the floating bubble's own pick for fast, accurate dictation, with the Qwen3 0.6B companion still cleaning up every text on-device. The pack weighs about 1.38 GB, and the first-run chooser and the Models screen explain the split before you download anything.
+Aura Transcribe 1.3.0 is a ground-up rebuild of the app itself. Every screen — Home, Dictionary, Style, Settings, Notes and Models — is rebuilt in Kotlin and Jetpack Compose, and so are the voice keyboard, the floating bubble and the live subtitles. The interface wears Verdigris, the house theme: deep green surfaces with a soft mint accent. Nothing about how you dictate changes; everything under your fingers is new. There is a new icon, too.
 
-The Light pack downloads again: its Canary model's pinned file name had the wrong letter case for the model host, so every fresh install failed at the first step. That is fixed, and verified end to end on a real phone.
+The Standard pack now lets you choose your recognizer: Nemotron for live streaming on the keyboard, Parakeet for the bubble, or both side by side, and the size on the pack card matches what you pick. The history comparison is labelled honestly — "Before refinement" — the on-device cleanup model can rest sooner or stay loaded longer, as you prefer, and a new guardrail stops local refinement from shuffling your sentences out of order.
 
-The floating bubble also stops disappearing after you paste: the system's clipboard popup no longer convinces Aura that you left the field. Live-subtitle translation is back, fully on-device once its language pack lands; history entries can show the raw transcript the recognizer heard; the dictionary learns your key terms by name; and dictated number phrases — "mil novecientos ochenta y dos" — arrive as digits.
+Under the hood, the Rust engine moves to a current edition, and the groundwork for GPU acceleration is in place, still CPU-only until it proves itself on real phones.
 
-Recognition stays entirely on your phone, and your models, history and settings carry over.
+Your models, history, dictionary and settings carry over, and recognition stays entirely on your phone.
