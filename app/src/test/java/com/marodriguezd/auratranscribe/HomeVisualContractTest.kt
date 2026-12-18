@@ -111,4 +111,28 @@ class HomeVisualContractTest {
         val stockBarCall = Regex("(?<![A-Za-z])NavigationBar\\s*\\(")
         assertFalse(stockBarCall.containsMatchIn(source))
     }
+
+    @Test
+    fun bottomBarFollowsMountainsGeometry() {
+        // The 2026-12-19 alignment pass against Mountain's real
+        // bar: the glass tints at surfaceContainerHigh (Mountain's
+        // frosted #24282B), and the selected block carries the
+        // 24 dp icon over the label inside it, in
+        // onPrimaryContainer — the label no longer hangs below a
+        // marker in the primary voice.
+        val source = mainSource("ui/components/AuraBottomBar.kt")
+        assertTrue(
+            source.contains("tint = MaterialTheme.colorScheme.surfaceContainerHigh")
+        )
+        assertTrue(source.contains("Modifier.size(24.dp)"))
+        val blockStart = source.indexOf("AuraSelectedIndicator(selected = isSelected)")
+        assertTrue(blockStart >= 0)
+        val iconAt = source.indexOf("Icon(", blockStart)
+        val labelAt = source.indexOf("Text(", blockStart)
+        assertTrue(iconAt > blockStart && labelAt > iconAt)
+        assertTrue(
+            source.contains("MaterialTheme.colorScheme.onPrimaryContainer")
+        )
+        assertFalse(source.contains("MaterialTheme.colorScheme.onPrimary)"))
+    }
 }

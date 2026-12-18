@@ -47,13 +47,20 @@ enum class AuraDestination(
     SETTINGS(R.string.nav_settings, Icons.Filled.Settings),
 }
 
-// The floating glass bottom bar of the visual phase (DV-1/DV-2):
+// The floating glass bottom bar of the visual phase (DV-1/DV-2),
+// aligned with Project Mountain's bar in the 2026-12-19 pass:
 // the kit's tinted glass on the large squircle, lifted off the
-// screen edges and the navigation-bar inset, with the selected
-// destination carried by the kit's squircle indicator
-// (AuraSelectedIndicator) and its label in the primary voice. The
-// stock NavigationBar is gone; each destination is a tab-semantics
-// column whose merged node speaks its label and selected state.
+// screen edges and the navigation-bar inset, tinted with
+// surfaceContainerHigh — Mountain's frosted bar renders at
+// exactly that token (#24282B on the dark scheme), where the
+// kit's default containerLow read darker and flatter. The
+// selected destination is the kit's block (AuraSelectedIndicator):
+// the dark-green primaryContainer block with the icon over the
+// label inside it, vertically centred in the bar (the row's 4 dp
+// vertical padding around the fixed 56 dp block is Mountain's
+// measured ≈3–4 dp inset). The stock NavigationBar is gone; each
+// destination is a tab-semantics column whose merged node speaks
+// its label and selected state.
 @Composable
 fun AuraBottomBar(
     selected: AuraDestination,
@@ -69,12 +76,13 @@ fun AuraBottomBar(
         AuraGlassSurface(
             shape = AuraSquircleLarge,
             shadowElevation = 8.dp,
+            tint = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 AuraDestination.entries.forEach { destination ->
                     val isSelected = destination == selected
@@ -86,31 +94,35 @@ fun AuraBottomBar(
                                 this.selected = isSelected
                             }
                             .clickable { onSelect(destination) }
-                            .padding(vertical = 2.dp),
+                            .padding(horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AuraSelectedIndicator(selected = isSelected) {
-                            Icon(
-                                imageVector = destination.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(22.dp),
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = destination.icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Text(
+                                    text = stringResource(destination.labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                         }
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
                     }
                 }
             }
