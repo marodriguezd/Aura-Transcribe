@@ -1,0 +1,98 @@
+package com.marodriguezd.auratranscribe
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Structural pins for the visual phase's V1 (Inicio, DV-6.1 · I2
+ * «Grabar primero»), in the [RepoSource] pattern of
+ * `VisualFoundationContractTest`: the properties no JVM seam can
+ * exercise — the hero's register, the status line's single-line
+ * contract, the amber card's material, the history cards' glass,
+ * the bottom bar's kit — are pinned against the sources. The
+ * runtime-testable presentation model has its own suite
+ * (`HomeStatusPresentationTest`).
+ */
+class HomeVisualContractTest {
+
+    private fun mainSource(relative: String): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/$relative"
+    )
+
+    @Test
+    fun heroIsTheRecordDiscWithTheReadyWord() {
+        // The disc carries the Aura mark and runs the start flow;
+        // the ready word is set in the T3 rest register — the same
+        // status_ready string the bubble and the IME already speak.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(source.contains("R.drawable.ic_aura_mark"))
+        assertTrue(source.contains("AuraT3Type.StateWord"))
+        assertTrue(source.contains("R.string.status_ready"))
+        assertTrue(source.contains(".clickable(role = Role.Button, onClick = onStartDictating)"))
+    }
+
+    @Test
+    fun statusZoneIsDrivenByThePresentationModel() {
+        // The zone's blocks come from HomeStatusPresentation (the
+        // JVM-tested matrix), never from ad-hoc conditionals in
+        // the composable.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(source.contains("HomeStatusPresentation.blocks(setup, pipeline)"))
+        assertTrue(source.contains("HomeStatusBlock.SETUP_CARD"))
+        assertTrue(source.contains("HomeStatusBlock.PIPELINE_CARD"))
+        assertTrue(source.contains("HomeStatusBlock.STATUS_LINE"))
+    }
+
+    @Test
+    fun statusLineIsSingleLineByContract() {
+        // The slim line truncates with an ellipsis rather than
+        // wrapping, however long a locale runs: maxLines = 1 sits
+        // on the line's own Text.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val line = source.substringAfter("private fun StatusLine")
+            .substringBefore("private fun HeroSection")
+        assertTrue(line.contains("maxLines = 1"))
+        assertTrue(line.contains("TextOverflow.Ellipsis"))
+        assertTrue(line.contains("AuraGlassSurface("))
+    }
+
+    @Test
+    fun amberCardIsTheStrongTertiaryGlass() {
+        // The failure card is the kit's glass at Strong strength
+        // over the tertiary container — the decided amber — with
+        // both problem cards (setup, pipeline) routed through it.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val card = source.substringAfter("private fun AmberCard")
+            .substringBefore("private fun StatusLine")
+        assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("tint = MaterialTheme.colorScheme.tertiaryContainer"))
+        assertTrue(card.contains("strength = GlassStrength.Strong"))
+        assertTrue(source.contains("AmberCard(Modifier.padding(bottom = 16.dp))"))
+    }
+
+    @Test
+    fun historyEntriesAreGlassCardsWithRealDurations() {
+        // Entries render as glass cards whose duration comes from
+        // the stored measurement via the pure formatter — never
+        // from invented data.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(source.contains("private fun HistoryEntryCard"))
+        assertTrue(source.contains("HomeHistoryFormat.durationText(entry.durationMs)"))
+        assertTrue(source.contains("HomeHistoryFormat.glyphFor(surface)"))
+    }
+
+    @Test
+    fun bottomBarIsTheFloatingGlassWithTheSquircleIndicator() {
+        // The bar floats on the kit's glass and selects with the
+        // kit's squircle indicator; the stock NavigationBar and
+        // its items are gone from the shell.
+        val source = mainSource("ui/components/AuraBottomBar.kt")
+        assertTrue(source.contains("AuraGlassSurface("))
+        assertTrue(source.contains("AuraSelectedIndicator(selected = isSelected)"))
+        assertTrue(source.contains("AuraSquircleLarge"))
+        assertFalse(source.contains("NavigationBarItem"))
+        val stockBarCall = Regex("(?<![A-Za-z])NavigationBar\\s*\\(")
+        assertFalse(stockBarCall.containsMatchIn(source))
+    }
+}
