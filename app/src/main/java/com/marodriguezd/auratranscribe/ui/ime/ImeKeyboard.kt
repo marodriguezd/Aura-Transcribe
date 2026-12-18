@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,8 +59,12 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
-import com.marodriguezd.auratranscribe.ui.components.AuraStatePanel
+import com.marodriguezd.auratranscribe.ui.components.AuraStateAccent
+import com.marodriguezd.auratranscribe.ui.components.AuraStateGeometry
+import com.marodriguezd.auratranscribe.ui.components.AuraStateGrammar
+import com.marodriguezd.auratranscribe.ui.components.AuraStateWordRegister
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 import kotlinx.coroutines.withTimeoutOrNull
@@ -79,12 +84,16 @@ private const val REPEAT_INTERVAL_MS = 50L
  *   (the layout's ProgressBar was never shown by the service —
  *   `updateUiState()` set it GONE unconditionally — so it is not
  *   rendered; that is parity, not an omission, and the dead chrome
- *   retired with the layout)
+ *   retired with the layout), and — since V6R — the cancel at the
+ *   row's leading edge while a dictation works, symmetric with
+ *   the toggle at its trailing edge (same callback, same
+ *   visibility rule the action has always followed)
  * - the grown state panel, only while a dictation works: the
- *   status word at the protagonist register, the live waveform,
- *   the cancel and confirm actions in their fixed slots (the
- *   cancel lived in the status row as a text button until V6 —
- *   same callback, same visibility rule)
+ *   status word at the protagonist register and the live waveform
+ *   under it — since V6R the panel carries no actions of its own
+ *   (the check was the record tap under another glyph and folded
+ *   back into the record button's second tap; the cancel moved
+ *   up to the status row)
  * - the dictation card with the live partial (`bg_dictation_card`)
  * - the record surface: level halo, record circle, hint
  * - the key row: switch keyboard / space / enter / backspace,
@@ -92,24 +101,26 @@ private const val REPEAT_INTERVAL_MS = 50L
  *
  * Geometry comes from the layout and its drawables: 12 dp root
  * padding, keys 48 dp tall (`min_touch_target`), the record circle
- * 84 dp on `colorPrimaryContainer` (error while recording). Since
+ * 84 dp on the house green (error while recording; the green was
+ * the muted `colorPrimaryContainer` until V6R made the record
+ * button the panel's only working action). Since
  * the visual phase's V6 (DV-6.8 · K1) the material is the house's
  * one tinted glass: the bar itself is an [AuraGlassSurface] sheet,
  * the partial card the same glass, and the keys squircle pieces of
  * that same glass at its quieter strength — glass on glass, read
- * by the recipe's edge and sheen, never by a second material. The
- * IME window is the framework's and blur-behind is not guaranteed
- * there, so the glass is tinted translucency always (the
- * `GlassBlurPolicy` verdict for this window kind) — the recipe is
- * the same paint, only the mechanism behind it differs. While a
- * dictation works, the bar grows the kit's state panel
- * ([AuraStatePanel]): the service's localised status word takes
- * the protagonist register over the live waveform, with cancel and
- * confirm in the grammar's fixed slots — the cancel the status row
- * used to carry as a text button, and the stop the record surface
- * has always owned, now also wearing the check. Every behaviour
- * (§11.5) is the P5 one's: same sections, same callbacks, same
- * repeat cadence, same funnel behind them.
+ * by the recipe's edge and sheen, never by a second material.
+ * Since V6R the glass can be real frosted glass: the IME window
+ * is the service's own `SoftInputWindow`, its `LayoutParams` are
+ * the service's to set, and the service applies the
+ * `GlassBlurPolicy` verdict for this window kind to them (blur
+ * behind where the platform offers cross-window blur, the tint
+ * alone where it does not — the recipe is the same paint, only
+ * the mechanism behind it differs; the application lives in the
+ * service, never in this composition). While a dictation works,
+ * the bar grows the state panel: the service's localised status
+ * word takes the protagonist register over the live waveform.
+ * Every behaviour (§11.5) is the P5 one's: same sections, same
+ * callbacks, same repeat cadence, same funnel behind them.
  */
 /**
  * The input view's root composable — what the service hands to
@@ -171,7 +182,7 @@ fun ImeKeyboard(
         ) {
             ImeStatusRow(state, callbacks)
             if (state.statePanelVisible) {
-                ImeStatePanel(state, audioLevel, windowVisible, callbacks)
+                ImeStatePanel(state, audioLevel, windowVisible)
             }
             if (state.partialText.isNotEmpty()) {
                 ImePartialCard(state.partialText)
@@ -190,6 +201,22 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
             .padding(bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (state.cancelVisible) {
+            // The cancel's seat since V6R: the row's leading edge,
+            // symmetric with the AI Fix toggle at its trailing
+            // edge — Miguel's call from real use of 1.3.2 (the
+            // panel's old slot sat beside the waveform, mid-panel).
+            // Same callback, same visibility rule the action has
+            // always followed (recording or result pending — the
+            // panel's own rule, so the two still appear together).
+            IconButton(onClick = callbacks.onCancel) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.action_cancel),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         if (state.statePanelVisible) {
             // While the surface works, the status word lives in
             // the grown panel below at the protagonist register
@@ -227,68 +254,69 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
 }
 
 /**
- * The grown dictation panel (DV-3 · T3 + DV-4 · M3, on the kit's
- * [AuraStatePanel]): composed exactly while a dictation is live or
- * a result is in flight — [ImeUiState.statePanelVisible], the rule
- * the cancel action has always followed — and cut, never animated,
- * in and out. The word is the service's own localised status line,
- * promoted to the protagonist register by the grammar; the signal
- * under it is the live waveform, the bubble's ported
+ * The grown dictation panel (DV-3 · T3 + DV-4 · M3; reshaped by
+ * V6R on Miguel's order from real use of 1.3.2): composed exactly
+ * while a dictation is live or a result is in flight —
+ * [ImeUiState.statePanelVisible] — and cut, never animated, in
+ * and out. The panel is now the word and the signal alone: the
+ * service's own localised status line at the protagonist register
+ * the grammar assigns it (the word's presentation still comes
+ * from [AuraStateGrammar] — register and accent — even though
+ * this surface no longer composes the grammar's slotted panel),
+ * and under it the live waveform, the bubble's ported
  * [BubbleWaveform], oversized for this stage: while recording it
  * dances with the voice (its bars are the level, so brightness
  * follows volume — the only motion on the surface, DV-4); while a
  * result is in flight the level is zero and the bar sleeps under
- * the word, dimmed, as the pill's BUSY glyph dims it. The fixed
- * slots carry the surface's two working actions: cancel — the
- * status row's old text button, same callback, same visibility
- * rule — and, while recording, the check that stops and commits,
- * the record surface's own tap wearing the grammar's confirm
- * slot. The record surface below keeps its whole-surface tap, its
- * halo and its hint exactly as before.
+ * the word, dimmed, as the pill's BUSY glyph dims it.
+ *
+ * The grammar's fixed slots are gone from this surface (V6R,
+ * Miguel's order superseding DV-4 here; the bubble's panel keeps
+ * them untouched). The check went first in the audit: it was the
+ * record surface's own tap under another glyph — the same
+ * `onRecordTap` callback, whose recording branch is the service's
+ * stop-and-process path — so removing it loses no function: the
+ * record button's second tap is the stop, exactly as it always
+ * was underneath. The cancel moved up to the status row's leading
+ * edge (see [ImeStatusRow]). The record surface below keeps its
+ * whole-surface tap, its halo and its hint exactly as before.
  */
 @Composable
 private fun ImeStatePanel(
     state: ImeUiState,
     audioLevel: Float,
     windowVisible: Boolean,
-    callbacks: ImeCallbacks,
 ) {
-    AuraStatePanel(
-        state = state.workState(),
-        word = state.statusText,
+    val presentation = AuraStateGrammar.presentation(state.workState())
+    val wordStyle = when (presentation.wordRegister) {
+        AuraStateWordRegister.QUIET -> MaterialTheme.typography.titleMedium
+        AuraStateWordRegister.PROTAGONIST -> AuraT3Type.StateWord
+    }
+    val wordColor = when (presentation.accent) {
+        AuraStateAccent.QUIET -> MaterialTheme.colorScheme.onSurfaceVariant
+        AuraStateAccent.PRIMARY -> MaterialTheme.colorScheme.primary
+        AuraStateAccent.SECONDARY -> MaterialTheme.colorScheme.secondary
+        AuraStateAccent.TERTIARY -> MaterialTheme.colorScheme.tertiary
+    }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        signal = {
-            BubbleWaveform(
-                level = audioLevel,
-                dimmed = !state.recording,
-                active = windowVisible && state.recording,
-                recording = state.recording,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(36.dp),
-            )
-        },
-        cancelAction = {
-            IconButton(onClick = callbacks.onCancel) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.action_cancel),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-        },
-        confirmAction = {
-            IconButton(onClick = callbacks.onRecordTap) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = stringResource(R.string.action_stop),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
-    )
+            .padding(bottom = 4.dp)
+            .heightIn(min = AuraStateGeometry.PanelMinHeight),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text = state.statusText, style = wordStyle, color = wordColor)
+        Spacer(Modifier.height(AuraStateGeometry.WordSignalSpacing))
+        BubbleWaveform(
+            level = audioLevel,
+            dimmed = !state.recording,
+            active = windowVisible && state.recording,
+            recording = state.recording,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp),
+        )
+    }
 }
 
 @Composable
@@ -357,12 +385,19 @@ private fun ImeRecordSurface(
         contentAlignment = Alignment.Center,
     ) {
         ImeMicHalo(level = audioLevel, active = windowVisible && state.recording)
+        // The record button's state colours since V6R, when it
+        // became the panel's only working action: at rest the
+        // house green itself (the vivid `primary`, not the muted
+        // container the View era tinted it with), while recording
+        // the error red — green, tap, red, tap, green, and the
+        // second tap is the stop-and-process the panel's removed
+        // check used to spell out.
         val circleColor =
             if (state.recording) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.primary
         val iconColor =
             if (state.recording) MaterialTheme.colorScheme.onError
-            else MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onPrimary
         Box(
             modifier = Modifier
                 .size(84.dp)
