@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.OverlayPillPolicy
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.WaveformEnvelope
+import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 
 /**
  * The floating bubble's pill as a pure composable.
@@ -70,10 +72,14 @@ import com.marodriguezd.auratranscribe.WaveformEnvelope
  *    circles' `clickable`, mirroring today's clickable circle wrappers
  *    (they consume their own taps; the root listener never sees them).
  *    That fall-through only holds because the painted surfaces are
- *    [BubbleSurface], never Material3 `Surface`: a `Surface` installs
- *    a pointer-input node over its whole area, the host view then
- *    claims every touch as dispatched-to-composition, and the root
- *    listener starves (the 1.3.0 tap failure — see [BubbleSurface]).
+ *    [AuraGlassSurface] (the furniture) and [BubbleSurface] (the
+ *    badges and the action circles), never Material3 `Surface`: a
+ *    `Surface` installs a pointer-input node over its whole area,
+ *    the host view then claims every touch as
+ *    dispatched-to-composition, and the root listener starves
+ *    (the 1.3.0 tap failure — see [BubbleSurface]). The glass paints
+ *    with `BubbleSurface`'s exact chain, so the swap changes the
+ *    material and nothing about dispatch.
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
  *    [WaveformEnvelope] math, frame rules and bar geometry as
  *    `WaveformView.onDraw`, fed by the same level values.
@@ -81,9 +87,16 @@ import com.marodriguezd.auratranscribe.WaveformEnvelope
  * Colours come from [MaterialTheme] (the Verdigrís scheme) where the
  * XML drawables resolved `?attr/colorSurfaceInverse` /
  * `?attr/colorOnSurfaceInverse` / `?attr/colorPrimary` against the
- * service's themed context; the role mapping is one-to-one
- * (inverseSurface / inverseOnSurface / primary), verified on device,
- * pixel by pixel, under the Verdigrís doctrine.
+ * service's themed context. Since V5 (B1 · Cápsula de cristal) the
+ * two furniture surfaces — the resting square and the capsule's
+ * centre pill — wear the visual phase's tinted glass instead of
+ * the inverse surface: the glass tint (`surfaceContainerLow`) at
+ * the recipe's standard strength, its content read as `onSurface`;
+ * the waveform and the badges keep their roles (primary / error),
+ * and the action circles keep theirs (surfaceVariant / primary).
+ * Geometry, glyph precedence and badge logic are §11.1's and do
+ * not move: the glass is the same material in the same two sizes
+ * the pill already had.
  */
 @Composable
 fun BubblePill(
@@ -125,9 +138,8 @@ fun BubblePill(
 /** The resting brand square: the Aura mark owns it; state is badges. */
 @Composable
 private fun RestingSquare(state: BubblePillState) {
-    BubbleSurface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.inverseSurface,
+    AuraGlassSurface(
+        shape = AuraSquircleSmall,
         shadowElevation = 6.dp,
         modifier = Modifier.size(56.dp),
     ) {
@@ -137,7 +149,7 @@ private fun RestingSquare(state: BubblePillState) {
                     if (state.deliveryConfirm) R.drawable.ic_check_circle else R.drawable.ic_aura_mark
                 ),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .size(26.dp)
                     .align(Alignment.Center),
@@ -206,9 +218,8 @@ private fun ActiveCapsule(
             }
             Spacer(Modifier.width(8.dp))
         }
-        BubbleSurface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.inverseSurface,
+        AuraGlassSurface(
+            shape = AuraSquircleShape(24.dp),
             shadowElevation = 6.dp,
             modifier = Modifier.height(48.dp),
         ) {
@@ -238,7 +249,7 @@ private fun ActiveCapsule(
                         tint = if (state.glyph == OverlayPillPolicy.Glyph.WARNING) {
                             MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.inverseOnSurface
+                            MaterialTheme.colorScheme.onSurface
                         },
                         modifier = Modifier.size(18.dp),
                     )
