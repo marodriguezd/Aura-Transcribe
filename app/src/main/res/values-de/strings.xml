@@ -207,6 +207,7 @@
     <string name="pp_models_error">Modelle konnten nicht abgerufen werden</string>
     <string name="pp_prompt">System-Prompt</string>
     <string name="pp_prompt_profile">Prompt-Profil</string>
+    <string name="pp_prompt_budget">%1$d von %2$d Tokens</string>
     <string name="pp_prompt_default_name">Standard</string>
     <string name="pp_prompt_formal_name">Formell</string>
     <string name="pp_prompt_casual_name">Locker</string>

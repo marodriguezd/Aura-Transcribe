@@ -97,6 +97,31 @@ object StyleChips {
     }
 
     /**
+     * The profile the prompt editor selects when it opens. The plain
+     * [initialSelection] governs, with two entries the Style screen's
+     * cards add: an explicit request for a profile that still exists
+     * (a card's Edit action) wins outright, and a request to open
+     * Custom (the new-profile entry below the card stack) lands
+     * where checking the Custom chip lands. An unknown request is
+     * ignored, never an error — the editor then opens exactly as it
+     * always has from Settings.
+     */
+    @JvmStatic
+    fun editorEntrySelection(
+        activeProfileId: String?,
+        requestedId: String?,
+        openCustom: Boolean,
+        profileIds: List<String>?,
+    ): String? {
+        if (requestedId != null && profileIds != null && profileIds.contains(requestedId)) {
+            return requestedId
+        }
+        val initial = initialSelection(activeProfileId)
+        if (openCustom) return customEntrySelection(initial, profileIds)
+        return initial
+    }
+
+    /**
      * The profile the first-run style step activates. Skipping keeps
      * the implicit default base. Continuing applies the checked chip:
      * an untouched row means the preselected Casual, and the Custom

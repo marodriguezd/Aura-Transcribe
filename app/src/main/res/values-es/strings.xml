@@ -207,6 +207,7 @@
     <string name="pp_models_error">No se pudieron obtener los modelos</string>
     <string name="pp_prompt">Prompt de sistema</string>
     <string name="pp_prompt_profile">Perfil de prompt</string>
+    <string name="pp_prompt_budget">%1$d de %2$d tokens</string>
     <string name="pp_prompt_default_name">Predeterminado</string>
     <string name="pp_prompt_formal_name">Formal</string>
     <string name="pp_prompt_casual_name">Informal</string>
