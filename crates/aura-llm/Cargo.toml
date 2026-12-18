@@ -10,6 +10,14 @@ description = "Isolated on-device llama.cpp GGUF inference engine and JNI bridge
 name = "aura_llm"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# P7 GPU spike: compile ggml's Vulkan backend into llama.cpp
+# (GGML_VULKAN=ON). Off by default — without it there is no GPU backend
+# to offload to and n_gpu_layers stays inert, exactly like the CPU-only
+# builds before it. Enabling it in the shipped build is gated on the
+# device measurement in scripts/bench_gpu.sh; see the spike report.
+vulkan = ["llama-cpp-2/vulkan"]
+
 [dependencies]
 anyhow = "1.0"
 jni = "0.21"
