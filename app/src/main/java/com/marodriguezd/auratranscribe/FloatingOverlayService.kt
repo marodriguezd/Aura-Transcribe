@@ -35,6 +35,9 @@ import com.marodriguezd.auratranscribe.ui.bubble.BubbleCardState
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleComposeHost
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleOverlayRoot
 import com.marodriguezd.auratranscribe.ui.bubble.BubblePillState
+import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
+import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
+import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
@@ -1051,19 +1054,33 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    /**
+     * The window's blur-behind, decided by the visual phase's
+     * [GlassBlurPolicy] and applied by [GlassWindowBlur] (V5): an
+     * overlay window blurs what sits behind it when the platform
+     * offers cross-window blur (API 31+ and the device's blur
+     * setting on), at the kit's radius; otherwise the flag and the
+     * radius stay cleared and the glass tint stands alone — the
+     * tint paints identically under both mechanisms, so the
+     * switch is invisible. Blur stays an expanded-card property,
+     * as in the View era: the resting pill's glass is the tint
+     * alone. The card's surface alpha follows the same verdict
+     * through [OverlayTheming.cardSurfaceAlpha], as before.
+     */
     private fun applyWindowBlur(expanded: Boolean) {
         val params = mParams ?: return
-        val blur = expanded && isCrossWindowBlurAvailable()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (blur) {
-                val density = resources.displayMetrics.density
-                params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                params.setBlurBehindRadius((BLUR_BEHIND_RADIUS_DP * density).toInt())
-            } else {
-                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-            }
+        val radiusPx = if (expanded) {
+            GlassBlurPolicy.blurBehindRadiusPx(
+                GlassWindowKind.OVERLAY,
+                Build.VERSION.SDK_INT,
+                isCrossWindowBlurAvailable(),
+                resources.displayMetrics.density,
+            )
+        } else {
+            0
         }
-        applyCardSurfaceAlpha(OverlayTheming.cardSurfaceAlpha(expanded, blur))
+        GlassWindowBlur.apply(params, radiusPx)
+        applyCardSurfaceAlpha(OverlayTheming.cardSurfaceAlpha(expanded, radiusPx > 0))
     }
 
     private fun isCrossWindowBlurAvailable(): Boolean {
@@ -2738,7 +2755,6 @@ class FloatingOverlayService : Service() {
         private const val PILL_CONFIRM_HOLD_MS: Long = 1100L
         private const val HOLD_TO_TALK_DELAY_MS: Long = 200L
         private const val SESSION_WARNING_DISPLAY_MS: Long = 4000L
-        private const val BLUR_BEHIND_RADIUS_DP: Int = 24
 
         /** Cadence of the no-accessibility keyboard poll (see
          * [pollImeHeight]): fast enough that the bubble tracks the
