@@ -52,6 +52,39 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 75 = v1.3.9 (2026-12-19): the
+        // refinement release — two points from Miguel's
+        // verdict on the installed 1.3.8. Grouped blocks
+        // gain the divider hairline: the fine line that
+        // separated Settings' Appearance rows was an
+        // ad-hoc HorizontalDivider in SettingsScreen, now
+        // factored into the kit as AuraBlockDivider
+        // (outlineVariant, 1 dp, the group card's padding
+        // supplying the inset) and seated wherever a
+        // block gathers several rows — Settings' General
+        // group between its six switch rows, Home's setup
+        // card between its three rows, the Style context
+        // card between its manual and automatic zones,
+        // the Dictionary candidate rows, and the Models
+        // language card between its picker and its
+        // switch, the direct analogue of Tema/Idioma;
+        // Settings consumes the factored component at
+        // its four original seats with zero visual
+        // change. And the filled buttons return to
+        // Mountain's button register: RF-2's measurement
+        // showed the deep container green (#295017 /
+        // #C0F0A5) that VC-1 borrowed in 1.3.8 is
+        // Mountain's selection register — its bar block,
+        // selected chips and selected option card —
+        // while every Mountain action button wears
+        // bright green with dark text; Miguel decided
+        // option A, so AuraButton and the bubble card's
+        // Insert wear primary / onPrimary again (flat
+        // #A5D48B, #123802 text), inherited by the
+        // button's twenty-one seats untouched, and the
+        // bar block and the chips' selected state keep
+        // the container, which is selection's. Updates
+        // 1.3.8 in place: same identity, same key.
         // versionCode 74 = v1.3.8 (2026-12-19): the visual
         // correction pass — Mountain's measure, applied.
         // Miguel's verdict on his own 1.3.6 captures was
@@ -346,8 +379,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 74
-        versionName = "1.3.8"
+        versionCode = 75
+        versionName = "1.3.9"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
