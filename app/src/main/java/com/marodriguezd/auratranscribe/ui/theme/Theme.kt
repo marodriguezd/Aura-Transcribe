@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
@@ -82,14 +84,25 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = SurfaceContainerHighestDark,
 )
 
+/**
+ * Whether the enclosing [AuraTheme] resolved to the dark scheme.
+ * Scheme roles carry almost every colour decision; this flag
+ * exists for the sampled house literals that live outside the
+ * roles (see `BarUnselectedContentDark` in Color.kt), whose two
+ * halves a consumer picks between with it.
+ */
+val LocalAuraDarkTheme = compositionLocalOf { false }
+
 @Composable
 fun AuraTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = AuraTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalAuraDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = AuraTypography,
+            content = content,
+        )
+    }
 }

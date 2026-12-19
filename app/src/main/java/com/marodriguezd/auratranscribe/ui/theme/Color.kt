@@ -67,3 +67,19 @@ val SurfaceContainerHighDark = Color(0xFF24282B)
 val SurfaceContainerHighestDark = Color(0xFF33343C)
 val InverseSurfaceDark = Color(0xFFE6E7ED)
 val InverseOnSurfaceDark = Color(0xFF1B1C22)
+
+// The bottom bar's unselected-destination register is a sampled
+// house literal, not a scheme role: Mountain's rendered bar paints
+// its unselected destinations in a lavender white whose sampled
+// core is #E2E1EC — between the dark scheme's onSurfaceVariant
+// (#C4C5D6) and onSurface (#FFFFFF) without being either — and
+// Miguel decided (2026-12-19) that Aura adopts the literal for
+// measured fidelity to Mountain's bar (sampled 2026-12-18). The
+// sample sits at the midpoint of the two roles it falls between
+// (their midpoint is #E2E2EB, within one step of the sample on
+// every channel), so the light half is the same midpoint taken
+// over the light scheme's pair (onSurfaceVariant #55604C,
+// onSurface #161A13) — the DV-5 L2 derivation, not a second
+// sample: Mountain has no sampled light render.
+val BarUnselectedContentDark = Color(0xFFE2E1EC)
+val BarUnselectedContentLight = Color(0xFF363D30)
