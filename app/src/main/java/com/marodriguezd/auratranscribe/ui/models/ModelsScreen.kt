@@ -56,7 +56,9 @@ import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import java.util.Locale
 
 /** One installed-model row: the file name, its formatted size, the
  *  surface/device badge line (null when the model carries no badge)
@@ -242,7 +244,7 @@ fun ModelsScreen(
                 Column(Modifier.padding(bottom = 16.dp)) {
                     Text(
                         text = stringResource(R.string.models_active_section),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                     Text(
@@ -327,7 +329,7 @@ fun ModelsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_llm_section),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                         Text(
@@ -358,7 +360,7 @@ fun ModelsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_cloud_asr_section),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                         Text(
@@ -468,7 +470,7 @@ fun ModelsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_language_section),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                         Text(
@@ -510,7 +512,7 @@ fun ModelsScreen(
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_advanced_section),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                         Text(
@@ -803,9 +805,13 @@ fun ModelsScreen(
 
 @Composable
 private fun SectionHeading(textRes: Int, top: androidx.compose.ui.unit.Dp) {
+    // A section header is a small-caps label, not a headline
+    // (VC-3, 2026-12-19): the section register carries Mountain's
+    // measured form — label scale, primary tint, platform face.
     Text(
-        text = stringResource(textRes),
-        style = MaterialTheme.typography.titleLarge,
+        text = stringResource(textRes).uppercase(Locale.ROOT),
+        style = AuraT3Type.SectionHeader,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = top, bottom = 4.dp),
     )
 }
@@ -908,7 +914,7 @@ private fun DownloadCard(
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(
                         text = state.downloadTitle,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                     if (state.downloadPieceLine != null) {
                         Text(

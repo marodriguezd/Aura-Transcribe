@@ -247,34 +247,85 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun headlineRegistersWearSyneAndBodyKeepsThePlatformFamily() {
-        // Similarity pass (2026-12-19): Project Mountain's headlines
-        // are set in Syne, so Aura bundles Syne as its headline
-        // family — Bold for the headline registers, ExtraBold for
-        // the Home stats numeral — while body, the smaller titles
-        // and labels keep the platform family, as Mountain's body
-        // keeps its clean sans.
+    fun syneIsTheMainTitleFaceAndEverythingElseKeepsThePlatformFamily() {
+        // Visual correction pass VC-3 (2026-12-19), measured
+        // against Project Mountain: Syne is the main title's face
+        // and nothing else's. Mountain's own scale sets its
+        // headlines in Syne, but its screens spend that face only
+        // on screen/surface titles, hero names and numerals — its
+        // section headers are small-caps labels at label scale in
+        // the platform sans, its in-card headers title-small, its
+        // card titles title-medium. Aura's first Syne wiring (the
+        // similarity pass) put the face on every headline register
+        // and the screens spent it on section headers and card
+        // titles, which read at poster size; the decided set is
+        // now exactly the four registers below, no wider.
         val type = mainSource("ui/theme/Type.kt")
         assertTrue(type.contains("val AuraHeadlineFamily = FontFamily("))
         assertTrue(type.contains("Font(R.font.syne_bold, FontWeight.Bold)"))
         assertTrue(type.contains("Font(R.font.syne_extrabold, FontWeight.ExtraBold)"))
-        // Seven scale registers (display x3, headline x3,
-        // title-large) plus the two T3 registers wear the family.
+        // Exactly four registers wear the family: display-small
+        // (the Home stats numeral), headline-small (the M3 dialog
+        // headline and the Live Subtitles surface's title) and the
+        // two T3 main-title registers (ScreenHeadline, StateWord).
         assertEquals(
-            9,
+            4,
             Regex("fontFamily = AuraHeadlineFamily").findAll(type).count(),
         )
-        // The other nine styles (title-medium/small, body x3,
-        // label x3, the T3 caption) keep the platform family.
+        // The other fifteen styles (the rest of the scale, the T3
+        // caption and the T3 section header) keep the platform
+        // family.
         assertEquals(
-            9,
+            15,
             Regex("fontFamily = FontFamily.Default").findAll(type).count(),
         )
+        // The section register exists and is a named T3 style, so
+        // screens consume it by name instead of copying numbers.
+        assertTrue(type.contains("val SectionHeader: TextStyle"))
         // The Home stats numeral is the one ExtraBold consumer:
         // display-small already carries the family, the row raises
         // only the weight.
         val home = mainSource("ui/home/HomeScreen.kt")
         assertTrue(home.contains("fontWeight = FontWeight.ExtraBold"))
+        // No re-scoped screen spends the old poster registers on a
+        // header or a card title any more: title-large survives
+        // only in the AuraCard previews, and headline-medium only
+        // as the Models download card's progress sentence (its
+        // largest type, by that card's own pin).
+        for (screen in listOf(
+            "ui/dictionary/DictionaryScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/models/ModelsScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/style/StyleScreen.kt",
+        )) {
+            assertFalse(
+                "$screen: no title-large headers or card titles remain",
+                mainSource(screen).contains("typography.titleLarge"),
+            )
+        }
+        assertFalse(
+            mainSource("ui/notes/NotesScreen.kt")
+                .contains("typography.headlineMedium"),
+        )
+        assertEquals(
+            1,
+            Regex("typography\\.headlineMedium").findAll(
+                mainSource("ui/models/ModelsScreen.kt"),
+            ).count(),
+        )
+        // The three screen-level section headers consume the named
+        // section register.
+        for (screen in listOf(
+            "ui/dictionary/DictionaryScreen.kt",
+            "ui/home/HomeScreen.kt",
+            "ui/models/ModelsScreen.kt",
+        )) {
+            assertTrue(
+                "$screen: its section header wears the section register",
+                mainSource(screen).contains("AuraT3Type.SectionHeader"),
+            )
+        }
     }
 
     @Test

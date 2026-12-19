@@ -9,15 +9,25 @@ import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.R
 
 /**
- * The house headline face: Syne (SIL Open Font License 1.1; provenance
+ * The house display face: Syne (SIL Open Font License 1.1; provenance
  * and licence inventoried in THIRD_PARTY_NOTICES.md §4), bundled at the
- * two weights the headline registers consume — Bold for the scale's
- * display/headline/title-large registers and the T3 registers,
- * ExtraBold for the Home stats numeral. That is the split Project
- * Mountain renders (its scale headlines at 700, its stats numerals at
- * 800), and Mountain's rendered line is the house standard (similarity
- * pass, 2026-12-19). The Regular weight is not bundled: no register
- * consumes it — body text keeps the platform family.
+ * two weights its registers consume — Bold for the main-title
+ * registers, ExtraBold for the Home stats numeral (the split Project
+ * Mountain renders: its headlines at 700, its stats numerals at 800).
+ *
+ * Syne is the MAIN TITLE's face, and nothing else's (visual correction
+ * pass VC-3, 2026-12-19, measured against Mountain's device captures
+ * and its settings code): exactly four registers wear it — the T3
+ * [AuraT3Type.ScreenHeadline] (each screen's own title) and
+ * [AuraT3Type.StateWord] (the Home/IME hero's state word), the scale's
+ * display-small (the stats numeral's register) and headline-small
+ * (the M3 dialog headline, and the Live Subtitles surface's title).
+ * Section headers, card titles and every other register keep the
+ * platform family, at the scales Mountain's equivalent surfaces use:
+ * a section header is a small-caps label (see
+ * [AuraT3Type.SectionHeader]), an in-card header is title-small and a
+ * card title is title-medium. The Regular weight is not bundled: no
+ * register consumes it.
  */
 val AuraHeadlineFamily = FontFamily(
     Font(R.font.syne_bold, FontWeight.Bold),
@@ -27,19 +37,21 @@ val AuraHeadlineFamily = FontFamily(
 // The M3 type scale (sizes, line heights and letter spacings are the M3
 // defaults). Two design deviations: the Figma frames render headings,
 // titles and large labels bold, so those styles carry Bold where stock
-// M3 uses Normal/Medium; and the headline registers — display,
-// headline and title-large — are set in [AuraHeadlineFamily], while
-// body, the smaller titles and labels keep the platform family.
+// M3 uses Normal/Medium; and Syne is worn only by the two scale
+// registers with a main-title consumer — display-small (the Home
+// stats numeral) and headline-small (dialog headlines, the Live
+// Subtitles title) — while every other style keeps the platform
+// family (VC-3, 2026-12-19; see [AuraHeadlineFamily]).
 val AuraTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = AuraHeadlineFamily,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
         letterSpacing = (-0.25).sp,
     ),
     displayMedium = TextStyle(
-        fontFamily = AuraHeadlineFamily,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
@@ -53,14 +65,14 @@ val AuraTypography = Typography(
         letterSpacing = 0.sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = AuraHeadlineFamily,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
         letterSpacing = 0.sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = AuraHeadlineFamily,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
@@ -74,7 +86,7 @@ val AuraTypography = Typography(
         letterSpacing = 0.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = AuraHeadlineFamily,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
@@ -141,7 +153,7 @@ val AuraTypography = Typography(
 /**
  * The T3 registers of the visual phase (DV-3, decided 2026-12-18:
  * «Estados protagonistas»). The M3 scale above stays the working
- * scale of the unmigrated screens; these named styles are the two
+ * scale of the unmigrated screens; these named styles are the
  * registers the migrated surfaces speak in:
  *
  * - **Rest is expressive.** A screen at rest has one big word —
@@ -152,6 +164,14 @@ val AuraTypography = Typography(
  *   on the surface, larger than any screen headline: [StateWord].
  *   The signal (the waveform) sits with it; the quiet facts around
  *   it (timer, hint) take [StateCaption].
+ *
+ * - **Sections are labelled, not headlined.** Below the screen's
+ *   title, a section is announced by [SectionHeader] — the small-
+ *   caps label Project Mountain's sections wear (its settings
+ *   sections measure at label scale, in the primary tint, never
+ *   in the display face; VC-3, 2026-12-19). Headers inside a card
+ *   take the scale's title-small and card titles its title-medium,
+ *   Mountain's in-card registers; neither wears Syne.
  *
  * Surfaces consume these by name, never by copying the numbers:
  * the register is a design decision, and it lives here exactly
@@ -176,6 +196,19 @@ object AuraT3Type {
         fontSize = 40.sp,
         lineHeight = 48.sp,
         letterSpacing = 0.sp,
+    )
+
+    /** The section register: a small-caps label, not a headline.
+     * Consumers render their text upper-cased in the primary tint
+     * (the form Mountain's section headers take on its captures);
+     * the style itself carries the face, weight, size and spacing.
+     * Platform family — a section header never wears Syne. */
+    val SectionHeader: TextStyle = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 1.2.sp,
     )
 
     /** The quiet line that accompanies the state word (elapsed
