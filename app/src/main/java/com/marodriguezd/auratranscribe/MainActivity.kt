@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,6 +57,9 @@ import com.marodriguezd.auratranscribe.ui.style.StyleProfileItem
 import com.marodriguezd.auratranscribe.ui.style.StyleScreen
 import com.marodriguezd.auratranscribe.ui.style.StyleState
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
+import com.marodriguezd.auratranscribe.ui.theme.glassBackdropSource
+import com.marodriguezd.auratranscribe.ui.theme.rememberGlassBackdropState
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -404,20 +408,39 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             AuraTheme {
-                Scaffold(
-                    bottomBar = {
-                        AuraBottomBar(
-                            selected = barDestination,
-                            onSelect = { showDestination(it.toMainDestination()) }
+                // The glass kit's backdrop wiring (polish pass
+                // P1): the shell remembers the one backdrop state,
+                // provides it to the chrome that consumes it (the
+                // bottom bar's glass), and marks the destination
+                // content as the capture source. The destinations
+                // live in their own compositions inside contentRoot;
+                // how far the capture reaches into that view-hosted
+                // tree is a rendering question for the device pass,
+                // and until the bar floats over the content (piece
+                // P4) its backdrop region is this shell's own
+                // background, so the bar renders as its tint alone.
+                val glassBackdropState = rememberGlassBackdropState()
+                CompositionLocalProvider(
+                    LocalGlassBackdrop provides glassBackdropState
+                ) {
+                    Scaffold(
+                        bottomBar = {
+                            AuraBottomBar(
+                                selected = barDestination,
+                                onSelect = { showDestination(it.toMainDestination()) }
+                            )
+                        },
+                        contentWindowInsets =
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                    ) { padding ->
+                        AndroidView(
+                            factory = { contentRoot },
+                            modifier = Modifier
+                                .padding(padding)
+                                .fillMaxSize()
+                                .glassBackdropSource(glassBackdropState)
                         )
-                    },
-                    contentWindowInsets =
-                        WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                ) { padding ->
-                    AndroidView(
-                        factory = { contentRoot },
-                        modifier = Modifier.padding(padding).fillMaxSize()
-                    )
+                    }
                 }
             }
         }
