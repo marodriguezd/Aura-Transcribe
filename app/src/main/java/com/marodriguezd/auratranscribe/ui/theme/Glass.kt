@@ -51,6 +51,31 @@ object AuraGlass {
 }
 
 /**
+ * The depth grammar of the large primary surfaces (the measured
+ * gradient pair in [PrimaryGradientStart] and its kin), carried
+ * over from the glass recipe: Mountain's primary surfaces have no
+ * exterior halo — measured on its device captures, its glow
+ * contributed +4–6 luminance over the background, i.e. nothing —
+ * and their light lives inside: the kit's top sheen
+ * ([AuraGlass.HIGHLIGHT_ALPHA] falling by
+ * [AuraGlass.HIGHLIGHT_FRACTION]), an [AuraGlass.EdgeWidth] edge
+ * in the dark-green register of [PrimaryGradientContent], and a
+ * soft inner shadow pooled at the foot. These are the alphas of
+ * the two overlays the sheen does not cover.
+ */
+object AuraPrimarySurface {
+
+    /** Alpha of the 1 dp edge, taken over [PrimaryGradientContent]. */
+    const val EDGE_ALPHA: Float = 0.28f
+
+    /** Alpha of the inner shadow where it pools at the foot. */
+    const val FOOT_SHADOW_ALPHA: Float = 0.16f
+
+    /** How far down the surface the foot shadow starts rising. */
+    const val FOOT_SHADOW_START: Float = 0.62f
+}
+
+/**
  * How much of what sits behind the glass shows through the tint.
  * [Standard] is the decided recipe; the neighbours exist so a
  * surface can ask for a quieter or a more private glass without
