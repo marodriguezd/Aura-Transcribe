@@ -128,6 +128,58 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun glassBackdropModeIsOptInGatedAndFallsBackToTheTintChain() {
+        // P1: the backdrop mode exists in the one glass surface,
+        // opt-in per surface, gated by the pure house gate, and
+        // the pre-P1 tint chain is still the fallback paint — so
+        // the #191 touch contract pinned above covers the new
+        // mode too (no pointer-input node in either chain).
+        val source = mainSource("ui/components/AuraGlassSurface.kt")
+        assertTrue(source.contains("backdrop: Boolean = false"))
+        assertTrue(source.contains("AuraGlass.backdropRenders("))
+        assertTrue(source.contains("LocalGlassBackdrop.current"))
+        assertTrue(source.contains("hazeBlur("))
+        assertTrue(source.contains("HazeInput.Sources("))
+        assertTrue(
+            source.contains(
+                ".background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)"
+            )
+        )
+        assertTrue(source.contains("paint = paint.clip(shape)"))
+    }
+
+    @Test
+    fun glassBackdropTokensCarryTheHouseNumbers() {
+        val source = mainSource("ui/theme/Glass.kt")
+        assertTrue(source.contains("const val BACKDROP_MIN_SDK: Int = 31"))
+        assertTrue(source.contains("const val BACKDROP_NOISE_FACTOR: Float = 0.15f"))
+        assertTrue(source.contains("fun backdropRenders("))
+    }
+
+    @Test
+    fun hazeStaysInsideTheKitAndTheShellWiresTheSource() {
+        // The library boundary: Haze is named only by the kit's
+        // backdrop file and the glass surface itself; the shell
+        // wires the source through the kit's wrappers, and the
+        // bar — the first consumer — opts in without naming the
+        // library.
+        val backdrop = mainSource("ui/theme/GlassBackdrop.kt")
+        assertTrue(backdrop.contains("val LocalGlassBackdrop"))
+        assertTrue(backdrop.contains("rememberHazeState()"))
+        assertTrue(backdrop.contains("hazeSource(state)"))
+        val activity = mainSource("MainActivity.kt")
+        assertTrue(
+            activity.contains("LocalGlassBackdrop provides glassBackdropState")
+        )
+        assertTrue(activity.contains(".glassBackdropSource(glassBackdropState)"))
+        assertFalse(activity.contains("dev.chrisbanes.haze"))
+        assertFalse(activity.contains(".hazeSource("))
+        val bar = mainSource("ui/components/AuraBottomBar.kt")
+        assertTrue(bar.contains("backdrop = true"))
+        assertFalse(bar.contains("dev.chrisbanes.haze"))
+    }
+
+    @Test
     fun selectedIndicatorIsTheMountainBlock() {
         // The 2026-12-19 alignment pass: the selected marker is
         // Mountain's block — dark-green primaryContainer with its
