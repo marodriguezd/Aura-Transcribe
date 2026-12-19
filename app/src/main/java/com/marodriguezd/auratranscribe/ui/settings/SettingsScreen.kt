@@ -49,6 +49,7 @@ import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -780,6 +781,7 @@ private fun PickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
+            FrostedDialogWindow()
             Column {
                 options.forEachIndexed { index, label ->
                     Row(

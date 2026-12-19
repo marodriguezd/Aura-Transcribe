@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,7 +71,42 @@ class VisualFoundationContractTest {
             )
         )
         assertTrue(source.contains("GlassWindowKind.OVERLAY ->"))
+        // Route D (the polish pass) routes the dialog's own
+        // window through the same shared gate: a dialog is a
+        // separate platform window whose attributes the app
+        // writes once shown, like the overlay's params.
+        assertTrue(
+            source.contains(
+                "GlassWindowKind.DIALOG -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)"
+            )
+        )
         assertTrue(source.contains("CROSS_WINDOW_BLUR_MIN_SDK: Int = 31"))
+    }
+
+    @Test
+    fun dialogFrostAppliesBlurThroughThePolicy() {
+        // Route D's applier: the dialog host hands its window to
+        // DialogGlassFrost, which asks the pure policy for the
+        // DIALOG radius and pushes the window's attributes back
+        // through GlassWindowBlur — the IME's dance. The platform
+        // setter and the flag are touched only inside the kit's
+        // one Android-bound applier, never in the frost helper or
+        // the Compose hand-off.
+        val frost = mainSource("ui/theme/DialogGlassFrost.kt")
+        assertTrue(frost.contains("GlassBlurPolicy.blurBehindRadiusPx("))
+        assertTrue(frost.contains("GlassWindowKind.DIALOG"))
+        assertTrue(frost.contains("GlassWindowBlur.apply("))
+        assertTrue(frost.contains("win.setAttributes(attrs)"))
+        assertFalse(frost.contains("setBlurBehindRadius"))
+        assertFalse(frost.contains("FLAG_BLUR_BEHIND"))
+        // The Compose half only finds the dialog's window (via
+        // the DialogWindowProvider the Dialog installs) and hands
+        // it over; it applies nothing itself.
+        val helper = mainSource("ui/components/FrostedDialogWindow.kt")
+        assertTrue(helper.contains("DialogWindowProvider"))
+        assertTrue(helper.contains("DialogGlassFrost.apply("))
+        assertFalse(helper.contains("GlassWindowBlur"))
+        assertFalse(helper.contains("FLAG_BLUR_BEHIND"))
     }
 
     @Test
@@ -101,6 +137,61 @@ class VisualFoundationContractTest {
         assertTrue(source.contains("GlassWindowBlur.apply("))
         assertFalse(source.contains("setBlurBehindRadius"))
         assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+    }
+
+    @Test
+    fun settingsAndModelsClassicDialogsAllFrostTheirWindows() {
+        // Route D, classic half: every dialog the Settings and
+        // Models classic hosts show through a builder — the
+        // post-processing screen's prompt and app-rule dialogs,
+        // the shared local-model dialogs and the refinement
+        // offer — is handed to DialogGlassFrost right after its
+        // show. The count of shows and the count of hand-offs
+        // agree file by file, so a dialog added without the
+        // hand-off (or a hand-off left behind by a removed
+        // dialog) fails here. The flag and the platform setter
+        // stay inside the kit's applier: no host touches them.
+        val hosts = listOf(
+            "LocalModelSettings.kt",
+            "PostProcessSettingsActivity.kt",
+            "RefinementActivation.kt",
+        )
+        for (host in hosts) {
+            val source = mainSource(host)
+            assertEquals(
+                "$host: every shown dialog must be handed to the frost",
+                Regex("\\.show\\(\\)").findAll(source).count(),
+                Regex("DialogGlassFrost\\.apply\\(").findAll(source).count(),
+            )
+            assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+            assertFalse(source.contains("setBlurBehindRadius"))
+        }
+    }
+
+    @Test
+    fun settingsAndModelsComposeDialogsAllFrostTheirWindows() {
+        // Route D, Compose half: every Material3 AlertDialog the
+        // Settings and Models screens compose — the two picker
+        // shells and Models' catalogue, engine-choice, delete,
+        // import and unverified dialogs — carries the
+        // FrostedDialogWindow hand-off inside its content, so its
+        // window goes through the DIALOG verdict. The counts of
+        // dialogs and hand-offs agree per file, as on the classic
+        // side.
+        val screens = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/models/ModelsScreen.kt",
+        )
+        for (screen in screens) {
+            val source = mainSource(screen)
+            assertEquals(
+                "$screen: every composed dialog must be handed to the frost",
+                Regex("(?<![A-Za-z])AlertDialog\\(").findAll(source).count(),
+                Regex("FrostedDialogWindow\\(\\)").findAll(source).count(),
+            )
+            assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+            assertFalse(source.contains("setBlurBehindRadius"))
+        }
     }
 
     @Test
