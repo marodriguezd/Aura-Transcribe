@@ -302,6 +302,85 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun backgroundIsMountainsFondoOnBothThemeHalves() {
+        // The similarity pass (2026-12-19, delta 4): the fondo is
+        // Mountain's sampled #11131A, one register with two
+        // carriers. The Compose scheme carries it as SurfaceDark
+        // and Theme.kt wires the background role from it (the
+        // captures of the 1.3.4 pass measure this canvas exactly
+        // #11131A, as does Mountain's inbox). The classic view
+        // theme carries it as the @color/aura_canvas pair — the
+        // night half is the sampled literal, the light half is
+        // the scheme's light background (the DV-5 L2 derivation;
+        // Mountain has no sampled light render, so no second
+        // sample is invented).
+        val colors = mainSource("ui/theme/Color.kt")
+        assertTrue(colors.contains("val SurfaceDark = Color(0xFF11131A)"))
+        val theme = mainSource("ui/theme/Theme.kt")
+        assertTrue(theme.contains("background = SurfaceDark"))
+        val light = RepoSource.read("app/src/main/res/values/colors.xml")
+        assertTrue(light.contains("<color name=\"aura_canvas\">#F4F6F0</color>"))
+        val night = RepoSource.read("app/src/main/res/values-night/colors.xml")
+        assertTrue(night.contains("<color name=\"aura_canvas\">#11131A</color>"))
+    }
+
+    @Test
+    fun classicCanvasPaintsTheFondoNotTheDynamicSurface() {
+        // The neutral band the maintainer's 1.3.4 captures caught
+        // (#131313, ≈49–104 dp at the top of every MainActivity
+        // destination): the classic chrome resolved
+        // ?attr/colorSurface through a classic theme that
+        // DynamicColors (App.onCreate) covers with the wallpaper
+        // palette, so the toolbar band, the app bars, the two
+        // classic root canvases and every classic window framed
+        // the Compose canvas in a neutral grey Mountain never
+        // paints. The canvas painters now reference the fondo
+        // resource directly — a colour reference the dynamic
+        // overlay, which rewrites attributes, does not move.
+        val styles = RepoSource.read("app/src/main/res/values/styles.xml")
+        assertTrue(
+            styles.contains(
+                "<item name=\"android:windowBackground\">@color/aura_canvas</item>"
+            )
+        )
+        assertTrue(
+            styles.contains(
+                "<item name=\"android:background\">@color/aura_canvas</item>"
+            )
+        )
+        assertFalse(
+            styles.contains(
+                "<item name=\"android:background\">?attr/colorSurface</item>"
+            )
+        )
+        for (layout in listOf(
+            "activity_main.xml",
+            "activity_insights.xml",
+            "activity_post_process_settings.xml",
+            "activity_snippets.xml",
+        )) {
+            val source = RepoSource.read("app/src/main/res/layout/$layout")
+            assertTrue(
+                "$layout: the app bar must paint the fondo",
+                source.contains("android:background=\"@color/aura_canvas\"")
+            )
+        }
+        for (layout in listOf(
+            "activity_accessibility_disclosure.xml",
+            "transcribe_file_activity.xml",
+        )) {
+            val source = RepoSource.read("app/src/main/res/layout/$layout")
+            assertTrue(
+                "$layout: the root canvas must paint the fondo",
+                source.contains("android:background=\"@color/aura_canvas\"")
+            )
+            assertFalse(
+                source.contains("android:background=\"?attr/colorSurface\"")
+            )
+        }
+    }
+
+    @Test
     fun selectedIndicatorIsTheMountainBlock() {
         // The 2026-12-19 alignment pass: the selected marker is
         // Mountain's block — dark-green primaryContainer with its
