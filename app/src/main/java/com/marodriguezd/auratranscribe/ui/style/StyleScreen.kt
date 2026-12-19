@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.StyleContexts
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
+import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -148,6 +149,7 @@ fun StyleScreen(
                     ) {
                         Text(stringResource(state.useLabelRes))
                     }
+                    AuraBlockDivider(Modifier.padding(top = 12.dp))
                     AuraTextButton(
                         onClick = onAutoClick,
                         enabled = state.autoEnabled,
