@@ -299,8 +299,11 @@ private fun StylePresetCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
+                    // A card title takes title-medium, Mountain's
+                    // card register — never the display face
+                    // (VC-3, 2026-12-19).
                     text = profile.label,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 if (profile.custom) {

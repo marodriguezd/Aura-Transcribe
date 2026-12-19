@@ -412,8 +412,13 @@ private fun DictionarySectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleLarge,
+            // A section header is a small-caps label, not a
+            // headline (VC-3, 2026-12-19): the section register
+            // carries Mountain's measured form — label scale,
+            // primary tint, the platform face.
+            text = stringResource(titleRes).uppercase(Locale.ROOT),
+            style = AuraT3Type.SectionHeader,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
         AuraTextButton(
