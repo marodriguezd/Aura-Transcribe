@@ -2,6 +2,227 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.8] - 2026-12-19 (versionCode 74)
+
+### Changed
+- **The visual correction pass: Mountain's
+  palette, now with Mountain's measure.** Miguel
+  reviewed his own 1.3.6 captures on the A059 and
+  the verdict was that the app wore the palette
+  without the measure — garish green on large
+  surfaces, capsules everywhere, every headline
+  at poster size, a hero that read as a sticker.
+  The pass takes his five points, each measured
+  against Mountain's device captures before it
+  was coded, and each landed as its own piece.
+- **The bar's selected block fills its segment
+  (PR #225).** SIM-3 had capped
+  `AuraSelectedIndicator` at Mountain's measured
+  *absolute* block width (72 dp), but Mountain's
+  five destinations pitch at ≈79.5 dp while
+  Aura's four pitch wider, so the same 72 dp
+  filled only some 79% of an Aura segment
+  against Mountain's 91%. Re-measured from the
+  closing captures' pixels, Mountain's block
+  (72.38 × 56.76 dp, #295017 exact) is its
+  destination pitch minus 7.1 dp of total inset
+  — a 91.0% fill; the earlier ~94.7% reading had
+  divided the glass by five, but Mountain's
+  destinations do not tile the glass at glass/5.
+  Miguel's 15:00 specification (a squircle block
+  filling its segment, icon and text inside)
+  supersedes the SIM-3 cap expressly: the
+  `.widthIn(max = 72.dp)` cap is gone, the block
+  takes its slot's full width (the bar shell's
+  existing 8 dp of column padding supplies the
+  inset, 0.45 dp per side off Mountain's), for
+  an expected 91.2% fill on the A059. Untouched
+  from SIM-3: the bar's 24 dp circular corner,
+  its quiet light (`BAR_HIGHLIGHT_ALPHA 0`,
+  `BAR_EDGE_ALPHA 0.03`), the block's exact
+  squircle and 56 dp height, the #295017 /
+  #C0F0A5 pair and the #E2E1EC unselected
+  register. The width pin now asserts the
+  proportional rule and the absence of any
+  absolute cap, with the decision recorded in
+  its comment. One structural remainder is
+  documented, out of the piece's scope: the
+  block's left edge sits 12 dp from the glass
+  edge against Mountain's 3.05 — a property of
+  the bar shell's row padding, not of the width
+  rule.
+- **Filled buttons wear the container register,
+  not solid primary (PR #227).** Measured on
+  Mountain's captures, bright green is an accent
+  (switch tracks, ring arcs, icon and text
+  tints) or a single gradient hero; committed
+  actions and selections wear the dark container
+  — its bar block, Pomodoro duration chip and
+  LISTO badge all pair #295017 with #C0F0A5. The
+  piece's honest first finding is a
+  reconciliation: the Style profile card Miguel
+  flagged as the garish slab is *already* that
+  register — pixel-sampling his own 1.3.6
+  capture, its modal fill is exactly #295017
+  across 24,356 sampled pixels with its title at
+  #C0F0A5, flat, no gradient and no light green;
+  the bright-card reading was a perception
+  artifact of a full-width saturated slab in a
+  downscaled capture, and the card stays, now
+  verified on his pixels rather than the code's
+  say-so. The real offenders were the buttons:
+  `AuraButton` was a stock Material3 `Button`
+  resolving to solid #A5D48B, called at full
+  width in some twenty places («Usar este
+  estilo», «Abrir notas», «Probar entrada de
+  voz», both permission buttons, the mic test,
+  backup, Models ×4, subtitles start). It now
+  paints `primaryContainer` /
+  `onPrimaryContainer` through
+  `ButtonDefaults.buttonColors`, so every call
+  site inherits the register, and the bubble
+  card's one raw full-width Insert `Button`
+  carries the same colours explicitly. Kept
+  bright by the measured line: switches
+  (Mountain's ON switch is solid primary),
+  progress-ring arcs, icon and text accents,
+  status dots, and the two decided gradient
+  surfaces (hero, IME record — the only
+  `PrimaryGradientBrush` consumers). A new
+  inventory pin asserts the register in both
+  button files and walks the whole `ui/` tree
+  asserting those are the only two raw filled
+  `Button(` call sites, so no filled button can
+  fall back to solid primary again.
+- **Clickables wear the house squircle;
+  capsules are out (PR #226).** Shapes only —
+  no colour touched. The conversion is
+  kit-level where possible: `AuraButton` and
+  `AuraTextButton` move from `CircleShape` to
+  `AuraSquircleSmall`, covering the named
+  buttons and every Compose dialog's
+  confirm/cancel in one move; `AuraChip` wears
+  it in both its branches (the selectable
+  FilterChip and the static status pill);
+  Style's context selector becomes a squircle
+  slab (`AuraSquircleMedium`) whose selected
+  segment is a squircle block
+  (`AuraSquircleSmall`) — the bottom bar's
+  grammar at this scale; the Dictionary term
+  chip's outline, Models' «Importar» and the
+  bubble card's buttons (which inherited the
+  Material capsule default) are made explicit.
+  One leftover corrected: the Dictionary search
+  field kept `RoundedCornerShape(50)` although
+  its own comment claimed the same move as
+  Home's field — it now matches Home's
+  `RoundedCornerShape(16.dp)`. Kept as capsules
+  or rounds, each with its justification
+  recorded: the bubble pill and its action
+  circles (§11.1 geometry, untouchable), the
+  three record discs (round by nature), status
+  dots, the numbered and glyph medallions, M3
+  switches and radio buttons (Mountain's own
+  settings use them stock), progress rings,
+  container-less icon buttons, and the subtitle
+  ribbon and IME keys (already squircle). A new
+  inventory pin
+  (`clickablesWearTheHouseSquircleNotCapsules`)
+  guards the kit shapes and the selector; the
+  term-chip and search-field pins were updated
+  to the new truth at the same strength.
+- **Syne, measured: the main title only
+  (PR #229).** SIM-2 had wired Syne into nine
+  registers and the screens spent them on
+  section headers and card titles, so
+  everything read at poster size. Mountain's
+  theme wires the same registers in Syne — the
+  difference, measured in its code and on its
+  captures, is what its screens spend them on:
+  section headers are labelSmall (11 sp)
+  platform sans, Bold, uppercase, letterSpacing
+  1.2, primary-tinted; in-card headers are
+  titleSmall Bold; card titles are titleMedium;
+  dialog headlines and stats numerals keep
+  Syne. Syne therefore stays in exactly four
+  registers — `AuraT3Type.ScreenHeadline` (the
+  four screens' main titles), `StateWord` (the
+  hero's state word, DV-3 furniture),
+  `displaySmall` (the stats numeral, Mountain's
+  own choice for numerals) and `headlineSmall`
+  (dialog headlines and the Live Subtitles
+  surface title) — and leaves displayLarge /
+  displayMedium and headlineLarge (no
+  consumers) and headlineMedium / titleLarge
+  (every consumer was a header or a card
+  title). Section headers move to a new
+  `AuraT3Type.SectionHeader` register in
+  Mountain's measured form; in-card group
+  headers to titleSmall; card titles (the Style
+  profile names included) to titleMedium. One
+  judgment call, recorded in the piece: the
+  Models download progress sentence keeps
+  headlineMedium — its own pin defines it as
+  the working card's largest type, a protagonist
+  readout rather than a header — but the
+  register now renders in the platform face, so
+  the pin holds untouched while the poster Syne
+  is gone. The foundation pin is rewritten to
+  the new truth at the same strength (four Syne
+  registers, fifteen platform; per-screen
+  assertions that no titleLarge header or card
+  title remains).
+- **The hero is Mountain's ring, and the text
+  walls breathe (PR #228).** Measured first:
+  Mountain's focal circle is a ring, not a fill
+  — ≈57% of screen width, the green on a stroke
+  of ≈4% of the diameter, a dark radial interior
+  (#2A2F2F centre to #1E1F27 rim) with light
+  content inside, and a composed field around
+  it; its spacing tokens run 4/8/12/16/24/32/48.
+  Aura's hero was a 132 dp solid gradient disc
+  (29% of width) with 28 dp of dead canvas above
+  it — the sticker Miguel read. The hero is
+  rebuilt as a 232 dp ring (`HERO_DIAMETER` /
+  `HERO_RING_WIDTH` / `HERO_MARK_SIZE` =
+  232/10/104): the measured gradient values are
+  untouched and now ride the ring's 10 dp band,
+  the interior is the sampled radial
+  (`HeroInteriorBrush`), the waveform mark
+  grows to half the interior and sits in the
+  gradient's light register over the dark, and
+  the rhythm around it tightens (top padding
+  16 → 8) — behaviour identical, the same single
+  clickable with the same semantics, ready word
+  and steps. For the air, a shared `AuraSpacing`
+  scale (Xs 4 · S 8 · M 12 · L 16 · Xl 24 ·
+  Xxl 32 · Huge 48) enters the theme, and
+  Dictionary — inventoried as the app's only
+  true text wall — breathes at three densities:
+  paragraphs at M 12, the lead closing at Xl 24,
+  both family sections opening at the Xxl 32
+  chapter break, where a flat 8/24 served
+  everywhere before. The hero pin is rewritten
+  at the same strength (the filled-disc
+  register is now forbidden by name; the
+  anti-halo guard survives as «the radial is
+  the interior»), and Dictionary gains a rhythm
+  pin.
+- **Reconciliations at the merge.** The five
+  branches met on main in the orchestra's
+  hands: VC-1's colours and VC-2's shape landed
+  on the very same buttons (`AuraButtons.kt`
+  and the bubble card's Insert), and the merge
+  kept both halves — the buttons now wear the
+  container register *and* the squircle, with
+  the two pieces' comments fused into one
+  truthful text; VC-3's and VC-4's merges each
+  carried an import collision (ModelsScreen,
+  DictionaryScreen), resolved by keeping both
+  imports. No pin was weakened in any
+  reconciliation, and the 7 Python gates passed
+  on each merged tree.
+
 ## [1.3.7] - 2026-12-19 (versionCode 73)
 
 ### Fixed
