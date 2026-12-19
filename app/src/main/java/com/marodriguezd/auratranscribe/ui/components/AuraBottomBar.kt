@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.BarUnselectedContentDark
+import com.marodriguezd.auratranscribe.ui.theme.BarUnselectedContentLight
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 // The four top-level destinations, mirroring MainDestinations and
 // @menu/nav_main. Labels reuse the existing nav_* string keys; the
@@ -60,7 +63,13 @@ enum class AuraDestination(
 // vertical padding around the fixed 56 dp block is Mountain's
 // measured ≈3–4 dp inset). The stock NavigationBar is gone; each
 // destination is a tab-semantics column whose merged node speaks
-// its label and selected state.
+// its label and selected state. The unselected destinations ride
+// a sampled house literal (BarUnselectedContent* in the theme):
+// Mountain's bar paints them #E2E1EC, a register between
+// onSurface and onSurfaceVariant that is neither token, and
+// Miguel's 2026-12-19 decision adopts the literal rather than
+// snapping to a role; the light half is the same relative
+// position derived over the light scheme's pair (DV-5 L2).
 @Composable
 fun AuraBottomBar(
     selected: AuraDestination,
@@ -79,6 +88,11 @@ fun AuraBottomBar(
             tint = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            val unselectedContentColor = if (LocalAuraDarkTheme.current) {
+                BarUnselectedContentDark
+            } else {
+                BarUnselectedContentLight
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -107,7 +121,7 @@ fun AuraBottomBar(
                                     tint = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        unselectedContentColor
                                     },
                                     modifier = Modifier.size(24.dp),
                                 )
@@ -117,7 +131,7 @@ fun AuraBottomBar(
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        unselectedContentColor
                                     },
                                     modifier = Modifier.padding(top = 2.dp),
                                 )

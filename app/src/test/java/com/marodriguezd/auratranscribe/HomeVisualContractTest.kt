@@ -135,4 +135,29 @@ class HomeVisualContractTest {
         )
         assertFalse(source.contains("MaterialTheme.colorScheme.onPrimary)"))
     }
+
+    @Test
+    fun bottomBarUnselectedRegisterIsMountainsSampledLiteral() {
+        // Miguel's 2026-12-19 decision closing the parked D11
+        // delta of the alignment pass: the unselected
+        // destinations adopt Mountain's sampled #E2E1EC as a
+        // literal house value in the dark scheme — it falls
+        // between onSurface and onSurfaceVariant and is neither
+        // token, so the bar no longer snaps to the variant role.
+        // The light half is the DV-5 L2 derivation (the same
+        // midpoint over the light scheme's pair), not a second
+        // sample, and the bar picks its half through the theme's
+        // scheme flag.
+        val colors = mainSource("ui/theme/Color.kt")
+        assertTrue(colors.contains("BarUnselectedContentDark = Color(0xFFE2E1EC)"))
+        assertTrue(colors.contains("BarUnselectedContentLight = Color(0xFF363D30)"))
+        val theme = mainSource("ui/theme/Theme.kt")
+        assertTrue(theme.contains("val LocalAuraDarkTheme"))
+        assertTrue(theme.contains("LocalAuraDarkTheme provides darkTheme"))
+        val bar = mainSource("ui/components/AuraBottomBar.kt")
+        assertTrue(bar.contains("LocalAuraDarkTheme.current"))
+        assertTrue(bar.contains("BarUnselectedContentDark"))
+        assertTrue(bar.contains("BarUnselectedContentLight"))
+        assertFalse(bar.contains("MaterialTheme.colorScheme.onSurfaceVariant"))
+    }
 }
