@@ -153,8 +153,13 @@ class HomeVisualContractTest {
         // outline and no indicator — over the same query state
         // and hint as the outlined field it replaces.
         val source = mainSource("ui/home/HomeScreen.kt")
+        // The window spans the whole field construction: in
+        // the call's argument order the placeholder (the hint)
+        // precedes the colors block, so the container step
+        // and the transparent indicators sit past the anchor.
         val field = source.substringBefore("R.string.home_history_search_hint")
-            .takeLast(900)
+            .takeLast(900) +
+            source.substringAfter("R.string.home_history_search_hint").take(900)
         assertTrue(field.contains("TextField("))
         assertFalse(field.contains("OutlinedTextField"))
         assertTrue(field.contains("surfaceContainerLow"))
