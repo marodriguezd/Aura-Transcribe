@@ -25,9 +25,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
@@ -36,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -73,11 +76,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The app shell (1.3.0 piece 1.3): a Compose [Scaffold] whose bottom bar
- * is the Compose [AuraBottomBar] and whose content hosts the existing
- * `activity_main` view tree — toolbar plus the four destination
- * containers — inflated once in [onCreate] and bound exactly as the
- * view-based activity bound it. Home's container is a [ComposeView]
+ * The app shell (1.3.0 piece 1.3): a Compose [Scaffold] whose content
+ * hosts the existing `activity_main` view tree — toolbar plus the four
+ * destination containers — inflated once in [onCreate] and bound exactly
+ * as the view-based activity bound it, with the Compose [AuraBottomBar]
+ * floating over that content (polish piece P4: out of the Scaffold's
+ * in-flow bottomBar slot, so destination content scrolls behind its
+ * glass). Home's container is a [ComposeView]
  * running [HomeScreen] since the P2 home piece, Dictionary's runs
  * DictionaryScreen since the P2 dictionary piece, Style's runs
  * StyleScreen since the P2 style piece and Settings' runs
@@ -409,36 +414,50 @@ class MainActivity : AppCompatActivity() {
         setContent {
             AuraTheme {
                 // The glass kit's backdrop wiring (polish pass
-                // P1): the shell remembers the one backdrop state,
-                // provides it to the chrome that consumes it (the
-                // bottom bar's glass), and marks the destination
-                // content as the capture source. The destinations
-                // live in their own compositions inside contentRoot;
-                // how far the capture reaches into that view-hosted
-                // tree is a rendering question for the device pass,
-                // and until the bar floats over the content (piece
-                // P4) its backdrop region is this shell's own
-                // background, so the bar renders as its tint alone.
+                // P1) in its flagship seat (piece P4): the shell
+                // remembers the one backdrop state, provides it to
+                // the chrome that consumes it (the bottom bar's
+                // glass), and marks the destination content as the
+                // capture source. The bar no longer sits in the
+                // Scaffold's bottomBar slot: it floats over the
+                // content in this Box, so destination content
+                // scrolls behind its glass and the backdrop the
+                // bar opted into in P1 has something real to frost
+                // — Mountain's measured arrangement (polish audit
+                // delta B1). The Scaffold now insets the content
+                // by the system bars alone, and the destination
+                // lists carry the bar's end clearance themselves
+                // (AuraBarClearance), so their last items still
+                // rest clear of the glass. The destinations live
+                // in their own compositions inside contentRoot,
+                // under the one AndroidView the source modifier
+                // wraps; how far the capture reaches into that
+                // view-hosted tree is a rendering question for the
+                // device pass, and the worst case is the tint
+                // alone — the pre-P1 rendering, never worse.
                 val glassBackdropState = rememberGlassBackdropState()
                 CompositionLocalProvider(
                     LocalGlassBackdrop provides glassBackdropState
                 ) {
-                    Scaffold(
-                        bottomBar = {
-                            AuraBottomBar(
-                                selected = barDestination,
-                                onSelect = { showDestination(it.toMainDestination()) }
+                    Box(Modifier.fillMaxSize()) {
+                        Scaffold(
+                            contentWindowInsets =
+                                WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                        ) { padding ->
+                            AndroidView(
+                                factory = { contentRoot },
+                                modifier = Modifier
+                                    .padding(padding)
+                                    .fillMaxSize()
+                                    .glassBackdropSource(glassBackdropState)
                             )
-                        },
-                        contentWindowInsets =
-                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                    ) { padding ->
-                        AndroidView(
-                            factory = { contentRoot },
+                        }
+                        AuraBottomBar(
+                            selected = barDestination,
+                            onSelect = { showDestination(it.toMainDestination()) },
                             modifier = Modifier
-                                .padding(padding)
-                                .fillMaxSize()
-                                .glassBackdropSource(glassBackdropState)
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
                         )
                     }
                 }
