@@ -240,6 +240,41 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun flatRegisterIsTheInFlowFinishAndGlassKeepsTheFloatingSeats() {
+        // The similarity pass (2026-12-19, deciding the polish
+        // audit's parked I4): the kit's one surface carries the
+        // flat register as a first-class mode — the tint at full
+        // opacity as an opaque tonal step — and flat never
+        // consumes the backdrop, because in-flow content is the
+        // capture's source, not its consumer. The in-flow screens
+        // opt in; the floating seats (bar, bubble, subtitles,
+        // IME) keep the glass chain and never name the flat mode.
+        val source = mainSource("ui/components/AuraGlassSurface.kt")
+        assertTrue(source.contains("flat: Boolean = false"))
+        assertTrue(source.contains(".background(color = tint, shape = shape)"))
+        assertTrue(source.contains("backdrop && !flat"))
+        for (screen in listOf(
+            "ui/home/HomeScreen.kt",
+            "ui/dictionary/DictionaryScreen.kt",
+            "ui/style/StyleScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/notes/NotesScreen.kt",
+            "ui/models/ModelsScreen.kt",
+        )) {
+            assertTrue(mainSource(screen).contains("flat = true"))
+        }
+        for (floating in listOf(
+            "ui/components/AuraBottomBar.kt",
+            "ui/bubble/BubblePill.kt",
+            "ui/bubble/BubbleCard.kt",
+            "ui/subtitles/SubtitleCaption.kt",
+            "ui/ime/ImeKeyboard.kt",
+        )) {
+            assertFalse(mainSource(floating).contains("flat = true"))
+        }
+    }
+
+    @Test
     fun glassBackdropTokensCarryTheHouseNumbers() {
         val source = mainSource("ui/theme/Glass.kt")
         assertTrue(source.contains("const val BACKDROP_MIN_SDK: Int = 31"))
