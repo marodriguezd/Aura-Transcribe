@@ -19,8 +19,8 @@ import org.junit.Test
  * waveform alone (the grammar's slots retired on this surface —
  * the check was the record tap itself, verified against the
  * service before removal), the cancel sits at the status row's
- * leading edge, the record button wears the house green at rest
- * and the error red while recording, and the window's real
+ * leading edge, the record button wears Mountain's measured
+ * gradient at rest and the error red while recording, and the window's real
  * blur-behind is applied by the service through the kit's policy
  * (pinned in [VisualFoundationContractTest]), never from this
  * composition. The owner anchor of the 1.3.1 hotfix is pinned by
@@ -162,18 +162,53 @@ class ImeVisualContractTest {
         val source = keyboardSource()
         val surface = source.substringAfter("private fun ImeRecordSurface")
             .substringBefore("private fun ImeMicHalo")
-        // Rest is the house green itself, recording the error
-        // red, and the whole-surface tap is still the one record
-        // callback — the second tap is the stop-and-process the
-        // removed check used to spell out.
-        assertTrue(surface.contains("else MaterialTheme.colorScheme.primary"))
-        assertTrue(surface.contains("if (state.recording) MaterialTheme.colorScheme.error"))
+        // Rest is Mountain's measured gradient (polish pass,
+        // audit §2 · E1), recording the flat error red, and the
+        // whole-surface tap is still the one record callback —
+        // the second tap is the stop-and-process the removed
+        // check used to spell out.
+        assertTrue(surface.contains("if (state.recording)"))
+        assertTrue(surface.contains("Modifier.background(MaterialTheme.colorScheme.error)"))
+        assertTrue(surface.contains("Modifier.background(PrimaryGradientBrush)"))
+        // No flat primary fill survives on the record surface:
+        // the gradient replaced V6R's vivid `primary` disc. (The
+        // level halo keeps reading `primary` — it sits below
+        // this span, in ImeMicHalo, and it is the signal's paint,
+        // not the button's.)
+        assertFalse(surface.contains("colorScheme.primary"))
         assertTrue(surface.contains("else MaterialTheme.colorScheme.onPrimary"))
         assertTrue(surface.contains("if (state.recording) MaterialTheme.colorScheme.onError"))
         assertTrue(surface.contains("callbacks.onRecordTap()"))
         // The muted container tint of the View era is gone from
         // the whole keyboard file.
         assertFalse(source.contains("primaryContainer"))
+    }
+
+    @Test
+    fun theRestGradientIsMountainsMeasuredOne() {
+        // The gradient's stops are the sampled literals, pinned
+        // in the theme layer with their provenance: Mountain's
+        // primary button measured left to right on its rendered
+        // device captures (polish audit §1.1). A drifted stop is
+        // a drifted surface on every consumer at once — the hero
+        // reads the same tokens.
+        val colors = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "ui/theme/Color.kt"
+        )
+        assertTrue(colors.contains("val PrimaryGradientStart = Color(0xFFA3D58F)"))
+        assertTrue(colors.contains("val PrimaryGradientMid = Color(0xFF95D69D)"))
+        assertTrue(colors.contains("val PrimaryGradientEnd = Color(0xFF88D8AC)"))
+        assertTrue(
+            colors.contains(
+                "val PrimaryGradientBrush: Brush = Brush.horizontalGradient("
+            )
+        )
+        assertTrue(
+            colors.contains(
+                "listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd)"
+            )
+        )
     }
 
     @Test

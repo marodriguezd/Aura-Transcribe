@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 val PrimaryLight = Color(0xFF3B6328)
@@ -105,3 +106,8 @@ val PrimaryGradientStart = Color(0xFFA3D58F)
 val PrimaryGradientMid = Color(0xFF95D69D)
 val PrimaryGradientEnd = Color(0xFF88D8AC)
 val PrimaryGradientContent = Color(0xFF123802)
+
+// The gradient as Mountain paints it: horizontal, left to right.
+val PrimaryGradientBrush: Brush = Brush.horizontalGradient(
+    listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd),
+)

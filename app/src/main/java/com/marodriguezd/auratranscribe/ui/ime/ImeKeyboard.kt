@@ -67,6 +67,7 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
 import kotlinx.coroutines.withTimeoutOrNull
 
 // The repeat cadence of the View-era `installRepeatKey`
@@ -101,9 +102,10 @@ private const val REPEAT_INTERVAL_MS = 50L
  *
  * Geometry comes from the layout and its drawables: 12 dp root
  * padding, keys 48 dp tall (`min_touch_target`), the record circle
- * 84 dp on the house green (error while recording; the green was
- * the muted `colorPrimaryContainer` until V6R made the record
- * button the panel's only working action). Since
+ * 84 dp on Mountain's measured gradient at rest (error while
+ * recording; its earlier flat fills — the View era's muted
+ * `colorPrimaryContainer`, then V6R's vivid `primary` — are its
+ * history). Since
  * the visual phase's V6 (DV-6.8 · K1) the material is the house's
  * one tinted glass: the bar itself is an [AuraGlassSurface] sheet,
  * the partial card the same glass, and the keys squircle pieces of
@@ -385,16 +387,17 @@ private fun ImeRecordSurface(
         contentAlignment = Alignment.Center,
     ) {
         ImeMicHalo(level = audioLevel, active = windowVisible && state.recording)
-        // The record button's state colours since V6R, when it
-        // became the panel's only working action: at rest the
-        // house green itself (the vivid `primary`, not the muted
-        // container the View era tinted it with), while recording
-        // the error red — green, tap, red, tap, green, and the
-        // second tap is the stop-and-process the panel's removed
-        // check used to spell out.
-        val circleColor =
-            if (state.recording) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.primary
+        // The record button's state paint: since V6R it is the
+        // panel's only working action — green, tap, red, tap,
+        // green, and the second tap is the stop-and-process the
+        // panel's removed check used to spell out. At rest the
+        // polish pass (audit §2 · E1) gives it Mountain's measured
+        // primary surface — the left-to-right gradient sampled
+        // from its rendered captures, never a flat fill — with
+        // the dark `onPrimary` content Mountain puts on that
+        // gradient. While recording the flat error red and
+        // `onError` stand exactly as they were: state semantics,
+        // not skin, and Mountain has no counterpart to measure.
         val iconColor =
             if (state.recording) MaterialTheme.colorScheme.onError
             else MaterialTheme.colorScheme.onPrimary
@@ -402,7 +405,13 @@ private fun ImeRecordSurface(
             modifier = Modifier
                 .size(84.dp)
                 .clip(CircleShape)
-                .background(circleColor),
+                .then(
+                    if (state.recording) {
+                        Modifier.background(MaterialTheme.colorScheme.error)
+                    } else {
+                        Modifier.background(PrimaryGradientBrush)
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
