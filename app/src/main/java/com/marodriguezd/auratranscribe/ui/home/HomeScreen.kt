@@ -74,9 +74,9 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
 import com.marodriguezd.auratranscribe.ui.theme.AuraPrimarySurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.HeroInteriorBrush
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientContent
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientEnd
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientMid
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientStart
 import java.text.NumberFormat
 import java.util.Date
@@ -388,33 +388,38 @@ private fun StatusLine(pipeline: HomePipelineState) {
 // ready state — the same status_ready string the bubble and the
 // IME already speak.
 //
-// The disc's material is Mountain's measured language for large
-// primary surfaces (polish audit, 2026-12-19): the sampled
-// gradient pair (PrimaryGradientStart → Mid → End, left to right,
-// a real light step — the old secondary → primary ends were
-// iso-luminant and read as flat candy), the mark dark over it
-// (PrimaryGradientContent, never white), and the depth inside the
-// surface in the kit's grammar — top sheen, a 1 dp edge in the
-// dark-green register and a soft inner shadow at the foot. The
-// old exterior halo is gone: measured on the maintainer's
-// capture it contributed +4–6 luminance, i.e. nothing, and
-// Mountain puts no halo on any surface.
+// The hero's material is Mountain's focal treatment, as the
+// visual correction pass of 2026-12-19 settled it. The disc as
+// the polish pass painted it — the sampled gradient as a solid
+// fill, the kit's depth layered inside it — still read as a
+// sticker floating on dead canvas: a filled circle is a
+// sticker, however it is shaded. Mountain's own focal circle
+// is a ring: the gradient lives on the ring's band
+// (AuraPrimarySurface.HERO_RING_WIDTH of its
+// AuraPrimarySurface.HERO_DIAMETER, the proportions measured
+// on its captures), the interior is the dark radial fall of
+// HeroInteriorBrush — Mountain's ring interior, #2A2F2F at the
+// centre settling to #1E1F27 at the rim — and the mark, half
+// the interior across, sits in the gradient's light register
+// over that dark, as Mountain's readout sits light inside its
+// ring. The kit's depth grammar stays on the surface: the top
+// sheen, a 1 dp edge in the dark-green register and a soft
+// inner shadow at the foot. The exterior halo stays gone:
+// measured on the maintainer's capture it contributed +4–6
+// luminance, i.e. nothing, and Mountain puts no halo on any
+// surface.
 @Composable
 private fun HeroSection(onStartDictating: () -> Unit) {
     val description = stringResource(R.string.home_start_button)
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(132.dp)
+                .size(AuraPrimarySurface.HERO_DIAMETER)
                 .clip(CircleShape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd)
-                    )
-                )
+                .background(HeroInteriorBrush)
                 .border(
                     BorderStroke(
                         AuraGlass.EdgeWidth,
@@ -426,7 +431,20 @@ private fun HeroSection(onStartDictating: () -> Unit) {
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
-            // The kit's sheen, carried to the disc: white at
+            // The gradient's band: the ring the focal circle is
+            // drawn with, in the measured horizontal gradient.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .border(
+                        BorderStroke(
+                            AuraPrimarySurface.HERO_RING_WIDTH,
+                            PrimaryGradientBrush,
+                        ),
+                        CircleShape,
+                    )
+            )
+            // The kit's sheen, carried to the ring: white at
             // HIGHLIGHT_ALPHA entering, gone by HIGHLIGHT_FRACTION
             // of the height (the AuraGlassSurface chain's stops).
             Box(
@@ -440,9 +458,8 @@ private fun HeroSection(onStartDictating: () -> Unit) {
                     )
             )
             // The inner shadow pooled at the foot: the depth
-            // Mountain's ring keeps inside (#2A2F2F → #1E1F27),
-            // here the gradient's own dark register rising from
-            // the bottom edge.
+            // Mountain's ring keeps inside, here the gradient's
+            // own dark register rising from the bottom edge.
             Box(
                 Modifier
                     .matchParentSize()
@@ -458,11 +475,13 @@ private fun HeroSection(onStartDictating: () -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_aura_mark),
                 contentDescription = null,
-                // Dark content over the measured gradient, in
-                // Mountain's register — the mark is #123802 in
-                // both schemes.
-                tint = PrimaryGradientContent,
-                modifier = Modifier.size(76.dp),
+                // The mark in the gradient's light register over
+                // the dark interior, as Mountain's readout is
+                // light inside its ring — the dark content colour
+                // belongs to the filled surfaces (the IME's rest
+                // surface keeps it over the solid gradient).
+                tint = PrimaryGradientStart,
+                modifier = Modifier.size(AuraPrimarySurface.HERO_MARK_SIZE),
             )
         }
         Text(
