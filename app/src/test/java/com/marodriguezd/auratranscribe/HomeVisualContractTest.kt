@@ -9,8 +9,8 @@ import org.junit.Test
  * «Grabar primero»), in the [RepoSource] pattern of
  * `VisualFoundationContractTest`: the properties no JVM seam can
  * exercise — the hero's register, the status line's single-line
- * contract, the amber card's material, the history cards' glass,
- * the bottom bar's kit — are pinned against the sources. The
+ * contract, the amber card's material, the history cards' flat
+ * step, the bottom bar's kit — are pinned against the sources. The
  * runtime-testable presentation model has its own suite
  * (`HomeStatusPresentationTest`).
  */
@@ -92,6 +92,10 @@ class HomeVisualContractTest {
         assertTrue(line.contains("maxLines = 1"))
         assertTrue(line.contains("TextOverflow.Ellipsis"))
         assertTrue(line.contains("AuraGlassSurface("))
+        // The line sits in flow: the flat register (the
+        // similarity pass, 2026-12-19) — the model chip Miguel
+        // named, its pill on the tonal step with no outline.
+        assertTrue(line.contains("flat = true"))
     }
 
     @Test
@@ -111,28 +115,56 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun amberCardIsTheStrongTertiaryGlass() {
-        // The failure card is the kit's glass at Strong strength
-        // over the tertiary container — the decided amber — with
-        // both problem cards (setup, pipeline) routed through it.
+    fun amberCardIsTheFlatTertiaryStep() {
+        // The failure card is the kit's flat register over the
+        // tertiary container — the decided amber at full step,
+        // its signal undiluted by the glass strength — with both
+        // problem cards (setup, pipeline) routed through it.
         val source = mainSource("ui/home/HomeScreen.kt")
         val card = source.substringAfter("private fun AmberCard")
             .substringBefore("private fun StatusLine")
         assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("tint = MaterialTheme.colorScheme.tertiaryContainer"))
-        assertTrue(card.contains("strength = GlassStrength.Strong"))
+        assertFalse(card.contains("GlassStrength"))
         assertTrue(source.contains("AmberCard(Modifier.padding(bottom = 16.dp))"))
     }
 
     @Test
-    fun historyEntriesAreGlassCardsWithRealDurations() {
-        // Entries render as glass cards whose duration comes from
-        // the stored measurement via the pure formatter — never
-        // from invented data.
+    fun historyEntriesAreFlatCardsWithRealDurations() {
+        // Entries render as flat cards (the similarity pass,
+        // 2026-12-19) whose duration comes from the stored
+        // measurement via the pure formatter — never from
+        // invented data.
         val source = mainSource("ui/home/HomeScreen.kt")
         assertTrue(source.contains("private fun HistoryEntryCard"))
+        val card = source.substringAfter("private fun HistoryEntryCard")
+            .substringBefore("private fun NotesCard")
+        assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("flat = true"))
         assertTrue(source.contains("HomeHistoryFormat.durationText(entry.durationMs)"))
         assertTrue(source.contains("HomeHistoryFormat.glyphFor(surface)"))
+    }
+
+    @Test
+    fun historySearchIsTheFlatFilledField() {
+        // The search field Miguel named: in flow it wears the
+        // flat register — a filled field on the card step, no
+        // outline and no indicator — over the same query state
+        // and hint as the outlined field it replaces.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        // The window spans the whole field construction: in
+        // the call's argument order the placeholder (the hint)
+        // precedes the colors block, so the container step
+        // and the transparent indicators sit past the anchor.
+        val field = source.substringBefore("R.string.home_history_search_hint")
+            .takeLast(900) +
+            source.substringAfter("R.string.home_history_search_hint").take(900)
+        assertTrue(field.contains("TextField("))
+        assertFalse(field.contains("OutlinedTextField"))
+        assertTrue(field.contains("surfaceContainerLow"))
+        assertTrue(field.contains("Color.Transparent"))
+        assertFalse(source.contains("OutlinedTextField"))
     }
 
     @Test

@@ -190,7 +190,7 @@ private fun NoteCard(
     onDelete: () -> Unit,
 ) {
     val card = NoteCardPresentation.cardFor(note.text)
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp), flat = true) {
         Column(
             Modifier.clickable(onClick = onCopy).padding(20.dp)
         ) {
