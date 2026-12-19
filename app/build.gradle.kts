@@ -52,6 +52,25 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 69 = v1.3.3 (2026-12-19): the polish pass from
+        // real use of 1.3.2. The keyboard's dictation panel gains
+        // real frosted glass — blur-behind is feasible on the IME's
+        // own window after all (the service owns its SoftInputWindow
+        // attributes; nothing strips the flags), gated exactly like
+        // the overlays with the tint as the invisible fallback. The
+        // waveform dances again: its feed was sound, but at the
+        // panel's width the silent bar height parked every bar at
+        // ~27 of 33 dp and crushed the range to ~6 dp; the envelope
+        // cap restores ~21 dp. The panel's X and check retire — the
+        // check was the record tap's own stop-and-process callback,
+        // parity-checked before the funnel moved — so the record
+        // button rules alone (vivid green at rest, red recording)
+        // and Cancel sits at the status row's leading edge. The
+        // bottom bar is re-measured against Mountain: the selected
+        // destination is now its dark-green block (#295017, icon
+        // over label, centred) in a 64 dp bar tinted to the same
+        // frosted register. Updates 1.3.2 in place: same identity,
+        // same key.
         // versionCode 68 = v1.3.2 (2026-12-18): the visual phase —
         // every surface now wears one tinted-glass Verdigrís material
         // from a single glass kit (app and IME by tinted translucency,
@@ -166,8 +185,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 68
-        versionName = "1.3.2"
+        versionCode = 69
+        versionName = "1.3.3"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
