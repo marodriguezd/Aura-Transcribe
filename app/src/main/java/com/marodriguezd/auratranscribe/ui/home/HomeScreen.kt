@@ -80,6 +80,7 @@ import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientMid
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientStart
 import java.text.NumberFormat
 import java.util.Date
+import java.util.Locale
 
 // The Home destination in the I2 shape of the visual phase
 // (DV-6.1, «Grabar primero»): the record disc as the hero, the
@@ -148,8 +149,12 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.home_history_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    // A section header is a small-caps label, not
+                    // a headline (VC-3, 2026-12-19).
+                    text = stringResource(R.string.home_history_title)
+                        .uppercase(Locale.ROOT),
+                    style = AuraT3Type.SectionHeader,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 AuraTextButton(onClick = { clearConfirmationShown = true }) {
@@ -289,7 +294,7 @@ private fun SetupCard(
         Column(Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.setup_card_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )
             Text(
@@ -604,7 +609,7 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.home_pipeline_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
                     Text(
@@ -784,7 +789,7 @@ private fun NotesCard(onClick: () -> Unit) {
                 )
                 Text(
                     text = stringResource(R.string.notes_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 12.dp),
                 )
             }
