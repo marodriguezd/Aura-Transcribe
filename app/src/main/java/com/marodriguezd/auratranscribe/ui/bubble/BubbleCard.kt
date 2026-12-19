@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -112,10 +113,13 @@ fun BubbleCard(
                 RecordRow(state, callbacks)
             }
             if (state.insertVisible) {
-                // The card's one filled action wears the house
-                // squircle explicitly (the visual correction
-                // pass, 2026-12-19): the Material default it
-                // shipped with is the capsule.
+                // The card's one full-width action wears the
+                // frames' container register on the house
+                // squircle (visual correction pass,
+                // 2026-12-19): primaryContainer with
+                // onPrimaryContainer content, as on AuraButton
+                // — a full-width solid-primary capsule is the
+                // garish slab Mountain never paints.
                 Button(
                     onClick = callbacks.onInsertClick,
                     modifier = Modifier
@@ -123,6 +127,10 @@ fun BubbleCard(
                         .padding(top = 10.dp)
                         .heightIn(min = 48.dp),
                     shape = AuraSquircleSmall,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ) {
                     Text(stringResource(R.string.floating_action_insert))
                 }
