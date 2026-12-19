@@ -169,6 +169,32 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun settingsAndModelsComposeDialogsAllFrostTheirWindows() {
+        // Route D, Compose half: every Material3 AlertDialog the
+        // Settings and Models screens compose — the two picker
+        // shells and Models' catalogue, engine-choice, delete,
+        // import and unverified dialogs — carries the
+        // FrostedDialogWindow hand-off inside its content, so its
+        // window goes through the DIALOG verdict. The counts of
+        // dialogs and hand-offs agree per file, as on the classic
+        // side.
+        val screens = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/models/ModelsScreen.kt",
+        )
+        for (screen in screens) {
+            val source = mainSource(screen)
+            assertEquals(
+                "$screen: every composed dialog must be handed to the frost",
+                Regex("(?<![A-Za-z])AlertDialog\\(").findAll(source).count(),
+                Regex("FrostedDialogWindow\\(\\)").findAll(source).count(),
+            )
+            assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+            assertFalse(source.contains("setBlurBehindRadius"))
+        }
+    }
+
+    @Test
     fun squircleShapeAndT3RegistersExist() {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
