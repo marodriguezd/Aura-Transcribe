@@ -90,6 +90,7 @@ LICENSE_TEXTS = [
     "Apache-2.0.txt", "okhttp-NOTICE.txt",
     "LLVM-exception.txt", "libc++-NOTICE.txt",
     "OpenMDW-1.1.txt", "CC-BY-4.0.txt",
+    "OFL-1.1.txt",
 ]
 GPL_BADGE = (
     "[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)"
