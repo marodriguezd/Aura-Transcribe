@@ -54,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
+import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -225,21 +226,26 @@ fun DictionaryScreen(
                 )
             }
             itemsIndexed(state.candidates, key = { _, candidate -> "candidate:$candidate" }) {
-                _, candidate ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = candidate,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    AuraButton(onClick = { onAcceptCandidate(candidate) }) {
-                        Text(stringResource(R.string.cw_add))
+                index, candidate ->
+                Column {
+                    if (index > 0) {
+                        AuraBlockDivider()
                     }
-                    AuraTextButton(onClick = { onDiscardCandidate(candidate) }) {
-                        Text(stringResource(R.string.cw_candidate_discard))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = candidate,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AuraButton(onClick = { onAcceptCandidate(candidate) }) {
+                            Text(stringResource(R.string.cw_add))
+                        }
+                        AuraTextButton(onClick = { onDiscardCandidate(candidate) }) {
+                            Text(stringResource(R.string.cw_candidate_discard))
+                        }
                     }
                 }
             }
