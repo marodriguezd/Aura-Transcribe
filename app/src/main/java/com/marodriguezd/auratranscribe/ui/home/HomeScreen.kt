@@ -2,7 +2,9 @@ package com.marodriguezd.auratranscribe.ui.home
 
 import android.content.res.Configuration
 import android.text.format.DateFormat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,9 +60,15 @@ import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
+import com.marodriguezd.auratranscribe.ui.theme.AuraPrimarySurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientContent
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientEnd
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientMid
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientStart
 import java.text.NumberFormat
 import java.util.Date
 
@@ -279,52 +287,91 @@ private fun StatusLine(pipeline: HomePipelineState) {
 }
 
 // The I2 hero (DV-6.1, «Grabar primero»): the record action is the
-// screen — a large disc carrying the Aura waveform mark on the
-// house green gradient with a soft glow, the ready word as the
-// largest quiet type (the T3 rest register, AuraT3Type.StateWord)
-// and the shipped steps line as its caption. The disc is the one
-// action: it runs the same start flow the pre-V1 hero card's
-// button ran, and it carries that button's label as its content
-// description. At rest the word names the ready state — the same
-// status_ready string the bubble and the IME already speak.
+// screen — a large disc carrying the Aura waveform mark, the ready
+// word as the largest quiet type (the T3 rest register,
+// AuraT3Type.StateWord) and the shipped steps line as its caption.
+// The disc is the one action: it runs the same start flow the
+// pre-V1 hero card's button ran, and it carries that button's
+// label as its content description. At rest the word names the
+// ready state — the same status_ready string the bubble and the
+// IME already speak.
+//
+// The disc's material is Mountain's measured language for large
+// primary surfaces (polish audit, 2026-12-19): the sampled
+// gradient pair (PrimaryGradientStart → Mid → End, left to right,
+// a real light step — the old secondary → primary ends were
+// iso-luminant and read as flat candy), the mark dark over it
+// (PrimaryGradientContent, never white), and the depth inside the
+// surface in the kit's grammar — top sheen, a 1 dp edge in the
+// dark-green register and a soft inner shadow at the foot. The
+// old exterior halo is gone: measured on the maintainer's
+// capture it contributed +4–6 luminance, i.e. nothing, and
+// Mountain puts no halo on any surface.
 @Composable
 private fun HeroSection(onStartDictating: () -> Unit) {
     val description = stringResource(R.string.home_start_button)
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(132.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd)
+                    )
+                )
+                .border(
+                    BorderStroke(
+                        AuraGlass.EdgeWidth,
+                        PrimaryGradientContent.copy(alpha = AuraPrimarySurface.EDGE_ALPHA),
+                    ),
+                    CircleShape,
+                )
+                .clickable(role = Role.Button, onClick = onStartDictating)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            // The kit's sheen, carried to the disc: white at
+            // HIGHLIGHT_ALPHA entering, gone by HIGHLIGHT_FRACTION
+            // of the height (the AuraGlassSurface chain's stops).
             Box(
                 Modifier
-                    .size(208.dp)
+                    .matchParentSize()
                     .background(
-                        Brush.radialGradient(
-                            listOf(primary.copy(alpha = 0.28f), Color.Transparent)
-                        ),
-                        CircleShape,
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = AuraGlass.HIGHLIGHT_ALPHA),
+                            AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
+                        )
                     )
             )
+            // The inner shadow pooled at the foot: the depth
+            // Mountain's ring keeps inside (#2A2F2F → #1E1F27),
+            // here the gradient's own dark register rising from
+            // the bottom edge.
             Box(
-                modifier = Modifier
-                    .size(132.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(secondary, primary)))
-                    .clickable(role = Role.Button, onClick = onStartDictating)
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_aura_mark),
-                    contentDescription = null,
-                    // The mark's own strokes are white and the disc
-                    // is the house green in both schemes.
-                    tint = Color.White,
-                    modifier = Modifier.size(76.dp),
-                )
-            }
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            AuraPrimarySurface.FOOT_SHADOW_START to Color.Transparent,
+                            1f to PrimaryGradientContent.copy(
+                                alpha = AuraPrimarySurface.FOOT_SHADOW_ALPHA
+                            ),
+                        )
+                    )
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_aura_mark),
+                contentDescription = null,
+                // Dark content over the measured gradient, in
+                // Mountain's register — the mark is #123802 in
+                // both schemes.
+                tint = PrimaryGradientContent,
+                modifier = Modifier.size(76.dp),
+            )
         }
         Text(
             text = stringResource(R.string.status_ready),
