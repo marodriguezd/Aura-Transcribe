@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -469,6 +470,71 @@ class VisualFoundationContractTest {
             source.contains(
                 "contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer"
             )
+        )
+    }
+
+    @Test
+    fun filledButtonsWearTheContainerRegisterNotSolidPrimary() {
+        // The visual correction pass (2026-12-19): the frames'
+        // filled buttons resolved to Material's default — solid
+        // primary, #A5D48B at full width («Usar este estilo»,
+        // «Abrir notas», «Probar entrada de voz», the permission
+        // buttons) — the garish slab the maintainer struck.
+        // Mountain's measured register for committed actions is
+        // the dark container (#295017 with #C0F0A5 content: its
+        // bar block, its Pomodoro duration chip), its bright
+        // green an accent (switch tracks, ring arcs, tints, one
+        // gradient hero CTA per screen). The register therefore
+        // lives on the shared AuraButton so every call site
+        // inherits it, and on the bubble card's one raw
+        // full-width Button, which keeps its own shape and seat.
+        val buttons = mainSource("ui/components/AuraButtons.kt")
+        assertTrue(
+            buttons.contains(
+                "containerColor = MaterialTheme.colorScheme.primaryContainer"
+            )
+        )
+        assertTrue(
+            buttons.contains(
+                "contentColor = MaterialTheme.colorScheme.onPrimaryContainer"
+            )
+        )
+        val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
+        assertTrue(
+            bubbleCard.contains(
+                "containerColor = MaterialTheme.colorScheme.primaryContainer"
+            )
+        )
+        assertTrue(
+            bubbleCard.contains(
+                "contentColor = MaterialTheme.colorScheme.onPrimaryContainer"
+            )
+        )
+        // The inventory guard: those two files are the only raw
+        // filled Button( call sites in the whole Compose UI, so
+        // no filled button anywhere can fall back to the
+        // solid-primary default — every other button seat is an
+        // AuraButton, an AuraTextButton, an OutlinedButton or an
+        // IconButton, none of which paints a primary fill.
+        val uiDir = generateSequence(
+            File(System.getProperty("user.dir")).absoluteFile
+        ) { it.parentFile }
+            .map {
+                File(
+                    it,
+                    "app/src/main/java/com/marodriguezd/auratranscribe/ui"
+                )
+            }
+            .first { it.isDirectory }
+        val filledButton = Regex("(?<![A-Za-z])Button\\s*\\(")
+        val offenders = uiDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { filledButton.containsMatchIn(it.readText()) }
+            .map { it.name }
+            .toList()
+        assertEquals(
+            listOf("AuraButtons.kt", "BubbleCard.kt").sorted(),
+            offenders.sorted(),
         )
     }
 }
