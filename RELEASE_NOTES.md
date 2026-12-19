@@ -1,11 +1,13 @@
-# Aura Transcribe v1.3.2
+# Aura Transcribe v1.3.3
 
-Aura Transcribe 1.3.2 gives the app a new face. Every surface now wears one material — a tinted Verdigris glass — so the app reads as a single instrument instead of a stack of screens.
+Aura Transcribe 1.3.3 is a polish release. It comes from a day of using the new face and noting what felt off; everything in it touches the keyboard's dictation panel.
 
-Home is built around recording: one large button, a quiet word telling you it is ready, and your dictations as reading cards. When something needs you, the slim status line grows into an amber card that says what is wrong and what to do, and it names the model you are dictating with.
+The panel is frosted glass for real now. Where your device offers cross-window blur, it blurs what sits behind it rather than tinting over it. Where it does not — an older phone, battery saver, a maker who declines — the tint you already know carries on as before, so nothing looks broken either way.
 
-The keyboard changes most. Its bar and keys are the same glass, and while you dictate the panel grows: what it is doing becomes the largest type on screen, the waveform moves with your voice, and the cancel and confirm keys never move. The live-caption ribbon is glass too, full width, with the word being heard in mint until it settles.
+The waveform moves again. Its signal was arriving all along, but at the panel's width the bars' resting height left them almost no room to rise, so dictating showed a row of dots. The bars now travel most of the strip as you speak, the way the bubble's did.
 
-Dictionary terms are green chips and corrections read as before → after; style profiles are cards that show what each one does to a sentence; settings groups sit in glass; notes are wide reading cards; and each model pack's ring arc is its progress while its size stays a plain number.
+The panel is also simpler. The cancel and confirm keys that sat beside the waveform are gone; the record button rules alone — green at rest, red while recording, one more tap to finish and process. Cancel has moved to the panel's top-left corner, opposite the AI correction toggle.
 
-This release also fixes two defects found on real phones: the voice keyboard could crash the moment it appeared, and the floating bubble could ignore your taps. Your models, history, dictionary and settings carry over untouched, and recognition stays entirely on your phone.
+And the bottom bar has been measured against the design it follows: the destination you are on now rests in a dark-green block, icon over label, centred in the bar, instead of a bright marker floating above its name.
+
+Your models, history, dictionary and settings carry over untouched, and recognition stays entirely on your phone.

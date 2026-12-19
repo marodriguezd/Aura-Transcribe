@@ -2,6 +2,79 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.3] - 2026-12-19 (versionCode 69)
+
+### Changed
+- **The keyboard's dictation panel is frosted glass for real.**
+  V0's verdict — the IME window is the framework's, blur not
+  guaranteed — does not survive the platform sources: the input
+  method service creates its own `SoftInputWindow` and writes
+  its `LayoutParams` itself, and blur-behind is scoped by API
+  level and the device's cross-window-blur state, never by
+  window type. The glass blur policy's IME row now takes the
+  overlay route: real blur-behind (24 dp) on API 31+ where
+  cross-window blur is enabled, re-applied on every window show
+  so a battery-saver change is followed, and the tinted
+  translucency standing alone where the platform offers no
+  blur — the tint paints identically under both, so the
+  fallback is invisible. No per-device guarantee exists; that
+  is what the runtime gate is for.
+- **The panel's cancel and confirm keys retire; the record
+  button rules alone.** Before the funnel moved, the check was
+  parity-checked: it was the record surface's own `onRecordTap`
+  callback, and its recording branch is exactly stop →
+  transcribe/refine/commit — nothing beyond stop-and-process
+  hid behind it, so the state grammar's fixed slots could
+  retire for this surface. The panel is now the status word
+  and the waveform alone; the record button is the vivid house
+  green (`primary`) at rest and error red while recording, and
+  its second tap is the service's existing stop path. Cancel
+  moves to the status row's leading edge — the panel's
+  top-left, symmetric with the AI correction toggle at the
+  right — on the same callback and the same visibility rule.
+  The grammar itself is untouched (the bubble keeps its
+  slots), and the IME owner-anchor plumbing from 1.3.1 is
+  byte-untouched.
+- **The bottom bar is re-measured against Mountain.** Four
+  device captures of the reference bar (≈383 × 64 dp, frosted
+  effective #24282B; selected block ≈72 × 57 dp at ≈21 dp
+  radius, filled #295017 exactly, content #C0F0A5, centred to
+  the pixel) against the shipped bar gave the deltas, and the
+  faithful ones land: the selected indicator stops being a
+  bright icon-only marker and becomes the block —
+  `primaryContainer` fill, icon (24 dp) over label inside it,
+  56 dp high and a cell minus 8 dp wide on a new 20 dp block
+  squircle — the bar tints with `surfaceContainerHigh`,
+  token-for-token Mountain's frosted #24282B in the dark
+  scheme, and stands 64 dp with the block centred by
+  construction. Two measurements are kept as they are: the
+  bar's 26 dp squircle sits inside the decided DV-2 range,
+  and the 16 dp side margins are the shell's inset (the
+  reference measures ≈14 dp, inside sampling noise).
+  Mountain's action disc and space chip are not destinations
+  and do not transfer. One delta is stopped, not shipped: the
+  unselected destinations' register — Mountain paints them in
+  a lavender white whose sampled core is #E2E1EC, between
+  `onSurface` and `onSurfaceVariant` and named by neither
+  token; the reference does not settle which token it is, so
+  the choice waits on the maintainer and `onSurfaceVariant`
+  stays.
+
+### Fixed
+- **The IME waveform stood still while dictating.** The feed
+  was never the problem: traced hop by hop from the engine's
+  RMS callback to the panel, it is the bubble's own machinery
+  and arrives sound. The drawing's geometry was. The silent
+  bar height, `min(barWidth × 1.15, stripHeight)`, is harmless
+  at the bubble's sizes, but at the panel's full-width strip
+  it parked every bar at ≈27 of 33 dp, leaving ≈6 dp of
+  dynamic range — the 1.3.2 device capture shows all nine
+  bars at exactly that height. The envelope now caps the
+  silent height at 0.34 × strip height: ≈12 dp silent and
+  ≈21 dp of travel at the panel, and provably inert at the
+  pill and card geometries, so the bubble's waveform is
+  unchanged.
+
 ## [1.3.2] - 2026-12-18 (versionCode 68)
 
 ### Changed
