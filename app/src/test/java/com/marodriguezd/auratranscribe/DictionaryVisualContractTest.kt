@@ -61,17 +61,21 @@ class DictionaryVisualContractTest {
     @Test
     fun termsAreGreenGlassChipsWithTheHouseGlyph() {
         // The terms family: kit glass tinted with the primary
-        // container, pill-shaped, carrying the Aura mark. The
-        // chips keep the glass on purpose: their register
+        // container, squircle-shaped, carrying the Aura mark.
+        // The chips keep the glass on purpose: their register
         // (glass vs tonal) is the maintainer's parked D1
         // question, expressly outside the similarity pass —
-        // so the flat mode must NOT appear in the chip.
+        // so the flat mode must NOT appear in the chip. The
+        // outline stopped being a capsule in the visual
+        // correction pass (2026-12-19): the chip is a
+        // clickable, and clickables wear the house squircle.
         val source = screenSource()
         val chip = source.substringAfter("private fun TermChip")
             .substringBefore("private fun CorrectionCard")
         assertTrue(chip.contains("AuraGlassSurface("))
         assertTrue(chip.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
-        assertTrue(chip.contains("shape = CircleShape"))
+        assertTrue(chip.contains("shape = AuraSquircleSmall"))
+        assertFalse(chip.contains("CircleShape"))
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
         assertTrue(chip.contains("Icons.Filled.Close"))
         assertFalse(chip.contains("flat = true"))
@@ -113,6 +117,12 @@ class DictionaryVisualContractTest {
         assertFalse(field.contains("OutlinedTextField"))
         assertTrue(field.contains("surfaceContainerLow"))
         assertTrue(field.contains("Color.Transparent"))
+        // The outline is Home's field's 16 dp rounded corner,
+        // not the 50% capsule (the visual correction pass,
+        // 2026-12-19): the two sibling search fields are the
+        // same furniture.
+        assertTrue(field.contains("RoundedCornerShape(16.dp)"))
+        assertFalse(field.contains("RoundedCornerShape(50)"))
         assertTrue(source.contains("OutlinedTextField"))
     }
 

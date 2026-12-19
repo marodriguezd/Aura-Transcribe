@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
@@ -16,11 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-// The primary action of the frames: a full pill in the theme's primary
-// colours (dark scheme: the light-mint #92D59F with dark text). Colours
-// are MaterialTheme's Button defaults; the wrapper fixes the pill shape.
+// The primary action of the frames: the house squircle in the theme's
+// primary colours (dark scheme: the light-mint #92D59F with dark
+// text). Colours are MaterialTheme's Button defaults; the wrapper
+// fixes the shape — a clickable is a squircle in this house, never
+// a capsule (the visual correction pass, 2026-12-19).
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
@@ -32,13 +34,13 @@ fun AuraButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = CircleShape,
+        shape = AuraSquircleSmall,
         content = content,
     )
 }
 
 // The quiet action of the frames (e.g. "Borrar historial"): a text
-// button in the theme's primary colour, same pill shape.
+// button in the theme's primary colour, same squircle shape.
 @Composable
 fun AuraTextButton(
     onClick: () -> Unit,
@@ -50,7 +52,7 @@ fun AuraTextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = CircleShape,
+        shape = AuraSquircleSmall,
         content = content,
     )
 }

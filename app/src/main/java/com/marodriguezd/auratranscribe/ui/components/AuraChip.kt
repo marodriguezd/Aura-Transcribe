@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -15,13 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-// The design's pill. Selected it is the sampled Verdigris pill — the
+// The design's chip, in the house squircle (the visual correction
+// pass, 2026-12-19: clickables are squircles, not capsules).
+// Selected it is the sampled Verdigris register — the
 // primaryContainer surface (#3B6328 in the dark scheme) with its mint
 // onPrimaryContainer label; unselected it rests on surfaceContainerHigh.
 // With an onClick it is a selectable FilterChip; with a null onClick it
-// is the static status pill of the frames (e.g. "Activada").
+// is the static status chip of the frames (e.g. "Activada").
 @Composable
 fun AuraChip(
     label: String,
@@ -35,7 +37,7 @@ fun AuraChip(
             onClick = onClick,
             label = { Text(label) },
             modifier = modifier,
-            shape = CircleShape,
+            shape = AuraSquircleSmall,
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -55,7 +57,7 @@ fun AuraChip(
     } else {
         Surface(
             modifier = modifier,
-            shape = CircleShape,
+            shape = AuraSquircleSmall,
             color = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {

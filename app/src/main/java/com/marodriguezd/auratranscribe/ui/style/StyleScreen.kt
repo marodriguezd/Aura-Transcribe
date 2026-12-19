@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
@@ -36,6 +35,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleMedium
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -212,8 +212,13 @@ private fun ContextTabs(
     selectedContext: String,
     onSelectContext: (String) -> Unit,
 ) {
+    // The selector in the house's squircle register (the visual
+    // correction pass, 2026-12-19): the bar is a squircle slab and
+    // the selected segment a squircle block inside it — the bottom
+    // bar's selected-block grammar at this scale, not a capsule
+    // with a capsule pill inside.
     Surface(
-        shape = CircleShape,
+        shape = AuraSquircleMedium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(Modifier.padding(4.dp)) {
@@ -221,7 +226,7 @@ private fun ContextTabs(
                 val selected = context == selectedContext
                 Surface(
                     onClick = { onSelectContext(context) },
-                    shape = CircleShape,
+                    shape = AuraSquircleSmall,
                     color = if (selected) {
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     } else {
