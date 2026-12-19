@@ -225,6 +225,23 @@ file itself and do not relicense the application or OkHttp (Apache-2.0).
 platform's `org.json` API at runtime. Build tools and test frameworks are not
 bundled in the release APK/AAB.
 
+The **Syne** typeface (Copyright 2019 The Syne Project Authors,
+<https://gitlab.com/bonjour-monde/fonderie/syne-typeface>) is bundled as the
+font resources `app/src/main/res/font/syne_bold.ttf` (Bold, weight 700) and
+`app/src/main/res/font/syne_extrabold.ttf` (ExtraBold, weight 800), version
+2.200 as served by Google Fonts
+(`https://fonts.googleapis.com/css2?family=Syne:wght@700;800`, files under
+`fonts.gstatic.com/s/syne/v24/`) on 2026-12-19. Syne is distributed under the
+**SIL Open Font License, Version 1.1**, whose text — with the family's
+copyright notice — ships as
+[`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt). Syne carries the headline
+registers of the Compose type scale (display, headline, title-large and the
+T3 registers) and the Home stats numeral, adopted on 2026-12-19 in the
+Mountain-similarity pass: Project Mountain's headlines are set in Syne and
+Mountain's rendered line is the house visual standard. The Regular weight is
+not bundled — no Aura register consumes it, as body text keeps the platform
+family.
+
 ## 5. Inherited visual assets
 
 A Git blob comparison against `notune/android_transcribe_app` identifies the
@@ -250,7 +267,8 @@ repository or with the application.
 The application assets carry copies of the MIT license, the upstream MIT
 license, the `transcribe-cpp`, `ggml` and `miniz` MIT texts, the Apache-2.0
 text, the LLVM exception text, the libc++ notice, the OkHttp public-suffix
-`NOTICE`, the verbatim OpenMDW-1.1 agreement, this notice file, and the model's
+`NOTICE`, the verbatim OpenMDW-1.1 agreement, the SIL Open Font License 1.1
+text, this notice file, and the model's
 `MODEL_LICENSE.md` and `MODEL_NOTICE.md`.
 Sources live under `licenses/` and the
 repository root; `scripts/check_license_docs.py` fails if any asset copy drifts
