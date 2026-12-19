@@ -195,8 +195,11 @@ private fun NoteCard(
             Modifier.clickable(onClick = onCopy).padding(20.dp)
         ) {
             Text(
+                // A card title takes title-medium, the register
+                // Mountain's own note cards use — never the
+                // display face (VC-3, 2026-12-19).
                 text = card.title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

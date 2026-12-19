@@ -208,7 +208,7 @@ fun SettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.section_voice),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
                     Icon(
@@ -267,7 +267,7 @@ fun SettingsScreen(
                     )
                     Text(
                         text = stringResource(R.string.floating_card_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
                     Switch(
@@ -655,8 +655,11 @@ private fun BlockTitle(
             modifier = Modifier.size(24.dp),
         )
         Text(
+            // An in-card group header takes title-small, the
+            // in-card register Mountain's settings headers use —
+            // never the display face (VC-3, 2026-12-19).
             text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 12.dp),
         )
     }
