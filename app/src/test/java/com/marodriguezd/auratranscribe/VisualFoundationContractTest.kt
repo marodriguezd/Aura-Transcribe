@@ -452,14 +452,22 @@ class VisualFoundationContractTest {
         // Mountain's block — dark-green primaryContainer with its
         // content in onPrimaryContainer, a fixed 56 dp height and
         // the 20 dp house squircle, never a stadium pill. The
-        // similarity pass (SIM-3) caps the width at Mountain's
-        // measured 72 dp, centred in the slot: the block no
-        // longer fills its cell (85 dp on the A059), which is
-        // what read tight against Mountain's airier block.
+        // width rule is Mountain's measured proportion, not an
+        // absolute width: re-measured on the closing captures in
+        // the visual correction pass (VC-5), Mountain's block
+        // spans 72.4 dp of its 79.5 dp destination pitch — the
+        // pitch minus ≈7 dp, a ≈91 % fill — so the block fills
+        // the slot the bar's shell hands it, and no absolute cap
+        // may return: the 72 dp cap of the similarity pass
+        // (SIM-3) is superseded by Miguel's bar specification of
+        // 2026-12-19 15:00 (a squircle block that fills its
+        // segment), and his "tight" reading of the filled block
+        // is answered by that same measured proportion.
         val source = mainSource("ui/components/AuraSelectedIndicator.kt")
         assertTrue(source.contains("shape = AuraSquircleBlock"))
         assertTrue(source.contains(".height(56.dp)"))
-        assertTrue(source.contains(".widthIn(max = 72.dp)"))
+        assertTrue(source.contains(".fillMaxWidth()"))
+        assertFalse(source.contains("widthIn"))
         assertTrue(
             source.contains(
                 "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"
