@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,10 +54,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.DictationHistory
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
@@ -525,16 +530,53 @@ private fun StatsRow(entries: List<DictationHistory.Entry>, onClick: () -> Unit)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.home_stats_words, words),
-            // The stats numeral is the one register Mountain sets in
-            // Syne ExtraBold (its scale headlines stay at Bold): the
-            // displaySmall style already carries the headline family,
-            // so only the weight is raised here.
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-            ),
+        // The counter auto-fits on one line (Miguel's option A,
+        // 2026-12-19): it sits in the row's weighted slot, so
+        // the detail column is measured first at its own width
+        // and the slot is what the row truly leaves the
+        // counter. The text is measured at its base size and
+        // HomeStatsFit shrinks it just enough for that slot,
+        // so it never wraps and never reaches the column, at
+        // any count; counts that fit render exactly as before.
+        val counterText = stringResource(R.string.home_stats_words, words)
+        // The stats numeral is the one register Mountain sets in
+        // Syne ExtraBold (its scale headlines stay at Bold): the
+        // displaySmall style already carries the headline family,
+        // so only the weight is raised here.
+        val counterStyle = MaterialTheme.typography.displaySmall.copy(
+            fontWeight = FontWeight.ExtraBold,
         )
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+            val textMeasurer = rememberTextMeasurer()
+            val measuredWidthPx = remember(counterText, counterStyle) {
+                textMeasurer.measure(
+                    text = counterText,
+                    style = counterStyle,
+                    constraints = Constraints(maxWidth = Constraints.Infinity),
+                ).size.width
+            }
+            val baseSizeSp = counterStyle.fontSize.value
+            val fittedSizeSp = HomeStatsFit.fontSizeSp(
+                measuredWidthPx = measuredWidthPx.toFloat(),
+                availableWidthPx = constraints.maxWidth.toFloat(),
+                baseSizeSp = baseSizeSp,
+            )
+            Text(
+                text = counterText,
+                style = counterStyle.copy(
+                    fontSize = fittedSizeSp.sp,
+                    // The line height scales with the size, so
+                    // the register shrinks as one piece.
+                    lineHeight = if (counterStyle.lineHeight.isSpecified) {
+                        (counterStyle.lineHeight.value * (fittedSizeSp / baseSizeSp)).sp
+                    } else {
+                        counterStyle.lineHeight
+                    },
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
         Column(Modifier.padding(start = 12.dp)) {
             Text(
                 text = stringResource(R.string.home_stats_spoken_so_far),
