@@ -400,7 +400,7 @@ internal fun BubbleWaveform(
         val radius = barWidth / 2f
         val rowWidth = count * barWidth + (count - 1) * gap
         val start = (w - rowWidth) / 2f
-        val minHeight = minOf(barWidth * 1.15f, h)
+        val minHeight = WaveformEnvelope.minBarHeight(barWidth, h)
         val maxHeight = h * MAX_BAR_HEIGHT_FRACTION
         val centerY = h / 2f
         for (i in 0 until count) {

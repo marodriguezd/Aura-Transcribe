@@ -7,7 +7,9 @@ import androidx.annotation.RequiresApi
 /**
  * Applies a [GlassBlurPolicy] verdict to a window the app owns —
  * in practice an overlay's `WindowManager.LayoutParams`, at the
- * moment the host adds or updates the view. This is the only
+ * moment the host adds or updates the view, or the IME window's
+ * attributes, which the `InputMethodService` pushes back through
+ * `Window.setAttributes` (V6R). This is the only
  * Android-bound piece of the glass kit's blur story: the decision
  * is the policy's (pure, JVM-tested), this class only moves the
  * two platform knobs the decision names.

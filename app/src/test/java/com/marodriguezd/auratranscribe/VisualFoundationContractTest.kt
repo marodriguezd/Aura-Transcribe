@@ -60,13 +60,32 @@ class VisualFoundationContractTest {
                 "GlassWindowKind.ACTIVITY -> GlassMechanism.TINTED_TRANSLUCENCY"
             )
         )
+        // V6R re-routed the IME through the shared platform gate
+        // (its window is the service's own SoftInputWindow); the
+        // pin names the new verdict so it cannot drift quietly
+        // either.
         assertTrue(
             source.contains(
-                "GlassWindowKind.IME -> GlassMechanism.TINTED_TRANSLUCENCY"
+                "GlassWindowKind.IME -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)"
             )
         )
         assertTrue(source.contains("GlassWindowKind.OVERLAY ->"))
         assertTrue(source.contains("CROSS_WINDOW_BLUR_MIN_SDK: Int = 31"))
+    }
+
+    @Test
+    fun imeWindowAppliesBlurThroughThePolicy() {
+        // V6R routes the IME window's blur-behind through the kit,
+        // exactly as V5 routed the bubble's: the service asks the
+        // pure policy for the IME radius and hands the window's
+        // attributes to the applier; it never touches the platform
+        // setter or the flag itself.
+        val source = mainSource("RustInputMethodService.kt")
+        assertTrue(source.contains("GlassBlurPolicy.blurBehindRadiusPx("))
+        assertTrue(source.contains("GlassWindowKind.IME"))
+        assertTrue(source.contains("GlassWindowBlur.apply("))
+        assertFalse(source.contains("setBlurBehindRadius"))
+        assertFalse(source.contains("FLAG_BLUR_BEHIND"))
     }
 
     @Test
