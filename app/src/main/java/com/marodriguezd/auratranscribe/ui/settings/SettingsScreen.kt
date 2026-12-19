@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -48,6 +47,7 @@ import com.marodriguezd.auratranscribe.MicLevelView
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
+import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
@@ -186,7 +186,7 @@ fun SettingsScreen(
                     ),
                     onClick = { picker = SettingsPicker.THEME },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AuraBlockDivider()
                 ValueRow(
                     label = stringResource(R.string.setting_language),
                     value = languageLabel(state.languageTag),
@@ -320,8 +320,7 @@ fun SettingsScreen(
                         onClick = { onMicModeChange(mode) },
                     )
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
+                AuraBlockDivider(
                     modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),
                 )
                 Text(
@@ -427,7 +426,7 @@ fun SettingsScreen(
                     onClick = onPostProcessClick,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AuraBlockDivider()
                 ValueRow(
                     label = stringResource(R.string.pp_idle_unload_label),
                     value = stringResource(
@@ -437,7 +436,7 @@ fun SettingsScreen(
                     supporting = stringResource(R.string.pp_idle_unload_desc),
                     onClick = { picker = SettingsPicker.IDLE_UNLOAD },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AuraBlockDivider()
                 ValueRow(
                     label = stringResource(R.string.pp_long_texts_label),
                     value = stringResource(R.string.pp_long_texts_value),
@@ -467,30 +466,35 @@ fun SettingsScreen(
                     checked = state.autoRecord,
                     onCheckedChange = onAutoRecordChange,
                 )
+                AuraBlockDivider()
                 SwitchRow(
                     label = stringResource(R.string.setting_pause_audio),
                     desc = stringResource(R.string.setting_pause_audio_desc),
                     checked = state.pauseAudio,
                     onCheckedChange = onPauseAudioChange,
                 )
+                AuraBlockDivider()
                 SwitchRow(
                     label = stringResource(R.string.setting_select_transcription),
                     desc = stringResource(R.string.setting_select_transcription_desc),
                     checked = state.selectTranscription,
                     onCheckedChange = onSelectTranscriptionChange,
                 )
+                AuraBlockDivider()
                 SwitchRow(
                     label = stringResource(R.string.setting_record_background),
                     desc = stringResource(R.string.setting_record_background_desc),
                     checked = state.recordBackground,
                     onCheckedChange = onRecordBackgroundChange,
                 )
+                AuraBlockDivider()
                 SwitchRow(
                     label = stringResource(R.string.setting_auto_stop),
                     desc = stringResource(R.string.setting_auto_stop_desc),
                     checked = state.autoStop,
                     onCheckedChange = onAutoStopChange,
                 )
+                AuraBlockDivider()
                 SwitchRow(
                     label = stringResource(R.string.setting_dictation_cleanup),
                     desc = stringResource(R.string.setting_dictation_cleanup_desc),

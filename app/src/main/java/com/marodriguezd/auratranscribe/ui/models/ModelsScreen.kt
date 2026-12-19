@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
@@ -484,6 +485,7 @@ fun ModelsScreen(
                             value = state.languageLabels.getOrNull(state.languageIndex) ?: "",
                             onClick = { picker = ModelsPicker.LANGUAGE },
                         )
+                        AuraBlockDivider()
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,

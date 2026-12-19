@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.DictationHistory
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
+import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
@@ -304,12 +305,14 @@ private fun SetupCard(
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
             SetupRow("1", setup.modelDone, stringResource(R.string.setup_step_model), onModelStepClick)
+            AuraBlockDivider()
             SetupRow(
                 "2",
                 setup.overlayDone,
                 stringResource(R.string.setup_step_overlay),
                 onOverlayStepClick,
             )
+            AuraBlockDivider()
             SetupRow(
                 "3",
                 setup.accessibilityDone,

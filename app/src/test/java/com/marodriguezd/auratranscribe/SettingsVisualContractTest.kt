@@ -169,6 +169,56 @@ class SettingsVisualContractTest {
     }
 
     @Test
+    fun groupedRowsAreSeparatedByTheKitsHairline() {
+        // The refinement pass of 2026-12-19 (RF-1): the
+        // Appearance group's hairline — the line the maintainer
+        // pointed at — is the kit's AuraBlockDivider now, and
+        // Settings consumes the factored component at every
+        // seat with zero visual change: the Appearance line
+        // still sits between the Tema and Idioma rows, the AI
+        // group's two lines still separate its three value
+        // rows, and the Voice group's line still precedes the
+        // mic-test block with its 12 dp of air passed through
+        // the modifier. The one run of sibling rows that had
+        // no separation — the General group's six consecutive
+        // switch rows — takes the same line between each pair;
+        // the subtitle-lines block after them is a headed
+        // sub-part and takes none. No raw divider remains in
+        // the screen: the kit component is the only seat.
+        val source = screenSource()
+        assertFalse(source.contains("HorizontalDivider"))
+        assertEquals(
+            9,
+            Regex("AuraBlockDivider\\(").findAll(source).count(),
+        )
+        val appearance = source
+            .substringAfter("SettingsGroup(R.string.settings_tab_appearance")
+            .substringBefore("SettingsGroup(R.string.settings_tab_voice")
+        val themeAt = appearance.indexOf("R.string.setting_theme")
+        val lineAt = appearance.indexOf("AuraBlockDivider()")
+        val languageAt = appearance.indexOf("R.string.setting_language")
+        assertTrue(themeAt in 0 until lineAt)
+        assertTrue(lineAt in 0 until languageAt)
+        assertTrue(
+            source.contains(
+                "AuraBlockDivider(\n" +
+                    "                    modifier = Modifier.padding(top = 12.dp, bottom = 12.dp),"
+            )
+        )
+        val general = source
+            .substringAfter("R.string.section_settings")
+            .substringBefore("R.string.setting_subtitle_lines")
+        assertEquals(
+            6,
+            Regex("SwitchRow\\(").findAll(general).count(),
+        )
+        assertEquals(
+            5,
+            Regex("AuraBlockDivider\\(").findAll(general).count(),
+        )
+    }
+
+    @Test
     fun theBottomBarSelectsSettingsWithTheKitIndicator() {
         // The floating bar is the shell's, shared by all four
         // destinations since V1: its Settings entry carries this
