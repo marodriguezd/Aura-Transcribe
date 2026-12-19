@@ -208,6 +208,37 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun headlineRegistersWearSyneAndBodyKeepsThePlatformFamily() {
+        // Similarity pass (2026-12-19): Project Mountain's headlines
+        // are set in Syne, so Aura bundles Syne as its headline
+        // family — Bold for the headline registers, ExtraBold for
+        // the Home stats numeral — while body, the smaller titles
+        // and labels keep the platform family, as Mountain's body
+        // keeps its clean sans.
+        val type = mainSource("ui/theme/Type.kt")
+        assertTrue(type.contains("val AuraHeadlineFamily = FontFamily("))
+        assertTrue(type.contains("Font(R.font.syne_bold, FontWeight.Bold)"))
+        assertTrue(type.contains("Font(R.font.syne_extrabold, FontWeight.ExtraBold)"))
+        // Seven scale registers (display x3, headline x3,
+        // title-large) plus the two T3 registers wear the family.
+        assertEquals(
+            9,
+            Regex("fontFamily = AuraHeadlineFamily").findAll(type).count(),
+        )
+        // The other nine styles (title-medium/small, body x3,
+        // label x3, the T3 caption) keep the platform family.
+        assertEquals(
+            9,
+            Regex("fontFamily = FontFamily.Default").findAll(type).count(),
+        )
+        // The Home stats numeral is the one ExtraBold consumer:
+        // display-small already carries the family, the row raises
+        // only the weight.
+        val home = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(home.contains("fontWeight = FontWeight.ExtraBold"))
+    }
+
+    @Test
     fun statePanelCarriesNoAnimationImports() {
         // DV-4: on a working surface only the signal animates;
         // the panel that hosts the discrete states must not grow
