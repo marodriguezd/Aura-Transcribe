@@ -48,6 +48,39 @@ object AuraGlass {
      * what makes the background a suggestion rather than a picture.
      */
     const val BLUR_BEHIND_RADIUS_DP: Float = 24f
+
+    /**
+     * The first SDK whose platform renders the intra-window
+     * backdrop capture (the `RenderEffect` chain the backdrop mode
+     * drives): the same API 31 floor as
+     * [GlassBlurPolicy.CROSS_WINDOW_BLUR_MIN_SDK] on the window
+     * route, for the same platform reason. Below it, a surface in
+     * backdrop mode paints the tint alone — the fallback is the
+     * pre-P1 rendering, not a fake blur.
+     */
+    const val BACKDROP_MIN_SDK: Int = 31
+
+    /**
+     * The grain of the backdrop mode, as Haze's noise factor.
+     * Mountain's frosted bodies measure a fine grain over the blur
+     * (the polish audit's sheet patches: pixel sd ≈ 12 on empty
+     * areas); the noise is what keeps a blurred flat field from
+     * banding. The factor is the library's own default, taken as a
+     * house token so the recipe states it instead of inheriting it
+     * silently.
+     */
+    const val BACKDROP_NOISE_FACTOR: Float = 0.15f
+
+    /**
+     * Whether a surface in backdrop mode paints a captured,
+     * blurred background: only when a root provided a source to
+     * capture ([LocalGlassBackdrop]) and the platform renders the
+     * capture. Pure, so the gate is a JVM test
+     * (`GlassBackdropGateTest`), not a hope; the composable reads
+     * the platform SDK once and asks here.
+     */
+    fun backdropRenders(sourcePresent: Boolean, sdkInt: Int): Boolean =
+        sourcePresent && sdkInt >= BACKDROP_MIN_SDK
 }
 
 /**
