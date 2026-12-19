@@ -8,10 +8,12 @@ import org.junit.Test
  * Structural pins for the visual phase's V4 Modelos (DV-6.6 · P1
  * «Tarjetas con peso»), in the [RepoSource] pattern of the earlier
  * visual pieces: the properties no JVM seam can exercise — the
- * glass cards, the ring on every card family, the protagonist
- * download card, the policy's blindness to size — are pinned
- * against the sources. The runtime-testable half of the rule has
- * its own suite (`ModelRingPolicyTest`).
+ * in-flow cards' flat step (the similarity pass, 2026-12-19; the
+ * catalogue cards inside dialogs keep the glass), the ring on
+ * every card family, the protagonist download card, the policy's
+ * blindness to size — are pinned against the sources. The
+ * runtime-testable half of the rule has its own suite
+ * (`ModelRingPolicyTest`).
  */
 class ModelsVisualContractTest {
 
@@ -37,22 +39,27 @@ class ModelsVisualContractTest {
         .substringBefore("private fun PlainLinkRow")
 
     @Test
-    fun theSectionCardsAreTintedGlass() {
-        // DV-1: the surface's furniture is the kit glass — the old
-        // flat AuraCard containers are gone from this screen.
+    fun theSectionCardsAreFlatSteps() {
+        // DV-1's furniture in the flat register (the similarity
+        // pass, 2026-12-19): the kit's one surface in flat mode —
+        // and the old AuraCard containers stay gone from this
+        // screen.
         val source = screenSource()
         assertTrue(source.contains("AuraGlassSurface("))
+        assertTrue(source.contains("flat = true"))
         assertFalse(source.contains("AuraCard("))
+        assertFalse(source.contains("GlassStrength"))
     }
 
     @Test
-    fun installedModelsAreGlassCardsWithTheRing() {
-        // One card per installed model: glass, the ring fed by the
+    fun installedModelsAreFlatCardsWithTheRing() {
+        // One card per installed model: flat, the ring fed by the
         // card's own size label, and the old row's exact controls —
         // the selection tap, the radio that says which model is
         // active, and the delete button with its spoken label.
         val card = installedCardSource()
         assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("ModelCardState.INSTALLED"))
         assertTrue(card.contains("sizeLabel = row.sizeLabel"))
@@ -63,12 +70,16 @@ class ModelsVisualContractTest {
 
     @Test
     fun theDownloadIsAProtagonistCard() {
-        // The working card: strong glass, the ring, the title, the
-        // shipped progress sentence as the card's largest type and
-        // the old area's exact cancel action.
+        // The working card: flat and protagonist by its content —
+        // the ring, the title, the shipped progress sentence as
+        // the card's largest type and the old area's exact cancel
+        // action. Its old Strong-glass emphasis is superseded by
+        // the flat register: in flow, emphasis is content, not
+        // material (the similarity pass, 2026-12-19).
         val card = downloadCardSource()
         assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("GlassStrength.Strong"))
+        assertTrue(card.contains("flat = true"))
+        assertFalse(card.contains("GlassStrength"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("state.downloadTitle"))
         assertTrue(card.contains("state.downloadText"))
@@ -79,14 +90,17 @@ class ModelsVisualContractTest {
     @Test
     fun bothCataloguesRenderAsCardsWithStatePills() {
         // The downloads and recommendations dialogs render their
-        // rows as the shared catalogue card — glass, ring and the
-        // state pill in the three resting states — and the old flat
-        // link row survives only as the ring-less plain row.
+        // rows as the shared catalogue card — glass (kept: the
+        // card renders inside a dialog, the floating register),
+        // ring and the state pill in the three resting states —
+        // and the old flat link row survives only as the ring-less
+        // plain row.
         val source = screenSource()
         assertTrue(source.contains("CatalogueCard("))
         assertFalse(source.contains("private fun LinkRow"))
         val card = catalogueCardSource()
         assertTrue(card.contains("AuraGlassSurface("))
+        assertFalse(card.contains("flat = true"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("AuraChip("))
         assertTrue(card.contains("R.string.modelpack_status_installed"))
