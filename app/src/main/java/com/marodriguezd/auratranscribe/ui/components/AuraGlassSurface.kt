@@ -100,6 +100,15 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * blur is a visual no-op with a real cost), and only surfaces
  * that genuinely float over content ask for it.
  *
+ * **The edge and the sheen are per-surface light, defaulting to
+ * the recipe.** A surface whose reference measures a different
+ * light passes [edgeAlpha] / [sheenAlpha] (the floating bar is
+ * the one consumer: Mountain's bar body is uniform with a barely
+ * present edge — `AuraGlass.BAR_HIGHLIGHT_ALPHA` /
+ * `AuraGlass.BAR_EDGE_ALPHA`, similarity pass SIM-3). The two
+ * alphas ride the shared chain, so the backdrop mode and the
+ * tint-only fallback carry the same light.
+ *
  * The tint resolves from the colour scheme
  * (`surfaceContainerLow` is #1A1B23 on the dark scheme, exactly
  * the board tint; the light scheme derives its own per DV-5), so
@@ -117,11 +126,13 @@ fun AuraGlassSurface(
     flat: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     shadowElevation: Dp = 0.dp,
+    edgeAlpha: Float = AuraGlass.EDGE_ALPHA,
+    sheenAlpha: Float = AuraGlass.HIGHLIGHT_ALPHA,
     content: @Composable () -> Unit,
 ) {
     val edge = BorderStroke(
         width = AuraGlass.EdgeWidth,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = AuraGlass.EDGE_ALPHA),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = edgeAlpha),
     )
     CompositionLocalProvider(LocalContentColor provides contentColorFor(tint)) {
         // The flat register never consumes the backdrop: in-flow
@@ -194,7 +205,7 @@ fun AuraGlassSurface(
                             // always fades by HIGHLIGHT_FRACTION of the
                             // glass, whatever its size.
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = AuraGlass.HIGHLIGHT_ALPHA),
+                                0f to Color.White.copy(alpha = sheenAlpha),
                                 AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
                             ),
                             shape = shape,

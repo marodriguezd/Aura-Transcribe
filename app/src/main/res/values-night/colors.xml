@@ -6,6 +6,17 @@
          and the overlay scrims are intentionally identical in both themes
          because they are drawn over third-party content. -->
 
+    <!-- The fondo: Project Mountain's background, sampled from its
+         rendered device captures (the Verdigrís table's fondo —
+         its inbox canvas measures exactly #11131A) and adopted for
+         Aura by the maintainer's similarity pass (2026-12-19). The
+         Compose scheme carries the same value as SurfaceDark; this
+         resource is the classic theme's half of the one register,
+         so the toolbar band, the app bars and the window background
+         stop painting the neutral grey the dynamic palette gave
+         them (#131313 measured on the maintainer's 1.3.4 captures). -->
+    <color name="aura_canvas">#11131A</color>
+
     <!-- Brighter green so the "ready" state still reads against a dark surface. -->
     <color name="status_ok">#81C784</color>
 

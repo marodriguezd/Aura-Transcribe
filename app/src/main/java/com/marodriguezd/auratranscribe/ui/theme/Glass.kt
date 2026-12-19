@@ -52,6 +52,23 @@ object AuraGlass {
     const val HIGHLIGHT_FRACTION: Float = 0.45f
 
     /**
+     * The floating bar's own light, measured on Mountain's closing
+     * captures (2026-12-19, similarity pass SIM-3): Mountain's bar
+     * body is uniform — no sheen gradient at all (its top/mid/bottom
+     * lanes measure within 0,3 luminance of each other) — and its
+     * edge line sits only ≈ +4 luminance over the body, where the
+     * recipe's [EDGE_ALPHA] composes to ≈ +30. The bar therefore
+     * asks the kit for no sheen and this faint edge; every other
+     * surface keeps the recipe values, and the fallback tint chain
+     * (no backdrop) carries the same light, since both live in the
+     * shared paint.
+     */
+    const val BAR_HIGHLIGHT_ALPHA: Float = 0f
+
+    /** The bar's edge alpha; see [BAR_HIGHLIGHT_ALPHA]. */
+    const val BAR_EDGE_ALPHA: Float = 0.03f
+
+    /**
      * The «blur medio» of the recipe, as the radius handed to the
      * platform's blur-behind when [GlassBlurPolicy] selects it. With
      * the tint at [GlassStrength.Standard] opacity on top, this is

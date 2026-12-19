@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
@@ -100,6 +101,22 @@ class AuraSquircleShape(private val cornerRadius: Dp) : Shape {
 
 /** The glass furniture's squircle (board range 24–28 dp). */
 val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(AuraGlass.CornerRadius)
+
+/**
+ * The floating bar's corner — the one place the bar leaves the
+ * house squircle. Mountain's bar, measured on its closing captures
+ * (2026-12-19, similarity pass SIM-3), rounds its corners as a true
+ * circular arc: a least-squares fit over the corner profile lands
+ * on R = 64 px ≈ 24,4 dp with a mean squared error of 2,8 px²,
+ * where the exponent-4 superellipse fit is far off (62). The
+ * squircle's fuller corner is also why Aura's 26 dp squircle read
+ * *less* round than Mountain's smaller circle: its straights run
+ * longer and the turn concentrates at the diagonal. The bar's
+ * shape is therefore a circular [RoundedCornerShape] at the
+ * measured radius; the rest of the furniture — and the bar's own
+ * selected block, [AuraSquircleBlock] — keeps the squircle.
+ */
+val AuraBarShape: Shape = RoundedCornerShape(24.dp)
 
 /** Cards and panels inside the glass line. */
 val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(18.dp)

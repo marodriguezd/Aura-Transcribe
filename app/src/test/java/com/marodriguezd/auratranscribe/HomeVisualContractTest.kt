@@ -169,13 +169,14 @@ class HomeVisualContractTest {
 
     @Test
     fun bottomBarIsTheFloatingGlassWithTheSquircleIndicator() {
-        // The bar floats on the kit's glass and selects with the
-        // kit's squircle indicator; the stock NavigationBar and
-        // its items are gone from the shell.
+        // The bar floats on the kit's glass — on its own circular
+        // shape since SIM-3 — and selects with the kit's squircle
+        // indicator; the stock NavigationBar and its items are
+        // gone from the shell.
         val source = mainSource("ui/components/AuraBottomBar.kt")
         assertTrue(source.contains("AuraGlassSurface("))
         assertTrue(source.contains("AuraSelectedIndicator(selected = isSelected)"))
-        assertTrue(source.contains("AuraSquircleLarge"))
+        assertTrue(source.contains("AuraBarShape"))
         assertFalse(source.contains("NavigationBarItem"))
         val stockBarCall = Regex("(?<![A-Za-z])NavigationBar\\s*\\(")
         assertFalse(stockBarCall.containsMatchIn(source))
@@ -188,11 +189,25 @@ class HomeVisualContractTest {
         // frosted #24282B), and the selected block carries the
         // 24 dp icon over the label inside it, in
         // onPrimaryContainer — the label no longer hangs below a
-        // marker in the primary voice.
+        // marker in the primary voice. The similarity pass
+        // (SIM-3, same day) adds the measured corner and light:
+        // the bar's shape is the circular AuraBarShape (Mountain's
+        // corner fits a circle at ≈24 dp, not the house
+        // squircle), and the bar asks the kit for Mountain's
+        // uniform body — no sheen, a barely-present edge — through
+        // the BAR_* alphas.
         val source = mainSource("ui/components/AuraBottomBar.kt")
         assertTrue(
             source.contains("tint = MaterialTheme.colorScheme.surfaceContainerHigh")
         )
+        assertTrue(source.contains("shape = AuraBarShape"))
+        assertTrue(source.contains("edgeAlpha = AuraGlass.BAR_EDGE_ALPHA"))
+        assertTrue(source.contains("sheenAlpha = AuraGlass.BAR_HIGHLIGHT_ALPHA"))
+        val shapes = mainSource("ui/theme/Shapes.kt")
+        assertTrue(shapes.contains("val AuraBarShape: Shape = RoundedCornerShape(24.dp)"))
+        val glass = mainSource("ui/theme/Glass.kt")
+        assertTrue(glass.contains("const val BAR_HIGHLIGHT_ALPHA: Float = 0f"))
+        assertTrue(glass.contains("const val BAR_EDGE_ALPHA: Float = 0.03f"))
         assertTrue(source.contains("Modifier.size(24.dp)"))
         val blockStart = source.indexOf("AuraSelectedIndicator(selected = isSelected)")
         assertTrue(blockStart >= 0)
