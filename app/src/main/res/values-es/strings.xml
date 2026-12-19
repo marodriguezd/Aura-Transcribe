@@ -611,6 +611,10 @@
     <string name="home_history_search_hint">Buscar en el historial</string>
     <string name="home_history_no_results">Ningún dictado coincide con tu búsqueda.</string>
     <string name="home_history_delete">Eliminar entrada</string>
+    <string name="home_history_delete_title">¿Eliminar este dictado?</string>
+    <string name="home_history_delete_body">Este dictado se eliminará del historial de forma permanente. No se puede deshacer.</string>
+    <string name="home_history_clear_title">¿Borrar todo el historial?</string>
+    <string name="home_history_clear_body">Todos los dictados del historial se eliminarán de forma permanente. No se puede deshacer.</string>
     <string name="home_history_raw_label">Antes del refinado</string>
     <string name="home_history_show_raw">Mostrar texto antes del refinado</string>
     <string name="home_history_hide_raw">Ocultar texto antes del refinado</string>

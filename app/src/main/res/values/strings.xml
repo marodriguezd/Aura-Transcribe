@@ -646,6 +646,10 @@
     <string name="home_history_search_hint">Search history</string>
     <string name="home_history_no_results">No dictations match your search.</string>
     <string name="home_history_delete">Delete entry</string>
+    <string name="home_history_delete_title">Delete this dictation?</string>
+    <string name="home_history_delete_body">This dictation will be permanently deleted from the history. This cannot be undone.</string>
+    <string name="home_history_clear_title">Clear the whole history?</string>
+    <string name="home_history_clear_body">Every dictation in the history will be permanently deleted. This cannot be undone.</string>
     <string name="home_history_raw_label">Before refinement</string>
     <string name="home_history_show_raw">Show text before refinement</string>
     <string name="home_history_hide_raw">Hide text before refinement</string>

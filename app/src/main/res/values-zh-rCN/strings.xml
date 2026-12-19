@@ -632,6 +632,10 @@
     <string name="home_history_search_hint">搜索历史</string>
     <string name="home_history_no_results">没有与搜索匹配的听写。</string>
     <string name="home_history_delete">删除条目</string>
+    <string name="home_history_delete_title">删除这条听写记录？</string>
+    <string name="home_history_delete_body">这条听写记录将从历史记录中永久删除，此操作无法撤销。</string>
+    <string name="home_history_clear_title">清除全部历史记录？</string>
+    <string name="home_history_clear_body">历史记录中的所有听写内容都将被永久删除，此操作无法撤销。</string>
     <string name="home_history_raw_label">精修前</string>
     <string name="home_history_show_raw">显示精修前的文本</string>
     <string name="home_history_hide_raw">隐藏精修前的文本</string>
