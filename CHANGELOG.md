@@ -2,6 +2,129 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.4] - 2026-12-19 (versionCode 70)
+
+### Changed
+- **The glass kit gains a real backdrop mode, on Haze.**
+  The polish audit measured Mountain's rendered device
+  captures against Aura's surfaces and found the difference
+  is material, not tuning: Mountain's modal blur destroys
+  ≈98 % of high-frequency energy while keeping ≈82 % of the
+  luminance variation (the screen behind is known, never
+  readable), and its in-flow cards are flat — glass lives
+  only where content passes behind. Aura's tint sampled no
+  background at all. The kit now carries the mode in the
+  base: `AuraGlassSurface` opts in per surface, the shell
+  provides the content source through a composition local,
+  and Haze 2.2.0 (Apache-2.0) blurs at the recipe's own
+  24 dp radius with the measured grain factor, under the
+  unchanged tint chain — the audit's model of Mountain's
+  glass. The adoption follows the maintainer's library
+  policy: checked against OSV (the GitHub Advisory Database
+  and the Maven advisories) at adoption — the four Haze
+  artifacts at 2.2.0, the core artifacts at any version and
+  every resolved transitive returned no known
+  vulnerabilities; the record stands in
+  `THIRD_PARTY_NOTICES.md` §4. Upstream's 2.3.0 exists; the
+  pin stays at the measured, approved 2.2.0. Where the mode
+  is inactive — no source, below API 31 — the paint chain
+  is the pre-pass chain verbatim, so the fallback is
+  today's rendering, and neither mode grows a pointer-input
+  node: the touch contract holds.
+- **The bottom bar floats over the content.** The bar
+  leaves the Scaffold's in-flow `bottomBar` seat and is
+  drawn over the shell's content, aligned to the bottom —
+  the first arrangement in which the backdrop it opted
+  into has anything real to frost. A new clearance token
+  (108 dp: the bar's footprint plus the lists' usual 24 dp
+  end gap) becomes the bottom padding of the four
+  destination lists, so a list scrolled to its end rests
+  its last item exactly where the in-flow seat rested it,
+  while mid-scroll items pass behind the glass. The bar's
+  measured geometry and behaviour (64 dp, #295017 block,
+  #C0F0A5 content, #E2E1EC unselected register) are
+  untouched; Models, a satellite with no bar over it, is
+  untouched too. The interop question the foundation left
+  open was investigated in Haze's own sources and in the
+  view tree: the bar is a pure-Compose consumer sampling
+  the recorded layer by root coordinates, the source wraps
+  the whole content root in the single node Haze is built
+  for, and no `SurfaceView`/`TextureView` — the class that
+  escapes layer recording — exists in the destination
+  tree, so no restructure was needed. What code cannot
+  settle is the on-device fidelity of the nested-ComposeView
+  recording while a list scrolls; the device pass
+  arbitrates, and the worst case is bounded: the tint
+  alone, today's rendering, never worse.
+- **Dialogs frost the screen behind them (route D).**
+  Dialogs live in their own windows, so Mountain's modal
+  case needs no backdrop library — the window blur of the
+  overlay and IME routes serves it. `GlassBlurPolicy`
+  gains a DIALOG window kind through the same shared gate
+  (real blur-behind on API 31+ with cross-window blur
+  enabled; radius 0 — today's dialog — otherwise), applied
+  by a kit helper after `show()` for the classic dialogs
+  and located through `DialogWindowProvider` for the
+  Compose ones. Nineteen dialogs are covered: the shared
+  local-model dialogs, the post-processing settings
+  dialogs, the refinement offer, the Settings picker and
+  the Models surface's dialogs. Contents, behaviour and
+  strings are untouched; how much frost shows is each
+  window's own translucency (the Compose scrim, the
+  classic dialogs' translucent outline), and the device
+  pass is the arbiter, as with every window claim in this
+  phase. MainActivity's dialogs, the restricted-settings
+  guide and the Notes/Dictionary/Snippets/Subtitles
+  surfaces stay unfrosted — reachable by the same helper,
+  not forced.
+- **The hero and the record button wear Mountain's
+  measured gradient.** The diagnosis came from the
+  maintainer's own capture: the Home hero's scheme pair
+  (secondary → primary) measures iso-luminant — both ends
+  at luminance ≈190 — so the gradient had no light step
+  and the 132 dp disc read flat and candy, its 208 dp halo
+  contributing +4–6 luminance (invisible) and its mark
+  painted pure white, the opposite register to Mountain.
+  Both primary surfaces now paint the sampled pair
+  #A3D58F → #95D69D → #88D8AC, horizontal as Mountain
+  paints it, from named scheme-invariant tokens in the
+  theme, with the content dark (#123802). The hero's depth
+  moves inside, in the kit's own grammar: top sheen, a 1 dp
+  edge in the dark-green register, a soft inner shadow at
+  the foot; the halo is gone. The IME record button takes
+  the same gradient at rest — its recording red stays flat
+  and byte-identical, state semantics rather than skin —
+  and the IME's owner-anchor plumbing is zero-diff, its
+  anchor test passing unmodified.
+- **The active Style profile is a filled selection.**
+  Mountain's selection is a container fill (#295017),
+  never a ring; the 2 dp primary halo V2 gave the resolved
+  profile card is gone, and the card's own glass tint
+  becomes `primaryContainer` — the house selection
+  register, the bar block's token — painted through the
+  unchanged glass chain, its title resolving to
+  `onPrimaryContainer`. The «Activo» chip retires with the
+  ring: Mountain's selected surfaces carry no badge, the
+  house chip would paint the same container colour on the
+  filled card (an invisible surface), and the context
+  card's state line already names the active profile. The
+  badge string stays in all six locales; inactive cards,
+  the example strip, the editor seams and the budget meter
+  are untouched.
+
+  Three audit deltas stay parked as the maintainer's
+  decisions, named here so they are not lost: **I4** —
+  whether the in-flow cards (Home's status line and history
+  cards) lose the DV-2 hairline and sheen for Mountain's
+  flat tonal step, since no backdrop reaches them; **I5** —
+  whether the house packages a font, where Mountain ships
+  its own grotesque and Aura still renders in the platform
+  family; **D1** — whether Dictionary's term chips leave
+  the glass family for Mountain's flat tonal containers,
+  revisiting C1's "glass chips". The bubble and the caption
+  ribbon take no delta in this pass: their window
+  blur-behind is already real.
+
 ## [1.3.3] - 2026-12-19 (versionCode 69)
 
 ### Changed
