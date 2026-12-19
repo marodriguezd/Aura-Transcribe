@@ -1,11 +1,11 @@
-# Aura Transcribe v1.3.6
+# Aura Transcribe v1.3.7
 
-Aura Transcribe 1.3.6 is a small safety release: deleting now asks first.
+Aura Transcribe 1.3.7 is a small fit-and-finish fix for the word counter on the Home screen.
 
-Until now, the trash icon on a dictation deleted it the moment it was tapped, and Clear history wiped the whole history the same way — no confirmation, no undo. One stray tap, one slip of the thumb, and dictations you meant to keep were gone for good.
+The big number at the top of Home — every word you have dictated so far — was drawn at one fixed display size, with nothing to protect it as the count grew. A few hundred words in, it would have wrapped onto a second line or crowded the details sitting beside it.
 
-Both actions now open the app's frosted confirmation dialog before anything happens. The dialog names exactly what will be lost — that one dictation, or every dictation in the history — and nothing is deleted until you confirm. Cancel, tap outside the dialog, or press Back, and your history stays exactly as it was.
+The counter now fits itself to its line. At small counts it keeps its full display size, exactly as before. As the number grows, it scales down just enough — never more than needed — to stay on its single line, with clear space between it and the details at its side.
 
-The deletes themselves work exactly as before once you confirm them. Everything else is untouched too: same history, same models, same keyboard, same app — it simply waits for your word before it throws anything away.
+Five words or five million, the counter holds its line: no wrapping, no squeezing, no clipped digits. It is a small thing, and it stays small — one number, one line, at whatever size a lifetime of dictation needs.
 
-Your dictations are yours. Now they are harder to lose by accident.
+Everything else is unchanged: same history, same models, same keyboard, same app — just a counter that finally knows how much room it has.

@@ -2,6 +2,70 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.7] - 2026-12-19 (versionCode 73)
+
+### Fixed
+- **The Home stats counter auto-fits on one
+  line.** The grouped device pass found the
+  defect by looking: `StatsRow`'s counter was
+  one unprotected `Text` — the whole count
+  string («444 palabras», thousands separator
+  and all) at displaySmall Syne ExtraBold, with
+  no `maxLines`, no auto-size and no width
+  sharing in its row — and on the A059 even
+  «0 palabras» already nearly touched the
+  detail column beside it. A real count would
+  have wrapped to a second line or squeezed
+  that column; it was a matter of digits, not
+  of if. The maintainer's decision (option A)
+  keeps the composition exactly as it is and
+  gives the counter the guard-rail it lacked:
+  it now sits in the row's weighted slot
+  (`BoxWithConstraints` with
+  `Modifier.weight(1f, fill = false)`), so the
+  unweighted detail column is measured first
+  at its own width — the 12 dp gap included —
+  and the slot's `constraints.maxWidth` is
+  exactly the width the row leaves the
+  counter; counts that fit render
+  pixel-identically to before. The string is
+  measured once at its base size with
+  `rememberTextMeasurer()` under unbounded
+  width, and the shrink decision is a pure
+  function, `HomeStatsFit.fontSizeSp`
+  (in `HomeStatusPresentation.kt`): the base
+  size while the measured text fits, the base
+  scaled by the available/measured ratio when
+  it does not (glyph advances scale linearly,
+  so the scaled render measures the slot),
+  clamped to the base above and to a floor
+  below, and the base size again on degenerate
+  input. The floor is 18 sp — half the 36 sp
+  displaySmall base, and still above the
+  detail column's bodyLarge (16 sp), so the
+  counter remains the row's dominant voice
+  however far it shrinks; it binds only past
+  any reachable history, since the history is
+  capped at 500 entries of at most five
+  minutes each, a lifetime ceiling of some
+  375,000 words that itself fits well above
+  the floor. The `Text` is single-line by
+  construction (`maxLines = 1`,
+  `softWrap = false`) with its line height
+  scaled in proportion. Register, strings and
+  the Insights click are untouched. Nine JVM
+  tests (`HomeStatsFitTest`, modelled on the
+  A059 anchor) cover the range: «0 palabras»
+  keeps 36 sp, «444 palabras» scales to
+  ≈30.2 sp, «375.000 palabras» to 22.6 sp,
+  «9.999.999 palabras» to ≈20.1 sp, an absurd
+  count stops at the floor, and a 1×–50× sweep
+  stays monotone inside [floor, base]; a
+  structural pin in `HomeVisualContractTest`
+  (`statsCounterAutoFitsOnOneLine`) holds the
+  wiring. No existing pin asserted the old
+  unprotected shape, so none was updated.
+
 ## [1.3.6] - 2026-12-19 (versionCode 72)
 
 ### Fixed
