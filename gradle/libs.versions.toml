@@ -22,6 +22,13 @@ okhttp = "4.12.0"
 # a 16 KB-page Android 17 device. Do not downgrade; checkNativeAlignment fails
 # the build if this regresses.
 mlkitTranslate = "17.0.3"
+# Haze (Chris Banes): the capture + blur engine of the glass kit's
+# backdrop mode (polish pass P1). Apache-2.0, adopted under the
+# maintainer's library policy by his decision of 2026-12-19, after the
+# known-vulnerability check recorded in THIRD_PARTY_NOTICES.md §4
+# (OSV: no known vulnerabilities for the artifacts or their resolved
+# transitives). 2.2.0 is the version the polish audit measured.
+haze = "2.2.0"
 securityCrypto = "1.1.0-alpha06"
 junit = "4.13.2"
 json = "20240303"
@@ -46,6 +53,8 @@ material = { module = "com.google.android.material:material", version.ref = "mat
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitTranslate" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 junit = { module = "junit:junit", version.ref = "junit" }
 json = { module = "org.json:json", version.ref = "json" }

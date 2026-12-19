@@ -70,6 +70,14 @@ enum class AuraDestination(
 // Miguel's 2026-12-19 decision adopts the literal rather than
 // snapping to a role; the light half is the same relative
 // position derived over the light scheme's pair (DV-5 L2).
+// The bar is also the kit's first backdrop consumer (polish pass
+// P1): it opts into AuraGlassSurface's backdrop mode, so once the
+// shell floats it over scrolling content (piece P4) the glass
+// frosts for real. In its current in-flow seat the capture region
+// behind it is the shell's own background, so it renders as the
+// tint alone until then — the foundation is wired and live; the
+// visible frost arrives with the seat change, not with a second
+// kit change.
 @Composable
 fun AuraBottomBar(
     selected: AuraDestination,
@@ -85,6 +93,7 @@ fun AuraBottomBar(
         AuraGlassSurface(
             shape = AuraSquircleLarge,
             shadowElevation = 8.dp,
+            backdrop = true,
             tint = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {

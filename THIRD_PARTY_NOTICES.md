@@ -187,6 +187,29 @@ One metadata inconsistency was reconciled manually: `org.jspecify:jspecify:1.0.0
 has a blank license-name field in its manifest while its POM declares
 Apache-2.0. The report records the blank field rather than silently filling it.
 
+`dev.chrisbanes.haze:haze` and `dev.chrisbanes.haze:haze-blur` **2.2.0**
+([Haze](https://github.com/chrisbanes/haze), Copyright Christopher Banes and
+the Haze project contributors) are **Apache-2.0**; the Apache-2.0 text ships
+as [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). Haze is the backdrop
+capture and blur engine of the glass kit's backdrop mode — the in-window
+frosted glass of the visual-phase polish pass. The maintainer approved the
+adoption on 2026-12-19 under the house library policy: a library that
+contributes, eases and accelerates the work is used, on the single condition
+that it carries no known vulnerabilities, checked at adoption and recorded.
+The adoption check of 2026-12-19 queried the OSV database (which aggregates
+the GitHub Advisory Database and the Maven-ecosystem advisories) for
+`dev.chrisbanes.haze:haze`, `:haze-blur`, `:haze-android`,
+`:haze-blur-android` and `:haze-utils` at 2.2.0, for `haze` and `haze-blur`
+at any version, and for the new transitives the adoption resolves
+(`androidx.collection:collection` 1.7.0 and
+`org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose` 2.11.0):
+**no known vulnerabilities were returned for any of them**. Its remaining
+transitives are the Compose and Kotlin artifacts the build already pins (the
+JetBrains Compose multiplatform wrappers resolve onto the BOM's AndroidX
+artifacts). The resolved inventory above was regenerated before this
+adoption; its counts are refreshed at the next `:app:generateLicenseReport`
+regeneration (§8).
+
 `okhttp` 4.12.0 also packages `okhttp3/internal/publicsuffix/publicsuffixes.gz`,
 compiled from **The Public Suffix List**, which is distributed under the
 **Mozilla Public License 2.0** (MPL-2.0). OkHttp's own `NOTICE` for it travels
