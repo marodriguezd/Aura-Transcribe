@@ -125,6 +125,30 @@ object AuraGlass {
  */
 object AuraPrimarySurface {
 
+    /**
+     * Diameter of the Home hero. Mountain's focal ring measures
+     * ≈ 57 % of its screen's width on the maintainer's captures;
+     * at the A059's 411 dp that proportion is ≈ 236 dp, and the
+     * hero takes the scale step below it so the ring keeps air
+     * inside the destinations' 16 dp side padding.
+     */
+    val HERO_DIAMETER: Dp = 232.dp
+
+    /**
+     * The width of the gradient's band on the hero ring:
+     * Mountain's ring stroke measures ≈ 4 % of its diameter
+     * (26 px of 621 on the captures), which at this diameter
+     * is the same 10 dp step.
+     */
+    val HERO_RING_WIDTH: Dp = 10.dp
+
+    /**
+     * The Aura mark inside the ring: half the interior diameter
+     * (232 − 2 × 10 = 212), so the mark reads as the ring's
+     * readout, not a glyph floating in it.
+     */
+    val HERO_MARK_SIZE: Dp = 104.dp
+
     /** Alpha of the 1 dp edge, taken over [PrimaryGradientContent]. */
     const val EDGE_ALPHA: Float = 0.28f
 
