@@ -37,6 +37,9 @@ object WaveformEnvelope {
     private const val ORGANIC_DEPTH = 0.2f
     private const val EDGE_FLOOR = 0.45f
 
+    /** Cap on the silent bar height, as a fraction of the strip. */
+    private const val MIN_HEIGHT_FRACTION = 0.34f
+
     /** Symmetric weight in `[EDGE_FLOOR, 1]`, peaking on the centre bar. */
     @JvmStatic
     fun weight(index: Int, count: Int): Float {
@@ -79,6 +82,23 @@ object WaveformEnvelope {
     @JvmStatic
     fun idleTarget(index: Int, count: Int, timeSeconds: Float): Float =
         IDLE_LEVEL * weight(index, count) * organic(index, timeSeconds)
+
+    /**
+     * The height a bar rests at when its amplitude is zero: tall
+     * enough to read as a capsule (`1.15 ×` the bar's width), but
+     * never more than [MIN_HEIGHT_FRACTION] of the strip's height.
+     * The cap is what keeps a wide strip alive (V6R): the IME
+     * panel's waveform is full-width, so its bars are ~24 dp wide
+     * and the width rule alone would park the minimum at ~27 dp of
+     * a 36 dp strip — the envelope's whole dynamic range crushed
+     * into the remaining ~6 dp, a row of dots that cannot visibly
+     * move however live the level is. At the bubble's geometries
+     * (56×24 dp pill, 28×18 dp card) the width rule stays the
+     * smaller term, so the cap changes nothing there.
+     */
+    @JvmStatic
+    fun minBarHeight(barWidth: Float, height: Float): Float =
+        minOf(barWidth * 1.15f, height * MIN_HEIGHT_FRACTION)
 
     /** Advances one bar towards its target with a fast attack and a slow decay. */
     @JvmStatic

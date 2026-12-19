@@ -135,6 +135,36 @@ public class WaveformEnvelopeTest {
     }
 
     @Test
+    public void theSilentBarHeightIsTheWidthRuleAtTheBubblesGeometries() {
+        // The pill's strip is 56x24 and the card's 28x18: the bar
+        // width derived from the strip width (unit = w / (9 + 8 *
+        // 0.65)) is small, so the 1.15x width rule is the minimum
+        // and the V6R height cap never binds there.
+        float pillBarWidth = 56f / (9 + 8 * 0.65f);
+        assertEquals(pillBarWidth * 1.15f,
+                WaveformEnvelope.minBarHeight(pillBarWidth, 24f), EPSILON);
+        float cardBarWidth = 28f / (9 + 8 * 0.65f);
+        assertEquals(cardBarWidth * 1.15f,
+                WaveformEnvelope.minBarHeight(cardBarWidth, 18f), EPSILON);
+    }
+
+    @Test
+    public void theSilentBarHeightIsCappedOnAWideStrip() {
+        // The IME panel's strip is full-width (~330 dp) by 36 dp:
+        // bars ~23 dp wide would park the silent height at ~27 dp
+        // under the width rule alone, leaving ~6 dp of range under
+        // the 0.92 max — the static row of dots Miguel reported.
+        // The cap holds the silent height to about a third of the
+        // strip, restoring a bubble-like dynamic range.
+        float panelBarWidth = 330f / (9 + 8 * 0.65f);
+        float min = WaveformEnvelope.minBarHeight(panelBarWidth, 36f);
+        assertTrue(min < panelBarWidth * 1.15f);
+        assertEquals(36f * 0.34f, min, EPSILON);
+        float range = 36f * 0.92f - min;
+        assertTrue(range > 20f);
+    }
+
+    @Test
     public void aZeroStepLeavesTheBarUntouched() {
         assertEquals(0.3f, WaveformEnvelope.advance(0.3f, 1f, 0f), EPSILON);
         assertEquals(0.3f, WaveformEnvelope.advance(0.3f, 1f, -1f), EPSILON);

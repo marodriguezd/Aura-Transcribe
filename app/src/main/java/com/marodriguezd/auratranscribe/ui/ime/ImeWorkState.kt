@@ -29,8 +29,9 @@ fun ImeUiState.workState(): AuraWorkState = when {
  * Whether the grown state panel is on stage: exactly while a
  * dictation is live or a result is in flight — the same rule that
  * has governed the cancel action's visibility since the View era
- * ([ImeUiState.cancelVisible]), so the panel and the cancel it
- * carries appear and leave together, by cut, never mid-state.
+ * ([ImeUiState.cancelVisible]), so the panel and the cancel (in
+ * the status row's leading seat since V6R) appear and leave
+ * together, by cut, never mid-state.
  */
 val ImeUiState.statePanelVisible: Boolean
     get() = recording || resultPending

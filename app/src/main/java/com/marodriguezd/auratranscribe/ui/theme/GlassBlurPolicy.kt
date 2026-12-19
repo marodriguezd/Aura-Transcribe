@@ -12,8 +12,9 @@ enum class GlassWindowKind {
      * bubble, the subtitle strip): its `LayoutParams` are ours. */
     OVERLAY,
 
-    /** The `InputMethodService` window: the framework owns it and
-     * attaches our input view into its own container. */
+    /** The `InputMethodService` window: a service-owned
+     * `SoftInputWindow` (a `Dialog`) whose `LayoutParams` the
+     * service itself sets; our input view is attached into it. */
     IME,
 }
 
@@ -43,12 +44,30 @@ enum class GlassMechanism {
  *   inside it. There is no route to a real in-window backdrop blur;
  *   over the app's own #11131A background the tint composite is
  *   pixel-for-pixel the board's glass anyway.
- * - **IME → [GlassMechanism.TINTED_TRANSLUCENCY].** The framework
- *   owns the IME window (`TYPE_INPUT_METHOD`); whether blur-behind
- *   is honoured for it is not platform-guaranteed, cannot be proven
- *   from the host, and the window is the one the 1.3.1 hotfix just
- *   stabilised. Conservative by the phase's rule: approximation
- *   first; real blur only where its route is guaranteed.
+ * - **IME → [GlassMechanism.BACKDROP_BLUR] when the platform
+ *   offers it** (revised by the V6R piece, 2026-12-19, on platform
+ *   evidence V0 did not have). The IME window is not the
+ *   framework's in the way V0 assumed: `InputMethodService`
+ *   creates its `SoftInputWindow` — a `Dialog` — in the service's
+ *   own process and sets its `LayoutParams` itself
+ *   (`initSoftInputWindow` writes type, size, gravity and insets
+ *   through `Window.setAttributes`), and the one framework
+ *   callback that reconfigures it, `onConfigureWindow`, adjusts
+ *   the layout size only — nothing in AOSP strips or resets
+ *   window flags or the blur-behind radius on it. Blur-behind is
+ *   a window-level `SurfaceFlinger` effect keyed off the window's
+ *   own `LayoutParams` (`FLAG_BLUR_BEHIND` +
+ *   `setBlurBehindRadius`); the AOSP window-blurs documentation
+ *   scopes it by API level and the device's cross-window-blur
+ *   state, never by window type. So the IME takes the overlay's
+ *   route and the overlay's honesty: the knobs are applied by the
+ *   service that owns the window, gated at runtime by
+ *   `WindowManager.isCrossWindowBlurEnabled()`, and where the
+ *   platform does not offer cross-window blur (pre-31, GPU or
+ *   battery-saver limits, an OEM that declines) the tint alone
+ *   carries the recipe, unchanged — the fallback is the V0–V6
+ *   behaviour, not a fake blur. Final proof is the device pass,
+ *   as with every window claim in this phase.
  * - **OVERLAY → [GlassMechanism.BACKDROP_BLUR] when the platform
  *   offers it.** The overlay's `LayoutParams` are ours, and the
  *   route is platform API since API 31: `FLAG_BLUR_BEHIND` +
@@ -77,14 +96,22 @@ object GlassBlurPolicy {
         crossWindowBlurEnabled: Boolean,
     ): GlassMechanism = when (kind) {
         GlassWindowKind.ACTIVITY -> GlassMechanism.TINTED_TRANSLUCENCY
-        GlassWindowKind.IME -> GlassMechanism.TINTED_TRANSLUCENCY
-        GlassWindowKind.OVERLAY ->
-            if (sdkInt >= CROSS_WINDOW_BLUR_MIN_SDK && crossWindowBlurEnabled) {
-                GlassMechanism.BACKDROP_BLUR
-            } else {
-                GlassMechanism.TINTED_TRANSLUCENCY
-            }
+        GlassWindowKind.IME -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)
+        GlassWindowKind.OVERLAY -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)
     }
+
+    /** The shared gate of the two window kinds whose
+     * `LayoutParams` the app sets itself: real blur only on the
+     * API 31+ route with the device's cross-window blur on. */
+    private fun backdropBlurWhenOffered(
+        sdkInt: Int,
+        crossWindowBlurEnabled: Boolean,
+    ): GlassMechanism =
+        if (sdkInt >= CROSS_WINDOW_BLUR_MIN_SDK && crossWindowBlurEnabled) {
+            GlassMechanism.BACKDROP_BLUR
+        } else {
+            GlassMechanism.TINTED_TRANSLUCENCY
+        }
 
     /**
      * The blur-behind radius in physical pixels for [kind] under the

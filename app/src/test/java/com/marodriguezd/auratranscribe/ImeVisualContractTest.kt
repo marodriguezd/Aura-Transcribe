@@ -7,18 +7,26 @@ import org.junit.Test
 
 /**
  * Structural pins for the visual phase's V6 IME (DV-6.8 · K1 +
- * DV-3 · T3 + DV-4 · M3), in the [RepoSource] pattern of the
- * sibling visual contract tests: V6 is skin, hierarchy and the
- * state panel's presentation — §11.5 behaviour is the P5 one's —
- * so what no JVM seam can exercise (no test drives the service)
- * is pinned against the sources: one glass material for bar,
- * card and keys; the grown panel on the kit's grammar with the
- * surface's own callbacks in its fixed slots; every key, tap
- * target and repeat cadence still wired as before. The owner
- * anchor of the 1.3.1 hotfix is pinned by
+ * DV-3 · T3 + DV-4 · M3), as revised by V6R (Miguel's dictation-
+ * panel rework from real use of 1.3.2), in the [RepoSource]
+ * pattern of the sibling visual contract tests: V6 is skin,
+ * hierarchy and the state panel's presentation — §11.5 behaviour
+ * is the P5 one's — so what no JVM seam can exercise (no test
+ * drives the service) is pinned against the sources: one glass
+ * material for bar, card and keys; every key, tap target and
+ * repeat cadence still wired as before. V6R's revisions are
+ * pinned where they landed: the panel is the word and the
+ * waveform alone (the grammar's slots retired on this surface —
+ * the check was the record tap itself, verified against the
+ * service before removal), the cancel sits at the status row's
+ * leading edge, the record button wears the house green at rest
+ * and the error red while recording, and the window's real
+ * blur-behind is applied by the service through the kit's policy
+ * (pinned in [VisualFoundationContractTest]), never from this
+ * composition. The owner anchor of the 1.3.1 hotfix is pinned by
  * [ImeComposeOwnerAnchorTest], which stands unmodified — this
- * file only adds that V6 never touches the plumbing: the frame,
- * the host and the service's hand-off are not in its diff.
+ * file only adds that V6/V6R never touch the plumbing: the
+ * frame, the host and the service's hand-off are not in its diff.
  */
 class ImeVisualContractTest {
 
@@ -41,10 +49,13 @@ class ImeVisualContractTest {
     }
 
     @Test
-    fun theImeGlassIsTintedTranslucencyNeverBlur() {
-        // The GlassBlurPolicy verdict for the IME window (the
-        // framework's; blur-behind not guaranteed): the keyboard
-        // never reaches for a blur mechanism or a window flag.
+    fun theKeyboardCompositionNeverAppliesWindowBlur() {
+        // Blur is a window property, not a paint property: since
+        // V6R the service applies the GlassBlurPolicy verdict to
+        // the IME window's own attributes (pinned in
+        // VisualFoundationContractTest); the composition itself
+        // still never reaches for a blur mechanism or a window
+        // flag.
         val source = keyboardSource()
         assertFalse(source.contains("GlassWindowBlur"))
         assertFalse(source.contains("BlurBehind"))
@@ -84,36 +95,51 @@ class ImeVisualContractTest {
     }
 
     @Test
-    fun thePanelFollowsTheKitGrammarWithTheSurfacesOwnActions() {
+    fun thePanelIsTheWordAndTheWaveformAlone() {
         val source = keyboardSource()
-        // Composed on the cancel rule, worded by the service's
-        // own localised status line, mapped through the grammar.
+        // Composed on the panel rule, worded by the service's own
+        // localised status line; the word's presentation still
+        // comes from the grammar (register and accent) even though
+        // the slotted panel is no longer composed here.
         assertTrue(source.contains("if (state.statePanelVisible)"))
-        assertTrue(source.contains("AuraStatePanel("))
-        assertTrue(source.contains("state = state.workState()"))
-        assertTrue(source.contains("word = state.statusText"))
-        // The fixed slots: cancel is the surface's cancel, the
-        // check is the record tap (stop) — no new callbacks.
         val panel = source.substringAfter("private fun ImeStatePanel")
             .substringBefore("private fun ImePartialCard")
-        assertTrue(panel.contains("IconButton(onClick = callbacks.onCancel)"))
-        assertTrue(panel.contains("R.drawable.ic_close"))
-        assertTrue(panel.contains("R.string.action_cancel"))
-        assertTrue(panel.contains("IconButton(onClick = callbacks.onRecordTap)"))
-        assertTrue(panel.contains("R.drawable.ic_check"))
-        assertTrue(panel.contains("R.string.action_stop"))
+        assertTrue(panel.contains("AuraStateGrammar.presentation(state.workState())"))
+        assertTrue(panel.contains("Text(text = state.statusText"))
+        // V6R: no slots, no actions in the panel. The check is
+        // gone from the whole file (it was the record tap under
+        // another glyph — the parity audit is in the piece
+        // report), and the cancel no longer lives here.
+        assertFalse(source.contains("AuraStatePanel("))
+        assertFalse(panel.contains("IconButton"))
+        assertFalse(source.contains("R.drawable.ic_check"))
+        assertFalse(source.contains("R.string.action_stop"))
         // The signal is the ported live waveform, gated on the
         // window exactly as the halo is: a hidden IME window runs
         // no frame loop.
         assertTrue(panel.contains("BubbleWaveform("))
+        assertTrue(panel.contains("level = audioLevel"))
         assertTrue(panel.contains("active = windowVisible && state.recording"))
     }
 
     @Test
-    fun theStatusRowKeepsTheToggleAndLosesTheTextButtonCancel() {
+    fun theStatusRowCarriesTheCancelAtItsLeadingEdge() {
         val source = keyboardSource()
         val row = source.substringAfter("private fun ImeStatusRow")
             .substringBefore("private fun ImeStatePanel")
+        // V6R: the cancel's seat is the row's leading edge — the
+        // surface's own cancel callback and icon, gated on the
+        // visibility rule the action has always followed.
+        assertTrue(row.contains("if (state.cancelVisible)"))
+        assertTrue(row.contains("IconButton(onClick = callbacks.onCancel)"))
+        assertTrue(row.contains("R.drawable.ic_close"))
+        assertTrue(row.contains("R.string.action_cancel"))
+        // Leading means leading: the cancel is composed before
+        // the AI Fix cluster it mirrors at the trailing edge.
+        assertTrue(
+            row.indexOf("callbacks.onCancel") <
+                row.indexOf("R.string.ime_ai_fix_toggle")
+        )
         // The PP toggle cluster is untouched: label, switch, and
         // the service's callback.
         assertTrue(row.contains("R.string.ime_ai_fix_toggle"))
@@ -121,14 +147,52 @@ class ImeVisualContractTest {
         // The word yields to the panel while the surface works.
         assertTrue(row.contains("if (state.statePanelVisible)"))
         assertTrue(row.contains("Spacer(Modifier.weight(1f))"))
-        // The cancel text button is gone from the whole file —
-        // its only remaining spelling is the panel slot's icon
-        // description.
+        // The cancel text button of the View era stays gone, and
+        // the cancel's description is spelled exactly once in the
+        // file — its status-row seat is its only seat.
         assertFalse(source.contains("TextButton"))
         assertEquals(
             1,
             Regex("action_cancel").findAll(source).count(),
         )
+    }
+
+    @Test
+    fun theRecordButtonRulesAloneWithHouseColours() {
+        val source = keyboardSource()
+        val surface = source.substringAfter("private fun ImeRecordSurface")
+            .substringBefore("private fun ImeMicHalo")
+        // Rest is the house green itself, recording the error
+        // red, and the whole-surface tap is still the one record
+        // callback — the second tap is the stop-and-process the
+        // removed check used to spell out.
+        assertTrue(surface.contains("else MaterialTheme.colorScheme.primary"))
+        assertTrue(surface.contains("if (state.recording) MaterialTheme.colorScheme.error"))
+        assertTrue(surface.contains("else MaterialTheme.colorScheme.onPrimary"))
+        assertTrue(surface.contains("if (state.recording) MaterialTheme.colorScheme.onError"))
+        assertTrue(surface.contains("callbacks.onRecordTap()"))
+        // The muted container tint of the View era is gone from
+        // the whole keyboard file.
+        assertFalse(source.contains("primaryContainer"))
+    }
+
+    @Test
+    fun theWaveformFeedReachesThePanelFromTheServiceCallback() {
+        // The level feed, pinned end to end (V6R item 3): the
+        // engine's audio-level callback lands in the host flow,
+        // the input view collects that flow, and the panel hands
+        // the collected value to the waveform. (The drawing-side
+        // half of the fix — the silent-height cap that gives a
+        // full-width strip its dynamic range back — is pinned in
+        // WaveformEnvelopeTest.)
+        val service = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "RustInputMethodService.kt"
+        )
+        assertTrue(service.contains("imeHost?.audioLevel?.value = level"))
+        val source = keyboardSource()
+        assertTrue(source.contains("host.audioLevel.collectAsState()"))
+        assertTrue(source.contains("audioLevel = level"))
     }
 
     @Test

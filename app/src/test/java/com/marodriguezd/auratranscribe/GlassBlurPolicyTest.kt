@@ -7,12 +7,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The blur policy's matrix (visual phase V0): real backdrop blur
- * is selected only where its route is platform-guaranteed — the
- * overlay window the app owns, on API 31+, with the device's
- * cross-window blur on. Everywhere else the tinted translucency
- * carries the recipe. The reasoning per kind is in
- * [GlassBlurPolicy]'s doc; this test is the matrix itself.
+ * The blur policy's matrix (visual phase V0, IME row revised by
+ * V6R): real backdrop blur is selected only where its route is
+ * platform-guaranteed — a window whose `LayoutParams` the app
+ * itself sets (the overlay, and the IME's service-owned
+ * `SoftInputWindow`), on API 31+, with the device's cross-window
+ * blur on. Everywhere else the tinted translucency carries the
+ * recipe. The reasoning per kind is in [GlassBlurPolicy]'s doc;
+ * this test is the matrix itself.
  */
 class GlassBlurPolicyTest {
 
@@ -33,15 +35,31 @@ class GlassBlurPolicyTest {
     }
 
     @Test
-    fun imeIsAlwaysTintedTranslucency() {
-        // The framework owns the IME window; blur-behind there is
-        // not platform-guaranteed, so the policy never selects it.
-        for (sdk in sdks) for (enabled in switches) {
-            assertEquals(
-                GlassMechanism.TINTED_TRANSLUCENCY,
-                GlassBlurPolicy.mechanism(GlassWindowKind.IME, sdk, enabled),
-            )
-        }
+    fun imeBlursOnlyWhenThePlatformOffersIt() {
+        // V6R: the IME window is the service's own SoftInputWindow
+        // (a Dialog) whose LayoutParams the service sets — the
+        // same blur-behind route as the overlay's, with the same
+        // gates. Below them the tint stands alone, as in V0–V6.
+        assertEquals(
+            GlassMechanism.BACKDROP_BLUR,
+            GlassBlurPolicy.mechanism(GlassWindowKind.IME, 37, true),
+        )
+        assertEquals(
+            GlassMechanism.BACKDROP_BLUR,
+            GlassBlurPolicy.mechanism(GlassWindowKind.IME, 31, true),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.IME, 37, false),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.IME, 30, true),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.IME, 26, true),
+        )
     }
 
     @Test
@@ -93,9 +111,15 @@ class GlassBlurPolicyTest {
             0,
             GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.OVERLAY, 37, false, 2.0f),
         )
+        // The IME shares the overlay's radius when its route is
+        // selected, and clears it under the tint verdict.
+        assertEquals(
+            48,
+            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.IME, 37, true, 2.0f),
+        )
         assertEquals(
             0,
-            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.IME, 37, true, 2.0f),
+            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.IME, 37, false, 2.0f),
         )
         assertEquals(
             0,
