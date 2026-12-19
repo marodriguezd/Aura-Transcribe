@@ -121,3 +121,55 @@ object HomeHistoryFormat {
         return "${totalSeconds / 60}:$seconds"
     }
 }
+
+/**
+ * The stats counter's auto-fit decision (Miguel's option A,
+ * 2026-12-19): the lifetime count renders as one line of
+ * displaySmall Syne — "<count> words" — beside the detail
+ * column, and the size shrinks just enough for the measured
+ * text to fit the slot the row leaves it, so the line never
+ * wraps and never reaches the column, at any count. This
+ * object is the decision only; StatsRow measures the text
+ * and applies it.
+ */
+object HomeStatsFit {
+
+    /**
+     * The counter's floor: half the 36 sp displaySmall base.
+     * At the floor the counter still holds twice the base
+     * render's width, and it stays above the detail column's
+     * largest register (bodyLarge, 16 sp), so the counter
+     * remains the row's dominant voice however far it shrinks.
+     * The floor binds only past counts no real history
+     * reaches: the history is capped at 500 entries, each a
+     * dictation of at most five minutes, and even that
+     * lifetime ceiling — some 375,000 words — fits well
+     * above the floor in the narrowest slots the row offers.
+     */
+    const val MIN_FONT_SIZE_SP: Float = 18f
+
+    /**
+     * The font size (sp) for a counter whose natural width at
+     * [baseSizeSp] measures [measuredWidthPx] against a slot
+     * of [availableWidthPx]: the base size while the text
+     * fits, the base scaled by the width ratio when it does
+     * not — glyph advances scale linearly with size, so the
+     * scaled render measures the available width — and never
+     * below [minSizeSp] nor above the base. A degenerate
+     * measurement (no text measured, no slot, no base) keeps
+     * the base size: there is nothing to fit against.
+     */
+    fun fontSizeSp(
+        measuredWidthPx: Float,
+        availableWidthPx: Float,
+        baseSizeSp: Float,
+        minSizeSp: Float = MIN_FONT_SIZE_SP,
+    ): Float {
+        if (measuredWidthPx <= 0f || availableWidthPx <= 0f || baseSizeSp <= 0f) {
+            return baseSizeSp
+        }
+        if (measuredWidthPx <= availableWidthPx) return baseSizeSp
+        val scaled = baseSizeSp * (availableWidthPx / measuredWidthPx)
+        return scaled.coerceIn(minOf(minSizeSp, baseSizeSp), baseSizeSp)
+    }
+}
