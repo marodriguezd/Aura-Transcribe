@@ -52,6 +52,60 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 74 = v1.3.8 (2026-12-19): the visual
+        // correction pass — Mountain's measure, applied.
+        // Miguel's verdict on his own 1.3.6 captures was
+        // that the app wore Mountain's palette without its
+        // measure, and the pass takes his five points. The
+        // bar's selected block fills its segment at
+        // Mountain's measured proportion: the SIM-3 cap at
+        // Mountain's absolute 72 dp is superseded by his
+        // 15:00 specification — Mountain's block is its
+        // destination pitch minus some 7 dp (91.0% fill),
+        // and Aura's block now takes its slot the same way
+        // (pitch minus the shell's 8 dp of padding, ≈91%
+        // on the A059). Filled buttons wear the dark
+        // container register (#295017 / #C0F0A5) instead of
+        // solid primary: measured on Mountain's captures,
+        // bright green is an accent (switch tracks, ring
+        // arcs, tints) or one gradient hero, and committed
+        // actions and selections wear the container — and
+        // the honest finding of that piece is that the
+        // style card Miguel flagged already sampled exactly
+        // #295017 (24,356 pixels, modal), so the offenders
+        // were the buttons: AuraButton at some twenty
+        // full-width seats, plus the bubble card's one raw
+        // Insert. Clickables wear the house squircle, not
+        // capsules: the kit's buttons and chip, the Style
+        // context selector as a squircle slab with a
+        // squircle block inside, the term chip's outline,
+        // Models' Import and the bubble card's buttons,
+        // with the Dictionary search field aligned to
+        // Home's 16 dp field; the survivors are the §11.1
+        // bubble pill and its action circles, the
+        // round-by-nature record discs, status dots and
+        // medallions, M3 switches and radios, progress
+        // rings and container-less icon buttons — each
+        // justified in the piece's inventory. Syne steps
+        // back to exactly four registers (the screens' main
+        // titles, the Home state word, the stats numeral,
+        // dialog headlines and the subtitles title);
+        // section headers take Mountain's measured
+        // register — labelSmall, bold, uppercase,
+        // letterspaced, primary-tinted — in-card headers
+        // take titleSmall and card titles titleMedium. The
+        // Home hero is rebuilt as Mountain's ring: 232 dp,
+        // the measured gradient on its 10 dp band, the dark
+        // radial interior (#2A2F2F to #1E1F27) and the
+        // waveform mark at 104 dp in the light register —
+        // presence without the sticker disc — and
+        // Dictionary's text walls breathe on the new shared
+        // AuraSpacing scale (4/8/12/16/24/32/48), its two
+        // family sections opening at the 32 dp chapter
+        // break. The orchestra's merges reconciled shape
+        // and colour landing on the same button and two
+        // import collisions, keeping both halves each time.
+        // Updates 1.3.7 in place: same identity, same key.
         // versionCode 73 = v1.3.7 (2026-12-19): the stats
         // counter auto-fits on one line. The grouped device
         // pass found StatsRow's counter unprotected: the
@@ -292,8 +346,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 73
-        versionName = "1.3.7"
+        versionCode = 74
+        versionName = "1.3.8"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
