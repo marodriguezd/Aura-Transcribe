@@ -195,6 +195,44 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun clickablesWearTheHouseSquircleNotCapsules() {
+        // The visual correction pass (2026-12-19): the house
+        // rule — an ordinary clickable is an exact squircle,
+        // never a capsule — applied to the whole inventory.
+        // The kit's buttons and chips name the small squircle
+        // and no CircleShape survives in them; the screens that
+        // named a capsule of their own (the context selector,
+        // the term chips, the models import button, the
+        // dictionary search outline) name the squircle or
+        // Home's 16 dp field corner instead. The circles that
+        // stay are not clickables' outlines: the bubble pill
+        // and its action circles are §11.1's decided grammar,
+        // the record discs are round by nature, and dots,
+        // badges and medallions are visual elements, so this
+        // pin scopes itself to the converted files and sites.
+        val buttons = mainSource("ui/components/AuraButtons.kt")
+        assertTrue(buttons.contains("shape = AuraSquircleSmall"))
+        assertFalse(buttons.contains("CircleShape"))
+        val chip = mainSource("ui/components/AuraChip.kt")
+        assertTrue(chip.contains("shape = AuraSquircleSmall"))
+        assertFalse(chip.contains("CircleShape"))
+        val style = mainSource("ui/style/StyleScreen.kt")
+        assertFalse(style.contains("CircleShape"))
+        val selector = style.substringAfter("private fun ContextTabs")
+            .substringBefore("private fun StylePresetCard")
+        assertTrue(selector.contains("shape = AuraSquircleMedium"))
+        assertTrue(selector.contains("shape = AuraSquircleSmall"))
+        val models = mainSource("ui/models/ModelsScreen.kt")
+        assertTrue(models.contains("shape = AuraSquircleSmall"))
+        assertFalse(models.contains("CircleShape"))
+        val dictionary = mainSource("ui/dictionary/DictionaryScreen.kt")
+        assertFalse(dictionary.contains("CircleShape"))
+        assertFalse(dictionary.contains("RoundedCornerShape(50)"))
+        val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
+        assertTrue(bubbleCard.contains("shape = AuraSquircleSmall"))
+    }
+
+    @Test
     fun squircleShapeAndT3RegistersExist() {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
@@ -452,14 +490,22 @@ class VisualFoundationContractTest {
         // Mountain's block — dark-green primaryContainer with its
         // content in onPrimaryContainer, a fixed 56 dp height and
         // the 20 dp house squircle, never a stadium pill. The
-        // similarity pass (SIM-3) caps the width at Mountain's
-        // measured 72 dp, centred in the slot: the block no
-        // longer fills its cell (85 dp on the A059), which is
-        // what read tight against Mountain's airier block.
+        // width rule is Mountain's measured proportion, not an
+        // absolute width: re-measured on the closing captures in
+        // the visual correction pass (VC-5), Mountain's block
+        // spans 72.4 dp of its 79.5 dp destination pitch — the
+        // pitch minus ≈7 dp, a ≈91 % fill — so the block fills
+        // the slot the bar's shell hands it, and no absolute cap
+        // may return: the 72 dp cap of the similarity pass
+        // (SIM-3) is superseded by Miguel's bar specification of
+        // 2026-12-19 15:00 (a squircle block that fills its
+        // segment), and his "tight" reading of the filled block
+        // is answered by that same measured proportion.
         val source = mainSource("ui/components/AuraSelectedIndicator.kt")
         assertTrue(source.contains("shape = AuraSquircleBlock"))
         assertTrue(source.contains(".height(56.dp)"))
-        assertTrue(source.contains(".widthIn(max = 72.dp)"))
+        assertTrue(source.contains(".fillMaxWidth()"))
+        assertFalse(source.contains("widthIn"))
         assertTrue(
             source.contains(
                 "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"

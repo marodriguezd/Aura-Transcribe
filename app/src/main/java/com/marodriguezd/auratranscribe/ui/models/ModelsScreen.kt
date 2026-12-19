@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -56,6 +55,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
 /** One installed-model row: the file name, its formatted size, the
@@ -304,7 +304,7 @@ fun ModelsScreen(
                         onClick = onImportClick,
                         enabled = state.importEnabled,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        shape = CircleShape,
+                        shape = AuraSquircleSmall,
                     ) {
                         Text(stringResource(R.string.models_import))
                     }
