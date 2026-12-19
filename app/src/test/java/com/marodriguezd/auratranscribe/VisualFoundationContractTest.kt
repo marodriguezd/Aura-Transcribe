@@ -195,6 +195,44 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun clickablesWearTheHouseSquircleNotCapsules() {
+        // The visual correction pass (2026-12-19): the house
+        // rule — an ordinary clickable is an exact squircle,
+        // never a capsule — applied to the whole inventory.
+        // The kit's buttons and chips name the small squircle
+        // and no CircleShape survives in them; the screens that
+        // named a capsule of their own (the context selector,
+        // the term chips, the models import button, the
+        // dictionary search outline) name the squircle or
+        // Home's 16 dp field corner instead. The circles that
+        // stay are not clickables' outlines: the bubble pill
+        // and its action circles are §11.1's decided grammar,
+        // the record discs are round by nature, and dots,
+        // badges and medallions are visual elements, so this
+        // pin scopes itself to the converted files and sites.
+        val buttons = mainSource("ui/components/AuraButtons.kt")
+        assertTrue(buttons.contains("shape = AuraSquircleSmall"))
+        assertFalse(buttons.contains("CircleShape"))
+        val chip = mainSource("ui/components/AuraChip.kt")
+        assertTrue(chip.contains("shape = AuraSquircleSmall"))
+        assertFalse(chip.contains("CircleShape"))
+        val style = mainSource("ui/style/StyleScreen.kt")
+        assertFalse(style.contains("CircleShape"))
+        val selector = style.substringAfter("private fun ContextTabs")
+            .substringBefore("private fun StylePresetCard")
+        assertTrue(selector.contains("shape = AuraSquircleMedium"))
+        assertTrue(selector.contains("shape = AuraSquircleSmall"))
+        val models = mainSource("ui/models/ModelsScreen.kt")
+        assertTrue(models.contains("shape = AuraSquircleSmall"))
+        assertFalse(models.contains("CircleShape"))
+        val dictionary = mainSource("ui/dictionary/DictionaryScreen.kt")
+        assertFalse(dictionary.contains("CircleShape"))
+        assertFalse(dictionary.contains("RoundedCornerShape(50)"))
+        val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
+        assertTrue(bubbleCard.contains("shape = AuraSquircleSmall"))
+    }
+
+    @Test
     fun squircleShapeAndT3RegistersExist() {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
