@@ -306,10 +306,15 @@ class VisualFoundationContractTest {
         // The 2026-12-19 alignment pass: the selected marker is
         // Mountain's block — dark-green primaryContainer with its
         // content in onPrimaryContainer, a fixed 56 dp height and
-        // the 20 dp house squircle, never a stadium pill.
+        // the 20 dp house squircle, never a stadium pill. The
+        // similarity pass (SIM-3) caps the width at Mountain's
+        // measured 72 dp, centred in the slot: the block no
+        // longer fills its cell (85 dp on the A059), which is
+        // what read tight against Mountain's airier block.
         val source = mainSource("ui/components/AuraSelectedIndicator.kt")
         assertTrue(source.contains("shape = AuraSquircleBlock"))
         assertTrue(source.contains(".height(56.dp)"))
+        assertTrue(source.contains(".widthIn(max = 72.dp)"))
         assertTrue(
             source.contains(
                 "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"
