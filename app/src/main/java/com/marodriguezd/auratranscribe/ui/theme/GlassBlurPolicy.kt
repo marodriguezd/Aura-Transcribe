@@ -3,7 +3,7 @@ package com.marodriguezd.auratranscribe.ui.theme
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** The three window kinds a glass surface can live in. */
+/** The four window kinds a glass surface can live in. */
 enum class GlassWindowKind {
     /** A normal activity window: the app's own screens. */
     ACTIVITY,
@@ -16,6 +16,13 @@ enum class GlassWindowKind {
      * `SoftInputWindow` (a `Dialog`) whose `LayoutParams` the
      * service itself sets; our input view is attached into it. */
     IME,
+
+    /** A dialog's own window: a Compose `Dialog`'s window or a
+     * classic alert dialog's. A dialog is a separate platform
+     * window whose attributes the app writes once the dialog is
+     * shown, so what sits behind it — the app's own activity
+     * included — is behind a window the app controls. */
+    DIALOG,
 }
 
 /** How the glass's backdrop is produced behind the shared tint. */
@@ -77,6 +84,25 @@ enum class GlassMechanism {
  *   recipe, unchanged). The tint paints identically in both
  *   mechanisms — blur only softens the translucent fraction — so
  *   the fallback is invisible as a design change.
+ * - **DIALOG → [GlassMechanism.BACKDROP_BLUR] when the platform
+ *   offers it** (the polish pass's route D, 2026-12-19). A dialog
+ *   is its own platform window — a Compose `Dialog`'s window,
+ *   reached through its `DialogWindowProvider`, or a classic
+ *   alert dialog's window once shown — and the app writes its
+ *   attributes, so the blur-behind route is the overlay's, with
+ *   the overlay's gates; the application lives in
+ *   [DialogGlassFrost]. This is the modal case Mountain's sheets
+ *   measure (the screen behind known but unreadable): on the
+ *   platform side `SurfaceFlinger` blurs whatever sits behind the
+ *   dialog window, the app's own activity included, and the blur
+ *   reads through the window's translucent surround — a Compose
+ *   dialog's scrim region — while the dialog's own material,
+ *   contents and behaviour stay exactly as authored. Where the
+ *   platform offers no cross-window blur the verdict is the tint,
+ *   which for a dialog means today's rendering untouched: the
+ *   fallback is the dialog as it has always been, not a fake
+ *   blur. Final proof is the device pass, as with every window
+ *   claim in this phase.
  *
  * This object is pure (no Android imports) so the matrix is a JVM
  * test, not a hope: `GlassBlurPolicyTest`. The window-side flag
@@ -98,11 +124,12 @@ object GlassBlurPolicy {
         GlassWindowKind.ACTIVITY -> GlassMechanism.TINTED_TRANSLUCENCY
         GlassWindowKind.IME -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)
         GlassWindowKind.OVERLAY -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)
+        GlassWindowKind.DIALOG -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)
     }
 
-    /** The shared gate of the two window kinds whose
-     * `LayoutParams` the app sets itself: real blur only on the
-     * API 31+ route with the device's cross-window blur on. */
+    /** The shared gate of the window kinds whose `LayoutParams`
+     * the app sets itself: real blur only on the API 31+ route
+     * with the device's cross-window blur on. */
     private fun backdropBlurWhenOffered(
         sdkInt: Int,
         crossWindowBlurEnabled: Boolean,

@@ -70,7 +70,42 @@ class VisualFoundationContractTest {
             )
         )
         assertTrue(source.contains("GlassWindowKind.OVERLAY ->"))
+        // Route D (the polish pass) routes the dialog's own
+        // window through the same shared gate: a dialog is a
+        // separate platform window whose attributes the app
+        // writes once shown, like the overlay's params.
+        assertTrue(
+            source.contains(
+                "GlassWindowKind.DIALOG -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)"
+            )
+        )
         assertTrue(source.contains("CROSS_WINDOW_BLUR_MIN_SDK: Int = 31"))
+    }
+
+    @Test
+    fun dialogFrostAppliesBlurThroughThePolicy() {
+        // Route D's applier: the dialog host hands its window to
+        // DialogGlassFrost, which asks the pure policy for the
+        // DIALOG radius and pushes the window's attributes back
+        // through GlassWindowBlur — the IME's dance. The platform
+        // setter and the flag are touched only inside the kit's
+        // one Android-bound applier, never in the frost helper or
+        // the Compose hand-off.
+        val frost = mainSource("ui/theme/DialogGlassFrost.kt")
+        assertTrue(frost.contains("GlassBlurPolicy.blurBehindRadiusPx("))
+        assertTrue(frost.contains("GlassWindowKind.DIALOG"))
+        assertTrue(frost.contains("GlassWindowBlur.apply("))
+        assertTrue(frost.contains("win.setAttributes(attrs)"))
+        assertFalse(frost.contains("setBlurBehindRadius"))
+        assertFalse(frost.contains("FLAG_BLUR_BEHIND"))
+        // The Compose half only finds the dialog's window (via
+        // the DialogWindowProvider the Dialog installs) and hands
+        // it over; it applies nothing itself.
+        val helper = mainSource("ui/components/FrostedDialogWindow.kt")
+        assertTrue(helper.contains("DialogWindowProvider"))
+        assertTrue(helper.contains("DialogGlassFrost.apply("))
+        assertFalse(helper.contains("GlassWindowBlur"))
+        assertFalse(helper.contains("FLAG_BLUR_BEHIND"))
     }
 
     @Test
