@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -136,6 +137,35 @@ class VisualFoundationContractTest {
         assertTrue(source.contains("GlassWindowBlur.apply("))
         assertFalse(source.contains("setBlurBehindRadius"))
         assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+    }
+
+    @Test
+    fun settingsAndModelsClassicDialogsAllFrostTheirWindows() {
+        // Route D, classic half: every dialog the Settings and
+        // Models classic hosts show through a builder — the
+        // post-processing screen's prompt and app-rule dialogs,
+        // the shared local-model dialogs and the refinement
+        // offer — is handed to DialogGlassFrost right after its
+        // show. The count of shows and the count of hand-offs
+        // agree file by file, so a dialog added without the
+        // hand-off (or a hand-off left behind by a removed
+        // dialog) fails here. The flag and the platform setter
+        // stay inside the kit's applier: no host touches them.
+        val hosts = listOf(
+            "LocalModelSettings.kt",
+            "PostProcessSettingsActivity.kt",
+            "RefinementActivation.kt",
+        )
+        for (host in hosts) {
+            val source = mainSource(host)
+            assertEquals(
+                "$host: every shown dialog must be handed to the frost",
+                Regex("\\.show\\(\\)").findAll(source).count(),
+                Regex("DialogGlassFrost\\.apply\\(").findAll(source).count(),
+            )
+            assertFalse(source.contains("FLAG_BLUR_BEHIND"))
+            assertFalse(source.contains("setBlurBehindRadius"))
+        }
     }
 
     @Test
