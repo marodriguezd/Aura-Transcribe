@@ -20,23 +20,29 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-// The primary action of the frames: the house squircle wearing
-// the house container register — primaryContainer with
-// onPrimaryContainer content (#295017 / #C0F0A5 on the dark
-// scheme), never solid primary, never a capsule. The visual
-// correction pass (2026-12-19) measured Project Mountain's
-// device captures for both halves: Mountain spends its bright
-// green as an accent (switch tracks, ring arcs, icon and text
-// tints, one gradient hero CTA per screen) and registers
-// committed actions and selections in the dark container — the
-// bottom bar's selected block, the Pomodoro duration chip, the
-// LISTO badge all pair #295017 with #C0F0A5 — and a clickable
-// is a squircle in this house. Aura's frames call this button
-// at full width («Usar este estilo», «Abrir notas», «Probar
-// entrada de voz», the permission buttons), where a solid
-// #A5D48B capsule read as a garish slab; the container register
-// on the squircle is the measured remedy, applied here so every
-// call site inherits it. The disabled colours stay
+// The primary action of the frames: the house squircle in
+// Mountain's button register — solid primary with onPrimary
+// content (#A5D48B / #123802 on the dark scheme), never a
+// capsule. The register's history is two corrections deep.
+// The visual correction pass (VC-1, 2026-12-19) took the
+// frames' filled buttons off Material's default and dressed
+// them in the dark container (#295017 / #C0F0A5), reading
+// Mountain's bar block and Pomodoro duration chip as its
+// button treatment. The refinement pass's measurement (RF-2,
+// the same day) sampled Mountain's pixels again and showed
+// that pair is its SELECTION register — the bar's selected
+// block, the selected chips, the selected option card —
+// while every one of its action buttons wears bright green
+// with dark text: its themed FilledButton is primary /
+// onPrimary in every captured dialog and screen, without
+// exception. The maintainer's eye caught the green-on-green
+// read the container pair gave these buttons (its contrast
+// was never the problem, 7.21:1) and he decided the ordinary
+// button (option A, 2026-12-19): this button returns to
+// primary / onPrimary, here so every call site inherits it,
+// and the container register stays where selection lives —
+// the bar's selected block and the chips' selected state
+// keep it, untouched. The disabled colours stay
 // ButtonDefaults' own.
 @Composable
 fun AuraButton(
@@ -51,8 +57,8 @@ fun AuraButton(
         enabled = enabled,
         shape = AuraSquircleSmall,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         content = content,
     )
