@@ -78,6 +78,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Java / Kotlin | Java 17 (legacy sources) + Kotlin 2.5.0 (all new code) | `app/build.gradle.kts`, `gradle/libs.versions.toml` |
 | Jetpack Compose | BOM 2026.12.00 (UI 1.13.1, Material3 1.5.0); compiler plugin at the Kotlin version; MainActivity's shell (Scaffold + bottom bar) and all four destinations (Home, Dictionary, Style, Settings) are Compose, and so are the Notes screen (`NotesActivity` + `NotesScreen`) and the Models screen (`ModelsActivity` + `ModelsScreen`) | `gradle/libs.versions.toml`, `app/build.gradle.kts` |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
+| Haze | 2.2.0 — the glass kit's intra-window backdrop capture/blur (Apache-2.0; adopted 2026-12-19 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4); consumed only through the kit (`ui/theme/GlassBackdrop.kt`, `AuraGlassSurface`) | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
