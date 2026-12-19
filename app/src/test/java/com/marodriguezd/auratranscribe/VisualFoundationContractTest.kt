@@ -271,6 +271,37 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun theBarFloatsOverTheContentAndTheListsClearIt() {
+        // P4 (polish audit delta B1): the bar leaves the
+        // Scaffold's in-flow bottomBar slot and floats over the
+        // content in the shell's Box, so destination content
+        // scrolls behind its glass and the P1 backdrop finally
+        // has something to frost. The destination lists carry
+        // the bar's clearance as their bottom content padding —
+        // the footprint (8 + 64 + 12) plus the lists' standing
+        // 24 dp end gap — so a list scrolled to its end rests
+        // its last item where the in-flow seat rested it.
+        val activity = mainSource("MainActivity.kt")
+        assertFalse(activity.contains("bottomBar = {"))
+        assertTrue(activity.contains(".align(Alignment.BottomCenter)"))
+        val bar = mainSource("ui/components/AuraBottomBar.kt")
+        assertTrue(bar.contains("val AuraBarClearance: Dp = 108.dp"))
+        assertTrue(bar.contains(".padding(top = 8.dp, bottom = 12.dp)"))
+        for (screen in listOf(
+            "ui/home/HomeScreen.kt",
+            "ui/dictionary/DictionaryScreen.kt",
+            "ui/style/StyleScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+        )) {
+            assertTrue(
+                mainSource(screen).contains(
+                    "contentPadding = PaddingValues(top = 8.dp, bottom = AuraBarClearance)"
+                )
+            )
+        }
+    }
+
+    @Test
     fun selectedIndicatorIsTheMountainBlock() {
         // The 2026-12-19 alignment pass: the selected marker is
         // Mountain's block — dark-green primaryContainer with its
