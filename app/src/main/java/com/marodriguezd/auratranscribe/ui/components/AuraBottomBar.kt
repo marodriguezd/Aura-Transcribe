@@ -31,7 +31,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
+import com.marodriguezd.auratranscribe.ui.theme.AuraBarShape
+import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.BarUnselectedContentDark
 import com.marodriguezd.auratranscribe.ui.theme.BarUnselectedContentLight
@@ -52,12 +53,19 @@ enum class AuraDestination(
 }
 
 // The floating glass bottom bar of the visual phase (DV-1/DV-2),
-// aligned with Project Mountain's bar in the 2026-12-19 pass:
-// the kit's tinted glass on the large squircle, lifted off the
-// screen edges and the navigation-bar inset, tinted with
-// surfaceContainerHigh — Mountain's frosted bar renders at
-// exactly that token (#24282B on the dark scheme), where the
-// kit's default containerLow read darker and flatter. The
+// aligned with Project Mountain's bar in the 2026-12-19 passes:
+// the kit's tinted glass, lifted off the screen edges and the
+// navigation-bar inset, tinted with surfaceContainerHigh —
+// Mountain's frosted bar renders at exactly that token (#24282B
+// on the dark scheme), where the kit's default containerLow
+// read darker and flatter. The corner and the light are the
+// bar's own, measured on Mountain's closing captures in the
+// similarity pass (SIM-3): the corner is a true circular arc of
+// ≈24 dp (AuraBarShape — the house squircle's fuller corner
+// read less round, not more), and the body is uniform like
+// Mountain's — no top sheen, and an edge line barely over the
+// body — asked of the kit through the BAR_* alphas, in the
+// backdrop mode and the tint fallback alike. The
 // selected destination is the kit's block (AuraSelectedIndicator):
 // the dark-green primaryContainer block with the icon over the
 // label inside it, vertically centred in the bar (the row's 4 dp
@@ -112,10 +120,12 @@ fun AuraBottomBar(
             .padding(top = 8.dp, bottom = 12.dp)
     ) {
         AuraGlassSurface(
-            shape = AuraSquircleLarge,
+            shape = AuraBarShape,
             shadowElevation = 8.dp,
             backdrop = true,
             tint = MaterialTheme.colorScheme.surfaceContainerHigh,
+            edgeAlpha = AuraGlass.BAR_EDGE_ALPHA,
+            sheenAlpha = AuraGlass.BAR_HIGHLIGHT_ALPHA,
             modifier = Modifier.fillMaxWidth(),
         ) {
             val unselectedContentColor = if (LocalAuraDarkTheme.current) {
