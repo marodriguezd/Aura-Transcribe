@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** The card's way back into the service: one lambda per control, wired
@@ -113,18 +114,19 @@ fun BubbleCard(
             }
             if (state.insertVisible) {
                 // The card's one full-width action wears the
-                // frames' container register (visual correction
-                // pass, 2026-12-19): primaryContainer with
-                // onPrimaryContainer content, as on AuraButton —
-                // a full-width solid-primary fill is the garish
-                // slab Mountain never paints. Shape and seat are
-                // the raw Button's own, untouched.
+                // frames' container register on the house
+                // squircle (visual correction pass,
+                // 2026-12-19): primaryContainer with
+                // onPrimaryContainer content, as on AuraButton
+                // — a full-width solid-primary capsule is the
+                // garish slab Mountain never paints.
                 Button(
                     onClick = callbacks.onInsertClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
                         .heightIn(min = 48.dp),
+                    shape = AuraSquircleSmall,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -256,6 +258,7 @@ private fun TutorialBlock(callbacks: BubbleCardCallbacks) {
             modifier = Modifier
                 .align(Alignment.End)
                 .heightIn(min = 48.dp),
+            shape = AuraSquircleSmall,
         ) {
             Text(stringResource(R.string.floating_tutorial_dismiss))
         }
@@ -284,6 +287,7 @@ private fun ActionStrip(state: BubbleCardState, callbacks: BubbleCardCallbacks) 
         TextButton(
             onClick = callbacks.onModeClick,
             modifier = Modifier.heightIn(min = 48.dp),
+            shape = AuraSquircleSmall,
         ) {
             Text(
                 text = stringResource(
@@ -300,6 +304,7 @@ private fun ActionStrip(state: BubbleCardState, callbacks: BubbleCardCallbacks) 
             TextButton(
                 onClick = callbacks.onCancelClick,
                 modifier = Modifier.heightIn(min = 48.dp),
+                shape = AuraSquircleSmall,
             ) {
                 Text(
                     text = stringResource(R.string.action_cancel),

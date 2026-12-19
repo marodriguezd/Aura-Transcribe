@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,15 +21,24 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBlock
  * dark-green `primaryContainer` (#295017 on the dark scheme)
  * carrying the destination's icon over its label in
  * `onPrimaryContainer` (#C0F0A5), the block vertically centred in
- * the bar. Mountain's block measures ≈72×57 dp with a ≈21 dp
- * corner; the width here is capped at Mountain's measured 72 dp
- * and centred in the host's slot (similarity pass SIM-3,
- * 2026-12-19: the block previously filled the slot — 85 dp on
- * the A059 — and read tight against it, where Mountain's leaves
- * glass breathing on both sides), the height is fixed at 56 dp
- * and the corner is the house squircle at 20 dp
- * ([AuraSquircleBlock]) — Miguel's standing note: the selected
- * marker is an exact squircle, never a stadium pill.
+ * the bar. The width fills the destination's slot at Mountain's
+ * measured proportion: re-measured on the closing captures in
+ * the visual correction pass (VC-5, 2026-12-19), Mountain's
+ * block spans 72.4 dp of its 79.5 dp destination pitch — the
+ * pitch minus ≈7 dp, a ≈91 % fill — so the rule is the
+ * proportion, not the absolute width: this block takes the
+ * whole slot the bar's shell hands it (the pitch minus the
+ * shell's own 8 dp of column padding, the same ≈91 % fill at
+ * Aura's wider four-destination pitch). The absolute 72 dp cap
+ * of the similarity pass (SIM-3) is superseded by Miguel's bar
+ * specification of 2026-12-19 15:00 — a squircle block that
+ * fills its segment, icon and label inside — and his earlier
+ * "tight" reading of the filled block is answered by Mountain's
+ * own proportion, which is this fill. The height is fixed at
+ * 56 dp (Mountain's measures 56.8) and the corner is the house
+ * squircle at 20 dp ([AuraSquircleBlock]) — Miguel's standing
+ * note: the selected marker is an exact squircle, never a
+ * stadium pill.
  *
  * The geometry is fixed whether or not the destination is
  * selected — an unselected slot is the same block painted
@@ -53,7 +61,6 @@ fun AuraSelectedIndicator(
     ) {
         Box(
             modifier
-                .widthIn(max = 72.dp)
                 .fillMaxWidth()
                 .height(56.dp)
                 .background(
