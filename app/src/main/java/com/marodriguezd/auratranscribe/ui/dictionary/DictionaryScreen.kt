@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -58,6 +57,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.Locale
@@ -252,6 +252,11 @@ fun DictionaryScreen(
             // same move as Home's history search. The filter
             // behaviour is the old field's exactly; the dialog
             // fields keep their outline, being modal furniture.
+            // Its outline is Home's field's own 16 dp rounded
+            // corner (the visual correction pass, 2026-12-19):
+            // the 50% capsule the similarity pass left here made
+            // the two sibling search fields read as different
+            // furniture.
             TextField(
                 value = query,
                 onValueChange = { query = it },
@@ -260,7 +265,7 @@ fun DictionaryScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 enabled = state.loaded,
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(16.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -459,12 +464,15 @@ private fun TermsFlow(
     }
 }
 
-/** One term: a pill of green-tinted glass carrying the house glyph.
- *  The body (glyph and word) is the edit action; the × at the end
- *  deletes, behind the same confirm dialog the rows used. The word
- *  itself paints in the plain on-surface tone over the tint — the
- *  tint says which family it belongs to, the text stays reading
- *  text. */
+/** One term: a squircle of green-tinted glass carrying the house
+ *  glyph. The body (glyph and word) is the edit action; the × at
+ *  the end deletes, behind the same confirm dialog the rows used.
+ *  The word itself paints in the plain on-surface tone over the
+ *  tint — the tint says which family it belongs to, the text stays
+ *  reading text. The outline is the house squircle since the
+ *  visual correction pass (2026-12-19) — the chip is a clickable,
+ *  and clickables are not capsules in this house; the glass itself
+ *  is untouched, its register being the parked D1 question. */
 @Composable
 private fun TermChip(
     term: String,
@@ -473,7 +481,7 @@ private fun TermChip(
     onDelete: () -> Unit,
 ) {
     AuraGlassSurface(
-        shape = CircleShape,
+        shape = AuraSquircleSmall,
         tint = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

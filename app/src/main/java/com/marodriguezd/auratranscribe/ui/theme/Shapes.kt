@@ -130,7 +130,10 @@ val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(18.dp)
  */
 val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
 
-/** Keys and small markers (bubble pill, IME keys, style chips):
- * half the short side of a 32 dp-tall key, so the shape is a
- * true squircle there. */
+/** Buttons, chips, keys and small markers (the kit's buttons and
+ * chips, the IME keys, the context selector's segment, the term
+ * chips): half the short side of a 32 dp-tall key, so the shape
+ * is a true squircle there. Since the visual correction pass
+ * (2026-12-19) this is the shape every ordinary clickable wears
+ * — the house has no capsule buttons. */
 val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
