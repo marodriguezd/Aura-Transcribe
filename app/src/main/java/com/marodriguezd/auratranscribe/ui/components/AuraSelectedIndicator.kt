@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,10 +23,12 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBlock
  * carrying the destination's icon over its label in
  * `onPrimaryContainer` (#C0F0A5), the block vertically centred in
  * the bar. Mountain's block measures ≈72×57 dp with a ≈21 dp
- * corner; here the width is the host's slot (the bar gives each
- * destination an equal column and the block fills it inside a
- * 4 dp inset, Mountain's ≈ cell − 7 dp proportion), the height is
- * fixed at 56 dp and the corner is the house squircle at 20 dp
+ * corner; the width here is capped at Mountain's measured 72 dp
+ * and centred in the host's slot (similarity pass SIM-3,
+ * 2026-12-19: the block previously filled the slot — 85 dp on
+ * the A059 — and read tight against it, where Mountain's leaves
+ * glass breathing on both sides), the height is fixed at 56 dp
+ * and the corner is the house squircle at 20 dp
  * ([AuraSquircleBlock]) — Miguel's standing note: the selected
  * marker is an exact squircle, never a stadium pill.
  *
@@ -50,6 +53,7 @@ fun AuraSelectedIndicator(
     ) {
         Box(
             modifier
+                .widthIn(max = 72.dp)
                 .fillMaxWidth()
                 .height(56.dp)
                 .background(
