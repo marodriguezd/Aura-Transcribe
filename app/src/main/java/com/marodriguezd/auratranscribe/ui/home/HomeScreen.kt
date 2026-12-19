@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -63,6 +64,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
 import com.marodriguezd.auratranscribe.ui.theme.AuraPrimarySurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
@@ -100,6 +102,13 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    // The two history deletes ask first (Miguel's order,
+    // 2026-12-19): the trash and the clear action only raise
+    // their confirmation state here; the delete callbacks
+    // themselves live behind the dialog's confirm action, so
+    // a tap can no longer delete on its own.
+    var pendingDelete by remember { mutableStateOf<DictationHistory.Entry?>(null) }
+    var clearConfirmationShown by remember { mutableStateOf(false) }
     val visible = remember(entries, query) { DictationHistory.search(entries, query) }
     val statusBlocks = HomeStatusPresentation.blocks(setup, pipeline)
     val context = LocalContext.current
@@ -138,7 +147,7 @@ fun HomeScreen(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                AuraTextButton(onClick = onClearHistory) {
+                AuraTextButton(onClick = { clearConfirmationShown = true }) {
                     Text(stringResource(R.string.home_history_clear))
                 }
             }
@@ -195,13 +204,73 @@ fun HomeScreen(
                     entry = entry,
                     caption = "${historyDayLabel(entry.timestampMillis)} · $time",
                     onCopy = { onCopyEntry(entry) },
-                    onDelete = { onDeleteEntry(entry) },
+                    onDelete = { pendingDelete = entry },
                 )
             }
             item { Spacer(Modifier.size(4.dp)) }
         }
         item { NotesCard(onNotesClick) }
     }
+    pendingDelete?.let { entry ->
+        HistoryDeleteConfirmationDialog(
+            title = stringResource(R.string.home_history_delete_title),
+            body = stringResource(R.string.home_history_delete_body),
+            confirmLabel = stringResource(R.string.home_history_delete),
+            onConfirm = {
+                pendingDelete = null
+                onDeleteEntry(entry)
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+    if (clearConfirmationShown) {
+        HistoryDeleteConfirmationDialog(
+            title = stringResource(R.string.home_history_clear_title),
+            body = stringResource(R.string.home_history_clear_body),
+            confirmLabel = stringResource(R.string.home_history_clear),
+            onConfirm = {
+                clearConfirmationShown = false
+                onClearHistory()
+            },
+            onDismiss = { clearConfirmationShown = false },
+        )
+    }
+}
+
+// The confirmation both history deletes now pass through: the
+// house's frosted dialog — a Compose AlertDialog whose window
+// takes the kit's DIALOG frost through FrostedDialogWindow,
+// the Models delete's shape — with the destructive verb as
+// its confirm action and Cancel as its way out. Dismissing
+// it, by the button, the scrim or the back key, deletes
+// nothing: the delete itself sits only in the confirm action
+// the caller hands in.
+@Composable
+private fun HistoryDeleteConfirmationDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            FrostedDialogWindow()
+            Text(body)
+        },
+        confirmButton = {
+            AuraTextButton(onClick = onConfirm) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

@@ -244,4 +244,65 @@ class HomeVisualContractTest {
         assertTrue(bar.contains("BarUnselectedContentLight"))
         assertFalse(bar.contains("MaterialTheme.colorScheme.onSurfaceVariant"))
     }
+
+    @Test
+    fun historyDeletesAskFirstThroughTheFrostedDialog() {
+        // Miguel's 2026-12-19 order, after the 1.3.4 device
+        // pass cost the phone its test history: both history
+        // deletes fired on the tap — the entry's trash and
+        // the clear action deleted instantly, no confirmation
+        // and no undo. The affordances now only raise the
+        // confirmation state; the delete callbacks live behind
+        // the frosted dialog's confirm action alone, and
+        // dismissing the dialog deletes nothing.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(
+            source.contains(
+                "var pendingDelete by remember { mutableStateOf<DictationHistory.Entry?>(null) }"
+            )
+        )
+        assertTrue(
+            source.contains("var clearConfirmationShown by remember { mutableStateOf(false) }")
+        )
+        // The trash raises the pending entry; it no longer
+        // calls the delete callback itself.
+        assertTrue(source.contains("onDelete = { pendingDelete = entry }"))
+        assertFalse(source.contains("onDelete = { onDeleteEntry(entry) }"))
+        // The clear action raises its confirmation the same
+        // way instead of clearing.
+        assertTrue(source.contains("AuraTextButton(onClick = { clearConfirmationShown = true })"))
+        assertFalse(source.contains("AuraTextButton(onClick = onClearHistory)"))
+        // Each delete callback is invoked exactly once in the
+        // screen: inside its dialog's confirm action.
+        assertTrue(Regex("onDeleteEntry\\(entry\\)").findAll(source).count() == 1)
+        assertTrue(Regex("onClearHistory\\(\\)").findAll(source).count() == 1)
+        val deleteDialog = source.substringAfter("pendingDelete?.let")
+            .substringBefore("if (clearConfirmationShown)")
+        assertTrue(deleteDialog.contains("R.string.home_history_delete_title"))
+        assertTrue(deleteDialog.contains("R.string.home_history_delete_body"))
+        assertTrue(deleteDialog.contains("R.string.home_history_delete"))
+        assertTrue(deleteDialog.contains("onDeleteEntry(entry)"))
+        // The single delete's way out only clears the state.
+        assertTrue(deleteDialog.contains("onDismiss = { pendingDelete = null }"))
+        val clearDialog = source.substringAfter("if (clearConfirmationShown)")
+            .substringBefore("private fun HistoryDeleteConfirmationDialog")
+        assertTrue(clearDialog.contains("R.string.home_history_clear_title"))
+        assertTrue(clearDialog.contains("R.string.home_history_clear_body"))
+        assertTrue(clearDialog.contains("R.string.home_history_clear"))
+        assertTrue(clearDialog.contains("onClearHistory()"))
+        // The clear's way out only clears the state too.
+        assertTrue(clearDialog.contains("onDismiss = { clearConfirmationShown = false }"))
+        // The dialog itself is the house's frosted
+        // confirmation: a Compose AlertDialog handing its
+        // window to the kit's DIALOG frost, the destructive
+        // verb as its confirm action, Cancel as its dismiss.
+        val dialog = source.substringAfter("private fun HistoryDeleteConfirmationDialog")
+            .substringBefore("private fun SetupCard")
+        assertTrue(dialog.contains("AlertDialog("))
+        assertTrue(dialog.contains("FrostedDialogWindow()"))
+        assertTrue(dialog.contains("onDismissRequest = onDismiss"))
+        assertTrue(dialog.contains("AuraTextButton(onClick = onConfirm)"))
+        assertTrue(dialog.contains("AuraTextButton(onClick = onDismiss)"))
+        assertTrue(dialog.contains("android.R.string.cancel"))
+    }
 }

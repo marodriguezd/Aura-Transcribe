@@ -611,6 +611,10 @@
     <string name="home_history_search_hint">Rechercher dans l\'historique</string>
     <string name="home_history_no_results">Aucune dictée ne correspond à votre recherche.</string>
     <string name="home_history_delete">Supprimer l\'entrée</string>
+    <string name="home_history_delete_title">Supprimer cette dictée ?</string>
+    <string name="home_history_delete_body">Cette dictée sera définitivement supprimée de l\'historique. Cette action est irréversible.</string>
+    <string name="home_history_clear_title">Effacer tout l\'historique ?</string>
+    <string name="home_history_clear_body">Toutes les dictées de l\'historique seront définitivement supprimées. Cette action est irréversible.</string>
     <string name="home_history_raw_label">Avant le raffinement</string>
     <string name="home_history_show_raw">Afficher le texte avant le raffinement</string>
     <string name="home_history_hide_raw">Masquer le texte avant le raffinement</string>

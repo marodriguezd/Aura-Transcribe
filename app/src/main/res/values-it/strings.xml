@@ -611,6 +611,10 @@
     <string name="home_history_search_hint">Cerca nella cronologia</string>
     <string name="home_history_no_results">Nessuna dettatura corrisponde alla tua ricerca.</string>
     <string name="home_history_delete">Elimina voce</string>
+    <string name="home_history_delete_title">Eliminare questa voce?</string>
+    <string name="home_history_delete_body">Questa voce sarà eliminata definitivamente dalla cronologia. L\'operazione non può essere annullata.</string>
+    <string name="home_history_clear_title">Cancellare tutta la cronologia?</string>
+    <string name="home_history_clear_body">Tutte le voci della cronologia saranno eliminate definitivamente. L\'operazione non può essere annullata.</string>
     <string name="home_history_raw_label">Prima della rifinitura</string>
     <string name="home_history_show_raw">Mostra il testo prima della rifinitura</string>
     <string name="home_history_hide_raw">Nascondi il testo prima della rifinitura</string>
