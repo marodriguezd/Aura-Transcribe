@@ -63,6 +63,24 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * same fraction over the app's own slate background composites to
  * the same board glass.
  *
+ * **The flat register is painted here too** (the similarity
+ * pass, 2026-12-19, deciding the polish audit's parked I4): the
+ * same component in its `flat` mode is Mountain's *in-flow*
+ * language. Measured on Mountain's device captures, its in-flow
+ * cards are flat — the tint token as an opaque tonal step, no
+ * resolvable border, no sheen — separated from the background
+ * and from each other by tone alone, because over a flat
+ * background glass furniture buys nothing. So the finish splits
+ * by seat, not by screen: surfaces that *float* (the bottom bar,
+ * dialogs, panels, the window surfaces) keep the glass above —
+ * hairline, sheen and the backdrop/window blur behind them —
+ * and surfaces that sit *in flow* (cards, groups, the status
+ * line) paint the flat register: the same tint at full opacity,
+ * the same squircle, no edge and no sheen. The tint token is
+ * shared, so a card and the bar still read as one material at
+ * two depths. Flat never combines with the backdrop mode: an
+ * in-flow surface is the backdrop's *source*, not a consumer.
+ *
  * **The backdrop mode is painted here** (polish pass P1, the
  * polish audit's §1.4): the in-window half of the material. A
  * surface that opts in with `backdrop = true` paints, *under* the
@@ -96,6 +114,7 @@ fun AuraGlassSurface(
     shape: Shape = AuraSquircleLarge,
     strength: GlassStrength = GlassStrength.Standard,
     backdrop: Boolean = false,
+    flat: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     shadowElevation: Dp = 0.dp,
     content: @Composable () -> Unit,
@@ -105,7 +124,9 @@ fun AuraGlassSurface(
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = AuraGlass.EDGE_ALPHA),
     )
     CompositionLocalProvider(LocalContentColor provides contentColorFor(tint)) {
-        val backdropState = if (backdrop) LocalGlassBackdrop.current else null
+        // The flat register never consumes the backdrop: in-flow
+        // content is what the capture records, not what reads it.
+        val backdropState = if (backdrop && !flat) LocalGlassBackdrop.current else null
         val backdropActive = AuraGlass.backdropRenders(
             sourcePresent = backdropState != null,
             sdkInt = Build.VERSION.SDK_INT,
@@ -142,29 +163,44 @@ fun AuraGlassSurface(
                     style = backdropStyle,
                 )
         }
-        paint = paint
-            .border(edge, shape)
-            .background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)
-        if (!backdropActive) {
-            paint = paint.clip(shape)
+        if (flat) {
+            // The flat register: the tint as an opaque tonal
+            // step, clipped to the shape — no hairline and no
+            // sheen over it, so the card separates from the
+            // background by tone alone, as Mountain's in-flow
+            // cards do. The layer and the content colour above
+            // are the glass chain's own, so the two registers
+            // differ only in this finish.
+            paint = paint
+                .background(color = tint, shape = shape)
+                .clip(shape)
+        } else {
+            paint = paint
+                .border(edge, shape)
+                .background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)
+            if (!backdropActive) {
+                paint = paint.clip(shape)
+            }
         }
         Box(paint) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        // Fractional stops: with the default
-                        // infinite end the offsets are fractions of
-                        // the surface's own height, so the sheen
-                        // always fades by HIGHLIGHT_FRACTION of the
-                        // glass, whatever its size.
-                        brush = Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = AuraGlass.HIGHLIGHT_ALPHA),
-                            AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
-                        ),
-                        shape = shape,
-                    )
-            )
+            if (!flat) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            // Fractional stops: with the default
+                            // infinite end the offsets are fractions of
+                            // the surface's own height, so the sheen
+                            // always fades by HIGHLIGHT_FRACTION of the
+                            // glass, whatever its size.
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = AuraGlass.HIGHLIGHT_ALPHA),
+                                AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
+                            ),
+                            shape = shape,
+                        )
+                )
+            }
             content()
         }
     }
