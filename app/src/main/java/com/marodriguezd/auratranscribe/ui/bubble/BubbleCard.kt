@@ -113,13 +113,15 @@ fun BubbleCard(
                 RecordRow(state, callbacks)
             }
             if (state.insertVisible) {
-                // The card's one full-width action wears the
-                // frames' container register on the house
-                // squircle (visual correction pass,
-                // 2026-12-19): primaryContainer with
-                // onPrimaryContainer content, as on AuraButton
-                // — a full-width solid-primary capsule is the
-                // garish slab Mountain never paints.
+                // The card's one full-width action wears
+                // Mountain's button register on the house
+                // squircle, as on AuraButton: solid primary
+                // with onPrimary content. It briefly wore
+                // the dark container (VC-1, 2026-12-19)
+                // until RF-2's measurement showed that pair
+                // is Mountain's selection register, not its
+                // buttons', and the maintainer decided the
+                // ordinary button (option A, 2026-12-19).
                 Button(
                     onClick = callbacks.onInsertClick,
                     modifier = Modifier
@@ -128,8 +130,8 @@ fun BubbleCard(
                         .heightIn(min = 48.dp),
                     shape = AuraSquircleSmall,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text(stringResource(R.string.floating_action_insert))
