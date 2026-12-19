@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,12 +112,23 @@ fun BubbleCard(
                 RecordRow(state, callbacks)
             }
             if (state.insertVisible) {
+                // The card's one full-width action wears the
+                // frames' container register (visual correction
+                // pass, 2026-12-19): primaryContainer with
+                // onPrimaryContainer content, as on AuraButton —
+                // a full-width solid-primary fill is the garish
+                // slab Mountain never paints. Shape and seat are
+                // the raw Button's own, untouched.
                 Button(
                     onClick = callbacks.onInsertClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
                         .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                 ) {
                     Text(stringResource(R.string.floating_action_insert))
                 }
