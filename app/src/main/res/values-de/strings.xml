@@ -611,6 +611,10 @@
     <string name="home_history_search_hint">Verlauf durchsuchen</string>
     <string name="home_history_no_results">Keine Diktate entsprechen deiner Suche.</string>
     <string name="home_history_delete">Eintrag löschen</string>
+    <string name="home_history_delete_title">Dieses Diktat löschen?</string>
+    <string name="home_history_delete_body">Dieses Diktat wird endgültig aus dem Verlauf gelöscht. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="home_history_clear_title">Den gesamten Verlauf löschen?</string>
+    <string name="home_history_clear_body">Alle Diktate im Verlauf werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</string>
     <string name="home_history_raw_label">Vor der Verfeinerung</string>
     <string name="home_history_show_raw">Text vor der Verfeinerung anzeigen</string>
     <string name="home_history_hide_raw">Text vor der Verfeinerung ausblenden</string>
