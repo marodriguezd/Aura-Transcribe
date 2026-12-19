@@ -21,8 +21,8 @@ class HomeVisualContractTest {
     )
 
     @Test
-    fun heroIsTheRecordDiscWithTheReadyWord() {
-        // The disc carries the Aura mark and runs the start flow;
+    fun heroIsTheRecordRingWithTheReadyWord() {
+        // The ring carries the Aura mark and runs the start flow;
         // the ready word is set in the T3 rest register — the same
         // status_ready string the bubble and the IME already speak.
         val source = mainSource("ui/home/HomeScreen.kt")
@@ -33,36 +33,55 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun heroWearsMountainsMeasuredGradientWithInteriorDepth() {
-        // The polish pass of 2026-12-19 (audit deltas I1–I3): the
-        // disc's material is Mountain's measured language for
-        // large primary surfaces — the sampled gradient pair as
-        // theme tokens with a real light step, the mark dark over
-        // it, and the depth inside the surface (the kit's sheen,
-        // a 1 dp edge in the dark-green register, a soft inner
-        // shadow at the foot) with the exterior halo gone.
+    fun heroIsMountainsRingWithTheGradientOnItsBand() {
+        // The visual correction pass of 2026-12-19, superseding
+        // the polish pass's filled disc: the solid gradient disc
+        // still read as a sticker on dead canvas, so the hero
+        // takes Mountain's focal treatment whole — the sampled
+        // gradient on the ring's band, the interior the dark
+        // radial fall sampled from Mountain's ring (#2A2F2F
+        // centre → #1E1F27 rim), the mark at half the interior
+        // in the gradient's light register over that dark, and
+        // the kit's depth grammar (sheen, 1 dp dark-green edge,
+        // foot shadow) carried over the new surface. The
+        // anti-halo guard of the polish pin survives in its true
+        // form: the radial is the interior itself, defined once
+        // in Color.kt — no separate glow disc sits behind the
+        // hero, and no white glyph or iso-luminant scheme pair
+        // returns.
         val colors = mainSource("ui/theme/Color.kt")
         assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
         assertTrue(colors.contains("PrimaryGradientMid = Color(0xFF95D69D)"))
         assertTrue(colors.contains("PrimaryGradientEnd = Color(0xFF88D8AC)"))
         assertTrue(colors.contains("PrimaryGradientContent = Color(0xFF123802)"))
+        assertTrue(colors.contains("HeroInteriorGlow = Color(0xFF2A2F2F)"))
+        assertTrue(colors.contains("HeroInteriorShade = Color(0xFF1E1F27)"))
+        assertTrue(colors.contains("Brush.radialGradient"))
+        val glass = mainSource("ui/theme/Glass.kt")
+        assertTrue(glass.contains("val HERO_DIAMETER: Dp = 232.dp"))
+        assertTrue(glass.contains("val HERO_RING_WIDTH: Dp = 10.dp"))
+        assertTrue(glass.contains("val HERO_MARK_SIZE: Dp = 104.dp"))
         val hero = mainSource("ui/home/HomeScreen.kt")
             .substringAfter("private fun HeroSection")
             .substringBefore("private fun SetupRow")
-        assertTrue(hero.contains("Brush.horizontalGradient"))
-        assertTrue(hero.contains("PrimaryGradientStart"))
-        assertTrue(hero.contains("PrimaryGradientMid"))
-        assertTrue(hero.contains("PrimaryGradientEnd"))
-        assertTrue(hero.contains("tint = PrimaryGradientContent"))
+        assertTrue(hero.contains("HeroInteriorBrush"))
+        assertTrue(hero.contains("PrimaryGradientBrush"))
+        assertTrue(hero.contains("AuraPrimarySurface.HERO_DIAMETER"))
+        assertTrue(hero.contains("AuraPrimarySurface.HERO_RING_WIDTH"))
+        assertTrue(hero.contains("AuraPrimarySurface.HERO_MARK_SIZE"))
+        assertTrue(hero.contains("tint = PrimaryGradientStart"))
         assertTrue(hero.contains("AuraGlass.HIGHLIGHT_ALPHA"))
         assertTrue(hero.contains("AuraGlass.HIGHLIGHT_FRACTION"))
         assertTrue(hero.contains("AuraPrimarySurface.FOOT_SHADOW_ALPHA"))
         assertTrue(hero.contains("BorderStroke("))
         assertTrue(hero.contains("AuraGlass.EdgeWidth"))
-        // The flat-candy register is gone: no radial halo and no
-        // 208 dp glow disc behind the hero, no white glyph, and
-        // no gradient from the scheme's iso-luminant pair.
-        assertFalse(hero.contains("radialGradient"))
+        // The filled-disc register is gone: no solid gradient
+        // fill in the hero, no dark or white glyph over it, no
+        // 132 dp disc, no glow disc behind, and no gradient
+        // from the scheme's iso-luminant pair.
+        assertFalse(hero.contains("Brush.horizontalGradient"))
+        assertFalse(hero.contains("tint = PrimaryGradientContent"))
+        assertFalse(hero.contains("132.dp"))
         assertFalse(hero.contains("208.dp"))
         assertFalse(hero.contains("tint = Color.White"))
         assertFalse(hero.contains("colorScheme.secondary"))

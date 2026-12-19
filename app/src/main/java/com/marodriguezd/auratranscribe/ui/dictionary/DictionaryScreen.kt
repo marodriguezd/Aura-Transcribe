@@ -57,6 +57,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraSpacing
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -98,6 +99,12 @@ private sealed interface DictionaryDialog {
 // they would join, and the auto-learn switch keeps its place under
 // the subtitle. Nothing here promises the recogniser a bias: both
 // families feed the same deterministic final stage they always fed.
+// The screen's air is the shared AuraSpacing rhythm (the visual
+// correction pass, 2026-12-19): this destination is the app's one
+// true wall of text — lead, learning block and two family sections
+// stacked on bare canvas — so its paragraphs separate at the M
+// step, its lead closes at Xl and its sections open at the Xxl
+// chapter break, where before every gap sat at one density.
 // The state and every action stay in MainActivity; this is rendering
 // only, and the save lambdas run the old dialogs' exact validation.
 @Composable
@@ -132,7 +139,7 @@ fun DictionaryScreen(
                 text = stringResource(R.string.cw_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+                modifier = Modifier.padding(top = AuraSpacing.M, bottom = AuraSpacing.Xl),
             )
         }
         item {
@@ -155,7 +162,7 @@ fun DictionaryScreen(
                 text = stringResource(R.string.cw_auto_learn_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = AuraSpacing.M),
             )
             val statusRes = state.autoLearnStatusRes
             if (statusRes != null) {
@@ -163,7 +170,7 @@ fun DictionaryScreen(
                     text = stringResource(statusRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = AuraSpacing.M),
                 )
             }
         }
@@ -173,13 +180,13 @@ fun DictionaryScreen(
                 addDescription = stringResource(R.string.cw_terms_add),
                 addEnabled = state.loaded,
                 onAdd = { dialog = DictionaryDialog.TermEdit(null) },
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = AuraSpacing.Xxl),
             )
             Text(
                 text = stringResource(R.string.cw_terms_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                modifier = Modifier.padding(top = AuraSpacing.S, bottom = AuraSpacing.L),
             )
         }
         if (state.terms.isEmpty()) {
@@ -189,7 +196,8 @@ fun DictionaryScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(top = AuraSpacing.S, bottom = AuraSpacing.S),
                 )
             }
         } else {
@@ -207,13 +215,13 @@ fun DictionaryScreen(
                 Text(
                     text = stringResource(R.string.cw_candidates_title),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(top = AuraSpacing.Xl, bottom = AuraSpacing.Xs),
                 )
                 Text(
                     text = stringResource(R.string.cw_candidates_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = AuraSpacing.M),
                 )
             }
             itemsIndexed(state.candidates, key = { _, candidate -> "candidate:$candidate" }) {
@@ -242,7 +250,7 @@ fun DictionaryScreen(
                 addDescription = stringResource(R.string.cw_add_word),
                 addEnabled = state.loaded,
                 onAdd = { dialog = DictionaryDialog.WordEdit(null) },
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = AuraSpacing.Xxl),
             )
         }
         item {
@@ -260,7 +268,8 @@ fun DictionaryScreen(
             TextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(top = AuraSpacing.M, bottom = AuraSpacing.S),
                 placeholder = { Text(stringResource(R.string.cw_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
@@ -280,7 +289,8 @@ fun DictionaryScreen(
         if (state.words.isEmpty()) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(top = AuraSpacing.Huge, bottom = AuraSpacing.L),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -304,7 +314,8 @@ fun DictionaryScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(top = AuraSpacing.Huge, bottom = AuraSpacing.L),
                 )
             }
         } else {

@@ -124,3 +124,21 @@ val PrimaryGradientContent = Color(0xFF123802)
 val PrimaryGradientBrush: Brush = Brush.horizontalGradient(
     listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd),
 )
+
+// The interior of the Home hero ring (the visual correction
+// pass, 2026-12-19): Mountain's focal circle is not filled with
+// its gradient — the gradient lives on the ring's band and the
+// interior is a dark radial fall, sampled from the same device
+// captures in the polish audit: centre #2A2F2F, settling to
+// #1E1F27 at the edge, just above the canvas #11131A. The
+// literals are scheme-invariant for the same reason the
+// gradient pair is: Mountain has no sampled light render of
+// its focal interior either.
+val HeroInteriorGlow = Color(0xFF2A2F2F)
+val HeroInteriorShade = Color(0xFF1E1F27)
+
+// The interior as Mountain paints it: a radial fall from the
+// glow at the centre to the shade at the rim.
+val HeroInteriorBrush: Brush = Brush.radialGradient(
+    listOf(HeroInteriorGlow, HeroInteriorShade),
+)

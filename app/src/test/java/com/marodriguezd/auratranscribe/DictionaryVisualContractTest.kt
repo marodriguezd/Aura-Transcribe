@@ -22,6 +22,36 @@ class DictionaryVisualContractTest {
     )
 
     @Test
+    fun theTextWallsBreatheOnTheSharedRhythm() {
+        // The visual correction pass (2026-12-19): Dictionary is
+        // the app's one true wall of text — lead, learning block
+        // and two family sections stacked on bare canvas — and
+        // its gaps all sat at one density. The screen now states
+        // its air in the shared AuraSpacing steps: both sections
+        // open at the Xxl chapter break, the lead closes at Xl,
+        // the empty states keep their Huge breath, and the old
+        // per-screen literals for those breaks are gone. The
+        // scale itself carries Mountain's measured steps.
+        val source = screenSource()
+        assertTrue(
+            source.contains(
+                "import com.marodriguezd.auratranscribe.ui.theme.AuraSpacing"
+            )
+        )
+        assertTrue(Regex("AuraSpacing\\.Xxl").findAll(source).count() == 2)
+        assertTrue(source.contains("bottom = AuraSpacing.Xl"))
+        assertTrue(source.contains("top = AuraSpacing.Huge, bottom = AuraSpacing.L"))
+        assertFalse(source.contains("top = 24.dp"))
+        assertFalse(source.contains("top = 48.dp"))
+        val spacing = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/ui/theme/Spacing.kt"
+        )
+        assertTrue(spacing.contains("val M: Dp = 12.dp"))
+        assertTrue(spacing.contains("val Xxl: Dp = 32.dp"))
+        assertTrue(spacing.contains("val Huge: Dp = 48.dp"))
+    }
+
+    @Test
     fun theHeadlineUsesTheT3ScreenRegister() {
         val source = screenSource()
         assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
