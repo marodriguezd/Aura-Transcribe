@@ -52,6 +52,34 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 73 = v1.3.7 (2026-12-19): the stats
+        // counter auto-fits on one line. The grouped device
+        // pass found StatsRow's counter unprotected: the
+        // whole count string as one Text at displaySmall
+        // Syne ExtraBold, with no line limit, no auto-size
+        // and no width sharing — with "0 palabras" it
+        // already nearly touched the detail column on the
+        // A059, and a real count (444 words and beyond,
+        // thousands separator and all) would have wrapped
+        // to a second line or squeezed that column. The
+        // counter now sits in the row's weighted slot
+        // (fill = false), so the detail column is measured
+        // first at its own width and the slot is what the
+        // row truly leaves it; the text is measured once
+        // at its base size with a TextMeasurer, and the
+        // pure HomeStatsFit.fontSizeSp decision returns
+        // the base size while it fits, the base scaled by
+        // the width ratio when it does not, and never
+        // below the 18 sp floor — half the 36 sp base,
+        // above the column's bodyLarge so the counter
+        // stays the row's dominant voice, and binding
+        // only past any reachable history (the 500-entry,
+        // five-minute-capped ceiling of some 375,000 words
+        // still fits above it). The line is single by
+        // construction (maxLines 1, no soft wrap); counts
+        // that fit render exactly as before. Register,
+        // strings and the Insights click are untouched.
+        // Updates 1.3.6 in place: same identity, same key.
         // versionCode 72 = v1.3.6 (2026-12-19): the safety
         // release — deleting from the history asks first. The
         // entry trash and the clear-history action deleted on
@@ -264,8 +292,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 72
-        versionName = "1.3.6"
+        versionCode = 73
+        versionName = "1.3.7"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
