@@ -57,7 +57,6 @@ import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** One installed-model row: the file name, its formatted size, the
  *  surface/device badge line (null when the model carries no badge)
@@ -163,13 +162,16 @@ private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, CLOUD_ENGINE, CLOU
 // The state and every action stay in ModelsActivity; this is rendering
 // only, and the lambdas run the old controls' exact writes and flows.
 // Since V4 the surface speaks the visual phase's P1 grammar (DV-6.6):
-// the section cards are the kit's tinted glass, every installed model
-// is its own glass card with the state ring (arc = state/progress,
-// size = the number at its centre — ModelRingPolicy), the running
-// download is a protagonist card of the same grammar, and both
-// catalogues' dialog rows are cards of that grammar too. The pack
-// flows — the recommendations dialog, the engine-choice dialog — keep
-// their exact shapes underneath it.
+// the section cards are the kit's flat cards (the similarity pass,
+// 2026-12-19: in flow, the flat register; the grammar's shapes are
+// unchanged), every installed model is its own flat card with the
+// state ring (arc = state/progress, size = the number at its
+// centre — ModelRingPolicy), the running download is a protagonist
+// card of the same grammar, and both catalogues' dialog rows stay
+// glass cards of the floating grammar — they render inside dialogs,
+// where the glass register lives. The pack flows — the
+// recommendations dialog, the engine-choice dialog — keep their
+// exact shapes underneath it.
 @Composable
 fun ModelsScreen(
     state: ModelsState,
@@ -321,7 +323,7 @@ fun ModelsScreen(
                 }
             }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_llm_section),
@@ -352,7 +354,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_api, top = 0.dp) }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_cloud_asr_section),
@@ -462,7 +464,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_engine, top = 0.dp) }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp)) {
+                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_language_section),
@@ -504,7 +506,7 @@ fun ModelsScreen(
                 }
             }
             item {
-                AuraGlassSurface {
+                AuraGlassSurface(flat = true) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_advanced_section),
@@ -808,7 +810,8 @@ private fun SectionHeading(textRes: Int, top: androidx.compose.ui.unit.Dp) {
     )
 }
 
-/** One installed model as its own glass card (DV-6.6 · P1): the
+/** One installed model as its own flat card (DV-6.6 · P1; the
+ *  flat register since the similarity pass, 2026-12-19): the
  *  ring at the left reads INSTALLED — a full arc, whatever the
  *  model's weight — with the size as the number at its centre; the
  *  active model's arc is the primary green, the rest read in the
@@ -822,6 +825,7 @@ private fun InstalledModelCard(
 ) {
     AuraGlassSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        flat = true,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -896,7 +900,7 @@ private fun DownloadCard(
     )
     AuraGlassSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        strength = GlassStrength.Strong,
+        flat = true,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -938,7 +942,8 @@ private fun DownloadCard(
 }
 
 /** One catalogue card of the downloads / recommendations dialogs
- *  (DV-6.6 · P1): the shared grammar of both catalogues — glass,
+ *  (DV-6.6 · P1): the shared grammar of both catalogues — glass
+ *  (kept: the card renders inside a dialog, the floating register),
  *  the ring with the size as its centre number, the name with its
  *  state pill, the description in calm, and the grade or pack
  *  status line in the theme's primary colour when present. The
