@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.contentColorFor
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -21,6 +23,10 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
+import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 
 /**
  * The one tinted-glass surface of the visual phase (DV-2, «Receta
@@ -46,16 +52,35 @@ import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
  * `VisualFoundationContractTest`. Clickable content inside the
  * glass remains the caller's deliberate choice, as in the bubble.
  *
- * **Blur is not painted here.** Whether what sits behind the glass
- * is blurred is a *window* property, decided by
- * `GlassBlurPolicy` per window kind and applied by the host
- * through `GlassWindowBlur` (overlay windows only — see the
+ * **Window blur is not painted here.** Whether what sits behind
+ * the glass is blurred *across windows* is a *window* property,
+ * decided by `GlassBlurPolicy` per window kind and applied by the
+ * host through `GlassWindowBlur` (overlay windows only — see the
  * policy's doc for the measured per-kind verdict). This
  * composable paints the identical tint in both mechanisms, which
  * is what makes the policy's fallback invisible: with blur, the
  * translucent fraction shows a softened background; without, the
  * same fraction over the app's own slate background composites to
  * the same board glass.
+ *
+ * **The backdrop mode is painted here** (polish pass P1, the
+ * polish audit's §1.4): the in-window half of the material. A
+ * surface that opts in with `backdrop = true` paints, *under* the
+ * unchanged recipe, the window content a root marked as the
+ * capture source (`LocalGlassBackdrop`, see `GlassBackdrop`),
+ * blurred by Haze at the house radius with the house grain — so
+ * chrome floating over scrolling content frosts for real, the
+ * way Mountain's bar does. The tint chain above it is untouched:
+ * the recipe rides over the blur exactly as it rides over the
+ * window blur, which is the house model of glass. The mode is
+ * active only when `AuraGlass.backdropRenders` says so (a source
+ * was provided and the platform renders the capture, SDK ≥ 31);
+ * in every other case the chain below is the pre-P1 chain
+ * verbatim, so a surface that opts in degrades to today's glass,
+ * never to a fake. The opt-in defaults off: in-flow surfaces are
+ * sources, not consumers (over the flat background a backdrop
+ * blur is a visual no-op with a real cost), and only surfaces
+ * that genuinely float over content ask for it.
  *
  * The tint resolves from the colour scheme
  * (`surfaceContainerLow` is #1A1B23 on the dark scheme, exactly
@@ -70,6 +95,7 @@ fun AuraGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = AuraSquircleLarge,
     strength: GlassStrength = GlassStrength.Standard,
+    backdrop: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     shadowElevation: Dp = 0.dp,
     content: @Composable () -> Unit,
@@ -79,18 +105,50 @@ fun AuraGlassSurface(
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = AuraGlass.EDGE_ALPHA),
     )
     CompositionLocalProvider(LocalContentColor provides contentColorFor(tint)) {
+        val backdropState = if (backdrop) LocalGlassBackdrop.current else null
+        val backdropActive = AuraGlass.backdropRenders(
+            sourcePresent = backdropState != null,
+            sdkInt = Build.VERSION.SDK_INT,
+        )
+        // The house blur as a Haze style: the recipe's own radius
+        // and grain, no tint of its own — the tint chain below
+        // paints it, unchanged. Styles compare by identity in
+        // Haze, so the style is remembered once per surface.
+        val backdropStyle = remember {
+            HazeBlurStyle {
+                blurRadius(AuraGlass.BLUR_BEHIND_RADIUS_DP.dp)
+                noiseFactor(AuraGlass.BACKDROP_NOISE_FACTOR)
+            }
+        }
         val shadowPx = with(LocalDensity.current) { shadowElevation.toPx() }
-        Box(
-            modifier
-                .graphicsLayer {
-                    this.shadowElevation = shadowPx
-                    this.shape = shape
-                    clip = false
-                }
-                .border(edge, shape)
-                .background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)
+        var paint = modifier
+            .graphicsLayer {
+                this.shadowElevation = shadowPx
+                this.shape = shape
+                clip = false
+            }
+        if (backdropActive && backdropState != null) {
+            // The blur is a rectangular draw effect; the leading
+            // clip binds it to the squircle before it paints, and
+            // then covers the border, tint and content too — the
+            // trailing clip below is the same clip in the other
+            // position, so the two modes differ only by the blur
+            // layer itself. No pointer-input node is added in
+            // either mode: the touch contract above holds.
+            paint = paint
                 .clip(shape)
-        ) {
+                .hazeBlur(
+                    input = HazeInput.Sources(backdropState),
+                    style = backdropStyle,
+                )
+        }
+        paint = paint
+            .border(edge, shape)
+            .background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)
+        if (!backdropActive) {
+            paint = paint.clip(shape)
+        }
+        Box(paint) {
             Box(
                 Modifier
                     .matchParentSize()
