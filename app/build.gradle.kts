@@ -52,6 +52,41 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 71 = v1.3.5 (2026-12-19): the similarity pass —
+        // Aura learns Mountain's dialect by measurement, not by
+        // copying. In-flow surfaces split from the glass by seat:
+        // the kit gains a flat register (the tint token at full
+        // opacity, no hairline, no sheen) and every in-flow card,
+        // group and the Home status line with its model chip
+        // paints it, the two in-flow searches becoming flat filled
+        // fields; glass stays where surfaces float — the bar, the
+        // dialogs, the window surfaces — and Dictionary's term
+        // chips stay glass too, their register being the
+        // maintainer's parked D1 decision, pinned both ways
+        // rather than drifted. Headlines are set in Syne 2.200
+        // (Bold and ExtraBold, the two weights with a consumer;
+        // OFL 1.1, inventoried) across the display, headline and
+        // title-large registers and the house T3 headline and
+        // state word, with Home's word-count numeral at ExtraBold
+        // — Mountain's own map of its display voice; body, labels,
+        // the caption ribbon and the IME keys keep the platform
+        // family. The floating bar takes Mountain's measured
+        // corner and light: a circular arc (R ≈ 24.4 dp by
+        // least-squares fit) instead of the fuller squircle, no
+        // sheen and an edge at the measured whisper (the shipped
+        // recipe's edge line measured ≈ +30 of luminance over the
+        // body where Mountain's is +4 — the grey, boxed read), and
+        // the selected block capped at the measured 72 dp against
+        // the shipped 85, so glass shows at both sides. And the
+        // canvas runs edge to edge: the Compose background already
+        // measured Mountain's #11131A, and the neutral cast was a
+        // #131313 band the classic toolbar painted from the
+        // wallpaper palette through DynamicColors; a single
+        // aura_canvas register (#11131A at night, the light
+        // scheme's background by the standing L2 derivation) now
+        // paints the toolbar, the app bars, the canvas roots and
+        // the window background directly. Updates 1.3.4 in place:
+        // same identity, same key.
         // versionCode 70 = v1.3.4 (2026-12-19): the material pass —
         // the glass stops imitating and starts frosting. A polish
         // audit measured Mountain's rendered device captures
@@ -207,8 +242,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 70
-        versionName = "1.3.4"
+        versionCode = 71
+        versionName = "1.3.5"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
