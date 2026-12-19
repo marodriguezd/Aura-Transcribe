@@ -52,6 +52,28 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 72 = v1.3.6 (2026-12-19): the safety
+        // release — deleting from the history asks first. The
+        // entry trash and the clear-history action deleted on
+        // the tap, no confirmation and no undo, and the 1.3.4
+        // device pass lost the phone's test history to exactly
+        // that. Both affordances now only raise a confirmation
+        // state in HomeScreen (pendingDelete /
+        // clearConfirmationShown, plain remember, so a rotation
+        // closes the dialog undeleted — the fail-safe way), and
+        // the delete callbacks live solely behind the confirm
+        // action of one shared HistoryDeleteConfirmationDialog:
+        // the house's frosted dialog in the Models delete's
+        // shape, a Compose AlertDialog handing its window to
+        // the kit's DIALOG frost through FrostedDialogWindow,
+        // the destructive verb as its confirm action and Cancel
+        // as the way out. Cancelling, the scrim and Back delete
+        // nothing; after a confirm the delete path is the old
+        // one, unchanged. Four new strings (the delete and
+        // clear titles and bodies, naming the loss and its
+        // irreversibility) in all six locales, and a structural
+        // pin in the Home contract holds the wiring. Updates
+        // 1.3.5 in place: same identity, same key.
         // versionCode 71 = v1.3.5 (2026-12-19): the similarity pass —
         // Aura learns Mountain's dialect by measurement, not by
         // copying. In-flow surfaces split from the glass by seat:
@@ -242,8 +264,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 71
-        versionName = "1.3.5"
+        versionCode = 72
+        versionName = "1.3.6"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
