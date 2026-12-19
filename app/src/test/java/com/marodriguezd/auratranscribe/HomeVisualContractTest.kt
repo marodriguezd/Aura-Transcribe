@@ -33,6 +33,43 @@ class HomeVisualContractTest {
     }
 
     @Test
+    fun heroWearsMountainsMeasuredGradientWithInteriorDepth() {
+        // The polish pass of 2026-12-19 (audit deltas I1–I3): the
+        // disc's material is Mountain's measured language for
+        // large primary surfaces — the sampled gradient pair as
+        // theme tokens with a real light step, the mark dark over
+        // it, and the depth inside the surface (the kit's sheen,
+        // a 1 dp edge in the dark-green register, a soft inner
+        // shadow at the foot) with the exterior halo gone.
+        val colors = mainSource("ui/theme/Color.kt")
+        assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
+        assertTrue(colors.contains("PrimaryGradientMid = Color(0xFF95D69D)"))
+        assertTrue(colors.contains("PrimaryGradientEnd = Color(0xFF88D8AC)"))
+        assertTrue(colors.contains("PrimaryGradientContent = Color(0xFF123802)"))
+        val hero = mainSource("ui/home/HomeScreen.kt")
+            .substringAfter("private fun HeroSection")
+            .substringBefore("private fun SetupRow")
+        assertTrue(hero.contains("Brush.horizontalGradient"))
+        assertTrue(hero.contains("PrimaryGradientStart"))
+        assertTrue(hero.contains("PrimaryGradientMid"))
+        assertTrue(hero.contains("PrimaryGradientEnd"))
+        assertTrue(hero.contains("tint = PrimaryGradientContent"))
+        assertTrue(hero.contains("AuraGlass.HIGHLIGHT_ALPHA"))
+        assertTrue(hero.contains("AuraGlass.HIGHLIGHT_FRACTION"))
+        assertTrue(hero.contains("AuraPrimarySurface.FOOT_SHADOW_ALPHA"))
+        assertTrue(hero.contains("BorderStroke("))
+        assertTrue(hero.contains("AuraGlass.EdgeWidth"))
+        // The flat-candy register is gone: no radial halo and no
+        // 208 dp glow disc behind the hero, no white glyph, and
+        // no gradient from the scheme's iso-luminant pair.
+        assertFalse(hero.contains("radialGradient"))
+        assertFalse(hero.contains("208.dp"))
+        assertFalse(hero.contains("tint = Color.White"))
+        assertFalse(hero.contains("colorScheme.secondary"))
+        assertFalse(hero.contains("colorScheme.primary"))
+    }
+
+    @Test
     fun statusZoneIsDrivenByThePresentationModel() {
         // The zone's blocks come from HomeStatusPresentation (the
         // JVM-tested matrix), never from ad-hoc conditionals in

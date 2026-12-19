@@ -3,7 +3,6 @@ package com.marodriguezd.auratranscribe.ui.style
 import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,10 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.StyleContexts
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -89,8 +86,12 @@ private val CONTEXT_LABELS: List<Pair<String, Int>> = listOf(
 // tinted glass (its inventory and behaviour untouched), and one
 // glass card per profile — name in large type, the one-line
 // description, and the fixed before → after example strip at the
-// foot. The resolved profile's card is the protagonist: a primary
-// halo around the glass and the house «Activo» pill. A custom
+// foot. The resolved profile's card is the protagonist: its glass
+// takes the house selection register — the primaryContainer fill,
+// the same register the bottom bar's selected block wears — with
+// no ring around the glass and no badge on top of the fill; in
+// Mountain's measured language selection is a container fill and
+// the fill speaks for itself. A custom
 // profile's card carries its Edit action, and the new-profile entry
 // sits quietly below the stack. The state and every action stay in
 // MainActivity; this is rendering only, and the lambdas run the old
@@ -244,10 +245,8 @@ private fun ContextTabs(
 }
 
 // One profile as an E1 card in the kit's tinted glass: the name in
-// large type with the «Activo» pill when this is the profile the
-// viewed context resolves to (its card also wears the primary halo
-// and is the stack's protagonist), the one-line description under
-// it, the Edit action on a custom profile's card, and at the foot
+// large type, the one-line description under it, the Edit action
+// on a custom profile's card, and at the foot
 // the example strip — the one raw dictation line and what this
 // profile makes of it. The strip is a fixed factory example (the
 // same sentence every card shares, rendered in the profile's own
@@ -256,6 +255,19 @@ private fun ContextTabs(
 // rule. The glass paints no pointer node of its own (the kit's
 // contract), so the clickable lives on the content, the caller's
 // deliberate choice as in Inicio's history cards.
+//
+// The card the viewed context resolves to is the stack's
+// protagonist by fill, not by frame: its glass is tinted with the
+// scheme's primaryContainer — the house selection register, the
+// fill the bottom bar's selected block wears (#295017 on the dark
+// scheme) — painted through the same glass chain (the recipe's
+// strength, hairline and sheen), so the fill is the card's own
+// background and its content colour resolves to
+// onPrimaryContainer. There is no ring around the glass and no
+// badge on top of the fill: Mountain's measured selection is a
+// container fill, its selected surfaces carry no extra badge, and
+// the screen's own state line already names the active profile
+// in text.
 @Composable
 private fun StylePresetCard(
     profile: StyleProfileItem,
@@ -263,16 +275,14 @@ private fun StylePresetCard(
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val halo = if (profile.resolved) {
-        Modifier.border(
-            width = 2.dp,
-            color = MaterialTheme.colorScheme.primary,
-            shape = AuraSquircleLarge,
-        )
-    } else {
-        Modifier
-    }
-    AuraGlassSurface(modifier = modifier.then(halo)) {
+    AuraGlassSurface(
+        modifier = modifier,
+        tint = if (profile.resolved) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -285,13 +295,6 @@ private fun StylePresetCard(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f),
                 )
-                if (profile.resolved) {
-                    AuraChip(
-                        label = stringResource(R.string.pp_style_active_badge),
-                        selected = true,
-                        onClick = null,
-                    )
-                }
                 if (profile.custom) {
                     AuraTextButton(
                         onClick = onEditClick,

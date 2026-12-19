@@ -67,7 +67,7 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
-import com.marodriguezd.auratranscribe.ui.theme.MountainPrimaryGradient
+import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
 import kotlinx.coroutines.withTimeoutOrNull
 
 // The repeat cadence of the View-era `installRepeatKey`
@@ -409,7 +409,7 @@ private fun ImeRecordSurface(
                     if (state.recording) {
                         Modifier.background(MaterialTheme.colorScheme.error)
                     } else {
-                        Modifier.background(MountainPrimaryGradient)
+                        Modifier.background(PrimaryGradientBrush)
                     },
                 ),
             contentAlignment = Alignment.Center,
