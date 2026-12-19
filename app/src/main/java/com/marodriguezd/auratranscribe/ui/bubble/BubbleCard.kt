@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** The card's way back into the service: one lambda per control, wired
@@ -111,12 +112,17 @@ fun BubbleCard(
                 RecordRow(state, callbacks)
             }
             if (state.insertVisible) {
+                // The card's one filled action wears the house
+                // squircle explicitly (the visual correction
+                // pass, 2026-12-19): the Material default it
+                // shipped with is the capsule.
                 Button(
                     onClick = callbacks.onInsertClick,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp)
                         .heightIn(min = 48.dp),
+                    shape = AuraSquircleSmall,
                 ) {
                     Text(stringResource(R.string.floating_action_insert))
                 }
@@ -244,6 +250,7 @@ private fun TutorialBlock(callbacks: BubbleCardCallbacks) {
             modifier = Modifier
                 .align(Alignment.End)
                 .heightIn(min = 48.dp),
+            shape = AuraSquircleSmall,
         ) {
             Text(stringResource(R.string.floating_tutorial_dismiss))
         }
@@ -272,6 +279,7 @@ private fun ActionStrip(state: BubbleCardState, callbacks: BubbleCardCallbacks) 
         TextButton(
             onClick = callbacks.onModeClick,
             modifier = Modifier.heightIn(min = 48.dp),
+            shape = AuraSquircleSmall,
         ) {
             Text(
                 text = stringResource(
@@ -288,6 +296,7 @@ private fun ActionStrip(state: BubbleCardState, callbacks: BubbleCardCallbacks) 
             TextButton(
                 onClick = callbacks.onCancelClick,
                 modifier = Modifier.heightIn(min = 48.dp),
+                shape = AuraSquircleSmall,
             ) {
                 Text(
                     text = stringResource(R.string.action_cancel),
