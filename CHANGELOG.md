@@ -2,6 +2,100 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.9] - 2026-12-19 (versionCode 75)
+
+### Changed
+- **The refinement release: two points from
+  Miguel's verdict on the installed 1.3.8.**
+  Reviewing the correction pass on his A059, he
+  approved the direction — ring hero, segment-
+  filling bar block, measured Syne, the auto-fit
+  counter — and asked for two refinements: the
+  divider hairline that already separated the
+  rows of Settings' Appearance block was missing
+  inside other grouped blocks (he named Estilo
+  and Diccionario), and the filled buttons'
+  light greenish text on the deep #295017
+  container grated. Both points landed as their
+  own pieces; nothing else changes, and no
+  behaviour moves.
+- **Divider hairlines inside grouped blocks
+  (PR #231).** The Appearance hairline was an
+  ad-hoc `HorizontalDivider` in SettingsScreen
+  (Material3's default 1 dp, `outlineVariant`,
+  no insets of its own — the group card's 16 dp
+  content padding insets it), present at four
+  seats. It is now factored into the kit as
+  `AuraBlockDivider`
+  (`ui/components/AuraBlockDivider.kt`: the
+  same divider with the thickness stated
+  explicitly, so the value is pinnable), and
+  Settings consumes it at its four seats with
+  zero visual change. New seats follow the
+  derived rule — a hairline between consecutive
+  sibling rows of a grouped block, the
+  distribution Mountain's closing captures
+  show: Settings' General group gains five,
+  between its six consecutive switch rows (the
+  one run Miguel's capture showed
+  unseparated); Home's setup card gains two,
+  between its three rows; the Style context
+  card gains one, between its manual zone and
+  its automatic zone; the Dictionary candidate
+  rows gain one above each candidate after the
+  first; and the Models language card gains
+  one between its picker row and its translate
+  switch — the direct analogue of Tema/Idioma.
+  Deliberately unseparated, each reasoned in
+  the piece's inventory: headed sub-sections,
+  the radio options of a single control, items
+  carrying their own containers (correction
+  cards, term chips — the parked D1
+  untouched), prose (the VC-4 rhythm governs
+  it), single-purpose cards and dialogs. Six
+  new structural pins guard the factored
+  values and the seats, including a tree
+  inventory that keeps `AuraBlockDivider.kt`
+  the only raw `HorizontalDivider(` call under
+  `ui/`.
+- **Filled buttons wear Mountain's button
+  register; selection keeps the container
+  (PR #232).** The RF-2 measurement settled
+  what Miguel's eye had caught: in Mountain,
+  the #295017 / #C0F0A5 pair is the
+  selection/state register — its bar block,
+  its selected chips, its selected option
+  card, sampled on four surfaces — while every
+  action button wears bright green with dark
+  text #123802, flat #A5D48B (its themed
+  FilledButton: «Crear», «Comenzar Ahora») or
+  the house gradient on its hero CTAs. VC-1
+  had applied the selection register to the
+  buttons; the pair's contrast was never the
+  issue (7.21:1, AAA) — the green-on-green
+  read was. Miguel decided option A, the
+  ordinary button: `AuraButton` returns to
+  `primary` / `onPrimary` through
+  `ButtonDefaults.buttonColors` — flat
+  #A5D48B with #123802 text — inherited by its
+  twenty-one call sites untouched, and the
+  bubble card's Insert button takes the same
+  pair; the squircle shapes from the
+  correction pass stay, and the bubble card's
+  recording disc keeps its resting container
+  colours (it is not the Insert button and was
+  outside the decision's scope). The boundary
+  is explicit: the bar block and `AuraChip`'s
+  selected state keep the container register,
+  which is selection's — the chip file is
+  unmodified, both of its branches verified.
+  VC-1's pin is renamed to state the decided
+  rule
+  (`filledButtonsWearThePrimaryRegisterAndSelectionKeepsTheContainer`)
+  at the same strength, keeping its `ui/`-tree
+  inventory so no third raw filled `Button(`
+  can appear.
+
 ## [1.3.8] - 2026-12-19 (versionCode 74)
 
 ### Changed

@@ -1,13 +1,9 @@
-# Aura Transcribe v1.3.8
+# Aura Transcribe v1.3.9
 
-Aura Transcribe 1.3.8 is a visual correction release: the same app, given the reference design's sense of measure.
+Aura Transcribe 1.3.9 is a refinement release: two details, put right by looking closely.
 
-Filled buttons no longer shout. Actions like Use this style, Open notes and the permission grants now sit in the dark green container — deep green with soft, light-green text — instead of a bright solid fill, so the vivid green is saved for accents, switches and the one gradient that earns it.
+Grouped blocks now separate their rows the way Settings' Appearance block already did. The fine hairline between Theme and App language now runs wherever a card gathers several rows — Settings' General group, Home's setup card, the Style context card, the Dictionary's candidate list and the Models language card — drawn by one shared component, so the separation reads the same on every screen.
 
-Capsules are gone. Buttons, chips and the Style context selector now wear the house squircle, with gently squared corners, across the app.
+The filled buttons change register. The deep container green they wore turns out to be the reference design's selection colour — the green of its selected blocks and chips. Its buttons wear flat house green with dark text, and Aura's do now too: Open notes, Use this style, the permission grants and the bubble's Insert are bright again, their lettering dark and calm on the green. The bottom bar's selected block and the selected chips keep the deep green; selection is where it belongs.
 
-The Syne typeface steps back to where it belongs: the main title of each screen. Section headers take a quieter register — small, bold, letterspaced capitals in the house green — and card titles settle at a calmer size, so screens stop reading at poster scale.
-
-Home's hero changes shape. The solid disc becomes a ring in the house gradient around a dark interior, the waveform mark held inside it: presence without the sticker.
-
-The bottom bar's selected block now fills its whole segment, and the Dictionary's long explanations gain breathing room on a shared spacing rhythm. Everything else — history, models, keyboard — works exactly as before.
+Nothing else changes. Dictation, history, models and the keyboard behave exactly as before.
