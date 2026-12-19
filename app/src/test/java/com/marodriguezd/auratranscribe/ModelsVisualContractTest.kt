@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +50,36 @@ class ModelsVisualContractTest {
         assertTrue(source.contains("flat = true"))
         assertFalse(source.contains("AuraCard("))
         assertFalse(source.contains("GlassStrength"))
+    }
+
+    @Test
+    fun theLanguageCardSeparatesItsTwoRowsWithTheKitsHairline() {
+        // The refinement pass of 2026-12-19 (RF-1): the
+        // language card groups two setting rows — the language
+        // picker and the translate switch — the direct analogue
+        // of Settings' Appearance pair (Tema / Idioma), and it
+        // sat unseparated. The kit's block hairline now divides
+        // the two, below the picker and above the switch row,
+        // which keeps its own top air. The screen's other
+        // cards take none: each is one purpose, one control,
+        // or headed sub-sections whose headings separate.
+        val source = screenSource()
+        val card = source
+            .substringAfter("R.string.models_language_desc")
+            .substringBefore("R.string.models_advanced_section")
+        assertEquals(
+            1,
+            Regex("AuraBlockDivider\\(").findAll(card).count(),
+        )
+        val pickerAt = card.indexOf("ModelsPicker.LANGUAGE")
+        val lineAt = card.indexOf("AuraBlockDivider()")
+        val translateAt = card.indexOf("R.string.models_translate)")
+        assertTrue(pickerAt in 0 until lineAt)
+        assertTrue(lineAt in 0 until translateAt)
+        assertEquals(
+            1,
+            Regex("AuraBlockDivider\\(").findAll(source).count(),
+        )
     }
 
     @Test

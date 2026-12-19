@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +74,37 @@ class StyleVisualContractTest {
         assertTrue(card.contains("R.string.pp_style_example_raw"))
         assertTrue(card.contains("stringResource(profile.exampleRes)"))
         assertTrue(card.contains("Icons.AutoMirrored.Filled.ArrowForward"))
+    }
+
+    @Test
+    fun theContextCardSeparatesItsTwoModesWithTheKitsHairline() {
+        // The refinement pass of 2026-12-19 (RF-1): the
+        // context card groups two sections — the viewed
+        // context's state with its manual «use this style»
+        // action, and the automatic mode with its action and
+        // its explanation — and they sat unseparated, one of
+        // the blocks the maintainer named. The kit's block
+        // hairline (the Appearance pattern) now divides the
+        // two, below the manual action and above the automatic
+        // one; the profile cards below are separate cards and
+        // take none, and inside them the example strip keeps
+        // its own container.
+        val source = mainSource("ui/style/StyleScreen.kt")
+        val card = source.substringAfter("text = state.activeText")
+            .substringBefore("items(state.profiles")
+        assertEquals(
+            1,
+            Regex("AuraBlockDivider\\(").findAll(card).count(),
+        )
+        val useAt = card.indexOf("onUseClick")
+        val lineAt = card.indexOf("AuraBlockDivider(")
+        val autoAt = card.indexOf("onAutoClick")
+        assertTrue(useAt in 0 until lineAt)
+        assertTrue(lineAt in 0 until autoAt)
+        assertEquals(
+            1,
+            Regex("AuraBlockDivider\\(").findAll(source).count(),
+        )
     }
 
     @Test

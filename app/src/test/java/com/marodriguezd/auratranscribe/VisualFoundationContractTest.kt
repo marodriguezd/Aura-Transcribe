@@ -634,4 +634,48 @@ class VisualFoundationContractTest {
             offenders.sorted(),
         )
     }
+
+    @Test
+    fun blockDividerIsTheKitsOneHairlineWithTheAppearanceValues() {
+        // The refinement pass of 2026-12-19 (RF-1): the hairline
+        // Settings' Appearance group has always drawn between
+        // its Tema and Idioma rows — Material3's divider at
+        // 1 dp in outlineVariant, no insets of its own — is
+        // factored into the kit as the one block divider, so
+        // the grouped blocks the maintainer named (Estilo,
+        // Diccionario, Ajustes' other groups, and the same
+        // shape in Inicio and Modelos) separate their rows
+        // with that exact line and no second divider style can
+        // appear. The values are the Appearance line's own,
+        // stated explicitly in the component.
+        val divider = mainSource("ui/components/AuraBlockDivider.kt")
+        assertTrue(divider.contains("fun AuraBlockDivider("))
+        assertTrue(divider.contains("thickness = 1.dp"))
+        assertTrue(
+            divider.contains(
+                "color = MaterialTheme.colorScheme.outlineVariant"
+            )
+        )
+        // The inventory guard: the kit component is the only
+        // raw HorizontalDivider call site in the whole Compose
+        // UI — every seat consumes AuraBlockDivider, so no
+        // screen can restyle the line on its own.
+        val uiDir = generateSequence(
+            File(System.getProperty("user.dir")).absoluteFile
+        ) { it.parentFile }
+            .map {
+                File(
+                    it,
+                    "app/src/main/java/com/marodriguezd/auratranscribe/ui"
+                )
+            }
+            .first { it.isDirectory }
+        val rawDivider = Regex("HorizontalDivider\\s*\\(")
+        val offenders = uiDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { rawDivider.containsMatchIn(it.readText()) }
+            .map { it.name }
+            .toList()
+        assertEquals(listOf("AuraBlockDivider.kt"), offenders)
+    }
 }
