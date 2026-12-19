@@ -425,6 +425,15 @@ dependencies {
     implementation(libs.androidx.savedstate)
     implementation(libs.androidx.compose.animation.core)
 
+    // Haze: the backdrop capture/blur engine of the glass kit's
+    // backdrop mode (polish pass P1). Consumed only through the kit —
+    // ui/theme/GlassBackdrop.kt provides the source, and
+    // ui/components/AuraGlassSurface.kt paints the effect; no screen
+    // calls the library directly. Apache-2.0; adoption and the
+    // vulnerability check are recorded in THIRD_PARTY_NOTICES.md §4.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+
     // AI post-processing layer (fork addition): HTTP client for the
     // OpenAI-compatible /chat/completions endpoint.
     implementation(libs.okhttp)
