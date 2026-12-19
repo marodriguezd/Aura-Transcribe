@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -441,7 +442,13 @@ private fun StatsRow(entries: List<DictationHistory.Entry>, onClick: () -> Unit)
     ) {
         Text(
             text = stringResource(R.string.home_stats_words, words),
-            style = MaterialTheme.typography.displaySmall,
+            // The stats numeral is the one register Mountain sets in
+            // Syne ExtraBold (its scale headlines stay at Bold): the
+            // displaySmall style already carries the headline family,
+            // so only the weight is raised here.
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontWeight = FontWeight.ExtraBold,
+            ),
         )
         Column(Modifier.padding(start = 12.dp)) {
             Text(
