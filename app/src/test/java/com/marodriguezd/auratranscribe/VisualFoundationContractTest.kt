@@ -571,48 +571,92 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun filledButtonsWearTheContainerRegisterNotSolidPrimary() {
-        // The visual correction pass (2026-12-19): the frames'
-        // filled buttons resolved to Material's default — solid
-        // primary, #A5D48B at full width («Usar este estilo»,
-        // «Abrir notas», «Probar entrada de voz», the permission
-        // buttons) — the garish slab the maintainer struck.
-        // Mountain's measured register for committed actions is
-        // the dark container (#295017 with #C0F0A5 content: its
-        // bar block, its Pomodoro duration chip), its bright
-        // green an accent (switch tracks, ring arcs, tints, one
-        // gradient hero CTA per screen). The register therefore
-        // lives on the shared AuraButton so every call site
-        // inherits it, and on the bubble card's one raw
-        // full-width Button, which keeps its own shape and seat.
+    fun filledButtonsWearThePrimaryRegisterAndSelectionKeepsTheContainer() {
+        // The decided rule (RF-2, 2026-12-19, the maintainer's
+        // option A): a filled BUTTON wears Mountain's button
+        // register — solid primary with onPrimary content
+        // (#A5D48B / #123802 on the dark scheme), the pair on
+        // every action button in Mountain's captures — while
+        // SELECTION keeps the dark container register (#295017
+        // with #C0F0A5 content). The visual correction pass
+        // (VC-1, earlier the same day) had dressed the buttons
+        // in that container, reading Mountain's bar block and
+        // Pomodoro duration chip as its button treatment;
+        // RF-2's pixel measurement showed both are selection
+        // surfaces — Mountain's themed FilledButton is primary /
+        // onPrimary without exception — and the maintainer's
+        // eye struck the green-on-green read the container pair
+        // gave the buttons (its contrast was never the
+        // problem: 7.21:1). So the button register lives on
+        // the shared AuraButton, every call site inherits it,
+        // and the bubble card's one raw full-width Button wears
+        // it too; the bar's selected block and the chips'
+        // selected state keep the container register, asserted
+        // below at the seats this pin can reach.
         val buttons = mainSource("ui/components/AuraButtons.kt")
         assertTrue(
             buttons.contains(
-                "containerColor = MaterialTheme.colorScheme.primaryContainer"
+                "containerColor = MaterialTheme.colorScheme.primary,"
             )
         )
         assertTrue(
             buttons.contains(
-                "contentColor = MaterialTheme.colorScheme.onPrimaryContainer"
+                "contentColor = MaterialTheme.colorScheme.onPrimary,"
             )
         )
+        assertFalse(buttons.contains("colorScheme.primaryContainer"))
+        assertFalse(buttons.contains("colorScheme.onPrimaryContainer"))
         val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
+        val insert = bubbleCard.substringAfter("if (state.insertVisible)")
+            .substringBefore("private fun glassStrengthFor")
         assertTrue(
-            bubbleCard.contains(
-                "containerColor = MaterialTheme.colorScheme.primaryContainer"
+            insert.contains(
+                "containerColor = MaterialTheme.colorScheme.primary,"
             )
         )
         assertTrue(
-            bubbleCard.contains(
-                "contentColor = MaterialTheme.colorScheme.onPrimaryContainer"
+            insert.contains(
+                "contentColor = MaterialTheme.colorScheme.onPrimary,"
             )
         )
+        assertFalse(insert.contains("colorScheme.primaryContainer"))
+        assertFalse(insert.contains("colorScheme.onPrimaryContainer"))
+        // Selection keeps the container register: the bar's
+        // selected block defaults to it, and the chip paints
+        // it when selected in both its branches (the
+        // FilterChip's selected colours and the static chip's
+        // selected surface/content pair).
+        val indicator = mainSource("ui/components/AuraSelectedIndicator.kt")
+        assertTrue(
+            indicator.contains(
+                "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"
+            )
+        )
+        assertTrue(
+            indicator.contains(
+                "contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer"
+            )
+        )
+        val chip = mainSource("ui/components/AuraChip.kt")
+        assertTrue(
+            chip.contains(
+                "selectedContainerColor = MaterialTheme.colorScheme.primaryContainer"
+            )
+        )
+        assertTrue(
+            chip.contains(
+                "selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer"
+            )
+        )
+        assertTrue(chip.contains("colorScheme.primaryContainer"))
+        assertTrue(chip.contains("colorScheme.onPrimaryContainer"))
         // The inventory guard: those two files are the only raw
         // filled Button( call sites in the whole Compose UI, so
-        // no filled button anywhere can fall back to the
-        // solid-primary default — every other button seat is an
+        // no filled button anywhere can fall back to an
+        // unregistered fill — every other button seat is an
         // AuraButton, an AuraTextButton, an OutlinedButton or an
-        // IconButton, none of which paints a primary fill.
+        // IconButton, none of which paints a filled register of
+        // its own.
         val uiDir = generateSequence(
             File(System.getProperty("user.dir")).absoluteFile
         ) { it.parentFile }
