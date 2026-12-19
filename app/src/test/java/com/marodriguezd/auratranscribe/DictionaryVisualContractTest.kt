@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,6 +125,31 @@ class DictionaryVisualContractTest {
         assertTrue(field.contains("RoundedCornerShape(16.dp)"))
         assertFalse(field.contains("RoundedCornerShape(50)"))
         assertTrue(source.contains("OutlinedTextField"))
+    }
+
+    @Test
+    fun candidateRowsAreSeparatedByTheKitsHairline() {
+        // The refinement pass of 2026-12-19 (RF-1): the
+        // learned candidates are sibling rows stacked directly
+        // under their section header — a word with its accept
+        // and discard actions, row after row with nothing
+        // between them, one of the blocks the maintainer
+        // named. Every candidate after the first now takes
+        // the kit's block hairline above it (the Appearance
+        // pattern), spanning the list's content width. The
+        // families below take none: the corrections are
+        // separate cards and the terms are chips, each already
+        // its own container.
+        val source = screenSource()
+        val candidates = source
+            .substringAfter("itemsIndexed(state.candidates")
+            .substringBefore("DictionarySectionHeader(")
+        assertTrue(candidates.contains("if (index > 0)"))
+        assertTrue(candidates.contains("AuraBlockDivider()"))
+        assertEquals(
+            1,
+            Regex("AuraBlockDivider\\(").findAll(source).count(),
+        )
     }
 
     @Test

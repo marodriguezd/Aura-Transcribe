@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -323,6 +324,33 @@ class HomeVisualContractTest {
         assertTrue(dialog.contains("AuraTextButton(onClick = onConfirm)"))
         assertTrue(dialog.contains("AuraTextButton(onClick = onDismiss)"))
         assertTrue(dialog.contains("android.R.string.cancel"))
+    }
+
+    @Test
+    fun setupCardStepsAreSeparatedByTheKitsHairline() {
+        // The refinement pass of 2026-12-19 (RF-1): the setup
+        // card stacks three sibling step rows with nothing
+        // between them; they take the kit's block hairline —
+        // the Appearance pattern — between each pair, spanning
+        // the card's content width like the original. The
+        // card's title and subtitle head the block and take no
+        // line above the first row.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val card = source.substringAfter("private fun SetupCard")
+            .substringBefore("private fun AmberCard")
+        assertEquals(
+            2,
+            Regex("AuraBlockDivider\\(").findAll(card).count(),
+        )
+        val modelAt = card.indexOf("R.string.setup_step_model")
+        val firstLineAt = card.indexOf("AuraBlockDivider()")
+        val overlayAt = card.indexOf("R.string.setup_step_overlay")
+        val lastLineAt = card.lastIndexOf("AuraBlockDivider()")
+        val accessibilityAt = card.indexOf("R.string.setup_step_accessibility")
+        assertTrue(modelAt in 0 until firstLineAt)
+        assertTrue(firstLineAt in 0 until overlayAt)
+        assertTrue(overlayAt in 0 until lastLineAt)
+        assertTrue(lastLineAt in 0 until accessibilityAt)
     }
 
     @Test
