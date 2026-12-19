@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 val PrimaryLight = Color(0xFF3B6328)
@@ -83,3 +84,20 @@ val InverseOnSurfaceDark = Color(0xFF1B1C22)
 // sample: Mountain has no sampled light render.
 val BarUnselectedContentDark = Color(0xFFE2E1EC)
 val BarUnselectedContentLight = Color(0xFF363D30)
+
+// Mountain's large primary surfaces are never a flat fill: its
+// primary button measures as a left-to-right gradient
+// #A3D58F → #95D69D → #88D8AC with dark content on top (#123802,
+// the dark scheme's onPrimary) — sampled from Mountain's rendered
+// device captures (polish audit, 2026-12-19, §1.1). The three
+// stops are the house tokens of that gradient; the surfaces
+// whose primary register it is (the home hero, the IME's record
+// button at rest) paint from them, never from a flat green.
+val MountainGradientStart = Color(0xFFA3D58F)
+val MountainGradientMid = Color(0xFF95D69D)
+val MountainGradientEnd = Color(0xFF88D8AC)
+
+// The gradient as Mountain paints it: horizontal, left to right.
+val MountainPrimaryGradient: Brush = Brush.horizontalGradient(
+    listOf(MountainGradientStart, MountainGradientMid, MountainGradientEnd),
+)
