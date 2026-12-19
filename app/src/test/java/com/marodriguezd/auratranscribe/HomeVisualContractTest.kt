@@ -305,4 +305,37 @@ class HomeVisualContractTest {
         assertTrue(dialog.contains("AuraTextButton(onClick = onDismiss)"))
         assertTrue(dialog.contains("android.R.string.cancel"))
     }
+
+    @Test
+    fun statsCounterAutoFitsOnOneLine() {
+        // Miguel's option A (2026-12-19): the lifetime counter
+        // is one line of displaySmall Syne beside the detail
+        // column, and nothing protected it — with "0 words" it
+        // already nearly touched the column on the A059, and a
+        // real count would wrap or squeeze the column. The
+        // counter now sits in the row's weighted slot (the
+        // column is measured first, at its own width), is
+        // measured at its base size and is shrunk by the pure
+        // HomeStatsFit decision to the width the slot leaves
+        // it; the line itself is single by construction.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val row = source.substringAfter("private fun StatsRow")
+            .substringBefore("private fun PipelineCard")
+        assertTrue(row.contains("stringResource(R.string.home_stats_words, words)"))
+        assertTrue(row.contains("Modifier.weight(1f, fill = false)"))
+        assertTrue(row.contains("rememberTextMeasurer()"))
+        assertTrue(row.contains("HomeStatsFit.fontSizeSp("))
+        assertTrue(row.contains("maxLines = 1"))
+        assertTrue(row.contains("softWrap = false"))
+        // The register and the detail column are untouched:
+        // the same ExtraBold displaySmall, the same two lines.
+        assertTrue(row.contains("MaterialTheme.typography.displaySmall"))
+        assertTrue(row.contains("FontWeight.ExtraBold"))
+        assertTrue(row.contains("R.string.home_stats_spoken_so_far"))
+        assertTrue(row.contains("R.string.home_stats_detail"))
+        // The floor is the pure object's pinned constant.
+        val presentation = mainSource("ui/home/HomeStatusPresentation.kt")
+        assertTrue(presentation.contains("object HomeStatsFit"))
+        assertTrue(presentation.contains("const val MIN_FONT_SIZE_SP: Float = 18f"))
+    }
 }
