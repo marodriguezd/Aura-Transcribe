@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.paparazzi)
     id("com.github.jk1.dependency-license-report") version "3.1.4"
 }
 
@@ -652,6 +653,13 @@ dependencies {
 
     // Unit test harness
     testImplementation(libs.junit)
+    // Paparazzi (piece R1): renders Compose screens to PNG goldens on
+    // the JVM (layoutlib) inside the plain unit-test phase, so visual
+    // drift fails the gauntlet like any other guardrail. Test-only;
+    // the plugin above wires its record/verify tasks. Apache-2.0;
+    // adoption and the vulnerability check are recorded in
+    // THIRD_PARTY_NOTICES.md §4.
+    testImplementation(libs.paparazzi)
     // Controlled HTTP server for the post-processing cancellation-isolation
     // tests (P0.1) and payload/fallback tests (P1.3).
     testImplementation(libs.okhttp.mockwebserver)

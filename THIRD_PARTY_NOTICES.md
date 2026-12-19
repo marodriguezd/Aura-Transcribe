@@ -210,6 +210,27 @@ artifacts). The resolved inventory above was regenerated before this
 adoption; its counts are refreshed at the next `:app:generateLicenseReport`
 regeneration (§8).
 
+`app.cash.paparazzi:paparazzi` and `app.cash.paparazzi:paparazzi-gradle-plugin`
+**1.3.5** ([Paparazzi](https://github.com/cashapp/paparazzi), Copyright
+Cash App and the Paparazzi project contributors) are **Apache-2.0**; the
+Apache-2.0 text ships as
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). Paparazzi is the
+render harness of piece R1: it renders the Compose screens to PNG goldens
+inside the JVM unit tests (layoutlib), so a visual change is reviewed in
+render and golden drift fails the gauntlet like any other guardrail. It is
+**test-only** — a `testImplementation` dependency and a build plugin; it
+never enters the release runtime classpath, is not packaged into the
+APK/AAB, and so does not appear in the resolved inventory above. The
+maintainer approved the adoption on 2026-12-20 under the house library
+policy, on the same single condition as Haze. The adoption check of
+2026-12-20 queried the OSV database for `app.cash.paparazzi:paparazzi`,
+`:paparazzi-gradle-plugin`, `:paparazzi-preview-runtime` and
+`:paparazzi-agent` at 1.3.5: **no known vulnerabilities were returned for
+any of them**. 1.3.5 is the latest fully stable release (the 2.0.0 line
+is alpha-only, and previews are never adopted). Its layoutlib transitives
+are Google's own Android tooling artifacts, resolved only on the test
+classpath.
+
 `okhttp` 4.12.0 also packages `okhttp3/internal/publicsuffix/publicsuffixes.gz`,
 compiled from **The Public Suffix List**, which is distributed under the
 **Mozilla Public License 2.0** (MPL-2.0). OkHttp's own `NOTICE` for it travels
