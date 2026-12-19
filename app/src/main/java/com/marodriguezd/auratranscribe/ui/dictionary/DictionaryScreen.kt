@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -243,7 +246,13 @@ fun DictionaryScreen(
             )
         }
         item {
-            OutlinedTextField(
+            // The corrections search in the flat register (the
+            // similarity pass, 2026-12-19): a filled field on
+            // the card step, no outline and no indicator — the
+            // same move as Home's history search. The filter
+            // behaviour is the old field's exactly; the dialog
+            // fields keep their outline, being modal furniture.
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
@@ -252,6 +261,14 @@ fun DictionaryScreen(
                 singleLine = true,
                 enabled = state.loaded,
                 shape = RoundedCornerShape(50),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }
@@ -486,12 +503,15 @@ private fun TermChip(
     }
 }
 
-/** One correction as a glass card in the from → to shape: a pair
+/** One correction as a flat card in the from → to shape: a pair
  *  line shows its misheard form muted, the arrow, and its intended
  *  form plain; a line that is not a pair shows as it is, with no
  *  arrow invented for it. The learned caption rides inside the
  *  card, and edit/delete keep their visible buttons at the end —
- *  the same dialogs behind them as the rows had. */
+ *  the same dialogs behind them as the rows had. The card sits
+ *  in flow, so it wears the flat register (the similarity pass,
+ *  2026-12-19); the term chips above it keep their glass — their
+ *  register is the parked D1 question, not this pass's. */
 @Composable
 private fun CorrectionCard(
     line: String,
@@ -503,6 +523,7 @@ private fun CorrectionCard(
 ) {
     AuraGlassSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        flat = true,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
