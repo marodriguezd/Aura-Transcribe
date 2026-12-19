@@ -606,11 +606,12 @@ private fun languageLabel(tag: String): String =
     }
 
 // One group of the S1 grammar: the group's green heading over its
-// tinted-glass card (the kit's AuraGlassSurface at its standard
-// strength and squircle), the controls inside keeping their flat
-// list form with the card's own inset. The five groups render
-// through this one shape, in the pinned order the contract test
-// holds (SettingsVisualContractTest).
+// flat card (the kit's AuraGlassSurface in its flat register and
+// squircle — the group sits in flow, the similarity pass,
+// 2026-12-19), the controls inside keeping their flat list form
+// with the card's own inset. The five groups render through this
+// one shape, in the pinned order the contract test holds
+// (SettingsVisualContractTest).
 @Composable
 private fun SettingsGroup(
     @StringRes headingRes: Int,
@@ -619,7 +620,7 @@ private fun SettingsGroup(
 ) {
     Column {
         GroupHeading(headingRes, top = top)
-        AuraGlassSurface(modifier = Modifier.fillMaxWidth()) {
+        AuraGlassSurface(modifier = Modifier.fillMaxWidth(), flat = true) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 content()
             }

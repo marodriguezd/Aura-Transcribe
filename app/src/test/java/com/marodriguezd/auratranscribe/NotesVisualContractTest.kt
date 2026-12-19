@@ -8,7 +8,7 @@ import org.junit.Test
  * Structural pins for the visual phase's V3 Notas (DV-6.5 · N1
  * «Lectura primero»), in the [RepoSource] pattern of
  * `HomeVisualContractTest`: the properties no JVM seam can
- * exercise — the reading cards' glass, the T3 headline, the date
+ * exercise — the reading cards' flat step, the T3 headline, the date
  * at the foot, the actions' survival — are pinned against the
  * sources. The runtime-testable card reading has its own suite
  * (`NoteCardPresentationTest`).
@@ -44,12 +44,14 @@ class NotesVisualContractTest {
     }
 
     @Test
-    fun notesAreTintedGlassReadingCards() {
-        // Kit glass, the title/body reading coming from the
+    fun notesAreFlatReadingCards() {
+        // The kit's flat register (the similarity pass,
+        // 2026-12-19), the title/body reading coming from the
         // JVM-tested presentation model, the whole card still
         // copying on tap as the old row did.
         val card = cardSource()
         assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("NoteCardPresentation.cardFor(note.text)"))
         assertTrue(card.contains(".clickable(onClick = onCopy)"))
         assertTrue(card.contains("card.title"))

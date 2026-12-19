@@ -31,7 +31,11 @@ class DictionaryVisualContractTest {
     @Test
     fun termsAreGreenGlassChipsWithTheHouseGlyph() {
         // The terms family: kit glass tinted with the primary
-        // container, pill-shaped, carrying the Aura mark.
+        // container, pill-shaped, carrying the Aura mark. The
+        // chips keep the glass on purpose: their register
+        // (glass vs tonal) is the maintainer's parked D1
+        // question, expressly outside the similarity pass —
+        // so the flat mode must NOT appear in the chip.
         val source = screenSource()
         val chip = source.substringAfter("private fun TermChip")
             .substringBefore("private fun CorrectionCard")
@@ -40,21 +44,46 @@ class DictionaryVisualContractTest {
         assertTrue(chip.contains("shape = CircleShape"))
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
         assertTrue(chip.contains("Icons.Filled.Close"))
+        assertFalse(chip.contains("flat = true"))
     }
 
     @Test
-    fun correctionsAreGlassCardsWithTheArrow() {
-        // The corrections family: kit glass cards whose pair
-        // shape comes from the JVM-tested presentation model,
-        // with the arrow between the two forms.
+    fun correctionsAreFlatCardsWithTheArrow() {
+        // The corrections family: flat cards (the similarity
+        // pass, 2026-12-19) whose pair shape comes from the
+        // JVM-tested presentation model, with the arrow between
+        // the two forms.
         val source = screenSource()
         val card = source.substringAfter("private fun CorrectionCard")
             .substringBefore("private fun EntryEditDialog")
         assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("DictionaryWordPresentation.cardFor(line)"))
         assertTrue(card.contains("Icons.AutoMirrored.Filled.ArrowForward"))
         assertTrue(card.contains("DictionaryWordCard.Pair"))
         assertTrue(card.contains("DictionaryWordCard.Single"))
+    }
+
+    @Test
+    fun correctionsSearchIsTheFlatFilledField() {
+        // The corrections search wears the flat register like
+        // Home's: a filled field on the card step, no outline
+        // and no indicator. The dialogs' fields are modal
+        // furniture and keep their outline — the screen still
+        // names OutlinedTextField for them.
+        val source = screenSource()
+        // The window spans the whole field construction: in
+        // the call's argument order the placeholder (the hint)
+        // precedes the colors block, so the container step
+        // and the transparent indicators sit past the anchor.
+        val field = source.substringBefore("R.string.cw_search_hint")
+            .takeLast(900) +
+            source.substringAfter("R.string.cw_search_hint").take(900)
+        assertTrue(field.contains("TextField("))
+        assertFalse(field.contains("OutlinedTextField"))
+        assertTrue(field.contains("surfaceContainerLow"))
+        assertTrue(field.contains("Color.Transparent"))
+        assertTrue(source.contains("OutlinedTextField"))
     }
 
     @Test

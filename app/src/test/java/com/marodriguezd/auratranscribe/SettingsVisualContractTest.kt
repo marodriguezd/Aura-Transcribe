@@ -9,7 +9,7 @@ import org.junit.Test
  * Structural pins for the visual phase's V3 Ajustes (DV-6.4 ·
  * S1 «Grupos en cristal»), in the [RepoSource] pattern of
  * `HomeVisualContractTest`: S1 is skin, not architecture, so what
- * no JVM seam can exercise — the five groups rendered as glass
+ * no JVM seam can exercise — the five groups rendered as flat
  * cards through one shape, the inventory's exact order inside
  * them, every control still wired to its activity action — is
  * pinned against the sources. The group inventory and order are
@@ -32,10 +32,10 @@ class SettingsVisualContractTest {
     }
 
     @Test
-    fun theFiveGroupsAreGlassCardsThroughOneShape() {
+    fun theFiveGroupsAreFlatCardsThroughOneShape() {
         // Every group renders through SettingsGroup, whose only
-        // surface is the kit's glass; the flat list's bare heading
-        // items are gone.
+        // surface is the kit's flat register (the similarity
+        // pass, 2026-12-19); the bare heading items are gone.
         val source = screenSource()
         assertEquals(
             5,
@@ -45,6 +45,7 @@ class SettingsVisualContractTest {
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
         assertTrue(helper.contains("AuraGlassSurface("))
+        assertTrue(helper.contains("flat = true"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")

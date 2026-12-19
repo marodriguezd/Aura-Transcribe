@@ -29,7 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,7 +67,6 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
 import com.marodriguezd.auratranscribe.ui.theme.AuraPrimarySurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientContent
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientEnd
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientMid
@@ -144,7 +144,13 @@ fun HomeScreen(
             }
         }
         item {
-            OutlinedTextField(
+            // The search field in the flat register (the
+            // similarity pass, 2026-12-19): a filled field on
+            // the card step with no outline and no indicator —
+            // in flow, Mountain's surfaces carry no border, and
+            // the field is one of them. The search behaviour is
+            // the old field's exactly.
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -152,6 +158,13 @@ fun HomeScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }
@@ -229,17 +242,20 @@ private fun SetupCard(
 }
 
 // The amber protagonist card of the status zone (DV-2 + DV-6.1's
-// failure rule): the kit's glass at Strong strength over the
-// tertiary container — the deep amber of the dark scheme, its M3
-// tonal derivation in light (DV-5) — with the body text held on
-// the surface color so only the title carries the amber voice.
-// A problem is a state, and this is how a state looks on Home.
+// failure rule): the kit's flat register over the tertiary
+// container — the deep amber of the dark scheme at full step,
+// its M3 tonal derivation in light (DV-5) — with the body text
+// held on the surface color so only the title carries the amber
+// voice. The card sits in flow, so it takes the flat finish
+// (the similarity pass, 2026-12-19); the amber itself is the
+// state signal and keeps its full voice. A problem is a state,
+// and this is how a state looks on Home.
 @Composable
 private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     AuraGlassSurface(
         modifier = modifier,
+        flat = true,
         tint = MaterialTheme.colorScheme.tertiaryContainer,
-        strength = GlassStrength.Strong,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface
@@ -250,7 +266,7 @@ private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 // The slim status line: the pipeline's one status sentence and its
-// readiness dot in tinted glass, the sentence headed by the active
+// readiness dot on the flat step, the sentence headed by the active
 // model's catalogue name when one is known. Single-line by
 // contract — the sentence truncates with an ellipsis rather than
 // wrapping, so the zone stays one line tall however long a locale
@@ -258,7 +274,7 @@ private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> 
 @Composable
 private fun StatusLine(pipeline: HomePipelineState) {
     val statusRes = pipeline.statusRes ?: return
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp), flat = true) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -509,11 +525,12 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     }
 }
 
-// One history entry as a tinted-glass card (DV-6.1): the surface
-// chip at the left, the day-and-time caption with the measured
-// duration at its right when the surface recorded one, and the
-// text as calm reading. The whole card keeps the row's copy tap;
-// the delete button and the raw-text expander keep their actions.
+// One history entry as a flat card (DV-6.1; the flat register
+// since the similarity pass, 2026-12-19): the surface chip at
+// the left, the day-and-time caption with the measured duration
+// at its right when the surface recorded one, and the text as
+// calm reading. The whole card keeps the row's copy tap; the
+// delete button and the raw-text expander keep their actions.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
@@ -522,7 +539,7 @@ private fun HistoryEntryCard(
     onDelete: () -> Unit,
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 12.dp), flat = true) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -646,7 +663,7 @@ private fun EntryGlyphChip(surface: String?) {
 
 @Composable
 private fun NotesCard(onClick: () -> Unit) {
-    AuraGlassSurface {
+    AuraGlassSurface(flat = true) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(

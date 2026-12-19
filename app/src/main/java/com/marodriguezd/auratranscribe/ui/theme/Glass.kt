@@ -19,6 +19,16 @@ import androidx.compose.ui.unit.dp
  * suggestion at the edges, corners are squircle at 24–28 dp, the edge
  * is a subtle 1 dp hairline, and a soft sheen falls from the top.
  * Text on the glass is the scheme's `onSurface` (#ECE8E5 on dark).
+ *
+ * The tint has two finishes, split by seat (the similarity pass,
+ * 2026-12-19, deciding the polish audit's parked I4): the recipe
+ * above is the *floating* finish — bar, dialogs, panels and the
+ * window surfaces, where something real sits behind the tint. In
+ * flow, the same component paints the *flat* register: the tint
+ * token itself as an opaque tonal step, no hairline and no sheen,
+ * which is Mountain's measured in-flow language (its cards are
+ * #1A1B23 flat, separated by tone alone). One tint, two depths;
+ * the finish is the surface's seat, never a per-screen choice.
  */
 object AuraGlass {
 
