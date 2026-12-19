@@ -47,6 +47,7 @@ import com.marodriguezd.auratranscribe.LocalePrefs
 import com.marodriguezd.auratranscribe.MicLevelView
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitlePrefs
+import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
@@ -166,7 +167,7 @@ fun SettingsScreen(
     val languageTags = remember { listOf(LocalePrefs.AUTO) + LocalePrefs.SUPPORTED }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = AuraBarClearance),
     ) {
         item {
             Text(
