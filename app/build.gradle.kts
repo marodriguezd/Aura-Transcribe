@@ -52,6 +52,28 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 70 = v1.3.4 (2026-12-19): the material pass —
+        // the glass stops imitating and starts frosting. A polish
+        // audit measured Mountain's rendered device captures
+        // against every surface and found the tint-only glass
+        // wanting; the kit now carries a real backdrop mode on
+        // Haze 2.2.0 (Apache-2.0, adopted under the maintainer's
+        // library policy after a clean OSV vulnerability check),
+        // and the bottom bar floats over the content so what
+        // scrolls beneath it blurs through the glass, while
+        // dialogs frost the screen behind them through their own
+        // windows; surfaces the mode does not reach keep the
+        // pre-pass tint chain verbatim as the fallback. The Home
+        // hero and the IME's record button trade their flat bright
+        // fills for Mountain's measured primary gradient (#A3D58F
+        // → #95D69D → #88D8AC, dark #123802 content) — the old
+        // scheme pair measured iso-luminant (≈190 at both ends),
+        // which is why the disc read as candy — with the depth
+        // moved inside (top sheen, dark edge, foot shadow) and
+        // the invisible halo gone; the active Style profile's
+        // protagonism is the house container fill (#295017) now,
+        // not a ring. Updates 1.3.3 in place: same identity,
+        // same key.
         // versionCode 69 = v1.3.3 (2026-12-19): the polish pass from
         // real use of 1.3.2. The keyboard's dictation panel gains
         // real frosted glass — blur-behind is feasible on the IME's
@@ -185,8 +207,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 69
-        versionName = "1.3.3"
+        versionCode = 70
+        versionName = "1.3.4"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
