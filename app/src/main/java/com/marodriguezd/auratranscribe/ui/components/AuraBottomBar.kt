@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleLarge
@@ -71,13 +72,33 @@ enum class AuraDestination(
 // snapping to a role; the light half is the same relative
 // position derived over the light scheme's pair (DV-5 L2).
 // The bar is also the kit's first backdrop consumer (polish pass
-// P1): it opts into AuraGlassSurface's backdrop mode, so once the
-// shell floats it over scrolling content (piece P4) the glass
-// frosts for real. In its current in-flow seat the capture region
-// behind it is the shell's own background, so it renders as the
-// tint alone until then — the foundation is wired and live; the
-// visible frost arrives with the seat change, not with a second
-// kit change.
+// P1): it opts into AuraGlassSurface's backdrop mode, and since
+// piece P4 the shell floats it over the scrolling destination
+// content — out of the Scaffold's in-flow bottomBar slot — so
+// the glass frosts the content passing behind it for real, the
+// arrangement Mountain's bar measures with. Where the platform
+// renders no capture (pre-31, or no source provided), the same
+// glass is the tint alone: the pre-P1 rendering, never a fake.
+/**
+ * The end clearance the destination lists keep now that the bar
+ * floats (polish piece P4): the bar's full footprint above the
+ * content's bottom edge — 8 dp of top padding, the 64 dp glass
+ * (the 56 dp block inside its 4 dp row padding) and 12 dp of
+ * bottom padding. The navigation-bar inset cancels out of the
+ * arithmetic: the bar pads itself by it (`navigationBarsPadding`
+ * below) and the shell insets the content by the same inset, so
+ * both measure from the same line. On top of the footprint, the
+ * 24 dp end gap the destination lists have always kept: a list
+ * scrolled to its end rests its last item exactly where the
+ * in-flow seat rested it — 24 dp above the bar's outer top
+ * edge — while mid-scroll items pass behind the glass and frost.
+ * Every destination's root list carries this as its bottom
+ * content padding; the number lives here, next to the geometry
+ * it is computed from, so the seat and the clearance cannot
+ * drift apart silently — the contract tests pin the value.
+ */
+val AuraBarClearance: Dp = 108.dp
+
 @Composable
 fun AuraBottomBar(
     selected: AuraDestination,
