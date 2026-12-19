@@ -55,6 +55,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
@@ -623,6 +624,7 @@ fun ModelsScreen(
             onDismissRequest = onLinksDismiss,
             title = { Text(stringResource(R.string.models_links_title)) },
             text = {
+                FrostedDialogWindow()
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     links.forEachIndexed { index, row ->
                         if (row.showRing) {
@@ -662,6 +664,7 @@ fun ModelsScreen(
             onDismissRequest = onRecommendationsDismiss,
             title = { Text(stringResource(R.string.models_recommendations)) },
             text = {
+                FrostedDialogWindow()
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DialogHeader(R.string.modelpack_dialog_title)
                     recommendations.packs.forEachIndexed { index, row ->
@@ -716,6 +719,7 @@ fun ModelsScreen(
             onDismissRequest = onEngineOptionsDismiss,
             title = { Text(stringResource(R.string.modelpack_choose_engine_title)) },
             text = {
+                FrostedDialogWindow()
                 Column {
                     engineOptions.forEachIndexed { index, label ->
                         Row(
@@ -742,7 +746,10 @@ fun ModelsScreen(
         AlertDialog(
             onDismissRequest = onDeleteDismiss,
             title = { Text(stringResource(R.string.models_delete)) },
-            text = { Text(stringResource(R.string.models_delete_confirm, deleteTarget)) },
+            text = {
+                FrostedDialogWindow()
+                Text(stringResource(R.string.models_delete_confirm, deleteTarget))
+            },
             confirmButton = {
                 AuraTextButton(onClick = onDeleteConfirm) {
                     Text(stringResource(android.R.string.ok))
@@ -759,7 +766,10 @@ fun ModelsScreen(
         AlertDialog(
             onDismissRequest = onImportBadDismiss,
             title = { Text(stringResource(R.string.models_import_bad_title)) },
-            text = { Text(stringResource(R.string.models_import_bad_body)) },
+            text = {
+                FrostedDialogWindow()
+                Text(stringResource(R.string.models_import_bad_body))
+            },
             confirmButton = {
                 AuraTextButton(onClick = onImportBadDismiss) {
                     Text(stringResource(android.R.string.ok))
@@ -771,7 +781,10 @@ fun ModelsScreen(
         AlertDialog(
             onDismissRequest = onUnverifiedDismiss,
             title = { Text(unverifiedPackTitle) },
-            text = { Text(stringResource(R.string.modelpack_unverified_confirm)) },
+            text = {
+                FrostedDialogWindow()
+                Text(stringResource(R.string.modelpack_unverified_confirm))
+            },
             confirmButton = {
                 AuraTextButton(onClick = onUnverifiedConfirm) {
                     Text(stringResource(R.string.modelpack_redownload))
@@ -1078,6 +1091,7 @@ private fun PickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
+            FrostedDialogWindow()
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEachIndexed { index, label ->
                     Row(
