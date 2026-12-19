@@ -133,6 +133,7 @@ fun StyleScreen(
         item {
             AuraGlassSurface(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                flat = true,
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
@@ -258,13 +259,13 @@ private fun ContextTabs(
 // deliberate choice as in Inicio's history cards.
 //
 // The card the viewed context resolves to is the stack's
-// protagonist by fill, not by frame: its glass is tinted with the
-// scheme's primaryContainer — the house selection register, the
-// fill the bottom bar's selected block wears (#295017 on the dark
-// scheme) — painted through the same glass chain (the recipe's
-// strength, hairline and sheen), so the fill is the card's own
-// background and its content colour resolves to
-// onPrimaryContainer. There is no ring around the glass and no
+// protagonist by fill, not by frame: its flat step is filled with
+// the scheme's primaryContainer — the house selection register,
+// the fill the bottom bar's selected block wears (#295017 on the
+// dark scheme) — painted through the kit's flat register (the
+// similarity pass, 2026-12-19), so the fill is the card's own
+// background at full step and its content colour resolves to
+// onPrimaryContainer. There is no ring around the card and no
 // badge on top of the fill: Mountain's measured selection is a
 // container fill, its selected surfaces carry no extra badge, and
 // the screen's own state line already names the active profile
@@ -278,6 +279,7 @@ private fun StylePresetCard(
 ) {
     AuraGlassSurface(
         modifier = modifier,
+        flat = true,
         tint = if (profile.resolved) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
