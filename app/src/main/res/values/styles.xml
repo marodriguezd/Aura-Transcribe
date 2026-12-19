@@ -3,7 +3,7 @@
     <!--
       Material 3 DayNight base theme.
 
-      Deliberately no colour overrides. Material 3's own tonal scheme is
+      Almost no colour overrides: Material 3's own tonal scheme is
       internally consistent across light and dark, and DynamicColors
       (App.onCreate) replaces it with the user's wallpaper palette on
       Android 12+. The previous theme overrode only colorPrimary/colorOnPrimary
@@ -12,12 +12,23 @@
       did not match the primary. Using the scheme as designed is what "respect
       Dynamic Color" actually means.
 
+      The one pin is the canvas: the window background is the house
+      fondo (@color/aura_canvas — Mountain's sampled #11131A at night),
+      the same value the Compose scheme paints as its background, so a
+      classic window never frames the app in the wallpaper palette's
+      neutral grey (measured #131313 on the maintainer's device). The
+      pin is a direct colour reference, not a theme attribute, so the
+      dynamic overlay — which rewrites attributes — does not move it.
+      Every other role still comes from the scheme as designed.
+
       System-bar colour is likewise not set here: android:statusBarColor is a
       no-op from API 35 (edge-to-edge is enforced), the bars are made transparent
       by EdgeToEdge.enable() in every Activity, and the light/dark icon
       appearance is provided by the Material 3 DayNight theme itself.
     -->
-    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/aura_canvas</item>
+    </style>
 
     <!-- Voice-input popup (RecognizeActivity): a translucent window so the
          calling app stays visible (and keeps its UI state) behind the compact
@@ -30,10 +41,13 @@
         <item name="android:windowSoftInputMode">stateUnchanged</item>
     </style>
 
-    <!-- Shared toolbar chrome: flat surface, no elevation band, and a
-         consistent title scale across every screen. -->
+    <!-- Shared toolbar chrome: the flat fondo (a direct colour
+         reference to @color/aura_canvas, not ?attr/colorSurface, so
+         the band paints the house background instead of the dynamic
+         palette's neutral grey), no elevation band, and a consistent
+         title scale across every screen. -->
     <style name="AuraToolbar">
-        <item name="android:background">?attr/colorSurface</item>
+        <item name="android:background">@color/aura_canvas</item>
         <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
     </style>
 

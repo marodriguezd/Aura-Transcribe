@@ -9,6 +9,19 @@
       What remains here are the two cases Material 3 genuinely has no role for.
     -->
 
+    <!-- The app canvas (the fondo) for the classic view theme: the
+         toolbar band, the app bars and the activity window background
+         paint this colour directly instead of resolving
+         ?attr/colorSurface, so the classic chrome shares the Compose
+         scheme's background instead of drifting to the wallpaper
+         palette DynamicColors lays over the classic theme (measured
+         on the maintainer's device: a neutral #131313 band over the
+         Compose canvas). This light half is the scheme's light
+         background (#F4F6F0, the DV-5 L2 derivation — Mountain has
+         no sampled light render); the night half in values-night is
+         Mountain's sampled #11131A. -->
+    <color name="aura_canvas">#F4F6F0</color>
+
     <!-- Semantic "ready / granted" indicator. Material 3 ships error / primary /
          secondary / tertiary roles only — there is no success role — so a
          dedicated token is the correct model. Has a brighter night variant. -->
