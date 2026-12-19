@@ -52,13 +52,14 @@ Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcr
   and the 16 dp side margins are the shell's inset (the
   reference measures ≈14 dp, inside sampling noise).
   Mountain's action disc and space chip are not destinations
-  and do not transfer. One delta is stopped, not shipped: the
-  unselected destinations' register — Mountain paints them in
-  a lavender white whose sampled core is #E2E1EC, between
-  `onSurface` and `onSurfaceVariant` and named by neither
-  token; the reference does not settle which token it is, so
-  the choice waits on the maintainer and `onSurfaceVariant`
-  stays.
+  and do not transfer. The unselected destinations' register —
+  Mountain paints them in a lavender white whose sampled core
+  is #E2E1EC, between `onSurface` and `onSurfaceVariant` and
+  named by neither token — ships as the maintainer's decision:
+  the literal #E2E1EC as a named house token
+  (`BarUnselectedContentDark`), with its light counterpart
+  derived at the same relative position over the light scheme
+  (#363D30), not sampled.
 
 ### Fixed
 - **The IME waveform stood still while dictating.** The feed
