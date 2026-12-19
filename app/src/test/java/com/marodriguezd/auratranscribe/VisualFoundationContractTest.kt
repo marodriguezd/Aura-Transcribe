@@ -208,6 +208,37 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun headlineRegistersWearSyneAndBodyKeepsThePlatformFamily() {
+        // Similarity pass (2026-12-19): Project Mountain's headlines
+        // are set in Syne, so Aura bundles Syne as its headline
+        // family — Bold for the headline registers, ExtraBold for
+        // the Home stats numeral — while body, the smaller titles
+        // and labels keep the platform family, as Mountain's body
+        // keeps its clean sans.
+        val type = mainSource("ui/theme/Type.kt")
+        assertTrue(type.contains("val AuraHeadlineFamily = FontFamily("))
+        assertTrue(type.contains("Font(R.font.syne_bold, FontWeight.Bold)"))
+        assertTrue(type.contains("Font(R.font.syne_extrabold, FontWeight.ExtraBold)"))
+        // Seven scale registers (display x3, headline x3,
+        // title-large) plus the two T3 registers wear the family.
+        assertEquals(
+            9,
+            Regex("fontFamily = AuraHeadlineFamily").findAll(type).count(),
+        )
+        // The other nine styles (title-medium/small, body x3,
+        // label x3, the T3 caption) keep the platform family.
+        assertEquals(
+            9,
+            Regex("fontFamily = FontFamily.Default").findAll(type).count(),
+        )
+        // The Home stats numeral is the one ExtraBold consumer:
+        // display-small already carries the family, the row raises
+        // only the weight.
+        val home = mainSource("ui/home/HomeScreen.kt")
+        assertTrue(home.contains("fontWeight = FontWeight.ExtraBold"))
+    }
+
+    @Test
     fun statePanelCarriesNoAnimationImports() {
         // DV-4: on a working surface only the signal animates;
         // the panel that hosts the discrete states must not grow
@@ -337,14 +368,98 @@ class VisualFoundationContractTest {
     }
 
     @Test
+    fun backgroundIsMountainsFondoOnBothThemeHalves() {
+        // The similarity pass (2026-12-19, delta 4): the fondo is
+        // Mountain's sampled #11131A, one register with two
+        // carriers. The Compose scheme carries it as SurfaceDark
+        // and Theme.kt wires the background role from it (the
+        // captures of the 1.3.4 pass measure this canvas exactly
+        // #11131A, as does Mountain's inbox). The classic view
+        // theme carries it as the @color/aura_canvas pair — the
+        // night half is the sampled literal, the light half is
+        // the scheme's light background (the DV-5 L2 derivation;
+        // Mountain has no sampled light render, so no second
+        // sample is invented).
+        val colors = mainSource("ui/theme/Color.kt")
+        assertTrue(colors.contains("val SurfaceDark = Color(0xFF11131A)"))
+        val theme = mainSource("ui/theme/Theme.kt")
+        assertTrue(theme.contains("background = SurfaceDark"))
+        val light = RepoSource.read("app/src/main/res/values/colors.xml")
+        assertTrue(light.contains("<color name=\"aura_canvas\">#F4F6F0</color>"))
+        val night = RepoSource.read("app/src/main/res/values-night/colors.xml")
+        assertTrue(night.contains("<color name=\"aura_canvas\">#11131A</color>"))
+    }
+
+    @Test
+    fun classicCanvasPaintsTheFondoNotTheDynamicSurface() {
+        // The neutral band the maintainer's 1.3.4 captures caught
+        // (#131313, ≈49–104 dp at the top of every MainActivity
+        // destination): the classic chrome resolved
+        // ?attr/colorSurface through a classic theme that
+        // DynamicColors (App.onCreate) covers with the wallpaper
+        // palette, so the toolbar band, the app bars, the two
+        // classic root canvases and every classic window framed
+        // the Compose canvas in a neutral grey Mountain never
+        // paints. The canvas painters now reference the fondo
+        // resource directly — a colour reference the dynamic
+        // overlay, which rewrites attributes, does not move.
+        val styles = RepoSource.read("app/src/main/res/values/styles.xml")
+        assertTrue(
+            styles.contains(
+                "<item name=\"android:windowBackground\">@color/aura_canvas</item>"
+            )
+        )
+        assertTrue(
+            styles.contains(
+                "<item name=\"android:background\">@color/aura_canvas</item>"
+            )
+        )
+        assertFalse(
+            styles.contains(
+                "<item name=\"android:background\">?attr/colorSurface</item>"
+            )
+        )
+        for (layout in listOf(
+            "activity_main.xml",
+            "activity_insights.xml",
+            "activity_post_process_settings.xml",
+            "activity_snippets.xml",
+        )) {
+            val source = RepoSource.read("app/src/main/res/layout/$layout")
+            assertTrue(
+                "$layout: the app bar must paint the fondo",
+                source.contains("android:background=\"@color/aura_canvas\"")
+            )
+        }
+        for (layout in listOf(
+            "activity_accessibility_disclosure.xml",
+            "transcribe_file_activity.xml",
+        )) {
+            val source = RepoSource.read("app/src/main/res/layout/$layout")
+            assertTrue(
+                "$layout: the root canvas must paint the fondo",
+                source.contains("android:background=\"@color/aura_canvas\"")
+            )
+            assertFalse(
+                source.contains("android:background=\"?attr/colorSurface\"")
+            )
+        }
+    }
+
+    @Test
     fun selectedIndicatorIsTheMountainBlock() {
         // The 2026-12-19 alignment pass: the selected marker is
         // Mountain's block — dark-green primaryContainer with its
         // content in onPrimaryContainer, a fixed 56 dp height and
-        // the 20 dp house squircle, never a stadium pill.
+        // the 20 dp house squircle, never a stadium pill. The
+        // similarity pass (SIM-3) caps the width at Mountain's
+        // measured 72 dp, centred in the slot: the block no
+        // longer fills its cell (85 dp on the A059), which is
+        // what read tight against Mountain's airier block.
         val source = mainSource("ui/components/AuraSelectedIndicator.kt")
         assertTrue(source.contains("shape = AuraSquircleBlock"))
         assertTrue(source.contains(".height(56.dp)"))
+        assertTrue(source.contains(".widthIn(max = 72.dp)"))
         assertTrue(
             source.contains(
                 "containerColor: Color = MaterialTheme.colorScheme.primaryContainer"

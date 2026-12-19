@@ -4,7 +4,7 @@
     android:id="@+id/a11y_disclosure_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="@color/aura_canvas">
 
     <LinearLayout
         android:layout_width="match_parent"
