@@ -53,6 +53,19 @@ val ErrorDark = Color(0xFFFFB4AB)
 val OnErrorDark = Color(0xFF601410)
 val ErrorContainerDark = Color(0xFF560D16)
 val OnErrorContainerDark = Color(0xFFFFDAD6)
+// The fondo: Project Mountain's background, sampled from its
+// rendered device captures (the Verdigrís table's fondo — its
+// inbox canvas measures exactly #11131A) and carried as this
+// scheme's surface/background (Theme.kt wires both roles from
+// SurfaceDark, and surfaceDim shares the value). The classic
+// view theme's half of the same register is the @color/aura_canvas
+// resource pair (values / values-night), which the toolbar band,
+// the app bars and the classic window background paint directly —
+// before the similarity pass (2026-12-19) those resolved
+// ?attr/colorSurface through the classic theme and measured a
+// neutral #131313 on the maintainer's device, the wallpaper
+// palette DynamicColors lays over that theme, while this canvas
+// already measured #11131A.
 val SurfaceDark = Color(0xFF11131A)
 val OnSurfaceDark = Color(0xFFFFFFFF)
 val SurfaceVariantDark = Color(0xFF26282E)
