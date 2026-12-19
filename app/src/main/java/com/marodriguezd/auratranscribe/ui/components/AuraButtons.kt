@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,11 +20,24 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-// The primary action of the frames: the house squircle in the theme's
-// primary colours (dark scheme: the light-mint #92D59F with dark
-// text). Colours are MaterialTheme's Button defaults; the wrapper
-// fixes the shape — a clickable is a squircle in this house, never
-// a capsule (the visual correction pass, 2026-12-19).
+// The primary action of the frames: the house squircle wearing
+// the house container register — primaryContainer with
+// onPrimaryContainer content (#295017 / #C0F0A5 on the dark
+// scheme), never solid primary, never a capsule. The visual
+// correction pass (2026-12-19) measured Project Mountain's
+// device captures for both halves: Mountain spends its bright
+// green as an accent (switch tracks, ring arcs, icon and text
+// tints, one gradient hero CTA per screen) and registers
+// committed actions and selections in the dark container — the
+// bottom bar's selected block, the Pomodoro duration chip, the
+// LISTO badge all pair #295017 with #C0F0A5 — and a clickable
+// is a squircle in this house. Aura's frames call this button
+// at full width («Usar este estilo», «Abrir notas», «Probar
+// entrada de voz», the permission buttons), where a solid
+// #A5D48B capsule read as a garish slab; the container register
+// on the squircle is the measured remedy, applied here so every
+// call site inherits it. The disabled colours stay
+// ButtonDefaults' own.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
@@ -35,6 +50,10 @@ fun AuraButton(
         modifier = modifier,
         enabled = enabled,
         shape = AuraSquircleSmall,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
         content = content,
     )
 }
