@@ -8,13 +8,14 @@ import org.junit.Test
 
 /**
  * The blur policy's matrix (visual phase V0, IME row revised by
- * V6R): real backdrop blur is selected only where its route is
+ * V6R, DIALOG row added by the polish pass's route D): real
+ * backdrop blur is selected only where its route is
  * platform-guaranteed — a window whose `LayoutParams` the app
- * itself sets (the overlay, and the IME's service-owned
- * `SoftInputWindow`), on API 31+, with the device's cross-window
- * blur on. Everywhere else the tinted translucency carries the
- * recipe. The reasoning per kind is in [GlassBlurPolicy]'s doc;
- * this test is the matrix itself.
+ * itself sets (the overlay, the IME's service-owned
+ * `SoftInputWindow`, a dialog's own window), on API 31+, with
+ * the device's cross-window blur on. Everywhere else the tinted
+ * translucency carries the recipe. The reasoning per kind is in
+ * [GlassBlurPolicy]'s doc; this test is the matrix itself.
  */
 class GlassBlurPolicyTest {
 
@@ -87,6 +88,34 @@ class GlassBlurPolicyTest {
     }
 
     @Test
+    fun dialogBlursOnlyWhenThePlatformOffersIt() {
+        // Route D: a dialog is its own platform window whose
+        // attributes the app writes once it is shown — the
+        // overlay's blur-behind route, with the overlay's gates.
+        // Below them the dialog renders exactly as it always has.
+        assertEquals(
+            GlassMechanism.BACKDROP_BLUR,
+            GlassBlurPolicy.mechanism(GlassWindowKind.DIALOG, 37, true),
+        )
+        assertEquals(
+            GlassMechanism.BACKDROP_BLUR,
+            GlassBlurPolicy.mechanism(GlassWindowKind.DIALOG, 31, true),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.DIALOG, 37, false),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.DIALOG, 30, true),
+        )
+        assertEquals(
+            GlassMechanism.TINTED_TRANSLUCENCY,
+            GlassBlurPolicy.mechanism(GlassWindowKind.DIALOG, 26, true),
+        )
+    }
+
+    @Test
     fun radiusFollowsTheMechanismAndTheDensity() {
         assertEquals(
             48,
@@ -120,6 +149,20 @@ class GlassBlurPolicyTest {
         assertEquals(
             0,
             GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.IME, 37, false, 2.0f),
+        )
+        // The dialog likewise: the house radius when its route is
+        // selected, zero — a cleared window — under the tint.
+        assertEquals(
+            48,
+            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.DIALOG, 37, true, 2.0f),
+        )
+        assertEquals(
+            0,
+            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.DIALOG, 37, false, 2.0f),
+        )
+        assertEquals(
+            0,
+            GlassBlurPolicy.blurBehindRadiusPx(GlassWindowKind.DIALOG, 30, true, 2.0f),
         )
         assertEquals(
             0,

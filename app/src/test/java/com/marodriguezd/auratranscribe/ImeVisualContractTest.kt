@@ -169,7 +169,7 @@ class ImeVisualContractTest {
         // check used to spell out.
         assertTrue(surface.contains("if (state.recording)"))
         assertTrue(surface.contains("Modifier.background(MaterialTheme.colorScheme.error)"))
-        assertTrue(surface.contains("Modifier.background(MountainPrimaryGradient)"))
+        assertTrue(surface.contains("Modifier.background(PrimaryGradientBrush)"))
         // No flat primary fill survives on the record surface:
         // the gradient replaced V6R's vivid `primary` disc. (The
         // level halo keeps reading `primary` — it sits below
@@ -196,17 +196,17 @@ class ImeVisualContractTest {
             "app/src/main/java/com/marodriguezd/auratranscribe/" +
                 "ui/theme/Color.kt"
         )
-        assertTrue(colors.contains("val MountainGradientStart = Color(0xFFA3D58F)"))
-        assertTrue(colors.contains("val MountainGradientMid = Color(0xFF95D69D)"))
-        assertTrue(colors.contains("val MountainGradientEnd = Color(0xFF88D8AC)"))
+        assertTrue(colors.contains("val PrimaryGradientStart = Color(0xFFA3D58F)"))
+        assertTrue(colors.contains("val PrimaryGradientMid = Color(0xFF95D69D)"))
+        assertTrue(colors.contains("val PrimaryGradientEnd = Color(0xFF88D8AC)"))
         assertTrue(
             colors.contains(
-                "val MountainPrimaryGradient: Brush = Brush.horizontalGradient("
+                "val PrimaryGradientBrush: Brush = Brush.horizontalGradient("
             )
         )
         assertTrue(
             colors.contains(
-                "listOf(MountainGradientStart, MountainGradientMid, MountainGradientEnd)"
+                "listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd)"
             )
         )
     }

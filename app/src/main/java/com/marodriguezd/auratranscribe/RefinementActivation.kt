@@ -2,6 +2,7 @@ package com.marodriguezd.auratranscribe
 
 import android.app.Activity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.marodriguezd.auratranscribe.ui.theme.DialogGlassFrost
 import java.io.File
 import java.util.concurrent.Executor
 
@@ -114,7 +115,7 @@ object RefinementActivation {
         modelFileName: String, onActivated: Runnable?
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
-        MaterialAlertDialogBuilder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.refine_offer_title)
             .setMessage(activity.getString(R.string.refine_offer_body, modelFileName))
             .setPositiveButton(R.string.refine_offer_enable) { _, _ ->
@@ -124,5 +125,6 @@ object RefinementActivation {
             }
             .setNegativeButton(R.string.refine_offer_not_now, null)
             .show()
+        DialogGlassFrost.apply(activity, dialog.window)
     }
 }

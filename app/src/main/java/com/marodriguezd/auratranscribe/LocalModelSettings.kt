@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.text.format.Formatter
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.marodriguezd.auratranscribe.ui.theme.DialogGlassFrost
 import java.io.File
 import java.util.concurrent.ExecutorService
 
@@ -123,7 +124,8 @@ internal class LocalModelSettings(
                             }
                         }
                     }
-                    builder.show()
+                    val dialog = builder.show()
+                    DialogGlassFrost.apply(ctx(), dialog.window)
                 }
             }
         }
@@ -206,7 +208,7 @@ internal class LocalModelSettings(
     }
 
     private fun showModelActionsDialog(fileName: String) {
-        MaterialAlertDialogBuilder(ctx())
+        val dialog = MaterialAlertDialogBuilder(ctx())
             .setTitle(fileName)
             .setPositiveButton(R.string.pp_local_model_use) { _, _ ->
                 host.ioExecutor().execute {
@@ -228,10 +230,11 @@ internal class LocalModelSettings(
             }
             .setNeutralButton(android.R.string.cancel, null)
             .show()
+        DialogGlassFrost.apply(ctx(), dialog.window)
     }
 
     private fun confirmDelete(fileName: String) {
-        MaterialAlertDialogBuilder(ctx())
+        val dialog = MaterialAlertDialogBuilder(ctx())
             .setTitle(R.string.pp_local_model_delete_title)
             .setMessage(str(R.string.pp_local_model_delete_message, fileName))
             .setNegativeButton(android.R.string.cancel, null)
@@ -253,6 +256,7 @@ internal class LocalModelSettings(
                 }
             }
             .show()
+        DialogGlassFrost.apply(ctx(), dialog.window)
     }
 
     /**
@@ -271,7 +275,7 @@ internal class LocalModelSettings(
                     val items = Array<CharSequence>(entries.size) { i ->
                         recommendedItemText(entries[i], installed, tier)
                     }
-                    MaterialAlertDialogBuilder(ctx())
+                    val dialog = MaterialAlertDialogBuilder(ctx())
                         .setTitle(R.string.pp_local_models_recommended_title)
                         .setItems(items) { _, which ->
                             if (!host.isGone() && which >= 0 && which < entries.size) {
@@ -280,6 +284,7 @@ internal class LocalModelSettings(
                         }
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
+                    DialogGlassFrost.apply(ctx(), dialog.window)
                 }
             }
         }

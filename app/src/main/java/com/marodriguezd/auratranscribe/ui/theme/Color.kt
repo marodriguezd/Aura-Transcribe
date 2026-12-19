@@ -85,19 +85,29 @@ val InverseOnSurfaceDark = Color(0xFF1B1C22)
 val BarUnselectedContentDark = Color(0xFFE2E1EC)
 val BarUnselectedContentLight = Color(0xFF363D30)
 
-// Mountain's large primary surfaces are never a flat fill: its
-// primary button measures as a left-to-right gradient
-// #A3D58F → #95D69D → #88D8AC with dark content on top (#123802,
-// the dark scheme's onPrimary) — sampled from Mountain's rendered
-// device captures (polish audit, 2026-12-19, §1.1). The three
-// stops are the house tokens of that gradient; the surfaces
-// whose primary register it is (the home hero, the IME's record
-// button at rest) paint from them, never from a flat green.
-val MountainGradientStart = Color(0xFFA3D58F)
-val MountainGradientMid = Color(0xFF95D69D)
-val MountainGradientEnd = Color(0xFF88D8AC)
+// The expressive gradient of the large primary surfaces — the
+// Home hero disc, and the IME's record surface at rest (its other
+// consumer, in its own pass). Sampled from Project Mountain's
+// rendered device captures (the polish audit of 2026-12-19): its
+// large «Iniciar Sesión» button runs left to right #A3D58F →
+// #95D69D → #88D8AC, and its flat buttons are the scheme primary
+// with dark content over them. The pair is adopted because the
+// house scheme's own primary/secondary ends are iso-luminant
+// (both ≈ 190 measured on the maintainer's capture), so a
+// gradient built from them has no light step and reads flat; the
+// sampled ends step down in luminance and model the surface.
+// Content over the gradient is dark — Mountain's measured
+// #123802, the dark scheme's onPrimary — never white. The
+// literals are scheme-invariant: the gradient is a brand surface,
+// not a scheme role, and Mountain has no sampled light render
+// (the DV-5 L2 derivation governs the scheme roles, not this
+// pair).
+val PrimaryGradientStart = Color(0xFFA3D58F)
+val PrimaryGradientMid = Color(0xFF95D69D)
+val PrimaryGradientEnd = Color(0xFF88D8AC)
+val PrimaryGradientContent = Color(0xFF123802)
 
 // The gradient as Mountain paints it: horizontal, left to right.
-val MountainPrimaryGradient: Brush = Brush.horizontalGradient(
-    listOf(MountainGradientStart, MountainGradientMid, MountainGradientEnd),
+val PrimaryGradientBrush: Brush = Brush.horizontalGradient(
+    listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd),
 )
