@@ -2,6 +2,59 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.6] - 2026-12-19 (versionCode 72)
+
+### Fixed
+- **Deleting from the history asks first.** The
+  1.3.4 device pass found the defect the hard way:
+  the history entry's trash icon and the Clear
+  history action both deleted on the tap — no
+  confirmation, no undo — and the phone's test
+  history was lost to exactly that. Both affordances
+  in Home now only raise a confirmation state
+  (`pendingDelete` / `clearConfirmationShown`, plain
+  `remember`, so a rotation closes the dialog
+  undeleted — the fail-safe way), and the delete
+  callbacks (`onDeleteEntry` / `onClearHistory`) are
+  invoked solely inside the confirm action of one
+  shared `HistoryDeleteConfirmationDialog`. The
+  dialog takes the Models delete's shape — the
+  house's standing frosted-delete pattern: a
+  Material3 `AlertDialog` whose first content line
+  is `FrostedDialogWindow()`, handing its window to
+  the kit's DIALOG frost (P5's route D,
+  `GlassBlurPolicy` through `DialogGlassFrost`),
+  the destructive verb as its confirm action and
+  Cancel as the way out; cancelling, the scrim and
+  Back delete nothing, and after a confirm the
+  delete path itself is the old one, unchanged.
+  Four new strings — `home_history_delete_title`,
+  `home_history_delete_body`,
+  `home_history_clear_title` and
+  `home_history_clear_body`, each naming the loss
+  and its irreversibility — land in all six
+  locales, reusing the existing `home_history_delete`
+  and `home_history_clear` as the dialogs' confirm
+  labels. A structural pin in `HomeVisualContractTest`
+  (`historyDeletesAskFirstThroughTheFrostedDialog`)
+  holds the wiring: the affordances carry no direct
+  delete call, each callback appears exactly once
+  in the screen — inside its dialog's confirm — and
+  the dismiss lambdas only clear state. The piece's
+  inventory of the app's other deletes is recorded
+  and deliberately left alone: Notes
+  (`NoteDeleteDialog`) and Dictionary's words and
+  terms (`EntryDeleteDialog`) already confirm,
+  unfrosted; Snippets confirm through a classic
+  dialog, unfrosted; Models and the PostProcess and
+  local-model deletes were already confirmed and
+  frosted. One known sibling stays instant and out
+  of scope: discarding a learned candidate in
+  Dictionary (`onDiscardCandidate`) asks nothing —
+  it discards a suggestion, not saved data, and is
+  named here so a future piece can take it
+  deliberately rather than by drift.
+
 ## [1.3.5] - 2026-12-19 (versionCode 71)
 
 ### Changed
