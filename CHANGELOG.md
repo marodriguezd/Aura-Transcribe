@@ -2,6 +2,161 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.5] - 2026-12-19 (versionCode 71)
+
+### Changed
+- **In-flow surfaces go flat; the glass is for what
+  floats.** The similarity pass opens with the parked I4
+  question, decided: measured on Mountain's device
+  captures, its in-flow cards are flat tonal steps — the
+  tint token as an opaque step, no resolvable border, no
+  sheen — because over a flat background glass furniture
+  buys nothing. The kit's `AuraGlassSurface` gains a
+  first-class flat register (`flat = true`: the tint at
+  full opacity, clipped to the same squircle, no hairline
+  and no sheen; the glass chain stays byte-identical, and
+  flat never consumes the backdrop — in-flow content is
+  the capture's source, not a consumer), and all fifteen
+  in-flow call sites take it: Home's status line — the
+  strip carrying the active model's name, the model chip
+  — the amber problem card, the history cards and the
+  Notes doorway card; Dictionary's correction cards;
+  Style's context and preset cards (the resolved card's
+  `primaryContainer` fill is selection semantics and is
+  byte-identical — only the finish changed); the five
+  Settings groups; Notes' note cards; and Models' four
+  section cards, installed-model cards and download card,
+  which gives up its `GlassStrength.Strong` emphasis —
+  there is no stronger flat, so its protagonism is its
+  content now. The two in-flow searches (Home's history,
+  Dictionary's corrections) leave `OutlinedTextField` for
+  a flat filled field: `surfaceContainerLow` container,
+  every indicator `Color.Transparent`, no outline and no
+  underline; Dictionary's dialog fields keep their
+  outline — modal furniture, not in-flow. The split is by
+  seat, not by screen: the floating bar with its backdrop,
+  the dialogs and the catalogue cards that render only
+  inside them, the bubble, the caption ribbon and the IME
+  panel keep the glass, untouched. One exclusion is
+  deliberate and pinned both ways: **Dictionary's term
+  chips stay glass** — their register is the maintainer's
+  parked D1 decision, kept parked in this pass, and the
+  contract test now asserts the chips keep the glass *and*
+  carry no `flat = true`, so a future D1 ruling changes
+  them deliberately, not by drift. The piece's own CI
+  episode is recorded honestly: the two new search-field
+  pins failed their first run (2 of 1,206 tests) because
+  each extracted its inspection window as the 900
+  characters *ending* at the field's hint and asserted the
+  colors block inside it — but Material3's argument order
+  puts the placeholder before the colors block, so the
+  container step sits +334/+361 characters *after* the
+  hint and the transparent indicators at +492/+611: the
+  window structurally preceded what it asserted. The
+  implementation was already the decided truth; the pins
+  were corrected to span the whole construction (900
+  characters to each side of the hint) with every
+  assertion at its original strength — none removed,
+  relaxed or reworded.
+- **Headlines are set in Syne.** The parked I5 question,
+  decided: Aura's headlines ran in a generic heavy
+  platform sans where Mountain's run in Syne, so Syne
+  2.200 is packaged from the canonical Google Fonts
+  source — only the two weights with a consumer, Bold 700
+  and ExtraBold 800 (SHA-256 recorded at adoption);
+  Regular does not travel, as no register consumes it.
+  The licence is inventoried in the house pattern: the
+  family's OFL-1.1 text in `licenses/` with its
+  byte-identical assets copy, `OFL-1.1.txt` in
+  `LICENSE_TEXTS` in both guardians, and the adoption
+  entry in `THIRD_PARTY_NOTICES.md` §4 (with §7 naming the
+  licence). The new `AuraHeadlineFamily` carries the same
+  registers Mountain tints with its display voice — the
+  type scale's display and headline sizes and
+  `titleLarge`, plus the house T3 `ScreenHeadline` and
+  `StateWord` — and Home's word-count numeral rises to
+  ExtraBold, the exact analogue of Mountain's statistics
+  numerals (its scale sits at 700; the statistics are
+  explicit 800). Body, `titleMedium`/`titleSmall`,
+  labels, captions, the caption ribbon and its §11.2
+  word-by-word measurer, and the IME keys keep the
+  platform family; the classic view dialogs do not
+  consume the Compose typography and are out of scope. No
+  sizes, line heights, strings or behaviour change — the
+  family, and one numeral's weight.
+- **The floating bar breathes like Mountain's.** Measured
+  against Mountain's closing captures (same device,
+  2.625 px/dp) before any code moved: its corner is a
+  **circular arc, R = 64 px ≈ 24.4 dp** by least-squares
+  fit (mean error 2.8 px²; the exponent-4 superellipse
+  fit errs 62) — Aura's 26 dp squircle reads *less* round
+  despite the larger nominal radius, because its fuller
+  corner runs the straight sides longer. Its glass body
+  is uniform (#202427, luminance 35.4, σ 0.8, **no
+  sheen**) with the edge line at body +4 of luminance.
+  Aura's body already matched within ±1.5; the grey, flat
+  read came from what rode on top — the recipe's white
+  sheen (0.10 over the upper 45 %, decaying ≈61 → ≈44 of
+  luminance across the capture) and its edge (`onSurface`
+  at 0.16, a ≈ +30 line measured at luminance ≈91)
+  against Mountain's +4. And the selected block: Mountain
+  measures 72.4 × 56.8 dp where Aura's was 85.0 × 56 dp
+  (its cell minus 8) — 12.6 dp more slab around the same
+  icon and label, the tightness the maintainer saw. The
+  bar now takes a bar-only shape token
+  (`AuraBarShape`, a circular 24 dp arc; the shared
+  squircle and the block's exact squircle are untouched),
+  the kit gains per-surface light — `edgeAlpha` /
+  `sheenAlpha` parameters defaulting to the recipe, so no
+  other surface's light changes — and the bar asks for
+  the measured values (sheen 0, edge 0.03, composing to
+  ≈ +6) through the shared paint chain, so the no-blur
+  fallback inherits the same light as the backdrop mode.
+  The block is capped at the measured 72 dp wide and
+  centred in its cell, glass showing at both sides; its
+  height, its squircle, the #295017 / #C0F0A5 / #E2E1EC
+  registers and the bar's 108 dp clearance footprint are
+  untouched.
+- **The canvas is Mountain's #11131A, edge to edge.** The
+  diagnosis inverted the expectation: sampled on the
+  1.3.4 session captures, Aura's Compose canvas *already*
+  measured exactly #11131A — `SurfaceDark` wired as the
+  scheme's background, the dominant colour of every
+  screen, identical to Mountain's canvas on its closing
+  captures. The neutral cast was a band of **#131313**
+  (8,958 px, ≈49–104 dp tall) across the top of every
+  MainActivity destination: the classic toolbar resolving
+  `?attr/colorSurface` through the classic theme, which
+  `DynamicColors` overlays with the wallpaper palette —
+  classic chrome floating in the same window, painting a
+  different register from the canvas beneath it. The fix
+  is one register with two carriers: a new
+  `@color/aura_canvas` pair — the #11131A literal at
+  night with its provenance, and #F4F6F0 by day, the light
+  scheme's own background under the standing DV-5 L2
+  derivation (Mountain has no sampled light render and
+  none is invented) — painted directly by the
+  `AuraToolbar` style, the four `AppBarLayout`s, the two
+  canvas roots (AccessibilityDisclosure, TranscribeFile)
+  and `AppTheme`'s `android:windowBackground` (the
+  VoicePanel theme stays transparent). Color.kt gains
+  only the comment naming the fondo. DynamicColors is not
+  removed — it still serves the classic step and accent
+  roles; the classic step surfaces and the bubble and
+  caption scrims keep their registers, and aligning the
+  whole classic palette is a different piece, noted as
+  such. One uncertainty is declared with the window pin:
+  it rests on the dynamic overlay rewriting `color*`
+  attributes rather than the `windowBackground` item; the
+  toolbar and app-bar backgrounds are direct view
+  backgrounds and do not depend on that mechanism. The
+  device pass arbitrates.
+
+  Of the three deltas the 1.3.4 audit parked, this pass
+  ships two — I4 (the flat in-flow register) and I5 (the
+  packaged font, Syne) — and leaves D1, Dictionary's term
+  chips, parked exactly where the maintainer kept it.
+
 ## [1.3.4] - 2026-12-19 (versionCode 70)
 
 ### Changed

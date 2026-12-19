@@ -1,11 +1,13 @@
-# Aura Transcribe v1.3.4
+# Aura Transcribe v1.3.5
 
-Aura Transcribe 1.3.4 is the material pass. Nothing about how the app works has changed; what changed is what its surfaces are made of. The glass that used to be a tint pretending is now frosted glass for real.
+Aura Transcribe 1.3.5 is the similarity pass. Aura has been studying the house's flagship — Project Mountain, measured capture by capture — and this release speaks its visual dialect more faithfully.
 
-The bottom bar floats. Content scrolls beneath it and blurs through it as it passes, the way glass should behave, instead of sliding behind a dark strip that only looked the part.
+Cards that sit in the flow of a screen are flat now: plain tonal steps with no outlines, separated by shade alone. The glass is reserved for what genuinely floats — the bar, the dialogs, the panels — so each material appears only where it means something.
 
-Dialogs open over a blurred screen. The app behind them stays present but unreadable, so a prompt, a picker or a confirmation feels like it is sitting on glass rather than pasted over the page.
+Headlines are set in Syne, the house's display typeface, with its wide, geometric letterforms. Body text keeps the clean platform sans underneath, and the big word count on Home carries the same heavy weight Mountain gives its own numbers.
 
-The big record disc on Home, and the record button on the keyboard, have traded their flat bright fill for the house's measured gradient — a real step of light across the green, depth carried inside the surface, and the mark drawn dark on top of it. The active style profile reads the same way selections read everywhere else in the app now: a filled surface, not an outline.
+The floating bar takes Mountain's own measures: a true circular corner instead of a squircle, a quieter and more luminous glass with no bright rim, and a selected block capped narrower, so glass shows at both sides and the selection has room to breathe.
 
-Same app, same models, same everything on your phone. It just feels finished.
+A neutral grey band that crept across the top of every screen is gone. The deep blue-black canvas — the exact shade sampled from Mountain — now runs edge to edge, toolbar included.
+
+Same app, same models, same everything on your phone. It just looks more like family.
