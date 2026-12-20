@@ -1591,19 +1591,18 @@ class FloatingOverlayService : Service() {
 
     private fun deliverFinalText(textIn: String) {
         var text = textIn
-        // The final dictionary stage runs first, here, on the finished
-        // text: every delivery path converges on this method (raw
-        // transcript, post-processing success, post-processing error and
-        // the cancel-retry of the raw transcript), so the dictionary is
-        // the last word on every one of them, after any refinement.
-        text = FinalDictionaryStage.apply(text) ?: text
+        // The dictionary already ran inside the engine, right after
+        // the deterministic cleanup and before any post-processing
+        // (the proximity stage, §8.3): every delivery path converges
+        // on this method (raw transcript, post-processing success,
+        // post-processing error and the cancel-retry of the raw
+        // transcript), and the text arrives corrected on every one.
         // Snippets expand exactly once, here, on the finished text:
-        // expanding after the dictionary stage and any post-processing
-        // keeps the saved text verbatim — neither a model nor the
-        // corrector ever rewrites an expansion. insertPendingResult /
-        // retryPillPaste re-deliver the stored mTranscribedResult
-        // directly and never re-enter this method, so nothing can
-        // expand twice.
+        // expanding after any post-processing keeps the saved text
+        // verbatim — neither a model nor the corrector ever rewrites
+        // an expansion. insertPendingResult / retryPillPaste
+        // re-deliver the stored mTranscribedResult directly and never
+        // re-enter this method, so nothing can expand twice.
         refreshSnippetsAsync()
         text = SnippetExpander.expand(text, mSnippets) ?: text
         // Wispr-style home (feat/wispr-home): the hook that feeds the
@@ -1612,8 +1611,9 @@ class FloatingOverlayService : Service() {
         // DictationHistory.record, so this callback stays O(1).
         // The raw side of the entry is mLastRawTranscript: the transcript
         // exactly as onTextTranscribed received it from the engine —
-        // before post-processing, the dictionary stage and the snippet
-        // expansion above — and every path into this method (raw, refined,
+        // before post-processing and the snippet expansion above (the
+        // engine's cleanup and proximity correction have already run
+        // on it) — and every path into this method (raw, refined,
         // error fallback, cancel-retry) belongs to that same transcript.
         DictationHistory.record(
             applicationContext, text,

@@ -58,8 +58,8 @@ object MarkerStore {
     // The dictionary's second source: the terms list (one correct
     // spelling per line, no wrong side), edited by hand on the
     // Dictionary screen. The Rust corrector reads it directly and
-    // merges it over custom_words; the final dictionary stage matches
-    // the terms with the same phonetic rules as the pairs.
+    // merges it over custom_words; the proximity stage (§8.3) matches
+    // the terms through the same matcher as the pairs.
     const val DICTIONARY_TERMS = "dictionary_terms"
 
     // Post-processing files owned by other stores (see class javadoc).

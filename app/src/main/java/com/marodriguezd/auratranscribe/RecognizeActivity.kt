@@ -349,9 +349,10 @@ class RecognizeActivity : AppCompatActivity() {
 
     /**
      * @param rawText the transcript exactly as onTextTranscribed received
-     *        it from the engine, before post-processing, the dictionary
-     *        stage and snippet expansion; recorded alongside the result
-     *        so the history can show what the pipeline changed.
+     *        it from the engine, before post-processing and snippet
+     *        expansion (the engine's cleanup and proximity correction
+     *        have already run on it); recorded alongside the result so
+     *        the history can show what the pipeline changed.
      */
     private fun deliverResult(text: String?, rawText: String?) {
         resultPending = false
@@ -360,17 +361,18 @@ class RecognizeActivity : AppCompatActivity() {
             finish()
             return
         }
-        // The final dictionary stage runs first, here, on the finished
-        // text: every delivery path converges on this method (raw
-        // transcript, post-processing success, post-processing error),
-        // so the dictionary is the last word on every one of them,
-        // after any refinement.
-        var out = FinalDictionaryStage.apply(text)
+        // The dictionary already ran inside the engine, right after
+        // the deterministic cleanup and before any post-processing
+        // (the proximity stage, §8.3): every delivery path converges
+        // on this method (raw transcript, post-processing success,
+        // post-processing error), and the text arrives corrected on
+        // every one.
+        var out = text
         // Snippets expand exactly once, here, on the finished text:
-        // expanding after the dictionary stage and any post-processing
-        // — the same stages the bubble's deliverFinalText applies —
-        // keeps the saved text verbatim, so the history record below
-        // and the delivered result both carry the expanded text.
+        // expanding after any post-processing — as the bubble's
+        // deliverFinalText does — keeps the saved text verbatim, so
+        // the history record below and the delivered result both
+        // carry the expanded text.
         refreshSnippetsAsync()
         out = SnippetExpander.expand(out, mSnippets)
         // The popup feeds the same on-device history as the bubble
