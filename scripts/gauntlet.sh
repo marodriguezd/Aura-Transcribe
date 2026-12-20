@@ -49,6 +49,7 @@ python3 scripts/report_cargo_licenses.py --output build/reports/cargo-licenses.m
 phase "3/4 gradle — license report, JVM tests, native gates ($GRADLE_CMD)"
 $GRADLE_CMD :app:generateLicenseReport
 $GRADLE_CMD testDebugUnitTest --stacktrace 2>&1 | tee gradle_test.log
+$GRADLE_CMD :app:validateDebugScreenshotTest --stacktrace 2>&1 | tee gradle_screenshot.log
 $GRADLE_CMD verifyNativeAlignmentGate 2>&1 | tee gradle_native_gate.log
 $GRADLE_CMD verifyNativeBuildDecision 2>&1 | tee gradle_native_build_gate.log
 
