@@ -1,0 +1,11 @@
+register: formal
+input: bonjour à tous la réunion est déplacée de mardi non mercredi à dix heures trente et merci d'envoyer le rapport avec les deux cent quarante et une factures avant vendredi
+expected: Bonjour à tous, la réunion est déplacée à mercredi à 10 h 30. Merci d'envoyer le rapport avec les 241 factures avant vendredi.
+---
+register: casual
+input: rappelle-moi d'acheter du lait des œufs et le shampoing pour kiri et d'appeler maman à six heures
+expected: Rappelle-moi d'acheter du lait, des œufs et le shampoing pour Kiri et d'appeler maman à 6 heures
+---
+register: very_casual
+input: je viens de battre le boss avec le build épée longue ça m'a pris genre vingt essais
+expected: je viens de battre le boss avec le build épée longue ça m'a pris genre 20 essais

@@ -1,0 +1,11 @@
+register: formal
+input: hallo zusammen der termin wird von dienstag nein mittwoch um zehn uhr dreißig verschoben und bitte schickt den bericht mit den zweihunderteinundvierzig rechnungen bis freitag
+expected: Hallo zusammen, der Termin wird auf Mittwoch um 10:30 Uhr verschoben. Bitte schickt den Bericht mit den 241 Rechnungen bis Freitag.
+---
+register: casual
+input: erinnere mich milch eier und das shampoo für kiri zu kaufen und mama um sechs anzurufen
+expected: Erinnere mich, Milch, Eier und das Shampoo für Kiri zu kaufen und Mama um 6 anzurufen
+---
+register: very_casual
+input: hab den boss grad mit dem großschwert build gelegt hab so zwanzig versuche gebraucht
+expected: hab den boss grad mit dem großschwert build gelegt hab so 20 versuche gebraucht

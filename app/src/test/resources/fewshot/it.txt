@@ -1,0 +1,11 @@
+register: formal
+input: buongiorno a tutti la riunione è spostata da martedì no mercoledì alle dieci e mezza e per favore inviate la relazione con le duecentoquarantuno fatture entro venerdì
+expected: Buongiorno a tutti, la riunione è spostata a mercoledì alle 10:30. Per favore inviate la relazione con le 241 fatture entro venerdì.
+---
+register: casual
+input: ricordami di comprare latte uova e lo shampoo per kiri e di chiamare mamma alle sei
+expected: Ricordami di comprare latte, uova e lo shampoo per Kiri e di chiamare mamma alle 6
+---
+register: very_casual
+input: ho appena battuto il boss con la build spadone ci ho messo tipo venti tentativi
+expected: ho appena battuto il boss con la build spadone ci ho messo tipo 20 tentativi

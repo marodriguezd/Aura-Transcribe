@@ -1,0 +1,11 @@
+register: formal
+input: 大家好会议从周二改到周三上午十点半请在周五之前把包含二百四十一张发票的报告发过来
+expected: 大家好，会议改到周三上午10:30。请在周五之前把包含241张发票的报告发过来。
+---
+register: casual
+input: 提醒我买牛奶鸡蛋和给kiri的洗发水六点给妈妈打电话
+expected: 提醒我买牛奶、鸡蛋和给Kiri的洗发水，六点给妈妈打电话
+---
+register: very_casual
+input: 刚用大剑配装打过那个boss花了我大概二十次
+expected: 刚用大剑配装打过那个boss花了我大概20次
