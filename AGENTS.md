@@ -985,3 +985,25 @@ standing practice, continuously:
 A full-project review with this set is a standing stage of the
 process: run it over the combined result of a pass; findings become
 new pieces with their own branch and PR, never hot patches.
+
+## 18. Progressive extraction of the overlay service (S1)
+
+Decision of the maintainer, 2026-12-20 (tanda C, S1):
+`FloatingOverlayService` — the repository's largest class, where
+session state, UI, persistence and native coordination meet —
+shrinks monotonically, by touch, never by a dedicated partition
+front:
+
+- Every piece that touches one of the service's responsibilities
+  extracts that responsibility, with its tests, in the same PR.
+- No new responsibility enters the service: anything new is born
+  outside it, as its own component, from its first line.
+- What a piece does not touch stays as it is; extraction follows
+  the work, not a plan of its own.
+
+The first extraction under this norm is the microphone-routing
+zone (M8): its ownership and reference-counting policy is born as
+a pure, JVM-tested arbiter the Android-facing manager delegates
+to. The class is expected to be smaller after every piece that
+touches it than before; a change that grows it needs its reason
+stated in the PR.
