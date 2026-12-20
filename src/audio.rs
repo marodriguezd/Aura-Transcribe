@@ -152,7 +152,19 @@ pub fn find_quietest_split(samples: &[f32], from: usize, to: usize) -> usize {
 }
 
 pub struct SendStream(#[allow(dead_code)] pub cpal::Stream);
-// SAFETY: SendStream is only stored inside Mutex-protected session state.
+// SAFETY: the wrapped stream is *used* exactly once — `play()`,
+// inside `open_mic_16k_mono`, on the thread that built it, before
+// this wrapper exists. Afterwards the wrapper is only stored
+// inside Mutex-protected session state (`recog_service`,
+// `voice_session`), so no two threads ever touch it at once, and
+// the only cross-thread operation is its destruction: a holder
+// drops the `Option<SendStream>` on whichever thread finalizes
+// the session. The Android cpal backend (AAudio through oboe)
+// permits closing a stream from a thread other than its creator,
+// which is what makes that drop sound (tanda C, Rust M2). If a
+// future backend ever required creator-thread destruction, this
+// impl would have to go and the stream would need a
+// thread-confined owner instead.
 unsafe impl Send for SendStream {}
 
 pub enum MicError {
