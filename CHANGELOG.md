@@ -2,6 +2,108 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.10] - 2026-12-20 (versionCode 76)
+
+### Changed
+- **The Nano migration: a new default speech
+  model and a second native runtime.** The
+  Cohere Transcribe 2 Nano (the spike-verified
+  cstr Q8_0 artifact) becomes the default ASR
+  model, running on CrispASR 0.8.61 — compiled
+  from its pinned source in the build, because
+  the official prebuilt libraries are 4 KB
+  aligned and fail the ≥16 KB alignment gate —
+  dispatched per model inside `Engine` at load
+  time (PR #240). transcribe.cpp stays for the
+  rest of the catalogue; the Parakeet models
+  remain downloadable alternatives (Miguel's
+  D-M1=B). The measured basis: on the
+  maintainer's A059 and voice, ES WER 5.90%
+  against Parakeet's 6.94%, roughly twice the
+  speed, similar RAM, clean silence. A native
+  failure destroys and recreates the session
+  once; a second consecutive failure latches
+  the engine DEGRADED and diverts loads to an
+  installed Parakeet. The catalogue and pack
+  pointers moved first (PR #235); batch file
+  transcription rides the same dispatch, while
+  streaming subtitles stay Nemotron-only and
+  refuse CrispASR models cleanly (PR #241).
+- **The correction pipeline is Handy's, ported
+  literally.** The deterministic proximity stage
+  (`crates/aura-core/src/proximity.rs`, PR #237)
+  ports `apply_custom_words` — n-grams up to 3,
+  Levenshtein with Soundex at a 30% phonetic
+  discount, threshold 0.18, the dictionary's
+  exact spelling, single pre-LLM position —
+  verified output-for-output against Handy's
+  own code; the old final dictionary stage is
+  retired. The deterministic cleanup gains
+  Handy's two filler tiers (universal verbatim,
+  per-language gated fail-closed, with Aura's
+  one documented extension `es → ["eh"]`) and
+  its stutter collapse (PR #248). The LLM still
+  only cleans and formats; it never replaces
+  words.
+- **The pack table is rebuilt on the M10
+  catalogue audit** (PR #251): Super Lite =
+  Canary 180M Flash alone (its card states the
+  Canary covers no Italian or Chinese), Basic =
+  Cohere Nano alone, Standard = Nano +
+  Qwen3-0.6B, IME/Subtitles = Nemotron +
+  Qwen3-0.6B (live subtitling itself stays
+  ASR + ML Kit, no LLM), Maximum = Whisper
+  Large v3 Turbo + Qwen3-0.6B. Speech-only
+  packs complete with their speech model alone;
+  SmolLM3 leaves the packs and stays a loose
+  catalogue LLM.
+
+### Added
+- **History: original wording, placed
+  substitutions and failed dictations.** Each
+  entry can now carry its pre-correction
+  original text (PRs #242, #243); the history
+  card shows Final | Original segment pills,
+  the Original view underlines the pairs the
+  proximity stage placed, and the fix sheet
+  writes back into the dictionary from the
+  original (PRs #244, #245). A dictation that
+  produced no text can be recorded as a failed
+  entry (PR #246); the bubble is the first
+  surface wired — a terminal engine error with
+  a dictation in flight records it (PR #253).
+- **The bubble's copy safety net** (PR #236):
+  for five seconds after a delivery, the
+  resting pill offers a copy of the delivered
+  text beside the record square.
+- **Existing installs migrate their active
+  model** (PR #250): an active Parakeet
+  selection resolves to the Nano when the Nano
+  file is already installed; without it the
+  Parakeet stays active — never model-less.
+  History, dictionary and settings are never
+  read or written by the migration, and old
+  model files are never deleted.
+- **The vendored skill set is part of the
+  project** (PRs #239, #249): ten Kotlin /
+  Compose / Material 3 Expressive skills under
+  `skills/` with provenance pinned, referenced
+  by AGENTS.md §17; the full-project review
+  they powered landed its two findings
+  (PR #247). Handy's MIT attribution joins the
+  third-party notices with its license text
+  (PR #252).
+
+### Fixed
+- **The approved polish batch** (PR #252): the
+  dictionary's term chips paint in the tonal
+  register (onPrimaryContainer over
+  primaryContainer, Miguel's D1), discarding a
+  learned candidate asks for confirmation
+  first, and the bottom bar's selected block
+  sits ~3 dp from the glass edge, equalized to
+  Project Mountain from the former 12 dp.
+
 ## [1.3.9] - 2026-12-19 (versionCode 75)
 
 ### Changed
