@@ -319,6 +319,8 @@
     <string name="cw_candidates_title">Palabras que Aura está aprendiendo</string>
     <string name="cw_candidates_subtitle">Corregiste estas palabras después de dictar. Acepta una para añadirla a tu diccionario ahora mismo, o descártala. Una palabra se añade automáticamente cuando la misma corrección se repite dos veces.</string>
     <string name="cw_candidate_discard">Descartar</string>
+    <string name="cw_candidate_discard_title">¿Descartar esta sugerencia?</string>
+    <string name="cw_candidate_discard_message">«%1$s» dejará de sugerirse. No se puede deshacer.</string>
     <string name="cw_candidate_accepted">Añadida a tu diccionario</string>
     <string name="cw_candidate_discarded">Candidata descartada</string>
     <string name="cw_origin_learned">Aprendida de tus correcciones</string>

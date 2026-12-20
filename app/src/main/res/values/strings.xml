@@ -336,6 +336,8 @@
     <string name="cw_candidates_title">Words Aura is learning</string>
     <string name="cw_candidates_subtitle">You corrected these words after dictating. Accept one to add it to your dictionary right away, or discard it. A word is added on its own when the same correction is seen twice.</string>
     <string name="cw_candidate_discard">Discard</string>
+    <string name="cw_candidate_discard_title">Discard this suggestion?</string>
+    <string name="cw_candidate_discard_message">“%1$s” will no longer be suggested. This cannot be undone.</string>
     <string name="cw_candidate_accepted">Added to your dictionary</string>
     <string name="cw_candidate_discarded">Candidate discarded</string>
     <string name="cw_origin_learned">Learned from your corrections</string>

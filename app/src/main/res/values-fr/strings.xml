@@ -319,6 +319,8 @@
     <string name="cw_candidates_title">Mots qu\'Aura est en train d\'apprendre</string>
     <string name="cw_candidates_subtitle">Vous avez corrigé ces mots après une dictée. Acceptez-en un pour l\'ajouter tout de suite à votre dictionnaire, ou écartez-le. Un mot est ajouté tout seul quand la même correction est vue deux fois.</string>
     <string name="cw_candidate_discard">Écarter</string>
+    <string name="cw_candidate_discard_title">Écarter cette suggestion ?</string>
+    <string name="cw_candidate_discard_message">« %1$s » ne sera plus suggéré. Cette action est irréversible.</string>
     <string name="cw_candidate_accepted">Ajouté à votre dictionnaire</string>
     <string name="cw_candidate_discarded">Candidat écarté</string>
     <string name="cw_origin_learned">Appris de vos corrections</string>

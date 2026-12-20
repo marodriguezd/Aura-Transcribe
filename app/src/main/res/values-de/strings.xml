@@ -319,6 +319,8 @@
     <string name="cw_candidates_title">Wörter, die Aura gerade lernt</string>
     <string name="cw_candidates_subtitle">Du hast diese Wörter nach dem Diktieren korrigiert. Übernimm eines, um es sofort in dein Wörterbuch aufzunehmen, oder verwerfe es. Ein Wort wird von selbst aufgenommen, wenn dieselbe Korrektur zweimal vorkommt.</string>
     <string name="cw_candidate_discard">Verwerfen</string>
+    <string name="cw_candidate_discard_title">Diesen Vorschlag verwerfen?</string>
+    <string name="cw_candidate_discard_message">„%1$s“ wird nicht mehr vorgeschlagen. Das kann nicht rückgängig gemacht werden.</string>
     <string name="cw_candidate_accepted">Zum Wörterbuch hinzugefügt</string>
     <string name="cw_candidate_discarded">Kandidat verworfen</string>
     <string name="cw_origin_learned">Aus deinen Korrekturen gelernt</string>
