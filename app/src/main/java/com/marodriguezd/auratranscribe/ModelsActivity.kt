@@ -901,7 +901,22 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
      * place), then the loose-model picks under their own header.
      */
     private fun showRecommendationsDialog() {
-        val packs = computePackStates()
+        // The pack evaluation lists two directories, reads the
+        // verification marks and sizes every model: disk I/O that
+        // ran on the click, on the main thread (B10). It runs on
+        // the I/O lane now; only the state publication returns to
+        // the UI thread.
+        llmIoExecutor.execute {
+            val packs = computePackStates()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    showRecommendationsDialogComputed(packs)
+                }
+            }
+        }
+    }
+
+    private fun showRecommendationsDialogComputed(packs: PackStates) {
         val languageTag = currentLanguageTag()
         val recommendedKey = ModelRecommendation.modelKeyFor(
             ModelRecommendation.recommendForDevice(this)
@@ -1250,6 +1265,17 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
 
     /** Activates an already-installed pack without downloading anything. */
     private fun activatePackLocally(
+        resolved: ModelPacks.ResolvedPack,
+        state: ModelPacks.PackState?,
+    ) {
+        // The activation writes markers with fsync; on the click
+        // thread that was main-thread disk I/O (B10). The writes
+        // are order-independent state publications, so they run on
+        // the I/O lane.
+        llmIoExecutor.execute { activatePackLocallyOnIoLane(resolved, state) }
+    }
+
+    private fun activatePackLocallyOnIoLane(
         resolved: ModelPacks.ResolvedPack,
         state: ModelPacks.PackState?,
     ) {

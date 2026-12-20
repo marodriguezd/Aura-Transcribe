@@ -1524,17 +1524,17 @@ class MainActivity : AppCompatActivity() {
         val updated = LinkedHashSet(dictionary.words)
         if (existing != null) updated.remove(existing)
         updated.add(typed)
-        persistWords(updated, toastSaved = true)
+        persistWords(updated, successToast = R.string.cw_saved)
     }
 
     private fun deleteWord(word: String) {
         val updated = LinkedHashSet(dictionary.words)
         updated.remove(word)
-        persistWords(updated, toastSaved = false)
-        UiNotify.shortToast(this, R.string.cw_word_deleted)
+        // The deleted toast rides the persist success path (B9).
+        persistWords(updated, successToast = R.string.cw_word_deleted)
     }
 
-    private fun persistWords(updated: Set<String>, toastSaved: Boolean) {
+    private fun persistWords(updated: Set<String>, successToast: Int?) {
         val removed = LinkedHashSet(dictionary.words)
         removed.removeAll(updated)
         val content = updated.joinToString("\n")
@@ -1555,7 +1555,9 @@ class MainActivity : AppCompatActivity() {
                     dictionary = dictionary.copy(
                         words = ArrayList(updated), learnedOrigins = origins
                     )
-                    if (toastSaved) UiNotify.shortToast(this@MainActivity, R.string.cw_saved)
+                    if (successToast != null) {
+                        UiNotify.shortToast(this@MainActivity, successToast)
+                    }
                 } else {
                     UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
                 }
@@ -1585,24 +1587,26 @@ class MainActivity : AppCompatActivity() {
         val updated = LinkedHashSet(dictionary.terms)
         if (existing != null) updated.remove(existing)
         updated.add(typed)
-        persistTerms(updated, toastSaved = true)
+        persistTerms(updated, successToast = R.string.cw_saved)
     }
 
     private fun deleteTerm(term: String) {
         val updated = LinkedHashSet(dictionary.terms)
         updated.remove(term)
-        persistTerms(updated, toastSaved = false)
-        UiNotify.shortToast(this, R.string.cw_term_deleted)
+        // The deleted toast rides the persist success path (B9).
+        persistTerms(updated, successToast = R.string.cw_term_deleted)
     }
 
-    private fun persistTerms(updated: Set<String>, toastSaved: Boolean) {
+    private fun persistTerms(updated: Set<String>, successToast: Int?) {
         dictExecutor.execute {
             val saved = DictionaryTerms(filesDir).saveTerms(updated)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (saved) {
                     dictionary = dictionary.copy(terms = ArrayList(updated))
-                    if (toastSaved) UiNotify.shortToast(this@MainActivity, R.string.cw_saved)
+                    if (successToast != null) {
+                        UiNotify.shortToast(this@MainActivity, successToast)
+                    }
                 } else {
                     UiNotify.shortToast(this@MainActivity, R.string.cw_save_error)
                 }
