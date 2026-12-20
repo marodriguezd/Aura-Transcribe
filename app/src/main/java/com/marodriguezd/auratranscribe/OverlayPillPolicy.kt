@@ -122,6 +122,31 @@ object OverlayPillPolicy {
         return recording && !resultPending
     }
 
+    /** What the resting pill's copy safety net shows (M8: Handy's
+     * copy-the-last-transcription function in Wispr Flow's gesture —
+     * a copy affordance next to the record surface for a few seconds
+     * after a delivery, in case the delivery did not land where the
+     * user needed it). The window itself is the service's timer; this
+     * derives only what the affordance paints while it runs, the same
+     * way [showsCancel] / [showsConfirm] derive the capsule actions:
+     * nothing while no window is open, the copy glyph while the offer
+     * stands, and the copied confirmation once the tap has landed —
+     * the check then rides out the rest of the window, and the pill
+     * returns to plain rest when the window closes. */
+    enum class CopyAction {
+        HIDDEN,
+
+        OFFER,
+
+        COPIED
+    }
+
+    @JvmStatic
+    fun copyAction(copyWindowOpen: Boolean, copied: Boolean): CopyAction {
+        if (!copyWindowOpen) return CopyAction.HIDDEN
+        return if (copied) CopyAction.COPIED else CopyAction.OFFER
+    }
+
     /** What the right-hand circle of the three-piece capsule shows. */
     enum class RightCircle {
         HIDDEN,

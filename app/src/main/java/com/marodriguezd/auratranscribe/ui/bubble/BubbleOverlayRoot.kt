@@ -39,6 +39,7 @@ fun BubbleOverlayRoot(
     host: BubbleComposeHost,
     onPillCancel: () -> Unit,
     onPillConfirm: () -> Unit,
+    onPillCopy: () -> Unit,
     cardCallbacks: BubbleCardCallbacks,
 ) {
     val darkTheme by host.darkTheme.collectAsState()
@@ -88,6 +89,7 @@ fun BubbleOverlayRoot(
                 level = level,
                 onCancel = onPillCancel,
                 onConfirm = onPillConfirm,
+                onCopy = onPillCopy,
                 waveformActive = windowVisible,
                 modifier = enterModifier,
             )

@@ -131,6 +131,29 @@ class FloatingOverlayService : Service() {
     private var mSessionDictationContext: DictationContext = DictationContext.EMPTY
     private var mTranscribedResult: String? = null
 
+    /** M8 copy safety net: the final delivered text of the last
+     * completed delivery (Handy's `last_transcript_text`: the
+     * post-processed text when there was one), held only while its
+     * post-delivery window runs ([PILL_COPY_HOLD_MS]). It is a
+     * separate field from [mTranscribedResult] on purpose: a landed
+     * delivery nulls the waiting result, but the net still holds the
+     * text for its few seconds. The pill never sees the text itself —
+     * only the derived [OverlayPillPolicy.CopyAction]. */
+    private var mLastDeliveredText: String? = null
+    private var mCopyWindowOpen: Boolean = false
+    private var mCopyDone: Boolean = false
+    private val mCopyWindowRunnable = Runnable { closeCopyWindow() }
+
+    /** Clipboard custody for the M8 copy: the clip the clipboard held
+     * before ours (when the platform let us read it) and the exact
+     * text we wrote, so the window's end can put the user's clip back
+     * — Handy's obsession, never destroy what is the user's. A null
+     * saved clip means "unknown" (a background service cannot read
+     * the clipboard on Android 10+), and the restore then stays
+     * conservative: it never clears blind. */
+    private var mClipboardSavedClip: ClipData? = null
+    private var mClipboardCustodyText: String? = null
+
     @Volatile
     internal var mIsDestroyed: Boolean = false
 
@@ -378,6 +401,7 @@ class FloatingOverlayService : Service() {
                 onPillConfirm = {
                     if (mSession.isRecording()) stopRecordingSession()
                 },
+                onPillCopy = { onPillCopyTap() },
                 cardCallbacks = BubbleCardCallbacks(
                     onStop = {
                         if (mSession.isRecording()) stopRecordingSession()
@@ -1142,7 +1166,16 @@ class FloatingOverlayService : Service() {
         val density = resources.displayMetrics.density
         val fallback = (150 * density).toInt()
         val state = mHost?.pillState?.value ?: return fallback
-        if (state.restingSurface) return restingWindowWidthPx()
+        if (state.restingSurface) {
+            var width = restingWindowWidthPx()
+            if (state.copyAction != OverlayPillPolicy.CopyAction.HIDDEN) {
+                // The M8 copy circle rides next to the square while
+                // its window runs: the clamp/drag math must measure
+                // the window as painted, circle included.
+                width += ((48 + PILL_PIECE_GAP_DP) * density).toInt()
+            }
+            return width
+        }
         val wave = state.glyph == OverlayPillPolicy.Glyph.MIC
             || state.glyph == OverlayPillPolicy.Glyph.BUSY
         val centreWidth = ((if (wave) 56 + 28 else 18 + 28) * density).toInt()
@@ -1393,6 +1426,9 @@ class FloatingOverlayService : Service() {
         }
         cancelInactivityTimer()
         cancelDeliveryConfirmation()
+        // A new session supersedes the copy net: its window closes
+        // (settling any clipboard custody) before the mic opens.
+        closeCopyWindow()
         val sm = SettingsManager(this)
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
             mSession.endHold()
@@ -1637,6 +1673,17 @@ class FloatingOverlayService : Service() {
             // NotesStore.record does its I/O on its own thread.
             NotesStore.record(applicationContext, text)
         }
+        if (delivery != OverlayDelivery.Kind.FAILED) {
+            // M8 safety net: the delivery completed (in the field, or
+            // on the clipboard when there was no usable field), so the
+            // resting pill offers the copy of this final text for a
+            // few seconds — if the text still did not land where the
+            // user needed it, one tap puts it on the clipboard by
+            // hand. A FAILED delivery opens no window: its text was
+            // never delivered, and it already waits behind the card's
+            // Insert action below.
+            openCopyWindow(text)
+        }
         var cardVisible = isPanelVisible()
         if (!cardVisible && OverlayBubbleMode.opensCardOnFinalText(delivery)) {
             // Capsule-first: processing stayed on the pill, and the only
@@ -1833,6 +1880,111 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    /** Opens the M8 copy window over the just-delivered [text]. A new
+     * delivery supersedes a net still open from the previous one: the
+     * old window closes first, settling its clipboard custody, so two
+     * nets never stack and only the latest text is ever offered. */
+    private fun openCopyWindow(text: String) {
+        closeCopyWindow()
+        mLastDeliveredText = text
+        mCopyWindowOpen = true
+        mCopyDone = false
+        updatePillGlyph()
+        mMainHandler?.postDelayed(mCopyWindowRunnable, PILL_COPY_HOLD_MS)
+    }
+
+    /** Closes the copy window: the affordance leaves the pill, the
+     * held text is dropped, and a copy made during the window settles
+     * its clipboard custody. Safe to call when no window is open. */
+    private fun closeCopyWindow() {
+        mMainHandler?.removeCallbacks(mCopyWindowRunnable)
+        val wasOpen = mCopyWindowOpen
+        mCopyWindowOpen = false
+        mCopyDone = false
+        mLastDeliveredText = null
+        restoreClipboardCustody()
+        if (wasOpen) updatePillGlyph()
+    }
+
+    /** The copy circle's tap: an explicit copy of the held final text,
+     * and nothing else — never an automatic delivery route, and it
+     * never touches the waiting-result paths (the pill's own paste,
+     * the card's Insert). The pill's check glyph is the confirmation;
+     * no toast rides on top of it. */
+    private fun onPillCopyTap() {
+        if (mIsDestroyed || !mCopyWindowOpen || mCopyDone) return
+        val text = mLastDeliveredText
+        if (text == null || text.trim().isEmpty()) return
+        if (!copyDeliveredText(text)) return
+        mCopyDone = true
+        updatePillGlyph()
+        mHost?.view?.announceForAccessibility(
+            getString(R.string.a11y_copied_to_clipboard)
+        )
+    }
+
+    /** Writes [text] to the clipboard keeping custody of what was
+     * there before (see [mClipboardSavedClip]): the previous clip is
+     * read first and kept for the window-end restore. The read is
+     * best-effort — a background service's read usually comes back
+     * empty on Android 10+ — and a failed write keeps no custody. */
+    private fun copyDeliveredText(text: String): Boolean {
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager?
+            if (cm == null) return false
+            mClipboardSavedClip = try {
+                cm.primaryClip
+            } catch (t: Throwable) {
+                null
+            }
+            cm.setPrimaryClip(
+                ClipData.newPlainText(
+                    getString(R.string.floating_service_name), text
+                )
+            )
+            mClipboardCustodyText = text
+            return true
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not copy the last transcription", t)
+            mClipboardSavedClip = null
+            mClipboardCustodyText = null
+            return false
+        }
+    }
+
+    /** Settles the M8 clipboard custody when the window ends: if a
+     * copy was made and the clipboard still holds exactly that copy,
+     * the clip that was there before goes back (Handy: the paste
+     * never leaves the transcript behind, and never destroys what
+     * the clipboard held). Anything else on the clipboard now is a
+     * newer copy of the user's and wins untouched; and when the
+     * previous clip could not be read, nothing is restored and
+     * nothing is cleared blind — the copied text simply stays, like
+     * the clipboard fallback's own copies do. */
+    private fun restoreClipboardCustody() {
+        val copied = mClipboardCustodyText ?: return
+        mClipboardCustodyText = null
+        val saved = mClipboardSavedClip
+        mClipboardSavedClip = null
+        if (saved == null) return
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager?
+            if (cm == null) return
+            val current = try {
+                cm.primaryClip
+            } catch (t: Throwable) {
+                null
+            }
+            if (current != null && current.itemCount > 0 &&
+                current.getItemAt(0)?.text?.toString() == copied
+            ) {
+                cm.setPrimaryClip(saved)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not restore the previous clipboard", t)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null && ACTION_STOP == intent.action) {
             stopSelf()
@@ -1963,6 +2115,11 @@ class FloatingOverlayService : Service() {
             } else {
                 null
             },
+            copyAction = if (restSurface) {
+                OverlayPillPolicy.copyAction(mCopyWindowOpen, mCopyDone)
+            } else {
+                OverlayPillPolicy.CopyAction.HIDDEN
+            },
         )
     }
 
@@ -2046,6 +2203,10 @@ class FloatingOverlayService : Service() {
         FloatingDictationAccessibilityService.setAvailabilityListener(null)
         mMainHandler?.removeCallbacks(mImePoller)
         mImePollerRunning = false
+        // Settle the copy net's clipboard custody before the handler
+        // is silenced below: a copy the user made should not outlive
+        // the service on the clipboard if it can be put back.
+        restoreClipboardCustody()
         cancelInactivityTimer()
         cancelAnimators()
         if (mOverlayView != null) {
@@ -2753,6 +2914,14 @@ class FloatingOverlayService : Service() {
         private const val DELIVERY_CONFIRM_HOLD_MS: Long = 700L
         private const val DELIVERY_CONFIRM_FADE_MS: Long = 180L
         private const val PILL_CONFIRM_HOLD_MS: Long = 1100L
+
+        /** How long the M8 copy safety net stays offered next to the
+         * resting pill after a delivery: a few seconds — long enough
+         * to notice the text did not land and tap the copy, short
+         * enough that the net is clearly tied to that delivery. When
+         * it ends, the pill returns to plain rest and the clipboard
+         * custody is settled (see [restoreClipboardCustody]). */
+        private const val PILL_COPY_HOLD_MS: Long = 5000L
         private const val HOLD_TO_TALK_DELAY_MS: Long = 200L
         private const val SESSION_WARNING_DISPLAY_MS: Long = 4000L
 

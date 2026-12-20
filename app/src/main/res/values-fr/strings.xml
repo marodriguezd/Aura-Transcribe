@@ -448,6 +448,7 @@
     <string name="floating_bubble_description">Bulle flottante de dictée vocale</string>
     <string name="floating_bubble_processing">Transcription… touchez la bulle pour la voir</string>
     <string name="floating_bubble_paste">Coller la transcription depuis le presse-papiers</string>
+    <string name="floating_bubble_copy_last">Copier la dernière transcription</string>
     <string name="floating_bubble_no_accessibility">L\'accès Accessibilité est désactivé : les résultats sont copiés dans le presse-papiers</string>
     <string name="floating_hint_no_accessibility">Accessibilité désactivée : les résultats vont dans le presse-papiers</string>
     <string name="floating_status_idle">Touchez la bulle pour parler</string>

@@ -51,7 +51,8 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  *
  *  - the resting square (56 dp, 16 dp corners, the Aura mark at 26 dp,
  *    corner badges for a waiting transcript and a missing accessibility
- *    service), and
+ *    service) — plus, only while the M8 copy window runs, the copy
+ *    action circle at its left, in the capsule circles' register, and
  *  - the active three-piece capsule ([X] circle · centre pill · [✓] /
  *    spinner circle, 48 dp pieces, 8 dp gaps, 8 dp shadow margin
  *    around the row — the window keeps the margin so the 6 dp
@@ -104,6 +105,7 @@ fun BubblePill(
     level: Float,
     onCancel: () -> Unit = {},
     onConfirm: () -> Unit = {},
+    onCopy: () -> Unit = {},
     waveformActive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -128,7 +130,16 @@ fun BubblePill(
             .semantics { contentDescription = description }
     ) {
         if (state.restingSurface) {
-            RestingSquare(state)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.copyAction != OverlayPillPolicy.CopyAction.HIDDEN) {
+                    CopyCircle(
+                        copied = state.copyAction == OverlayPillPolicy.CopyAction.COPIED,
+                        onClick = onCopy,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                RestingSquare(state)
+            }
         } else {
             ActiveCapsule(state, level, onCancel, onConfirm, waveformActive)
         }
@@ -276,6 +287,43 @@ private fun ActiveCapsule(
                     )
                 }
             }
+        }
+    }
+}
+
+/** The M8 safety net's circle: the capsule's cancel-circle register
+ * (48 dp, surfaceVariant) carrying the copy glyph in the resting
+ * glyphs' tint, sitting to the LEFT of the resting square for the
+ * post-delivery window — Wispr Flow's gesture: the copy affordance
+ * where the finger already is, next to the record surface. Once the
+ * copy lands, the glyph becomes the check in the primary colour
+ * (#A5D48B) for the rest of the window; the square itself — mark,
+ * badges — is untouched, and the circle is gone when the window
+ * closes. Its tap is consumed by the same `clickable` pattern as the
+ * capsule circles, so the host view's listener never sees it. */
+@Composable
+private fun CopyCircle(
+    copied: Boolean,
+    onClick: () -> Unit,
+) {
+    ActionCircle(
+        background = MaterialTheme.colorScheme.surfaceVariant,
+        onClick = onClick,
+    ) {
+        if (copied) {
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = stringResource(R.string.a11y_copied_to_clipboard),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_content_copy),
+                contentDescription = stringResource(R.string.floating_bubble_copy_last),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
