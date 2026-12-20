@@ -643,6 +643,7 @@
     <string name="home_history_view_original">原文</string>
     <string name="home_history_fix_title">这里应该是什么？</string>
     <string name="home_history_fix_save">保存</string>
+    <string name="home_history_failed">转写失败</string>
     <string name="home_history_hide_raw">隐藏精修前的文本</string>
     <string name="home_history_today">今天</string>
     <string name="home_history_yesterday">昨天</string>

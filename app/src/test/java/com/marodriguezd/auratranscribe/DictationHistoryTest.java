@@ -365,6 +365,35 @@ public class DictationHistoryTest {
     }
 
     @Test
+    public void failedEntriesRoundTripWithTheirState() {
+        // Piece M7c-3: a failed transcription is an entry with no
+        // text and the failed state — the one blank text the format
+        // admits.
+        List<DictationHistory.Entry> entries = DictationHistory.recordFailed(
+                dir, 9_000L, DictationHistory.SURFACE_BUBBLE);
+        assertEquals(1, entries.size());
+        assertTrue(entries.get(0).hasFailed());
+        assertEquals("", entries.get(0).text);
+        assertEquals(DictationHistory.SURFACE_BUBBLE, entries.get(0).surface);
+
+        List<DictationHistory.Entry> loaded = DictationHistory.load(dir);
+        assertEquals(1, loaded.size());
+        assertTrue(loaded.get(0).hasFailed());
+        assertEquals(9_000L, loaded.get(0).timestampMillis);
+    }
+
+    @Test
+    public void blankTextWithoutTheFailedStateStaysRejected() {
+        // An empty text field with no state is not an entry...
+        MarkerFileHelper.writeStringToFile(dir, "dictation_history", "9000\t\tbubble");
+        assertTrue(DictationHistory.load(dir).isEmpty());
+        // ...and neither is one whose state says anything else.
+        MarkerFileHelper.writeStringToFile(dir, "dictation_history",
+                "9000\t\tbubble\t\t\t\t\tother");
+        assertTrue(DictationHistory.load(dir).isEmpty());
+    }
+
+    @Test
     public void decodeSubstitutionsReadsTheEngineEncoding() {
         // Piece M7c: pairs joined by U+0002, heard U+0001 written.
         List<kotlin.Pair<String, String>> pairs = DictationHistory.decodeSubstitutions(

@@ -657,6 +657,7 @@
     <string name="home_history_view_original">Original</string>
     <string name="home_history_fix_title">What should it say here?</string>
     <string name="home_history_fix_save">Save</string>
+    <string name="home_history_failed">Transcription failed</string>
     <string name="home_history_hide_raw">Hide text before refinement</string>
     <string name="home_history_today">Today</string>
     <string name="home_history_yesterday">Yesterday</string>

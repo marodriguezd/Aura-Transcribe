@@ -622,6 +622,7 @@
     <string name="home_history_view_original">Originale</string>
     <string name="home_history_fix_title">Cosa dovrebbe esserci qui?</string>
     <string name="home_history_fix_save">Salva</string>
+    <string name="home_history_failed">Trascrizione non riuscita</string>
     <string name="home_history_hide_raw">Nascondi il testo prima della rifinitura</string>
     <string name="home_history_today">Oggi</string>
     <string name="home_history_yesterday">Ieri</string>

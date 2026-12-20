@@ -800,7 +800,14 @@ private fun HistoryEntryCard(
                         )
                     }
                 }
-                if (originalShown && entry.hasOriginalText()) {
+                if (entry.hasFailed()) {
+                    Text(
+                        text = stringResource(R.string.home_history_failed),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                } else if (originalShown && entry.hasOriginalText()) {
                     val pairs = remember(entry.substitutions) {
                         DictationHistory.decodeSubstitutions(entry.substitutions)
                     }
