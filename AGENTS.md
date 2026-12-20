@@ -396,8 +396,10 @@ different pipeline.
    stage's own record in `aura-core`), so the history's original view
    can show what was actually heard, underline what the dictionary
    stage replaced, and offer the fix at the dictionary from there.
-   Clipboard-landed dictations are also recorded into Notes so they
-   survive the next clipboard overwrite.
+   A transcription that fails is recorded too, as an entry with no
+   text and the `failed` state tag — the only blank text the history
+   format admits. Clipboard-landed dictations are also recorded into
+   Notes so they survive the next clipboard overwrite.
 
 **Enforced by:** JVM tests `RefinementStagesTest`, `PostProcessorTest`,
 `PostProcessConfigurationGuardTest`, `NeuroSymbolicHarnessTest` (incl. the
