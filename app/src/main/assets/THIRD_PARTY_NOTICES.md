@@ -210,6 +210,35 @@ artifacts). The resolved inventory above was regenerated before this
 adoption; its counts are refreshed at the next `:app:generateLicenseReport`
 regeneration (§8).
 
+`com.android.compose.screenshot:screenshot-test-gradle-plugin` and
+`com.android.tools.screenshot:screenshot-validation-api` **0.0.1-alpha16**
+([Compose Preview Screenshot Testing](https://developer.android.com/studio/preview/compose-screenshot-testing),
+Copyright The Android Open Source Project) are **Apache-2.0**; the
+Apache-2.0 text ships as
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). The tool is the
+render harness of piece R1, route A: it renders the Compose screens to
+reference PNGs on the host from `@PreviewTest` previews in the
+`screenshotTest` source set (layoutlib), so a visual change is reviewed
+in render and golden drift fails `validateDebugScreenshotTest` like any
+other guardrail. It is **test-only** — a `screenshotTestImplementation`
+dependency and a build plugin; it never enters the release runtime
+classpath, is not packaged into the APK/AAB, and so does not appear in
+the resolved inventory above. Route A is the fallback the maintainer
+pre-registered for R1, adopted after Paparazzi 1.3.5 proved
+incompatible with the repo's AGP 9.4.1 (its plugin drags AGP 8.4.2
+onto the build classpath; PR #234 holds the evidence): this plugin's
+POM depends only on kotlin-stdlib, so it drags no AGP version. The
+adoption check of 2026-12-20 queried the OSV database (which aggregates
+the GitHub Advisory Database and the Maven-ecosystem advisories) for
+`com.android.compose.screenshot:screenshot-test-gradle-plugin`,
+`com.android.compose.screenshot:com.android.compose.screenshot.gradle.plugin`
+and `com.android.tools.screenshot:screenshot-validation-api` at
+0.0.1-alpha16: **no known vulnerabilities were returned for any of
+them**. The tool is published only on its experimental 0.0.1-alpha
+line; 0.0.1-alpha16 is the latest published and the version the
+official documentation pairs with AGP >= 8.5 — the pin is deliberate
+and moves only with the AGP line it serves.
+
 `okhttp` 4.12.0 also packages `okhttp3/internal/publicsuffix/publicsuffixes.gz`,
 compiled from **The Public Suffix List**, which is distributed under the
 **Mozilla Public License 2.0** (MPL-2.0). OkHttp's own `NOTICE` for it travels
