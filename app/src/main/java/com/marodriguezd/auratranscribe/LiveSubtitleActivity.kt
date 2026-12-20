@@ -363,7 +363,15 @@ class LiveSubtitleActivity : AppCompatActivity() {
     private fun startProjection() {
         if (projectionStarted) return
         projectionStarted = true
-        projectionLauncher.launch(projectionManager.createScreenCaptureIntent())
+        try {
+            projectionLauncher.launch(projectionManager.createScreenCaptureIntent())
+        } catch (t: RuntimeException) {
+            // A failed launch must not latch the flow shut (B7):
+            // the flag was set before launching, so a throw left
+            // every later tap returning silently at the guard.
+            projectionStarted = false
+            Log.w(TAG, "Screen capture launch failed", t)
+        }
     }
 
     companion object {
