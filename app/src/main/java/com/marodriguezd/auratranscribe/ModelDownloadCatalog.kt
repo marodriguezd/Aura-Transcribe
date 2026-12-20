@@ -96,11 +96,11 @@ object ModelDownloadCatalog {
         ),
         Entry(
             ModelLanguageGrades.COHERE,
-            "Cohere Transcribe 03-2026",
-            "cohere-transcribe-03-2026-Q4_K_M.gguf",
-            "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/7353b6040bdc1be9e5a3823d99d5fe12afe88264/cohere-transcribe-03-2026-Q4_K_M.gguf",
-            "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb",
-            1_558_162_944L,
+            "Cohere Transcribe 2 Nano",
+            "cohere-transcribe-2-nano-q8_0.gguf",
+            "https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/e6ea048e799a67d0d41085ccb48d72f34a6aaecb/cohere-transcribe-2-nano-q8_0.gguf",
+            "190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
+            504_498_240L,
         ),
     )
 

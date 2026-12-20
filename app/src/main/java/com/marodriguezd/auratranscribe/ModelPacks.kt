@@ -14,27 +14,29 @@ package com.marodriguezd.auratranscribe
  * - **Light** — Canary 180M Flash + Qwen3 0.6B: everything local
  *   on any phone (BASELINE tier).
  * - **Standard** (the recommended pack) — Nemotron 3.5 Streaming
- *   + Parakeet TDT v3 + Qwen3 0.6B: the one dual-ASR pack (Miguel's
- *   decision, 2026-12-14). Each dictation surface gets its ideal
+ *   + Cohere Transcribe 2 Nano + Qwen3 0.6B: the one dual-ASR pack
+ *   (Miguel's decision, 2026-12-14; the bubble's model re-pointed
+ *   from Parakeet TDT v3 to the Nano by the 1.3.10 migration,
+ *   2026-12-20). Each dictation surface gets its ideal
  *   0.6B speech model — Nemotron streams for the keyboard / live
- *   dictation, Parakeet transcribes finished phrases for the
+ *   dictation, the Nano transcribes finished phrases for the
  *   bubble (the picks [ModelSurfaceRecommendation] already
  *   states) — with the same 0.6B companion as Light for fast local
  *   cleanup (the 1.7B companion refined too slowly on a phone CPU:
  *   16–26 s per dictation measured on the maintainer's device).
  *   The engine holds one active speech model at a time, so
  *   activation makes Nemotron the active model (the streaming
- *   default) and Parakeet stays installed and verified, one tap
+ *   default) and the Nano stays installed and verified, one tap
  *   away in the model list with its bubble badge; the fit is shown
  *   before installing, never after a silent failure. Since
  *   2026-12-16 the installer may also choose a single speech
- *   model (Nemotron only or Parakeet only, see
+ *   model (Nemotron only or Nano only, see
  *   [resolveVariant]): the second model is an option, not
  *   an obligation — a Standard install with one working speech
  *   model plus the companion is a complete pack, and the other
  *   model can be added later without re-downloading anything
  *   else.
- * - **Quality** — Parakeet TDT 0.6B v3 + SmolLM3 3B: the most
+ * - **Quality** — Cohere Transcribe 2 Nano + SmolLM3 3B: the most
  *   capable pair, HIGH tier only. The companion covers EN/FR/ES/IT/
  *   PT/ZH/AR/RU but **not German**; its card carries that note.
  *
@@ -216,14 +218,14 @@ object ModelPacks {
         PackDef(
             PackId.STANDARD,
             ModelLanguageGrades.NEMOTRON,
-            ModelLanguageGrades.PARAKEET_V3,
+            ModelLanguageGrades.COHERE,
             LlmDownloadCatalog.QWEN3_06B,
             null,
             DeviceMemoryPolicy.RamTier.MID_6GB,
         ),
         PackDef(
             PackId.QUALITY,
-            ModelLanguageGrades.PARAKEET_V3,
+            ModelLanguageGrades.COHERE,
             null,
             LlmDownloadCatalog.SMOLLM3_3B,
             null,
@@ -337,8 +339,8 @@ object ModelPacks {
      * null when the running pair is a manual assembly instead: the
      * active speech model must be one of the pack's speech models
      * (for Standard, either engine — a single-engine install is the
-     * pack, and Parakeet + the 0.6B companion is Standard, not a
-     * manual pairing: Quality pairs Parakeet with the 3B companion)
+     * pack, and the Nano + the 0.6B companion is Standard, not a
+     * manual pairing: Quality pairs the Nano with the 3B companion)
      * and the active local LLM the companion the pack resolves to on
      * this tier — the degraded companion counts, since it is the
      * pack's honest form there, while the full companion active on a

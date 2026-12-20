@@ -108,7 +108,7 @@
     <string name="modelpack_redownload">重新下载</string>
     <string name="modelpack_choose_engine_title">选择语音模型</string>
     <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
-    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_nano">Cohere Transcribe 2 Nano</string>
     <string name="modelpack_engine_both">两个语音模型都装</string>
     <string name="modelpack_engine_trait_live">在键盘上实时听写</string>
     <string name="modelpack_engine_trait_phrases">在气泡中转写完整句子</string>
@@ -133,7 +133,7 @@
     <string name="model_desc_parakeet_v3_q8">25 种欧洲语言，高精度</string>
     <string name="model_desc_whisper_turbo">99 种语言，本列表中最准确；不可翻译</string>
     <string name="model_desc_qwen3_asr">这里最精确的选项：30 种语言自动识别（英语和西班牙语最佳）。没有实时中间结果：停下后才会出现文字。</string>
-    <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 1.6 GB，且没有实时中间结果。</string>
+    <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 504 MB，且没有实时中间结果。</string>
     <string name="model_desc_browse">浏览全部 transcribe.cpp 模型</string>
     <string name="pack_bubble_desc">推荐用于悬浮气泡。无实时流式识别：每说完一句立即转写，气泡快速轻量。</string>
     <string name="pack_keyboard_desc">推荐用于语音键盘（IME）和实时听写。实时流式识别会在你说话时同步显示文字。</string>
@@ -364,7 +364,7 @@
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">选择语音模型</string>
     <string name="model_choice_body">未包含任何模型。根据你的听写方式选择语音模型，或选择推荐模型包，一次获得语音与 AI 清理。</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
     <string name="model_choice_for_bubble">用于悬浮气泡</string>
     <string name="model_choice_for_keyboard">用于键盘和实时听写</string>

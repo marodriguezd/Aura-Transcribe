@@ -94,7 +94,7 @@
     <string name="modelpack_redownload">Scarica di nuovo</string>
     <string name="modelpack_choose_engine_title">Scegli un modello vocale</string>
     <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
-    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_nano">Cohere Transcribe 2 Nano</string>
     <string name="modelpack_engine_both">Entrambi i modelli vocali</string>
     <string name="modelpack_engine_trait_live">dettatura in tempo reale sulla tastiera</string>
     <string name="modelpack_engine_trait_phrases">frasi complete nella bolla</string>
@@ -119,7 +119,7 @@
     <string name="model_desc_parakeet_v3_q8">25 lingue europee, alta precisione</string>
     <string name="model_desc_whisper_turbo">99 lingue, il più accurato di questa lista; non traduce</string>
     <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
-    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~1,6 GB e nessun risultato parziale.</string>
+    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~504 MB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_bubble_desc">Consigliato per la bolla flottante. Nessuno streaming in diretta: ogni frase conclusa viene trascritta in una volta sola, per una bolla veloce e leggera.</string>
     <string name="pack_keyboard_desc">Consigliato per la tastiera vocale (IME) e la dettatura in diretta. Lo streaming in diretta mostra le tue parole mentre parli.</string>
@@ -361,7 +361,7 @@
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
     <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
     <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
     <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>

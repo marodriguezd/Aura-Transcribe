@@ -67,7 +67,7 @@ public class ModelDownloadCatalogTest {
     }
 
     @Test
-    public void theTwoFirstRunModelsKeepTheirLicensePinnedHashes() {
+    public void theFirstRunModelsKeepTheirLicensePinnedHashes() {
         // The same values the first-run choices (resolved from this
         // catalog) and MODEL_LICENSE.md pin; the catalog must never
         // drift from them.
@@ -78,6 +78,20 @@ public class ModelDownloadCatalogTest {
                 nemotron.sha256);
         assertEquals(495_831_520L, nemotron.sizeBytes);
 
+        // The Nano is the other first-run model since the 1.3.10
+        // migration: the cstr Q8_0 artifact the A/B spike measured,
+        // pinned at the revision whose LFS object is this hash.
+        ModelDownloadCatalog.Entry nano =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
+        assertNotNull(nano);
+        assertEquals("190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
+                nano.sha256);
+        assertEquals(504_498_240L, nano.sizeBytes);
+
+        // Parakeet is no longer a first-run model, but its pin is a
+        // legal one (MODEL_LICENSE.md and the license gate pin the
+        // same values), and its catalog entry stays as the
+        // downloadable alternative.
         ModelDownloadCatalog.Entry parakeet =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
         assertNotNull(parakeet);

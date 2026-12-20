@@ -19,13 +19,14 @@ import java.nio.file.Files
  *   least 2 performance cores: live streaming needs sustained CPU,
  *   and the 496 MB streaming model plus its context are comfortable
  *   there.
- * - `PARAKEET` otherwise: the non-streaming 0.6B model is
+ * - `NANO` otherwise: the non-streaming Cohere Transcribe 2 Nano is
  *   lighter on CPU, best for the floating bubble, and the safe
- *   default on modest phones.
+ *   default on modest phones. (This fallback was Parakeet TDT v3
+ *   until the 1.3.10 Nano migration, 2026-12-20.)
  */
 object ModelRecommendation {
 
-    enum class Choice { PARAKEET, NEMOTRON }
+    enum class Choice { NANO, NEMOTRON }
 
     /** Minimum performance cores for the streaming model. */
     const val MIN_PERF_CORES_FOR_STREAMING = 2
@@ -38,7 +39,7 @@ object ModelRecommendation {
         ) {
             return Choice.NEMOTRON
         }
-        return Choice.PARAKEET
+        return Choice.NANO
     }
 
     /** Model key in [ModelLanguageGrades] for a recommendation. */
@@ -47,7 +48,7 @@ object ModelRecommendation {
         if (choice == Choice.NEMOTRON) {
             ModelLanguageGrades.NEMOTRON
         } else {
-            ModelLanguageGrades.PARAKEET_V3
+            ModelLanguageGrades.COHERE
         }
 
     /**

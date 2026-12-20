@@ -94,7 +94,7 @@
     <string name="modelpack_redownload">Erneut herunterladen</string>
     <string name="modelpack_choose_engine_title">Sprachmodell wählen</string>
     <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
-    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_nano">Cohere Transcribe 2 Nano</string>
     <string name="modelpack_engine_both">Beide Sprachmodelle</string>
     <string name="modelpack_engine_trait_live">Live-Diktat auf der Tastatur</string>
     <string name="modelpack_engine_trait_phrases">fertige Sätze in der Blase</string>
@@ -119,7 +119,7 @@
     <string name="model_desc_parakeet_v3_q8">25 europäische Sprachen, hohe Präzision</string>
     <string name="model_desc_whisper_turbo">99 Sprachen, am genauesten in dieser Liste; kann nicht übersetzen</string>
     <string name="model_desc_qwen3_asr">Die genaueste Option: 30 Sprachen mit automatischer Erkennung (am besten für Englisch und Spanisch). Keine Live-Teilresultate: der Text erscheint, wenn du aufhörst.</string>
-    <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~1,6 GB, keine Live-Teilresultate.</string>
+    <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~504 MB, keine Live-Teilresultate.</string>
     <string name="model_desc_browse">Alle transcribe.cpp-Modelle durchstöbern</string>
     <string name="pack_bubble_desc">Empfohlen für die schwebende Blase. Kein Live-Streaming: Jeder fertige Satz wird am Stück transkribiert – das hält die Blase schnell und leicht.</string>
     <string name="pack_keyboard_desc">Empfohlen für die Sprachtastatur (IME) und Live-Diktate. Live-Streaming zeigt deine Worte, während du sprichst.</string>
@@ -361,7 +361,7 @@
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
     <string name="model_choice_body">Kein Modell ist enthalten. Wähle ein Sprachmodell nach deiner Diktierweise — oder das empfohlene Paket für Sprache und KI-Nachbearbeitung in einem.</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
     <string name="model_choice_for_bubble">Für die schwebende Blase</string>
     <string name="model_choice_for_keyboard">Für die Tastatur und das Live-Diktat</string>

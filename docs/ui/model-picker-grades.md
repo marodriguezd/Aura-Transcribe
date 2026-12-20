@@ -31,12 +31,14 @@ The grade table is static data with the source per model:
 | Parakeet TDT 0.6B v3 | 25 European languages | B |
 | Whisper Large-v3-Turbo | 99 languages (all) | A |
 | Qwen3-ASR 0.6B | 30 languages; A in en/es ("best in English and Spanish"), B in the other 28 | A/B |
-| Cohere Transcribe 03-2026 | 14 languages: en, fr, de, es, it, pt, nl, pl, el, ar, ja, zh, vi, ko | A |
+| Cohere Transcribe 2 Nano | 14 languages: en, fr, de, es, it, pt, nl, pl, el, ar, ja, zh, vi, ko (card of CohereLabs/cohere-transcribe-2.0-nano; the entry replaced Cohere Transcribe 03-2026 in the 1.3.10 migration, 2026-12-20) | A |
 
 Accuracy-class claims come from the upstream cards and Aura's own model
 descriptions: Whisper Turbo is "the most accurate in this list", Cohere
 "highest local accuracy" / "best-in-class … in 14 languages", Qwen3
-"best in English and Spanish".
+"best in English and Spanish". The Nano's A is also backed by Aura's own
+2026-12-19 A/B: at the same size class it beat the shipped Parakeet in
+EN and ES WER on desktop and on the maintainer's phone.
 
 Badges, computed per language:
 
@@ -76,8 +78,9 @@ Rule (initial thresholds, to validate on hardware):
 
 - **Nemotron** when the tier is above baseline (more than ~4.5 GB, not
   a low-RAM device) **and** there are at least 2 performance cores.
-- **Parakeet** otherwise: lighter on CPU, best for the floating bubble,
-  the safe default on modest phones.
+- **Cohere Transcribe 2 Nano** otherwise: lighter on CPU, best for the
+  floating bubble, the safe default on modest phones. (This fallback
+  was Parakeet TDT v3 until the 1.3.10 Nano migration, 2026-12-20.)
 
 Why those thresholds: live streaming needs sustained CPU, and the
 496 MB streaming model plus its context are comfortable above the

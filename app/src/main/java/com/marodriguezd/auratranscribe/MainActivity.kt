@@ -1890,21 +1890,21 @@ class MainActivity : AppCompatActivity() {
         var body = getString(R.string.model_choice_body)
         if (!error.isNullOrEmpty()) body = error + "\n\n" + body
         val content = layoutInflater.inflate(R.layout.dialog_model_choice, null)
-        val optionIds = intArrayOf(R.id.model_option_parakeet, R.id.model_option_nemotron)
+        val optionIds = intArrayOf(R.id.model_option_nano, R.id.model_option_nemotron)
         val labelIds = intArrayOf(
-            R.id.model_option_parakeet_label, R.id.model_option_nemotron_label
+            R.id.model_option_nano_label, R.id.model_option_nemotron_label
         )
         val badgeIds = intArrayOf(
-            R.id.model_option_parakeet_badge, R.id.model_option_nemotron_badge
+            R.id.model_option_nano_badge, R.id.model_option_nemotron_badge
         )
         val gradeIds = intArrayOf(
-            R.id.model_option_parakeet_grade, R.id.model_option_nemotron_grade
+            R.id.model_option_nano_grade, R.id.model_option_nemotron_grade
         )
         val labelRes = intArrayOf(
-            R.string.model_choice_parakeet, R.string.model_choice_nemotron
+            R.string.model_choice_nano, R.string.model_choice_nemotron
         )
         val modelKeys = arrayOf(
-            ModelLanguageGrades.PARAKEET_V3, ModelLanguageGrades.NEMOTRON
+            ModelLanguageGrades.COHERE, ModelLanguageGrades.NEMOTRON
         )
         val recommended = ModelRecommendation.recommendForDevice(this)
         val languageTag = Locale.getDefault().toLanguageTag()
@@ -2044,7 +2044,7 @@ class MainActivity : AppCompatActivity() {
                     if (live) {
                         R.string.modelpack_engine_nemotron
                     } else {
-                        R.string.modelpack_engine_parakeet
+                        R.string.modelpack_engine_nano
                     }
                 ) + " · " + formatModelSize(variant.totalBytes())
                     + " — " + getString(

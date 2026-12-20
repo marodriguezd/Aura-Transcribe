@@ -94,7 +94,7 @@
     <string name="modelpack_redownload">Télécharger à nouveau</string>
     <string name="modelpack_choose_engine_title">Choisir un modèle vocal</string>
     <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
-    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_nano">Cohere Transcribe 2 Nano</string>
     <string name="modelpack_engine_both">Les deux modèles vocaux</string>
     <string name="modelpack_engine_trait_live">dictée en direct sur le clavier</string>
     <string name="modelpack_engine_trait_phrases">phrases complètes dans la bulle</string>
@@ -119,7 +119,7 @@
     <string name="model_desc_parakeet_v3_q8">25 langues européennes, haute précision</string>
     <string name="model_desc_whisper_turbo">99 langues, le plus précis de cette liste ; ne traduit pas</string>
     <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand vous vous arrêtez.</string>
-    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~1,6 Go, sans résultats partiels.</string>
+    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~504 Mo, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
     <string name="pack_bubble_desc">Recommandé pour la bulle flottante. Pas de streaming en direct : chaque phrase terminée est transcrite d\'un coup, pour une bulle rapide et légère.</string>
     <string name="pack_keyboard_desc">Recommandé pour le clavier vocal (IME) et la dictée en direct. Le streaming en direct affiche vos mots pendant que vous parlez.</string>
@@ -361,7 +361,7 @@
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
     <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
     <string name="model_choice_for_bubble">Pour la bulle flottante</string>
     <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>

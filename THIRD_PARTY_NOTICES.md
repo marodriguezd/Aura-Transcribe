@@ -81,7 +81,7 @@ list"), verified against the Hugging Face API on 2026-12-09. Summary:
 - **Whisper Small** ([openai/whisper-small](https://huggingface.co/openai/whisper-small), via [handy-computer/whisper-small-gguf](https://huggingface.co/handy-computer/whisper-small-gguf)) — Apache-2.0.
 - **Whisper Large-v3-Turbo** ([openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo), via [handy-computer/whisper-large-v3-turbo-gguf](https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf)) — MIT (as declared on the conversion repository's model card; separate from the MIT license of the application source code).
 - **Qwen3-ASR 0.6B** ([Qwen/Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B), via [handy-computer/Qwen3-ASR-0.6B-gguf](https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf)) — Apache-2.0.
-- **Cohere Transcribe 03-2026** ([CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026), via [handy-computer/cohere-transcribe-03-2026-gguf](https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf)) — Apache-2.0 (as declared on the conversion repository's model card).
+- **Cohere Transcribe 2 Nano** ([CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), via [cstr/cohere-transcribe-2.0-nano-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF)) — Apache-2.0 (as declared on the conversion repository's model card).
 
 Like Nemotron and Parakeet, these weights are separately licensed data assets:
 not MIT, and not relicensed by this repository.

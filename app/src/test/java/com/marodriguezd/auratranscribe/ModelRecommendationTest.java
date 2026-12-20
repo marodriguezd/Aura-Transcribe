@@ -9,11 +9,11 @@ import static org.junit.Assert.assertEquals;
 public class ModelRecommendationTest {
 
     @Test
-    public void baselineTierAlwaysGetsParakeet() {
-        assertEquals(ModelRecommendation.Choice.PARAKEET,
+    public void baselineTierAlwaysGetsNano() {
+        assertEquals(ModelRecommendation.Choice.NANO,
                 ModelRecommendation.recommend(
                         DeviceMemoryPolicy.RamTier.BASELINE_4GB, 4));
-        assertEquals(ModelRecommendation.Choice.PARAKEET,
+        assertEquals(ModelRecommendation.Choice.NANO,
                 ModelRecommendation.recommend(
                         DeviceMemoryPolicy.RamTier.BASELINE_4GB, 1));
     }
@@ -30,17 +30,17 @@ public class ModelRecommendationTest {
 
     @Test
     public void onePerfCoreIsNotEnoughForStreamingEvenWithRam() {
-        assertEquals(ModelRecommendation.Choice.PARAKEET,
+        assertEquals(ModelRecommendation.Choice.NANO,
                 ModelRecommendation.recommend(
                         DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS, 1));
-        assertEquals(ModelRecommendation.Choice.PARAKEET,
+        assertEquals(ModelRecommendation.Choice.NANO,
                 ModelRecommendation.recommend(
                         DeviceMemoryPolicy.RamTier.MID_6GB, 0));
     }
 
     @Test
-    public void nullTierFallsBackToParakeet() {
-        assertEquals(ModelRecommendation.Choice.PARAKEET,
+    public void nullTierFallsBackToNano() {
+        assertEquals(ModelRecommendation.Choice.NANO,
                 ModelRecommendation.recommend(null, 4));
     }
 
@@ -67,8 +67,8 @@ public class ModelRecommendationTest {
 
     @Test
     public void choiceMapsToTheRightModelKey() {
-        assertEquals(ModelLanguageGrades.PARAKEET_V3,
-                ModelRecommendation.modelKeyFor(ModelRecommendation.Choice.PARAKEET));
+        assertEquals(ModelLanguageGrades.COHERE,
+                ModelRecommendation.modelKeyFor(ModelRecommendation.Choice.NANO));
         assertEquals(ModelLanguageGrades.NEMOTRON,
                 ModelRecommendation.modelKeyFor(ModelRecommendation.Choice.NEMOTRON));
     }

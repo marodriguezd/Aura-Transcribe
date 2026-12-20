@@ -94,7 +94,7 @@
     <string name="modelpack_redownload">Descargar de nuevo</string>
     <string name="modelpack_choose_engine_title">Elige un modelo de voz</string>
     <string name="modelpack_engine_nemotron">Nemotron 3.5 Streaming 0.6B</string>
-    <string name="modelpack_engine_parakeet">Parakeet TDT 0.6B v3</string>
+    <string name="modelpack_engine_nano">Cohere Transcribe 2 Nano</string>
     <string name="modelpack_engine_both">Ambos modelos de voz</string>
     <string name="modelpack_engine_trait_live">dictado en vivo en el teclado</string>
     <string name="modelpack_engine_trait_phrases">frases completas en la burbuja</string>
@@ -119,7 +119,7 @@
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeos, alta precisión</string>
     <string name="model_desc_whisper_turbo">99 idiomas, el más preciso de esta lista; no traduce</string>
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
-    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~1,6 GB y no da parciales en vivo.</string>
+    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~504 MB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
     <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
     <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
@@ -361,7 +361,7 @@
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
     <string name="model_choice_body">No se incluye ningún modelo. Elige un modelo de voz según cómo dictes, o el pack recomendado para tener voz y limpieza con IA juntos.</string>
-    <string name="model_choice_parakeet">Parakeet V3 Q4_K_M · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
     <string name="model_choice_for_bubble">Para la burbuja flotante</string>
     <string name="model_choice_for_keyboard">Para el teclado y el dictado en vivo</string>

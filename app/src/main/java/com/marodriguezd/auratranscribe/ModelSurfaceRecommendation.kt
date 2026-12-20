@@ -8,11 +8,13 @@ import java.util.Locale
  * an installed `.gguf` file maps back to one of those picks.
  *
  * The mapping is the one the first-run chooser already states in
- * `model_choice_parakeet` / `model_choice_nemotron`:
+ * `model_choice_nano` / `model_choice_nemotron`:
  *
- * - **Floating bubble** — Parakeet TDT 0.6B v3: no live streaming,
+ * - **Floating bubble** — Cohere Transcribe 2 Nano: no live streaming,
  *   each finished phrase is transcribed at once, which keeps the
- *   bubble fast and light.
+ *   bubble fast and light. (The pick was Parakeet TDT 0.6B v3 until
+ *   the 1.3.10 Nano migration, 2026-12-20; Parakeet stays in the
+ *   catalog as a downloadable alternative with no surface role.)
  * - **Voice keyboard (IME) and live dictation** — Nemotron 3.5:
  *   the streaming model, showing words while the user speaks.
  *
@@ -26,7 +28,7 @@ import java.util.Locale
  * Filename recognition is conservative on purpose. It only resolves
  * the two surface models, from the distinctive tokens of their upstream
  * file names (any quantisation suffix counts: the first-run
- * `Q4_K_M` files and a hand-imported `Q5_K_M` Nemotron are
+ * `Q4_K_M` / `Q8_0` files and a hand-imported `Q5_K_M` Nemotron are
  * the same model family). Any other file resolves to `null` and
  * gets no surface badge: an arbitrary import's identity is not guessed,
  * the same reason installed files get no per-language grade (see
@@ -41,7 +43,7 @@ object ModelSurfaceRecommendation {
     enum class Badge { FOR_BUBBLE, FOR_KEYBOARD, FOR_DEVICE }
 
     /** Model key of the floating-bubble pick. */
-    const val BUBBLE_MODEL_KEY: String = ModelLanguageGrades.PARAKEET_V3
+    const val BUBBLE_MODEL_KEY: String = ModelLanguageGrades.COHERE
 
     /** Model key of the voice-keyboard / live-dictation pick. */
     const val KEYBOARD_MODEL_KEY: String = ModelLanguageGrades.NEMOTRON
@@ -72,8 +74,8 @@ object ModelSurfaceRecommendation {
         if (fileName == null) return null
         val name = fileName.lowercase(Locale.ROOT)
         if (name.contains("nemotron")) return ModelLanguageGrades.NEMOTRON
-        if (name.contains("parakeet") && name.contains("v3")) {
-            return ModelLanguageGrades.PARAKEET_V3
+        if (name.contains("cohere") && name.contains("nano")) {
+            return ModelLanguageGrades.COHERE
         }
         return null
     }
