@@ -25,6 +25,15 @@ Aura Transcribe is an independent fork of [Offline Voice Input](https://github.c
   copies or substantial portions — is satisfied by shipping
   `licenses/UPSTREAM-MIT.txt` inside every APK/AAB at
   `assets/licenses/UPSTREAM-MIT.txt`, alongside this file.
+- Two stages of the dictation pipeline are ports of [Handy](https://github.com/cjpais/Handy)
+  (Handy Computer, MIT License): the deterministic custom-word
+  proximity correction (`crates/aura-core/src/proximity.rs`, ported
+  from Handy's `apply_custom_words`, including its Soundex weighting)
+  and the deterministic filler/stutter cleanup
+  (`crates/aura-core/src/cleanup.rs`, ported from Handy's
+  `audio_toolkit/text.rs`). Handy's MIT license text ships in
+  [`licenses/handy-MIT.txt`](licenses/handy-MIT.txt) and inside every
+  APK/AAB at `assets/licenses/handy-MIT.txt`.
 
 ## 2. Speech-recognition models (not MIT)
 

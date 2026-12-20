@@ -42,6 +42,7 @@ LICENSE_TEXTS = (
     "transcribe-cpp-MIT.txt",
     "ggml-MIT.txt",
     "crispasr-MIT.txt",
+    "handy-MIT.txt",
     "miniz-MIT.txt",
     "Apache-2.0.txt",
     "okhttp-NOTICE.txt",
