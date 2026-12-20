@@ -929,3 +929,23 @@ the gauntlet; what remains has no known cheap machine check:
 7. **No-account / no-telemetry posture (§1)** and the **pre-release
    policy (§14)** — product commitments, held by the maintainer.
 8. **The cargo-ndk pin (§3)** — lives only in the workflows.
+
+## 17. Project skill set
+
+The set under `skills/` is part of this project, not an external
+extra (provenance and pins: `skills/PROVENANCE.md`). Apply it as
+standing practice, continuously:
+
+- Kotlin and Compose work: `kotlin-api-design`,
+  `kotlin-concurrency-and-flow`, `kotlin-control-flow`,
+  `compose-state-and-effects`, `compose-component-design`,
+  `compose-animations`, `compose-performance`,
+  `compose-ui-testing-patterns`.
+- Material 3 Expressive UI: `m3-expressive-compose`, checked
+  against material3 1.5.0 — this project's pin.
+- Every change: `simplify-changes`, the playbook of the house rule
+  — fewest lines, no unnecessary comments, no slop.
+
+A full-project review with this set is a standing stage of the
+process: run it over the combined result of a pass; findings become
+new pieces with their own branch and PR, never hot patches.
