@@ -46,8 +46,8 @@ Aura
 
     let test_cases = [
         (
-            "tengo un cluster de kubernetes",
-            "tengo un cluster de Kubernetes",
+            "tengo un cluster con kubernetes",
+            "tengo un cluster con Kubernetes",
         ),
         (
             "aplicacion aura de transcripcion",
@@ -59,6 +59,24 @@ Aura
         let result = correct(input, &dict);
         assert_eq!(result, *expected);
     }
+}
+
+#[test]
+fn test_proximity_stage_absorbs_de_before_a_long_entry() {
+    // Handy's literal mechanism (M6), verified against its own code
+    // run verbatim: at «de», the squashed candidate "dekubernetes"
+    // is two edits from the key "kubernetes" (2/12 ≈ 0.167 < 0.18),
+    // so the preposition is absorbed into the match. The old
+    // phonetic stage produced "tengo un cluster de Kubernetes" here;
+    // the port produces this, and the M6 calibration reports the
+    // absorption of short function words («de», «y», «a», «e», «o»)
+    // before long entries as the literal mechanism's sharpest
+    // measured cost for Spanish.
+    let dict = parse_dict("Kubernetes\nAura");
+    assert_eq!(
+        correct("tengo un cluster de kubernetes", &dict),
+        "tengo un cluster Kubernetes"
+    );
 }
 
 #[test]

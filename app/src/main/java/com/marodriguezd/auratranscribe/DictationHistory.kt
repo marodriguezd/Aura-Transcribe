@@ -26,8 +26,9 @@ import java.util.regex.Pattern
  * [UNKNOWN_DURATION_MS] and a `null` raw text, and the writer
  * only appends them when a surface, a duration or a raw text is known, so
  * old and new lines mix freely in one file. The raw text is the transcript
- * as the surface received it from the ASR engine, before refinement, the
- * dictionary stage and snippet expansion; it is stored only when it differs
+ * as the surface received it from the ASR engine — the engine's cleanup
+ * and proximity correction have already run on it — before refinement
+ * and snippet expansion; it is stored only when it differs
  * from the delivered text (see [normalizeRawText]), so the history
  * screen can show what the pipeline changed. The file is capped at
  * [MAX_ENTRIES] entries and each text at [MAX_TEXT_CHARS]

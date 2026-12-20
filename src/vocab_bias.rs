@@ -2,9 +2,10 @@
 //!
 //! Question: can the recogniser itself be biased toward the user's
 //! dictionary — the spellings in `custom_words` / `dictionary_terms`
-//! that today only correct the final text (`FinalDictionaryStage`,
-//! AGENTS.md §8.5) — so names and terms come out right at recognition
-//! time instead of only being repaired afterwards?
+//! that today only correct the transcript after recognition (the
+//! proximity stage, AGENTS.md §8.3) — so names and terms come out
+//! right at recognition time instead of only being repaired
+//! afterwards?
 //!
 //! transcribe-cpp 0.6.0 already carries the mechanism: the generic
 //! `RunOptions::vocabulary` field (`Feature::Vocabulary`). Per family

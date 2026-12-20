@@ -147,10 +147,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 38/38 and is a test, not a hope.** Every Java `native`
+- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (34 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -198,7 +198,7 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 | `models.rs` | `ModelsActivity` | exactly one export (`reloadModelNative` → `engine::reset()`); listing/importing GGUF files is **Java-side** |
 | `transcribe_file.rs` | `TranscribeFileActivity` | chunked decode with `opId`; previous state's cancel flag set on re-init/cleanup |
 | `assets.rs`, `jni_util.rs`, `main_activity.rs` | internal / `MainActivity` | JNI string reads (`jni_get_string`) and `files_dir()` with deterministic exception clearing; no asset extraction of any kind remains |
-| `crates/aura-core` (`phonetic.rs`, `corrector.rs`, `cleanup.rs`) | the Dictionary destination (`MainActivity` + `DictionaryScreen`), engine | ES+EN phonetic key (seseo `ce→se`/`ci→si`, yeísmo `ll→y`, `ñ→ny`, `gü→gw`, accented vowels folded), Levenshtein ≤ 2 (≤ 1 for keys ≤ 4 chars) + bigram-cosine tiebreak; deterministic dictation cleanup (§8) |
+| `crates/aura-core` (`proximity.rs`, `corrector.rs`, `cleanup.rs`, `phonetic.rs`) | the Dictionary destination (`MainActivity` + `DictionaryScreen`), engine | the proximity dictionary stage (§8.3): Handy's literal matcher — normalized keys, n-grams of up to 3 words, normalized Levenshtein with a Soundex × 0.3 discount, threshold 0.18; the ES+EN phonetic key + bigram scan survives only inside the ephemeral context aid (§8.5); deterministic dictation cleanup (§8.2) |
 | `crates/aura-llm` | `LocalLlmBridge`, `LocalLlmModelStore` | isolated `libaura_llm.so`, lazily loaded; models in `filesDir()/llm_models/` |
 
 Rust code (`src/`, `crates/`) is out of scope for changes unless the
@@ -207,8 +207,8 @@ maintainer expressly asks. `cargo fmt --all -- --check` and
 
 ## 8. The dictation pipeline (one fixed shape)
 
-**voice → ASR → deterministic cleanup → optional refinement → dictionary
-→ delivery.** Every surface walks the same shape; stages are
+**voice → ASR → deterministic cleanup → proximity correction →
+optional refinement → delivery.** Every surface walks the same shape; stages are
 interchangeable local/API behind a common contract, and a pack, an ASR
 model or an LLM model is a *configuration* of these stages, never a
 different pipeline.
@@ -245,6 +245,41 @@ different pipeline.
    signal: the popup and the recognition service hand their results to
    a caller and own no field, and the IME (§11.5) does not act on it
    either.
+3. **Proximity dictionary correction (Rust, `aura-core::proximity`).**
+   Handy's `apply_custom_words`, ported literally (MIT, Copyright
+   (c) 2025 CJ Pais; piece M6 of the Nano migration): the dictionary
+   stage runs here — inside the engine, in `correct_or_raw`,
+   immediately after the cleanup (§8.2) and before the text leaves
+   for any refinement — and nowhere else. Match keys are the entry
+   text with non-alphanumerics stripped, lowercased; at each word
+   position the matcher tries n-grams of 3, 2 and 1 words (never
+   crossing a punctuation boundary: a non-final word carrying suffix
+   punctuation ends the span), prunes candidates whose length
+   differs from a key by more than max(25 % of the longer length,
+   2), scores normalized Levenshtein (distance / max length),
+   discounts the score × 0.3 when both sides are all-ASCII-alphabetic
+   and their Soundex codes agree (the `natural` crate's Soundex,
+   ported function for function), and accepts the best score under
+   the fixed threshold **0.18** — a calibrated constant, not a user
+   setting. Replacements take the list's spelling with the matched
+   span's case pattern (`preserve_case_pattern`, driven by the
+   span's first word) and keep the span's outer punctuation. The
+   stage is fed by the two sources the engine merges
+   (`corrector::load_dict`): replacement pairs from `custom_words`
+   (key = wrong side, replacement = right side) and terms from
+   `dictionary_terms` (key = replacement = the term); where both
+   could claim a span, the pair group is evaluated first and wins
+   equal scores — pairs stay sovereign. Keys containing non-ASCII
+   letters (ñ, accented vowels) never enter the fuzzy matcher: an
+   entry like «Málaga» is inert as a key source, though an ASCII
+   wrong side can still deliver its accented right side
+   («malaga => Málaga»). The stage is fail-open end to end:
+   `correct_or_raw` runs inside `catch_unwind` and any failure
+   delivers the uncorrected text — no polishing stage may eat a
+   dictation. Handy's anti-echo guard (`echoes_vocabulary`: ≥ 3
+   vocabulary terms, in list order, covering ≥ 75 % of the text's
+   words) is ported as a defensive test only; it is not wired into
+   any production path.
 4. **Refinement (Java, optional).** `PostProcessor` resolves exactly one
    stage through the single resolver `RefinementStages.resolve(providerId)`
    and delegates: `local_llm` → `LocalLlmRefinementStage`; any id in
@@ -300,54 +335,53 @@ different pipeline.
      before. **Enforced by:** `LocalizedRefinementPromptsTest`
      (selection, language × profile coverage, placeholder and length
      budget against `strings.xml`).
-5. **Dictionary correction (Java `FinalDictionaryStage` over the Rust
-   corrector, final text stage).** Custom words, replacement pairs
-   (`wrong => right`, multi-word sides included) and CorrectionLearner
-   pairs apply through the phonetic corrector (§7) — relocated here from
-   its old position right after the ASR, so the user's corrections are
-   sovereign over the final text: the learner builds its pairs from
-   edits to the *delivered* text, and learning and application now meet
-   on those same final forms (capitalisation and punctuation as
-   delivered), whether or not a refinement ran. The one shared
-   implementation is `FinalDictionaryStage.apply`, backed by
-   `AsrEngineBridge.nativeCorrectText` → the engine's persistent
-   dictionary, which has **two sources the engine merges**: the pairs
-   in `custom_words` and the hand-kept terms list in
-   `dictionary_terms` — correct spellings with no wrong side (names,
-   brands, jargon), matched against the final text with the same
-   phonetic rules and guards, so the first mishearing of a known term
-   is caught before any pair exists for it. Where a pair and a term
-   could claim the same span, the pair wins (the matcher's order, not
-   the files'). Plain lines that used to live among the pairs move to
-   the terms list on the Dictionary screen's first load
-   (`DictionaryTerms.migratePlainTerms`); the terms are edited by hand
-   in the screen's terms section. It runs at each dictation surface's
-   delivery funnel (bubble `deliverFinalText`, popup `deliverResult`,
-   recognition service `postResults`) immediately before snippet
-   expansion, and is a no-op when the dictionary is empty (its only
-   gate, as before). The IME's funnel (`commitFinalText` inside
-   `RustInputMethodService`) runs the stage too: the maintainer
-   expressly unfroze the IME for this wiring (§11.5), with the frozen
-   pin refreshed in the same change. One documented exception: the
-   non-dictation pipelines (live
-   subtitles, file transcription) never enter this stage — the engine
-   still applies the corrector inside them, where it is already their
-   last text transform. Ephemeral context terms, an ASR-time
-   disambiguation aid, are not part of this stage: it applies the
-   persistent dictionary only.
+5. **Dictionary data and the learner (the stage itself is §8.3).**
+   Until piece M6 the stage ran last — a Java `FinalDictionaryStage`
+   at each surface's delivery funnel, over `nativeCorrectText` — so
+   the user's corrections were sovereign over the final text. M6
+   moved it to Handy's position (§8.3: pre-refinement, inside the
+   engine) and removed the Java stage and its JNI seam entirely;
+   what protects a correction from the refinement now is the
+   refinement's own contract that it cleans and formats but never
+   substitutes words — a lexical substitution by the model counts as
+   a refinement failure, and every refinement failure delivers the
+   (already corrected) deterministic text. The learner contract is
+   unchanged: CorrectionLearner builds its pairs from edits to the
+   *delivered* text and writes them into `custom_words`; they join
+   the merged sources and apply at §8.3 from the next dictation on.
+   The two sources are the pairs in `custom_words` and the hand-kept
+   terms list in `dictionary_terms` — correct spellings with no
+   wrong side (names, brands, jargon), so the first mishearing of a
+   known term is caught before any pair exists for it. Plain lines
+   that used to live among the pairs move to the terms list on the
+   Dictionary screen's first load
+   (`DictionaryTerms.migratePlainTerms`); the terms are edited by
+   hand in the screen's terms section. The stage is a no-op when the
+   dictionary is empty (its only gate, as before). The
+   non-dictation pipelines (live subtitles, file transcription)
+   never had a Java funnel: the engine applies the same §8.3 stage
+   inside them, where it remains their last text transform.
+   Ephemeral context terms, an ASR-time disambiguation aid, are not
+   part of the stage: it applies the persistent dictionary only, and
+   the ephemeral aid keeps its own ES+EN phonetic scan inside
+   `corrector::correct_with_ephemeral_terms`, whose ephemeral
+   application the current production wiring never reaches (every
+   live caller resolves to the persistent-only path).
 6. **Delivery (Java).** Per surface (§11): accessibility insert, clipboard
-   fallback, or the surface's own field. Snippets expand after the
-   dictionary stage (bubble surface). Every delivered final is recorded in the on-device
+   fallback, or the surface's own field. Snippets expand on the
+   finished text, after refinement (bubble surface). Every delivered final is recorded in the on-device
    history (500 entries, `DictationHistory`) by the overlay, popup,
    recognition service and file surfaces — **not** by the IME (§11.5).
    Each entry also stores the raw transcript the surface received from
-   the engine — before refinement, the dictionary stage and snippet
-   expansion — whenever it differs from the delivered text, and the
+   the engine — before refinement and snippet expansion (the engine's
+   cleanup and proximity correction, §8.2–§8.3, have already run on
+   it) — whenever it differs from the delivered text, and the
    Home history list can expand an entry to compare the two (what the
    ASR heard vs what the pipeline delivered). For live dictation that
    raw side is the engine's callback text, i.e. after the in-engine
-   deterministic cleanup (§8.2) when it is enabled: the pre-cleanup
-   text never leaves Rust. For file transcription it is the joined
+   deterministic cleanup (§8.2) when it is enabled and after the
+   proximity correction (§8.3): the pre-cleanup text never leaves
+   Rust. For file transcription it is the joined
    per-chunk transcript, the same text the .srt cues render from.
    Clipboard-landed dictations are also recorded into Notes so they
    survive the next clipboard overwrite.
@@ -356,9 +390,10 @@ different pipeline.
 `PostProcessConfigurationGuardTest`, `NeuroSymbolicHarnessTest` (incl. the
 compact-prompt digit rule), `PromptProfilesTest`, `PromptResolutionTest`,
 `PromptTemplateTest`, `SnippetExpanderTest`, `CorrectionLearnerTest`,
-`FinalDictionaryStageTest`, `DictionaryTermsTest`, `AsrEngineBridgeTest`,
+`DictionaryTermsTest`, `AsrEngineBridgeTest`,
 `DictationHistoryTest`; Rust tests in `crates/aura-core` for the
-corrector/cleanup stages (incl. the final-stage phrase-pair battery). The fixed shape itself is the contract this
+corrector/cleanup stages (incl. the proximity-stage phrase-pair
+battery and the ported Handy cases in `proximity.rs`). The fixed shape itself is the contract this
 section states; routing all surfaces through it is **discipline only**
 where a surface has no test (the file surface's engine choice is §11.4).
 
@@ -686,11 +721,12 @@ What holds the IME's behaviour now:
 - The service's native declarations and the callbacks Rust invokes
   by name keep their exact names and signatures (§6) — the class is
   still `.RustInputMethodService`, so the JNI exports do not move.
-- `commitFinalText` remains the single delivery funnel: final
-  dictionary stage → snippet expansion (its cache refreshed off the
-  main thread) → trailing space unless replacing a selection →
-  `commitTranscribedText`, with the edit-observation window opened
-  on what was actually inserted. The IME does not record into
+- `commitFinalText` remains the single delivery funnel: snippet
+  expansion (its cache refreshed off the main thread) → trailing
+  space unless replacing a selection → `commitTranscribedText`,
+  with the edit-observation window opened on what was actually
+  inserted. The text it receives has already been corrected inside
+  the engine (§8.3). The IME does not record into
   `DictationHistory`.
 - Keys fire on DOWN; backspace and space repeat after 400 ms and
   then every 50 ms. Enter performs the declared editor action
@@ -705,7 +741,7 @@ What holds the IME's behaviour now:
 **Enforced by:** `scripts/check_jni_callbacks.py` and
 `scripts/check_jni_parity.py` for the boundary (§6); JVM tests
 `NativeSessionPolicyTest`, `SnippetExpanderTest`,
-`FinalDictionaryStageTest`, `DictationContextTest` and
+`DictationContextTest` and
 `CorrectionLearnerTest` for the funnel's stages. No JVM test drives
 the service itself (no Robolectric/Mockito in this project), so the
 input view's behaviour — window height, insets per OEM, TalkBack,

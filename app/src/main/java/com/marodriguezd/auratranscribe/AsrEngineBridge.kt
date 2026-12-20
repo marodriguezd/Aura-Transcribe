@@ -22,23 +22,6 @@ class AsrEngineBridge private constructor() {
         }
 
         /**
-         * Applies the persistent dictionary (custom words and
-         * `wrong => right` pairs) to a finished dictation text — the
-         * native half of [FinalDictionaryStage]. Any failure (library
-         * not loaded, native error) returns the text unchanged: a dictionary
-         * problem must never cost the user their dictation.
-         */
-        @JvmStatic
-        fun correctFinalText(text: String?): String? {
-            if (text == null || text.isEmpty() || !sNativeLoaded) return text
-            return try {
-                nativeCorrectText(text) ?: text
-            } catch (ignored: Throwable) {
-                text
-            }
-        }
-
-        /**
          * Whether a finished dictation text is the scratch command
          * ("borra eso" / "scratch that") and nothing else — the native
          * half of the bubble's cross-dictation scratch. The deterministic
@@ -71,9 +54,6 @@ class AsrEngineBridge private constructor() {
 
         @JvmStatic
         private external fun nativeUnloadIfIdle(): Boolean
-
-        @JvmStatic
-        private external fun nativeCorrectText(text: String): String?
 
         @JvmStatic
         private external fun nativeIsScratchCommand(text: String): Boolean
