@@ -1,0 +1,13 @@
+# Provenance
+
+Vendored 2026-12-20 by the maintainer's order: this set is part of
+the project (AGENTS.md §17), not an external extra.
+
+| Skills | Source | Revision | Licence |
+|---|---|---|---|
+| compose-state-and-effects, compose-performance, compose-component-design, compose-animations, compose-ui-testing-patterns, kotlin-api-design, kotlin-concurrency-and-flow, kotlin-control-flow, simplify-changes | https://github.com/chrisbanes/skills | 43d3d07b6e3595f25e919c7b39022e8b973532df | Apache-2.0 (LICENSE.chrisbanes-skills) |
+| m3-expressive-compose | https://github.com/sanikantv/m3-expressive-skill | 816a53d2e4ee9e4b5d6d2b075e9fd1785277f982 | MIT (m3-expressive-compose/LICENSE) |
+
+Update by re-vendoring from upstream and bumping the revision here;
+do not edit a vendored skill in place — local adaptations belong in
+AGENTS.md or in a project-owned skill under a different name.
