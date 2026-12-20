@@ -197,6 +197,12 @@ class RecognizeActivity : AppCompatActivity() {
     private fun showStatus(s: String?) {
         if (s != null && s.startsWith("Error")) {
             if (NativeSessionPolicy.shouldCancelOnTerminalError(s, isRecording, resultPending)) {
+                // A dictation was in flight and the engine killed
+                // it: the history gains the failed entry (M7c-4),
+                // so the attempt is visible instead of vanishing.
+                // The session invalidation makes a repeated error
+                // a no-op.
+                DictationHistory.recordFailed(this, DictationHistory.SURFACE_POPUP)
                 currentSessionId++
                 try {
                     cancelRecording()
