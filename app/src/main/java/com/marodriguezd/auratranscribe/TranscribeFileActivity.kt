@@ -519,6 +519,15 @@ class TranscribeFileActivity : AppCompatActivity() {
                 showError(getString(R.string.file_error_too_large))
             } catch (e: UserVisibleDecodeException) {
                 if (cancelRequested.get() || opId != currentOpId) return@decodeBody
+                // A transcription was attempted and the engine side
+                // failed it (chunk error, timeout): the history
+                // gains the failed entry (M7c-4), so the attempt is
+                // visible instead of vanishing. Cancellations, the
+                // too-large rejection (nothing was attempted) and
+                // pure decode failures record nothing.
+                DictationHistory.recordFailed(
+                    this@TranscribeFileActivity, DictationHistory.SURFACE_FILE
+                )
                 showError(
                     if (e.message != null) {
                         e.message!!
