@@ -256,6 +256,15 @@ class VoiceRecognitionService : RecognitionService() {
         if (!session.accepts(sessionId)) return
         mainHandler.post {
             if (!session.accepts(sessionId)) return@post
+            // The engine killed a recognition in flight: the
+            // history gains the failed entry (M7c-4), so the
+            // attempt is visible instead of vanishing. The
+            // start-refusal path (safeError: permissions, client
+            // errors before any session) records nothing — no
+            // dictation was ever in flight there.
+            DictationHistory.recordFailed(
+                this@VoiceRecognitionService, DictationHistory.SURFACE_SERVICE
+            )
             AudioDeviceManager.releaseMicrophone(this@VoiceRecognitionService)
             val cb = mCallback ?: return@post
             try {
