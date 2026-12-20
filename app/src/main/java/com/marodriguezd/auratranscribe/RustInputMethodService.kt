@@ -616,6 +616,11 @@ class RustInputMethodService : InputMethodService() {
         lastStatus = status ?: ""
 
         if (NativeSessionPolicy.shouldCancelOnTerminalError(status, isRecording, resultPending)) {
+            // A dictation was in flight and the engine killed it:
+            // the history gains the failed entry (M7c-4), so the
+            // attempt is visible instead of vanishing. The session
+            // invalidation below makes a repeated error a no-op.
+            DictationHistory.recordFailed(this, DictationHistory.SURFACE_IME)
             currentSessionId++
             try {
                 cancelRecording()
