@@ -1263,7 +1263,6 @@ fun runNativeAlignmentGate(workDir: File) {
     workDir.mkdirs()
 
     val engine = "libandroid_transcribe_app.so"
-    val llmEngine = "libaura_llm.so"
     val cppShared = "libc++_shared.so"
     val unrelated = "libtranslate_jni.so"
 
@@ -1274,23 +1273,29 @@ fun runNativeAlignmentGate(workDir: File) {
         }
     }
 
+    // Every case derives from the required set itself, so this table
+    // stays correct the next time the set grows (M1's five CrispASR
+    // libraries are what exposed the previous hand-enumerated table).
+    val required = REQUIRED_PROJECT_NATIVE_LIBS
+    val allRequired = required.map(lib)
+
     // 1. Empty project dir: fail deterministically, naming ALL required libs.
     expectNativeAlignmentOutcome(
         "empty project dir", emptyList(), emptyList(), emptySet(), false,
-        listOf(engine, llmEngine, cppShared),
+        required,
     )
 
-    // 2. Only libc++_shared.so present: both Rust libraries must be demanded,
-    //    even though another project lib exists.
+    // 2. Only libc++_shared.so present: every other required library must
+    //    be demanded, even though a project lib exists.
     expectNativeAlignmentOutcome(
         "only libc++_shared.so", listOf(lib(cppShared)), emptyList(), emptySet(), false,
-        listOf(engine, llmEngine),
+        required - cppShared,
     )
 
-    // 3. Only the ASR Engine present: libaura_llm.so and libc++_shared.so are required.
+    // 3. Only the ASR Engine present: every other required library is demanded.
     expectNativeAlignmentOutcome(
         "only the Rust engine", listOf(lib(engine)), emptyList(), emptySet(), false,
-        listOf(llmEngine, cppShared),
+        required - engine,
     )
 
     // 4. This is the original defect: dependency .so files from the merged
@@ -1299,43 +1304,43 @@ fun runNativeAlignmentGate(workDir: File) {
     val mergedOnly = listOf(lib(unrelated) to "debug/arm64-v8a/$unrelated")
     expectNativeAlignmentOutcome(
         "unrelated dependency libraries only", emptyList(), mergedOnly, emptySet(), false,
-        listOf(engine, llmEngine, cppShared),
+        required,
     )
 
     // 5. All required project libraries present and aligned: pass, and the dependency
     //    libraries from the merged output keep being verified (mlkit-translate
     //    regression coverage).
     expectNativeAlignmentOutcome(
-        "all project libraries present", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        "all project libraries present", allRequired,
         mergedOnly, emptySet(), true, emptyList(),
-        expectedVerified = listOf(engine, llmEngine, cppShared, "debug/arm64-v8a/$unrelated"),
+        expectedVerified = required + "debug/arm64-v8a/$unrelated",
     )
 
     // 6. The verifier rejects one project lib: fail naming it (the other libs are
     //    still verified instead of aborting the whole pass).
     expectNativeAlignmentOutcome(
-        "misaligned Rust engine", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        "misaligned Rust engine", allRequired,
         emptyList(), setOf(engine), false, emptyList(),
         expectedFailureLabels = listOf(engine),
-        expectedVerified = listOf(llmEngine, cppShared),
+        expectedVerified = required - engine,
     )
 
     // 7. The verifier rejects a merged dependency lib: fail naming its variant
     //    label, while all project libs were verified.
     val mergedMisaligned = listOf(lib(unrelated) to "release/arm64-v8a/$unrelated")
     expectNativeAlignmentOutcome(
-        "misaligned dependency library", listOf(lib(engine), lib(llmEngine), lib(cppShared)),
+        "misaligned dependency library", allRequired,
         mergedMisaligned, setOf("release/arm64-v8a/$unrelated"), false, emptyList(),
         expectedFailureLabels = listOf("release/arm64-v8a/$unrelated"),
-        expectedVerified = listOf(engine, llmEngine, cppShared),
+        expectedVerified = required,
     )
 
     // 8. Every project library is verified, not just the required set.
     expectNativeAlignmentOutcome(
         "extra project library",
-        listOf(lib(engine), lib(llmEngine), lib(cppShared), lib("libextra.so")),
+        allRequired + lib("libextra.so"),
         emptyList(), emptySet(), true, emptyList(),
-        expectedVerified = listOf(engine, llmEngine, cppShared, "libextra.so"),
+        expectedVerified = required + "libextra.so",
     )
 
     println(
