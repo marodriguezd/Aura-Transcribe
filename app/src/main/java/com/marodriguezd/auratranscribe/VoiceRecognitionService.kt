@@ -176,7 +176,7 @@ class VoiceRecognitionService : RecognitionService() {
         if (!session.accepts(sessionId)) return
         mainHandler.post {
             if (!session.accepts(sessionId)) return@post
-            AudioDeviceManager.releaseMicrophone(this@VoiceRecognitionService, micRouteOwner)
+            this@VoiceRecognitionService.releaseMicRoute()
             val cb = mCallback ?: return@post
 
             deliverResults(cb, text, sessionId)
@@ -282,7 +282,7 @@ class VoiceRecognitionService : RecognitionService() {
             DictationHistory.recordFailed(
                 this@VoiceRecognitionService, DictationHistory.SURFACE_SERVICE
             )
-            AudioDeviceManager.releaseMicrophone(this@VoiceRecognitionService, micRouteOwner)
+            this@VoiceRecognitionService.releaseMicRoute()
             val cb = mCallback ?: return@post
             try {
                 cb.error(errorCode)
