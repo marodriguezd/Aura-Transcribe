@@ -622,6 +622,7 @@
     <string name="home_history_view_original">Original</string>
     <string name="home_history_fix_title">¿Qué debería decir aquí?</string>
     <string name="home_history_fix_save">Guardar</string>
+    <string name="home_history_failed">La transcripción falló</string>
     <string name="home_history_hide_raw">Ocultar texto antes del refinado</string>
     <string name="home_history_today">Hoy</string>
     <string name="home_history_yesterday">Ayer</string>

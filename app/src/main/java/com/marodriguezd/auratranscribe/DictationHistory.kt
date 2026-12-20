@@ -73,6 +73,9 @@ object DictationHistory {
     /** Duration value for entries whose surface did not measure one. */
     const val UNKNOWN_DURATION_MS = -1L
 
+    /** State tag of an entry whose transcription failed (piece M7c). */
+    const val STATE_FAILED = "failed"
+
     /** Serializes the load → prepend → write cycle of [record]. */
     private val RECORD_LOCK = Any()
 
@@ -92,7 +95,8 @@ object DictationHistory {
         @JvmField val durationMs: Long,
         @JvmField val rawText: String?,
         @JvmField val originalText: String? = null,
-        @JvmField val substitutions: String? = null
+        @JvmField val substitutions: String? = null,
+        @JvmField val state: String? = null
     ) {
         constructor(timestampMillis: Long, text: String) :
             this(timestampMillis, text, null, UNKNOWN_DURATION_MS, null)
@@ -117,6 +121,11 @@ object DictationHistory {
         /** True when the dictation claimed proximity substitutions (M7c). */
         fun hasSubstitutions(): Boolean {
             return substitutions != null
+        }
+
+        /** True when this entry records a failed transcription (M7c). */
+        fun hasFailed(): Boolean {
+            return state == STATE_FAILED
         }
 
         /** Same stored entry: same timestamp and same text. */
@@ -260,6 +269,40 @@ object DictationHistory {
                     storedRaw,
                     normalizeOriginalText(originalText, storedRaw ?: trimmed),
                     normalizeSubstitutions(substitutions)
+                )
+            )
+            while (entries.size > MAX_ENTRIES) {
+                entries.removeAt(entries.size - 1)
+            }
+            write(filesDir, entries)
+            return entries
+        }
+    }
+
+    /**
+     * Records a transcription that failed (piece M7c): an entry with
+     * no text and the [STATE_FAILED] tag, so the history can show the
+     * attempt instead of silently dropping it. Off the calling
+     * thread, like [record].
+     */
+    @JvmStatic
+    fun recordFailed(context: Context?, surface: String?) {
+        if (context == null) return
+        val appContext = context.applicationContext
+        RECORD_EXECUTOR.execute {
+            recordFailed(appContext.filesDir, System.currentTimeMillis(), surface)
+        }
+    }
+
+    /** The synchronous half of [recordFailed], for tests and the executor. */
+    @JvmStatic
+    fun recordFailed(filesDir: File?, nowMillis: Long, surface: String?): List<Entry> {
+        synchronized(RECORD_LOCK) {
+            val entries = load(filesDir)
+            entries.add(
+                0, Entry(
+                    nowMillis, "", surface, UNKNOWN_DURATION_MS,
+                    null, null, null, STATE_FAILED
                 )
             )
             while (entries.size > MAX_ENTRIES) {
@@ -448,16 +491,25 @@ object DictationHistory {
         } catch (e: NumberFormatException) {
             return null
         }
+        // The state field (eighth, plain like the surface) is read
+        // first: it alone licenses an empty text (piece M7c).
+        var state: String? = null
+        if (fields.size >= 8 && fields[7].isNotEmpty()) state = fields[7]
+        val failed = state == STATE_FAILED
         val encoded = fields[1]
-        if (encoded.isEmpty()) return null
         val text: String
-        try {
-            val bytes = Base64.getDecoder().decode(encoded)
-            text = String(bytes, StandardCharsets.UTF_8)
-        } catch (e: IllegalArgumentException) {
-            return null
+        if (encoded.isEmpty()) {
+            if (!failed) return null
+            text = ""
+        } else {
+            try {
+                val bytes = Base64.getDecoder().decode(encoded)
+                text = String(bytes, StandardCharsets.UTF_8)
+            } catch (e: IllegalArgumentException) {
+                return null
+            }
+            if (!failed && text.trim { it <= ' ' }.isEmpty()) return null
         }
-        if (text.trim { it <= ' ' }.isEmpty()) return null
         var surface: String? = null
         var durationMs = UNKNOWN_DURATION_MS
         var rawText: String? = null
@@ -507,7 +559,10 @@ object DictationHistory {
                 substitutions = null
             }
         }
-        return Entry(timestamp, text, surface, durationMs, rawText, originalText, substitutions)
+        return Entry(
+            timestamp, text, surface, durationMs, rawText, originalText, substitutions,
+            state
+        )
     }
 
     private fun write(filesDir: File?, entries: List<Entry>) {
@@ -522,11 +577,12 @@ object DictationHistory {
                 )
             if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS
                 || entry.rawText != null || entry.originalText != null
-                || entry.substitutions != null
+                || entry.substitutions != null || entry.state != null
             ) {
                 sb.append('\t').append(entry.surface ?: "")
                 if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null
                     || entry.originalText != null || entry.substitutions != null
+                    || entry.state != null
                 ) {
                     // The duration slot stays (empty when unknown) whenever
                     // a raw text follows, so the fields stay positional.
@@ -535,7 +591,7 @@ object DictationHistory {
                         sb.append(entry.durationMs)
                     }
                     if (entry.rawText != null || entry.originalText != null
-                        || entry.substitutions != null
+                        || entry.substitutions != null || entry.state != null
                     ) {
                         // The raw slot likewise stays (empty when absent)
                         // whenever a later field follows, and so does the
@@ -548,7 +604,9 @@ object DictationHistory {
                                 )
                             )
                         }
-                        if (entry.originalText != null || entry.substitutions != null) {
+                        if (entry.originalText != null || entry.substitutions != null
+                            || entry.state != null
+                        ) {
                             sb.append('\t')
                             if (entry.originalText != null) {
                                 sb.append(
@@ -557,12 +615,22 @@ object DictationHistory {
                                     )
                                 )
                             }
-                            if (entry.substitutions != null) {
-                                sb.append('\t').append(
-                                    Base64.getEncoder().encodeToString(
-                                        entry.substitutions.toByteArray(StandardCharsets.UTF_8)
+                            if (entry.substitutions != null || entry.state != null) {
+                                // The substitutions slot likewise stays
+                                // (empty when absent) before the state.
+                                sb.append('\t')
+                                if (entry.substitutions != null) {
+                                    sb.append(
+                                        Base64.getEncoder().encodeToString(
+                                            entry.substitutions.toByteArray(
+                                                StandardCharsets.UTF_8
+                                            )
+                                        )
                                     )
-                                )
+                                }
+                                if (entry.state != null) {
+                                    sb.append('\t').append(entry.state)
+                                }
                             }
                         }
                     }
