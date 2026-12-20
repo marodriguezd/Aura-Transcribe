@@ -100,6 +100,11 @@
         <!-- Quick notes (scratchpad): manual notes plus the dictations
              that ended on the clipboard with no usable text field. -->
         <activity
+            android:name=".AboutActivity"
+            android:label="@string/about_title"
+            android:exported="false" />
+
+        <activity
             android:name=".NotesActivity"
             android:label="@string/notes_title"
             android:exported="false" />

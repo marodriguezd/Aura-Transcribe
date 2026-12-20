@@ -691,4 +691,10 @@
     <string name="models_section_local">Modèles locaux</string>
     <string name="models_section_api">Modèles d\'API</string>
     <string name="models_section_engine">Réglages du moteur</string>
+    <string name="about_title">À propos et licences</string>
+    <string name="about_open">Ouvrir la bibliographie</string>
+    <string name="about_back">Retour</string>
+    <string name="about_gpl_line">Logiciel libre sous la licence publique générale GNU v3. Les avis et textes de licence ci-dessous sont ceux qui sont empaquetés avec l’application elle-même.</string>
+    <string name="about_notices_title">Avis de tiers</string>
+    <string name="about_licenses_title">Textes des licences</string>
 </resources>

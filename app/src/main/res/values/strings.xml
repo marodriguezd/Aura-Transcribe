@@ -726,4 +726,10 @@
     <string name="models_section_local">Local models</string>
     <string name="models_section_api">API models</string>
     <string name="models_section_engine">Engine settings</string>
+    <string name="about_title">About &amp; licenses</string>
+    <string name="about_open">Open the bibliography</string>
+    <string name="about_back">Back</string>
+    <string name="about_gpl_line">Free software under the GNU General Public License v3. The notices and license texts below are the ones packaged with the app itself.</string>
+    <string name="about_notices_title">Third-party notices</string>
+    <string name="about_licenses_title">License texts</string>
 </resources>
