@@ -618,6 +618,10 @@
     <string name="home_history_clear_body">Alle Diktate im Verlauf werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.</string>
     <string name="home_history_raw_label">Vor der Verfeinerung</string>
     <string name="home_history_show_raw">Text vor der Verfeinerung anzeigen</string>
+    <string name="home_history_view_final">Final</string>
+    <string name="home_history_view_original">Original</string>
+    <string name="home_history_fix_title">Was sollte hier stehen?</string>
+    <string name="home_history_fix_save">Speichern</string>
     <string name="home_history_hide_raw">Text vor der Verfeinerung ausblenden</string>
     <string name="home_history_today">Heute</string>
     <string name="home_history_yesterday">Gestern</string>

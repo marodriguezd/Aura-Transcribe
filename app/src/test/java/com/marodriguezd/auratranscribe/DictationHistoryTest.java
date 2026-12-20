@@ -365,6 +365,24 @@ public class DictationHistoryTest {
     }
 
     @Test
+    public void decodeSubstitutionsReadsTheEngineEncoding() {
+        // Piece M7c: pairs joined by U+0002, heard U+0001 written.
+        List<kotlin.Pair<String, String>> pairs = DictationHistory.decodeSubstitutions(
+                "kubernets\u0001Kubernetes\u0002pica polla sí\u0001picapollas");
+        assertEquals(2, pairs.size());
+        assertEquals("kubernets", pairs.get(0).getFirst());
+        assertEquals("Kubernetes", pairs.get(0).getSecond());
+        assertEquals("pica polla sí", pairs.get(1).getFirst());
+        assertEquals("picapollas", pairs.get(1).getSecond());
+
+        // Malformed chunks are skipped; null and blank decode to none.
+        assertEquals(1, DictationHistory.decodeSubstitutions(
+                "sin separador\u0002bien\u0001formado").size());
+        assertTrue(DictationHistory.decodeSubstitutions(null).isEmpty());
+        assertTrue(DictationHistory.decodeSubstitutions("  ").isEmpty());
+    }
+
+    @Test
     public void rawMatchingTheDeliveredTextIsNotStored() {
         DictationHistory.record(dir, "unchanged dictation", 5_000L,
                 DictationHistory.SURFACE_POPUP, 1_000L, "unchanged dictation");

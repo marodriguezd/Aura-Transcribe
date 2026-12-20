@@ -306,6 +306,25 @@ object DictationHistory {
     }
 
     /**
+     * Decodes the stored substitutions encoding (piece M7c) back
+     * into (heard, written) pairs, in claim order: pairs joined by
+     * U+0002, each pair `heard` U+0001 `written` — the encoding
+     * [AsrEngineBridge.lastSubstitutions] documents. Malformed
+     * chunks are skipped; a null or blank encoding decodes to none.
+     */
+    @JvmStatic
+    fun decodeSubstitutions(encoded: String?): List<Pair<String, String>> {
+        if (encoded.isNullOrBlank()) return emptyList()
+        val result = ArrayList<Pair<String, String>>()
+        for (chunk in encoded.split('\u0002')) {
+            val separator = chunk.indexOf('\u0001')
+            if (separator <= 0 || separator >= chunk.length - 1) continue
+            result.add(chunk.substring(0, separator) to chunk.substring(separator + 1))
+        }
+        return result
+    }
+
+    /**
      * The stored form of the encoded substitutions (piece M7c): the
      * engine's encoding verbatim — trimmed, capped, and null when the
      * dictation claimed none (the engine already answers null then;

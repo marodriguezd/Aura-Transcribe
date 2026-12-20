@@ -618,6 +618,10 @@
     <string name="home_history_clear_body">Tutte le voci della cronologia saranno eliminate definitivamente. L\'operazione non può essere annullata.</string>
     <string name="home_history_raw_label">Prima della rifinitura</string>
     <string name="home_history_show_raw">Mostra il testo prima della rifinitura</string>
+    <string name="home_history_view_final">Finale</string>
+    <string name="home_history_view_original">Originale</string>
+    <string name="home_history_fix_title">Cosa dovrebbe esserci qui?</string>
+    <string name="home_history_fix_save">Salva</string>
     <string name="home_history_hide_raw">Nascondi il testo prima della rifinitura</string>
     <string name="home_history_today">Oggi</string>
     <string name="home_history_yesterday">Ieri</string>
