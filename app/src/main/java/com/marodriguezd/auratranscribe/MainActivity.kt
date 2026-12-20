@@ -1984,7 +1984,7 @@ class MainActivity : AppCompatActivity() {
         val resolved = ModelPacks.resolve(ModelPacks.recommendedPackForTier(tier), tier)
         val asr = if (resolved != null) ModelDownloadCatalog.forKey(resolved.def.asrKey) else null
         val llm = if (resolved != null) LlmDownloadCatalog.forKey(resolved.llmKey) else null
-        if (resolved == null || !resolved.installable() || asr == null || llm == null) {
+        if (resolved == null || !resolved.installable() || asr == null) {
             // No installable recommended pack for this phone: the whole
             // subsection (divider, header, card) stays out of the popup.
             content.findViewById<View>(R.id.model_choice_divider).visibility = View.GONE
@@ -2000,7 +2000,7 @@ class MainActivity : AppCompatActivity() {
         packBadge.setText(R.string.model_choice_pack_badge)
         packBadge.visibility = View.VISIBLE
         var desc = getString(R.string.model_choice_pack_desc)
-        if (resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
+        if (llm != null && resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName)
         }
         val packDesc = content.findViewById<TextView>(R.id.model_option_pack_desc)
@@ -2121,9 +2121,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun packTitleRes(id: ModelPacks.PackId): Int {
         return when (id) {
-            ModelPacks.PackId.LIGHT -> R.string.modelpack_light_title
+            ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
+            ModelPacks.PackId.BASIC -> R.string.modelpack_basic_title
             ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
-            ModelPacks.PackId.QUALITY -> R.string.modelpack_quality_title
+            ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
+            ModelPacks.PackId.MAXIMUM -> R.string.modelpack_maximum_title
         }
     }
 

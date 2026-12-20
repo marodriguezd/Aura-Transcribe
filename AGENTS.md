@@ -455,22 +455,21 @@ where a surface has no test (the file surface's engine choice is §11.4).
   flag, unknown, or ≤ 4 GiB + 512 MiB), MID (≤ 6 GiB + 512 MiB), HIGH
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
-- **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Cohere Nano + Qwen3-0.6B (≈1.40 GB,
-  MID — the dual-ASR pack: Nemotron activates as the engine's one
-  active speech model, the Nano installs verified as the bubble's
-  pick; on BASELINE the trio no longer fits and asks for a higher
-  tier). Since 2026-12-16 the Standard installer offers an engine
-  choice — Nemotron only, Nano only, or both: a single-engine
-  Standard (chosen engine + Qwen3-0.6B, ≈893/901 MB) is a complete
-  pack (its engine activates; the other can be added later), and a
-  single-engine variant fits BASELINE with the tight warning and
-  MID outright, Calidad = Cohere Nano + SmolLM3-3B
-  (≈2.42 GB, HIGH). (The packs' second/Quality speech model was
-  Parakeet V3 until the 1.3.10 Nano migration, 2026-12-20; Parakeet
-  stays in the catalogue as a downloadable alternative.)
-  `recommendedPackForTier`: BASELINE → Ligero, MID →
-  Estándar, HIGH → Estándar (Calidad is the top option, never the
+- **Packs** (`ModelPacks`): the table Miguel closed with the M10
+  catalogue audit (2026-12-20) — one speech model per pack, the
+  Qwen3-0.6B companion or none. Súper Ligero = Canary 180M Flash
+  solo (≈218 MB, BASELINE; its card states the Canary covers no
+  Italian or Chinese), Básico = Cohere Nano solo (≈504 MB,
+  BASELINE), Estándar = Cohere Nano + Qwen3-0.6B (≈901 MB, MID;
+  tight on BASELINE), IME/Subtitulado = Nemotron 3.5 + Qwen3-0.6B
+  (≈893 MB, MID), Máximo = Whisper Large v3 Turbo + Qwen3-0.6B
+  (≈1.28 GB, HIGH; tight on MID). A speech-only pack is complete
+  with its speech model alone (its companion state is INSTALLED by
+  vacuity) and is only "active" with no local companion selected.
+  The dual-ASR machinery (`extraAsrKey`, `resolveVariant`) remains
+  but no pack uses it; SmolLM3 3B left the packs and stays a loose
+  catalogue LLM. `recommendedPackForTier`: BASELINE → Básico, MID →
+  Estándar, HIGH → Estándar (Máximo is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /
   PRESENT_UNVERIFIED / MISSING.
 - **Status line.** `ModelsActivity` never prints the raw engine status:

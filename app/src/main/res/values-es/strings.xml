@@ -70,16 +70,21 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelos recomendados</string>
     <string name="modelpack_dialog_title">Packs de modelos</string>
-    <string name="modelpack_light_title">Pack Ligero</string>
+    <string name="modelpack_superlite_title">Pack Súper Ligero</string>
+    <string name="modelpack_basic_title">Pack Básico</string>
+    <string name="modelpack_ime_title">Pack Teclado y subtítulos</string>
+    <string name="modelpack_maximum_title">Pack Máximo</string>
+    <string name="modelpack_pieces_solo">%1$s para dictar · sin modelo de limpieza local</string>
+    <string name="modelpack_why_superlite">Por qué este pack: la descarga más pequeña que aún dicta bien — un solo modelo de voz ligero y nada más, para los teléfonos más justos.</string>
+    <string name="modelpack_why_basic">Por qué este pack: el Nano por sí solo — dictado preciso de frases completas, sin modelo de limpieza que descargar ni ejecutar.</string>
+    <string name="modelpack_why_ime">Por qué este pack: el modelo de voz en streaming muestra tus palabras mientras hablas en el teclado y subtitula el audio en directo, con limpieza local para el teclado.</string>
+    <string name="modelpack_why_maximum">Por qué este pack: el modelo de voz más preciso del catálogo para frases completas y grabaciones, con la misma limpieza local rápida.</string>
+    <string name="modelpack_superlite_coverage_note">Su modelo de voz no cubre el italiano ni el chino.</string>
     <string name="modelpack_standard_title">Pack Estándar</string>
-    <string name="modelpack_quality_title">Pack Calidad</string>
     <string name="modelpack_pieces">%1$s para dictar · %2$s para la limpieza local</string>
     <string name="modelpack_pieces_dual">%1$s en vivo en el teclado · %2$s para frases completas en la burbuja · %3$s para la limpieza local</string>
-    <string name="modelpack_why_light">Por qué este pack: la pareja más ligera — dictado rápido de frases terminadas y limpieza local básica, incluso en teléfonos modestos.</string>
-    <string name="modelpack_why_standard">Por qué este pack: dictado en vivo que muestra tus palabras mientras hablas en el teclado, dictado preciso de frases completas en la burbuja, con una limpieza local potente y equilibrada.</string>
-    <string name="modelpack_why_quality">Por qué este pack: el dictado más preciso para frases terminadas y grabaciones, con el modelo de limpieza más grande.</string>
+    <string name="modelpack_why_standard">Por qué este pack: el Nano para un dictado preciso de frases completas, con el modelo de limpieza de 0,6B puliendo cada frase en local.</string>
     <string name="modelpack_degraded_note">En este móvil el modelo de limpieza es %1$s: el completo necesita más RAM.</string>
-    <string name="modelpack_quality_no_german">El modelo de limpieza no cubre el alemán.</string>
     <string name="modelpack_recommended_line">Recomendado para tu móvil · %1$s</string>
     <string name="modelpack_active_line">Pack activo: %1$s</string>
     <string name="modelpack_status_installed">Instalado</string>

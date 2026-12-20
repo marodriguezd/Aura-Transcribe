@@ -11,34 +11,33 @@ package com.marodriguezd.auratranscribe
  * fit rule below); a pair that fits in no form is marked as needing a
  * higher tier instead of being offered.
  *
- * - **Light** — Canary 180M Flash + Qwen3 0.6B: everything local
- *   on any phone (BASELINE tier).
- * - **Standard** (the recommended pack) — Nemotron 3.5 Streaming
- *   + Cohere Transcribe 2 Nano + Qwen3 0.6B: the one dual-ASR pack
- *   (Miguel's decision, 2026-12-14; the bubble's model re-pointed
- *   from Parakeet TDT v3 to the Nano by the 1.3.10 migration,
- *   2026-12-20). Each dictation surface gets its ideal
- *   0.6B speech model — Nemotron streams for the keyboard / live
- *   dictation, the Nano transcribes finished phrases for the
- *   bubble (the picks [ModelSurfaceRecommendation] already
- *   states) — with the same 0.6B companion as Light for fast local
- *   cleanup (the 1.7B companion refined too slowly on a phone CPU:
- *   16–26 s per dictation measured on the maintainer's device).
- *   The engine holds one active speech model at a time, so
- *   activation makes Nemotron the active model (the streaming
- *   default) and the Nano stays installed and verified, one tap
- *   away in the model list with its bubble badge; the fit is shown
- *   before installing, never after a silent failure. Since
- *   2026-12-16 the installer may also choose a single speech
- *   model (Nemotron only or Nano only, see
- *   [resolveVariant]): the second model is an option, not
- *   an obligation — a Standard install with one working speech
- *   model plus the companion is a complete pack, and the other
- *   model can be added later without re-downloading anything
- *   else.
- * - **Quality** — Cohere Transcribe 2 Nano + SmolLM3 3B: the most
- *   capable pair, HIGH tier only. The companion covers EN/FR/ES/IT/
- *   PT/ZH/AR/RU but **not German**; its card carries that note.
+ * The table is the one Miguel closed with the M10 catalogue audit
+ * (2026-12-20), one speech model per pack:
+ *
+ * - **Super Lite** — Canary 180M Flash, no companion: the under-0.2B
+ *   pack for the tightest phones. Its card states the Canary's
+ *   coverage limit (no Italian or Chinese in the measured table).
+ * - **Basic** — Cohere Transcribe 2 Nano, no companion: the Nano
+ *   alone, the entry pack (BASELINE tier).
+ * - **Standard** (the recommended pack) — Cohere Transcribe 2 Nano
+ *   + Qwen3 0.6B: the daily pair, precise finished-phrase dictation
+ *   with fast local cleanup.
+ * - **IME / Subtitles** — Nemotron 3.5 Streaming + Qwen3 0.6B: the
+ *   streaming speech model for the keyboard and live subtitling,
+ *   with the same companion for the keyboard's refinement (live
+ *   subtitling itself runs ASR + ML Kit translation, no LLM — §11.2
+ *   of AGENTS.md, a pipeline rule, not a pack property).
+ * - **Maximum** — Whisper Large v3 Turbo + Qwen3 0.6B: the most
+ *   precise speech model under the 0.9B line in the M10 table
+ *   (it beat the Canary 1B Flash on every shared language), HIGH
+ *   tier.
+ *
+ * A pack with no companion is complete with its speech model alone:
+ * activation then only writes the active speech model and never
+ * touches the post-processing provider. The dual-ASR machinery
+ * ([PackDef.extraAsrKey], [resolveVariant]) stays for API
+ * compatibility but no current pack uses it — each surface has its
+ * own pack now.
  *
  * In pipeline terms a pack is not a separate world from the loose
  * models: it is a preset *configuration* of the pipeline's two
@@ -65,7 +64,7 @@ package com.marodriguezd.auratranscribe
  */
 object ModelPacks {
 
-    enum class PackId { LIGHT, STANDARD, QUALITY }
+    enum class PackId { SUPER_LITE, BASIC, STANDARD, IME_SUBTITLES, MAXIMUM }
 
     /** Whether one pack piece is on the phone in its verified form. */
     enum class PieceState { INSTALLED, MISSING, PRESENT_UNVERIFIED }
@@ -84,8 +83,11 @@ object ModelPacks {
          * surfaces' models are on the phone after one install.
          */
         @JvmField val extraAsrKey: String?,
-        /** [LlmDownloadCatalog] key of the full companion. */
-        @JvmField val llmKey: String,
+        /**
+         * [LlmDownloadCatalog] key of the full companion, or null
+         * for a speech-only pack (Super Lite, Basic).
+         */
+        @JvmField val llmKey: String?,
         /** Companion offered when the full one does not fit, or null. */
         @JvmField val degradedLlmKey: String?,
         /** Lowest tier the full pair is meant for. */
@@ -103,8 +105,8 @@ object ModelPacks {
     /** A pack resolved for one device's RAM tier. */
     class ResolvedPack(
         @JvmField val def: PackDef,
-        /** Effective companion key (the degraded one when degraded). */
-        @JvmField val llmKey: String,
+        /** Effective companion key (the degraded one when degraded); null for a speech-only pack. */
+        @JvmField val llmKey: String?,
         @JvmField val availability: Availability,
         /** Fit of the effective pair (both files together) on the tier. */
         @JvmField val pairFit: DeviceMemoryPolicy.ModelFit,
@@ -120,7 +122,7 @@ object ModelPacks {
 
         constructor(
             def: PackDef,
-            llmKey: String,
+            llmKey: String?,
             availability: Availability,
             pairFit: DeviceMemoryPolicy.ModelFit,
         ) : this(def, llmKey, availability, pairFit, def.asrKeys())
@@ -208,26 +210,42 @@ object ModelPacks {
 
     private val DEFS = arrayOf(
         PackDef(
-            PackId.LIGHT,
+            PackId.SUPER_LITE,
             ModelLanguageGrades.CANARY_180M,
             null,
-            LlmDownloadCatalog.QWEN3_06B,
+            null,
+            null,
+            DeviceMemoryPolicy.RamTier.BASELINE_4GB,
+        ),
+        PackDef(
+            PackId.BASIC,
+            ModelLanguageGrades.COHERE,
+            null,
+            null,
             null,
             DeviceMemoryPolicy.RamTier.BASELINE_4GB,
         ),
         PackDef(
             PackId.STANDARD,
-            ModelLanguageGrades.NEMOTRON,
             ModelLanguageGrades.COHERE,
+            null,
             LlmDownloadCatalog.QWEN3_06B,
             null,
             DeviceMemoryPolicy.RamTier.MID_6GB,
         ),
         PackDef(
-            PackId.QUALITY,
-            ModelLanguageGrades.COHERE,
+            PackId.IME_SUBTITLES,
+            ModelLanguageGrades.NEMOTRON,
             null,
-            LlmDownloadCatalog.SMOLLM3_3B,
+            LlmDownloadCatalog.QWEN3_06B,
+            null,
+            DeviceMemoryPolicy.RamTier.MID_6GB,
+        ),
+        PackDef(
+            PackId.MAXIMUM,
+            ModelLanguageGrades.WHISPER_TURBO,
+            null,
+            LlmDownloadCatalog.QWEN3_06B,
             null,
             DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS,
         ),
@@ -312,6 +330,17 @@ object ModelPacks {
         }
         val full = LlmDownloadCatalog.forKey(def.llmKey)
         val fit = pairFit(safeTier, asrBytes, full?.sizeBytes ?: 0L)
+        if (def.llmKey == null) {
+            // Speech-only pack: no companion to degrade to — the
+            // speech model alone either fits the tier or it does not.
+            return if (fit != DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
+                ResolvedPack(def, null, Availability.AVAILABLE, fit, asrKeys)
+            } else {
+                ResolvedPack(
+                    def, null, Availability.REQUIRES_HIGHER_TIER, fit, asrKeys,
+                )
+            }
+        }
         if (fit != DeviceMemoryPolicy.ModelFit.TOO_LARGE) {
             return ResolvedPack(def, def.llmKey, Availability.AVAILABLE, fit, asrKeys)
         }
@@ -336,16 +365,15 @@ object ModelPacks {
 
     /**
      * The pack whose pieces are the ones currently active, or
-     * null when the running pair is a manual assembly instead: the
-     * active speech model must be one of the pack's speech models
-     * (for Standard, either engine — a single-engine install is the
-     * pack, and the Nano + the 0.6B companion is Standard, not a
-     * manual pairing: Quality pairs the Nano with the 3B companion)
-     * and the active local LLM the companion the pack resolves to on
-     * this tier — the degraded companion counts, since it is the
-     * pack's honest form there, while the full companion active on a
-     * tier where the pack only exists degraded is a manual pairing,
-     * not the pack. Names are file names, as both stores record them.
+     * null when the running configuration is a manual assembly
+     * instead: the active speech model must be the pack's speech
+     * model, and the companion side must match exactly — the
+     * companion the pack resolves to on this tier (the degraded
+     * companion counts, since it is the pack's honest form there)
+     * for a pack that has one, or no local companion at all for a
+     * speech-only pack (the Nano with a companion selected is
+     * Standard or a manual pairing, never Basic). Names are file
+     * names, as both stores record them.
      */
     @JvmStatic
     fun activePack(
@@ -353,15 +381,19 @@ object ModelPacks {
         activeLlmFileName: String?,
         tier: DeviceMemoryPolicy.RamTier?,
     ): PackId? {
-        if (activeAsrFileName.isNullOrEmpty()
-            || activeLlmFileName.isNullOrEmpty()
-        ) {
-            return null
-        }
+        if (activeAsrFileName.isNullOrEmpty()) return null
         for (def in DEFS) {
-            val resolved = resolve(def.id, tier) ?: continue
-            val llm = LlmDownloadCatalog.forKey(resolved.llmKey)
-            if (llm == null || llm.fileName != activeLlmFileName) continue
+            val resolved = resolve(def.id, tier)
+            if (resolved.llmKey == null) {
+                // Speech-only pack: active only with no local
+                // companion selected — a speech model plus a
+                // companion is a different configuration (another
+                // pack, or a manual pairing).
+                if (!activeLlmFileName.isNullOrEmpty()) continue
+            } else {
+                val llm = LlmDownloadCatalog.forKey(resolved.llmKey)
+                if (llm == null || llm.fileName != activeLlmFileName) continue
+            }
             for (key in def.asrKeys()) {
                 val asr = ModelDownloadCatalog.forKey(key)
                 if (asr != null && asr.fileName == activeAsrFileName) {
@@ -373,14 +405,15 @@ object ModelPacks {
     }
 
     /**
-     * The pack a phone should be steered to: Light on BASELINE (the
-     * Standard pack only exists there in degraded form), Standard on
-     * MID and HIGH (Quality stays the max option, not the default).
+     * The pack a phone should be steered to: Basic on BASELINE (the
+     * Nano alone fits and is the strongest light option; Super Lite
+     * is the budget extreme below it), Standard on MID and HIGH
+     * (Maximum stays the max option, not the default).
      */
     @JvmStatic
     fun recommendedPackForTier(tier: DeviceMemoryPolicy.RamTier?): PackId =
         if (tier == DeviceMemoryPolicy.RamTier.BASELINE_4GB) {
-            PackId.LIGHT
+            PackId.BASIC
         } else {
             PackId.STANDARD
         }
@@ -480,7 +513,12 @@ object ModelPacks {
             extraAsr == null -> PieceState.MISSING
             else -> pieceState(extraAsr.fileName, extraAsr.sizeBytes, asrFiles, asrVerified)
         }
-        val llmState = if (llm == null) {
+        // A speech-only pack has no companion piece: its state is
+        // INSTALLED by vacuity, the same convention extraAsrState
+        // uses for a pack with no second speech model.
+        val llmState = if (resolved.llmKey == null) {
+            PieceState.INSTALLED
+        } else if (llm == null) {
             PieceState.MISSING
         } else {
             pieceState(llm.fileName, llm.sizeBytes, llmFiles, llmVerified)
