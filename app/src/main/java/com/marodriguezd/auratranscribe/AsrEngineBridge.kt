@@ -42,6 +42,26 @@ class AsrEngineBridge private constructor() {
             }
         }
 
+        /**
+         * The last transcription's text before any correction stage
+         * ran on it (migration piece M7a), or null when nothing has
+         * been transcribed yet in this process or the native side
+         * cannot answer. The history layer pulls it when it records
+         * an entry, so the entry can carry the original beside the
+         * delivered final (piece M7b wires the recording sites). Any
+         * failure answers null: a missing original degrades the entry
+         * to its final text alone, never to an error.
+         */
+        @JvmStatic
+        fun lastOriginal(): String? {
+            if (!sNativeLoaded) return null
+            return try {
+                nativeLastOriginal()
+            } catch (ignored: Throwable) {
+                null
+            }
+        }
+
         @JvmStatic
         fun wasNativeLoadedForTest(): Boolean {
             return sNativeLoaded
@@ -57,5 +77,8 @@ class AsrEngineBridge private constructor() {
 
         @JvmStatic
         private external fun nativeIsScratchCommand(text: String): Boolean
+
+        @JvmStatic
+        private external fun nativeLastOriginal(): String?
     }
 }

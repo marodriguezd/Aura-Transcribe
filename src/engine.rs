@@ -716,6 +716,33 @@ static STREAMING_CAPABLE: AtomicBool = AtomicBool::new(false);
 
 static ACTIVE_CLIENTS: AtomicUsize = AtomicUsize::new(0);
 
+/// The most recent transcription's text BEFORE any correction stage
+/// ran on it (migration piece M7a): `transcribe_shared_with_task`
+/// stashes the raw ASR output here on its way into `correct_or_raw`,
+/// and the history layer pulls it through the AsrEngineBridge JNI
+/// pair when it records the entry, so an entry can carry both what
+/// the recogniser heard and what was finally delivered. The pull is
+/// coherent because the AsrBusyGuard serialises transcriptions and
+/// the recording happens synchronously from the delivery callback:
+/// what is stashed is always the original of the transcription being
+/// delivered. Only the latest one is kept — history records at
+/// delivery time, never retrospectively.
+static LAST_ORIGINAL: Mutex<Option<String>> = Mutex::new(None);
+
+fn stash_last_original(text: &str) {
+    let mut slot = LAST_ORIGINAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *slot = Some(text.to_string());
+}
+
+pub fn last_original() -> Option<String> {
+    LAST_ORIGINAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+}
+
 pub struct AsrBusyGuard(());
 
 impl AsrBusyGuard {
@@ -947,7 +974,10 @@ fn transcribe_shared_with_task(
             .transcribe_with_task(samples, task)
     });
 
-    let result = result.map(|text| correct_or_raw(text, use_ephemeral, dictation));
+    let result = result.map(|text| {
+        stash_last_original(&text);
+        correct_or_raw(text, use_ephemeral, dictation)
+    });
     log::info!(
         "transcribed {:.1}s audio in {:.2}s",
         audio_secs,
@@ -1141,6 +1171,36 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
         false
     });
     scratch.into()
+}
+
+/// The M7a pull: the last transcription's pre-correction original
+/// (see `LAST_ORIGINAL`), or null when nothing has been transcribed
+/// yet in this process. Any failure answers null: a missing original
+/// degrades a history entry to its final text alone, never to an
+/// error the surface must handle.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeLastOriginal(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+) -> jni::sys::jstring {
+    let original = std::panic::catch_unwind(last_original).unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeLastOriginal panicked; answering null");
+        None
+    });
+    match original {
+        Some(text) => match env.new_string(text) {
+            Ok(jstring) => jstring.into_raw(),
+            Err(_) => {
+                crate::jni_util::clear_exception(&mut env, "nativeLastOriginal new_string");
+                std::ptr::null_mut()
+            }
+        },
+        None => std::ptr::null_mut(),
+    }
 }
 
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
@@ -1384,6 +1444,18 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    // Piece M7a: the original stash keeps only the latest
+    // transcription's pre-correction text, verbatim. One test drives
+    // the whole sequence: the slot is process-global, so splitting
+    // the assertions across tests would race the other tests here.
+    #[test]
+    fn last_original_keeps_only_the_latest_text() {
+        stash_last_original("pica polla sí");
+        assert_eq!(last_original().as_deref(), Some("pica polla sí"));
+        stash_last_original("segunda transcripción");
+        assert_eq!(last_original().as_deref(), Some("segunda transcripción"));
+    }
 
     // The exact output of the device round that motivated the streaming
     // guard: Spanish speech («hola coma prueba punto») delivered by a
