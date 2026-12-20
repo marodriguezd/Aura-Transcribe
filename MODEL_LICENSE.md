@@ -87,7 +87,8 @@ below before it is installed. The user can still download the file in the
 browser and import it manually instead; manual imports are not hash-verified.
 Each link is pinned to a Hugging Face revision (see `ModelsActivity.java`),
 and the revision, artifact SHA-256 and license below were verified against
-the Hugging Face API on 2026-12-09. The
+the Hugging Face API on 2026-12-09 (the Cohere Transcribe 2 Nano record,
+which replaced the 03-2026 entry in the 1.3.10 migration, on 2026-12-20). The
 same no-bundling and separately-licensed-data-asset scope described for
 Nemotron applies to each of them: the weights are not MIT-licensed and are not
 relicensed by this repository.
@@ -158,12 +159,12 @@ source code and says nothing about the other models in this file.
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
 
-### Cohere Transcribe 03-2026 (Apache-2.0)
+### Cohere Transcribe 2 Nano (Apache-2.0)
 
-**Artifact:** `cohere-transcribe-03-2026-Q4_K_M.gguf` (1,558,162,944 bytes)
-**SHA-256:** `0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb`
-**Base model:** [CohereLabs/cohere-transcribe-03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) by Cohere Labs
-**GGUF conversion:** [handy-computer/cohere-transcribe-03-2026-gguf](https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf), pinned at revision `7353b6040bdc1be9e5a3823d99d5fe12afe88264`
+**Artifact:** `cohere-transcribe-2-nano-q8_0.gguf` (504,498,240 bytes)
+**SHA-256:** `190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037`
+**Base model:** [CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs
+**GGUF conversion:** [cstr/cohere-transcribe-2.0-nano-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF), pinned at revision `e6ea048e799a67d0d41085ccb48d72f34a6aaecb`
 **Model license:** Apache License 2.0 (Apache-2.0), as declared on the conversion repository's model card
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)

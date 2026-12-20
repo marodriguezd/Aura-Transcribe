@@ -394,17 +394,20 @@ where a surface has no test (the file surface's engine choice is §11.4).
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
 - **Packs** (`ModelPacks`): Ligero = Canary 180M + Qwen3-0.6B (≈615 MB,
-  BASELINE), Estándar = Nemotron + Parakeet V3 + Qwen3-0.6B (≈1.38 GB,
+  BASELINE), Estándar = Nemotron + Cohere Nano + Qwen3-0.6B (≈1.40 GB,
   MID — the dual-ASR pack: Nemotron activates as the engine's one
-  active speech model, Parakeet installs verified as the bubble's
+  active speech model, the Nano installs verified as the bubble's
   pick; on BASELINE the trio no longer fits and asks for a higher
   tier). Since 2026-12-16 the Standard installer offers an engine
-  choice — Nemotron only, Parakeet only, or both: a single-engine
-  Standard (chosen engine + Qwen3-0.6B, ≈893/882 MB) is a complete
+  choice — Nemotron only, Nano only, or both: a single-engine
+  Standard (chosen engine + Qwen3-0.6B, ≈893/901 MB) is a complete
   pack (its engine activates; the other can be added later), and a
   single-engine variant fits BASELINE with the tight warning and
-  MID outright, Calidad = Parakeet V3 + SmolLM3-3B
-  (≈2.40 GB, HIGH). `recommendedPackForTier`: BASELINE → Ligero, MID →
+  MID outright, Calidad = Cohere Nano + SmolLM3-3B
+  (≈2.42 GB, HIGH). (The packs' second/Quality speech model was
+  Parakeet V3 until the 1.3.10 Nano migration, 2026-12-20; Parakeet
+  stays in the catalogue as a downloadable alternative.)
+  `recommendedPackForTier`: BASELINE → Ligero, MID →
   Estándar, HIGH → Estándar (Calidad is the top option, never the
   default). Piece state is judged by exact catalogue size: INSTALLED /
   PRESENT_UNVERIFIED / MISSING.

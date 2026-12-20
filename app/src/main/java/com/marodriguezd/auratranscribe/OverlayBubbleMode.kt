@@ -35,10 +35,10 @@ package com.marodriguezd.auratranscribe
  * immediate apply to a running session (switching to expanded opens the
  * card on the partials so far, switching to compact collapses it).
  *
- * Model mapping (first-run chooser, `model_choice_parakeet` /
- * `model_choice_nemotron`): Nemotron 3.5 Q4_K_M streams live, Parakeet
- * V3 Q4_K_M does not. The mode never overrides that: only real
- * `onPartialText` callbacks render live text, so Parakeet sessions
+ * Model mapping (first-run chooser, `model_choice_nano` /
+ * `model_choice_nemotron`): Nemotron 3.5 Q4_K_M streams live, Cohere
+ * Transcribe 2 Nano Q8_0 does not. The mode never overrides that: only real
+ * `onPartialText` callbacks render live text, so Nano sessions
  * show honest states (live waveform while recording, dimmed waveform plus
  * spinner while processing, final text in the card) and never faked
  * partials.

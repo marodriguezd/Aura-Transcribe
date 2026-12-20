@@ -8,7 +8,7 @@
     android:paddingTop="4dp">
 
     <com.google.android.material.card.MaterialCardView
-        android:id="@+id/model_option_parakeet"
+        android:id="@+id/model_option_nano"
         style="@style/AuraCard"
         android:layout_marginBottom="8dp"
         android:clickable="true"
@@ -22,7 +22,7 @@
             android:padding="12dp">
 
             <TextView
-                android:id="@+id/model_option_parakeet_label"
+                android:id="@+id/model_option_nano_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
@@ -30,7 +30,7 @@
                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <TextView
-                android:id="@+id/model_option_parakeet_badge"
+                android:id="@+id/model_option_nano_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
@@ -38,7 +38,7 @@
                 android:visibility="gone" />
 
             <TextView
-                android:id="@+id/model_option_parakeet_grade"
+                android:id="@+id/model_option_nano_grade"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textAppearance="?attr/textAppearanceBodySmall"

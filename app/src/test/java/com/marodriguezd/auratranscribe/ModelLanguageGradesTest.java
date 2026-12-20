@@ -39,6 +39,19 @@ public class ModelLanguageGradesTest {
     }
 
     @Test
+    public void cohereNanoCoversAllSixFleetLanguagesIncludingChinese() {
+        // The Nano's card lists 14 languages and the fleet's six are
+        // all among them — Chinese included, which Parakeet V3 lacks
+        // (it grades F for zh in parakeetV3CoversOnlyThe25EuropeanLanguages).
+        for (String lang : new String[]{"es", "en", "de", "fr", "it", "zh"}) {
+            assertEquals(ModelLanguageGrades.Grade.A,
+                    ModelLanguageGrades.gradeFor(ModelLanguageGrades.COHERE, lang));
+        }
+        assertEquals(ModelLanguageGrades.Grade.F,
+                ModelLanguageGrades.gradeFor(ModelLanguageGrades.COHERE, "uk"));
+    }
+
+    @Test
     public void nemotronTiersSeparateReadyBroadAndAdaptationLocales() {
         assertEquals(ModelLanguageGrades.Grade.B,
                 ModelLanguageGrades.gradeFor(ModelLanguageGrades.NEMOTRON, "en"));
@@ -115,7 +128,7 @@ public class ModelLanguageGradesTest {
                 "Parakeet TDT 110M", "Canary 180M Flash", "SenseVoice Small",
                 "Whisper Small", "Nemotron 3.5 Streaming 0.6B",
                 "Parakeet TDT 0.6B v3 Q4", "Whisper Large-v3-Turbo",
-                "Qwen3-ASR 0.6B", "Cohere Transcribe 03-2026",
+                "Qwen3-ASR 0.6B", "Cohere Transcribe 2 Nano",
         };
         for (String name : linkNames) {
             String key = ModelLanguageGrades.keyForLinkName(name);

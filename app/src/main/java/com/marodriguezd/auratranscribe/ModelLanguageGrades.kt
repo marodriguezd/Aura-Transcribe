@@ -62,6 +62,8 @@ object ModelLanguageGrades {
         "da", "fi", "pl", "cs", "fil", "fa", "el", "hu", "mk", "ro",
     )
 
+    // Cohere Transcribe 2 Nano: the 14 languages on the upstream card
+    // (CohereLabs/cohere-transcribe-2.0-nano), Chinese included.
     private val COHERE_LANGUAGES = arrayOf(
         "en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar",
         "ja", "zh", "vi", "ko",
@@ -82,7 +84,7 @@ object ModelLanguageGrades {
     private const val SIZE_NEMOTRON = 496
     private const val SIZE_WHISPER_TURBO = 845
     private const val SIZE_QWEN3_ASR = 850
-    private const val SIZE_COHERE = 1600
+    private const val SIZE_COHERE = 481
 
     private val ALL_MODEL_KEYS = arrayOf(
         PARAKEET_110M, CANARY_180M, SENSEVOICE, WHISPER_SMALL, NEMOTRON,
@@ -199,7 +201,7 @@ object ModelLanguageGrades {
             "Parakeet TDT 0.6B v3 Q4" -> PARAKEET_V3
             "Whisper Large-v3-Turbo" -> WHISPER_TURBO
             "Qwen3-ASR 0.6B" -> QWEN3_ASR
-            "Cohere Transcribe 03-2026" -> COHERE
+            "Cohere Transcribe 2 Nano" -> COHERE
             else -> null
         }
     }

@@ -36,8 +36,9 @@ public class ModelPacksTest {
         ModelPacks.PackDef standard = ModelPacks.def(ModelPacks.PackId.STANDARD);
         assertNotNull(standard);
         assertEquals(ModelLanguageGrades.NEMOTRON, standard.asrKey);
-        // Dual-ASR since 2026-12-14: the bubble's pick rides along.
-        assertEquals(ModelLanguageGrades.PARAKEET_V3, standard.extraAsrKey);
+        // Dual-ASR since 2026-12-14: the bubble's pick rides along
+        // (the Nano since the 1.3.10 migration; it was Parakeet v3).
+        assertEquals(ModelLanguageGrades.COHERE, standard.extraAsrKey);
         assertEquals(2, standard.asrKeys().length);
         assertEquals(LlmDownloadCatalog.QWEN3_06B, standard.llmKey);
         assertNull(standard.degradedLlmKey);
@@ -45,7 +46,7 @@ public class ModelPacksTest {
 
         ModelPacks.PackDef quality = ModelPacks.def(ModelPacks.PackId.QUALITY);
         assertNotNull(quality);
-        assertEquals(ModelLanguageGrades.PARAKEET_V3, quality.asrKey);
+        assertEquals(ModelLanguageGrades.COHERE, quality.asrKey);
         assertNull(quality.extraAsrKey);
         assertEquals(LlmDownloadCatalog.SMOLLM3_3B, quality.llmKey);
         assertNull(quality.degradedLlmKey);
@@ -57,16 +58,16 @@ public class ModelPacksTest {
         // Canary 218,447,552 + Qwen3 0.6B 396,705,472.
         assertEquals(615_153_024L,
                 ModelPacks.resolve(ModelPacks.PackId.LIGHT, BASELINE).totalBytes());
-        // Nemotron 495,831,520 + Parakeet v3 485,425,504 (the dual
+        // Nemotron 495,831,520 + Cohere Nano 504,498,240 (the dual
         // pack's second speech model) + Qwen3 0.6B 396,705,472.
-        assertEquals(1_377_962_496L,
+        assertEquals(1_397_035_232L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
-        // Parakeet v3 485,425,504 + SmolLM3 1,915,305,312.
-        assertEquals(2_400_730_816L,
+        // Cohere Nano 504,498,240 + SmolLM3 1,915,305,312.
+        assertEquals(2_419_803_552L,
                 ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH).totalBytes());
         // The Standard total is the same on every tier: the companion
         // is the 0.6B everywhere, so the total does not change.
-        assertEquals(1_377_962_496L,
+        assertEquals(1_397_035_232L,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE).totalBytes());
     }
 
@@ -88,7 +89,7 @@ public class ModelPacksTest {
             ModelPacks.ResolvedPack resolved =
                     ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier);
             assertEquals(LlmDownloadCatalog.QWEN3_06B, resolved.llmKey);
-            assertEquals(ModelLanguageGrades.PARAKEET_V3, resolved.def.extraAsrKey);
+            assertEquals(ModelLanguageGrades.COHERE, resolved.def.extraAsrKey);
         }
         for (DeviceMemoryPolicy.RamTier tier : new DeviceMemoryPolicy.RamTier[]{MID, HIGH}) {
             assertTrue(ModelPacks.resolve(ModelPacks.PackId.STANDARD, tier).installable());
@@ -97,7 +98,7 @@ public class ModelPacksTest {
 
     @Test
     public void standardDualNoLongerFitsBaseline() {
-        // The dual pack totals 1,377,962,496 B (~1,314 MiB): past the
+        // The dual pack totals 1,397,035,232 B (~1,332 MiB): past the
         // 950 MiB BASELINE tight cap, so on a BASELINE phone it now
         // honestly asks for a higher tier (Light stays the BASELINE
         // recommendation) instead of pretending the three pieces fit.
@@ -140,14 +141,14 @@ public class ModelPacksTest {
 
     @Test
     public void aSpeechModelThatAloneExceedsTheTierDoomsThePair() {
-        // Cohere (1,558,162,944 B, ~1,486 MiB) alone is past the
-        // BASELINE tight cap: no companion choice can rescue the pair,
-        // not even an empty one.
-        ModelDownloadCatalog.Entry cohere =
-                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
-        assertNotNull(cohere);
+        // A speech model alone past the BASELINE tight cap dooms the
+        // pair: no companion choice can rescue it, not even an empty
+        // one. Since the Nano migration no catalog speech model is
+        // that large (the 1,558,162,944 B Cohere was the only one),
+        // so the property is exercised at the cap itself.
         assertEquals(DeviceMemoryPolicy.ModelFit.TOO_LARGE,
-                ModelPacks.pairFit(BASELINE, cohere.sizeBytes, 0L));
+                ModelPacks.pairFit(BASELINE,
+                        DeviceMemoryPolicy.BASELINE_TIGHT_MAX_BYTES + 1, 0L));
         // The caps apply to the sum: a speech model exactly at the
         // FITS cap fits with no companion, and one byte of companion
         // already makes the pair tight.
@@ -171,7 +172,7 @@ public class ModelPacksTest {
     @Test
     public void standardOnMidIsAvailableAndTightAsATrio() {
         // Judged as a whole the dual Standard pack totals
-        // 1,377,962,496 B (~1,314 MiB): past the 1,200 MiB MID fits
+        // 1,397,035,232 B (~1,332 MiB): past the 1,200 MiB MID fits
         // cap but under the 1,800 MiB tight cap, so it installs on a
         // MID phone with the tight warning said out loud.
         ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
@@ -184,7 +185,7 @@ public class ModelPacksTest {
     public void qualityOnHighFitsAsAPair() {
         ModelPacks.ResolvedPack resolved = ModelPacks.resolve(ModelPacks.PackId.QUALITY, HIGH);
         assertEquals(ModelPacks.Availability.AVAILABLE, resolved.availability);
-        // 2,400,730,816 B combined (~2,290 MiB), under the 2,400 MiB
+        // 2,419,803,552 B combined (~2,308 MiB), under the 2,400 MiB
         // HIGH fits cap.
         assertEquals(DeviceMemoryPolicy.ModelFit.FITS, resolved.pairFit);
     }
@@ -213,7 +214,7 @@ public class ModelPacksTest {
                 asrFile(ModelLanguageGrades.NEMOTRON),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
         assertEquals(ModelPacks.PackId.QUALITY, ModelPacks.activePack(
-                asrFile(ModelLanguageGrades.PARAKEET_V3),
+                asrFile(ModelLanguageGrades.COHERE),
                 llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
     }
 
@@ -356,8 +357,8 @@ public class ModelPacksTest {
     public void evaluateOnStandardCountsOneSpeechModelAsComplete() {
         ModelDownloadCatalog.Entry nemotron =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
-        ModelDownloadCatalog.Entry parakeet =
-                ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
+        ModelDownloadCatalog.Entry nano =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
         LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
         ModelPacks.ResolvedPack standard = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
 
@@ -377,16 +378,16 @@ public class ModelPacksTest {
         assertEquals(0L, oneEngine.missingBytes);
         assertEquals(ModelLanguageGrades.NEMOTRON, oneEngine.installedAsrKey());
 
-        // The mirror image (Parakeet only) is equally complete.
-        Map<String, Long> parakeetFiles = new HashMap<>();
-        parakeetFiles.put(parakeet.fileName, parakeet.sizeBytes);
-        ModelPacks.PackState bubbleOnly = ModelPacks.evaluate(standard, parakeetFiles, llmFiles);
+        // The mirror image (Nano only) is equally complete.
+        Map<String, Long> nanoFiles = new HashMap<>();
+        nanoFiles.put(nano.fileName, nano.sizeBytes);
+        ModelPacks.PackState bubbleOnly = ModelPacks.evaluate(standard, nanoFiles, llmFiles);
         assertTrue(bubbleOnly.allInstalled());
-        assertEquals(ModelLanguageGrades.PARAKEET_V3, bubbleOnly.installedAsrKey());
+        assertEquals(ModelLanguageGrades.COHERE, bubbleOnly.installedAsrKey());
 
         // Adding the second engine later changes nothing about the
         // pack being complete; it just makes it the dual form.
-        asrFiles.put(parakeet.fileName, parakeet.sizeBytes);
+        asrFiles.put(nano.fileName, nano.sizeBytes);
         ModelPacks.PackState full = ModelPacks.evaluate(standard, asrFiles, llmFiles);
         assertTrue(full.allInstalled());
         assertTrue(full.allAsrInstalled());
@@ -394,10 +395,12 @@ public class ModelPacksTest {
 
         // With no speech model at all, completing the pack costs the
         // cheapest engine plus the companion — never both engines.
+        // The cheapest engine is Nemotron now: at 504,498,240 B the
+        // Nano is 19 MB heavier than the Parakeet it replaced.
         ModelPacks.PackState empty = ModelPacks.evaluate(
                 standard, new HashMap<>(), new HashMap<>());
         assertFalse(empty.allInstalled());
-        assertEquals(parakeet.sizeBytes + qwen06.sizeBytes, empty.missingBytes);
+        assertEquals(nemotron.sizeBytes + qwen06.sizeBytes, empty.missingBytes);
     }
 
     @Test
@@ -412,17 +415,17 @@ public class ModelPacksTest {
         assertEquals(ModelPacks.Availability.AVAILABLE, nemotronOnly.availability);
         assertEquals(DeviceMemoryPolicy.ModelFit.FITS, nemotronOnly.pairFit);
 
-        // Parakeet 485,425,504 + Qwen3 0.6B 396,705,472.
-        ModelPacks.ResolvedPack parakeetOnly = ModelPacks.resolveVariant(
-                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.PARAKEET_V3);
-        assertEquals(882_130_976L, parakeetOnly.totalBytes());
-        assertEquals(ModelLanguageGrades.PARAKEET_V3, parakeetOnly.primaryAsrKey());
+        // Cohere Nano 504,498,240 + Qwen3 0.6B 396,705,472.
+        ModelPacks.ResolvedPack nanoOnly = ModelPacks.resolveVariant(
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.COHERE);
+        assertEquals(901_203_712L, nanoOnly.totalBytes());
+        assertEquals(ModelLanguageGrades.COHERE, nanoOnly.primaryAsrKey());
 
         // On BASELINE the dual asks for a higher tier, but a single
-        // engine (~841-851 MiB) fits under the 950 MiB tight cap: the
+        // engine (~851-859 MiB) fits under the 950 MiB tight cap: the
         // variant is honestly available there, with the warning.
         ModelPacks.ResolvedPack baseline = ModelPacks.resolveVariant(
-                ModelPacks.PackId.STANDARD, BASELINE, ModelLanguageGrades.PARAKEET_V3);
+                ModelPacks.PackId.STANDARD, BASELINE, ModelLanguageGrades.COHERE);
         assertEquals(ModelPacks.Availability.AVAILABLE, baseline.availability);
         assertTrue(baseline.installable());
         assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, baseline.pairFit);
@@ -431,7 +434,7 @@ public class ModelPacksTest {
         // pack resolves, exactly as resolve() does.
         ModelPacks.ResolvedPack foreign = ModelPacks.resolveVariant(
                 ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.CANARY_180M);
-        assertEquals(1_377_962_496L, foreign.totalBytes());
+        assertEquals(1_397_035_232L, foreign.totalBytes());
         assertEquals(2, foreign.asrKeys.length);
     }
 
@@ -439,41 +442,56 @@ public class ModelPacksTest {
     public void evaluateOnSingleEngineVariantJudgesOnlyTheChosenEngine() {
         ModelDownloadCatalog.Entry nemotron =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
-        ModelDownloadCatalog.Entry parakeet =
-                ModelDownloadCatalog.forKey(ModelLanguageGrades.PARAKEET_V3);
+        ModelDownloadCatalog.Entry nano =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
         LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
         ModelPacks.ResolvedPack variant = ModelPacks.resolveVariant(
-                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.PARAKEET_V3);
+                ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.COHERE);
 
         Map<String, Long> asrFiles = new HashMap<>();
         Map<String, Long> llmFiles = new HashMap<>();
         llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
         ModelPacks.PackState noEngine = ModelPacks.evaluate(variant, asrFiles, llmFiles);
         assertFalse(noEngine.allInstalled());
-        assertEquals(parakeet.sizeBytes, noEngine.missingBytes);
+        assertEquals(nano.sizeBytes, noEngine.missingBytes);
 
         // The other engine being on the phone does not satisfy this
         // variant — but it does satisfy the pack in full form.
         asrFiles.put(nemotron.fileName, nemotron.sizeBytes);
         ModelPacks.PackState wrongEngine = ModelPacks.evaluate(variant, asrFiles, llmFiles);
         assertFalse(wrongEngine.allInstalled());
-        assertEquals(parakeet.sizeBytes, wrongEngine.missingBytes);
+        assertEquals(nano.sizeBytes, wrongEngine.missingBytes);
 
-        asrFiles.put(parakeet.fileName, parakeet.sizeBytes);
+        asrFiles.put(nano.fileName, nano.sizeBytes);
         ModelPacks.PackState done = ModelPacks.evaluate(variant, asrFiles, llmFiles);
         assertTrue(done.allInstalled());
         assertEquals(0L, done.missingBytes);
-        assertEquals(ModelLanguageGrades.PARAKEET_V3, done.installedAsrKey());
+        assertEquals(ModelLanguageGrades.COHERE, done.installedAsrKey());
     }
 
     @Test
-    public void activePackRecognisesTheParakeetOnlyStandard() {
-        // Parakeet + the 0.6B companion used to match no pack at all
-        // (Quality pairs Parakeet with the 3B companion): it is the
+    public void activePackRecognisesTheNanoOnlyStandard() {
+        // The Nano + the 0.6B companion used to match no pack at all
+        // (Quality pairs the Nano with the 3B companion): it is the
         // single-engine Standard.
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.COHERE),
+                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+    }
+
+    @Test
+    public void activePackTreatsParakeetPairsAsManualPairings() {
+        // Since the 1.3.10 Nano migration the packs carry the Nano,
+        // not Parakeet: a Parakeet pairing still on a phone (a
+        // pre-migration Standard or Quality install) reads as a
+        // manual pairing to the pack table. Migrating those installs
+        // is the data piece's job (M4), not a pack definition.
+        assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.PARAKEET_V3),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.PARAKEET_V3),
+                llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
     }
 
     @Test
