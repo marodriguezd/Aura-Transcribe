@@ -5,7 +5,7 @@ the project (AGENTS.md §17), not an external extra.
 
 | Skills | Source | Revision | Licence |
 |---|---|---|---|
-| compose-state-and-effects, compose-performance, compose-component-design, compose-animations, compose-ui-testing-patterns, kotlin-api-design, kotlin-concurrency-and-flow, kotlin-control-flow, simplify-changes | https://github.com/chrisbanes/skills | 43d3d07b6e3595f25e919c7b39022e8b973532df | Apache-2.0 (LICENSE.chrisbanes-skills) |
+| compose-state-and-effects, compose-performance, compose-component-design, compose-animations, compose-ui-testing-patterns, kotlin-api-design, kotlin-concurrency-and-flow, kotlin-control-flow, simplify-changes | https://github.com/chrisbanes/skills | 63bde7b55e7b7ea72bdb34b3c5be22264b026506 | Apache-2.0 (LICENSE.chrisbanes-skills) |
 | m3-expressive-compose | https://github.com/sanikantv/m3-expressive-skill | 816a53d2e4ee9e4b5d6d2b075e9fd1785277f982 | MIT (m3-expressive-compose/LICENSE) |
 
 Update by re-vendoring from upstream and bumping the revision here;
