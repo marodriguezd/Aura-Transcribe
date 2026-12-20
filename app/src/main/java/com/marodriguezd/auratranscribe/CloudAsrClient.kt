@@ -95,9 +95,28 @@ internal class CloudAsrClient {
             if (body.contentLength() > MAX_RESPONSE_BODY_BYTES) {
                 throw IOException("provider response too large")
             }
-            val text = body.string()
-            return if (text.length > MAX_RESPONSE_BODY_BYTES)
-                text.substring(0, MAX_RESPONSE_BODY_BYTES) else text
+            // The bound applies while reading, not after (tanda C
+            // M19): with an unknown or lying length, body.string()
+            // would load the whole response into memory before any
+            // truncation could happen. Read at most one byte past
+            // the limit; more than that is the same "too large"
+            // failure the honest-length path already throws.
+            val bytes = body.byteStream().use { stream ->
+                val buffer = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = stream.read(chunk, 0, minOf(chunk.size, MAX_RESPONSE_BODY_BYTES + 1 - total))
+                    if (read < 0) break
+                    total += read
+                    if (total > MAX_RESPONSE_BODY_BYTES) {
+                        throw IOException("provider response too large")
+                    }
+                    buffer.write(chunk, 0, read)
+                }
+                buffer.toByteArray()
+            }
+            return String(bytes, Charsets.UTF_8)
         }
 
         /** Best-effort provider error detail for the diagnostic, redacted. */
