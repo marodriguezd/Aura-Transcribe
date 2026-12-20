@@ -16,6 +16,26 @@ fn main() {
         fs::write(out.join("libpthread.a"), b"!<arch>\n").unwrap();
         println!("cargo:rustc-link-search=native={}", out.display());
         println!("cargo:rustc-link-lib=dylib=c++_shared");
+
+        // CrispASR (M1): the second ASR runtime's libraries are compiled
+        // from the pinned source by the Gradle `buildCrispASR` task into
+        // the app's jniLibs directory before cargo-ndk links this crate;
+        // link against them there. CRISPASR_LIB_DIR overrides the
+        // location (the Gradle task sets it explicitly).
+        let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+        let crisp_dir = env::var("CRISPASR_LIB_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                manifest_dir
+                    .join("app")
+                    .join("src")
+                    .join("main")
+                    .join("jniLibs")
+                    .join("arm64-v8a")
+            });
+        println!("cargo:rustc-link-search=native={}", crisp_dir.display());
+        println!("cargo:rustc-link-lib=dylib=crispasr");
+        println!("cargo:rerun-if-env-changed=CRISPASR_LIB_DIR");
     } else {
         // When running tests on non-Android hosts (e.g. Linux x86_64 in CI),
         // android_log-sys requests `-llog` which does not exist in desktop Linux glibc.
