@@ -80,6 +80,13 @@ NATIVE_LICENSE_TEXTS = {
     "crispasr-MIT.txt": (
         "aa918fb53ff1948e12cdae8136e045210fb6db222a1f6f0c14bad48e6de2100e"
     ),
+    # handy-MIT.txt == LICENSE of github.com/cjpais/Handy (Handy
+    # Computer), copied from the study clone at da0efb5e: the
+    # proximity correction and the filler/stutter cleanup are ports
+    # of its code (migration pieces M6 and M9).
+    "handy-MIT.txt": (
+        "3564e8ec14055ed54f896e8660a62627ea4fc3a1b64f72b798593df00e1f4edc"
+    ),
     "ggml-MIT.txt": (
         "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
     ),
@@ -94,6 +101,7 @@ NATIVE_LICENSE_TEXTS = {
 READMES = ["README.md"]
 LICENSE_TEXTS = [
     "UPSTREAM-MIT.txt", "transcribe-cpp-MIT.txt", "crispasr-MIT.txt",
+    "handy-MIT.txt",
     "ggml-MIT.txt", "miniz-MIT.txt",
     "Apache-2.0.txt", "okhttp-NOTICE.txt",
     "LLVM-exception.txt", "libc++-NOTICE.txt",

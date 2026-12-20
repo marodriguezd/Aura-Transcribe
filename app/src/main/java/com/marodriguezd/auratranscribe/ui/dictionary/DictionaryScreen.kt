@@ -87,6 +87,7 @@ private sealed interface DictionaryDialog {
     data class WordDelete(val word: String) : DictionaryDialog
     data class TermEdit(val existing: String?) : DictionaryDialog
     data class TermDelete(val term: String) : DictionaryDialog
+    data class CandidateDiscard(val candidate: String) : DictionaryDialog
 }
 
 // The Dictionary destination in the C1 grammar of the visual phase
@@ -243,7 +244,9 @@ fun DictionaryScreen(
                         AuraButton(onClick = { onAcceptCandidate(candidate) }) {
                             Text(stringResource(R.string.cw_add))
                         }
-                        AuraTextButton(onClick = { onDiscardCandidate(candidate) }) {
+                        AuraTextButton(
+                            onClick = { dialog = DictionaryDialog.CandidateDiscard(candidate) }
+                        ) {
                             Text(stringResource(R.string.cw_candidate_discard))
                         }
                     }
@@ -391,6 +394,16 @@ fun DictionaryScreen(
             },
             onDismiss = { dialog = null },
         )
+        is DictionaryDialog.CandidateDiscard -> EntryDeleteDialog(
+            title = stringResource(R.string.cw_candidate_discard_title),
+            message = stringResource(R.string.cw_candidate_discard_message, current.candidate),
+            confirmLabel = stringResource(R.string.cw_candidate_discard),
+            onConfirm = {
+                onDiscardCandidate(current.candidate)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
         is DictionaryDialog.TermDelete -> EntryDeleteDialog(
             title = stringResource(R.string.cw_term_delete_title),
             message = stringResource(R.string.cw_term_delete_message, current.term),
@@ -485,11 +498,14 @@ private fun TermsFlow(
  *  glyph. The body (glyph and word) is the edit action; the × at
  *  the end deletes, behind the same confirm dialog the rows used.
  *  The word itself paints in the plain on-surface tone over the
- *  tint — the tint says which family it belongs to, the text stays
- *  reading text. The outline is the house squircle since the
- *  visual correction pass (2026-12-19) — the chip is a clickable,
- *  and clickables are not capsules in this house; the glass itself
- *  is untouched, its register being the parked D1 question. */
+ *  tint — the tint says which family it belongs to. The outline is
+ *  the house squircle since the visual correction pass
+ *  (2026-12-19) — the chip is a clickable, and clickables are not
+ *  capsules in this house. The register is TONAL since Miguel's
+ *  D1 decision (2026-12-20, "the one closest to Project
+ *  Mountain"): the whole chip — glyph, word and × — paints in
+ *  onPrimaryContainer over the primaryContainer tint, Mountain's
+ *  selection register, instead of reading text over the tint. */
 @Composable
 private fun TermChip(
     term: String,
@@ -511,13 +527,13 @@ private fun TermChip(
                 Icon(
                     painter = painterResource(R.drawable.ic_aura_mark),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = term,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -669,6 +685,7 @@ private fun EntryDeleteDialog(
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    confirmLabel: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -676,7 +693,7 @@ private fun EntryDeleteDialog(
         text = { Text(message) },
         confirmButton = {
             AuraTextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.cw_delete))
+                Text(confirmLabel ?: stringResource(R.string.cw_delete))
             }
         },
         dismissButton = {
