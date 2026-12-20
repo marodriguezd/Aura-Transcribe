@@ -102,6 +102,12 @@ class RustInputMethodService : InputMethodService() {
     private var windowVisible = false
     private var pendingCommitText: String? = null
 
+    /** The package of the editor the parked [pendingCommitText]
+     *  was dictated into (tanda C M23): the flush may only deliver
+     *  to that same app, never to whatever happens to be focused
+     *  when the keyboard comes back. */
+    private var pendingCommitTargetPackage: String? = null
+
     @Volatile
     private var isDestroyed = false
 
@@ -845,7 +851,7 @@ class RustInputMethodService : InputMethodService() {
             commitTranscribedText(ic, committed)
             startEditObservation(text)
         } else {
-            pendingCommitText = committed
+            parkPendingText(committed)
         }
         abandonPauseAudio()
         updateRecordButtonUI(false)
@@ -876,15 +882,37 @@ class RustInputMethodService : InputMethodService() {
             }
         } catch (e: Exception) {
             Log.w(TAG, "commitText failed for final transcript", e)
-            pendingCommitText = committed
+            parkPendingText(committed)
         }
+    }
+
+    /** Parks a finished dictation that could not be delivered
+     *  yet, addressed to the app whose editor is current now. */
+    private fun parkPendingText(committed: String) {
+        pendingCommitText = committed
+        pendingCommitTargetPackage = currentInputEditorInfo?.packageName
     }
 
     private fun flushPendingText() {
         val text = pendingCommitText ?: return
+        val target = pendingCommitTargetPackage
+        val current = currentInputEditorInfo?.packageName
+        if (target != null && current != null && target != current) {
+            // The dictation belongs to another app's field; the
+            // user has moved on, so it is dropped, never pasted
+            // into the app that happens to be focused now.
+            Log.w(
+                TAG,
+                "Dropping pending dictation addressed to $target; current editor is $current",
+            )
+            pendingCommitText = null
+            pendingCommitTargetPackage = null
+            return
+        }
         val ic = currentInputConnection
         if (ic != null) {
             pendingCommitText = null
+            pendingCommitTargetPackage = null
             commitTranscribedText(ic, text)
         }
     }

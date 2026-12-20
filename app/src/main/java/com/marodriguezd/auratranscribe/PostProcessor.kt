@@ -365,7 +365,9 @@ class PostProcessor(
                            forceRequest: Boolean) {
         val handle = LocalRequestHandle(
                 localRunner, callback, forceRequest, rawText, localTimeoutMs)
-        LOCAL_REQUESTS[handle] = owner ?: LOCAL_NO_OWNER
+        synchronized(LOCAL_GATE) {
+            LOCAL_REQUESTS[handle] = owner ?: LOCAL_NO_OWNER
+        }
         armLocalWatchdog(handle)
 
         LOCAL_WORK_QUEUE.submit(handle,
@@ -1205,6 +1207,10 @@ class PostProcessor(
 
         private val LOCAL_REQUESTS: MutableMap<LocalRequestHandle, Any> =
                 ConcurrentHashMap()
+
+        /** Serialises local-request registration against the
+         *  check-and-unload in [unloadLocalIfIdle] (M24). */
+        private val LOCAL_GATE = Any()
         private val LOCAL_NO_OWNER = Any()
 
         private fun daemonThreads(name: String): ThreadFactory {
@@ -1252,6 +1258,24 @@ class PostProcessor(
         @JvmStatic
         fun hasInFlightLocalRequests(): Boolean {
             return !LOCAL_REQUESTS.isEmpty()
+        }
+
+        /**
+         * Unloads the local engine only if no local request is in
+         * flight, as one atomic step under the same gate as
+         * registration (tanda C M24): the open-coded pair — check
+         * [hasInFlightLocalRequests], then unload — let a request
+         * register between the check and the unload, so the trim
+         * could unload the engine under a request that had just
+         * started loading it. Returns whether it unloaded.
+         */
+        @JvmStatic
+        fun unloadLocalIfIdle(): Boolean {
+            synchronized(LOCAL_GATE) {
+                if (!LOCAL_REQUESTS.isEmpty()) return false
+                LocalLlmBridge.unloadIfLoaded()
+                return true
+            }
         }
 
         @JvmStatic

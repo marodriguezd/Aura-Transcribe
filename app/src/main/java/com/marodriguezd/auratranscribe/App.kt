@@ -54,7 +54,7 @@ class App : Application() {
 
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             MEMORY_TRIM_EXECUTOR.execute {
-                if (!PostProcessor.hasInFlightLocalRequests()) LocalLlmBridge.unloadIfLoaded()
+                PostProcessor.unloadLocalIfIdle()
                 if (!RustInputMethodService.isWindowVisible()) AsrEngineBridge.unloadIfIdle()
             }
         }
