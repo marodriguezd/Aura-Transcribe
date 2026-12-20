@@ -712,4 +712,10 @@
     <string name="models_section_local">本地模型</string>
     <string name="models_section_api">API 模型</string>
     <string name="models_section_engine">引擎设置</string>
+    <string name="about_title">关于与许可证</string>
+    <string name="about_open">打开出处列表</string>
+    <string name="about_back">返回</string>
+    <string name="about_gpl_line">自由软件，采用 GNU 通用公共许可证 v3。以下声明和许可证文本就是随应用本身打包的那些。</string>
+    <string name="about_notices_title">第三方声明</string>
+    <string name="about_licenses_title">许可证文本</string>
 </resources>

@@ -691,4 +691,10 @@
     <string name="models_section_local">Lokale Modelle</string>
     <string name="models_section_api">API-Modelle</string>
     <string name="models_section_engine">Engine-Einstellungen</string>
+    <string name="about_title">Info &amp; Lizenzen</string>
+    <string name="about_open">Bibliografie öffnen</string>
+    <string name="about_back">Zurück</string>
+    <string name="about_gpl_line">Freie Software unter der GNU General Public License v3. Die folgenden Hinweise und Lizenztexte sind die, die mit der App selbst ausgeliefert werden.</string>
+    <string name="about_notices_title">Hinweise zu Dritten</string>
+    <string name="about_licenses_title">Lizenztexte</string>
 </resources>

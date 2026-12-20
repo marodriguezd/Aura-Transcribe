@@ -943,6 +943,9 @@ class MainActivity : AppCompatActivity() {
                         intent.addCategory(Intent.CATEGORY_OPENABLE)
                         intent.type = "application/json"
                         backupImportLauncher.launch(intent)
+                    },
+                    onAboutClick = {
+                        startActivity(Intent(this@MainActivity, AboutActivity::class.java))
                     }
                 )
             }

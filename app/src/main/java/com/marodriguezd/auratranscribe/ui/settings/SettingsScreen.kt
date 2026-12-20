@@ -161,6 +161,7 @@ fun SettingsScreen(
     onSubtitleLinesChange: (Int) -> Unit,
     onBackupExportClick: () -> Unit,
     onBackupImportClick: () -> Unit,
+    onAboutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var picker by remember { mutableStateOf<SettingsPicker?>(null) }
@@ -552,6 +553,13 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.backup_import))
                 }
+                BlockTitle(R.drawable.ic_aura_mark, R.string.about_title)
+                AuraButton(
+                    onClick = onAboutClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.about_open))
+                }
             }
         }
         item {
@@ -882,5 +890,6 @@ private fun SettingsScreenPreviewContent() {
         onSubtitleLinesChange = {},
         onBackupExportClick = {},
         onBackupImportClick = {},
+        onAboutClick = {},
     )
 }
