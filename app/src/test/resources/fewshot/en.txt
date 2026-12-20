@@ -1,0 +1,11 @@
+register: formal
+input: hi team the meeting moves from tuesday sorry wednesday at ten thirty and please send the report with the 241 invoices before friday
+expected: Hi team, the meeting moves to Wednesday at 10:30. Please send the report with the 241 invoices before Friday.
+---
+register: casual
+input: remind me to buy milk eggs and the shampoo for kiri and call mum at six
+expected: Remind me to buy milk, eggs and the shampoo for Kiri and call mum at 6
+---
+register: very_casual
+input: just beat the boss with the greatsword build took me like twenty tries lol
+expected: just beat the boss with the greatsword build took me like 20 tries lol
