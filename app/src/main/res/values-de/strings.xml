@@ -448,6 +448,7 @@
     <string name="floating_bubble_description">Schwebende Sprachdiktat-Blase</string>
     <string name="floating_bubble_processing">Wird transkribiert — tippe auf die Blase, um es zu sehen</string>
     <string name="floating_bubble_paste">Transkript aus der Zwischenablage einfügen</string>
+    <string name="floating_bubble_copy_last">Letzte Transkription kopieren</string>
     <string name="floating_bubble_no_accessibility">Bedienungshilfen sind aus — Ergebnisse werden in die Zwischenablage kopiert</string>
     <string name="floating_hint_no_accessibility">Bedienungshilfen aus — Ergebnisse gehen in die Zwischenablage</string>
     <string name="floating_status_idle">Tippe auf die Blase, um zu sprechen</string>

@@ -152,6 +152,29 @@ public class OverlayPillPolicyTest {
     }
 
     @Test
+    public void theCopyNetIsHiddenWhileNoWindowIsOpen() {
+        // The M8 safety net exists only inside its post-delivery
+        // window: a closed window hides it whatever the copied flag
+        // says, so a stale flag can never resurrect the affordance.
+        assertEquals(OverlayPillPolicy.CopyAction.HIDDEN,
+                OverlayPillPolicy.copyAction(false, false));
+        assertEquals(OverlayPillPolicy.CopyAction.HIDDEN,
+                OverlayPillPolicy.copyAction(false, true));
+    }
+
+    @Test
+    public void theCopyNetOffersWhileItsWindowRuns() {
+        assertEquals(OverlayPillPolicy.CopyAction.OFFER,
+                OverlayPillPolicy.copyAction(true, false));
+    }
+
+    @Test
+    public void theCopyNetConfirmsOnceTheCopyHasLanded() {
+        assertEquals(OverlayPillPolicy.CopyAction.COPIED,
+                OverlayPillPolicy.copyAction(true, true));
+    }
+
+    @Test
     public void snoozeLastsTenMinutes() {
         assertEquals(600_000L, OverlayPillPolicy.SNOOZE_MS);
         assertEquals(600_000L, OverlayPillPolicy.snoozeRemaining(

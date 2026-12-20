@@ -32,6 +32,13 @@ data class BubblePillState(
      * (the View era's `showPillDeliveryConfirmation`). Only meaningful
      * on the resting surface. */
     val deliveryConfirm: Boolean = false,
+    /** The M8 copy safety net's affordance next to the resting
+     * square, derived by the service through
+     * [OverlayPillPolicy.copyAction] while its post-delivery window
+     * runs. Only meaningful on the resting surface. Like the rest of
+     * this snapshot it carries NO text: the delivered transcript the
+     * copy would write lives in the service, never in the pill. */
+    val copyAction: OverlayPillPolicy.CopyAction = OverlayPillPolicy.CopyAction.HIDDEN,
 ) {
     companion object {
         /** The state the service starts in: idle, docked, nothing waiting. */

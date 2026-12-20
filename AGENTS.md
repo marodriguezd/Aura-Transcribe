@@ -531,6 +531,28 @@ exists in this project) — device verification covers it.
   COPIED or FAILED, and the UI says which — the pill shows its confirm
   check for `PILL_CONFIRM_HOLD_MS = 1100` only when the text really
   landed; otherwise the final text waits behind the card's Insert action.
+- **Copy safety net (M8 — Wispr Flow's gesture, Handy's function):**
+  after a delivery completes (INSERTED or COPIED, never FAILED — a
+  failed text was never delivered and waits behind Insert), the resting
+  pill carries a copy action circle to the LEFT of the square for
+  `PILL_COPY_HOLD_MS = 5000`. It copies the final delivered text (the
+  post-processed one when there was one — Handy's
+  `last_transcript_text`) on an explicit tap only: never an automatic
+  delivery route, and independent of the waiting-result paste paths.
+  The glyph is policy-derived like every pill state
+  (`OverlayPillPolicy.copyAction`: HIDDEN / OFFER / COPIED — the copied
+  state wears the check in the primary colour for the rest of the
+  window), and the square itself (mark, badges) is untouched. The copy
+  keeps clipboard custody: it saves the previous clip when the platform
+  lets it read one and restores it when the window ends, only while the
+  clipboard still holds exactly the copied text (a newer user copy
+  wins); a prior clip that could not be read (Android 10+ background
+  reads) is never cleared blind — the copied text then stays, like the
+  clipboard fallback's own copies. A new session or a new delivery
+  closes the window early, settling custody the same way.
+  **Enforced by:** `OverlayPillPolicyTest` for the derivation; the
+  service timing and the clipboard custody are **discipline only**
+  (device-verified), like the rest of the service layer.
 - **The bubble stays where the user puts it** (maintainer's spec,
   2026-12-14, replacing caret anchoring): the pill never follows the
   caret. While a writable field is focused it rests at the user's saved
