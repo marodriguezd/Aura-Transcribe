@@ -19,6 +19,9 @@ import java.util.Collections
 
 class RecognizeActivity : AppCompatActivity() {
 
+    /** This surface's microphone-route hold (tanda C M8). */
+    private val micRouteOwner = Any()
+
     private lateinit var status: TextView
     private var isRecording = false
     private var resultPending = false
@@ -75,9 +78,9 @@ class RecognizeActivity : AppCompatActivity() {
 
         initNative(this)
         val sm = SettingsManager(this)
-        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
+        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode(), micRouteOwner)) {
             status.setText(getString(R.string.mic_bluetooth_unavailable))
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             setResult(Activity.RESULT_CANCELED)
             finish()
             return
@@ -99,7 +102,7 @@ class RecognizeActivity : AppCompatActivity() {
             cancelRecording()
         } catch (ignored: Throwable) {
         }
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         PostProcessor.cancelAllFor(this)
         if (pauseAudioActive) {
             audioPauser.abandon(this)
@@ -114,7 +117,7 @@ class RecognizeActivity : AppCompatActivity() {
         isRecording = false
         resultPending = true
         status.setText(getString(R.string.rec_processing))
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         stopRecording()
         if (pauseAudioActive) {
             audioPauser.abandon(this)
@@ -143,7 +146,7 @@ class RecognizeActivity : AppCompatActivity() {
                 cancelRecording()
             } catch (ignored: Throwable) {
             }
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             if (pauseAudioActive) {
                 audioPauser.abandon(this)
                 pauseAudioActive = false
@@ -162,7 +165,7 @@ class RecognizeActivity : AppCompatActivity() {
                 cancelRecording()
             } catch (ignored: Throwable) {
             }
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         }
         super.onDestroy()
         if (pauseAudioActive) {
@@ -212,7 +215,7 @@ class RecognizeActivity : AppCompatActivity() {
             resultPending = false
             if (isRecording) {
                 isRecording = false
-                AudioDeviceManager.releaseMicrophone(this)
+                AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             }
             if (pauseAudioActive) {
                 audioPauser.abandon(this)

@@ -97,6 +97,9 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class MainActivity : AppCompatActivity() {
 
+    /** This surface's microphone-route hold (tanda C M8). */
+    private val micRouteOwner = Any()
+
     companion object {
         private const val TAG = "MainActivity"
         private const val KEY_DESTINATION = "destination"
@@ -1217,7 +1220,7 @@ class MainActivity : AppCompatActivity() {
                 micHeadset = AudioDeviceManager.shouldShowHeadsetIcon(this)
             )
         } else {
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         }
     }
 
@@ -1225,7 +1228,7 @@ class MainActivity : AppCompatActivity() {
         if (!isMicTesting) return
         isMicTesting = false
         micTestBridge.stop()
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         micLevel = 0f
         settings = settings.copy(micTesting = false, micHeadset = false)
     }
