@@ -774,10 +774,52 @@ val cargoNdkBuildLlm = tasks.register<Exec>("cargoNdkBuildLlm") {
     )
 }
 
+// CrispASR (M1): the second ASR runtime's libraries, compiled from the
+// pinned source by scripts/build_crispasr.sh — the official prebuilt
+// libraries are 4 KB-aligned and fail the 16 KB gate below, so they are
+// never downloaded as binaries. The Rust crate links -lcrispasr from the
+// jniLibs directory this task populates, so cargoNdkBuild depends on it.
+val buildCrispASR = tasks.register<Exec>("buildCrispASR") {
+    description = "Build CrispASR runtime libraries (pinned v0.8.61 source) for the ASR engine"
+    group = "build"
+
+    workingDir = rootProject.projectDir
+
+    val ndkDir = project.findProperty("ndk.dir")?.toString()
+        ?: System.getenv("ANDROID_NDK_HOME")
+        ?: System.getenv("ANDROID_NDK")
+        ?: androidSdkDir().takeIf { it.isNotEmpty() }?.let { "$it/ndk/${android.ndkVersion}" }
+        ?: ""
+    val jniLibsDir = project.file("src/main/jniLibs")
+    val crispLibNames = listOf(
+        "libcrispasr.so", "libggml.so", "libggml-base.so", "libggml-cpu.so", "libomp.so"
+    )
+
+    inputs.file(rootProject.file("scripts/build_crispasr.sh"))
+        .withPropertyName("buildScript")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("crispasrVersion", "0.8.61")
+    inputs.property("crispasrCommit", "1c8cfaab997d4bec962faa0079798219f3af62b8")
+    inputs.property("ndkVersion", android.ndkVersion)
+    crispLibNames.forEach { name ->
+        outputs.file(File(jniLibsDir, "arm64-v8a/$name")).withPropertyName("crispLib$name")
+    }
+
+    commandLine(
+        "bash",
+        rootProject.file("scripts/build_crispasr.sh").absolutePath,
+        ndkDir,
+        layout.buildDirectory.dir("crispasr").get().asFile.absolutePath,
+        File(jniLibsDir, "arm64-v8a").absolutePath,
+        ndkPrebuiltDir()
+    )
+}
+
 val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
     description = "Build Rust native code via cargo-ndk"
     group = "build"
     dependsOn(cargoNdkBuildLlm)
+    dependsOn(buildCrispASR)
 
     workingDir = rootProject.projectDir   // Cargo.toml lives at project root
 
@@ -825,6 +867,7 @@ val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
         environment("CMAKE_TOOLCHAIN_FILE_aarch64_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
         environment("CMAKE_TOOLCHAIN_FILE_aarch64_unknown_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
         environment("CARGO_NDK_PLATFORM", "26")
+        environment("CRISPASR_LIB_DIR", File(jniLibsDir, "arm64-v8a").absolutePath)
         environment("RUSTFLAGS", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
         environment("TRANSCRIBE_CMAKE_ARGS", "-DCMAKE_TOOLCHAIN_FILE=$ndkDir/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_shared -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O3 -DCMAKE_CXX_FLAGS_RELEASE=-O3 -DGGML_NATIVE=OFF -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF")
     }
@@ -910,7 +953,14 @@ val verifyNativeBuildDecision = tasks.register("verifyNativeBuildDecision") {
 // variant - an APK/AAB missing either fails at load time. Dependency-contributed
 // .so files exist only in AGP's merged output and are never a substitute.
 val REQUIRED_PROJECT_NATIVE_LIBS =
-    listOf("libandroid_transcribe_app.so", "libaura_llm.so", "libc++_shared.so")
+    listOf(
+        "libandroid_transcribe_app.so", "libaura_llm.so", "libc++_shared.so",
+        // CrispASR (M1): the second ASR runtime and its ggml/OpenMP
+        // dependencies, compiled by buildCrispASR. The engine library
+        // links libcrispasr, so an APK/AAB missing any of these fails
+        // at load time exactly like a missing engine would.
+        "libcrispasr.so", "libggml.so", "libggml-base.so", "libggml-cpu.so", "libomp.so"
+    )
 
 /** Outcome of one native-alignment pass (see [nativeAlignmentVerdict]). */
 data class NativeAlignmentReport(
