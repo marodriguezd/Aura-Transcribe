@@ -51,12 +51,16 @@ object MarkerIo {
         writeStringAsync(context, name, value, null)
     }
 
+    /** The completion receives the write's outcome (tanda C
+     *  B16): until now it ran identically on success and failure,
+     *  so a caller refreshing state after the write affirmed data
+     *  the disk might not hold. */
     @JvmStatic
-    fun writeStringAsync(context: Context, name: String?, value: String?, onMainDone: Runnable?) {
+    fun writeStringAsync(context: Context, name: String?, value: String?, onMainDone: ((Boolean) -> Unit)?) {
         val app = context.applicationContext
         EXECUTOR.execute {
-            MarkerFileHelper.writeString(app, name, value)
-            if (onMainDone != null) MAIN.post(onMainDone)
+            val written = MarkerFileHelper.writeString(app, name, value)
+            if (onMainDone != null) MAIN.post { onMainDone(written) }
         }
     }
 

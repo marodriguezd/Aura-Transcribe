@@ -77,10 +77,13 @@ class LocalLlmModelStore(filesDir: File?) {
         if (!isValidFileName(filename)) return false
         val name = filename!!
         val target = File(modelsDir, name)
-        val existed = target.exists()
-        val deleted = !existed || target.delete()
-        if (deleted && name == activeModelName) deleteMarker(ACTIVE_MODEL_MARKER)
-        return deleted && existed
+        // The active marker goes first (B18): a crash between the
+        // two deletes must not leave a marker naming a model that
+        // is gone. And an already-absent model is the desired end
+        // state, so it reports success, not failure.
+        if (name == activeModelName) deleteMarker(ACTIVE_MODEL_MARKER)
+        val deleted = !target.exists() || target.delete()
+        return deleted && !target.exists()
     }
 
     fun importFromStream(input: InputStream?, displayName: String?): ModelImportHelper.ImportResult {

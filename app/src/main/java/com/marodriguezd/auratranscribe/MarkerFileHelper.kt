@@ -25,9 +25,12 @@ object MarkerFileHelper {
         return File(context.applicationContext.filesDir, fileName).exists()
     }
 
+    /** Sets or clears a flag marker and returns whether the disk
+     *  state afterwards is the requested one (AGENTS §19: a write's
+     *  outcome is never silently discarded at this layer). */
     @JvmStatic
-    fun setExists(context: Context?, fileName: String?, present: Boolean) {
-        if (context == null || fileName == null) return
+    fun setExists(context: Context?, fileName: String?, present: Boolean): Boolean {
+        if (context == null || fileName == null) return false
         val file = File(context.applicationContext.filesDir, fileName)
         if (present) {
             if (!file.exists()) {
@@ -40,6 +43,7 @@ object MarkerFileHelper {
         } else {
             if (file.exists()) file.delete()
         }
+        return file.exists() == present
     }
 
     @JvmStatic

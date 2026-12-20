@@ -791,8 +791,13 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
     private fun selectModel(fileNameOrNull: String?) {
         val value = fileNameOrNull ?: ""
         configCache[MarkerStore.ACTIVE_MODEL] = value
-        MarkerIo.writeStringAsync(this, MarkerStore.ACTIVE_MODEL, value) {
-            if (!isFinishing && !isDestroyed) {
+        MarkerIo.writeStringAsync(this, MarkerStore.ACTIVE_MODEL, value) { written ->
+            // The refresh and the native reload follow the write's
+            // outcome (B16): reloading over a selection the disk
+            // never took would affirm a model that is not active.
+            if (!written) {
+                Log.w(TAG, "selectModel: active-model write not confirmed; not reloading")
+            } else if (!isFinishing && !isDestroyed) {
                 refreshList()
                 state = state.copy(statusText = getString(R.string.models_loading))
                 reloadModelNative(this)

@@ -86,8 +86,7 @@ object NotesStore {
             while (entries.size > MAX_ENTRIES) {
                 entries.removeAt(entries.size - 1)
             }
-            write(filesDir, entries)
-            return entries
+            return if (write(filesDir, entries)) entries else load(filesDir)
         }
     }
 
@@ -108,8 +107,7 @@ object NotesStore {
             for (i in entries.indices) {
                 if (entries[i].timestampMillis == timestampMillis) {
                     entries[i] = Entry(timestampMillis, trimmed)
-                    write(filesDir, entries)
-                    return entries
+                    return if (write(filesDir, entries)) entries else load(filesDir)
                 }
             }
             return entries
@@ -124,8 +122,7 @@ object NotesStore {
             for (i in entries.indices) {
                 if (entries[i].timestampMillis == timestampMillis) {
                     entries.removeAt(i)
-                    write(filesDir, entries)
-                    return entries
+                    return if (write(filesDir, entries)) entries else load(filesDir)
                 }
             }
             return entries
@@ -169,8 +166,8 @@ object NotesStore {
         }
     }
 
-    private fun write(filesDir: File?, entries: List<Entry>) {
-        if (filesDir == null) return
+    private fun write(filesDir: File?, entries: List<Entry>): Boolean {
+        if (filesDir == null) return false
         val sb = StringBuilder()
         for (entry in entries) {
             sb.append(entry.timestampMillis).append('\t')
@@ -181,6 +178,6 @@ object NotesStore {
                 )
                 .append('\n')
         }
-        MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString())
+        return MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString())
     }
 }
