@@ -82,7 +82,7 @@ object DictationHistory {
         }
 
     /** One finished dictation. */
-    class Entry(
+    class Entry @JvmOverloads constructor(
         @JvmField val timestampMillis: Long,
         @JvmField val text: String,
         @JvmField val surface: String?,
