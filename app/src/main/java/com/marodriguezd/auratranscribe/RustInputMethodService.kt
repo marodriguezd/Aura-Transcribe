@@ -63,6 +63,9 @@ import java.util.function.Consumer
  */
 class RustInputMethodService : InputMethodService() {
 
+    /** This surface's microphone-route hold (tanda C M8). */
+    private val micRouteOwner = Any()
+
     private var imeHost: ImeComposeHost? = null
     private var viewIsNight = false
 
@@ -361,7 +364,7 @@ class RustInputMethodService : InputMethodService() {
         if (isRecording) {
             pendingSwitchBack = true
             resultPending = true
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             stopRecording()
             abandonPauseAudio()
             updateRecordButtonUI(false)
@@ -383,7 +386,7 @@ class RustInputMethodService : InputMethodService() {
         }
 
         if (isRecording) {
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             stopRecording()
             abandonPauseAudio()
 
@@ -400,9 +403,9 @@ class RustInputMethodService : InputMethodService() {
             audioPauser.request(this)
             pauseAudioActive = true
         }
-        if (!AudioDeviceManager.acquireMicrophone(this, SettingsManager(this).getMicMode())) {
+        if (!AudioDeviceManager.acquireMicrophone(this, SettingsManager(this).getMicMode(), micRouteOwner)) {
             abandonPauseAudio()
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             statusText = getString(R.string.mic_bluetooth_unavailable)
             pushImeState()
             return false
@@ -470,7 +473,7 @@ class RustInputMethodService : InputMethodService() {
                     } catch (ignored: Throwable) {
                     }
                 }
-                AudioDeviceManager.releaseMicrophone(this)
+                AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
                 resultPending = false
                 updateRecordButtonUI(false)
             } else {
@@ -586,7 +589,7 @@ class RustInputMethodService : InputMethodService() {
                 cancelRecording()
             } catch (ignored: Throwable) {
             }
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         }
         super.onDestroy()
         isDestroyed = true
@@ -618,7 +621,7 @@ class RustInputMethodService : InputMethodService() {
         mainHandler.post {
             if (sessionId != currentSessionId || isDestroyed) return@post
             if (isRecording) {
-                AudioDeviceManager.releaseMicrophone(this)
+                AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
                 stopRecording()
                 abandonPauseAudio()
                 resultPending = true
@@ -662,7 +665,7 @@ class RustInputMethodService : InputMethodService() {
         if (status != null && status.startsWith("Error")) {
             resultPending = false
             if (isRecording) {
-                AudioDeviceManager.releaseMicrophone(this)
+                AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
                 updateRecordButtonUI(false)
             }
         }
@@ -724,7 +727,7 @@ class RustInputMethodService : InputMethodService() {
             cancelRecording()
         } catch (ignored: Throwable) {
         }
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         PostProcessor.cancelAllFor(this)
         abandonPauseAudio()
         updateRecordButtonUI(false)

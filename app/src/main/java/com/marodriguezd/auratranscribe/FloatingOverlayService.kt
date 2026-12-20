@@ -48,6 +48,9 @@ import java.util.function.LongConsumer
 
 class FloatingOverlayService : Service() {
 
+    /** This surface's microphone-route hold (tanda C M8). */
+    private val micRouteOwner = Any()
+
     internal var mWindowManager: WindowManager? = null
     internal var mOverlayView: View? = null
     internal var mParams: WindowManager.LayoutParams? = null
@@ -1430,7 +1433,7 @@ class FloatingOverlayService : Service() {
         // (settling any clipboard custody) before the mic opens.
         closeCopyWindow()
         val sm = SettingsManager(this)
-        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode())) {
+        if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode(), micRouteOwner)) {
             mSession.endHold()
             leaveRestingState(false)
             setStatusText(getString(R.string.mic_bluetooth_unavailable))
@@ -1476,7 +1479,7 @@ class FloatingOverlayService : Service() {
         pushCardState { it.copy(progressVisible = true) }
         setHintText(getString(idleHintRes()))
         refreshChrome()
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         stopRecording()
         // The result is in flight: processing stays on the capsule in both
         // modes (OverlayBubbleMode.opensCardOnProcessing is false) — the
@@ -1498,7 +1501,7 @@ class FloatingOverlayService : Service() {
             cancelRecording()
         } catch (ignored: Throwable) {
         }
-        AudioDeviceManager.releaseMicrophone(this)
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         PostProcessor.cancelAllFor(this)
         refreshChrome()
         setInsertVisible(false)
@@ -2223,7 +2226,7 @@ class FloatingOverlayService : Service() {
                 cancelRecording()
             } catch (ignored: Throwable) {
             }
-            AudioDeviceManager.releaseMicrophone(this)
+            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         }
         try {
             cleanupNative()
@@ -2764,7 +2767,7 @@ class FloatingOverlayService : Service() {
                 val wasRecording = mSession.isRecording()
                 mSession.reset()
                 cancelSessionLimit()
-                if (wasRecording) AudioDeviceManager.releaseMicrophone(this)
+                if (wasRecording) AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
                 refreshChrome()
                 // mLastStatus is the raw engine "Error: ..." string: the
                 // card shows the localised problem line, the raw text

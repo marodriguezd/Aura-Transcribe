@@ -50,7 +50,7 @@ class AudioRecordBridge {
             return false
         }
         try {
-            if (!AudioDeviceManager.acquireMicrophone(context, micPreference)) {
+            if (!AudioDeviceManager.acquireMicrophone(context, micPreference, this)) {
                 return fail(
                     context, callback,
                     "Bluetooth-only routing failed; refusing to capture from another device",
@@ -68,7 +68,7 @@ class AudioRecordBridge {
                     }
                 }
                 if (callback != null) callback.onError("Failed to initialize AudioRecord")
-                AudioDeviceManager.releaseMicrophone(context)
+                AudioDeviceManager.releaseMicrophone(context, this)
                 return false
             }
             audioRecord = record
@@ -79,7 +79,7 @@ class AudioRecordBridge {
                 Log.e(TAG, "AudioRecord failed to start recording")
                 if (callback != null) callback.onError("AudioRecord failed to start recording")
                 stop()
-                AudioDeviceManager.releaseMicrophone(context)
+                AudioDeviceManager.releaseMicrophone(context, this)
                 return false
             }
             val session = AtomicBoolean(true)
@@ -98,7 +98,7 @@ class AudioRecordBridge {
             Log.e(TAG, "Error starting AudioRecord capture", t)
             if (callback != null) callback.onError(t.message ?: "")
             stop()
-            AudioDeviceManager.releaseMicrophone(context)
+            AudioDeviceManager.releaseMicrophone(context, this)
             return false
         }
     }
@@ -221,7 +221,7 @@ class AudioRecordBridge {
         ): Boolean {
             Log.e(TAG, logMessage)
             if (callback != null) callback.onError(userMessage)
-            AudioDeviceManager.releaseMicrophone(context)
+            AudioDeviceManager.releaseMicrophone(context, this)
             return false
         }
 
