@@ -21,6 +21,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.marodriguezd.auratranscribe.ui.ime.ImeCallbacks
+import com.marodriguezd.auratranscribe.ui.ime.ImeRegisterSelector
 import com.marodriguezd.auratranscribe.ui.ime.ImeComposeHost
 import com.marodriguezd.auratranscribe.ui.ime.ImeInputView
 import com.marodriguezd.auratranscribe.ui.ime.ImeKeyActions
@@ -74,6 +75,7 @@ class RustInputMethodService : InputMethodService() {
     private var hintText = ""
     private var partialText = ""
     private var recordEnabled = true
+    private var registerChip: String? = null
     private var ppChecked = false
     private var ppEnabled = false
     private var headsetIcon = false
@@ -178,6 +180,7 @@ class RustInputMethodService : InputMethodService() {
                 onSpace = { keyActions.space() },
                 onEnter = { keyActions.enterOrEditorAction() },
                 onPpToggle = { checked -> onPpToggleChanged(checked) },
+                onRegisterSelected = { id -> onRegisterSelected(id) },
             )
             host.create()
             host.setContent { ImeInputView(host, callbacks) }
@@ -188,6 +191,7 @@ class RustInputMethodService : InputMethodService() {
             ppEnabled = false
             ppChecked = false
             syncPostProcessToggle()
+            refreshRegisterChip()
             // tintRecordButton(false): the circle tint itself is
             // derived in the composition from the recording state;
             // the icon choice is the service-side read it made.
@@ -262,8 +266,29 @@ class RustInputMethodService : InputMethodService() {
                 ppChecked = ppChecked,
                 ppEnabled = ppEnabled,
                 headsetIcon = headsetIcon,
+                register = registerChip,
             ),
         )
+    }
+
+    /** The register selector's read: the chip for the active
+     *  prompt profile, refreshed when the input view is created —
+     *  the profile can only change through this selector or the
+     *  app's Style screen, and returning from the app re-creates
+     *  or re-shows the view. */
+    private fun refreshRegisterChip() {
+        registerChip = ImeRegisterSelector.selectedChip(
+            SettingsManager(this).activePromptProfileId,
+        )
+    }
+
+    /** A register chip's tap: mirror it into the snapshot and
+     *  write the active prompt profile — the Style screen's own
+     *  write, so the two surfaces never disagree. */
+    private fun onRegisterSelected(id: String) {
+        registerChip = id
+        pushImeState()
+        SettingsManager(this).setActivePromptProfileId(id)
     }
 
     private fun onPpToggleChanged(isChecked: Boolean) {

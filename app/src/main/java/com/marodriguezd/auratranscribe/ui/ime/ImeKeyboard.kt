@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.marodriguezd.auratranscribe.PromptProfiles
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
+import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraStateAccent
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGeometry
@@ -183,6 +188,7 @@ fun ImeKeyboard(
             ),
         ) {
             ImeStatusRow(state, callbacks)
+            ImeRegisterRow(state, callbacks)
             if (state.statePanelVisible) {
                 ImeStatePanel(state, audioLevel, windowVisible)
             }
@@ -252,6 +258,49 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
             onCheckedChange = callbacks.onPpToggle,
             enabled = state.ppEnabled,
         )
+    }
+}
+
+
+/**
+ * The register selector (Miguel's proposal of 19 Dec 2026, built
+ * 20 Dec): the three refinement registers as house chips, centred
+ * in the panel under the status row — between the cancel's row and
+ * the record surface — writing the active prompt profile through
+ * the service, the Style screen's own write. A register only
+ * shapes the refinement, so the row follows the AI Fix switch:
+ * while it is off the chips render dimmed and take no taps
+ * ([ImeRegisterSelector.isEnabled]).
+ */
+@Composable
+private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
+    val enabled = ImeRegisterSelector.isEnabled(state.ppChecked, state.ppEnabled)
+    val description = stringResource(R.string.ime_register_selector)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        for (id in ImeRegisterSelector.REGISTERS) {
+            AuraChip(
+                label = stringResource(
+                    when (id) {
+                        PromptProfiles.FORMAL_ID -> R.string.pp_prompt_formal_name
+                        PromptProfiles.CASUAL_ID -> R.string.pp_prompt_casual_name
+                        else -> R.string.pp_prompt_very_casual_name
+                    },
+                ),
+                selected = state.register == id,
+                onClick = if (enabled) {
+                    { callbacks.onRegisterSelected(id) }
+                } else {
+                    null
+                },
+            )
+        }
     }
 }
 

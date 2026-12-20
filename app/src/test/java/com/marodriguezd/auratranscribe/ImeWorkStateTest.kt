@@ -35,6 +35,7 @@ class ImeWorkStateTest {
         ppChecked = false,
         ppEnabled = false,
         headsetIcon = false,
+        register = null,
     )
 
     @Test
