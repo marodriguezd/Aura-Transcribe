@@ -70,7 +70,10 @@ enum class AuraDestination(
 // the dark-green primaryContainer block with the icon over the
 // label inside it, vertically centred in the bar (the row's 4 dp
 // vertical padding around the fixed 56 dp block is Mountain's
-// measured ≈3–4 dp inset). The stock NavigationBar is gone; each
+// measured ≈3–4 dp inset). Horizontally the block fills its
+// segment and sits ≈3 dp from the glass edge (the row's 3 dp
+// padding, no per-column inset) — Miguel's 2026-12-20 equalisation
+// to Mountain, replacing the former 12 dp (8 dp row + 4 dp column). The stock NavigationBar is gone; each
 // destination is a tab-semantics column whose merged node speaks
 // its label and selected state. The unselected destinations ride
 // a sampled house literal (BarUnselectedContent* in the theme):
@@ -136,7 +139,7 @@ fun AuraBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 3.dp, vertical = 4.dp)
             ) {
                 AuraDestination.entries.forEach { destination ->
                     val isSelected = destination == selected
@@ -147,8 +150,7 @@ fun AuraBottomBar(
                                 role = Role.Tab
                                 this.selected = isSelected
                             }
-                            .clickable { onSelect(destination) }
-                            .padding(horizontal = 4.dp),
+                            .clickable { onSelect(destination) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AuraSelectedIndicator(selected = isSelected) {
