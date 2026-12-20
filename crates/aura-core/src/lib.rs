@@ -3,6 +3,7 @@ pub mod cleanup;
 pub mod context;
 pub mod corrector;
 pub mod phonetic;
+pub mod proximity;
 
 pub use bigram::{bigram_cosine, compute_bigrams, cosine_similarity_precomputed};
 pub use cleanup::clean_dictation;
@@ -13,6 +14,10 @@ pub use corrector::{
     correct_with_ephemeral_terms, is_word_char, parse_dict, tokenize,
 };
 pub use phonetic::{collapse_duplicates, levenshtein_distance, phonetic_distance, phonetic_key};
+pub use proximity::{
+    PROXIMITY_THRESHOLD, ProximityEntry, apply_custom_words, apply_entry_groups, echoes_vocabulary,
+    soundex,
+};
 
 #[cfg(test)]
 mod tests {

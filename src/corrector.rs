@@ -112,7 +112,8 @@ pub fn files_dir() -> Option<PathBuf> {
 /// then multi-word terms, each group in dictionary order. Raw: the
 /// caller shapes the list (dedupe, cap). Empty when no dictionary is
 /// loaded. This is a *hint list for the recogniser*; the dictionary
-/// itself stays sovereign over the final text (§8.5 of AGENTS.md).
+/// stage itself runs in the engine, after the cleanup and before any
+/// refinement (§8.3 of AGENTS.md).
 pub fn bias_candidates() -> Vec<String> {
     let Some(dict) = load_dict() else {
         return Vec::new();
@@ -156,6 +157,10 @@ pub fn correct_if_enabled(text: &str) -> String {
     }
 }
 
+/// The dictionary stage's engine entry: the persistent dictionary
+/// (both sources, merged by [`load_dict`]) applied by the proximity
+/// stage (`aura_core::proximity`, Handy's mechanism). No ephemeral
+/// context terms — those are the separate ASR-time aid.
 pub fn correct_persistent_only(text: &str) -> String {
     if text.trim().is_empty() {
         return text.to_string();
@@ -283,9 +288,14 @@ mod tests {
     }
 
     #[test]
-    fn v_to_b_matches() {
+    fn initial_letter_mismatch_is_not_a_phonetic_match() {
+        // Under Handy's proximity mechanism (M6) the b/v equivalence
+        // of the old ES phonetic key is gone — Soundex keeps the
+        // first letter raw (B200 ≠ V200) and the raw score 0.25
+        // clears nothing. The word stands as heard; see the same
+        // test in aura-core's corrector.
         let d = dict_single(&["vaca"]);
-        assert_eq!(correct("I saw a baca", &d), "I saw a vaca");
+        assert_eq!(correct("I saw a baca", &d), "I saw a baca");
     }
 
     #[test]
