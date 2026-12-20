@@ -140,10 +140,10 @@ object LocalizedRefinementPrompts {
             "Entrada: «Estimado señor Herrera, le escribo en relación con la " +
             "factura de noviembre, la número doscientos catorce, no, perdón, la " +
             "número doscientos cuarenta y uno, cuyo importe no coincide con el " +
-            "presupuesto aceptado.»" +
+            "presupuesto.»" +
             "\nSalida:\nEstimado señor Herrera:\n\nLe escribo en relación con " +
             "la factura de noviembre, la número 241, cuyo importe no coincide " +
-            "con el presupuesto aceptado.";
+            "con el presupuesto.";
 
     private const val EXAMPLES_ES_CASUAL: String =
             "\n\n**Ejemplo del registro:**\n\n" +

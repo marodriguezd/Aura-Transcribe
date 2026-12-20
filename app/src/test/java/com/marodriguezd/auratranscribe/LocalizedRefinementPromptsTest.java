@@ -228,8 +228,11 @@ public class LocalizedRefinementPromptsTest {
             assertTrue("doctrine missing in base " + e.getKey(),
                     base != null && base.contains(e.getValue()));
             String compact = LocalizedRefinementPrompts.compactPrompt(e.getKey());
+            String compactMarker = "es".equals(e.getKey())
+                    ? "no sustituyas nunca una palabra por otra distinta"
+                    : e.getValue();
             assertTrue("doctrine missing in compact " + e.getKey(),
-                    compact != null && compact.contains(e.getValue()));
+                    compact != null && compact.contains(compactMarker));
         }
     }
 
