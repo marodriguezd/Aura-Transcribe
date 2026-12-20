@@ -911,7 +911,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             val asr = ModelDownloadCatalog.forKey(packState.resolved.def.asrKey)
             val llm = LlmDownloadCatalog.forKey(packState.resolved.llmKey)
             val asrName = asr?.let { asrDisplayName(it) } ?: packState.resolved.def.asrKey
-            val llmName = llm?.displayName ?: packState.resolved.llmKey
+            val llmName = llm?.displayName ?: packState.resolved.llmKey ?: ""
             var status = packStatusText(packState)
             if (packState.resolved.def.id == packs.recommendedId) {
                 status = getString(R.string.modelpack_recommended_line, status)
@@ -1004,6 +1004,8 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                 // two speech models is enough to install the pack.
                 text.append(' ').append(getString(R.string.modelpack_standard_choice_note))
             }
+        } else if (state.resolved.llmKey == null) {
+            text = StringBuilder(getString(R.string.modelpack_pieces_solo, asrName))
         } else {
             text = StringBuilder(getString(R.string.modelpack_pieces, asrName, llmName))
         }
@@ -1021,8 +1023,8 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             // Said before installing, never after a silent failure.
             text.append(' ').append(getString(R.string.modelpack_degraded_note, llmName))
         }
-        if (state.resolved.def.id == ModelPacks.PackId.QUALITY) {
-            text.append(' ').append(getString(R.string.modelpack_quality_no_german))
+        if (state.resolved.def.id == ModelPacks.PackId.SUPER_LITE) {
+            text.append(' ').append(getString(R.string.modelpack_superlite_coverage_note))
         }
         return text.toString()
     }
@@ -1641,17 +1643,21 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
 
         private fun packWhyRes(id: ModelPacks.PackId): Int {
             return when (id) {
-                ModelPacks.PackId.LIGHT -> R.string.modelpack_why_light
+                ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_why_superlite
+                ModelPacks.PackId.BASIC -> R.string.modelpack_why_basic
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_why_standard
-                ModelPacks.PackId.QUALITY -> R.string.modelpack_why_quality
+                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_why_ime
+                ModelPacks.PackId.MAXIMUM -> R.string.modelpack_why_maximum
             }
         }
 
         private fun packTitleRes(id: ModelPacks.PackId): Int {
             return when (id) {
-                ModelPacks.PackId.LIGHT -> R.string.modelpack_light_title
+                ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
+                ModelPacks.PackId.BASIC -> R.string.modelpack_basic_title
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
-                ModelPacks.PackId.QUALITY -> R.string.modelpack_quality_title
+                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
+                ModelPacks.PackId.MAXIMUM -> R.string.modelpack_maximum_title
             }
         }
 
