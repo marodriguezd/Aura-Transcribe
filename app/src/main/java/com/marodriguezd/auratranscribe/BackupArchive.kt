@@ -205,6 +205,9 @@ object BackupArchive {
         }
 
         val words = ArrayList<String>()
+        // Membership set for the words dedup: `contains` on the
+        // list made the parse quadratic in the backup's size (B17).
+        val seenWords = HashSet<String>()
         val candidates = LinkedHashMap<String, Int>()
         val dictionary = optObject(root, "dictionary")
         val hasDictionary = dictionary != null
@@ -222,7 +225,7 @@ object BackupArchive {
                         throw BackupFormatException("dictionary.words holds a non-string")
                     }
                     val word = item.trim { it <= ' ' }
-                    if (word.isNotEmpty() && !word.contains("\n") && !words.contains(word)) {
+                    if (word.isNotEmpty() && !word.contains("\n") && seenWords.add(word)) {
                         words.add(word)
                     }
                 }
