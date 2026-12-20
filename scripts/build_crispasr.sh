@@ -68,7 +68,7 @@ cmake -S "$SRC_DIR" -B "$BUILD_DIR" \
     -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
     -DCMAKE_C_FLAGS="-march=armv8.2-a+dotprod+fp16" \
     -DCMAKE_CXX_FLAGS="-march=armv8.2-a+dotprod+fp16"
-cmake --build "$BUILD_DIR" --target crispasr -j"$(nproc)"
+cmake --build "$BUILD_DIR" --target crispasr-lib -j"$(nproc)"
 
 # --- Collect + strip + verify. The packaged set is exactly the four
 # libraries the session ABI needs plus libomp (the LLVM OpenMP runtime
