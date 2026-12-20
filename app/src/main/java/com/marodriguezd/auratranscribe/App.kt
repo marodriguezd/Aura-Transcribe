@@ -34,6 +34,14 @@ class App : Application() {
 
         Thread({
             try {
+                // M4: a pre-migration install pointing at a Parakeet
+                // model resolves to the Nano when it is installed.
+                // Idempotent; only the active-model marker can change.
+                ModelMigration.runIfNeeded(filesDir)
+            } catch (t: RuntimeException) {
+                Log.e(TAG, "Model migration failed", t)
+            }
+            try {
                 applyDeviceLanguageIfUnset()
             } catch (t: RuntimeException) {
                 Log.e(TAG, "First-run language bootstrap failed", t)
