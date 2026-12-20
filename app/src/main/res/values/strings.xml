@@ -653,6 +653,10 @@
     <string name="home_history_clear_body">Every dictation in the history will be permanently deleted. This cannot be undone.</string>
     <string name="home_history_raw_label">Before refinement</string>
     <string name="home_history_show_raw">Show text before refinement</string>
+    <string name="home_history_view_final">Final</string>
+    <string name="home_history_view_original">Original</string>
+    <string name="home_history_fix_title">What should it say here?</string>
+    <string name="home_history_fix_save">Save</string>
     <string name="home_history_hide_raw">Hide text before refinement</string>
     <string name="home_history_today">Today</string>
     <string name="home_history_yesterday">Yesterday</string>

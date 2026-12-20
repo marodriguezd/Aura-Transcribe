@@ -618,6 +618,10 @@
     <string name="home_history_clear_body">Toutes les dictées de l\'historique seront définitivement supprimées. Cette action est irréversible.</string>
     <string name="home_history_raw_label">Avant le raffinement</string>
     <string name="home_history_show_raw">Afficher le texte avant le raffinement</string>
+    <string name="home_history_view_final">Final</string>
+    <string name="home_history_view_original">Original</string>
+    <string name="home_history_fix_title">Que devrait-il y avoir ici ?</string>
+    <string name="home_history_fix_save">Enregistrer</string>
     <string name="home_history_hide_raw">Masquer le texte avant le raffinement</string>
     <string name="home_history_today">Aujourd\'hui</string>
     <string name="home_history_yesterday">Hier</string>

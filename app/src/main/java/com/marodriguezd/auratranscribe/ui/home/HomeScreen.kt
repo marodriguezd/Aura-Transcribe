@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.DictationHistory
+import com.marodriguezd.auratranscribe.DictionaryPairs
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
@@ -115,6 +117,9 @@ fun HomeScreen(
     // themselves live behind the dialog's confirm action, so
     // a tap can no longer delete on its own.
     var pendingDelete by remember { mutableStateOf<DictationHistory.Entry?>(null) }
+    var pendingFix by remember {
+        mutableStateOf<Pair<DictationHistory.Entry, Pair<String, String>>?>(null)
+    }
     var clearConfirmationShown by remember { mutableStateOf(false) }
     val visible = remember(entries, query) { DictationHistory.search(entries, query) }
     val statusBlocks = HomeStatusPresentation.blocks(setup, pipeline)
@@ -216,6 +221,7 @@ fun HomeScreen(
                     caption = "${historyDayLabel(entry.timestampMillis)} · $time",
                     onCopy = { onCopyEntry(entry) },
                     onDelete = { pendingDelete = entry },
+                    onFixPair = { pair -> pendingFix = entry to pair },
                 )
             }
             item { Spacer(Modifier.size(4.dp)) }
@@ -246,6 +252,17 @@ fun HomeScreen(
             onDismiss = { clearConfirmationShown = false },
         )
     }
+    pendingFix?.let { (_, pair) ->
+        HistoryFixTermDialog(
+            heard = pair.first,
+            initial = pair.second,
+            onSave = { right ->
+                pendingFix = null
+                DictionaryPairs.upsertPair(context.filesDir, pair.first, right)
+            },
+            onDismiss = { pendingFix = null },
+        )
+    }
 }
 
 // The confirmation both history deletes now pass through: the
@@ -274,6 +291,63 @@ private fun HistoryDeleteConfirmationDialog(
         confirmButton = {
             AuraTextButton(onClick = onConfirm) {
                 Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            AuraTextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+// The fix sheet of the original view (piece M7c): the same
+// frosted dialog as the delete confirmations, carrying the heard
+// term the user tapped and one field for what it should have said,
+// prefilled with what the dictionary writes today. Saving hands
+// the pair to DictionaryPairs; the proximity stage applies it
+// from the next dictation on.
+@Composable
+private fun HistoryFixTermDialog(
+    heard: String,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var value by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_history_fix_title)) },
+        text = {
+            FrostedDialogWindow()
+            Column {
+                Text(
+                    text = heard,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                    ),
+                )
+            }
+        },
+        confirmButton = {
+            AuraTextButton(
+                onClick = { onSave(value) },
+                enabled = value.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.home_history_fix_save))
             }
         },
         dismissButton = {
@@ -669,14 +743,21 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
 // at its right when the surface recorded one, and the text as
 // calm reading. The whole card keeps the row's copy tap; the
 // delete button and the raw-text expander keep their actions.
+// Entries carrying the pre-correction original (piece M7) switch
+// the reading between the Final and Original views with the two
+// chips under the caption; in the Original the terms the
+// dictionary stage replaced stand underlined and tappable into
+// the fix sheet, and the raw expander steps aside for them.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
     caption: String,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
+    onFixPair: (Pair<String, String>) -> Unit,
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
+    var originalShown by rememberSaveable { mutableStateOf(false) }
     AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 12.dp), flat = true) {
         Row(
             modifier = Modifier
@@ -702,14 +783,46 @@ private fun HistoryEntryCard(
                         )
                     }
                 }
-                Text(
-                    text = entry.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                if (entry.hasRawText()) {
+                if (entry.hasOriginalText()) {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AuraChip(
+                            label = stringResource(R.string.home_history_view_final),
+                            selected = !originalShown,
+                            onClick = { originalShown = false },
+                        )
+                        AuraChip(
+                            label = stringResource(R.string.home_history_view_original),
+                            selected = originalShown,
+                            onClick = { originalShown = true },
+                        )
+                    }
+                }
+                if (originalShown && entry.hasOriginalText()) {
+                    val pairs = remember(entry.substitutions) {
+                        DictationHistory.decodeSubstitutions(entry.substitutions)
+                    }
+                    Text(
+                        text = buildOriginalAnnotated(
+                            text = entry.originalText ?: "",
+                            pairs = pairs,
+                            linkColor = MaterialTheme.colorScheme.primary,
+                        ) { pairIndex -> onFixPair(pairs[pairIndex]) },
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                } else {
+                    Text(
+                        text = entry.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (entry.hasRawText() && !entry.hasOriginalText()) {
                     Row(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
