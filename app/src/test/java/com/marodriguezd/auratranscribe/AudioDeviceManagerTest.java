@@ -73,9 +73,9 @@ public class AudioDeviceManagerTest {
     public void testAcquireAndReleaseMicrophoneNullSafety() {
         // Must never throw with null Context across all preference modes, and a null
         // Context can never claim a successful acquisition.
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_AUTO));
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY));
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BUILTIN_ONLY));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_AUTO, new Object()));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY, new Object()));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BUILTIN_ONLY, new Object()));
         assertFalse(AudioDeviceManager.acquireMicrophone(null, "unknown_mode"));
         assertFalse(AudioDeviceManager.acquireMicrophone(null, null));
 
@@ -93,7 +93,7 @@ public class AudioDeviceManagerTest {
         // A failed acquisition (null Context here) must never mark routing active
         // or pre-warmed: isRoutingActive/isPrewarmed must never contradict the
         // actual platform operation (audit finding F-2.2).
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY, new Object()));
         assertFalse(AudioDeviceManager.isRoutingActive());
         assertFalse(AudioDeviceManager.isPrewarmed());
 

@@ -32,11 +32,14 @@ object AudioDeviceManager {
     const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
     const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
-    @Volatile
-    private var routingActive = false
+    /** Route ownership (tanda C M8): the first holder routes,
+     *  the last release restores, a non-holder's release is a
+     *  no-op. The policy lives in [MicRouteArbiter] (AGENTS §18);
+     *  the pre-warm below is a speculative holder of the same
+     *  route, under its own token. */
+    private val routeArbiter = MicRouteArbiter()
 
-    @Volatile
-    private var prewarmed = false
+    private val PREWARM_OWNER = Any()
 
     private var savedAudioMode: Int? = null
 
@@ -58,18 +61,18 @@ object AudioDeviceManager {
 
     @JvmStatic
     fun isRoutingActive(): Boolean {
-        return routingActive
+        return routeArbiter.isHeld()
     }
 
     @JvmStatic
     fun isPrewarmed(): Boolean {
-        return prewarmed
+        return routeArbiter.isHeldBy(PREWARM_OWNER)
     }
 
     @JvmStatic
     @Synchronized
     fun prewarmMicrophone(context: Context?, micPreference: String?) {
-        if (context == null || routingActive || prewarmed) return
+        if (context == null || routeArbiter.isHeld()) return
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager? ?: return
 
         try {
@@ -87,7 +90,7 @@ object AudioDeviceManager {
                 }
 
                 if (routed) {
-                    prewarmed = true
+                    routeArbiter.acquire(PREWARM_OWNER)
                     Log.d(TAG, "Bluetooth communication channel pre-warmed successfully")
                 } else {
                     Log.w(TAG, "Pre-warm routing was not confirmed by the platform; rolling back")
@@ -103,14 +106,29 @@ object AudioDeviceManager {
     @JvmStatic
     @Synchronized
     fun cancelPrewarm(context: Context?) {
-        if (prewarmed && !routingActive) releaseMicrophone(context)
+        // Release only the pre-warm's own hold, and restore only
+        // if it was the last one (MicRouteArbiter semantics): a
+        // capture that took the route over is not the pre-warm's
+        // to tear down.
+        if (context != null && routeArbiter.release(PREWARM_OWNER)) {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager?
+            if (am != null) releaseRoutingState(am)
+        }
     }
 
     @JvmStatic
     @Synchronized
-    fun acquireMicrophone(context: Context?, micPreference: String?): Boolean {
+    fun acquireMicrophone(context: Context?, micPreference: String?, owner: Any): Boolean {
         if (context == null) return false
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager? ?: return false
+
+        // A capture already holding the route keeps the first
+        // holder's routing: registering is enough. The one
+        // exception is the speculative pre-warm, whose hold a real
+        // acquirer takes over so its own preference is routed.
+        val prewarmOnly = routeArbiter.isHeldBy(PREWARM_OWNER) && routeArbiter.holdersCount() == 1
+        if (!prewarmOnly && !routeArbiter.acquire(owner)) return true
+        if (prewarmOnly) routeArbiter.replaceHolder(PREWARM_OWNER, owner)
 
         try {
             val ok: Boolean
@@ -122,31 +140,28 @@ object AudioDeviceManager {
             } else {
                 ok = routeAuto(context, am)
             }
-            if (ok) {
-                routingActive = true
-                prewarmed = false
-            } else {
-                releaseRoutingState(am)
+            if (!ok) {
+                routeArbiter.release(owner)
+                if (!routeArbiter.isHeld()) releaseRoutingState(am)
             }
             return ok
         } catch (t: Exception) {
             Log.e(TAG, "Error acquiring microphone routing", t)
-            releaseRoutingState(am)
+            routeArbiter.release(owner)
+            if (!routeArbiter.isHeld()) releaseRoutingState(am)
             return false
         }
     }
 
     @JvmStatic
     @Synchronized
-    fun releaseMicrophone(context: Context?) {
+    fun releaseMicrophone(context: Context?, owner: Any) {
+        // Only the last holder restores the routing; a release
+        // from an owner that holds nothing (or while others still
+        // capture) leaves the route exactly as it is.
+        if (!routeArbiter.release(owner)) return
         if (context == null) return
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager?
-        if (am == null) {
-            routingActive = false
-            prewarmed = false
-            savedAudioMode = null
-            return
-        }
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager? ?: return
         releaseRoutingState(am)
     }
 
@@ -157,8 +172,6 @@ object AudioDeviceManager {
         } catch (t: Exception) {
             Log.e(TAG, "Error releasing microphone routing", t)
         } finally {
-            routingActive = false
-            prewarmed = false
             savedAudioMode = null
         }
     }
@@ -366,7 +379,7 @@ object AudioDeviceManager {
 
     @JvmStatic
     fun isBluetoothCapturing(context: Context?): Boolean {
-        if (!routingActive && !prewarmed) return false
+        if (!routeArbiter.isHeld()) return false
         return isBluetoothConnected(context)
     }
 
