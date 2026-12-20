@@ -111,8 +111,58 @@ object LocalizedRefinementPrompts {
         val base = baseBody(language)
         val delta = styleDelta(language, profileId)
         if (base == null || delta == null) return null
-        return base + "\n\n" + delta
+        val examples = registerExamples(language, profileId)
+        return if (examples == null) base + "\n\n" + delta
+        else base + examples + "\n\n" + delta
     }
+
+    /**
+     * The few-shot layer of the three-layer prompt (Miguel's Wispr
+     * distillation plan): one verified pair per register, from his own
+     * dictated corpus (round 2, style-verified), slipped words of the
+     * reference restored to what was actually said — the pair teaches
+     * format, never word replacement. Spanish only: the corpus is his
+     * Spanish dictations; other languages keep the base's examples
+     * until a corpus of theirs exists.
+     */
+    private fun registerExamples(language: String?, profileId: String?): String? {
+        if (language != SPANISH) return null
+        return when (profileId) {
+            PromptProfiles.FORMAL_ID -> EXAMPLES_ES_FORMAL
+            PromptProfiles.CASUAL_ID -> EXAMPLES_ES_CASUAL
+            PromptProfiles.VERY_CASUAL_ID -> EXAMPLES_ES_VERY_CASUAL
+            else -> null
+        }
+    }
+
+    private const val EXAMPLES_ES_FORMAL: String =
+            "\n\n**Ejemplo del registro:**\n\n" +
+            "Entrada: «Estimado señor Herrera, le escribo en relación con la " +
+            "factura de noviembre, la número doscientos catorce, no, perdón, la " +
+            "número doscientos cuarenta y uno, cuyo importe no coincide con el " +
+            "presupuesto aceptado.»" +
+            "\nSalida:\nEstimado señor Herrera:\n\nLe escribo en relación con " +
+            "la factura de noviembre, la número 241, cuyo importe no coincide " +
+            "con el presupuesto aceptado.";
+
+    private const val EXAMPLES_ES_CASUAL: String =
+            "\n\n**Ejemplo del registro:**\n\n" +
+            "Entrada: «Apúntame para mañana: comprar pan, leche y huevos, " +
+            "pasar por la farmacia a recoger las gotas de Kiri y echar " +
+            "gasolina, que el coche está en la reserva.»" +
+            "\nSalida:\nApúntame para mañana:\n- Comprar pan, leche y huevos." +
+            "\n- Pasar por la farmacia a recoger las gotas de Kiri." +
+            "\n- Echar gasolina, que el coche está en la reserva.";
+
+    private const val EXAMPLES_ES_VERY_CASUAL: String =
+            "\n\n**Ejemplo del registro:**\n\n" +
+            "Entrada: «Tío, ayer me quedé hasta las tres de la mañana con el " +
+            "Monster Hunter y el bicho de hielo me reventó como cuatro veces. " +
+            "O sea, es que ni con la armadura buena aguanto dos golpes " +
+            "seguidos.»" +
+            "\nSalida: «tío ayer me quedé hasta las 3 de la mañana con el " +
+            "monster hunter y el bicho de hielo me reventó como 4 veces. o sea " +
+            "que ni con la armadura buena aguanto 2 golpes seguidos»";
 
     /** The localised full base for {@code language}; English and
      *  unknown languages have no entry (see class doc). */
@@ -161,7 +211,8 @@ object LocalizedRefinementPrompts {
             "filler words, and spoken self-corrections. Turn quantities expressed " +
             "in words into digits when they are unambiguous, and never change " +
             "numbers already written as digits. Keep the exact language, meaning, " +
-            "negations, URLs, emails, and technical identifiers unchanged. Output " +
+            "negations, URLs, emails, and technical identifiers unchanged, and " +
+            "never replace a word with a different word. Output " +
             "ONLY the cleaned text with no preamble, quotes, or explanation." +
             "\n\nExamples:" +
             "\nInput: \"I want to go on Tuesday, no, sorry, Thursday.\"" +
@@ -175,7 +226,8 @@ object LocalizedRefinementPrompts {
             "en cifras las cantidades expresadas con palabras cuando no haya " +
             "ambigüedad, y no cambies nunca los números ya escritos con cifras. " +
             "Mantén intactos el idioma, el significado, las negaciones, las URL, " +
-            "los correos y los términos técnicos. Devuelve SOLO el texto limpio, " +
+            "los correos y los términos técnicos, y no sustituyas nunca una " +
+            "palabra por otra distinta. Devuelve SOLO el texto limpio, " +
             "sin preámbulo, comillas ni explicación." +
             "\n\nEjemplos:" +
             "\nEntrada: «quiero ir el martes no perdón el jueves»" +
@@ -191,7 +243,7 @@ object LocalizedRefinementPrompts {
             "bereits als Ziffern dastehen. Behalte Sprache, Bedeutung, " +
             "Verneinungen, URLs, E-Mails und Fachbegriffe unverändert bei. Gib " +
             "NUR den bereinigten Text aus, ohne Einleitung, Anführungszeichen " +
-            "oder Erklärung." +
+            "oder Erklärung. Ersetze niemals ein Wort durch ein anderes." +
             "\n\nBeispiele:" +
             "\nEingabe: „wir treffen uns am montag äh nein am dienstag punkt“" +
             "\nAusgabe: „Wir treffen uns am Dienstag.“" +
@@ -206,7 +258,7 @@ object LocalizedRefinementPrompts {
             "écrits en chiffres. Conserve exactement la langue, le sens, les " +
             "négations, les URL, les e-mails et les termes techniques. Renvoie " +
             "UNIQUEMENT le texte nettoyé, sans préambule, guillemets ni " +
-            "explication." +
+            "explication. Ne remplace jamais un mot par un autre." +
             "\n\nExemples :" +
             "\nEntrée : « on se voit lundi euh non mardi »" +
             "\nSortie : « On se voit mardi. »" +
@@ -221,7 +273,7 @@ object LocalizedRefinementPrompts {
             "cambiare mai i numeri già scritti in cifre. Mantieni invariati " +
             "lingua, significato, negazioni, URL, e-mail e termini tecnici. " +
             "Restituisci SOLO il testo pulito, senza preamboli, virgolette o " +
-            "spiegazioni." +
+            "spiegazioni. Non sostituire mai una parola con un’altra." +
             "\n\nEsempi:" +
             "\nIngresso: «ci vediamo lunedì anzi martedì»" +
             "\nUscita: «Ci vediamo martedì.»" +
@@ -232,7 +284,7 @@ object LocalizedRefinementPrompts {
     private const val COMPACT_ZH: String =
             "整理口述转写文本：修正标点、语法、口头填充词和说错后的自我纠正。" +
             "含义明确时，把用文字表达的数量改成阿拉伯数字；已经写成数字的不要改动。" +
-            "保持原文的语言、含义、否定、网址、邮箱和技术术语不变。" +
+            "保持原文的语言、含义、否定、网址、邮箱和技术术语不变，绝不用另一个词替换任何词。" +
             "只输出整理后的文本，不要前言、引号或解释。" +
             "\n\n示例：" +
             "\n输入：“我们明天见不对后天见”" +
@@ -252,9 +304,10 @@ object LocalizedRefinementPrompts {
             "1. Conserva el significado, las negaciones, el tono, el idioma, el orden " +
             "y toda la información relevante. No inventes, resumas, traduzcas ni " +
             "reformules para mejorar el estilo." +
-            "\n2. Corrige errores de reconocimiento solo si la similitud fonética y el " +
-            "contexto lo respaldan con claridad; si caben varias interpretaciones, " +
-            "conserva el original." +
+            "\n2. Nunca sustituyas una palabra por otra distinta: corregir lo que " +
+            "el reconocedor oyó mal es tarea de la etapa determinista anterior, " +
+            "que ya se ha ejecutado. Si una palabra parece errónea, consérvala " +
+            "exactamente como fue transcrita." +
             "\n3. Respeta nombres propios, marcas, términos técnicos, versiones, " +
             "cifras, fechas y términos desconocidos; no los sustituyas por " +
             "alternativas más familiares sin pruebas suficientes." +
@@ -292,9 +345,10 @@ object LocalizedRefinementPrompts {
             "1. Behalte Bedeutung, Verneinungen, Ton, Sprache, Reihenfolge und alle " +
             "relevanten Informationen bei; erfinde, kürze, übersetze und formuliere " +
             "nichts um." +
-            "\n2. Korrigiere Erkennungsfehler nur, wenn Klangähnlichkeit und " +
-            "Kontext die Korrektur klar stützen; sind mehrere Deutungen möglich, " +
-            "behalte das Original." +
+            "\n2. Ersetze niemals ein Wort durch ein anderes: Was der Erkenner " +
+            "falsch gehört hat, korrigiert die vorgeschaltete deterministische " +
+            "Stufe, die bereits gelaufen ist. Wirkt ein Wort falsch, behalte es " +
+            "genau so, wie es transkribiert wurde." +
             "\n3. Respektiere Eigennamen, Marken, Fachbegriffe, Versionen, Zahlen, " +
             "Daten und unbekannte Begriffe; ersetze sie nicht ohne ausreichende " +
             "Belege durch Vertrauteres." +
@@ -333,9 +387,10 @@ object LocalizedRefinementPrompts {
             "1. Conserve sens, négations, ton, langue, ordre et informations " +
             "pertinentes. N’invente rien, ne résume pas, ne traduis pas, ne " +
             "reformule pas pour améliorer le style." +
-            "\n2. Ne corrige les erreurs de reconnaissance que lorsque similarité " +
-            "phonétique et contexte soutiennent clairement la correction ; lectures " +
-            "multiples plausibles : conserve l’original." +
+            "\n2. Ne remplace jamais un mot par un autre : corriger ce que le " +
+            "moteur a mal entendu relève de l’étape déterministe antérieure, déjà " +
+            "exécutée. Si un mot semble faux, conserve-le exactement comme " +
+            "transcrit." +
             "\n3. Respecte noms propres, marques, termes techniques, versions, " +
             "chiffres, dates et termes inconnus ; ne les remplace pas par des " +
             "alternatives plus familières sans preuves suffisantes." +
@@ -372,9 +427,10 @@ object LocalizedRefinementPrompts {
             "1. Conserva significato, negazioni, tono, lingua, ordine e le " +
             "informazioni rilevanti. Non inventare, riassumere, tradurre o " +
             "riformulare per migliorare lo stile." +
-            "\n2. Correggi gli errori di riconoscimento solo quando somiglianza " +
-            "fonetica e contesto sostengono chiaramente la correzione; se sono " +
-            "plausibili più interpretazioni, conserva l’originale." +
+            "\n2. Non sostituire mai una parola con un’altra: correggere ciò che " +
+            "il riconoscitore ha capito male spetta alla fase deterministica " +
+            "precedente, già eseguita. Se una parola sembra sbagliata, conservala " +
+            "esattamente com’è stata trascritta." +
             "\n3. Rispetta nomi propri, marchi, termini tecnici, versioni, cifre, " +
             "date e termini sconosciuti; non sostituirli con alternative più " +
             "familiari senza prove sufficienti." +
@@ -410,8 +466,8 @@ object LocalizedRefinementPrompts {
             "\n\n**优先级：**" +
             "\n\n1. 保留原意、否定、语气、语言、顺序和全部相关信息。" +
             "不要编造、概括、翻译，也不要为了文风改写。" +
-            "\n2. 只有当语音相似度和上下文都明确支持时，才纠正识别错误。" +
-            "如果有多种合理解释，保留原文。" +
+            "\n2. 绝不用另一个词替换任何词：纠正识别错误是前一道确定性环节的工作，" +
+            "且已经执行完毕。某个词看起来不对时，按转录原样保留。" +
             "\n3. 尊重人名、品牌、技术术语、软件版本、数字、日期和不熟悉的词。" +
             "没有充分依据时，不要换成熟悉的替代词。" +
             "\n\n**整理与格式：**" +

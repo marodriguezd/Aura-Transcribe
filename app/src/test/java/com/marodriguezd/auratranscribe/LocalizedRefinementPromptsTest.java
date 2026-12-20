@@ -209,6 +209,56 @@ public class LocalizedRefinementPromptsTest {
     }
 
 
+    // The no-substitution doctrine (Miguel, 20 Dec): the LLM never
+    // replaces a word; recognition correction belongs to the
+    // deterministic stage that already ran. Every base states it.
+
+    @Test
+    public void everyBaseForbidsLexicalSubstitution() throws Exception {
+        assertTrue(resourceString("pp_default_prompt")
+                .contains("Never replace a word with a different word"));
+        Map<String, String> markers = new LinkedHashMap<>();
+        markers.put("es", "Nunca sustituyas una palabra por otra distinta");
+        markers.put("de", "Ersetze niemals ein Wort durch ein anderes");
+        markers.put("fr", "Ne remplace jamais un mot par un autre");
+        markers.put("it", "Non sostituire mai una parola con un’altra");
+        markers.put("zh", "绝不用另一个词替换任何词");
+        for (Map.Entry<String, String> e : markers.entrySet()) {
+            String base = LocalizedRefinementPrompts.baseBody(e.getKey());
+            assertTrue("doctrine missing in base " + e.getKey(),
+                    base != null && base.contains(e.getValue()));
+            String compact = LocalizedRefinementPrompts.compactPrompt(e.getKey());
+            assertTrue("doctrine missing in compact " + e.getKey(),
+                    compact != null && compact.contains(e.getValue()));
+        }
+    }
+
+    // The few-shot layer: one verified pair per register from
+    // Miguel's own dictated corpus, Spanish presets only (the
+    // corpus is his Spanish); the English style resources carry
+    // the translated pairs so the budget stays symmetric.
+
+    @Test
+    public void spanishPresetsCarryTheirRegisterPair() throws Exception {
+        assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.FORMAL_ID)
+                .contains("la número 241"));
+        assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.CASUAL_ID)
+                .contains("las gotas de Kiri"));
+        assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.VERY_CASUAL_ID)
+                .contains("monster hunter"));
+        for (String language : new String[]{"de", "fr", "it", "zh"}) {
+            for (String presetId : PRESET_IDS) {
+                assertFalse(LocalizedRefinementPrompts.presetBody(language, presetId)
+                        .contains("Ejemplo del registro"));
+            }
+        }
+        for (String name : new String[]{
+                "pp_style_formal", "pp_style_casual", "pp_style_very_casual"}) {
+            assertTrue(name + " lacks its example",
+                    resourceString(name).contains("Example of the register:"));
+        }
+    }
+
     private static int countOccurrences(String text, String needle) {
         int count = 0;
         int from = 0;
