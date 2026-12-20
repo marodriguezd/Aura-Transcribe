@@ -85,6 +85,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | kotlin-stdlib constraint | 2.5.0 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
 | Rust | edition 2024, `rust-version` 1.100.1, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
 | transcribe-cpp | 0.6.0 | `Cargo.toml` |
+| CrispASR | 0.8.61 (tag `v0.8.61`, commit `1c8cfaab…`) — the second ASR runtime, serving the Cohere Transcribe v2 models behind the engine's per-model dispatch (M1); compiled from the pinned source by `scripts/build_crispasr.sh` (the official prebuilt libraries are 4 KB-aligned and fail §4's gate), session C ABI bound by hand in `src/crispasr.rs` | `app/build.gradle.kts` (`buildCrispASR`), `third_party/crispasr/` |
 | llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161` | `crates/aura-llm/Cargo.toml` |
 | cpal / jni | 0.15 / 0.21 | `Cargo.toml` |
 | Android NDK | 28.2.13676358 | `app/build.gradle.kts` (`ndkVersion`) |
@@ -109,7 +110,11 @@ workflows.
   `needsNativeBuild(requestedTaskNames)` is true: pure
   `lint*`/`test*`/`check*`/`verify*` invocations skip the native build.
 - The packaged native set is exactly `REQUIRED_PROJECT_NATIVE_LIBS` =
-  `libandroid_transcribe_app.so`, `libaura_llm.so`, `libc++_shared.so`.
+  `libandroid_transcribe_app.so`, `libaura_llm.so`, `libc++_shared.so`,
+  plus the CrispASR chain `libcrispasr.so`, `libggml.so`,
+  `libggml-base.so`, `libggml-cpu.so`, `libomp.so` (M1; compiled by the
+  `buildCrispASR` Gradle task, which `cargoNdkBuild` depends on, and
+  16 KB-verified by the build script itself before the gate below).
   `packaging.jniLibs.useLegacyPackaging = false`.
 - Release builds enable R8: `isMinifyEnabled = true`,
   `isShrinkResources = true`, `android.enableR8.fullMode=true`; keep rules
@@ -189,7 +194,8 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 | Rust | Java counterpart | Contract |
 |---|---|---|
-| `engine.rs` | global `Engine` singleton | `Condvar`-coordinated load, `LoadState::Failed(String)`; **re-reads `model_language` on every `run()` — never cache it**; retries `att_context_right` with `None` on `InvalidArgument` |
+| `engine.rs` | global `Engine` singleton | `Condvar`-coordinated load, `LoadState::Failed(String)`; **re-reads `model_language` on every `run()` — never cache it**; retries `att_context_right` with `None` on `InvalidArgument`; dispatches each model to its runtime by the GGUF's announced backend (`crispasr::route_for_model`): the Cohere Transcribe v2 family runs on CrispASR, everything else on transcribe-cpp; a latched CrispASR degradation falls back to the installed Parakeet GGUF at load |
+| `crispasr.rs` | — | hand-written FFI over the CrispASR session C ABI (vendored header in `third_party/crispasr/`); failure policy: a failed run destroys and recreates the session and retries once, a second consecutive failure latches the process degradation the engine's load path consults |
 | `audio.rs` | — | `SendStream` (cpal-backed) type, `find_quietest_split`, signal helpers |
 | `voice_session.rs` | `RecognizeActivity`, `RustInputMethodService` | shared mic stream, generation-checked `VoiceSessionState` with `Drop` cleanup |
 | `ime.rs` / `recognize.rs` / `floating.rs` | IME / popup / overlay services | thin JNI bridges (6/6/5 exports); session teardown lives in the Java services |
@@ -757,7 +763,7 @@ rules themselves).
   `d8d8c32c…`, with their GGUF SHA-256s) must appear verbatim in
   `ModelDownloadCatalog.java`, `MODEL_LICENSE.md` and `MODEL_NOTICE.md`.
 - `LICENSE`, `THIRD_PARTY_NOTICES.md`, `MODEL_LICENSE.md`,
-  `MODEL_NOTICE.md` and all ten `licenses/*.txt` must stay byte-identical
+  `MODEL_NOTICE.md` and all eleven `licenses/*.txt` must stay byte-identical
   to their packaged copies under `app/src/main/assets/`, and the built
   APK/AAB must contain them at their exact delivery paths, byte-identical
   to the repo sources. Never distribute audio fixtures.
