@@ -9,13 +9,25 @@
 //! model. Every transform is deliberately conservative — it only fires
 //! where the outcome is unambiguous:
 //!
-//! * standalone filler tokens are removed (EN `um`/`uh`/`erm`/`hmm`,
-//!   ES `eh`/`mmm`) — whole words only, never parts of real words;
+//! * standalone filler tokens are removed — whole words only, never
+//!   parts of real words. The lists are Handy's two tiers, ported
+//!   literally (piece M9): a universal tier of tokens that are not
+//!   lexical words in any language the models can output, applied
+//!   always, and a per-language gated tier applied only when the
+//!   caller supplies language evidence — without evidence the gated
+//!   tier fails closed, because the same token is a real word
+//!   elsewhere (Portuguese `um` = a/an, Spanish `ha` = has). A custom
+//!   filler list, when one is ever supplied, replaces both tiers;
 //! * an immediately repeated word collapses (`the the` → `the`) unless the
 //!   repetition is a recognised legitimate pattern: a protected set
 //!   (`muy muy`, `sí sí`, `no no`, `ha ha`, `had had`, `that that`,
 //!   `what it is is`) and number sequences (digits or number words —
-//!   dictated codes and phone numbers repeat on purpose);
+//!   dictated codes and phone numbers repeat on purpose). Independently,
+//!   a run of three or more identical words always collapses to one
+//!   (Handy's stutter rule: two repetitions are respected, three are a
+//!   stutter), even for words the double rule protects;
+//! * a text with no alphanumeric character at all is discarded (the
+//!   empty string): silence or noise must not deliver an orphan `.`;
 //! * punctuation spacing is normalised: no space before `,.!?;:%`, runs of
 //!   spaces collapse to one, no space after the opening `¿`/`¡`;
 //! * sentence-initial capitalization: the first letter of the text and the
@@ -67,13 +79,56 @@
 //! Resolving it stays with the optional LLM post-processing prompt, whose
 //! default already keeps only the final version of a self-correction.
 //!
-//! The function is pure and total: empty or whitespace-only input passes
-//! through untouched, and if the transforms would erase everything (a
-//! dictation made only of fillers) the original text is returned, so a
-//! cleanup can never turn a delivered dictation into an empty insertion.
+//! The function is pure and total: if the transforms would erase
+//! everything (a dictation made only of fillers) the original text is
+//! returned, so a cleanup can never turn a delivered dictation into an
+//! empty insertion. The one deliberate exception is the discard above:
+//! input with no alphanumeric character at all returns the empty
+//! string, which the pipeline reads as "nothing was dictated".
 
-/// Standalone filler tokens (lowercase). Whole-word matches only.
-const FILLERS: &[&str] = &["um", "uh", "erm", "hmm", "eh", "mmm"];
+/// Handy's universal filler tier, ported literally (MIT, from
+/// `audio_toolkit/text.rs` in Handy; piece M9): tokens that are not
+/// lexical words in any language the models can output, so removing
+/// them cannot corrupt text regardless of the output language.
+/// Anything that is a real word somewhere belongs in the gated tier.
+const UNIVERSAL_FILLERS: &[&str] = &[
+    "uh", "uhm", "umm", "uhh", "uhhh", "ehh", "ehm", "ahm", "hmm", "hm", "mmm", "хм", "ммм",
+];
+
+/// Handy's per-language gated filler tier, ported literally: tokens
+/// only safe to remove with evidence for the output language. The
+/// `es` entry is Aura's one extension — Handy ships no Spanish
+/// profile, and `eh` is a pure interjection in Spanish, never a
+/// lexical word: the same status Handy's `en` list gives it.
+fn gated_fillers(language: &str) -> &'static [&'static str] {
+    let base = language
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(language)
+        .to_ascii_lowercase();
+    match base.as_str() {
+        "en" => &["um", "ah", "eh"],
+        "de" => &["äh", "ähm"],
+        "fr" => &["euh"],
+        "es" => &["eh"],
+        _ => &[],
+    }
+}
+
+/// The filler set for one cleanup run: a custom list replaces both
+/// tiers outright (an empty custom list removes nothing); otherwise
+/// the universal tier plus, with language evidence, the gated tier
+/// for that language. Without evidence the gated tier fails closed.
+fn filler_set(language: Option<&str>, custom: Option<&[String]>) -> Vec<String> {
+    if let Some(custom) = custom {
+        return custom.iter().map(|w| w.to_lowercase()).collect();
+    }
+    let mut set: Vec<String> = UNIVERSAL_FILLERS.iter().map(|s| s.to_string()).collect();
+    if let Some(language) = language {
+        set.extend(gated_fillers(language).iter().map(|s| s.to_string()));
+    }
+    set
+}
 
 /// Words whose immediate repetition is a legitimate pattern, not a stutter.
 const PROTECTED_REPETITIONS: &[&str] = &[
@@ -142,12 +197,12 @@ fn is_light_sep(s: &str) -> bool {
     s.chars().all(|c| c == ' ' || c == '\t' || c == ',')
 }
 
-fn remove_fillers(tokens: &[Token]) -> Vec<Token> {
+fn remove_fillers(tokens: &[Token], fillers: &[String]) -> Vec<Token> {
     let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
     let mut i = 0;
     while i < tokens.len() {
         if let Token::Word(w) = &tokens[i]
-            && FILLERS.contains(&w.to_lowercase().as_str())
+            && fillers.iter().any(|f| f == &w.to_lowercase())
         {
             let next = tokens.get(i + 1);
             if let Some(Token::Sep(sep)) = next
@@ -200,6 +255,54 @@ fn remove_fillers(tokens: &[Token]) -> Vec<Token> {
 
 fn is_all_numeric(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_numeric())
+}
+
+/// Handy's stutter rule, ported literally (piece M9): a run of three
+/// or more identical alphabetic words (case-insensitive, separated
+/// only by spaces or tabs) collapses to its first instance. Two
+/// repetitions are respected — that is what distinguishes this pass
+/// from [`collapse_repetitions`], whose protected doubles this pass
+/// deliberately overrides at three.
+fn collapse_stutters(tokens: &[Token]) -> Vec<Token> {
+    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let Token::Word(word) = &tokens[i] else {
+            out.push(tokens[i].clone());
+            i += 1;
+            continue;
+        };
+        if !word.chars().all(|c| c.is_alphabetic()) {
+            out.push(tokens[i].clone());
+            i += 1;
+            continue;
+        }
+        let lower = word.to_lowercase();
+        let mut run = 1;
+        let mut j = i;
+        while j + 2 < tokens.len() {
+            let (Token::Sep(sep), Token::Word(next)) = (&tokens[j + 1], &tokens[j + 2]) else {
+                break;
+            };
+            if sep.is_empty() || !sep.chars().all(|c| c == ' ' || c == '\t') {
+                break;
+            }
+            if next.to_lowercase() != lower {
+                break;
+            }
+            run += 1;
+            j += 2;
+        }
+        out.push(tokens[i].clone());
+        if run >= 3 {
+            // Skip the run's remaining words and their separators; the
+            // separator after the run stays with what follows.
+            i = j + 1;
+        } else {
+            i += 1;
+        }
+    }
+    out
 }
 
 fn collapse_repetitions(tokens: &[Token]) -> Vec<Token> {
@@ -1427,7 +1530,12 @@ pub fn is_scratch_command(text: &str) -> bool {
     if text.trim().is_empty() {
         return false;
     }
-    let tokens = remove_fillers(&tokenize(text));
+    // Detection only: the universal tier plus the short gated tokens,
+    // so a filler before the command never hides it. A false positive
+    // is bounded by the exact-phrase match below.
+    let mut fillers = filler_set(None, None);
+    fillers.extend(["um", "ah", "eh"].iter().map(|s| s.to_string()));
+    let tokens = remove_fillers(&tokenize(text), &fillers);
     let words: Vec<String> = tokens
         .iter()
         .filter_map(|t| match t {
@@ -1448,12 +1556,29 @@ pub fn is_scratch_command(text: &str) -> bool {
 }
 
 /// Cleans one final dictation text. See the module docs for the exact,
-/// deliberately conservative contract.
-pub fn clean_dictation(text: &str) -> String {
-    if text.trim().is_empty() {
-        return text.to_string();
+/// deliberately conservative contract. `language` is the caller's
+/// evidence for the output language (the engine's effective language:
+/// a pinned model language or the device-language fallback); `None`
+/// fails the gated filler tier closed.
+pub fn clean_dictation(text: &str, language: Option<&str>) -> String {
+    clean_dictation_with(text, language, None)
+}
+
+/// [`clean_dictation`] with a custom filler list: when `custom` is
+/// `Some`, it replaces both built-in tiers outright (Handy's rule);
+/// an empty list removes no fillers. No surface supplies one today —
+/// the seam is the ported contract, wired when a setting exists.
+pub fn clean_dictation_with(
+    text: &str,
+    language: Option<&str>,
+    custom: Option<&[String]>,
+) -> String {
+    if !text.chars().any(|c| c.is_alphanumeric()) {
+        // Silence or noise: nothing to deliver, not even punctuation.
+        return String::new();
     }
-    let tokens = remove_fillers(&tokenize(text));
+    let tokens = remove_fillers(&tokenize(text), &filler_set(language, custom));
+    let tokens = collapse_stutters(&tokens);
     let tokens = collapse_repetitions(&tokens);
     let tokens = resolve_commands(&tokens);
     let tokens = convert_numbers(&tokens);
@@ -1468,10 +1593,22 @@ pub fn clean_dictation(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_dictation, is_scratch_command};
+    use super::{clean_dictation, clean_dictation_with, is_scratch_command};
 
     fn check(input: &str, expected: &str) {
-        assert_eq!(clean_dictation(input), expected, "input: {input:?}");
+        assert_eq!(
+            clean_dictation(input, Some("en")),
+            expected,
+            "input: {input:?}"
+        );
+    }
+
+    fn check_lang(input: &str, expected: &str, language: Option<&str>) {
+        assert_eq!(
+            clean_dictation(input, language),
+            expected,
+            "input: {input:?}"
+        );
     }
 
     // ---- Fillers -------------------------------------------------------
@@ -1489,7 +1626,74 @@ mod tests {
 
     #[test]
     fn fillers_removed_es() {
-        check("eh, quiero mmm el el informe", "Quiero el informe");
+        check_lang(
+            "eh, quiero mmm el el informe",
+            "Quiero el informe",
+            Some("es"),
+        );
+    }
+
+    // ---- M9: Handy's two tiers, evidence and stutters ----------------
+
+    #[test]
+    fn universal_tier_needs_no_evidence() {
+        check_lang("uh, creo que uhm vale", "Creo que vale", None);
+        check_lang("hmm, let me think", "Let me think", None);
+    }
+
+    #[test]
+    fn gated_tier_fails_closed_without_evidence() {
+        // `um` and `eh` are gated: with no language evidence they are
+        // real words somewhere and survive untouched.
+        check_lang("um, I think so", "Um, I think so", None);
+        check_lang("eh, no sé", "Eh, no sé", None);
+    }
+
+    #[test]
+    fn gated_tiers_follow_the_language() {
+        check_lang("äh, ich glaube ähm ja", "Ich glaube ja", Some("de"));
+        check_lang("euh, je pense", "Je pense", Some("fr-FR"));
+        // Spanish `ha` is a verb form, never a filler (Handy's rule).
+        check_lang("ha venido eh hoy", "Ha venido hoy", Some("es"));
+    }
+
+    #[test]
+    fn removed_sentence_filler_hands_its_capital_on() {
+        // Handy's case: "Um, so I think" -> "So I think".
+        check("um, so I think", "So I think");
+    }
+
+    #[test]
+    fn stutters_collapse_at_three_repetitions() {
+        check_lang("estoy muy muy muy cansado", "Estoy muy cansado", Some("es"));
+        check("the the the plan", "The plan");
+        check("one one one", "One");
+        // Handy's rule has no laughter exception: a protected double
+        // at three collapses like any other stutter.
+        check("ha ha ha", "Ha");
+        // Two repetitions stay respected.
+        check_lang("muy muy cansado", "Muy muy cansado", Some("es"));
+    }
+
+    #[test]
+    fn text_without_alphanumerics_is_discarded() {
+        check_lang("...", "", Some("es"));
+        check_lang("—", "", None);
+        check_lang("   ", "", None);
+    }
+
+    #[test]
+    fn custom_filler_list_replaces_both_tiers() {
+        let custom = vec!["xyz".to_string()];
+        assert_eq!(
+            clean_dictation_with("xyz uh vale", Some("es"), Some(&custom)),
+            "Uh vale"
+        );
+        let none: Vec<String> = Vec::new();
+        assert_eq!(
+            clean_dictation_with("uh vale", Some("es"), Some(&none)),
+            "Uh vale"
+        );
     }
 
     #[test]
@@ -1533,7 +1737,6 @@ mod tests {
         check("muy muy bueno", "Muy muy bueno");
         check("sí sí, vale", "Sí sí, vale");
         check("no no quiero", "No no quiero");
-        check("ha ha ha", "Ha ha ha");
         check("had had enough", "Had had enough");
         check("this is is a test", "This is is a test");
         check("what it is is a problem", "What it is is a problem");
@@ -1585,15 +1788,17 @@ mod tests {
     #[test]
     fn empty_and_whitespace_passthrough() {
         check("", "");
-        check("   ", "   ");
+        // Whitespace-only has no alphanumeric character: discarded
+        // like any other no-content input (M9).
+        check("   ", "");
     }
 
     #[test]
     fn clean_text_is_unchanged_and_idempotent() {
         check("The plan is ready.", "The plan is ready.");
         check("¿Cómo estás? Muy bien.", "¿Cómo estás? Muy bien.");
-        let once = clean_dictation("um, the the plan , is ready . eh, vale");
-        assert_eq!(clean_dictation(&once), once);
+        let once = clean_dictation("um, the the plan , is ready . eh, vale", Some("en"));
+        assert_eq!(clean_dictation(&once, Some("es")), once);
     }
 
     // ---- Spoken punctuation commands ------------------------------------
@@ -1882,8 +2087,11 @@ mod tests {
 
     #[test]
     fn spoken_commands_are_idempotent() {
-        let once = clean_dictation("hola coma qué tal punto y aparte nuevo tema punto");
-        assert_eq!(clean_dictation(&once), once);
+        let once = clean_dictation(
+            "hola coma qué tal punto y aparte nuevo tema punto",
+            Some("es"),
+        );
+        assert_eq!(clean_dictation(&once, Some("es")), once);
     }
 
     // ---- Number words → digits ------------------------------------------
@@ -2062,8 +2270,8 @@ mod tests {
             "tengo 25 años y treinta y cinco días",
             "Tengo 25 años y 35 días",
         );
-        let once = clean_dictation("mil novecientos ochenta y dos");
-        assert_eq!(clean_dictation(&once), once);
+        let once = clean_dictation("mil novecientos ochenta y dos", Some("es"));
+        assert_eq!(clean_dictation(&once, Some("es")), once);
     }
 
     #[test]
