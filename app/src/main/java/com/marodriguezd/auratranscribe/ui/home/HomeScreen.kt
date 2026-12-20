@@ -811,12 +811,16 @@ private fun HistoryEntryCard(
                     val pairs = remember(entry.substitutions) {
                         DictationHistory.decodeSubstitutions(entry.substitutions)
                     }
-                    Text(
-                        text = buildOriginalAnnotated(
+                    val linkColor = MaterialTheme.colorScheme.primary
+                    val annotated = remember(entry.originalText, pairs, linkColor) {
+                        buildOriginalAnnotated(
                             text = entry.originalText ?: "",
                             pairs = pairs,
-                            linkColor = MaterialTheme.colorScheme.primary,
-                        ) { pairIndex -> onFixPair(pairs[pairIndex]) },
+                            linkColor = linkColor,
+                        ) { pairIndex -> onFixPair(pairs[pairIndex]) }
+                    }
+                    Text(
+                        text = annotated,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(top = 8.dp),
                     )
