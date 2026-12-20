@@ -11,12 +11,12 @@ pub use context::{DEFAULT_MAX_EPHEMERAL_TERMS, extract_ephemeral_terms};
 pub use corrector::{
     Dictionary, MAX_PHONETIC_DISTANCE, Segment, Term, apply_case, best_term, best_term_ephemeral,
     build_ephemeral_terms, build_term, correct, correct_with_ephemeral,
-    correct_with_ephemeral_terms, is_word_char, parse_dict, tokenize,
+    correct_with_ephemeral_terms, is_word_char, last_substitutions, parse_dict, tokenize,
 };
 pub use phonetic::{collapse_duplicates, levenshtein_distance, phonetic_distance, phonetic_key};
 pub use proximity::{
-    PROXIMITY_THRESHOLD, ProximityEntry, apply_custom_words, apply_entry_groups, echoes_vocabulary,
-    soundex,
+    PROXIMITY_THRESHOLD, ProximityEntry, Substitution, apply_custom_words, apply_entry_groups,
+    apply_entry_groups_with_substitutions, echoes_vocabulary, soundex,
 };
 
 #[cfg(test)]

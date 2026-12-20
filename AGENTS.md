@@ -152,10 +152,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 37/37 and is a test, not a hope.** Every Java `native`
+- **Parity is 39/39 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (33 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (35 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
@@ -386,9 +386,16 @@ different pipeline.
    ASR heard vs what the pipeline delivered). For live dictation that
    raw side is the engine's callback text, i.e. after the in-engine
    deterministic cleanup (§8.2) when it is enabled and after the
-   proximity correction (§8.3): the pre-cleanup text never leaves
-   Rust. For file transcription it is the joined
+   proximity correction (§8.3). For file transcription it is the joined
    per-chunk transcript, the same text the .srt cues render from.
+   Since the M7 pieces an entry additionally stores the pre-correction
+   original — the ASR output before §8.2 and §8.3 ran — pulled from
+   the engine on the delivery callback (`AsrEngineBridge.lastOriginal`)
+   whenever the correction changed anything, and the proximity
+   substitutions that dictation claimed (`lastSubstitutions`, the
+   stage's own record in `aura-core`), so the history's original view
+   can show what was actually heard, underline what the dictionary
+   stage replaced, and offer the fix at the dictionary from there.
    Clipboard-landed dictations are also recorded into Notes so they
    survive the next clipboard overwrite.
 

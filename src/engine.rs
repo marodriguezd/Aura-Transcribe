@@ -1203,6 +1203,57 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBrid
     }
 }
 
+/// The proximity substitutions the latest transcription claimed
+/// (piece M7c), encoded for the history entry: pairs joined by
+/// U+0002, each pair `heard` U+0001 `written`. Null when the latest
+/// transcription claimed none. A pair containing a separator is
+/// skipped — the control characters cannot appear in ASR output,
+/// so this never fires in practice.
+pub fn last_substitutions_encoded() -> Option<String> {
+    let substitutions = aura_core::last_substitutions();
+    let mut pairs = Vec::new();
+    for substitution in substitutions {
+        if substitution.heard.contains(['\u{1}', '\u{2}'])
+            || substitution.written.contains(['\u{1}', '\u{2}'])
+        {
+            continue;
+        }
+        pairs.push(format!(
+            "{}\u{1}{}",
+            substitution.heard, substitution.written
+        ));
+    }
+    if pairs.is_empty() {
+        None
+    } else {
+        Some(pairs.join("\u{2}"))
+    }
+}
+
+/// JNI pull for [`last_substitutions_encoded`], the companion of
+/// `nativeLastOriginal`: the history reads it on the delivery
+/// callback, next to the original (piece M7c).
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeLastSubstitutions(
+    mut env: JNIEnv,
+    _class: jni::objects::JClass,
+) -> jni::sys::jstring {
+    let encoded = std::panic::catch_unwind(last_substitutions_encoded).unwrap_or_else(|_| {
+        log::error!("AsrEngineBridge.nativeLastSubstitutions panicked; answering null");
+        None
+    });
+    match encoded {
+        Some(text) => match env.new_string(text) {
+            Ok(jstring) => jstring.into_raw(),
+            Err(_) => {
+                crate::jni_util::clear_exception(&mut env, "nativeLastSubstitutions new_string");
+                std::ptr::null_mut()
+            }
+        },
+        None => std::ptr::null_mut(),
+    }
+}
+
 fn notify_status(env: &mut JNIEnv, obj: &JObject, msg: &str) {
     crate::jni_util::notify_status(env, obj, msg);
 }
@@ -1455,6 +1506,29 @@ mod tests {
         assert_eq!(last_original().as_deref(), Some("pica polla sí"));
         stash_last_original("segunda transcripción");
         assert_eq!(last_original().as_deref(), Some("segunda transcripción"));
+    }
+
+    // Piece M7c: the stage's substitution record, encoded for the
+    // history pull. One test drives the whole sequence for the same
+    // process-global reason as the original stash above; no other
+    // test in this binary runs the proximity stage.
+    #[test]
+    fn last_substitutions_encoded_reflects_the_latest_correction() {
+        let dict = aura_core::parse_dict("Kubernetes");
+        assert_eq!(
+            aura_core::correct("uso kubernets a diario", &dict),
+            "uso Kubernetes a diario"
+        );
+        assert_eq!(
+            last_substitutions_encoded().as_deref(),
+            Some("kubernets\u{1}Kubernetes")
+        );
+        // A run claiming nothing replaces the record with none.
+        assert_eq!(
+            aura_core::correct("texto sin nada", &dict),
+            "texto sin nada"
+        );
+        assert_eq!(last_substitutions_encoded(), None);
     }
 
     // The exact output of the device round that motivated the streaming

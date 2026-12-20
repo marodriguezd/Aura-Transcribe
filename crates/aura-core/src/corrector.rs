@@ -1,8 +1,11 @@
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 use crate::bigram::{compute_bigrams, cosine_similarity_precomputed};
 use crate::phonetic::{levenshtein_distance, phonetic_key};
-use crate::proximity::{PROXIMITY_THRESHOLD, ProximityEntry, apply_entry_groups};
+use crate::proximity::{
+    PROXIMITY_THRESHOLD, ProximityEntry, Substitution, apply_entry_groups_with_substitutions,
+};
 
 pub const MAX_PHONETIC_DISTANCE: usize = 2;
 
@@ -387,12 +390,32 @@ fn proximity_entries(dict: &Dictionary) -> (Vec<ProximityEntry>, Vec<ProximityEn
 /// discount, under the 0.18 threshold, pairs sovereign over terms on
 /// any span. The ES+EN phonetic-key matcher this function used before
 /// survives only in the ephemeral aid below.
+/// The substitutions the latest [`correct`] run claimed (piece
+/// M7c), for the history entry of that dictation. Every run replaces
+/// the record whole — a run that claims nothing leaves it empty, so
+/// a later dictation can never inherit an earlier one's pairs. The
+/// ephemeral aid does not feed it: its terms are an ASR-time aid,
+/// not history material.
+static LAST_SUBSTITUTIONS: Mutex<Vec<Substitution>> = Mutex::new(Vec::new());
+
+/// The substitutions claimed by the latest [`correct`] run.
+pub fn last_substitutions() -> Vec<Substitution> {
+    LAST_SUBSTITUTIONS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone()
+}
+
 pub fn correct(text: &str, dict: &Dictionary) -> String {
+    *LAST_SUBSTITUTIONS.lock().unwrap_or_else(|p| p.into_inner()) = Vec::new();
     if text.trim().is_empty() || dict.is_empty() {
         return text.to_string();
     }
     let (pairs, terms) = proximity_entries(dict);
-    apply_entry_groups(text, &[&pairs, &terms], PROXIMITY_THRESHOLD)
+    let (corrected, substitutions) =
+        apply_entry_groups_with_substitutions(text, &[&pairs, &terms], PROXIMITY_THRESHOLD);
+    *LAST_SUBSTITUTIONS.lock().unwrap_or_else(|p| p.into_inner()) = substitutions;
+    corrected
 }
 
 pub fn correct_with_ephemeral(text: &str, dict: &Dictionary, ephemeral: &[String]) -> String {

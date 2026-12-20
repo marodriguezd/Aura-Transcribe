@@ -62,6 +62,25 @@ class AsrEngineBridge private constructor() {
             }
         }
 
+        /**
+         * The proximity substitutions the last transcription claimed
+         * (migration piece M7c), encoded as pairs joined by U+0002,
+         * each pair `heard` U+0001 `written`; null when it claimed
+         * none or the native side cannot answer. The history layer
+         * pulls it beside [lastOriginal] when it records an entry, so
+         * the entry's original view can underline what the dictionary
+         * stage changed.
+         */
+        @JvmStatic
+        fun lastSubstitutions(): String? {
+            if (!sNativeLoaded) return null
+            return try {
+                nativeLastSubstitutions()
+            } catch (ignored: Throwable) {
+                null
+            }
+        }
+
         @JvmStatic
         fun wasNativeLoadedForTest(): Boolean {
             return sNativeLoaded
@@ -80,5 +99,8 @@ class AsrEngineBridge private constructor() {
 
         @JvmStatic
         private external fun nativeLastOriginal(): String?
+
+        @JvmStatic
+        private external fun nativeLastSubstitutions(): String?
     }
 }
