@@ -281,7 +281,11 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
             && !InputFieldHeuristic.isDigitalField(source.inputType)
         ) {
             cancelInputFocusVerification()
-            setLastFocusedNode(source)
+            // The store retains the node beyond this dispatch, and
+            // on API < 33 the event's source belongs to the
+            // framework and may be recycled under it: hand over a
+            // copy, as findInsertTarget already does.
+            setLastFocusedNode(copyOf(source))
             return
         }
         var sourceWindowId = -1
