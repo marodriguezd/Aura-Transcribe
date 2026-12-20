@@ -38,8 +38,20 @@ pub enum StreamCmd {
     Cancel,
 }
 
+/// The runtime session behind the engine — one per loaded model,
+/// chosen at load by the backend the model's GGUF announces
+/// (`crispasr::route_for_model`, migration piece M1). transcribe-cpp
+/// serves the whole catalogue as before; CrispASR serves exactly the
+/// Cohere Transcribe v2 family, whose GGUF only behaves there. The
+/// dispatch is invisible above this module: every `*_shared` entry
+/// point and the pipeline shape of AGENTS §8 are unchanged.
+enum EngineSession {
+    TranscribeCpp(transcribe_cpp::Session),
+    CrispAsr(crate::crispasr::Session),
+}
+
 pub struct Engine {
-    session: transcribe_cpp::Session,
+    session: EngineSession,
     language: Option<String>,
 
     device_lang: Option<String>,
@@ -82,6 +94,35 @@ struct EngineLoadParams<'a> {
     backend_marker: &'a str,
 }
 
+/// The inputs to [`Engine::load_crisp`] — `EngineLoadParams` minus the
+/// hardware backend marker, which names a transcribe-cpp device and
+/// has no meaning on the CrispASR path (its CPU backend is the only
+/// one this build compiles).
+struct CrispLoadParams<'a> {
+    model_path: &'a Path,
+    language: Option<String>,
+    device_lang: Option<String>,
+    translate: bool,
+    threads: i32,
+    stream_ctx_right: Option<i32>,
+    lang_file: &'a Path,
+}
+
+/// The degradation fallback's file name: the production Parakeet v3
+/// GGUF, the catalogue's transcribe-cpp artifact.
+const PARAKEET_FALLBACK_FILE: &str = "parakeet-tdt-0.6b-v3-Q4_K_M.gguf";
+
+/// The installed Parakeet fallback next to `model_path`, when the user
+/// has it downloaded: the file CrispASR degradation falls back to.
+fn parakeet_sibling(model_path: &Path) -> Option<PathBuf> {
+    let candidate = model_path.parent()?.join(PARAKEET_FALLBACK_FILE);
+    if candidate != model_path && candidate.is_file() {
+        Some(candidate)
+    } else {
+        None
+    }
+}
+
 impl Engine {
     fn load(params: EngineLoadParams<'_>) -> Result<Engine, String> {
         let EngineLoadParams {
@@ -97,6 +138,39 @@ impl Engine {
         if !model_path.is_file() {
             return Err(format!("model file not found: {}", model_path.display()));
         }
+        // Runtime dispatch (M1): a model whose GGUF announces a
+        // CrispASR backend loads on CrispASR — unless CrispASR has
+        // already degraded in this process (two consecutive native
+        // failures, `crispasr::degraded`), in which case the installed
+        // Parakeet model takes over on transcribe-cpp: a broken second
+        // runtime must never leave the user without dictation while a
+        // working engine and model are on the device.
+        let mut effective_path = model_path.to_path_buf();
+        if crate::crispasr::route_for_model(model_path) == crate::crispasr::Runtime::CrispAsr {
+            if crate::crispasr::degraded()
+                && let Some(parakeet) = parakeet_sibling(model_path)
+            {
+                log::warn!(
+                    "engine: CrispASR degraded; loading the Parakeet fallback {}",
+                    parakeet.display()
+                );
+                effective_path = parakeet;
+            }
+            if crate::crispasr::route_for_model(&effective_path)
+                == crate::crispasr::Runtime::CrispAsr
+            {
+                return Engine::load_crisp(CrispLoadParams {
+                    model_path: &effective_path,
+                    language,
+                    device_lang,
+                    translate,
+                    threads,
+                    stream_ctx_right,
+                    lang_file,
+                });
+            }
+        }
+        let model_path = &effective_path;
         // The hardware_backend marker is a request, not a promise: the
         // backend module degrades an unhonorable Vulkan request to CPU
         // (one-way, for the process) and reports what actually bound.
@@ -172,7 +246,7 @@ impl Engine {
         };
         let session = model.session_with(&options).map_err(|e| e.to_string())?;
         Ok(Engine {
-            session,
+            session: EngineSession::TranscribeCpp(session),
             language,
             device_lang,
             task,
@@ -184,6 +258,46 @@ impl Engine {
             stream_ctx_right,
             ready_status,
             lang_file: lang_file.to_path_buf(),
+        })
+    }
+
+    /// Load a CrispASR-routed model (the Cohere Transcribe v2 family).
+    /// The capability answers are the family's own, not probes: it is
+    /// a batch model (finals only, no streaming, like Parakeet), it
+    /// auto-detects language natively, it has no decode-time
+    /// vocabulary bias and it does not translate — a translate request
+    /// degrades to transcription with the same ready status the
+    /// transcribe-cpp path reports for a model without the capability.
+    fn load_crisp(params: CrispLoadParams<'_>) -> Result<Engine, String> {
+        if params.translate {
+            log::info!(
+                "translate requested but the Cohere engine does not translate; transcribing"
+            );
+        }
+        let ready_status = if params.translate {
+            "Ready (this model can't translate)"
+        } else {
+            "Ready"
+        };
+        let session = crate::crispasr::Session::open(params.model_path, params.threads)?;
+        log::info!(
+            "engine: CrispASR session open for {} ({} threads)",
+            params.model_path.display(),
+            params.threads
+        );
+        Ok(Engine {
+            session: EngineSession::CrispAsr(session),
+            language: params.language,
+            device_lang: params.device_lang,
+            task: transcribe_cpp::Task::Transcribe,
+            run_ext: None,
+            stream_ext: None,
+            supports_streaming: false,
+            supports_vocabulary: false,
+            native_lang_detect: true,
+            stream_ctx_right: params.stream_ctx_right,
+            ready_status,
+            lang_file: params.lang_file.to_path_buf(),
         })
     }
 
@@ -387,21 +501,37 @@ impl Engine {
                 }
             }
         };
-        loop {
-            let opts = transcribe_cpp::RunOptions {
-                language: hint.clone(),
-                task,
-                family: self.run_ext.clone(),
-                vocabulary: self.bias_vocabulary(),
-                ..Default::default()
-            };
-            match self.session.run(samples, &opts) {
-                Ok(t) => return Ok(t.text),
-                Err(transcribe_cpp::Error::Unsupported(msg)) if hint.is_some() => {
-                    retry_primary_language(&mut hint, &msg);
-                }
-                Err(e) => return Err(e.to_string()),
+        // Hoisted out of the retry loop: the terms cannot change
+        // mid-run, and computing them here keeps the session borrow
+        // below free of other `self` access.
+        let vocabulary = self.bias_vocabulary();
+        match &mut self.session {
+            EngineSession::CrispAsr(session) => {
+                // The session API has no Unsupported-language channel
+                // and no task or vocabulary surface: the resolved hint
+                // goes to `transcribe_lang` verbatim (or auto-detect
+                // when there is none), and the session wrapper owns
+                // the failure policy (recreate + one retry, then
+                // degradation). The language guard above this call
+                // works unchanged — it only sees texts and forced tags.
+                session.transcribe(samples, hint.as_deref())
             }
+            EngineSession::TranscribeCpp(session) => loop {
+                let opts = transcribe_cpp::RunOptions {
+                    language: hint.clone(),
+                    task,
+                    family: self.run_ext.clone(),
+                    vocabulary: vocabulary.clone(),
+                    ..Default::default()
+                };
+                match session.run(samples, &opts) {
+                    Ok(t) => return Ok(t.text),
+                    Err(transcribe_cpp::Error::Unsupported(msg)) if hint.is_some() => {
+                        retry_primary_language(&mut hint, &msg);
+                    }
+                    Err(e) => return Err(e.to_string()),
+                }
+            },
         }
     }
 
@@ -442,7 +572,18 @@ impl Engine {
                 family: self.stream_ext.clone(),
                 ..Default::default()
             };
-            match self.session.stream(&run_opts, &stream_opts) {
+            let begun = match &mut self.session {
+                EngineSession::TranscribeCpp(session) => session.stream(&run_opts, &stream_opts),
+                // Unreachable in practice — `supports_streaming` is
+                // false for CrispASR models and `run_stream` refuses
+                // above — but the arm keeps the dispatch total: a
+                // CrispASR model asked to stream gets the same error
+                // any non-streaming model gets.
+                EngineSession::CrispAsr(_) => {
+                    return Err("this model does not support streaming".to_string());
+                }
+            };
+            match begun {
                 Ok(s) => break s,
                 Err(transcribe_cpp::Error::Unsupported(msg)) if hint.is_some() => {
                     retry_primary_language(&mut hint, &msg);

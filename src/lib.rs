@@ -2,6 +2,7 @@ pub mod assets;
 pub mod audio;
 pub mod backend;
 pub mod corrector;
+pub mod crispasr;
 pub mod engine;
 pub mod floating;
 pub mod ime;

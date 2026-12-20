@@ -72,6 +72,14 @@ NATIVE_LICENSE_TEXTS = {
     "transcribe-cpp-MIT.txt": (
         "86a53633b56f6b029d3cb42158bcc7aac0cdff898aceb13e83b93e368bbc4ac6"
     ),
+    # crispasr-MIT.txt == LICENSE of the CrispASR v0.8.61 release asset
+    # (crispasr-android-arm64-v8a.tar.gz, SHA-256 c997cbed…43aa3e9):
+    # the ggml MIT grant plus the Silero Team copyright line for the
+    # timestamp post-processing. CrispASR is compiled from its pinned
+    # source by scripts/build_crispasr.sh (migration piece M1).
+    "crispasr-MIT.txt": (
+        "aa918fb53ff1948e12cdae8136e045210fb6db222a1f6f0c14bad48e6de2100e"
+    ),
     "ggml-MIT.txt": (
         "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
     ),
@@ -85,7 +93,7 @@ NATIVE_LICENSE_TEXTS = {
 
 READMES = ["README.md"]
 LICENSE_TEXTS = [
-    "UPSTREAM-MIT.txt", "transcribe-cpp-MIT.txt",
+    "UPSTREAM-MIT.txt", "transcribe-cpp-MIT.txt", "crispasr-MIT.txt",
     "ggml-MIT.txt", "miniz-MIT.txt",
     "Apache-2.0.txt", "okhttp-NOTICE.txt",
     "LLVM-exception.txt", "libc++-NOTICE.txt",

@@ -108,6 +108,27 @@ not MIT, and not relicensed by this repository.
 ## 3. Native runtime dependencies
 
 - `transcribe-cpp` 0.6.0 — MIT; see [`licenses/transcribe-cpp-MIT.txt`](licenses/transcribe-cpp-MIT.txt).
+- `CrispASR` 0.8.61 — MIT (Copyright (c) 2023-2026 The ggml authors, and
+  Copyright (c) 2020-present Silero Team for the Silero timestamp
+  post-processing its licence file names); see
+  [`licenses/crispasr-MIT.txt`](licenses/crispasr-MIT.txt). CrispASR is the
+  second ASR runtime (migration piece M1, 2026-12-20): the Cohere
+  Transcribe v2 models run on it behind the engine's per-model dispatch,
+  because on `transcribe-cpp` the Nano loops hallucinated text over pure
+  silence while on CrispASR it emits nothing (measured on desktop and on
+  device in the model spike). It is compiled from the pinned source (tag
+  `v0.8.61`, commit `1c8cfaab997d4bec962faa0079798219f3af62b8`) by
+  `scripts/build_crispasr.sh` — the official prebuilt Android libraries
+  are 4 KB-aligned and fail this project's 16 KB alignment gate. It
+  brings its own `ggml` fork (MIT; see
+  [`licenses/ggml-MIT.txt`](licenses/ggml-MIT.txt)) as `libggml.so`,
+  `libggml-base.so` and `libggml-cpu.so`, and links the LLVM OpenMP
+  runtime `libomp.so` copied from Android NDK 28.2.13676358 (Apache-2.0
+  with LLVM exceptions; see [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+  and [`licenses/LLVM-exception.txt`](licenses/LLVM-exception.txt)). The
+  maintainer approved the adoption on 2026-12-20 under the house library
+  policy; the adoption check of the same day queried the OSV database
+  for the pinned commit: **no known vulnerabilities were returned**.
 - `ggml`, supplied by `transcribe-cpp` — MIT; see [`licenses/ggml-MIT.txt`](licenses/ggml-MIT.txt). Individual ggml sources also carry their merged
   contributors' copyright notices (including Intel Corporation, Arm Limited,
   the Mozilla Foundation, and the YaRN authors Jeffrey Quesnelle and Bowen
