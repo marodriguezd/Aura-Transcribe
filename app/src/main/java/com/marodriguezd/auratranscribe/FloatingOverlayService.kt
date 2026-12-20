@@ -2828,6 +2828,15 @@ class FloatingOverlayService : Service() {
 
     fun onTextTranscribed(text: String?, sessionId: Int) {
         postForSession(sessionId) {
+            // A final means something only while its session is
+            // still live: reset() settles the session back to IDLE
+            // without retiring its id, so a late or duplicated
+            // engine callback for an already settled dictation
+            // passes the id guard above and would deliver and
+            // record a second time. The other callbacks already
+            // demand their state (onPartialText asks isRecording);
+            // this one now asks for a live session.
+            if (!mSession.isActive()) return@postForSession
             if (text == null || text.trim().isEmpty()) {
                 resetTranscriptionState()
                 resetIdleChrome(getString(R.string.floating_status_ready))
