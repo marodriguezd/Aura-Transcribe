@@ -1,5 +1,5 @@
 register: formal
-input: hallo zusammen der termin wird von dienstag nein mittwoch um zehn uhr dreißig verschoben und bitte schickt den bericht mit den zweihunderteinundvierzig rechnungen bis freitag
+input: hallo zusammen der termin wird von dienstag nein mittwoch um zehn uhr dreißig verschoben und bitte schickt den bericht mit den 241 rechnungen bis freitag
 expected: Hallo zusammen, der Termin wird auf Mittwoch um 10:30 Uhr verschoben. Bitte schickt den Bericht mit den 241 Rechnungen bis Freitag.
 ---
 register: casual

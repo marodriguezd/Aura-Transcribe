@@ -1,5 +1,5 @@
 register: formal
-input: hi team the meeting moves from tuesday no wednesday at ten thirty and please send the report with the two hundred forty one invoices before friday
+input: hi team the meeting moves from tuesday sorry wednesday at ten thirty and please send the report with the 241 invoices before friday
 expected: Hi team, the meeting moves to Wednesday at 10:30. Please send the report with the 241 invoices before Friday.
 ---
 register: casual

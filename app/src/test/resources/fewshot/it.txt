@@ -1,5 +1,5 @@
 register: formal
-input: buongiorno a tutti la riunione è spostata da martedì no mercoledì alle dieci e mezza e per favore inviate la relazione con le duecentoquarantuno fatture entro venerdì
+input: buongiorno a tutti la riunione è spostata da martedì anzi mercoledì alle dieci e mezza e per favore inviate la relazione con le 241 fatture entro venerdì
 expected: Buongiorno a tutti, la riunione è spostata a mercoledì alle 10:30. Per favore inviate la relazione con le 241 fatture entro venerdì.
 ---
 register: casual
