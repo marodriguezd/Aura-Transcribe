@@ -1233,6 +1233,10 @@ pub fn last_substitutions_encoded() -> Option<String> {
 /// JNI pull for [`last_substitutions_encoded`], the companion of
 /// `nativeLastOriginal`: the history reads it on the delivery
 /// callback, next to the original (piece M7c).
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_AsrEngineBridge_nativeLastSubstitutions(
     mut env: JNIEnv,
