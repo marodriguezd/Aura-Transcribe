@@ -697,4 +697,5 @@
     <string name="about_gpl_line">Logiciel libre sous la licence publique générale GNU v3. Les avis et textes de licence ci-dessous sont ceux qui sont empaquetés avec l’application elle-même.</string>
     <string name="about_notices_title">Avis de tiers</string>
     <string name="about_licenses_title">Textes des licences</string>
+    <string name="ime_register_selector">Registre de dictée</string>
 </resources>

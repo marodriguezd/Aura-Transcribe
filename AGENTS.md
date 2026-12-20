@@ -763,6 +763,16 @@ What holds the IME's behaviour now:
 - Partials paint in the dictation card (unlike the bubble, §11.1);
   the status line is always localised — the raw engine status goes
   to the log only (PR #115).
+- The register selector (the maintainer's proposal of 2026-12-19,
+  built 2026-12-20): three house chips — Formal, Casual, Very
+  casual — centred in the panel under the status row, writing the
+  active prompt profile through `setActivePromptProfileId`, the
+  Style screen's own write. The selected chip follows
+  `StyleChips`' preselection rule (the implicit default base reads
+  as Casual; a custom profile selects no chip). A register only
+  shapes the refinement, so the row renders dimmed and takes no
+  taps while the AI Fix switch is off or unsynced
+  (`ImeRegisterSelector`).
 
 **Enforced by:** `scripts/check_jni_callbacks.py` and
 `scripts/check_jni_parity.py` for the boundary (§6); JVM tests

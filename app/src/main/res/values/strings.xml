@@ -732,4 +732,5 @@
     <string name="about_gpl_line">Free software under the GNU General Public License v3. The notices and license texts below are the ones packaged with the app itself.</string>
     <string name="about_notices_title">Third-party notices</string>
     <string name="about_licenses_title">License texts</string>
+    <string name="ime_register_selector">Dictation register</string>
 </resources>

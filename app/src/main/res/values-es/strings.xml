@@ -697,4 +697,5 @@
     <string name="about_gpl_line">Software libre bajo la Licencia Pública General GNU v3. Los avisos y textos de licencias siguientes son los que viajan empaquetados con la propia app.</string>
     <string name="about_notices_title">Avisos de terceros</string>
     <string name="about_licenses_title">Textos de las licencias</string>
+    <string name="ime_register_selector">Registro de dictado</string>
 </resources>

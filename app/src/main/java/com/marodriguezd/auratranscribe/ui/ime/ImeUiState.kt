@@ -39,6 +39,10 @@ data class ImeUiState(
     val ppEnabled: Boolean,
     /** Mic glyph choice: headset when a Bluetooth mic is routed. */
     val headsetIcon: Boolean,
+    /** The register selector's selected chip: one of
+     *  [ImeRegisterSelector.REGISTERS], or null when the active
+     *  profile is a custom one (no chip is the register then). */
+    val register: String?,
 ) {
     /** One rule, copied from `updateUiState()`: the cancel action is
      * visible exactly while recording or while a result is pending. */
@@ -59,6 +63,7 @@ data class ImeUiState(
             ppChecked = false,
             ppEnabled = false,
             headsetIcon = false,
+            register = null,
         )
     }
 }
@@ -77,6 +82,8 @@ data class ImeUiState(
  *   twin of `installRepeatKey`'s touch listener)
  * - [onEnter] → `ime_enter` (`sendEnterOrEditorAction`)
  * - [onPpToggle] → the switch's `OnCheckedChangeListener`
+ * - [onRegisterSelected] → a register chip's tap (writes the
+ *   active prompt profile, the Style screen's own write)
  */
 class ImeCallbacks(
     val onRecordTap: () -> Unit,
@@ -86,4 +93,5 @@ class ImeCallbacks(
     val onSpace: () -> Unit,
     val onEnter: () -> Unit,
     val onPpToggle: (Boolean) -> Unit,
+    val onRegisterSelected: (String) -> Unit,
 )

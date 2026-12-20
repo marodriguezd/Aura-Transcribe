@@ -697,4 +697,5 @@
     <string name="about_gpl_line">Freie Software unter der GNU General Public License v3. Die folgenden Hinweise und Lizenztexte sind die, die mit der App selbst ausgeliefert werden.</string>
     <string name="about_notices_title">Hinweise zu Dritten</string>
     <string name="about_licenses_title">Lizenztexte</string>
+    <string name="ime_register_selector">Diktierregister</string>
 </resources>

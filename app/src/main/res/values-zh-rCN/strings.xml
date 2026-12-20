@@ -718,4 +718,5 @@
     <string name="about_gpl_line">自由软件，采用 GNU 通用公共许可证 v3。以下声明和许可证文本就是随应用本身打包的那些。</string>
     <string name="about_notices_title">第三方声明</string>
     <string name="about_licenses_title">许可证文本</string>
+    <string name="ime_register_selector">听写语气</string>
 </resources>
