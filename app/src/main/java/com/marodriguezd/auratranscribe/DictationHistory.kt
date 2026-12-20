@@ -18,19 +18,27 @@ import java.util.regex.Pattern
  * exactly like the other plain markers.
  *
  * Format: one line per entry, newest first,
- * `<epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>]]]`.
+ * `<epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>[\t<base64(original text)>]]]]`.
  * Base64 keeps tabs and newlines inside a dictation from breaking the line
  * format, and malformed lines are skipped on load instead of failing the
  * whole history. The trailing fields are optional: files written before
  * they existed load with a `null` surface,
- * [UNKNOWN_DURATION_MS] and a `null` raw text, and the writer
- * only appends them when a surface, a duration or a raw text is known, so
+ * [UNKNOWN_DURATION_MS] and `null` raw and original texts, and the writer
+ * only appends them when a surface, a duration, a raw text or an original
+ * text is known, so
  * old and new lines mix freely in one file. The raw text is the transcript
  * as the surface received it from the ASR engine — the engine's cleanup
  * and proximity correction have already run on it — before refinement
  * and snippet expansion; it is stored only when it differs
  * from the delivered text (see [normalizeRawText]), so the history
- * screen can show what the pipeline changed. The file is capped at
+ * screen can show what the pipeline changed. The original text (piece
+ * M7) is one step further back: the ASR output before ANY correction
+ * stage ran, pulled from the engine at record time
+ * ([AsrEngineBridge.lastOriginal]); it is stored only when it differs
+ * from the raw text (or from the delivered text when no raw text is
+ * stored), so the history can show what the correction itself changed
+ * and a wrong term can be fixed in the dictionary from what was
+ * actually heard. The file is capped at
  * [MAX_ENTRIES] entries and each text at [MAX_TEXT_CHARS]
  * characters; the whole load → prepend → write cycle stays cheap because
  * recording runs on a background executor.
@@ -74,12 +82,13 @@ object DictationHistory {
         }
 
     /** One finished dictation. */
-    class Entry(
+    class Entry @JvmOverloads constructor(
         @JvmField val timestampMillis: Long,
         @JvmField val text: String,
         @JvmField val surface: String?,
         @JvmField val durationMs: Long,
-        @JvmField val rawText: String?
+        @JvmField val rawText: String?,
+        @JvmField val originalText: String? = null
     ) {
         constructor(timestampMillis: Long, text: String) :
             this(timestampMillis, text, null, UNKNOWN_DURATION_MS, null)
@@ -94,6 +103,11 @@ object DictationHistory {
         /** True when a distinct raw transcript is stored for comparison. */
         fun hasRawText(): Boolean {
             return rawText != null && rawText != text
+        }
+
+        /** True when the pre-correction original is stored (piece M7). */
+        fun hasOriginalText(): Boolean {
+            return originalText != null && originalText != (rawText ?: text)
         }
 
         /** Same stored entry: same timestamp and same text. */
@@ -136,10 +150,15 @@ object DictationHistory {
         if (context == null || text == null || text.trim { it <= ' ' }.isEmpty()) return
         val appContext = context.applicationContext
         val copy = text
+        // The pre-correction original is pulled HERE, on the delivery
+        // callback: the engine keeps only the latest one (piece M7a),
+        // so waiting for the executor could read a later dictation's
+        // original. The recording itself still runs on the executor.
+        val original = AsrEngineBridge.lastOriginal()
         RECORD_EXECUTOR.execute {
             record(
                 appContext.filesDir, copy, System.currentTimeMillis(),
-                surface, durationMs, rawText
+                surface, durationMs, rawText, original
             )
         }
     }
@@ -178,6 +197,24 @@ object DictationHistory {
         durationMs: Long,
         rawText: String?
     ): List<Entry> {
+        return record(filesDir, text, nowMillis, surface, durationMs, rawText, null)
+    }
+
+    /**
+     * Synchronous variant that also stores the pre-correction original
+     * (piece M7): the ASR output before the engine's cleanup and
+     * proximity stages ran, as pulled from the engine at record time.
+     */
+    @JvmStatic
+    fun record(
+        filesDir: File?,
+        text: String?,
+        nowMillis: Long,
+        surface: String?,
+        durationMs: Long,
+        rawText: String?,
+        originalText: String?
+    ): List<Entry> {
         synchronized(RECORD_LOCK) {
             val entries = load(filesDir)
             if (text == null || text.trim { it <= ' ' }.isEmpty()) return entries
@@ -185,10 +222,12 @@ object DictationHistory {
             if (trimmed.length > MAX_TEXT_CHARS) {
                 trimmed = trimmed.substring(0, MAX_TEXT_CHARS)
             }
+            val storedRaw = normalizeRawText(rawText, trimmed)
             entries.add(
                 0, Entry(
                     nowMillis, trimmed, surface, durationMs,
-                    normalizeRawText(rawText, trimmed)
+                    storedRaw,
+                    normalizeOriginalText(originalText, storedRaw ?: trimmed)
                 )
             )
             while (entries.size > MAX_ENTRIES) {
@@ -210,6 +249,24 @@ object DictationHistory {
         if (rawText == null || deliveredText == null) return null
         val trimmed = rawText.trim { it <= ' ' }
         if (trimmed.isEmpty() || trimmed == deliveredText) return null
+        if (trimmed.length > MAX_TEXT_CHARS) {
+            return trimmed.substring(0, MAX_TEXT_CHARS)
+        }
+        return trimmed
+    }
+
+    /**
+     * The stored form of the pre-correction original (piece M7): the
+     * same discipline as [normalizeRawText], against the text the
+     * correction stages produced — the stored raw text when there is
+     * one, the delivered text otherwise. An original that matches it
+     * means the correction changed nothing, so no copy is kept.
+     */
+    @JvmStatic
+    fun normalizeOriginalText(originalText: String?, correctedText: String?): String? {
+        if (originalText == null || correctedText == null) return null
+        val trimmed = originalText.trim { it <= ' ' }
+        if (trimmed.isEmpty() || trimmed == correctedText) return null
         if (trimmed.length > MAX_TEXT_CHARS) {
             return trimmed.substring(0, MAX_TEXT_CHARS)
         }
@@ -356,7 +413,20 @@ object DictationHistory {
                 rawText = null
             }
         }
-        return Entry(timestamp, text, surface, durationMs, rawText)
+        var originalText: String? = null
+        if (fields.size >= 6 && fields[5].isNotEmpty()) {
+            try {
+                val decoded = String(
+                    Base64.getDecoder().decode(fields[5]),
+                    StandardCharsets.UTF_8
+                )
+                // A corrupt original field costs the original, never the entry.
+                if (decoded.trim { it <= ' ' }.isNotEmpty()) originalText = decoded
+            } catch (e: IllegalArgumentException) {
+                originalText = null
+            }
+        }
+        return Entry(timestamp, text, surface, durationMs, rawText, originalText)
     }
 
     private fun write(filesDir: File?, entries: List<Entry>) {
@@ -370,22 +440,36 @@ object DictationHistory {
                     )
                 )
             if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS
-                || entry.rawText != null
+                || entry.rawText != null || entry.originalText != null
             ) {
                 sb.append('\t').append(entry.surface ?: "")
-                if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null) {
+                if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null
+                    || entry.originalText != null
+                ) {
                     // The duration slot stays (empty when unknown) whenever
                     // a raw text follows, so the fields stay positional.
                     sb.append('\t')
                     if (entry.durationMs != UNKNOWN_DURATION_MS) {
                         sb.append(entry.durationMs)
                     }
-                    if (entry.rawText != null) {
-                        sb.append('\t').append(
-                            Base64.getEncoder().encodeToString(
-                                entry.rawText.toByteArray(StandardCharsets.UTF_8)
+                    if (entry.rawText != null || entry.originalText != null) {
+                        // The raw slot likewise stays (empty when absent)
+                        // whenever an original text follows.
+                        sb.append('\t')
+                        if (entry.rawText != null) {
+                            sb.append(
+                                Base64.getEncoder().encodeToString(
+                                    entry.rawText.toByteArray(StandardCharsets.UTF_8)
+                                )
                             )
-                        )
+                        }
+                        if (entry.originalText != null) {
+                            sb.append('\t').append(
+                                Base64.getEncoder().encodeToString(
+                                    entry.originalText.toByteArray(StandardCharsets.UTF_8)
+                                )
+                            )
+                        }
                     }
                 }
             }

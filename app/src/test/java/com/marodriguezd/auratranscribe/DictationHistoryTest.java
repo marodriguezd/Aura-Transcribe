@@ -261,6 +261,61 @@ public class DictationHistoryTest {
     }
 
     @Test
+    public void originalTextRoundTripsThroughTheFile() {
+        // Piece M7: the original is what the recogniser heard before
+        // any correction; the raw is what the engine delivered after
+        // its stages; the entry keeps all three apart.
+        DictationHistory.record(dir, "polished final text", 5_000L,
+                DictationHistory.SURFACE_BUBBLE, 12_500L, "raw engine text",
+                "original heard text");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertEquals("polished final text", entries.get(0).text);
+        assertEquals("raw engine text", entries.get(0).rawText);
+        assertEquals("original heard text", entries.get(0).originalText);
+        assertTrue(entries.get(0).hasOriginalText());
+    }
+
+    @Test
+    public void originalTextRoundTripsWithoutRawSurfaceOrDuration() {
+        // The writer keeps the middle slots positional (empty) so an
+        // original with no surface, duration or raw still lands in
+        // field six.
+        DictationHistory.record(dir, "final only fields after", 5_000L,
+                null, DictationHistory.UNKNOWN_DURATION_MS, null,
+                "the original side");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertNull(entries.get(0).surface);
+        assertEquals(DictationHistory.UNKNOWN_DURATION_MS, entries.get(0).durationMs);
+        assertNull(entries.get(0).rawText);
+        assertEquals("the original side", entries.get(0).originalText);
+        assertTrue(entries.get(0).hasOriginalText());
+    }
+
+    @Test
+    public void originalMatchingTheCorrectedTextIsNotStored() {
+        // The baseline is the stored raw text: an original equal to it
+        // means the correction stages changed nothing.
+        DictationHistory.record(dir, "polished final text", 5_000L,
+                DictationHistory.SURFACE_POPUP, 1_000L, "corrected text",
+                "corrected text");
+        // With no raw text stored, the baseline is the delivered text.
+        DictationHistory.record(dir, "unchanged dictation", 6_000L,
+                DictationHistory.SURFACE_POPUP, 1_000L, null,
+                "unchanged dictation");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertNull(entries.get(0).originalText);
+        assertFalse(entries.get(0).hasOriginalText());
+        assertNull(entries.get(1).originalText);
+        assertFalse(entries.get(1).hasOriginalText());
+    }
+
+    @Test
     public void rawMatchingTheDeliveredTextIsNotStored() {
         DictationHistory.record(dir, "unchanged dictation", 5_000L,
                 DictationHistory.SURFACE_POPUP, 1_000L, "unchanged dictation");
