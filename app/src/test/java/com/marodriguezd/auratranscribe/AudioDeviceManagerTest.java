@@ -76,14 +76,14 @@ public class AudioDeviceManagerTest {
         assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_AUTO, new Object()));
         assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BLUETOOTH_ONLY, new Object()));
         assertFalse(AudioDeviceManager.acquireMicrophone(null, AudioDeviceManager.MIC_MODE_BUILTIN_ONLY, new Object()));
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, "unknown_mode"));
-        assertFalse(AudioDeviceManager.acquireMicrophone(null, null));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, "unknown_mode", new Object()));
+        assertFalse(AudioDeviceManager.acquireMicrophone(null, null, new Object()));
 
         // Multiple sequential and redundant releases must never throw and must
         // leave the routing flags cleared (idempotent release contract).
-        AudioDeviceManager.releaseMicrophone(null);
-        AudioDeviceManager.releaseMicrophone(null);
-        AudioDeviceManager.releaseMicrophone(null);
+        AudioDeviceManager.releaseMicrophone(null, new Object());
+        AudioDeviceManager.releaseMicrophone(null, new Object());
+        AudioDeviceManager.releaseMicrophone(null, new Object());
         assertFalse(AudioDeviceManager.isRoutingActive());
         assertFalse(AudioDeviceManager.isPrewarmed());
     }
