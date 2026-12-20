@@ -58,6 +58,49 @@ android {
         // `connectedDebugAndroidTest` runs them on a connected device. Without this runner
         // the platform default would silently skip AndroidJUnit4 classes.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // versionCode 76 = v1.3.10 (2026-12-20): the
+        // Nano migration. The default speech model is
+        // the Cohere Transcribe 2 Nano on a second
+        // native runtime, CrispASR 0.8.61 compiled from
+        // its pinned source (the official prebuilt
+        // libraries fail the 16 KB alignment gate),
+        // dispatched per model inside Engine at load;
+        // transcribe.cpp stays for the rest of the
+        // catalogue, Parakeet included as a
+        // downloadable alternative. The measured basis
+        // (A059, the maintainer's voice): ES WER 5.90%
+        // against Parakeet's 6.94%, about twice the
+        // speed, clean silence. The correction pipeline
+        // is Handy's, ported literally: the
+        // deterministic proximity stage (n-grams,
+        // Levenshtein + Soundex at a 30% discount,
+        // threshold 0.18) runs pre-LLM in the single
+        // position and is the only stage that replaces
+        // words; the deterministic cleanup gains
+        // Handy's two filler tiers and its stutter
+        // collapse. The history keeps the original
+        // wording beside the final text, marks the
+        // pairs the proximity stage placed, and records
+        // a dictation that failed (the bubble wires its
+        // terminal engine error) instead of letting it
+        // vanish. The bubble offers a five-second copy
+        // of the delivered text after each delivery.
+        // The pack table is rebuilt on the M10 audit:
+        // Super Lite (Canary alone, its card stating
+        // the missing Italian/Chinese), Basic (Nano
+        // alone), Standard (Nano + Qwen3-0.6B),
+        // IME/Subtitles (Nemotron + Qwen3-0.6B),
+        // Maximum (Whisper Turbo + Qwen3-0.6B); an
+        // install whose active model is a Parakeet
+        // resolves to the Nano when the Nano is
+        // already downloaded, history, dictionary and
+        // settings untouched and old files kept. The
+        // dictionary's term chips turn tonal, discarding
+        // a learned suggestion asks first, and the
+        // bottom bar's block sits ~3 dp from the glass
+        // edge like Mountain's. Handy's MIT attribution
+        // ships in the third-party notices. Updates
+        // 1.3.9 in place: same identity, same key.
         // versionCode 75 = v1.3.9 (2026-12-19): the
         // refinement release — two points from Miguel's
         // verdict on the installed 1.3.8. Grouped blocks
@@ -385,8 +428,8 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 75
-        versionName = "1.3.9"
+        versionCode = 76
+        versionName = "1.3.10"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
