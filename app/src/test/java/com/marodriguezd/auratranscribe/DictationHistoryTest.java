@@ -316,6 +316,55 @@ public class DictationHistoryTest {
     }
 
     @Test
+    public void substitutionsRoundTripThroughTheFile() {
+        // Piece M7c: the encoded proximity pairs ride as the seventh
+        // field, beside the original they were claimed from.
+        String encoded = "kubernets\u0001Kubernetes";
+        DictationHistory.record(dir, "uso Kubernetes a diario", 5_000L,
+                DictationHistory.SURFACE_BUBBLE, 12_500L, "uso Kubernetes a diario",
+                "uso kubernets a diario", encoded);
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertEquals(encoded, entries.get(0).substitutions);
+        assertTrue(entries.get(0).hasSubstitutions());
+        assertEquals("uso kubernets a diario", entries.get(0).originalText);
+    }
+
+    @Test
+    public void substitutionsRoundTripWithoutEarlierOptionalFields() {
+        // The writer keeps every middle slot positional (empty) so a
+        // substitutions field with nothing before it still lands in
+        // field seven.
+        DictationHistory.record(dir, "final only fields after", 5_000L,
+                null, DictationHistory.UNKNOWN_DURATION_MS, null, null,
+                "oído\u0001escrito\u0002otro\u0001par");
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(1, entries.size());
+        assertNull(entries.get(0).surface);
+        assertNull(entries.get(0).rawText);
+        assertNull(entries.get(0).originalText);
+        assertEquals("oído\u0001escrito\u0002otro\u0001par", entries.get(0).substitutions);
+        assertTrue(entries.get(0).hasSubstitutions());
+    }
+
+    @Test
+    public void blankSubstitutionsAreNotStored() {
+        DictationHistory.record(dir, "final one", 5_000L,
+                DictationHistory.SURFACE_SERVICE, 1_000L, null, null, "   ");
+        DictationHistory.record(dir, "final two", 6_000L,
+                DictationHistory.SURFACE_SERVICE, 1_000L, null, null, null);
+
+        List<DictationHistory.Entry> entries = DictationHistory.load(dir);
+        assertEquals(2, entries.size());
+        assertNull(entries.get(0).substitutions);
+        assertFalse(entries.get(0).hasSubstitutions());
+        assertNull(entries.get(1).substitutions);
+        assertFalse(entries.get(1).hasSubstitutions());
+    }
+
+    @Test
     public void rawMatchingTheDeliveredTextIsNotStored() {
         DictationHistory.record(dir, "unchanged dictation", 5_000L,
                 DictationHistory.SURFACE_POPUP, 1_000L, "unchanged dictation");

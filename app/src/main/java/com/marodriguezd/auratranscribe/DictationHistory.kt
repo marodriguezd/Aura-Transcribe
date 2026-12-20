@@ -18,7 +18,10 @@ import java.util.regex.Pattern
  * exactly like the other plain markers.
  *
  * Format: one line per entry, newest first,
- * `<epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>[\t<base64(original text)>]]]]`.
+ * `<epochMillis>\t<base64(UTF-8 text)>[\t<surface>[\t<durationMs>[\t<base64(raw text)>[\t<base64(original text)>[\t<base64(substitutions)>]]]]]`.
+ * The substitutions field holds the engine-encoded proximity pairs
+ * (piece M7c, see [AsrEngineBridge.lastSubstitutions]) the dictation
+ * claimed, so the original view can underline them.
  * Base64 keeps tabs and newlines inside a dictation from breaking the line
  * format, and malformed lines are skipped on load instead of failing the
  * whole history. The trailing fields are optional: files written before
@@ -88,7 +91,8 @@ object DictationHistory {
         @JvmField val surface: String?,
         @JvmField val durationMs: Long,
         @JvmField val rawText: String?,
-        @JvmField val originalText: String? = null
+        @JvmField val originalText: String? = null,
+        @JvmField val substitutions: String? = null
     ) {
         constructor(timestampMillis: Long, text: String) :
             this(timestampMillis, text, null, UNKNOWN_DURATION_MS, null)
@@ -108,6 +112,11 @@ object DictationHistory {
         /** True when the pre-correction original is stored (piece M7). */
         fun hasOriginalText(): Boolean {
             return originalText != null && originalText != (rawText ?: text)
+        }
+
+        /** True when the dictation claimed proximity substitutions (M7c). */
+        fun hasSubstitutions(): Boolean {
+            return substitutions != null
         }
 
         /** Same stored entry: same timestamp and same text. */
@@ -154,11 +163,13 @@ object DictationHistory {
         // callback: the engine keeps only the latest one (piece M7a),
         // so waiting for the executor could read a later dictation's
         // original. The recording itself still runs on the executor.
+        // The claimed substitutions travel with it (piece M7c).
         val original = AsrEngineBridge.lastOriginal()
+        val substitutions = AsrEngineBridge.lastSubstitutions()
         RECORD_EXECUTOR.execute {
             record(
                 appContext.filesDir, copy, System.currentTimeMillis(),
-                surface, durationMs, rawText, original
+                surface, durationMs, rawText, original, substitutions
             )
         }
     }
@@ -215,6 +226,26 @@ object DictationHistory {
         rawText: String?,
         originalText: String?
     ): List<Entry> {
+        return record(
+            filesDir, text, nowMillis, surface, durationMs, rawText, originalText, null
+        )
+    }
+
+    /**
+     * Synchronous variant that also stores the encoded proximity
+     * substitutions the dictation claimed (piece M7c).
+     */
+    @JvmStatic
+    fun record(
+        filesDir: File?,
+        text: String?,
+        nowMillis: Long,
+        surface: String?,
+        durationMs: Long,
+        rawText: String?,
+        originalText: String?,
+        substitutions: String?
+    ): List<Entry> {
         synchronized(RECORD_LOCK) {
             val entries = load(filesDir)
             if (text == null || text.trim { it <= ' ' }.isEmpty()) return entries
@@ -227,7 +258,8 @@ object DictationHistory {
                 0, Entry(
                     nowMillis, trimmed, surface, durationMs,
                     storedRaw,
-                    normalizeOriginalText(originalText, storedRaw ?: trimmed)
+                    normalizeOriginalText(originalText, storedRaw ?: trimmed),
+                    normalizeSubstitutions(substitutions)
                 )
             )
             while (entries.size > MAX_ENTRIES) {
@@ -267,6 +299,23 @@ object DictationHistory {
         if (originalText == null || correctedText == null) return null
         val trimmed = originalText.trim { it <= ' ' }
         if (trimmed.isEmpty() || trimmed == correctedText) return null
+        if (trimmed.length > MAX_TEXT_CHARS) {
+            return trimmed.substring(0, MAX_TEXT_CHARS)
+        }
+        return trimmed
+    }
+
+    /**
+     * The stored form of the encoded substitutions (piece M7c): the
+     * engine's encoding verbatim — trimmed, capped, and null when the
+     * dictation claimed none (the engine already answers null then;
+     * this guards direct callers and blank encodings).
+     */
+    @JvmStatic
+    fun normalizeSubstitutions(substitutions: String?): String? {
+        if (substitutions == null) return null
+        val trimmed = substitutions.trim { it <= ' ' }
+        if (trimmed.isEmpty()) return null
         if (trimmed.length > MAX_TEXT_CHARS) {
             return trimmed.substring(0, MAX_TEXT_CHARS)
         }
@@ -426,7 +475,20 @@ object DictationHistory {
                 originalText = null
             }
         }
-        return Entry(timestamp, text, surface, durationMs, rawText, originalText)
+        var substitutions: String? = null
+        if (fields.size >= 7 && fields[6].isNotEmpty()) {
+            try {
+                val decoded = String(
+                    Base64.getDecoder().decode(fields[6]),
+                    StandardCharsets.UTF_8
+                )
+                // A corrupt substitutions field costs the pairs, never the entry.
+                if (decoded.trim { it <= ' ' }.isNotEmpty()) substitutions = decoded
+            } catch (e: IllegalArgumentException) {
+                substitutions = null
+            }
+        }
+        return Entry(timestamp, text, surface, durationMs, rawText, originalText, substitutions)
     }
 
     private fun write(filesDir: File?, entries: List<Entry>) {
@@ -441,10 +503,11 @@ object DictationHistory {
                 )
             if (entry.surface != null || entry.durationMs != UNKNOWN_DURATION_MS
                 || entry.rawText != null || entry.originalText != null
+                || entry.substitutions != null
             ) {
                 sb.append('\t').append(entry.surface ?: "")
                 if (entry.durationMs != UNKNOWN_DURATION_MS || entry.rawText != null
-                    || entry.originalText != null
+                    || entry.originalText != null || entry.substitutions != null
                 ) {
                     // The duration slot stays (empty when unknown) whenever
                     // a raw text follows, so the fields stay positional.
@@ -452,9 +515,12 @@ object DictationHistory {
                     if (entry.durationMs != UNKNOWN_DURATION_MS) {
                         sb.append(entry.durationMs)
                     }
-                    if (entry.rawText != null || entry.originalText != null) {
+                    if (entry.rawText != null || entry.originalText != null
+                        || entry.substitutions != null
+                    ) {
                         // The raw slot likewise stays (empty when absent)
-                        // whenever an original text follows.
+                        // whenever a later field follows, and so does the
+                        // original slot before the substitutions.
                         sb.append('\t')
                         if (entry.rawText != null) {
                             sb.append(
@@ -463,12 +529,22 @@ object DictationHistory {
                                 )
                             )
                         }
-                        if (entry.originalText != null) {
-                            sb.append('\t').append(
-                                Base64.getEncoder().encodeToString(
-                                    entry.originalText.toByteArray(StandardCharsets.UTF_8)
+                        if (entry.originalText != null || entry.substitutions != null) {
+                            sb.append('\t')
+                            if (entry.originalText != null) {
+                                sb.append(
+                                    Base64.getEncoder().encodeToString(
+                                        entry.originalText.toByteArray(StandardCharsets.UTF_8)
+                                    )
                                 )
-                            )
+                            }
+                            if (entry.substitutions != null) {
+                                sb.append('\t').append(
+                                    Base64.getEncoder().encodeToString(
+                                        entry.substitutions.toByteArray(StandardCharsets.UTF_8)
+                                    )
+                                )
+                            }
                         }
                     }
                 }

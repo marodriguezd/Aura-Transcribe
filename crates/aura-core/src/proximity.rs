@@ -284,9 +284,31 @@ fn find_best_match(
 /// the span (Aura's pair sovereignty — pairs are group one, terms
 /// group two). A single group reduces to Handy's
 /// `apply_custom_words` exactly.
+/// One substitution the stage claimed: the heard n-gram as it stood
+/// in the input text, and the replacement as it landed (the entry's
+/// replacement with the first word's case pattern applied, without
+/// the span's outer punctuation, which stays in place around it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Substitution {
+    pub heard: String,
+    pub written: String,
+}
+
 pub fn apply_entry_groups(text: &str, groups: &[&[ProximityEntry]], threshold: f64) -> String {
+    apply_entry_groups_with_substitutions(text, groups, threshold).0
+}
+
+/// [`apply_entry_groups`], additionally returning every substitution
+/// it claimed, in text order (piece M7c: the history underlines them
+/// in the entry's original view). The corrected text is identical to
+/// the plain function's — this is the single implementation.
+pub fn apply_entry_groups_with_substitutions(
+    text: &str,
+    groups: &[&[ProximityEntry]],
+    threshold: f64,
+) -> (String, Vec<Substitution>) {
     if groups.iter().all(|g| g.is_empty()) {
-        return text.to_string();
+        return (text.to_string(), Vec::new());
     }
 
     // The scan must interleave the groups per position, so this runs
@@ -306,6 +328,7 @@ pub fn apply_entry_groups(text: &str, groups: &[&[ProximityEntry]], threshold: f
 
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut result = Vec::new();
+    let mut substitutions = Vec::new();
     let mut i = 0;
 
     while i < words.len() {
@@ -350,6 +373,10 @@ pub fn apply_entry_groups(text: &str, groups: &[&[ProximityEntry]], threshold: f
             let (prefix, _) = extract_punctuation(ngram_words[0]);
             let (_, suffix) = extract_punctuation(ngram_words[n - 1]);
             let corrected = preserve_case_pattern(ngram_words[0], &entry.replacement);
+            substitutions.push(Substitution {
+                heard: ngram_words.join(" "),
+                written: corrected.clone(),
+            });
             result.push(format!("{}{}{}", prefix, corrected, suffix));
             i += n;
         } else {
@@ -358,7 +385,7 @@ pub fn apply_entry_groups(text: &str, groups: &[&[ProximityEntry]], threshold: f
         }
     }
 
-    result.join(" ")
+    (result.join(" "), substitutions)
 }
 
 /// Applies custom word corrections to transcribed text using fuzzy
@@ -518,6 +545,54 @@ mod tests {
         let result = apply_custom_words(text, &custom_words, 0.5);
         assert!(result.contains("ChargeBee,"), "unexpected result: {result}");
         assert!(!result.contains("Charge B"));
+    }
+
+    #[test]
+    fn test_instrumented_variant_matches_plain_and_reports_pairs() {
+        // Piece M7c: the instrumented variant is the single
+        // implementation — same corrected text as the plain function,
+        // plus the claimed pairs in text order. The heard side is the
+        // span as it stood, punctuation included ("Charge B,"), so
+        // the history can find it verbatim in the entry's original.
+        let charge: Vec<ProximityEntry> = ["ChargeBee"]
+            .iter()
+            .map(|w| ProximityEntry::term(w))
+            .collect();
+        let text = "il cui nome è Charge B, che permette";
+        let (corrected, substitutions) =
+            apply_entry_groups_with_substitutions(text, &[&charge], 0.5);
+        assert_eq!(corrected, apply_entry_groups(text, &[&charge], 0.5));
+        assert_eq!(
+            substitutions,
+            vec![Substitution {
+                heard: "Charge B,".to_string(),
+                written: "ChargeBee".to_string(),
+            }]
+        );
+
+        let kube: Vec<ProximityEntry> = ["Kubernetes"]
+            .iter()
+            .map(|w| ProximityEntry::term(w))
+            .collect();
+        let (corrected, substitutions) = apply_entry_groups_with_substitutions(
+            "uso kubernets a diario",
+            &[&kube],
+            PROXIMITY_THRESHOLD,
+        );
+        assert_eq!(corrected, "uso Kubernetes a diario");
+        assert_eq!(
+            substitutions,
+            vec![Substitution {
+                heard: "kubernets".to_string(),
+                written: "Kubernetes".to_string(),
+            }]
+        );
+
+        // No claim, no pairs.
+        let (unchanged, none) =
+            apply_entry_groups_with_substitutions("texto sin nada", &[&kube], 0.5);
+        assert_eq!(unchanged, "texto sin nada");
+        assert!(none.is_empty());
     }
 
     #[test]
