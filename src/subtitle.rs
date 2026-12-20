@@ -874,6 +874,54 @@ pub fn lost_job_marks_gap(is_final: bool) -> bool {
 mod tests {
     use super::*;
 
+    // Piece M2: the batch route is how a non-streaming model — the
+    // Cohere Nano over CrispASR since M1 — serves live subtitles.
+    // The selection lives or dies in these four combinations and in
+    // the stream-failure degradation; pin them so a refactor of the
+    // pipeline state cannot silently reroute the Nano to streaming
+    // (which its runtime refuses) or strand subtitles with no engine.
+    #[test]
+    fn loaded_streaming_model_streams() {
+        let state = SubtitlePipelineState::new(true, true);
+        assert_eq!(state.pipeline(), SubtitlePipeline::Streaming);
+        assert!(state.is_streaming());
+    }
+
+    #[test]
+    fn loaded_batch_model_takes_the_batch_pipeline() {
+        let state = SubtitlePipelineState::new(true, false);
+        assert_eq!(state.pipeline(), SubtitlePipeline::Batch);
+        assert!(!state.is_streaming());
+    }
+
+    #[test]
+    fn unloaded_engine_takes_the_batch_pipeline() {
+        for streaming in [true, false] {
+            let state = SubtitlePipelineState::new(false, streaming);
+            assert_eq!(state.pipeline(), SubtitlePipeline::Batch);
+        }
+    }
+
+    #[test]
+    fn stream_failure_degrades_to_batch_once() {
+        let mut state = SubtitlePipelineState::new(true, true);
+        assert!(state.on_stream_failure());
+        assert_eq!(state.pipeline(), SubtitlePipeline::Batch);
+        assert!(!state.on_stream_failure());
+    }
+
+    #[test]
+    fn batch_boundaries_queue_finals_and_drop_noise() {
+        assert_eq!(
+            boundary_action(SubtitlePipeline::Batch, MIN_SEGMENT_SAMPLES),
+            BoundaryAction::QueueFinal
+        );
+        assert_eq!(
+            boundary_action(SubtitlePipeline::Batch, MIN_SEGMENT_SAMPLES - 1),
+            BoundaryAction::DropNoise
+        );
+    }
+
     #[test]
     fn exact_fit_appended() {
         assert!(merge_fits(100, 50, 150));
