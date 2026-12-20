@@ -321,13 +321,7 @@ object DictationHistory {
      */
     @JvmStatic
     fun normalizeRawText(rawText: String?, deliveredText: String?): String? {
-        if (rawText == null || deliveredText == null) return null
-        val trimmed = rawText.trim { it <= ' ' }
-        if (trimmed.isEmpty() || trimmed == deliveredText) return null
-        if (trimmed.length > MAX_TEXT_CHARS) {
-            return trimmed.substring(0, MAX_TEXT_CHARS)
-        }
-        return trimmed
+        return normalizeOptionalCopy(rawText, deliveredText)
     }
 
     /**
@@ -339,9 +333,19 @@ object DictationHistory {
      */
     @JvmStatic
     fun normalizeOriginalText(originalText: String?, correctedText: String?): String? {
-        if (originalText == null || correctedText == null) return null
-        val trimmed = originalText.trim { it <= ' ' }
-        if (trimmed.isEmpty() || trimmed == correctedText) return null
+        return normalizeOptionalCopy(originalText, correctedText)
+    }
+
+    /**
+     * The shared shape of the two optional copies above (review R2):
+     * the copy is stored only when it exists and differs from the
+     * text it is compared against — trimmed, and capped at
+     * [MAX_TEXT_CHARS].
+     */
+    private fun normalizeOptionalCopy(value: String?, reference: String?): String? {
+        if (value == null || reference == null) return null
+        val trimmed = value.trim { it <= ' ' }
+        if (trimmed.isEmpty() || trimmed == reference) return null
         if (trimmed.length > MAX_TEXT_CHARS) {
             return trimmed.substring(0, MAX_TEXT_CHARS)
         }
