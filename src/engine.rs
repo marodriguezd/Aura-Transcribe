@@ -870,7 +870,12 @@ fn guard_stream_text(
     }
 }
 
-fn correct_or_raw(text: String, use_ephemeral: bool, dictation: bool) -> String {
+fn correct_or_raw(
+    text: String,
+    use_ephemeral: bool,
+    dictation: bool,
+    language: Option<String>,
+) -> String {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if dictation {
             // Dictation: the deterministic cleanup runs first
@@ -891,7 +896,7 @@ fn correct_or_raw(text: String, use_ephemeral: bool, dictation: bool) -> String 
             // returns the raw transcript if any stage panics — no
             // polishing stage may eat a dictation.
             let cleaned = if crate::corrector::cleanup_enabled() {
-                crate::corrector::clean_dictation(&text)
+                crate::corrector::clean_dictation(&text, language.as_deref())
             } else {
                 text.clone()
             };
@@ -974,9 +979,13 @@ fn transcribe_shared_with_task(
             .transcribe_with_task(samples, task)
     });
 
+    let language = engine
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .effective_language();
     let result = result.map(|text| {
         stash_last_original(&text);
-        correct_or_raw(text, use_ephemeral, dictation)
+        correct_or_raw(text, use_ephemeral, dictation, language)
     });
     log::info!(
         "transcribed {:.1}s audio in {:.2}s",
@@ -1021,11 +1030,16 @@ fn stream_shared(
                 .run_stream(surface, rx, drain, on_partial)
         },
     );
+    let language = engine
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .effective_language();
     result.map(|text| {
         correct_or_raw(
             text,
             surface != StreamSurface::Subtitle,
             surface == StreamSurface::Dictation,
+            language,
         )
     })
 }

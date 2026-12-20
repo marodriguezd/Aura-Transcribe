@@ -240,7 +240,19 @@ different pipeline.
    filler/repetition removal, spacing and capitalization, the spoken
    punctuation/break commands and scratch-that, and number-word→digit
    conversion of unambiguous ES/EN cardinal compositions (two words or
-   more; lone number words and guarded literal uses stay words).
+   more; lone number words and guarded literal uses stay words). The
+   filler lists are Handy's two tiers, ported literally (MIT; piece M9
+   of the Nano migration): a universal tier applied always, and a
+   per-language gated tier applied only with language evidence — the
+   engine's effective language (pinned model language, else the
+   device-language fallback); without evidence the gated tier fails
+   closed. Aura's one extension is an `es` gated entry (`eh`, a pure
+   interjection in Spanish) where Handy ships no profile. A run of
+   three or more identical words collapses to one (Handy's stutter
+   rule; two repetitions are respected), and a text with no
+   alphanumeric character at all is discarded as silence. A custom
+   filler list, if one is ever supplied, replaces both tiers
+   (`clean_dictation_with`); no surface supplies one today.
    Scratch-that inside one text only ever drops that text's last
    sentence; a dictation that is the command alone is a separate shape
    the cleanup leaves literal and `cleanup::is_scratch_command` reports
