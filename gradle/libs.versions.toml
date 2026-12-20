@@ -29,6 +29,19 @@ mlkitTranslate = "17.0.3"
 # (OSV: no known vulnerabilities for the artifacts or their resolved
 # transitives). 2.2.0 is the version the polish audit measured.
 haze = "2.2.0"
+# Compose Preview Screenshot Testing (Google / AOSP): the official
+# host-side render harness of piece R1, route A — @PreviewTest previews
+# in the screenshotTest source set rendered to reference PNGs, drift
+# against a committed reference failing validateDebugScreenshotTest.
+# The plugin is versioned on its own 0.0.1-alpha line (it does not track
+# AGP); 0.0.1-alpha16 is the latest published and the version the
+# official documentation pairs with AGP >= 8.5 (this repo pins AGP
+# 9.4.1). Its plugin POM depends only on kotlin-stdlib — no AGP drag
+# (the Paparazzi conflict recorded in PR #234). Test-only; never
+# packaged. Apache-2.0, adopted under the maintainer's library policy
+# by his decision of 2026-12-20, after the known-vulnerability check
+# recorded in THIRD_PARTY_NOTICES.md §4.
+screenshot = "0.0.1-alpha16"
 securityCrypto = "1.1.0-alpha06"
 junit = "4.13.2"
 json = "20240303"
@@ -57,6 +70,7 @@ haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
 junit = { module = "junit:junit", version.ref = "junit" }
+screenshot-validation-api = { module = "com.android.tools.screenshot:screenshot-validation-api", version.ref = "screenshot" }
 json = { module = "org.json:json", version.ref = "json" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlin-stdlib-jdk7 = { module = "org.jetbrains.kotlin:kotlin-stdlib-jdk7", version.ref = "kotlin" }
@@ -71,6 +85,7 @@ androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 
 [plugins]
+screenshot = { id = "com.android.compose.screenshot", version.ref = "screenshot" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-asset-pack = { id = "com.android.asset-pack", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

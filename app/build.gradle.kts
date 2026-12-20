@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.screenshot)
     id("com.github.jk1.dependency-license-report") version "3.1.4"
 }
 
@@ -23,6 +24,11 @@ licenseReport {
 
 android {
     namespace = "com.marodriguezd.auratranscribe"
+    // Compose Preview Screenshot Testing (piece R1, route A): opt this
+    // module into the official plugin's screenshotTest source set. The
+    // matching gradle.properties switch sits next to the other
+    // android.* flags; the tool's documented setup requires both.
+    experimentalProperties["android.experimental.enableScreenshotTest"] = true
     // Android 17 (API 37). The app identity is `com.marodriguezd.auratranscribe`
     // (Miguel's standard pattern across his apps): the Java namespace here, the
     // `applicationId` below and the JNI symbol contract
@@ -665,6 +671,16 @@ dependencies {
     // has no arm64 device — see AGENTS.md §3).
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+
+    // Screenshot tests (piece R1, route A): the official Compose Preview
+    // Screenshot Testing harness — @PreviewTest previews under
+    // src/screenshotTest render to reference PNGs on the host, and
+    // validateDebugScreenshotTest fails on drift against a committed
+    // reference. Test-only; never packaged. Apache-2.0 (AOSP); the
+    // adoption and vulnerability check are recorded in
+    // THIRD_PARTY_NOTICES.md §4.
+    screenshotTestImplementation(libs.screenshot.validation.api)
+    screenshotTestImplementation(libs.androidx.compose.ui.tooling)
 
     // Material/AppCompat transitively pull the legacy kotlin-stdlib-jdk7/jdk8:1.6.21
     // (via kotlinx-coroutines-android), whose classes were folded into
