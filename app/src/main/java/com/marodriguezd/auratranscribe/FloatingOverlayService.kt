@@ -2743,10 +2743,18 @@ class FloatingOverlayService : Service() {
         postForSession(sessionId) {
             mLastStatus = status ?: ""
             if (mLastStatus.startsWith("Error")) {
-                if (NativeSessionPolicy.shouldCancelOnTerminalError(
-                        mLastStatus, mSession.isRecording(), mSession.isResultPending()
+                val terminal = NativeSessionPolicy.shouldCancelOnTerminalError(
+                    mLastStatus, mSession.isRecording(), mSession.isResultPending()
+                )
+                if (terminal) {
+                    // A dictation was in flight and the engine killed
+                    // it: the history gains the failed entry (M7c-4),
+                    // so the attempt is visible instead of vanishing.
+                    // The predicate goes false once the session below
+                    // resets, so a repeated error records nothing more.
+                    DictationHistory.recordFailed(
+                        this@FloatingOverlayService, DictationHistory.SURFACE_BUBBLE
                     )
-                ) {
                     mSession.invalidate()
                     try {
                         cancelRecording()
