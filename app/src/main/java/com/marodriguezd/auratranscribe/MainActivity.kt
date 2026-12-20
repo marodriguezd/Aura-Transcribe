@@ -203,10 +203,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    /** First-run download states: completion loads the engine, as before. */
+    /** First-run download states: completion loads the engine, as
+     *  before. Each snapshot is routed to exactly one handler — a
+     *  pack snapshot belongs to the pack wait, a loose one to the
+     *  model wait; feeding both (and letting one delegate to the
+     *  other) processed a pack's terminal state twice (tanda C
+     *  M10). */
     private val firstRunDownloadListener = ModelDownloadService.Listener { snapshot ->
-        onFirstRunDownloadState(snapshot)
-        onFirstRunPackState(snapshot)
+        if (pendingFirstRunPackTitle != null || snapshot.packTitle != null) {
+            onFirstRunPackState(snapshot)
+        } else {
+            onFirstRunDownloadState(snapshot)
+        }
     }
 
     /** Backup export (Settings card): the user picks the destination
@@ -333,6 +341,15 @@ class MainActivity : AppCompatActivity() {
     /** The pipeline card's armed fix, or null while none is offered. */
     private var homePipelineFixAction: (() -> Unit)? = null
     private val homePipelineGeneration = AtomicInteger()
+
+    /** Load generations for the history and style sections (tanda
+     *  C M14): each load captures its generation and only the
+     *  latest may paint, the home pipeline's discipline extended
+     *  to the two loads that lacked it — two overlapping loads
+     *  could otherwise complete out of order and repaint stale
+     *  state (a deleted entry briefly resurrected). */
+    private val historyGeneration = AtomicInteger()
+    private val styleGeneration = AtomicInteger()
 
     /** Full, unfiltered history as last loaded; the screen renders a
      *  search-filtered view of it (feat/history-complete). */
@@ -555,6 +572,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadStyleSection() {
         val settings = styleSettings ?: return
         val contexts = styleContexts ?: return
+        val generation = styleGeneration.incrementAndGet()
         runStyleIo {
             val ids = settings.promptProfileIds
             val rules = contexts.loadAll()
@@ -562,6 +580,7 @@ class MainActivity : AppCompatActivity() {
             val autoContext = contexts.isAutoActive
             val activeProfile = settings.activePromptProfileId
             runOnUiThread {
+                if (generation != styleGeneration.get()) return@runOnUiThread
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 promptProfileIds.clear()
                 if (ids != null) promptProfileIds.addAll(ids)
@@ -1726,9 +1745,12 @@ class MainActivity : AppCompatActivity() {
     /** Loads the history off the UI thread; the file is small but disk I/O
      *  never belongs on the main thread (StrictMode, AGENTS.md §7). */
     private fun refreshHistory() {
+        val generation = historyGeneration.incrementAndGet()
         Thread({
             val entries = DictationHistory.load(filesDir)
-            runOnUiThread { renderHistory(entries) }
+            runOnUiThread {
+                if (generation == historyGeneration.get()) renderHistory(entries)
+            }
         }, "dictation-history-load").start()
     }
 
@@ -1750,10 +1772,13 @@ class MainActivity : AppCompatActivity() {
 
     /** Per-entry delete: store mutation and reload run off the UI thread. */
     private fun deleteHistoryEntry(entry: DictationHistory.Entry) {
+        val generation = historyGeneration.incrementAndGet()
         Thread({
             DictationHistory.deleteEntry(filesDir, entry)
             val entries = DictationHistory.load(filesDir)
-            runOnUiThread { renderHistory(entries) }
+            runOnUiThread {
+                if (generation == historyGeneration.get()) renderHistory(entries)
+            }
         }, "dictation-history-delete").start()
     }
 
@@ -2196,10 +2221,6 @@ class MainActivity : AppCompatActivity() {
 
     /** States of the first-run download this screen is waiting on. */
     private fun onFirstRunDownloadState(snapshot: ModelDownloadService.Snapshot) {
-        if (pendingFirstRunPackTitle != null) {
-            onFirstRunPackState(snapshot)
-            return
-        }
         if (isDestroyed || pendingFirstRunKey == null
             || snapshot.kind != ModelDownloadService.Kind.ASR
             || pendingFirstRunKey != snapshot.modelKey
