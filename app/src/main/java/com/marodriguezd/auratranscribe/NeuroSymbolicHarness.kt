@@ -17,7 +17,8 @@ object NeuroSymbolicHarness {
             "filler words, and spoken self-corrections. Turn quantities expressed " +
             "in words into digits when they are unambiguous. Keep the exact " +
             "language, meaning, negations, numbers already written as digits, " +
-            "URLs, emails, and technical identifiers unchanged. Output ONLY the " +
+            "URLs, emails, and technical identifiers unchanged, and never replace " +
+            "a word with a different word. Output ONLY the " +
             "cleaned text with no preamble, quotes, or explanation."
 
     private val STUTTER_PATTERN: Pattern = Pattern.compile(
