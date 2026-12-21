@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -178,6 +179,15 @@ fun SettingsScreen(
             )
         }
         item {
+            VoiceBanner(
+                state = state,
+                onVoiceGrantClick = onVoiceGrantClick,
+                onVoiceTryClick = onVoiceTryClick,
+                onVoiceHelpClick = onVoiceHelpClick,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        item {
             SettingsGroup(R.string.settings_tab_appearance, top = 8.dp) {
                 ValueRow(
                     label = stringResource(R.string.setting_theme),
@@ -197,65 +207,6 @@ fun SettingsScreen(
         }
         item {
             SettingsGroup(R.string.settings_tab_voice) {
-                Row(
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mic),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.section_voice),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(start = 12.dp).weight(1f),
-                    )
-                    Icon(
-                        painter = painterResource(
-                            if (state.voiceReady) {
-                                R.drawable.ic_check_circle
-                            } else {
-                                R.drawable.ic_error
-                            }
-                        ),
-                        contentDescription = null,
-                        tint = if (state.voiceReady) {
-                            colorResource(R.color.status_ok)
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-                Text(
-                    text = state.voiceMessage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-                if (state.voiceGrantVisible) {
-                    AuraButton(
-                        onClick = onVoiceGrantClick,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    ) {
-                        Text(stringResource(R.string.btn_voice_grant))
-                    }
-                }
-                AuraButton(
-                    onClick = onVoiceTryClick,
-                    enabled = state.voiceTryEnabled,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.btn_voice_try))
-                }
-                AuraTextButton(
-                    onClick = onVoiceHelpClick,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.btn_voice_help))
-                }
                 Row(
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -282,18 +233,17 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
-                AuraButton(
+                ValueRow(
+                    label = stringResource(R.string.btn_overlay_permission),
+                    value = null,
                     onClick = onOverlayPermissionClick,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.btn_overlay_permission))
-                }
-                AuraButton(
+                )
+                AuraBlockDivider()
+                ValueRow(
+                    label = stringResource(R.string.btn_accessibility_permission),
+                    value = null,
                     onClick = onAccessibilityPermissionClick,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                ) {
-                    Text(stringResource(R.string.btn_accessibility_permission))
-                }
+                )
                 Text(
                     text = stringResource(R.string.desc_floating_accessibility_gain),
                     style = MaterialTheme.typography.bodyMedium,
@@ -624,6 +574,94 @@ private fun languageLabel(tag: String): String =
 // with the card's own inset. The five groups render through this
 // one shape, in the pinned order the contract test holds
 // (SettingsVisualContractTest).
+/** The voice state as a filled banner (redesign A, 2026-12-21):
+ *  the most actionable fact in Settings — is the voice ready —
+ *  stops whispering from a 28 dp icon inside a group and heads
+ *  the screen instead. Ready wears the secondary register (the
+ *  live colour) with the state sentence as its title and the
+ *  active model under it; not ready wears the tertiary
+ *  container, the attention register. Its actions are text
+ *  buttons on the banner: Try when ready, Grant when the grant
+ *  is missing, Help always. */
+@Composable
+private fun VoiceBanner(
+    state: SettingsState,
+    onVoiceGrantClick: () -> Unit,
+    onVoiceTryClick: () -> Unit,
+    onVoiceHelpClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ready = state.voiceReady
+    val content = if (ready) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    AuraGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        flat = true,
+        tint = if (ready) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.tertiaryContainer
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (ready) R.drawable.ic_check_circle else R.drawable.ic_error
+                ),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(28.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            ) {
+                Text(
+                    text = state.voiceMessage,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                )
+                if (state.modelStatus.isNotBlank()) {
+                    Text(
+                        text = state.modelStatus,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = content,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            if (state.voiceGrantVisible) {
+                AuraTextButton(onClick = onVoiceGrantClick) {
+                    Text(stringResource(R.string.btn_voice_grant), color = content)
+                }
+            }
+            if (ready) {
+                AuraTextButton(
+                    onClick = onVoiceTryClick,
+                    enabled = state.voiceTryEnabled,
+                ) {
+                    Text(stringResource(R.string.btn_voice_try), color = content)
+                }
+            }
+            AuraTextButton(onClick = onVoiceHelpClick) {
+                Text(stringResource(R.string.btn_voice_help), color = content)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SettingsGroup(
     @StringRes headingRes: Int,
@@ -632,7 +670,11 @@ private fun SettingsGroup(
 ) {
     Column {
         GroupHeading(headingRes, top = top)
-        AuraGlassSurface(modifier = Modifier.fillMaxWidth(), flat = true) {
+        AuraGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            flat = true,
+            tint = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 content()
             }
@@ -740,7 +782,7 @@ private fun SwitchRow(
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(

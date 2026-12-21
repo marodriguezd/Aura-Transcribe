@@ -41,11 +41,16 @@ class SettingsVisualContractTest {
             5,
             Regex("SettingsGroup\\(R\\.string\\.settings_tab_").findAll(source).count(),
         )
-        assertEquals(1, Regex("AuraGlassSurface\\(").findAll(source).count())
+        // Redesign A adds the second flat surface: the voice
+        // banner that heads the screen. The groups still share
+        // the one SettingsGroup shape.
+        assertEquals(2, Regex("AuraGlassSurface\\(").findAll(source).count())
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
         assertTrue(helper.contains("AuraGlassSurface("))
         assertTrue(helper.contains("flat = true"))
+        // Redesign A: the groups sit on the step that reads.
+        assertTrue(helper.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
@@ -80,14 +85,13 @@ class SettingsVisualContractTest {
         val source = screenSource()
         val inventory = listOf(
             "nav_settings",
+            "btn_voice_grant",
+            "btn_voice_try",
+            "btn_voice_help",
             "settings_tab_appearance",
             "setting_theme",
             "setting_language",
             "settings_tab_voice",
-            "section_voice",
-            "btn_voice_grant",
-            "btn_voice_try",
-            "btn_voice_help",
             "floating_card_title",
             "btn_overlay_permission",
             "btn_accessibility_permission",
