@@ -284,7 +284,7 @@ fn send_stream_input(state: &LiveSubtitleState, input: StreamInput) {
         // the drop is counted and logged (Rust B2).
         if tx.try_send(input).is_err() {
             let dropped = state.stream_dropped.fetch_add(1, Ordering::SeqCst) + 1;
-            if dropped == 1 || dropped % 500 == 0 {
+            if dropped == 1 || dropped.is_multiple_of(500) {
                 log::warn!("streaming audio queue full; dropped block #{dropped}");
             }
         }
