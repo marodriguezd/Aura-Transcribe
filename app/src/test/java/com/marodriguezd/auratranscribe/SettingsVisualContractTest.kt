@@ -85,9 +85,6 @@ class SettingsVisualContractTest {
         val source = screenSource()
         val inventory = listOf(
             "nav_settings",
-            "btn_voice_grant",
-            "btn_voice_try",
-            "btn_voice_help",
             "settings_tab_appearance",
             "setting_theme",
             "setting_language",
@@ -123,6 +120,13 @@ class SettingsVisualContractTest {
             "backup_export",
             "backup_import",
             "settings_footer_on_device",
+            // The voice banner renders first on screen, but its
+            // three action labels live in the VoiceBanner
+            // definition, which closes this file's screen section
+            // (redesign A, 2026-12-21).
+            "btn_voice_grant",
+            "btn_voice_try",
+            "btn_voice_help",
         )
         var previous = -1
         for (name in inventory) {
@@ -192,7 +196,10 @@ class SettingsVisualContractTest {
         val source = screenSource()
         assertFalse(source.contains("HorizontalDivider"))
         assertEquals(
-            9,
+            // 10 since redesign A: the Voice group's two
+            // permission rows take the same line between them
+            // now that they are rows like the rest.
+            10,
             Regex("AuraBlockDivider\\(").findAll(source).count(),
         )
         val appearance = source
