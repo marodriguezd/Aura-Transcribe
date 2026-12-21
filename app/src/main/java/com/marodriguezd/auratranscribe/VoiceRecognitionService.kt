@@ -9,8 +9,6 @@ import android.os.RemoteException
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.util.Log
-import java.io.File
-import java.util.Collections
 import java.util.function.Consumer
 
 class VoiceRecognitionService : RecognitionService() {
@@ -41,11 +39,7 @@ class VoiceRecognitionService : RecognitionService() {
      * [refreshSnippetsAsync] and reloaded whenever the
      * `snippets` marker changes on disk, so the delivery path
      * never does file I/O. */
-    @Volatile
-    private var mSnippets: List<SnippetStore.Snippet> = Collections.emptyList()
-
-    @Volatile
-    private var mSnippetsLoadedMtime = -1L
+    private val mSnippetCache = SnippetCache()
 
     override fun onCreate() {
         super.onCreate()
@@ -224,13 +218,7 @@ class VoiceRecognitionService : RecognitionService() {
      * at the latest — the same semantics as the bubble's cache.
      */
     private fun refreshSnippetsAsync() {
-        MarkerIo.executor().execute {
-            val file = File(filesDir, MarkerStore.SNIPPETS)
-            if (file.lastModified() == mSnippetsLoadedMtime) return@execute
-            val loaded = SnippetStore.load(filesDir)
-            mSnippets = loaded
-            mSnippetsLoadedMtime = file.lastModified()
-        }
+        mSnippetCache.refreshAsync(filesDir)
     }
 
     /**
@@ -254,7 +242,7 @@ class VoiceRecognitionService : RecognitionService() {
         // the history record below and the delivered results both
         // carry the expanded text.
         refreshSnippetsAsync()
-        out = SnippetExpander.expand(out, mSnippets)
+        out = SnippetExpander.expand(out, mSnippetCache.current)
         // The recognition service feeds the same on-device history as the
         // bubble (feat/history-complete); record() is asynchronous and
         // ignores blank text.

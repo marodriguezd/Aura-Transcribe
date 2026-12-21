@@ -84,7 +84,7 @@ public class SubtitleTranslationPipelineTest {
         assertEquals(60, SubtitleContextWindow.MAX_PREVIOUS_SOURCE_CHARS);
     }
 
-    // --- M6.1: effective context prefix -----------------------------------
+    // M6.1: effective context prefix
 
     @Test
     public void effectiveContextPrefixReturnsSourceWhileContextIsValid() {

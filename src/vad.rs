@@ -252,13 +252,11 @@ mod tests {
         assert!(silero_from_env().is_none());
     }
 
-    // ----------------------------------------------------------------
     // Spike harness: energy oracle vs Silero oracle through a faithful
     // copy of the batch subtitle push loop. Ignored by default — it
     // needs three files on disk (see the module docs). It prints the
     // full comparison; the assertions are sanity checks on the arms,
     // the numbers are the deliverable.
-    // ----------------------------------------------------------------
 
     use crate::audio::fast_rms;
     use crate::subtitle::{
@@ -525,7 +523,7 @@ mod tests {
                 .collect::<Vec<_>>()
         );
 
-        // --- Silero probabilities for the whole fixture (one run) ---
+        // Silero probabilities for the whole fixture (one run)
         let mut silero = SileroVad::load(Path::new(&vad_path)).expect("VAD model loads");
         assert_eq!(silero.frame_samples(), FRAME_SAMPLES);
         let started = Instant::now();
@@ -545,7 +543,7 @@ mod tests {
                 .collect::<Vec<_>>()
         );
 
-        // --- Streaming cost: feed the fixture block by block ---
+        // Streaming cost: feed the fixture block by block
         let mut stream_vad = SileroVad::load(Path::new(&vad_path)).expect("VAD model reloads");
         let started = Instant::now();
         let mut fed_probs = 0usize;
@@ -571,7 +569,7 @@ mod tests {
             stream_vad.timings()
         );
 
-        // --- The two oracles through the same state machine ---
+        // The two oracles through the same state machine
         let mut energy_vad = SubtitleVad::new();
         let energy = simulate(&mut |block| energy_vad.observe(fast_rms(block)), audio);
 
@@ -624,7 +622,7 @@ mod tests {
         describe("energy", &energy);
         describe("silero", &silero_arm);
 
-        // --- ASR over both arms' finals (Parakeet, batch) ---
+        // ASR over both arms' finals (Parakeet, batch)
         let model = transcribe_cpp::Model::load(Path::new(&asr_path)).expect("ASR model loads");
         let mut session = model.session().expect("ASR session");
         let options = transcribe_cpp::RunOptions::default();

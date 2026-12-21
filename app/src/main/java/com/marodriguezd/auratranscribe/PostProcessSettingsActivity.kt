@@ -131,7 +131,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         llmDownloadPermission.startOrRequest(this, llmNotificationPermissionLauncher, start)
     }
 
-    // ------------------------------------------------ LocalModelSettings.Host
+    // LocalModelSettings.Host
 
     override fun context(): Context {
         return this

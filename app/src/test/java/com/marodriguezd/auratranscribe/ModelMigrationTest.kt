@@ -36,7 +36,7 @@ class ModelMigrationTest {
     private fun activeMarker(): String? =
         MarkerFileHelper.readStringFromFile(filesDir, ModelAvailability.ACTIVE_MODEL_MARKER, "")
 
-    // ---- The pure decision -------------------------------------------
+    // The pure decision
 
     @Test
     fun parakeetWithNanoInstalledResolvesToNano() {
@@ -73,7 +73,7 @@ class ModelMigrationTest {
         assertEquals(null, ModelMigration.migratedActiveModel(null, setOf(NANO)))
     }
 
-    // ---- The on-disk run ----------------------------------------------
+    // The on-disk run
 
     @Test
     fun runSwitchesTheMarkerAndKeepsTheOldFile() {

@@ -30,7 +30,6 @@ import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
 import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
 import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.File
-import java.util.Collections
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -118,11 +117,7 @@ class RustInputMethodService : InputMethodService() {
      * bubble keeps — loaded off the main thread by
      * [refreshSnippetsAsync] and reloaded whenever the `snippets`
      * marker changes on disk, so the commit path never does file I/O. */
-    @Volatile
-    private var mSnippets: List<SnippetStore.Snippet> = Collections.emptyList()
-
-    @Volatile
-    private var mSnippetsLoadedMtime = -1L
+    private val mSnippetCache = SnippetCache()
 
     private val keyActions = ImeKeyActions(
         inputConnection = { currentInputConnection },
@@ -812,18 +807,7 @@ class RustInputMethodService : InputMethodService() {
      * latest — the same semantics as the bubble's cache.
      */
     private fun refreshSnippetsAsync() {
-        MarkerIo.executor().execute {
-            val file = File(filesDir, MarkerStore.SNIPPETS)
-            // The mtime is captured BEFORE the load and that is
-            // the one kept (B22): re-reading it afterwards could
-            // record a newer mtime for content that was never
-            // loaded, and that change would never be detected.
-            val mtime = file.lastModified()
-            if (mtime == mSnippetsLoadedMtime) return@execute
-            val loaded = SnippetStore.load(filesDir)
-            mSnippets = loaded
-            mSnippetsLoadedMtime = mtime
-        }
+        mSnippetCache.refreshAsync(filesDir)
     }
 
     private fun commitFinalText(textIn: String) {
@@ -847,7 +831,7 @@ class RustInputMethodService : InputMethodService() {
         // pendingCommitText without re-entering this method, so nothing
         // can expand twice.
         refreshSnippetsAsync()
-        text = SnippetExpander.expand(text, mSnippets) ?: text
+        text = SnippetExpander.expand(text, mSnippetCache.current) ?: text
         resultPending = false
         lastRawTranscript = null
         val replacingSelection = sessionDictationContext.selectedText.isNotEmpty()

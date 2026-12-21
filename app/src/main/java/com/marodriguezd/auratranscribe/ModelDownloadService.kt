@@ -492,7 +492,7 @@ class ModelDownloadService : Service() {
         stopSelf()
     }
 
-    // --- Notifications -------------------------------------------------
+    // Notifications
 
     private fun notificationsAllowed(): Boolean {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

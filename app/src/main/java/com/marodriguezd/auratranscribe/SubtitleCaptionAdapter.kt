@@ -38,9 +38,7 @@ object SubtitleCaptionAdapter {
 
     private const val TAG = "LiveSubtitleService"
 
-    // ------------------------------------------------------------------
     // (a) The window: the service's LayoutParams, value for value.
-    // ------------------------------------------------------------------
 
     /**
      * `LiveSubtitleService.setupOverlay()`'s window params, copied
@@ -69,9 +67,7 @@ object SubtitleCaptionAdapter {
         return params
     }
 
-    // ------------------------------------------------------------------
     // (b) Measurement: the overflow cut, with the service's own layout.
-    // ------------------------------------------------------------------
 
     /**
      * The max-lines overflow cut the windowing math needs: how many
@@ -136,10 +132,8 @@ object SubtitleCaptionAdapter {
         return paint
     }
 
-    // ------------------------------------------------------------------
     // (b) The windowing ports: renderTranslatedCaption / updateDisplay
     //     with the setText calls replaced by the returned snapshot.
-    // ------------------------------------------------------------------
 
     /**
      * `renderTranslatedCaption()`'s windowing, line for line: assemble
@@ -216,9 +210,7 @@ object SubtitleCaptionAdapter {
         return SubtitleCaptionState(visible) to newStartAbs
     }
 
-    // ------------------------------------------------------------------
     // Touch: the drag listener attaches to the host view unchanged.
-    // ------------------------------------------------------------------
 
     /**
      * `makeOverlayDraggable()`'s listener, ported as a factory: it
@@ -271,9 +263,7 @@ object SubtitleCaptionAdapter {
         }
     }
 
-    // ------------------------------------------------------------------
     // (c) Lifecycle: one host per session, created/disposed with it.
-    // ------------------------------------------------------------------
 
     /**
      * Builds the session's host the way `setupOverlay()` does: owners

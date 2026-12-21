@@ -61,7 +61,7 @@ public class SecureCredentialStoreTest {
         deleteRecursively(dir);
     }
 
-    // ---------------------------------------------------------- round trip
+    // round trip
 
     @Test
     public void roundTripPersistsAcrossRepeatedReads() throws Exception {
@@ -115,7 +115,7 @@ public class SecureCredentialStoreTest {
         assertEquals(SECRET, store.read());
     }
 
-    // ------------------------------------------- at-rest exposure properties
+    // at-rest exposure properties
 
     @Test
     public void persistedDataNeverContainsThePlaintextOrItsEncoding() throws Exception {
@@ -147,7 +147,7 @@ public class SecureCredentialStoreTest {
         }
     }
 
-    // -------------------------------------------------- hostile-store cases
+    // hostile-store cases
 
     @Test
     public void wrongKeyCannotDecryptTheCredential() throws Exception {
@@ -253,7 +253,7 @@ public class SecureCredentialStoreTest {
         }
     }
 
-    // ------------------------------------------------- key provider failures
+    // key provider failures
 
     @Test
     public void keyProviderFailureIsExplicitAndWritesNothing() throws Exception {
@@ -282,7 +282,7 @@ public class SecureCredentialStoreTest {
         assertNull(store.read());
     }
 
-    // ------------------------------------------- provider runtime failures
+    // provider runtime failures
     //
     // An Android Keystore (or JCA) provider that is merely in a bad state throws
     // unchecked exceptions. They used to escape the store's error handling and
@@ -392,7 +392,7 @@ public class SecureCredentialStoreTest {
         assertDirContainsNoSecret();
     }
 
-    // ------------------------------------------------------------- migration
+    // migration
 
     @Test
     public void legacyMarkerMigratesToEncryptedStoreAndLegacyCopyIsRemoved()
@@ -483,7 +483,7 @@ public class SecureCredentialStoreTest {
         assertFalse(new File(dir, SecureCredentialStore.LEGACY_MARKER_FILE).exists());
     }
 
-    // --------------------------------------------------------------- delete
+    // delete
 
     @Test
     public void deletionRemovesTheCredentialAndLaterReadsAreAbsent() throws Exception {
@@ -524,7 +524,7 @@ public class SecureCredentialStoreTest {
         assertTrue(store.delete());
     }
 
-    // ------------------------------------------------------------ concurrency
+    // concurrency
 
     @Test
     public void concurrentWritesAndReadsNeverExposeATornCredential() throws Exception {
@@ -599,7 +599,7 @@ public class SecureCredentialStoreTest {
                 finalValue != null && values.contains(finalValue));
     }
 
-    // --------------------------------------------------------------- helpers
+    // helpers
 
     private static SecretKey newAesKey() throws GeneralSecurityException {
         KeyGenerator generator = KeyGenerator.getInstance("AES");
