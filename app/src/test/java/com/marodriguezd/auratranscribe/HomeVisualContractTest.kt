@@ -359,4 +359,3 @@ class HomeVisualContractTest {
         assertFalse(presentation.contains("HomeStatsFit"))
     }
 }
-}
