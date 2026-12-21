@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -121,48 +123,65 @@ fun StyleScreen(
             )
         }
         item { ContextTabs(state.selectedContext, onSelectContext) }
-        if (state.appliesRes != null) {
-            item {
-                Text(
-                    text = stringResource(state.appliesRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-        }
         item {
+            val resolvedProfile = state.profiles.firstOrNull { it.resolved }
+            val contextLabel = CONTEXT_LABELS
+                .firstOrNull { it.first == state.selectedContext }
+                ?.second?.let { stringResource(it) }
             AuraGlassSurface(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 flat = true,
+                tint = MaterialTheme.colorScheme.primaryContainer,
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        text = state.activeText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    AuraButton(
-                        onClick = onUseClick,
-                        enabled = state.useEnabled,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    ) {
-                        Text(stringResource(state.useLabelRes))
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = if (resolvedProfile != null && contextLabel != null) {
+                                "$contextLabel \u2192 ${resolvedProfile.label}"
+                            } else {
+                                state.activeText
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        val subtitle = state.appliesRes?.let { stringResource(it) }
+                            ?: state.activeText.takeIf {
+                                resolvedProfile != null && contextLabel != null
+                            }
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
                     }
-                    AuraBlockDivider(Modifier.padding(top = 12.dp))
-                    AuraTextButton(
-                        onClick = onAutoClick,
-                        enabled = state.autoEnabled,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    ) {
-                        Text(stringResource(state.autoLabelRes))
-                    }
-                    Text(
-                        text = stringResource(R.string.pp_style_auto_explains),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AuraTextButton(
+                    onClick = onUseClick,
+                    enabled = state.useEnabled,
+                ) {
+                    Text(stringResource(state.useLabelRes))
+                }
+                AuraTextButton(
+                    onClick = onAutoClick,
+                    enabled = state.autoEnabled,
+                ) {
+                    Text(stringResource(state.autoLabelRes))
                 }
             }
         }
@@ -230,12 +249,12 @@ private fun ContextTabs(
                     onClick = { onSelectContext(context) },
                     shape = AuraSquircleSmall,
                     color = if (selected) {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
                         Color.Transparent
                     },
                     contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onSurface
+                        MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -290,7 +309,7 @@ private fun StylePresetCard(
         tint = if (profile.resolved) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainer
         },
     ) {
         Column(

@@ -56,6 +56,9 @@ class StyleVisualContractTest {
         assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("profile.resolved"))
         assertTrue(card.contains("MaterialTheme.colorScheme.primaryContainer"))
+        // Redesign A: the unresolved cards sit on the step that
+        // reads (surfaceContainer), not the invisible first step.
+        assertTrue(card.contains("MaterialTheme.colorScheme.surfaceContainer"))
         assertFalse(card.contains(".border("))
         assertFalse(card.contains("R.string.pp_style_active_badge"))
         assertFalse(card.contains("AuraChip("))
@@ -77,34 +80,25 @@ class StyleVisualContractTest {
     }
 
     @Test
-    fun theContextCardSeparatesItsTwoModesWithTheKitsHairline() {
-        // The refinement pass of 2026-12-19 (RF-1): the
-        // context card groups two sections — the viewed
-        // context's state with its manual «use this style»
-        // action, and the automatic mode with its action and
-        // its explanation — and they sat unseparated, one of
-        // the blocks the maintainer named. The kit's block
-        // hairline (the Appearance pattern) now divides the
-        // two, below the manual action and above the automatic
-        // one; the profile cards below are separate cards and
-        // take none, and inside them the example strip keeps
-        // its own container.
+fun theSummaryBarIsFilledAndItsTwoModesSitBeneathIt() {
+        // Redesign A (2026-12-21): the old context card — a grey
+        // block holding a full primary button, a hairline and a
+        // text button — is gone. The state is one filled summary
+        // bar in the selection register (context, arrow, resolved
+        // profile), and the two mode actions are quiet text
+        // buttons in a row beneath it; the automatic mode's
+        // four-line treatise went with the card (audit D0).
         val source = mainSource("ui/style/StyleScreen.kt")
-        val card = source.substringAfter("text = state.activeText")
+        assertTrue(source.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(source.contains("resolvedProfile"))
+        assertFalse(source.contains("R.string.pp_style_auto_explains"))
+        val bar = source.substringAfter("val resolvedProfile")
             .substringBefore("items(state.profiles")
-        assertEquals(
-            1,
-            Regex("AuraBlockDivider\\(").findAll(card).count(),
-        )
-        val useAt = card.indexOf("onUseClick")
-        val lineAt = card.indexOf("AuraBlockDivider(")
-        val autoAt = card.indexOf("onAutoClick")
-        assertTrue(useAt in 0 until lineAt)
-        assertTrue(lineAt in 0 until autoAt)
-        assertEquals(
-            1,
-            Regex("AuraBlockDivider\\(").findAll(source).count(),
-        )
+        assertTrue(bar.contains("AuraTextButton("))
+        assertTrue(bar.contains("onUseClick"))
+        assertTrue(bar.contains("onAutoClick"))
+        assertFalse(bar.contains("AuraButton("))
+        assertFalse(bar.contains("AuraBlockDivider"))
     }
 
     @Test
