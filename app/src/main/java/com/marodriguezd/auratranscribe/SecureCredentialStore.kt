@@ -99,9 +99,14 @@ class SecureCredentialStore {
         return if (raw == null || raw.isEmpty()) null else raw
     }
 
-    fun deleteLegacyMarker() {
+    /** Deletes the legacy plaintext marker and returns whether it
+     *  is verified absent afterwards (AGENTS section 19): a failed
+     *  delete must never let a migration declare itself done over
+     *  a plaintext key still on disk. */
+    fun deleteLegacyMarker(): Boolean {
         val file = File(dir, LEGACY_MARKER_FILE)
         if (file.exists()) file.delete()
+        return !file.exists()
     }
 
     fun migrateLegacyMarkerIfNeeded(): MigrationOutcome {
@@ -131,7 +136,10 @@ class SecureCredentialStore {
         } catch (e: CredentialStoreException) {
             return MigrationOutcome.FAILED
         }
-        deleteLegacyMarker()
+        // MIGRATED is declared only once the plaintext is verified
+        // gone; if the delete failed, the honest outcome is FAILED
+        // and the next launch retries (the encrypted copy exists).
+        if (!deleteLegacyMarker()) return MigrationOutcome.FAILED
         return MigrationOutcome.MIGRATED
     }
 

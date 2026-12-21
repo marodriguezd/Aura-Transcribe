@@ -5,8 +5,8 @@
 > v0.1.18 / commit `d95e3a7e5555fa7309975751dc790e2c96387a28`).
 > Identity: `applicationId` and Java/JNI namespace are both
 > `com.marodriguezd.auratranscribe`.
-> Version on `main`: **1.1.0 / versionCode 62** (`app/build.gradle.kts`).
-> Last published release: **1.1.0** (pre-release, 2026-12-11, tag `v1.1.0`);
+> Version on `main`: **1.3.10 / versionCode 76** (`app/build.gradle.kts`).
+> Last published release: **1.3.10** (pre-release, 2026-12-20, tag `v1.3.10`);
 > promotion to Latest awaits the maintainer's device test — publishing is
 > the maintainer's decision, never an agent's.
 > When this file and the code disagree, the code wins and this file is the bug.
@@ -491,7 +491,7 @@ exists in this project) — device verification covers it.
 - Settings are **marker files** in `filesDir()` — not `SharedPreferences` —
   because Rust reads some of them directly from the filesystem. Writes go
   through `MarkerFileHelper` (unique temp file + `fsync` + atomic rename;
-  an empty value deletes the file). The registry is `MarkerStore`: **55
+  an empty value deletes the file). The registry is `MarkerStore`: **56
   names**, and the exact ordered list is a frozen contract — never rename,
   reformat or drop a name; register new names in `MarkerStore` (and its
   test) in the same change.
@@ -1007,3 +1007,33 @@ a pure, JVM-tested arbiter the Android-facing manager delegates
 to. The class is expected to be smaller after every piece that
 touches it than before; a change that grows it needs its reason
 stated in the PR.
+
+## 19. Persistence honesty (S3)
+
+Decision of the maintainer, 2026-12-20 (tanda C, S3): a write's
+result is never silently discarded at the persistence layer's
+boundary. Concretely, for every store, marker helper and import
+path in the app:
+
+- The function returns the write's outcome to a caller who can
+  surface it, **or** verifies by re-reading (the pattern
+  `SecureCredentialStore.store` already used), **or** retries once
+  and logs a named error.
+- An in-memory cache or report may only affirm a state a
+  confirmed write (or a re-read) established: caches follow
+  confirmed writes, never precede them, and a failed write
+  invalidates the cache it would have fed.
+- An asynchronous completion distinguishes success from failure
+  in what it hands its caller.
+- A delete of security material (a legacy plaintext key) is
+  verified absent before any migration declares itself done.
+- A function that returns a collection as "the stored state"
+  returns what the disk holds: on a failed write it re-reads
+  rather than returning the un-persisted in-memory list.
+
+**Enforced by:** discipline plus the per-store JVM tests; the
+pattern piece that established this section (tanda C, S3)
+brought `SettingsManager`'s caches, `BackupArchive.apply`,
+`SecureCredentialStore`'s legacy migration, `VerifiedInstalls`,
+`CorrectionLearner`, `DictationHistory`, `NotesStore`,
+`MarkerIo` and `LocalLlmModelStore` under it.

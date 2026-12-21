@@ -46,17 +46,28 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
 
     fun setPostProcessEnabled(enabled: Boolean) {
         val effective = enabled && isProviderAvailable(providerId)
-        sCachedMarkerEnabled = effective
-        MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective)
+        // The cache follows the confirmed write, never precedes
+        // it (tanda C M15): an unconfirmed value here would make
+        // every later read affirm a state the disk does not hold.
+        if (MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective)) {
+            sCachedMarkerEnabled = effective
+        } else {
+            sCachedMarkerEnabled = null
+            Log.e(TAG, "setPostProcessEnabled: marker write not confirmed; cache invalidated")
+        }
         if (!effective) unloadLocalLlmAsync()
     }
 
     fun setPostProcessEnabledAsync(enabled: Boolean) {
         val effective = enabled && isProviderAvailable(providerId)
-        sCachedMarkerEnabled = effective
         CREDENTIAL_OPS.submit(
             {
-                MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective)
+                if (MarkerFileHelper.setExists(appContext, MarkerStore.PP_ENABLED, effective)) {
+                    sCachedMarkerEnabled = effective
+                } else {
+                    sCachedMarkerEnabled = null
+                    Log.e(TAG, "setPostProcessEnabledAsync: marker write not confirmed; cache invalidated")
+                }
                 if (!effective) LocalLlmBridge.unloadIfLoaded()
                 true
             }, null, null
@@ -178,9 +189,17 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         }
 
     fun setProviderId(id: String?) {
-        val resolved = if (id == null || id.isEmpty()) "custom" else id
-        sCachedProviderId = resolved
-        writeMarker(MarkerStore.PP_PROVIDER, id)
+        // The file gets the resolved, trimmed id (audit B24):
+        // writing the raw argument let cache and file diverge
+        // (null wrote a deletion the cache called "custom"; spaces
+        // persisted verbatim and silently disabled the provider).
+        val resolved = if (id == null || id.trim { it <= ' ' }.isEmpty()) "custom" else id.trim { it <= ' ' }
+        if (writeMarker(MarkerStore.PP_PROVIDER, resolved)) {
+            sCachedProviderId = resolved
+        } else {
+            sCachedProviderId = null
+            Log.e(TAG, "setProviderId: marker write not confirmed; cache invalidated")
+        }
         if (PROVIDER_LOCAL_LLM != resolved) unloadLocalLlmAsync()
     }
 
@@ -730,8 +749,8 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         return MarkerFileHelper.readString(appContext, fileName, null)
     }
 
-    private fun writeMarker(fileName: String, value: String?) {
-        MarkerFileHelper.writeString(appContext, fileName, value)
+    private fun writeMarker(fileName: String, value: String?): Boolean {
+        return MarkerFileHelper.writeString(appContext, fileName, value)
     }
 
     private class AndroidLegacySources(
@@ -1045,8 +1064,11 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         // Runs when the startup migration completes: the caches are
         // overwritten unconditionally, because a component may already have
         // read (and cached) the pre-migration values while the migration was
-        // still queued on the credential lane.
-        private fun refreshSwitchCache(filesDir: File?) {
+        // still queued on the credential lane. The backup import calls it
+        // too, after applying: the caches may only ever affirm what the
+        // disk actually holds (tanda C M15).
+        @JvmStatic
+        fun refreshSwitchCache(filesDir: File?) {
             if (filesDir == null) return
             sCachedMarkerEnabled = File(filesDir, MarkerStore.PP_ENABLED).exists()
             val value = MarkerFileHelper.readStringFromFile(

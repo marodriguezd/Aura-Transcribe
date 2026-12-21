@@ -274,8 +274,10 @@ object DictationHistory {
             while (entries.size > MAX_ENTRIES) {
                 entries.removeAt(entries.size - 1)
             }
-            write(filesDir, entries)
-            return entries
+            // The returned list is the persisted one: on a failed
+            // write, re-read rather than affirm an entry the disk
+            // does not hold (B15).
+            return if (write(filesDir, entries)) entries else load(filesDir)
         }
     }
 
@@ -308,8 +310,7 @@ object DictationHistory {
             while (entries.size > MAX_ENTRIES) {
                 entries.removeAt(entries.size - 1)
             }
-            write(filesDir, entries)
-            return entries
+            return if (write(filesDir, entries)) entries else load(filesDir)
         }
     }
 
@@ -401,8 +402,9 @@ object DictationHistory {
             for (i in entries.indices) {
                 if (entries[i].sameEntry(entry)) {
                     entries.removeAt(i)
-                    write(filesDir, entries)
-                    return true
+                    // Removed means removed from disk: the rewrite's
+                    // outcome is the answer (B15).
+                    return write(filesDir, entries)
                 }
             }
             return false
@@ -569,8 +571,11 @@ object DictationHistory {
         )
     }
 
-    private fun write(filesDir: File?, entries: List<Entry>) {
-        if (filesDir == null) return
+    /** Writes the whole history; returns the write's outcome
+     *  (AGENTS section 19). A null dir writes nothing and reports
+     *  false, like any other failed write. */
+    private fun write(filesDir: File?, entries: List<Entry>): Boolean {
+        if (filesDir == null) return false
         val sb = StringBuilder()
         for (entry in entries) {
             sb.append(entry.timestampMillis).append('\t')
@@ -642,6 +647,6 @@ object DictationHistory {
             }
             sb.append('\n')
         }
-        MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString())
+        return MarkerFileHelper.writeStringToFile(filesDir, FILE_NAME, sb.toString())
     }
 }

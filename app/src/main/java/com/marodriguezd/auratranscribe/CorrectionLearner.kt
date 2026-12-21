@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import android.util.Log
 import java.io.File
 import java.text.Normalizer
 import java.util.Locale
@@ -59,9 +60,18 @@ class CorrectionLearner(private val filesDir: File?) {
                 if (candidates.remove(candidate) != null) changed = true
                 promoted = true
             }
+            var saved = true
             if (changed) {
                 trimCandidatesLocked(candidates)
-                saveCandidatesLocked(candidates)
+                saved = saveCandidatesLocked(candidates)
+            }
+            if (!saved) {
+                // The report must not claim what the disk does not
+                // hold (B14): a promotion already persisted its word
+                // in the dictionary, so PROMOTED stands; a merely
+                // recorded candidate persisted nothing.
+                Log.w(TAG, "recordObservation: candidates save failed; outcome adjusted")
+                if (!promoted) return Outcome.IGNORED
             }
             if (promoted) return Outcome.PROMOTED
             return if (recorded) Outcome.RECORDED_CANDIDATE else Outcome.IGNORED
@@ -309,6 +319,7 @@ class CorrectionLearner(private val filesDir: File?) {
     }
 
     companion object {
+        private const val TAG = "CorrectionLearner"
         const val CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS
         const val CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES
         const val ORIGINS_FILE = MarkerStore.CUSTOM_WORDS_ORIGINS

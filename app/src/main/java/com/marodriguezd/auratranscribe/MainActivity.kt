@@ -274,7 +274,9 @@ class MainActivity : AppCompatActivity() {
                         val buffer = ByteArrayOutputStream()
                         BoundedSourceCopy.copy(stream, buffer, BACKUP_MAX_BYTES, -1)
                         val json = buffer.toString(StandardCharsets.UTF_8.name())
-                        BackupArchive.apply(filesDir, BackupArchive.parse(json))
+                        if (!BackupArchive.apply(filesDir, BackupArchive.parse(json))) {
+                            throw IOException("backup apply incomplete")
+                        }
                     }
                     outcome = R.string.backup_import_done
                 } catch (e: BackupArchive.BackupFormatException) {

@@ -57,6 +57,11 @@ import java.io.IOException
 object BackupArchive {
     const val FORMAT_VERSION = 1
     const val APP_ID = "aura-transcribe"
+    private const val MAX_WORDS = 10000
+    private const val MAX_CANDIDATES = 10000
+    private const val MAX_CANDIDATE_COUNT = 100000
+    private const val MAX_SETTINGS = 512
+    private const val MAX_PROMPTS = 256
 
     /** Markers that never travel in a backup, in either direction. */
     @JvmField
@@ -200,6 +205,9 @@ object BackupArchive {
         }
 
         val words = ArrayList<String>()
+        // Membership set for the words dedup: `contains` on the
+        // list made the parse quadratic in the backup's size (B17).
+        val seenWords = HashSet<String>()
         val candidates = LinkedHashMap<String, Int>()
         val dictionary = optObject(root, "dictionary")
         val hasDictionary = dictionary != null
@@ -217,7 +225,7 @@ object BackupArchive {
                         throw BackupFormatException("dictionary.words holds a non-string")
                     }
                     val word = item.trim { it <= ' ' }
-                    if (word.isNotEmpty() && !word.contains("\n") && !words.contains(word)) {
+                    if (word.isNotEmpty() && !word.contains("\n") && seenWords.add(word)) {
                         words.add(word)
                     }
                 }
@@ -235,8 +243,27 @@ object BackupArchive {
                             )
                         }
                         val count = value.toInt()
-                        if (word.trim { it <= ' ' }.isNotEmpty() && count > 0) {
-                            candidates[word.trim { it <= ' ' }] = count
+                        val trimmed = word.trim { it <= ' ' }
+                        if (trimmed.isNotEmpty() && count > 0) {
+                            // The candidates file format is one
+                            // `word=count` per line: a word carrying
+                            // the separator or a line break would
+                            // corrupt it at apply time, so the defect
+                            // fails the import here (B17), like every
+                            // other format defect in this parser.
+                            if (trimmed.contains('=') || trimmed.contains('\n')
+                                || trimmed.contains('\r')
+                            ) {
+                                throw BackupFormatException(
+                                    "dictionary.candidates holds an invalid word"
+                                )
+                            }
+                            if (count > MAX_CANDIDATE_COUNT) {
+                                throw BackupFormatException(
+                                    "dictionary.candidates count out of range"
+                                )
+                            }
+                            candidates[trimmed] = count
                         }
                     }
                 }
@@ -292,6 +319,13 @@ object BackupArchive {
                 }
             }
         }
+        // Size caps (B17): the import applies what parse accepted,
+        // so an unbounded collection is bounded here, loudly.
+        if (words.size > MAX_WORDS || candidates.size > MAX_CANDIDATES
+            || settings.size > MAX_SETTINGS || prompts.size > MAX_PROMPTS
+        ) {
+            throw BackupFormatException("backup section exceeds the size limit")
+        }
         return Data(words, candidates, settings, prompts, hasDictionary)
     }
 
@@ -315,16 +349,24 @@ object BackupArchive {
      * goes through the same atomic writers the app itself uses.
      */
     @JvmStatic
-    fun apply(filesDir: File?, data: Data) {
+    /** Applies a parsed backup and returns whether every write
+     *  landed (tanda C M21): the caller surfaces a false as an
+     *  import failure instead of announcing a restore the disk
+     *  only partly holds. Either way the settings caches are
+     *  re-derived from disk at the end (M15), so they can only
+     *  affirm what is actually there. */
+    fun apply(filesDir: File?, data: Data): Boolean {
+        var allWritten = true
         if (data.hasDictionary) {
             val words = StringBuilder()
             for (word in data.words) {
                 if (words.length > 0) words.append('\n')
                 words.append(word)
             }
-            MarkerFileHelper.writeStringToFile(
-                filesDir, MarkerStore.CUSTOM_WORDS, words.toString()
-            )
+            if (!MarkerFileHelper.writeStringToFile(
+                    filesDir, MarkerStore.CUSTOM_WORDS, words.toString()
+                )
+            ) allWritten = false
 
             // The candidates file format is CorrectionLearner's own
             // ("word=count" lines); there is no public setter, so the import
@@ -335,9 +377,10 @@ object BackupArchive {
                 candidates.append(entry.key).append('=')
                     .append(entry.value)
             }
-            MarkerFileHelper.writeStringToFile(
-                filesDir, MarkerStore.CUSTOM_WORDS_CANDIDATES, candidates.toString()
-            )
+            if (!MarkerFileHelper.writeStringToFile(
+                    filesDir, MarkerStore.CUSTOM_WORDS_CANDIDATES, candidates.toString()
+                )
+            ) allWritten = false
         }
 
         for (entry in data.settings.entries) {
@@ -351,16 +394,24 @@ object BackupArchive {
                     try {
                         file.createNewFile()
                     } catch (ignored: IOException) {
-                        // Best effort like every other marker write path.
+                        // The verification below records the failure.
                     }
                 }
+                if (!file.exists()) allWritten = false
             } else {
-                MarkerFileHelper.writeStringToFile(filesDir, name, value)
+                if (!MarkerFileHelper.writeStringToFile(filesDir, name, value)) {
+                    allWritten = false
+                }
             }
         }
 
         for (entry in data.prompts.entries) {
-            PromptProfiles.write(filesDir, entry.key, entry.value)
+            if (!PromptProfiles.write(filesDir, entry.key, entry.value)) {
+                allWritten = false
+            }
         }
+
+        SettingsManager.refreshSwitchCache(filesDir)
+        return allWritten
     }
 }

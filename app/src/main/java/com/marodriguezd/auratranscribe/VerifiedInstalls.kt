@@ -85,7 +85,9 @@ object VerifiedInstalls {
         if (modelFile == null || sha256Hex == null) return false
         val dir = modelFile.parentFile ?: return false
         val target = markFile(modelFile)
-        val tmp = File(dir, target.name + ".tmp")
+        // A unique tmp name per call: a fixed one let two marking
+        // flows share (and corrupt) the same scratch file (B12).
+        val tmp = File(dir, target.name + ".tmp-" + java.util.UUID.randomUUID())
         try {
             FileOutputStream(tmp).use { out ->
                 out.write(sha256Hex.trim { it <= ' ' }.toByteArray(StandardCharsets.UTF_8))
@@ -120,6 +122,23 @@ object VerifiedInstalls {
         }
         if (!ModelDownloadCatalog.hashMatches(expectedSha256, actual)) return false
         writeMark(modelFile, expectedSha256)
+        // The mark vouches for the bytes hashed above; if the file
+        // changed while the mark was being written, the mark would
+        // vouch for content nobody verified (B13). Re-hash and let
+        // the second reading decide; on a mismatch the mark goes.
+        // (A change after this second hash is a later replacement,
+        // which clearMark exists for.)
+        val after: String
+        try {
+            after = FileSha256.sha256Hex(modelFile)
+        } catch (e: IOException) {
+            clearMark(modelFile)
+            return false
+        }
+        if (!ModelDownloadCatalog.hashMatches(expectedSha256, after)) {
+            clearMark(modelFile)
+            return false
+        }
         return true
     }
 
