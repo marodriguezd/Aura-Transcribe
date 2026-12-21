@@ -109,3 +109,16 @@ object AuraGlass {
     fun backdropRenders(sourcePresent: Boolean, sdkInt: Int): Boolean =
         sourcePresent && sdkInt >= BACKDROP_MIN_SDK
 }
+
+/**
+ * How much of what sits behind the glass shows through the tint.
+ * [Standard] is the decided recipe; the neighbours exist so a
+ * surface can ask for a quieter or a more private glass without
+ * inventing its own alpha (the subtitle strip and the IME panel are
+ * the expected consumers, in their own passes).
+ */
+enum class GlassStrength(val tintAlpha: Float) {
+    Subtle(0.74f),
+    Standard(0.84f),
+    Strong(0.93f),
+}

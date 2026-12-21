@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
@@ -507,6 +508,62 @@ private fun SetupRow(number: String, done: Boolean, label: String, onClick: () -
     }
 }
 
+@Composable
+private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
+    val statusRes = pipeline.statusRes
+    val fixLabelRes = pipeline.fixLabelRes
+    AmberCard(Modifier.padding(bottom = 16.dp)) {
+        Column {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.home_pipeline_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    Text(
+                        text = if (statusRes != null) stringResource(statusRes) else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                if (pipeline.cleaned) {
+                    AuraChip(
+                        label = stringResource(R.string.home_pipeline_on),
+                        selected = true,
+                        onClick = null,
+                    )
+                }
+            }
+            if (fixLabelRes != null) {
+                AuraButton(
+                    onClick = onFixClick,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                ) {
+                    Text(stringResource(fixLabelRes))
+                }
+            } else {
+                Spacer(Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+// One history entry as a flat card (DV-6.1; the flat register
+// since the similarity pass, 2026-12-19): the surface chip at
+// the left, the day-and-time caption with the measured duration
+// at its right when the surface recorded one, and the text as
+// calm reading. The whole card keeps the row's copy tap; the
+// delete button and the raw-text expander keep their actions.
+// Entries carrying the pre-correction original (piece M7) switch
+// the reading between the Final and Original views with the two
+// chips under the caption; in the Original the terms the
+// dictionary stage replaced stand underlined and tappable into
+// the fix sheet, and the raw expander steps aside for them.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
