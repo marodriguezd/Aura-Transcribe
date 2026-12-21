@@ -459,7 +459,7 @@ private fun CandidateCard(
             ) {
                 Text(
                     text = candidate,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
