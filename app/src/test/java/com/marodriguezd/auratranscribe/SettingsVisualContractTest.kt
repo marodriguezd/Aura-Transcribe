@@ -41,11 +41,16 @@ class SettingsVisualContractTest {
             5,
             Regex("SettingsGroup\\(R\\.string\\.settings_tab_").findAll(source).count(),
         )
-        assertEquals(1, Regex("AuraGlassSurface\\(").findAll(source).count())
+        // Redesign A adds the second flat surface: the voice
+        // banner that heads the screen. The groups still share
+        // the one SettingsGroup shape.
+        assertEquals(2, Regex("AuraGlassSurface\\(").findAll(source).count())
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
         assertTrue(helper.contains("AuraGlassSurface("))
         assertTrue(helper.contains("flat = true"))
+        // Redesign A: the groups sit on the step that reads.
+        assertTrue(helper.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
@@ -84,10 +89,6 @@ class SettingsVisualContractTest {
             "setting_theme",
             "setting_language",
             "settings_tab_voice",
-            "section_voice",
-            "btn_voice_grant",
-            "btn_voice_try",
-            "btn_voice_help",
             "floating_card_title",
             "btn_overlay_permission",
             "btn_accessibility_permission",
@@ -119,6 +120,13 @@ class SettingsVisualContractTest {
             "backup_export",
             "backup_import",
             "settings_footer_on_device",
+            // The voice banner renders first on screen, but its
+            // three action labels live in the VoiceBanner
+            // definition, which closes this file's screen section
+            // (redesign A, 2026-12-21).
+            "btn_voice_grant",
+            "btn_voice_try",
+            "btn_voice_help",
         )
         var previous = -1
         for (name in inventory) {
@@ -188,7 +196,10 @@ class SettingsVisualContractTest {
         val source = screenSource()
         assertFalse(source.contains("HorizontalDivider"))
         assertEquals(
-            9,
+            // 10 since redesign A: the Voice group's two
+            // permission rows take the same line between them
+            // now that they are rows like the rest.
+            10,
             Regex("AuraBlockDivider\\(").findAll(source).count(),
         )
         val appearance = source
