@@ -6,13 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Structural pins for the visual phase's V2 Diccionario (DV-6.2 ·
- * C1 «Dos familias claras»), in the [RepoSource] pattern of
- * `HomeVisualContractTest`: the properties no JVM seam can
- * exercise — the two families' distinct materials, the chip's
- * glyph, the card's arrow, each family's own add action, the
- * four dialogs behind them — are pinned against the sources.
- * The runtime-testable card reading has its own suite
+ * Structural pins for the Dictionary screen's visual contract,
+ * in the [RepoSource] pattern of `HomeVisualContractTest`: the
+ * properties no JVM seam can exercise are pinned against the
+ * sources. The current contract is redesign A (2026-12-21, the
+ * maintainer's choice over the rendered prototypes): the
+ * dictionary first — the pending candidate as the screen's one
+ * filled card, the two families under one header grammar, the
+ * words as rows, auto-learn as a compact row at the foot, and
+ * no lead paragraph. The pins that survive from the visual
+ * phase keep their wording where the property survives. The
+ * runtime-testable card reading has its own suite
  * (`DictionaryWordPresentationTest`).
  */
 class DictionaryVisualContractTest {
@@ -23,25 +27,28 @@ class DictionaryVisualContractTest {
     )
 
     @Test
-    fun theTextWallsBreatheOnTheSharedRhythm() {
-        // The visual correction pass (2026-12-19): Dictionary is
-        // the app's one true wall of text — lead, learning block
-        // and two family sections stacked on bare canvas — and
-        // its gaps all sat at one density. The screen now states
-        // its air in the shared AuraSpacing steps: both sections
-        // open at the Xxl chapter break, the lead closes at Xl,
-        // the empty states keep their Huge breath, and the old
-        // per-screen literals for those breaks are gone. The
-        // scale itself carries Mountain's measured steps.
+fun theScreenBreathesOnTheSharedRhythmWithoutTheLeadWall() {
+        // The shared AuraSpacing rhythm survives redesign A:
+        // both sections still open at the Xxl chapter break and
+        // the empty states keep their Huge breath. What A cut
+        // is the text itself: the five-line lead paragraph and
+        // the auto-learn treatise no longer stand between the
+        // headline and the content (audit D0) — the screen
+        // opens with the dictionary, and auto-learn is one
+        // line at the foot.
         val source = screenSource()
         assertTrue(
             source.contains(
                 "import com.marodriguezd.auratranscribe.ui.theme.AuraSpacing"
             )
         )
-        assertTrue(Regex("AuraSpacing\\.Xxl").findAll(source).count() == 2)
-        assertTrue(source.contains("bottom = AuraSpacing.Xl"))
+        assertTrue(Regex("AuraSpacing\\.Xxl").findAll(source).count() == 3)
         assertTrue(source.contains("top = AuraSpacing.Huge, bottom = AuraSpacing.L"))
+        assertFalse(source.contains("R.string.cw_subtitle"))
+        assertFalse(source.contains("R.string.cw_auto_learn_desc"))
+        assertFalse(source.contains("R.string.cw_terms_subtitle"))
+        assertTrue(source.contains("R.string.cw_auto_learn_line"))
+        assertTrue(source.contains("R.string.cw_candidate_card_line"))
         assertFalse(source.contains("top = 24.dp"))
         assertFalse(source.contains("top = 48.dp"))
         val spacing = RepoSource.read(
@@ -60,21 +67,23 @@ class DictionaryVisualContractTest {
     }
 
     @Test
-    fun termsAreGreenGlassChipsWithTheHouseGlyph() {
-        // The terms family: kit glass tinted with the primary
-        // container, squircle-shaped, carrying the Aura mark.
-        // The chips keep the glass on purpose: their register
-        // (glass vs tonal) is the maintainer's parked D1
-        // question, expressly outside the similarity pass —
-        // so the flat mode must NOT appear in the chip. The
-        // outline stopped being a capsule in the visual
-        // correction pass (2026-12-19): the chip is a
-        // clickable, and clickables wear the house squircle.
+fun termsAreQuietChipsWithTheHouseGlyph() {
+        // The terms family: kit glass on the quiet step that
+        // reads, squircle-shaped, carrying the Aura mark.
+        // Redesign A (2026-12-21) supersedes the D1 tonal
+        // register for this screen: the primaryContainer fill
+        // belongs to the candidate card alone, so the chip
+        // paints its content in the plain on-surface tone over
+        // surfaceContainer. The outline stopped being a
+        // capsule in the visual correction pass (2026-12-19):
+        // the chip is a clickable, and clickables wear the
+        // house squircle.
         val source = screenSource()
         val chip = source.substringAfter("private fun TermChip")
-            .substringBefore("private fun CorrectionCard")
+            .substringBefore("private fun CorrectionRow")
         assertTrue(chip.contains("AuraGlassSurface("))
-        assertTrue(chip.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(chip.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
+        assertFalse(chip.contains("primaryContainer"))
         assertTrue(chip.contains("shape = AuraSquircleSmall"))
         assertFalse(chip.contains("CircleShape"))
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
@@ -83,20 +92,20 @@ class DictionaryVisualContractTest {
     }
 
     @Test
-    fun correctionsAreFlatCardsWithTheArrow() {
-        // The corrections family: flat cards (the similarity
-        // pass, 2026-12-19) whose pair shape comes from the
-        // JVM-tested presentation model, with the arrow between
-        // the two forms.
+fun correctionsAreRowsWithTheArrowClosedByTheHairline() {
+        // The corrections family (redesign A): rows, not cards
+        // — the pair shape still comes from the JVM-tested
+        // presentation model, with the arrow between the two
+        // forms, and the kit's block hairline closes each row.
         val source = screenSource()
-        val card = source.substringAfter("private fun CorrectionCard")
+        val row = source.substringAfter("private fun CorrectionRow")
             .substringBefore("private fun EntryEditDialog")
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
-        assertTrue(card.contains("DictionaryWordPresentation.cardFor(line)"))
-        assertTrue(card.contains("Icons.AutoMirrored.Filled.ArrowForward"))
-        assertTrue(card.contains("DictionaryWordCard.Pair"))
-        assertTrue(card.contains("DictionaryWordCard.Single"))
+        assertFalse(row.contains("AuraGlassSurface("))
+        assertTrue(row.contains("DictionaryWordPresentation.cardFor(line)"))
+        assertTrue(row.contains("Icons.AutoMirrored.Filled.ArrowForward"))
+        assertTrue(row.contains("DictionaryWordCard.Pair"))
+        assertTrue(row.contains("DictionaryWordCard.Single"))
+        assertTrue(row.contains("AuraBlockDivider()"))
     }
 
     @Test
@@ -116,7 +125,12 @@ class DictionaryVisualContractTest {
             source.substringAfter("R.string.cw_search_hint").take(900)
         assertTrue(field.contains("TextField("))
         assertFalse(field.contains("OutlinedTextField"))
-        assertTrue(field.contains("surfaceContainerLow"))
+        assertTrue(
+            field.contains(
+                "focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,"
+            )
+        )
+        assertFalse(field.contains("surfaceContainerLow"))
         assertTrue(field.contains("Color.Transparent"))
         // The outline is Home's field's 16 dp rounded corner,
         // not the 50% capsule (the visual correction pass,
@@ -128,24 +142,23 @@ class DictionaryVisualContractTest {
     }
 
     @Test
-    fun candidateRowsAreSeparatedByTheKitsHairline() {
-        // The refinement pass of 2026-12-19 (RF-1): the
-        // learned candidates are sibling rows stacked directly
-        // under their section header — a word with its accept
-        // and discard actions, row after row with nothing
-        // between them, one of the blocks the maintainer
-        // named. Every candidate after the first now takes
-        // the kit's block hairline above it (the Appearance
-        // pattern), spanning the list's content width. The
-        // families below take none: the corrections are
-        // separate cards and the terms are chips, each already
-        // its own container.
+fun candidatesAreFilledCardsAheadOfTheFamilies() {
+        // Redesign A: the learned candidates lead the screen —
+        // each one a filled primaryContainer card (the screen's
+        // one spent register) rendered before the terms family
+        // opens, with its accept and discard actions on the
+        // card. The hairline count of the whole screen is the
+        // correction rows' one call site.
         val source = screenSource()
-        val candidates = source
-            .substringAfter("itemsIndexed(state.candidates")
-            .substringBefore("DictionarySectionHeader(")
-        assertTrue(candidates.contains("if (index > 0)"))
-        assertTrue(candidates.contains("AuraBlockDivider()"))
+        assertTrue(source.contains("private fun CandidateCard"))
+        val card = source.substringAfter("private fun CandidateCard")
+            .substringBefore("private fun TermsFlow")
+        assertTrue(card.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(card.contains("R.string.cw_candidates_title"))
+        assertTrue(card.contains("R.string.cw_candidate_card_line"))
+        val candidatesAt = source.indexOf("itemsIndexed(state.candidates")
+        val termsAt = source.indexOf("R.string.cw_terms_title")
+        assertTrue(candidatesAt in 0 until termsAt)
         assertEquals(
             1,
             Regex("AuraBlockDivider\\(").findAll(source).count(),

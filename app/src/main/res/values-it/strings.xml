@@ -317,6 +317,8 @@
     <string name="cw_word_duplicate">Questa parola è già nel dizionario</string>
     <string name="cw_word_deleted">Parola eliminata</string>
     <string name="cw_candidates_title">Parole che Aura sta imparando</string>
+    <string name="cw_candidate_card_line">Hai corretto questa parola dopo la dettatura.</string>
+    <string name="cw_auto_learn_line">Impara una parola dopo due correzioni.</string>
     <string name="cw_candidates_subtitle">Hai corretto queste parole dopo una dettatura. Accettane una per aggiungerla subito al tuo dizionario, oppure scartala. Una parola viene aggiunta da sola quando la stessa correzione compare due volte.</string>
     <string name="cw_candidate_discard">Scarta</string>
     <string name="cw_candidate_discard_title">Scartare questo suggerimento?</string>

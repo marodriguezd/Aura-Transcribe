@@ -136,42 +136,13 @@ fun DictionaryScreen(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        item {
-            Text(
-                text = stringResource(R.string.cw_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AuraSpacing.M, bottom = AuraSpacing.Xl),
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.cw_auto_learn_enable),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = state.autoLearn,
-                    onCheckedChange = onAutoLearnChange,
-                    enabled = state.loaded,
-                )
-            }
-            Text(
-                text = stringResource(R.string.cw_auto_learn_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AuraSpacing.M),
-            )
-            val statusRes = state.autoLearnStatusRes
-            if (statusRes != null) {
-                Text(
-                    text = stringResource(statusRes),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
+        if (state.candidates.isNotEmpty()) {
+            itemsIndexed(state.candidates, key = { _, candidate -> "candidate:$candidate" }) {
+                _, candidate ->
+                CandidateCard(
+                    candidate = candidate,
+                    onAccept = { onAcceptCandidate(candidate) },
+                    onDiscard = { dialog = DictionaryDialog.CandidateDiscard(candidate) },
                     modifier = Modifier.padding(top = AuraSpacing.M),
                 )
             }
@@ -183,12 +154,6 @@ fun DictionaryScreen(
                 addEnabled = state.loaded,
                 onAdd = { dialog = DictionaryDialog.TermEdit(null) },
                 modifier = Modifier.padding(top = AuraSpacing.Xxl),
-            )
-            Text(
-                text = stringResource(R.string.cw_terms_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AuraSpacing.S, bottom = AuraSpacing.L),
             )
         }
         if (state.terms.isEmpty()) {
@@ -210,47 +175,6 @@ fun DictionaryScreen(
                     onEdit = { term -> dialog = DictionaryDialog.TermEdit(term) },
                     onDelete = { term -> dialog = DictionaryDialog.TermDelete(term) },
                 )
-            }
-        }
-        if (state.candidates.isNotEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.cw_candidates_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = AuraSpacing.Xl, bottom = AuraSpacing.Xs),
-                )
-                Text(
-                    text = stringResource(R.string.cw_candidates_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = AuraSpacing.M),
-                )
-            }
-            itemsIndexed(state.candidates, key = { _, candidate -> "candidate:$candidate" }) {
-                index, candidate ->
-                Column {
-                    if (index > 0) {
-                        AuraBlockDivider()
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = candidate,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AuraButton(onClick = { onAcceptCandidate(candidate) }) {
-                            Text(stringResource(R.string.cw_add))
-                        }
-                        AuraTextButton(
-                            onClick = { dialog = DictionaryDialog.CandidateDiscard(candidate) }
-                        ) {
-                            Text(stringResource(R.string.cw_candidate_discard))
-                        }
-                    }
-                }
             }
         }
         item {
@@ -285,9 +209,9 @@ fun DictionaryScreen(
                 enabled = state.loaded,
                 shape = RoundedCornerShape(16.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
@@ -329,13 +253,46 @@ fun DictionaryScreen(
             }
         } else {
             itemsIndexed(visibleWords, key = { _, word -> "word:$word" }) { _, word ->
-                CorrectionCard(
+                CorrectionRow(
                     line = word,
                     learned = word in state.learnedOrigins,
                     editDescription = stringResource(R.string.cw_edit_word),
                     deleteDescription = stringResource(R.string.cw_delete_word),
                     onEdit = { dialog = DictionaryDialog.WordEdit(word) },
                     onDelete = { dialog = DictionaryDialog.WordDelete(word) },
+                )
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = AuraSpacing.Xxl),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.cw_auto_learn_enable),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.cw_auto_learn_line),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Switch(
+                    checked = state.autoLearn,
+                    onCheckedChange = onAutoLearnChange,
+                    enabled = state.loaded,
+                )
+            }
+            val statusRes = state.autoLearnStatusRes
+            if (statusRes != null) {
+                Text(
+                    text = stringResource(statusRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = AuraSpacing.S),
                 )
             }
         }
@@ -471,6 +428,61 @@ private fun DictionarySectionHeader(
 
 /** The terms as a wrapping flow of chips, in file order. */
 @OptIn(ExperimentalLayoutApi::class)
+/** One learned candidate as the screen's filled card (redesign
+ *  A, 2026-12-21): the dictionary's most alive element is its one
+ *  primaryContainer surface — the selection register spent on
+ *  the thing asking for a decision — with the word as its title,
+ *  its two actions at hand and a single line of explanation. The
+ *  discard keeps its confirmation dialog, as decided. */
+@Composable
+private fun CandidateCard(
+    candidate: String,
+    onAccept: () -> Unit,
+    onDiscard: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AuraGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        flat = true,
+        tint = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.cw_candidates_title)
+                    .uppercase(Locale.ROOT),
+                style = AuraT3Type.SectionHeader,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = candidate,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                AuraButton(onClick = onAccept) {
+                    Text(stringResource(R.string.cw_add))
+                }
+                AuraTextButton(onClick = onDiscard) {
+                    Text(
+                        stringResource(R.string.cw_candidate_discard),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.cw_candidate_card_line),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun TermsFlow(
     terms: List<String>,
@@ -494,18 +506,18 @@ private fun TermsFlow(
     }
 }
 
-/** One term: a squircle of green-tinted glass carrying the house
- *  glyph. The body (glyph and word) is the edit action; the × at
- *  the end deletes, behind the same confirm dialog the rows used.
- *  The word itself paints in the plain on-surface tone over the
- *  tint — the tint says which family it belongs to. The outline is
+/** One term: a squircle chip carrying the house glyph. The body
+ *  (glyph and word) is the edit action; the × at the end deletes,
+ *  behind the same confirm dialog the rows used. The outline is
  *  the house squircle since the visual correction pass
  *  (2026-12-19) — the chip is a clickable, and clickables are not
- *  capsules in this house. The register is TONAL since Miguel's
- *  D1 decision (2026-12-20, "the one closest to Project
- *  Mountain"): the whole chip — glyph, word and × — paints in
- *  onPrimaryContainer over the primaryContainer tint, Mountain's
- *  selection register, instead of reading text over the tint. */
+ *  capsules in this house. The register is the QUIET step since
+ *  redesign A (2026-12-21): the maintainer's A choice spends the
+ *  screen's one filled register on the candidate card, so the
+ *  terms — content, not a decision — sit on surfaceContainer in
+ *  the plain on-surface tone. This supersedes the D1 tonal
+ *  register (2026-12-20) for this screen.
+ */
 @Composable
 private fun TermChip(
     term: String,
@@ -515,7 +527,7 @@ private fun TermChip(
 ) {
     AuraGlassSurface(
         shape = AuraSquircleSmall,
-        tint = MaterialTheme.colorScheme.primaryContainer,
+        tint = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -527,13 +539,13 @@ private fun TermChip(
                 Icon(
                     painter = painterResource(R.drawable.ic_aura_mark),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = term,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -541,7 +553,7 @@ private fun TermChip(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = deleteDescription,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -549,17 +561,16 @@ private fun TermChip(
     }
 }
 
-/** One correction as a flat card in the from → to shape: a pair
- *  line shows its misheard form muted, the arrow, and its intended
- *  form plain; a line that is not a pair shows as it is, with no
- *  arrow invented for it. The learned caption rides inside the
- *  card, and edit/delete keep their visible buttons at the end —
- *  the same dialogs behind them as the rows had. The card sits
- *  in flow, so it wears the flat register (the similarity pass,
- *  2026-12-19); the term chips above it keep their glass — their
- *  register is the parked D1 question, not this pass's. */
+/** One correction as a row (redesign A, 2026-12-21): the pair
+ *  reading is the card's exactly — its misheard form muted, the
+ *  arrow, its intended form plain; a line that is not a pair
+ *  shows as it is, with no arrow invented for it. The learned
+ *  caption rides under the line, and edit/delete keep their
+ *  visible buttons at the end — the same dialogs behind them as
+ *  the cards had. The card surface goes: the words are a list,
+ *  and the kit's block hairline closes each row. */
 @Composable
-private fun CorrectionCard(
+private fun CorrectionRow(
     line: String,
     learned: Boolean,
     editDescription: String,
@@ -567,13 +578,10 @@ private fun CorrectionCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AuraGlassSurface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        flat = true,
-    ) {
+    Column {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+                .padding(start = 4.dp, top = 10.dp, bottom = 10.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -628,6 +636,7 @@ private fun CorrectionCard(
                 )
             }
         }
+        AuraBlockDivider()
     }
 }
 
