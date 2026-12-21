@@ -334,6 +334,8 @@
     <string name="cw_word_duplicate">That word is already in your dictionary</string>
     <string name="cw_word_deleted">Word deleted</string>
     <string name="cw_candidates_title">Words Aura is learning</string>
+    <string name="cw_candidate_card_line">You corrected this word after dictating.</string>
+    <string name="cw_auto_learn_line">Learns a word after two corrections.</string>
     <string name="cw_candidates_subtitle">You corrected these words after dictating. Accept one to add it to your dictionary right away, or discard it. A word is added on its own when the same correction is seen twice.</string>
     <string name="cw_candidate_discard">Discard</string>
     <string name="cw_candidate_discard_title">Discard this suggestion?</string>

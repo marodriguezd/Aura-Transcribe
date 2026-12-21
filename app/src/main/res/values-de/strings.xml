@@ -317,6 +317,8 @@
     <string name="cw_word_duplicate">Dieses Wort ist bereits in deinem Wörterbuch</string>
     <string name="cw_word_deleted">Wort gelöscht</string>
     <string name="cw_candidates_title">Wörter, die Aura gerade lernt</string>
+    <string name="cw_candidate_card_line">Du hast dieses Wort nach dem Diktieren korrigiert.</string>
+    <string name="cw_auto_learn_line">Lernt ein Wort nach zwei Korrekturen.</string>
     <string name="cw_candidates_subtitle">Du hast diese Wörter nach dem Diktieren korrigiert. Übernimm eines, um es sofort in dein Wörterbuch aufzunehmen, oder verwerfe es. Ein Wort wird von selbst aufgenommen, wenn dieselbe Korrektur zweimal vorkommt.</string>
     <string name="cw_candidate_discard">Verwerfen</string>
     <string name="cw_candidate_discard_title">Diesen Vorschlag verwerfen?</string>

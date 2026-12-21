@@ -320,6 +320,8 @@
     <string name="cw_word_duplicate">该单词已在您的词典中</string>
     <string name="cw_word_deleted">单词已删除</string>
     <string name="cw_candidates_title">Aura 正在学习的词语</string>
+    <string name="cw_candidate_card_line">你曾在听写后纠正过这个词。</string>
+    <string name="cw_auto_learn_line">纠正两次后学会一个词。</string>
     <string name="cw_candidates_subtitle">这些词语是您在听写后纠正过的。接受即可立即把它加入词典，也可以丢弃。同一个纠正出现两次时，词语会自动加入。</string>
     <string name="cw_candidate_discard">丢弃</string>
     <string name="cw_candidate_discard_title">丢弃这条建议？</string>
