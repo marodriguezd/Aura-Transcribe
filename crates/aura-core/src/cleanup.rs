@@ -388,7 +388,7 @@ const ARTICLES_EN: &[&str] = &[
 ];
 
 const COMMANDS: &[Command] = &[
-    // ---- Three-word phrases (matched before their heads) ---------------
+    // Three-word phrases (matched before their heads)
     Command {
         phrases: &[&["punto", "y", "aparte"]],
         kind: CommandKind::ParagraphBreak,
@@ -407,7 +407,7 @@ const COMMANDS: &[Command] = &[
         block_prev: ARTICLES_ES,
         block_next: &[],
     },
-    // ---- Two-word phrases ----------------------------------------------
+    // Two-word phrases
     Command {
         phrases: &[&["dos", "puntos"]],
         kind: CommandKind::Punct(':'),
@@ -536,7 +536,7 @@ const COMMANDS: &[Command] = &[
         block_prev: &[],
         block_next: &[],
     },
-    // ---- Single words ----------------------------------------------------
+    // Single words
     Command {
         phrases: &[&["coma"]],
         kind: CommandKind::Punct(','),
@@ -1611,7 +1611,7 @@ mod tests {
         );
     }
 
-    // ---- Fillers -------------------------------------------------------
+    // Fillers
 
     #[test]
     fn fillers_removed_en() {
@@ -1633,7 +1633,7 @@ mod tests {
         );
     }
 
-    // ---- M9: Handy's two tiers, evidence and stutters ----------------
+    // M9: Handy's two tiers, evidence and stutters
 
     #[test]
     fn universal_tier_needs_no_evidence() {
@@ -1720,7 +1720,7 @@ mod tests {
         check("a humble summary", "A humble summary");
     }
 
-    // ---- Repetitions ---------------------------------------------------
+    // Repetitions
 
     #[test]
     fn accidental_repetitions_collapse() {
@@ -1755,7 +1755,7 @@ mod tests {
         check("casa\ncasa", "Casa\nCasa");
     }
 
-    // ---- Spacing ---------------------------------------------------------
+    // Spacing
 
     #[test]
     fn punctuation_spacing_normalised() {
@@ -1768,7 +1768,7 @@ mod tests {
         check("¡ qué bien !", "¡Qué bien!");
     }
 
-    // ---- Capitalization --------------------------------------------------
+    // Capitalization
 
     #[test]
     fn sentence_initial_capitalization() {
@@ -1783,7 +1783,7 @@ mod tests {
         check("e.g. this works", "E.g. this works");
     }
 
-    // ---- Passthrough / idempotence ---------------------------------------
+    // Passthrough / idempotence
 
     #[test]
     fn empty_and_whitespace_passthrough() {
@@ -1801,7 +1801,7 @@ mod tests {
         assert_eq!(clean_dictation(&once, Some("es")), once);
     }
 
-    // ---- Spoken punctuation commands ------------------------------------
+    // Spoken punctuation commands
 
     #[test]
     fn spoken_punctuation_es() {
@@ -1885,7 +1885,7 @@ mod tests {
         check("period", "Period");
     }
 
-    // ---- Literal uses of the same words (must NOT convert) ---------------
+    // Literal uses of the same words (must NOT convert)
 
     #[test]
     fn literal_punto_survives() {
@@ -1944,7 +1944,7 @@ mod tests {
         );
     }
 
-    // ---- Spoken quotes and parentheses -----------------------------------
+    // Spoken quotes and parentheses
 
     #[test]
     fn spoken_quotes_es() {
@@ -2015,7 +2015,7 @@ mod tests {
         );
     }
 
-    // ---- Scratch that ------------------------------------------------------
+    // Scratch that
 
     #[test]
     fn scratch_that_removes_the_last_sentence() {
@@ -2094,7 +2094,7 @@ mod tests {
         assert_eq!(clean_dictation(&once, Some("es")), once);
     }
 
-    // ---- Number words → digits ------------------------------------------
+    // Number words → digits
 
     #[test]
     fn number_compositions_convert_es() {

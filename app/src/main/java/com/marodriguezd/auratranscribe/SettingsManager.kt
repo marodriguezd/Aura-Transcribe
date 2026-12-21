@@ -310,7 +310,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         return credentialMigration(appContext, legacyPrefs(appContext)).forget()
     }
 
-    // ------------------------------------------------------- cloud ASR
+    // cloud ASR
     //
     // Optional BYOK transcription layer. The on-device engine is the
     // default: the engine marker is absent (local) unless the user

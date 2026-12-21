@@ -50,7 +50,7 @@ internal object CloudAsrRequests {
         return if (primary.isEmpty()) null else primary.lowercase(java.util.Locale.ROOT)
     }
 
-    // ------------------------------------------------------------ OpenAI
+    // OpenAI
 
     @JvmStatic
     fun buildOpenAiTranscription(config: CloudAsrConfig, wav: ByteArray): Request {
@@ -91,7 +91,7 @@ internal object CloudAsrRequests {
         else CredentialRedaction.redact(message)
     }
 
-    // ------------------------------------------------------------ Gemini
+    // Gemini
 
     @JvmStatic
     fun geminiEndpoint(baseUrl: String?, model: String?): String {
@@ -171,7 +171,7 @@ internal object CloudAsrRequests {
         return text.toString()
     }
 
-    // ------------------------------------------------------------ shared
+    // shared
 
     @JvmStatic
     @Throws(CloudAsrException::class)

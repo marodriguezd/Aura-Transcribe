@@ -12,20 +12,11 @@ class AppProfileRules(private val filesDir: File?) {
     }
 
     private fun loadAllMap(): TreeMap<String, String> {
-        val rules = TreeMap<String, String>()
-        val raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null)
-        if (raw == null || raw.isEmpty()) return rules
-        for (line in Pattern.compile("\\r?\\n").split(raw)) {
-            val trimmed = line.trim { it <= ' ' }
-            val eq = trimmed.indexOf('=')
-            if (eq <= 0 || eq >= trimmed.length - 1) continue
-            val pkg = trimmed.substring(0, eq).trim { it <= ' ' }
-            val profileId = trimmed.substring(eq + 1).trim { it <= ' ' }
-            if (isValidPackageName(pkg) && isValidProfileId(profileId)) {
-                rules[pkg] = profileId
-            }
-        }
-        return rules
+        return parseKeyValueRules(
+            MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null),
+            { isValidPackageName(it) },
+            { isValidProfileId(it) },
+        )
     }
 
     fun putRule(appPackage: String?, profileId: String?): Boolean {
@@ -130,4 +121,30 @@ class AppProfileRules(private val filesDir: File?) {
             }
         }
     }
+}
+
+/**
+ * The `key=value` line format the two profile-rule files share
+ * (style piece, tanda C): blank and malformed lines are skipped,
+ * keys and values are trimmed, and a line only lands when both
+ * sides pass their validators.
+ */
+internal fun parseKeyValueRules(
+    raw: String?,
+    isValidKey: (String) -> Boolean,
+    isValidValue: (String) -> Boolean,
+): TreeMap<String, String> {
+    val rules = TreeMap<String, String>()
+    if (raw.isNullOrEmpty()) return rules
+    for (line in Pattern.compile("\\r?\\n").split(raw)) {
+        val trimmed = line.trim { it <= ' ' }
+        val eq = trimmed.indexOf('=')
+        if (eq <= 0 || eq >= trimmed.length - 1) continue
+        val key = trimmed.substring(0, eq).trim { it <= ' ' }
+        val value = trimmed.substring(eq + 1).trim { it <= ' ' }
+        if (isValidKey(key) && isValidValue(value)) {
+            rules[key] = value
+        }
+    }
+    return rules
 }

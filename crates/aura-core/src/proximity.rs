@@ -45,14 +45,12 @@ pub const PROXIMITY_THRESHOLD: f64 = 0.18;
 /// mishearing.
 pub const MAX_CANDIDATE_CHARS: usize = 50;
 
-// ---------------------------------------------------------------------------
 // Soundex, as implemented by the `natural` crate (0.5.0) that Handy
 // depends on — ported function for function, quirks included (the
 // first letter is kept raw, `h`/`w` are marked `9` and removed before
 // de-duplication so they never break the adjacency of equal codes,
 // while vowels — `0` — are removed only after de-duplication, so they
 // do break it).
-// ---------------------------------------------------------------------------
 
 fn get_char_digit(c: char) -> char {
     match c {
@@ -115,9 +113,7 @@ pub fn soundex(word1: &str, word2: &str) -> bool {
     soundex_code(word1) == soundex_code(word2)
 }
 
-// ---------------------------------------------------------------------------
 // Match keys and candidate generation (Handy's, unchanged).
-// ---------------------------------------------------------------------------
 
 /// Builds an n-gram string by cleaning and concatenating words:
 /// strips punctuation from each word, lowercases, and joins without
@@ -179,9 +175,7 @@ fn supports_soundex(key: &str) -> bool {
     !key.is_empty() && key.chars().all(|c| c.is_ascii_alphabetic())
 }
 
-// ---------------------------------------------------------------------------
 // Entries: Handy's custom word, generalised to Aura's two sources.
-// ---------------------------------------------------------------------------
 
 /// One dictionary entry for the proximity stage: `key_source` is the
 /// text the match keys are built from and `replacement` is the text
@@ -489,7 +483,7 @@ pub fn echoes_vocabulary(text: &str, vocabulary: &[String]) -> bool {
 mod tests {
     use super::*;
 
-    // ---- Handy's own tests for apply_custom_words, ported ----
+    // Handy's own tests for apply_custom_words, ported
     // (from audio_toolkit/text.rs in Handy; the filler/normalization
     // tests of that file belong to the cleanup stage, not this one).
 
@@ -684,7 +678,7 @@ mod tests {
         assert_eq!(result, text);
     }
 
-    // ---- The Soundex port, pinned against the `natural` crate ----
+    // The Soundex port, pinned against the `natural` crate
 
     #[test]
     fn soundex_matches_natural_crate_codes() {
@@ -736,7 +730,7 @@ mod tests {
         );
     }
 
-    // ---- The vocabulary echo guard (Handy's test, ported) ----
+    // The vocabulary echo guard (Handy's test, ported)
 
     #[test]
     fn custom_words_read_back_are_not_a_transcript() {
@@ -778,7 +772,7 @@ mod tests {
         assert!(!echoes_vocabulary("Handy Qwen VRAM", &[]));
     }
 
-    // ---- Entry groups: pair sovereignty over shared spans ----
+    // Entry groups: pair sovereignty over shared spans
 
     #[test]
     fn pair_group_claims_a_span_before_the_term_group() {

@@ -14,8 +14,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import java.io.File
-import java.util.Collections
 
 class RecognizeActivity : AppCompatActivity() {
 
@@ -37,11 +35,7 @@ class RecognizeActivity : AppCompatActivity() {
      * [refreshSnippetsAsync] and reloaded whenever the
      * `snippets` marker changes on disk, so the delivery path
      * never does file I/O. */
-    @Volatile
-    private var mSnippets: List<SnippetStore.Snippet> = Collections.emptyList()
-
-    @Volatile
-    private var mSnippetsLoadedMtime = -1L
+    private val mSnippetCache = SnippetCache()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -347,13 +341,7 @@ class RecognizeActivity : AppCompatActivity() {
      * at the latest — the same semantics as the bubble's cache.
      */
     private fun refreshSnippetsAsync() {
-        MarkerIo.executor().execute {
-            val file = File(filesDir, MarkerStore.SNIPPETS)
-            if (file.lastModified() == mSnippetsLoadedMtime) return@execute
-            val loaded = SnippetStore.load(filesDir)
-            mSnippets = loaded
-            mSnippetsLoadedMtime = file.lastModified()
-        }
+        mSnippetCache.refreshAsync(filesDir)
     }
 
     /**
@@ -383,7 +371,7 @@ class RecognizeActivity : AppCompatActivity() {
         // the history record below and the delivered result both
         // carry the expanded text.
         refreshSnippetsAsync()
-        out = SnippetExpander.expand(out, mSnippets)
+        out = SnippetExpander.expand(out, mSnippetCache.current)
         // The popup feeds the same on-device history as the bubble
         // (feat/history-complete); record() is asynchronous and O(1) here.
         DictationHistory.record(

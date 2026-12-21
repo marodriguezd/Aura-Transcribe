@@ -2,7 +2,6 @@ package com.marodriguezd.auratranscribe
 
 import java.io.File
 import java.util.TreeMap
-import java.util.regex.Pattern
 
 /**
  * One prompt profile per dictation context (Personal / Work / Email / Other),
@@ -37,20 +36,11 @@ class StyleContexts(private val filesDir: File?) {
     }
 
     private fun loadAllMap(): TreeMap<String, String> {
-        val rules = TreeMap<String, String>()
-        val raw = MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null)
-        if (raw == null || raw.isEmpty()) return rules
-        for (line in Pattern.compile("\\r?\\n").split(raw)) {
-            val trimmed = line.trim { it <= ' ' }
-            val eq = trimmed.indexOf('=')
-            if (eq <= 0 || eq >= trimmed.length - 1) continue
-            val context = trimmed.substring(0, eq).trim { it <= ' ' }
-            val profileId = trimmed.substring(eq + 1).trim { it <= ' ' }
-            if (isValidContext(context) && AppProfileRules.isValidProfileId(profileId)) {
-                rules[context] = profileId
-            }
-        }
-        return rules
+        return parseKeyValueRules(
+            MarkerFileHelper.readStringFromFile(filesDir, FILE_NAME, null),
+            { isValidContext(it) },
+            { AppProfileRules.isValidProfileId(it) },
+        )
     }
 
     fun putRule(context: String?, profileId: String?): Boolean {

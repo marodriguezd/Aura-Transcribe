@@ -877,7 +877,7 @@ mod tests {
         );
     }
 
-    // ---- The proximity stage on post-cleanup shapes ----
+    // The proximity stage on post-cleanup shapes
     //
     // The dictionary stage now runs inside the engine, immediately
     // after the deterministic cleanup and before any refinement
@@ -1109,7 +1109,7 @@ mod tests {
         }
     }
 
-    // ---- The maintainer's canonical case ----
+    // The maintainer's canonical case
     //
     // He says «picapollas»; the ASR writes «pica polla sí»; he adds
     // «picapollas» to the dictionary and the proximity stage must fix
@@ -1158,7 +1158,7 @@ mod tests {
         assert_eq!(correct("la camara está lista", &d), "la camara está lista");
     }
 
-    // ---- The hybrid: a terms list alongside the pairs ----
+    // The hybrid: a terms list alongside the pairs
     //
     // The dictionary's second source (`dictionary_terms`, parsed by
     // `parse_terms` and merged over the pairs by the engine) holds

@@ -16,7 +16,7 @@ import org.junit.Test;
  */
 public class AccessibilityInsertionTest {
 
-    // --- insertAtSelection --------------------------------------------------
+    // insertAtSelection
 
     @Test
     public void insertsAtCursorInMiddleOfSentence() {
@@ -118,7 +118,7 @@ public class AccessibilityInsertionTest {
                         "line1\nline3", 6, 6, "line2\n"));
     }
 
-    // --- caretAfterInsert ---------------------------------------------------
+    // caretAfterInsert
 
     @Test
     public void caretLandsAfterInsertedText() {

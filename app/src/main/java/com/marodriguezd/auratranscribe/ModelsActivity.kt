@@ -102,7 +102,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         applyDownloadSnapshot(snapshot)
     }
 
-    // ------------------------------------------------ local LLM hosting
+    // local LLM hosting
     //
     // The Models screen also hosts the local language-model management
     // (LocalModelSettings) since 1.2: it is a model, and this is where
@@ -879,7 +879,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         }
     }
 
-    // --- Real packs: one speech model + its companion LLM -------------
+    // Real packs: one speech model + its companion LLM
 
     private fun computePackStates(): PackStates {
         val tier = SettingsManager(this).deviceRamTier
@@ -1497,7 +1497,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
 
     private external fun reloadModelNative(activity: ModelsActivity)
 
-    // ------------------------------------------------ LocalModelSettings.Host
+    // LocalModelSettings.Host
 
     override fun context(): Context = this
 

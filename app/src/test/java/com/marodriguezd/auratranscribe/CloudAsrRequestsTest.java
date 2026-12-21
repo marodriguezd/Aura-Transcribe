@@ -27,7 +27,7 @@ public class CloudAsrRequestsTest {
         return WavEncoder.encode(new float[] {0f, 0.25f, -0.25f}, 16000);
     }
 
-    // ------------------------------------------------------- OpenAI shape
+    // OpenAI shape
 
     @Test
     public void openAiRequestIsMultipartWithModelAndBearerKey() throws Exception {
@@ -74,7 +74,7 @@ public class CloudAsrRequestsTest {
         }
     }
 
-    // ------------------------------------------------------- Gemini shape
+    // Gemini shape
 
     @Test
     public void geminiEndpointAndBodyCarryInlineAudio() throws Exception {
@@ -117,7 +117,7 @@ public class CloudAsrRequestsTest {
         }
     }
 
-    // ------------------------------------------------------------ limits
+    // limits
 
     @Test
     public void oversizedChunksAreRefusedBeforeUpload() {

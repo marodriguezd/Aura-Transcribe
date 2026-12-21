@@ -164,11 +164,7 @@ class FloatingOverlayService : Service() {
      * thread by [refreshSnippetsAsync] and reloaded whenever the
      * `snippets` marker changes on disk, so the delivery path never
      * does file I/O. */
-    @Volatile
-    private var mSnippets: List<SnippetStore.Snippet> = emptyList()
-
-    @Volatile
-    private var mSnippetsLoadedMtime: Long = -1L
+    private val mSnippetCache = SnippetCache()
 
     override fun onCreate() {
         super.onCreate()
@@ -1619,13 +1615,7 @@ class FloatingOverlayService : Service() {
      * at the latest — in practice the reload lands long before that.
      */
     private fun refreshSnippetsAsync() {
-        MarkerIo.executor().execute {
-            val file = File(filesDir, MarkerStore.SNIPPETS)
-            if (file.lastModified() == mSnippetsLoadedMtime) return@execute
-            val loaded = SnippetStore.load(filesDir)
-            mSnippets = loaded
-            mSnippetsLoadedMtime = file.lastModified()
-        }
+        mSnippetCache.refreshAsync(filesDir)
     }
 
     private fun deliverFinalText(textIn: String) {
@@ -1643,7 +1633,7 @@ class FloatingOverlayService : Service() {
         // re-deliver the stored mTranscribedResult directly and never
         // re-enter this method, so nothing can expand twice.
         refreshSnippetsAsync()
-        text = SnippetExpander.expand(text, mSnippets) ?: text
+        text = SnippetExpander.expand(text, mSnippetCache.current) ?: text
         // Wispr-style home (feat/wispr-home): the hook that feeds the
         // on-device dictation history from this surface, recording the
         // final (expanded) text. Runs on a background thread inside
