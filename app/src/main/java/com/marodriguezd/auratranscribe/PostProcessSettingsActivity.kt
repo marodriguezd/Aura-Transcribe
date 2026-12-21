@@ -1004,7 +1004,11 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     }
 
     private fun fetchModels() {
-        persistSettings { requestModels() }
+        // On a failed save the request would run against the
+        // previous configuration and could validate a key the user
+        // did not just type (B8); the save path already surfaced
+        // the failure, so the action simply does not run.
+        persistSettings { saved -> if (saved) requestModels() }
     }
 
     private fun requestModels() {
@@ -1043,7 +1047,15 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
 
     private fun testConnection(button: Button) {
         button.isEnabled = false
-        persistSettings { requestConnection(button) }
+        persistSettings { saved ->
+            if (saved) {
+                requestConnection(button)
+            } else {
+                // Same B8 rule as fetchModels; the button re-enables
+                // so the user can fix the save and retry.
+                button.isEnabled = true
+            }
+        }
     }
 
     private fun requestConnection(button: Button) {

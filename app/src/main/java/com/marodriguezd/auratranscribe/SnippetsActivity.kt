@@ -214,7 +214,7 @@ class SnippetsActivity : AppCompatActivity() {
                                     SnippetStore.normalizeTrigger(trigger), expansion
                                 )
                             )
-                            persistSnippets(updated, true)
+                            persistSnippets(updated, R.string.snip_saved)
                         }
                     }
                 }
@@ -231,8 +231,11 @@ class SnippetsActivity : AppCompatActivity() {
                 if (!isFinishing && !isDestroyed) {
                     val updated = ArrayList(snippets)
                     updated.remove(snippet)
-                    persistSnippets(updated, false)
-                    UiNotify.shortToast(this, R.string.snip_deleted)
+                    // The deleted toast rides the persist success
+                    // path (B9): announced here, before the async
+                    // save, it could confirm a deletion the disk
+                    // then refused.
+                    persistSnippets(updated, R.string.snip_deleted)
                 }
             }
             .show()
@@ -240,7 +243,7 @@ class SnippetsActivity : AppCompatActivity() {
 
     private fun persistSnippets(
         updated: List<SnippetStore.Snippet>,
-        toastSaved: Boolean
+        successToast: Int?
     ) {
         bgExecutor.execute {
             val saved = SnippetStore.save(filesDir, updated)
@@ -250,8 +253,8 @@ class SnippetsActivity : AppCompatActivity() {
                         snippets.clear()
                         snippets.addAll(updated)
                         renderList()
-                        if (toastSaved) {
-                            UiNotify.shortToast(this, R.string.snip_saved)
+                        if (successToast != null) {
+                            UiNotify.shortToast(this, successToast)
                         }
                     } else {
                         UiNotify.shortToast(this, R.string.snip_save_error)
