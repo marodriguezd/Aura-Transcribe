@@ -264,7 +264,12 @@ class LiveSubtitleService : Service() {
         mSrtLog.clear()
         if (srt.isEmpty()) return
         val target = SubtitleSrtStore.file(this)
-        Thread({
+        // One lane for every session's write (B2): two sessions
+        // ending back to back used to race two truncating writers
+        // on the same file, and the older session could win. On a
+        // single-thread executor the writes land in call order, so
+        // the newest session's file is the one that stays.
+        SRT_SAVE_EXECUTOR.execute {
             try {
                 val out: OutputStream = FileOutputStream(target, false)
                 out.use { it.write(srt.toByteArray(StandardCharsets.UTF_8)) }
@@ -273,7 +278,7 @@ class LiveSubtitleService : Service() {
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Could not store the session subtitles", e)
             }
-        }, "subtitle-srt-save").start()
+        }
     }
 
     private fun stopAudioCapture() {
@@ -1058,6 +1063,11 @@ class LiveSubtitleService : Service() {
     private external fun pushAudio(data: FloatArray, length: Int)
 
     companion object {
+        private val SRT_SAVE_EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            val t = Thread(r, "subtitle-srt-save")
+            t.isDaemon = true
+            t
+        }
         private const val TAG = "LiveSubtitleService"
         const val ACTION_START = "com.marodriguezd.auratranscribe.START_SUBTITLES"
         const val ACTION_STOP = "com.marodriguezd.auratranscribe.STOP_SUBTITLES"

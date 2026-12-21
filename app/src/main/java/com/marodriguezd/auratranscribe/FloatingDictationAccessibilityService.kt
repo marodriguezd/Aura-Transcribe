@@ -57,6 +57,7 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
 
     @Volatile
     private var mInputMethodPackages: Set<String>? = null
+    private var mImePackagesRefreshedAtMs = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -74,6 +75,7 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshInputMethodPackages() {
+        mImePackagesRefreshedAtMs = SystemClock.elapsedRealtime()
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager?
             if (imm == null) return
@@ -86,6 +88,16 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not list the enabled keyboards", e)
         }
+    }
+
+    /** The keyboard-package cache used to be built once, at
+     *  connect (B6): a keyboard enabled later never entered it
+     *  (its events stopped being filtered as a keyboard's) and a
+     *  removed one stayed filtered forever. Events now refresh it
+     *  at most once per interval. */
+    private fun maybeRefreshInputMethodPackages() {
+        if (SystemClock.elapsedRealtime() - mImePackagesRefreshedAtMs < IME_PACKAGES_REFRESH_MS) return
+        refreshInputMethodPackages()
     }
 
     private fun isInputMethodPackage(pkg: CharSequence?): Boolean {
@@ -197,6 +209,10 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent): Boolean {
         if (sInstance === this) sInstance = null
         cancelEditObservation()
+        // A focus verification scheduled just before the unbind
+        // must not fire into an unbound service (B5): onDestroy
+        // already cancelled it; the unbind now does too.
+        cancelInputFocusVerification()
         clearLastFocusedNode()
         notifyAvailabilityListener()
         Log.i(TAG, "FloatingDictationAccessibilityService unbound")
@@ -215,6 +231,7 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        maybeRefreshInputMethodPackages()
         try {
             if (event == null) return
             val eventPkg = event.packageName
@@ -629,6 +646,7 @@ class FloatingDictationAccessibilityService : AccessibilityService() {
         private const val TAG = "FloatingAccessibility"
         private const val CLIP_LABEL = "transcribed_text"
         private const val FOCUS_VERIFY_DELAY_MS = 150L
+        private const val IME_PACKAGES_REFRESH_MS = 30000L
 
         @Volatile
         private var sInstance: FloatingDictationAccessibilityService? = null

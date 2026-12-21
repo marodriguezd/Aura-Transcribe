@@ -18,6 +18,20 @@ class VoiceRecognitionService : RecognitionService() {
     /** This surface's microphone-route hold (tanda C M8). */
     private val micRouteOwner = Any()
 
+    /** Whether this service currently holds the route (B4): the
+     *  release paths below fire on stop/cancel/destroy/results/
+     *  error alike, most of them without a matching acquire in
+     *  this session. The arbiter already makes an unmatched
+     *  release a no-op; the flag keeps the pairing explicit here
+     *  too, so the service only ever releases what it took. */
+    private var micRouteHeld = false
+
+    private fun releaseMicRoute() {
+        if (!micRouteHeld) return
+        micRouteHeld = false
+        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var mCallback: Callback? = null
     private val session = RecognitionSessionPolicy()
@@ -59,20 +73,20 @@ class VoiceRecognitionService : RecognitionService() {
             val sm = SettingsManager(this)
             if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode(), micRouteOwner)) {
                 Log.w(TAG, "Bluetooth-only routing failed; aborting recognition start")
-                AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
                 safeError(SpeechRecognizer.ERROR_CLIENT)
                 return
             }
+            micRouteHeld = true
             startListening(this, sessionId)
         } catch (t: Throwable) {
             Log.e(TAG, "startListening failed", t)
-            AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
+            releaseMicRoute()
             safeError(SpeechRecognizer.ERROR_CLIENT)
         }
     }
 
     override fun onStopListening(callback: Callback) {
-        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
+        releaseMicRoute()
         try {
             stopListening()
         } catch (t: Throwable) {
@@ -81,7 +95,7 @@ class VoiceRecognitionService : RecognitionService() {
     }
 
     override fun onCancel(callback: Callback) {
-        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
+        releaseMicRoute()
         PostProcessor.cancelAllFor(this)
         session.cancel()
         try {
@@ -92,7 +106,7 @@ class VoiceRecognitionService : RecognitionService() {
     }
 
     override fun onDestroy() {
-        AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
+        releaseMicRoute()
         PostProcessor.cancelAllFor(this)
         session.cancel()
         try {
@@ -162,7 +176,7 @@ class VoiceRecognitionService : RecognitionService() {
         if (!session.accepts(sessionId)) return
         mainHandler.post {
             if (!session.accepts(sessionId)) return@post
-            AudioDeviceManager.releaseMicrophone(this@VoiceRecognitionService, micRouteOwner)
+            this@VoiceRecognitionService.releaseMicRoute()
             val cb = mCallback ?: return@post
 
             deliverResults(cb, text, sessionId)
@@ -268,7 +282,7 @@ class VoiceRecognitionService : RecognitionService() {
             DictationHistory.recordFailed(
                 this@VoiceRecognitionService, DictationHistory.SURFACE_SERVICE
             )
-            AudioDeviceManager.releaseMicrophone(this@VoiceRecognitionService, micRouteOwner)
+            this@VoiceRecognitionService.releaseMicRoute()
             val cb = mCallback ?: return@post
             try {
                 cb.error(errorCode)
