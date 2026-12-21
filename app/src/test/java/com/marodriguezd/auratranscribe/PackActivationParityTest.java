@@ -14,7 +14,10 @@ import static org.junit.Assert.assertTrue;
  * once diverged — the local route never enabled post-processing, so the
  * pack silently behaved like a plain model download. The routes are
  * Android-bound (no Robolectric in this project), so the parity is pinned
- * structurally, like {@link StartupMigrationOrderingTest}.
+ * structurally, like {@link StartupMigrationOrderingTest}. The local route's
+ * activation body is {@code activatePackLocallyOnIoLane}: the entry point
+ * only dispatches it to the I/O lane, because the activation writes markers
+ * with fsync and must not run on the click thread (audit B10).
  */
 public class PackActivationParityTest {
 
@@ -43,7 +46,8 @@ public class PackActivationParityTest {
         String activity = RepoSource.read(
                 "app/src/main/java/com/marodriguezd/auratranscribe/ModelsActivity.kt");
         assertFullPackActivation(
-                methodBody(activity, "fun activatePackLocally("), "activatePackLocally");
+                methodBody(activity, "fun activatePackLocallyOnIoLane("),
+                "activatePackLocally");
     }
 
     @Test
