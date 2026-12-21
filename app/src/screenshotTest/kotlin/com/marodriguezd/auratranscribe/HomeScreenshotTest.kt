@@ -66,6 +66,7 @@ fun HomeReadyDarkScreenshotTest() {
                 pipeline = HomePipelineState(
                     statusRes = R.string.home_pipeline_cleaned,
                     cleaned = true,
+                    modelName = "Cohere Transcribe 2 Nano",
                 ),
                 entries = listOf(
                     DictationHistory.Entry(
@@ -85,7 +86,7 @@ fun HomeReadyDarkScreenshotTest() {
                 onOverlayStepClick = {},
                 onAccessibilityStepClick = {},
                 onStatsClick = {},
-                onStartDictating = {},
+                onModelsClick = {},
                 onPipelineFixClick = {},
                 onNotesClick = {},
                 onCopyEntry = {},

@@ -12,15 +12,18 @@ import com.marodriguezd.auratranscribe.R
  * The house display face: Syne (SIL Open Font License 1.1; provenance
  * and licence inventoried in THIRD_PARTY_NOTICES.md §4), bundled at the
  * two weights its registers consume — Bold for the main-title
- * registers, ExtraBold for the Home stats numeral (the split Project
- * Mountain renders: its headlines at 700, its stats numerals at 800).
+ * registers, ExtraBold for the display-small scale register (the
+ * split Project Mountain renders: its headlines at 700, its stats
+ * numerals at 800; the register's Home consumer, the display
+ * counter, was retired by redesign A, 2026-12-21 — the stats now
+ * live as a line in Home's ready band).
  *
  * Syne is the MAIN TITLE's face, and nothing else's (visual correction
  * pass VC-3, 2026-12-19, measured against Mountain's device captures
  * and its settings code): exactly four registers wear it — the T3
  * [AuraT3Type.ScreenHeadline] (each screen's own title) and
- * [AuraT3Type.StateWord] (the Home/IME hero's state word), the scale's
- * display-small (the stats numeral's register) and headline-small
+ * [AuraT3Type.StateWord] (the IME/bubble state word), the scale's
+ * display-small and headline-small
  * (the M3 dialog headline, and the Live Subtitles surface's title).
  * Section headers, card titles and every other register keep the
  * platform family, at the scales Mountain's equivalent surfaces use:
@@ -38,8 +41,8 @@ val AuraHeadlineFamily = FontFamily(
 // defaults). Two design deviations: the Figma frames render headings,
 // titles and large labels bold, so those styles carry Bold where stock
 // M3 uses Normal/Medium; and Syne is worn only by the two scale
-// registers with a main-title consumer — display-small (the Home
-// stats numeral) and headline-small (dialog headlines, the Live
+// registers with a main-title consumer — display-small and
+// headline-small (dialog headlines, the Live
 // Subtitles title) — while every other style keeps the platform
 // family (VC-3, 2026-12-19; see [AuraHeadlineFamily]).
 val AuraTypography = Typography(

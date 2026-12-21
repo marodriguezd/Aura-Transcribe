@@ -2,12 +2,10 @@ package com.marodriguezd.auratranscribe.ui.home
 
 import android.content.res.Configuration
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
@@ -44,25 +43,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.DictationHistory
 import com.marodriguezd.auratranscribe.DictionaryPairs
 import com.marodriguezd.auratranscribe.R
@@ -73,14 +63,8 @@ import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
-import com.marodriguezd.auratranscribe.ui.theme.AuraGlass
-import com.marodriguezd.auratranscribe.ui.theme.AuraPrimarySurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.HeroInteriorBrush
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientContent
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientStart
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
@@ -102,7 +86,7 @@ fun HomeScreen(
     onOverlayStepClick: () -> Unit,
     onAccessibilityStepClick: () -> Unit,
     onStatsClick: () -> Unit,
-    onStartDictating: () -> Unit,
+    onModelsClick: () -> Unit,
     onPipelineFixClick: () -> Unit,
     onNotesClick: () -> Unit,
     onCopyEntry: (DictationHistory.Entry) -> Unit,
@@ -130,13 +114,11 @@ fun HomeScreen(
     ) {
         item {
             Text(
-                text = stringResource(R.string.welcome_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                text = stringResource(R.string.home_headline),
+                style = AuraT3Type.ScreenHeadline,
+                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
             )
         }
-        item { HeroSection(onStartDictating) }
         statusBlocks.forEach { block ->
             item {
                 when (block) {
@@ -144,11 +126,13 @@ fun HomeScreen(
                         setup, onModelStepClick, onOverlayStepClick, onAccessibilityStepClick
                     )
                     HomeStatusBlock.PIPELINE_CARD -> PipelineCard(pipeline, onPipelineFixClick)
-                    HomeStatusBlock.STATUS_LINE -> StatusLine(pipeline)
+                    HomeStatusBlock.STATUS_LINE -> StatusBand(
+                        pipeline, entries, onModelsClick, onStatsClick
+                    )
                 }
             }
         }
-        item { StatsRow(entries, onStatsClick) }
+        item { NotesRow(onNotesClick) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -184,8 +168,8 @@ fun HomeScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
@@ -226,7 +210,6 @@ fun HomeScreen(
             }
             item { Spacer(Modifier.size(4.dp)) }
         }
-        item { NotesCard(onNotesClick) }
     }
     pendingDelete?.let { entry ->
         HistoryDeleteConfirmationDialog(
@@ -421,163 +404,78 @@ private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> 
     }
 }
 
-// The slim status line: the pipeline's one status sentence and its
-// readiness dot on the flat step, the sentence headed by the active
-// model's catalogue name when one is known. Single-line by
-// contract — the sentence truncates with an ellipsis rather than
-// wrapping, so the zone stays one line tall however long a locale
-// runs.
+// The ready state's band (redesign A, 2026-12-21): when setup is
+// complete and the pipeline has nothing to fix, the status zone is
+// ONE filled band in the secondary register — the live/ready
+// colour — carrying the state sentence headed by the active model
+// and, as its quiet second line, the lifetime stats. The band
+// itself opens Models (the destination the three-click audit
+// found too far away); the stats line keeps its own tap and its
+// own description, so Insights stays one tap from Home exactly
+// as the old stats row left it. The amber cards above keep the
+// problem states: the tertiary is the attention register, never
+// decoration.
 @Composable
-private fun StatusLine(pipeline: HomePipelineState) {
+private fun StatusBand(
+    pipeline: HomePipelineState,
+    entries: List<DictationHistory.Entry>,
+    onModelsClick: () -> Unit,
+    onStatsClick: () -> Unit,
+) {
     val statusRes = pipeline.statusRes ?: return
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp), flat = true) {
+    val words = remember(entries) {
+        NumberFormat.getIntegerInstance().format(DictationHistory.totalWords(entries))
+    }
+    val statsDescription = stringResource(R.string.home_stats_open_insights)
+    AuraGlassSurface(
+        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        flat = true,
+        tint = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier
+                .clickable(onClick = onModelsClick)
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .background(
-                        if (HomeStatusPresentation.lineLit(pipeline)) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        CircleShape,
-                    )
-            )
-            Text(
-                text = HomeStatusPresentation.lineText(
-                    pipeline.modelName, stringResource(statusRes)
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 10.dp),
-            )
-        }
-    }
-}
-
-// The I2 hero (DV-6.1, «Grabar primero»): the record action is the
-// screen — a large disc carrying the Aura waveform mark, the ready
-// word as the largest quiet type (the T3 rest register,
-// AuraT3Type.StateWord) and the shipped steps line as its caption.
-// The disc is the one action: it runs the same start flow the
-// pre-V1 hero card's button ran, and it carries that button's
-// label as its content description. At rest the word names the
-// ready state — the same status_ready string the bubble and the
-// IME already speak.
-//
-// The hero's material is Mountain's focal treatment, as the
-// visual correction pass of 2026-12-19 settled it. The disc as
-// the polish pass painted it — the sampled gradient as a solid
-// fill, the kit's depth layered inside it — still read as a
-// sticker floating on dead canvas: a filled circle is a
-// sticker, however it is shaded. Mountain's own focal circle
-// is a ring: the gradient lives on the ring's band
-// (AuraPrimarySurface.HERO_RING_WIDTH of its
-// AuraPrimarySurface.HERO_DIAMETER, the proportions measured
-// on its captures), the interior is the dark radial fall of
-// HeroInteriorBrush — Mountain's ring interior, #2A2F2F at the
-// centre settling to #1E1F27 at the rim — and the mark, half
-// the interior across, sits in the gradient's light register
-// over that dark, as Mountain's readout sits light inside its
-// ring. The kit's depth grammar stays on the surface: the top
-// sheen, a 1 dp edge in the dark-green register and a soft
-// inner shadow at the foot. The exterior halo stays gone:
-// measured on the maintainer's capture it contributed +4–6
-// luminance, i.e. nothing, and Mountain puts no halo on any
-// surface.
-@Composable
-private fun HeroSection(onStartDictating: () -> Unit) {
-    val description = stringResource(R.string.home_start_button)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(AuraPrimarySurface.HERO_DIAMETER)
-                .clip(CircleShape)
-                .background(HeroInteriorBrush)
-                .border(
-                    BorderStroke(
-                        AuraGlass.EdgeWidth,
-                        PrimaryGradientContent.copy(alpha = AuraPrimarySurface.EDGE_ALPHA),
-                    ),
-                    CircleShape,
-                )
-                .clickable(role = Role.Button, onClick = onStartDictating)
-                .semantics { contentDescription = description },
-            contentAlignment = Alignment.Center,
-        ) {
-            // The gradient's band: the ring the focal circle is
-            // drawn with, in the measured horizontal gradient.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .border(
-                        BorderStroke(
-                            AuraPrimarySurface.HERO_RING_WIDTH,
-                            PrimaryGradientBrush,
-                        ),
-                        CircleShape,
-                    )
-            )
-            // The kit's sheen, carried to the ring: white at
-            // HIGHLIGHT_ALPHA entering, gone by HIGHLIGHT_FRACTION
-            // of the height (the AuraGlassSurface chain's stops).
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = AuraGlass.HIGHLIGHT_ALPHA),
-                            AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
-                        )
-                    )
-            )
-            // The inner shadow pooled at the foot: the depth
-            // Mountain's ring keeps inside, here the gradient's
-            // own dark register rising from the bottom edge.
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            AuraPrimarySurface.FOOT_SHADOW_START to Color.Transparent,
-                            1f to PrimaryGradientContent.copy(
-                                alpha = AuraPrimarySurface.FOOT_SHADOW_ALPHA
-                            ),
-                        )
-                    )
-            )
             Icon(
                 painter = painterResource(R.drawable.ic_aura_mark),
                 contentDescription = null,
-                // The mark in the gradient's light register over
-                // the dark interior, as Mountain's readout is
-                // light inside its ring — the dark content colour
-                // belongs to the filled surfaces (the IME's rest
-                // surface keeps it over the solid gradient).
-                tint = PrimaryGradientStart,
-                modifier = Modifier.size(AuraPrimarySurface.HERO_MARK_SIZE),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(28.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            ) {
+                Text(
+                    text = HomeStatusPresentation.lineText(
+                        pipeline.modelName, stringResource(statusRes)
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.home_band_stats, words, entries.size
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .clickable(onClick = onStatsClick)
+                        .semantics { contentDescription = statsDescription }
+                        .padding(top = 2.dp),
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-        Text(
-            text = stringResource(R.string.status_ready),
-            style = AuraT3Type.StateWord,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        Text(
-            text = stringResource(R.string.home_start_steps),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
-        )
     }
 }
 
@@ -608,87 +506,6 @@ private fun SetupRow(number: String, done: Boolean, label: String, onClick: () -
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 12.dp),
         )
-    }
-}
-
-// The frame's inline stats: the word count large at the left, the two
-// detail lines at its right; the whole row opens Insights.
-@Composable
-private fun StatsRow(entries: List<DictationHistory.Entry>, onClick: () -> Unit) {
-    val words = remember(entries) {
-        NumberFormat.getIntegerInstance().format(DictationHistory.totalWords(entries))
-    }
-    val todayCount = remember(entries) {
-        DictationHistory.today(entries, System.currentTimeMillis()).size
-    }
-    val description = stringResource(R.string.home_stats_open_insights)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The counter auto-fits on one line (Miguel's option A,
-        // 2026-12-19): it sits in the row's weighted slot, so
-        // the detail column is measured first at its own width
-        // and the slot is what the row truly leaves the
-        // counter. The text is measured at its base size and
-        // HomeStatsFit shrinks it just enough for that slot,
-        // so it never wraps and never reaches the column, at
-        // any count; counts that fit render exactly as before.
-        val counterText = stringResource(R.string.home_stats_words, words)
-        // The stats numeral is the one register Mountain sets in
-        // Syne ExtraBold (its scale headlines stay at Bold): the
-        // displaySmall style already carries the headline family,
-        // so only the weight is raised here.
-        val counterStyle = MaterialTheme.typography.displaySmall.copy(
-            fontWeight = FontWeight.ExtraBold,
-        )
-        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-            val textMeasurer = rememberTextMeasurer()
-            val measuredWidthPx = remember(counterText, counterStyle) {
-                textMeasurer.measure(
-                    text = counterText,
-                    style = counterStyle,
-                    constraints = Constraints(maxWidth = Constraints.Infinity),
-                ).size.width
-            }
-            val baseSizeSp = counterStyle.fontSize.value
-            val fittedSizeSp = HomeStatsFit.fontSizeSp(
-                measuredWidthPx = measuredWidthPx.toFloat(),
-                availableWidthPx = constraints.maxWidth.toFloat(),
-                baseSizeSp = baseSizeSp,
-            )
-            Text(
-                text = counterText,
-                style = counterStyle.copy(
-                    fontSize = fittedSizeSp.sp,
-                    // The line height scales with the size, so
-                    // the register shrinks as one piece.
-                    lineHeight = if (counterStyle.lineHeight.isSpecified) {
-                        (counterStyle.lineHeight.value * (fittedSizeSp / baseSizeSp)).sp
-                    } else {
-                        counterStyle.lineHeight
-                    },
-                ),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(
-                text = stringResource(R.string.home_stats_spoken_so_far),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(
-                text = stringResource(R.string.home_stats_detail, entries.size, todayCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -758,7 +575,11 @@ private fun HistoryEntryCard(
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
     var originalShown by rememberSaveable { mutableStateOf(false) }
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 12.dp), flat = true) {
+    AuraGlassSurface(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        flat = true,
+        tint = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -924,31 +745,38 @@ private fun EntryGlyphChip(surface: String?) {
 }
 
 @Composable
-private fun NotesCard(onClick: () -> Unit) {
-    AuraGlassSurface(flat = true) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_note),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.notes_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.home_notes_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-            )
-            AuraButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.home_notes_open))
-            }
-        }
+private fun NotesRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_note),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = stringResource(R.string.notes_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+        )
+        Text(
+            text = stringResource(R.string.home_notes_open),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -991,7 +819,7 @@ private fun HomeScreenPreviewContent() {
         onOverlayStepClick = {},
         onAccessibilityStepClick = {},
         onStatsClick = {},
-        onStartDictating = {},
+        onModelsClick = {},
         onPipelineFixClick = {},
         onNotesClick = {},
         onCopyEntry = {},

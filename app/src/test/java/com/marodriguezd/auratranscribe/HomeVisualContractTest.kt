@@ -6,14 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Structural pins for the visual phase's V1 (Inicio, DV-6.1 · I2
- * «Grabar primero»), in the [RepoSource] pattern of
- * `VisualFoundationContractTest`: the properties no JVM seam can
- * exercise — the hero's register, the status line's single-line
- * contract, the amber card's material, the history cards' flat
- * step, the bottom bar's kit — are pinned against the sources. The
- * runtime-testable presentation model has its own suite
- * (`HomeStatusPresentationTest`).
+ * Structural pins for Home's visual contract, in the [RepoSource]
+ * pattern of `VisualFoundationContractTest`: the properties no
+ * JVM seam can exercise are pinned against the sources. The
+ * current Home contract is redesign A (2026-12-21, the
+ * maintainer's choice over the rendered prototypes): content
+ * first — a headline, the ready state as one filled band, Notes
+ * up top, the history owning the screen — over the DV-era
+ * «Grabar primero» hero it supersedes. The pins that survive
+ * from the visual phase (the amber problem card, the bottom
+ * bar, the delete confirmations, the setup dividers) keep their
+ * original wording; the runtime-testable presentation model has
+ * its own suite (`HomeStatusPresentationTest`).
  */
 class HomeVisualContractTest {
 
@@ -22,71 +26,52 @@ class HomeVisualContractTest {
     )
 
     @Test
-    fun heroIsTheRecordRingWithTheReadyWord() {
-        // The ring carries the Aura mark and runs the start flow;
-        // the ready word is set in the T3 rest register — the same
-        // status_ready string the bubble and the IME already speak.
+    fun homeHasNoHeroAndOpensWithItsHeadline() {
+        // Redesign A (2026-12-21): the 232 dp hero disc is gone
+        // from Home — dictation lives on the bubble and the IME,
+        // and Home is the record of it. The screen opens with
+        // its name in the headline register, like the other
+        // three destinations, and the marketing sentence and
+        // the hero's start door go with the disc.
         val source = mainSource("ui/home/HomeScreen.kt")
-        assertTrue(source.contains("R.drawable.ic_aura_mark"))
-        assertTrue(source.contains("AuraT3Type.StateWord"))
-        assertTrue(source.contains("R.string.status_ready"))
-        assertTrue(source.contains(".clickable(role = Role.Button, onClick = onStartDictating)"))
+        assertFalse(source.contains("HeroSection"))
+        assertFalse(source.contains("onStartDictating"))
+        assertFalse(source.contains("AuraT3Type.StateWord"))
+        assertFalse(source.contains("R.string.welcome_subtitle"))
+        assertFalse(source.contains("R.string.home_start_steps"))
+        assertTrue(source.contains("R.string.home_headline"))
+        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
+        // The hero's theme geometry went with it: the ring's
+        // measured constants and its interior brush are out of
+        // the theme, while the gradient itself stays — the IME
+        // paints its rest surface with it.
+        val glass = mainSource("ui/theme/Glass.kt")
+        assertFalse(glass.contains("AuraPrimarySurface"))
+        val colors = mainSource("ui/theme/Color.kt")
+        assertFalse(colors.contains("HeroInteriorBrush"))
+        assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
+        assertTrue(colors.contains("PrimaryGradientBrush"))
     }
 
     @Test
-    fun heroIsMountainsRingWithTheGradientOnItsBand() {
-        // The visual correction pass of 2026-12-19, superseding
-        // the polish pass's filled disc: the solid gradient disc
-        // still read as a sticker on dead canvas, so the hero
-        // takes Mountain's focal treatment whole — the sampled
-        // gradient on the ring's band, the interior the dark
-        // radial fall sampled from Mountain's ring (#2A2F2F
-        // centre → #1E1F27 rim), the mark at half the interior
-        // in the gradient's light register over that dark, and
-        // the kit's depth grammar (sheen, 1 dp dark-green edge,
-        // foot shadow) carried over the new surface. The
-        // anti-halo guard of the polish pin survives in its true
-        // form: the radial is the interior itself, defined once
-        // in Color.kt — no separate glow disc sits behind the
-        // hero, and no white glyph or iso-luminant scheme pair
-        // returns.
-        val colors = mainSource("ui/theme/Color.kt")
-        assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
-        assertTrue(colors.contains("PrimaryGradientMid = Color(0xFF95D69D)"))
-        assertTrue(colors.contains("PrimaryGradientEnd = Color(0xFF88D8AC)"))
-        assertTrue(colors.contains("PrimaryGradientContent = Color(0xFF123802)"))
-        assertTrue(colors.contains("HeroInteriorGlow = Color(0xFF2A2F2F)"))
-        assertTrue(colors.contains("HeroInteriorShade = Color(0xFF1E1F27)"))
-        assertTrue(colors.contains("Brush.radialGradient"))
-        val glass = mainSource("ui/theme/Glass.kt")
-        assertTrue(glass.contains("val HERO_DIAMETER: Dp = 232.dp"))
-        assertTrue(glass.contains("val HERO_RING_WIDTH: Dp = 10.dp"))
-        assertTrue(glass.contains("val HERO_MARK_SIZE: Dp = 104.dp"))
-        val hero = mainSource("ui/home/HomeScreen.kt")
-            .substringAfter("private fun HeroSection")
+    fun readyBandIsTheFilledSecondaryStepAndOpensModels() {
+        // The ready state is one filled band in the secondary
+        // register (the live/ready colour): the Aura mark, the
+        // state sentence as its title, the lifetime stats as
+        // its quiet second line. The band opens Models — the
+        // destination the three-click audit found too far —
+        // and the stats line keeps its own tap to Insights.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val band = source.substringAfter("private fun StatusBand")
             .substringBefore("private fun SetupRow")
-        assertTrue(hero.contains("HeroInteriorBrush"))
-        assertTrue(hero.contains("PrimaryGradientBrush"))
-        assertTrue(hero.contains("AuraPrimarySurface.HERO_DIAMETER"))
-        assertTrue(hero.contains("AuraPrimarySurface.HERO_RING_WIDTH"))
-        assertTrue(hero.contains("AuraPrimarySurface.HERO_MARK_SIZE"))
-        assertTrue(hero.contains("tint = PrimaryGradientStart"))
-        assertTrue(hero.contains("AuraGlass.HIGHLIGHT_ALPHA"))
-        assertTrue(hero.contains("AuraGlass.HIGHLIGHT_FRACTION"))
-        assertTrue(hero.contains("AuraPrimarySurface.FOOT_SHADOW_ALPHA"))
-        assertTrue(hero.contains("BorderStroke("))
-        assertTrue(hero.contains("AuraGlass.EdgeWidth"))
-        // The filled-disc register is gone: no solid gradient
-        // fill in the hero, no dark or white glyph over it, no
-        // 132 dp disc, no glow disc behind, and no gradient
-        // from the scheme's iso-luminant pair.
-        assertFalse(hero.contains("Brush.horizontalGradient"))
-        assertFalse(hero.contains("tint = PrimaryGradientContent"))
-        assertFalse(hero.contains("132.dp"))
-        assertFalse(hero.contains("208.dp"))
-        assertFalse(hero.contains("tint = Color.White"))
-        assertFalse(hero.contains("colorScheme.secondary"))
-        assertFalse(hero.contains("colorScheme.primary"))
+        assertTrue(band.contains("tint = MaterialTheme.colorScheme.secondaryContainer"))
+        assertTrue(band.contains("flat = true"))
+        assertTrue(band.contains("R.drawable.ic_aura_mark"))
+        assertTrue(band.contains(".clickable(onClick = onModelsClick)"))
+        assertTrue(band.contains("R.string.home_band_stats"))
+        assertTrue(band.contains(".clickable(onClick = onStatsClick)"))
+        assertTrue(band.contains("R.string.home_stats_open_insights"))
+        assertTrue(band.contains("Icons.Filled.ChevronRight"))
     }
 
     @Test
@@ -102,33 +87,29 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun statusLineIsSingleLineByContract() {
-        // The slim line truncates with an ellipsis rather than
-        // wrapping, however long a locale runs: maxLines = 1 sits
-        // on the line's own Text.
+    fun bandTitleIsSingleLineByContract() {
+        // The band's title truncates with an ellipsis rather
+        // than wrapping, however long a locale runs: the band
+        // stays one band tall.
         val source = mainSource("ui/home/HomeScreen.kt")
-        val line = source.substringAfter("private fun StatusLine")
-            .substringBefore("private fun HeroSection")
-        assertTrue(line.contains("maxLines = 1"))
-        assertTrue(line.contains("TextOverflow.Ellipsis"))
-        assertTrue(line.contains("AuraGlassSurface("))
-        // The line sits in flow: the flat register (the
-        // similarity pass, 2026-12-19) — the model chip Miguel
-        // named, its pill on the tonal step with no outline.
-        assertTrue(line.contains("flat = true"))
+        val band = source.substringAfter("private fun StatusBand")
+            .substringBefore("private fun SetupRow")
+        assertTrue(band.contains("maxLines = 1"))
+        assertTrue(band.contains("TextOverflow.Ellipsis"))
+        assertTrue(band.contains("AuraGlassSurface("))
     }
 
     @Test
-    fun statusLineNamesTheActiveModelThroughThePresentationModel() {
-        // The board's line heads the sentence with the active
+    fun bandNamesTheActiveModelThroughThePresentationModel() {
+        // The band's title heads the sentence with the active
         // model's catalogue name: the composition goes through
         // the pure lineText join over the state's modelName, so
         // an unknown name degrades to the sentence alone.
         val source = mainSource("ui/home/HomeScreen.kt")
-        val line = source.substringAfter("private fun StatusLine")
-            .substringBefore("private fun HeroSection")
-        assertTrue(line.contains("HomeStatusPresentation.lineText("))
-        assertTrue(line.contains("pipeline.modelName"))
+        val band = source.substringAfter("private fun StatusBand")
+            .substringBefore("private fun SetupRow")
+        assertTrue(band.contains("HomeStatusPresentation.lineText("))
+        assertTrue(band.contains("pipeline.modelName"))
         val presentation = mainSource("ui/home/HomeStatusPresentation.kt")
         assertTrue(presentation.contains("fun lineText(modelName: String?, statusSentence: String)"))
         assertTrue(presentation.contains("val modelName: String? = null"))
@@ -142,7 +123,7 @@ class HomeVisualContractTest {
         // problem cards (setup, pipeline) routed through it.
         val source = mainSource("ui/home/HomeScreen.kt")
         val card = source.substringAfter("private fun AmberCard")
-            .substringBefore("private fun StatusLine")
+            .substringBefore("private fun StatusBand")
         assertTrue(card.contains("AuraGlassSurface("))
         assertTrue(card.contains("flat = true"))
         assertTrue(card.contains("tint = MaterialTheme.colorScheme.tertiaryContainer"))
@@ -159,9 +140,12 @@ class HomeVisualContractTest {
         val source = mainSource("ui/home/HomeScreen.kt")
         assertTrue(source.contains("private fun HistoryEntryCard"))
         val card = source.substringAfter("private fun HistoryEntryCard")
-            .substringBefore("private fun NotesCard")
+            .substringBefore("private fun NotesRow")
         assertTrue(card.contains("AuraGlassSurface("))
         assertTrue(card.contains("flat = true"))
+        // Redesign A: the entries sit on the step that reads
+        // (surfaceContainer), not the invisible first step.
+        assertTrue(card.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
         assertTrue(source.contains("HomeHistoryFormat.durationText(entry.durationMs)"))
         assertTrue(source.contains("HomeHistoryFormat.glyphFor(surface)"))
     }
@@ -182,7 +166,12 @@ class HomeVisualContractTest {
             source.substringAfter("R.string.home_history_search_hint").take(900)
         assertTrue(field.contains("TextField("))
         assertFalse(field.contains("OutlinedTextField"))
-        assertTrue(field.contains("surfaceContainerLow"))
+        assertTrue(
+            field.contains(
+                "focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,"
+            )
+        )
+        assertFalse(field.contains("surfaceContainerLow"))
         assertTrue(field.contains("Color.Transparent"))
         assertFalse(source.contains("OutlinedTextField"))
     }
@@ -354,35 +343,19 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun statsCounterAutoFitsOnOneLine() {
-        // Miguel's option A (2026-12-19): the lifetime counter
-        // is one line of displaySmall Syne beside the detail
-        // column, and nothing protected it — with "0 words" it
-        // already nearly touched the column on the A059, and a
-        // real count would wrap or squeeze the column. The
-        // counter now sits in the row's weighted slot (the
-        // column is measured first, at its own width), is
-        // measured at its base size and is shrunk by the pure
-        // HomeStatsFit decision to the width the slot leaves
-        // it; the line itself is single by construction.
+    fun statsLiveInTheBandNotInADisplayCounter() {
+        // The audit's H2 (2026-12-21): the old stats row set the
+        // lifetime count in displaySmall Syne and the numeral
+        // clipped in the golden. Redesign A dissolves the row:
+        // the count is the band's quiet second line (words and
+        // dictations, body register), and the auto-fit counter
+        // machinery — StatsRow, HomeStatsFit and its floor —
+        // is gone with the row it served.
         val source = mainSource("ui/home/HomeScreen.kt")
-        val row = source.substringAfter("private fun StatsRow")
-            .substringBefore("private fun PipelineCard")
-        assertTrue(row.contains("stringResource(R.string.home_stats_words, words)"))
-        assertTrue(row.contains("Modifier.weight(1f, fill = false)"))
-        assertTrue(row.contains("rememberTextMeasurer()"))
-        assertTrue(row.contains("HomeStatsFit.fontSizeSp("))
-        assertTrue(row.contains("maxLines = 1"))
-        assertTrue(row.contains("softWrap = false"))
-        // The register and the detail column are untouched:
-        // the same ExtraBold displaySmall, the same two lines.
-        assertTrue(row.contains("MaterialTheme.typography.displaySmall"))
-        assertTrue(row.contains("FontWeight.ExtraBold"))
-        assertTrue(row.contains("R.string.home_stats_spoken_so_far"))
-        assertTrue(row.contains("R.string.home_stats_detail"))
-        // The floor is the pure object's pinned constant.
+        assertFalse(source.contains("private fun StatsRow"))
+        assertFalse(source.contains("HomeStatsFit"))
+        assertFalse(source.contains("R.string.home_stats_words"))
         val presentation = mainSource("ui/home/HomeStatusPresentation.kt")
-        assertTrue(presentation.contains("object HomeStatsFit"))
-        assertTrue(presentation.contains("const val MIN_FONT_SIZE_SP: Float = 18f"))
+        assertFalse(presentation.contains("HomeStatsFit"))
     }
 }

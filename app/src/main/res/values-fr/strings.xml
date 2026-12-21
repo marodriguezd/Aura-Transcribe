@@ -591,6 +591,8 @@
     <string name="home_pipeline_turn_on">Activer</string>
     <string name="home_pipeline_set_up">Configurer</string>
     <string name="home_stats_open_insights">Voir les statistiques</string>
+    <string name="home_headline">Aura</string>
+    <string name="home_band_stats">%1$s mots · %2$d dictées</string>
     <string name="insights_title">Statistiques</string>
     <string name="insights_subtitle">Tout est calculé sur cet appareil à partir de votre historique de dictées. Rien ne quitte le téléphone.</string>
     <string name="insights_empty">Aucune dictée pour le moment : vos statistiques apparaîtront ici après votre première dictée.</string>

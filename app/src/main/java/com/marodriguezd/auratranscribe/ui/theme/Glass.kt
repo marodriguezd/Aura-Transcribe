@@ -111,55 +111,6 @@ object AuraGlass {
 }
 
 /**
- * The depth grammar of the large primary surfaces (the measured
- * gradient pair in [PrimaryGradientStart] and its kin), carried
- * over from the glass recipe: Mountain's primary surfaces have no
- * exterior halo — measured on its device captures, its glow
- * contributed +4–6 luminance over the background, i.e. nothing —
- * and their light lives inside: the kit's top sheen
- * ([AuraGlass.HIGHLIGHT_ALPHA] falling by
- * [AuraGlass.HIGHLIGHT_FRACTION]), an [AuraGlass.EdgeWidth] edge
- * in the dark-green register of [PrimaryGradientContent], and a
- * soft inner shadow pooled at the foot. These are the alphas of
- * the two overlays the sheen does not cover.
- */
-object AuraPrimarySurface {
-
-    /**
-     * Diameter of the Home hero. Mountain's focal ring measures
-     * ≈ 57 % of its screen's width on the maintainer's captures;
-     * at the A059's 411 dp that proportion is ≈ 236 dp, and the
-     * hero takes the scale step below it so the ring keeps air
-     * inside the destinations' 16 dp side padding.
-     */
-    val HERO_DIAMETER: Dp = 232.dp
-
-    /**
-     * The width of the gradient's band on the hero ring:
-     * Mountain's ring stroke measures ≈ 4 % of its diameter
-     * (26 px of 621 on the captures), which at this diameter
-     * is the same 10 dp step.
-     */
-    val HERO_RING_WIDTH: Dp = 10.dp
-
-    /**
-     * The Aura mark inside the ring: half the interior diameter
-     * (232 − 2 × 10 = 212), so the mark reads as the ring's
-     * readout, not a glyph floating in it.
-     */
-    val HERO_MARK_SIZE: Dp = 104.dp
-
-    /** Alpha of the 1 dp edge, taken over [PrimaryGradientContent]. */
-    const val EDGE_ALPHA: Float = 0.28f
-
-    /** Alpha of the inner shadow where it pools at the foot. */
-    const val FOOT_SHADOW_ALPHA: Float = 0.16f
-
-    /** How far down the surface the foot shadow starts rising. */
-    const val FOOT_SHADOW_START: Float = 0.62f
-}
-
-/**
  * How much of what sits behind the glass shows through the tint.
  * [Standard] is the decided recipe; the neighbours exist so a
  * surface can ask for a quieter or a more private glass without

@@ -282,11 +282,12 @@ class VisualFoundationContractTest {
         // The section register exists and is a named T3 style, so
         // screens consume it by name instead of copying numbers.
         assertTrue(type.contains("val SectionHeader: TextStyle"))
-        // The Home stats numeral is the one ExtraBold consumer:
-        // display-small already carries the family, the row raises
-        // only the weight.
+        // Redesign A (2026-12-21) retired Home's display counter —
+        // the stats live as a quiet line in the ready band — so
+        // Home no longer spends the ExtraBold register at all;
+        // display-small keeps the weight in the scale definition.
         val home = mainSource("ui/home/HomeScreen.kt")
-        assertTrue(home.contains("fontWeight = FontWeight.ExtraBold"))
+        assertFalse(home.contains("fontWeight = FontWeight.ExtraBold"))
         // No re-scoped screen spends the old poster registers on a
         // header or a card title any more: title-large survives
         // only in the AuraCard previews, and headline-medium only
