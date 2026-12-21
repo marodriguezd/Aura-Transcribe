@@ -606,57 +606,59 @@ private fun VoiceBanner(
             MaterialTheme.colorScheme.tertiaryContainer
         },
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(
-                    if (ready) R.drawable.ic_check_circle else R.drawable.ic_error
-                ),
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(28.dp),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
+        Column {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = state.voiceMessage,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = content,
+                Icon(
+                    painter = painterResource(
+                        if (ready) R.drawable.ic_check_circle else R.drawable.ic_error
+                    ),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(28.dp),
                 )
-                if (state.modelStatus.isNotBlank()) {
-                    Text(
-                        text = state.modelStatus,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = content,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            if (state.voiceGrantVisible) {
-                AuraTextButton(onClick = onVoiceGrantClick) {
-                    Text(stringResource(R.string.btn_voice_grant), color = content)
-                }
-            }
-            if (ready) {
-                AuraTextButton(
-                    onClick = onVoiceTryClick,
-                    enabled = state.voiceTryEnabled,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
                 ) {
-                    Text(stringResource(R.string.btn_voice_try), color = content)
+                    Text(
+                        text = state.voiceMessage,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = content,
+                    )
+                    if (state.modelStatus.isNotBlank()) {
+                        Text(
+                            text = state.modelStatus,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = content,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
             }
-            AuraTextButton(onClick = onVoiceHelpClick) {
-                Text(stringResource(R.string.btn_voice_help), color = content)
+            Row(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                if (state.voiceGrantVisible) {
+                    AuraTextButton(onClick = onVoiceGrantClick) {
+                        Text(stringResource(R.string.btn_voice_grant), color = content)
+                    }
+                }
+                if (ready) {
+                    AuraTextButton(
+                        onClick = onVoiceTryClick,
+                        enabled = state.voiceTryEnabled,
+                    ) {
+                        Text(stringResource(R.string.btn_voice_try), color = content)
+                    }
+                }
+                AuraTextButton(onClick = onVoiceHelpClick) {
+                    Text(stringResource(R.string.btn_voice_help), color = content)
+                }
             }
         }
     }
