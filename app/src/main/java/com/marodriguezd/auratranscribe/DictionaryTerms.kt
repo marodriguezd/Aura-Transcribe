@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import android.util.Log
 import java.io.File
 import java.util.regex.Pattern
 
@@ -71,14 +72,26 @@ class DictionaryTerms(private val filesDir: File?) {
             val moving = parseTerms(split[1])
             if (moving.isEmpty()) return terms
             terms.addAll(moving)
-            if (MarkerFileHelper.writeStringToFile(filesDir, TERMS_FILE, joinTerms(terms))) {
-                MarkerFileHelper.writeStringToFile(filesDir, CUSTOM_WORDS_FILE, split[0])
+            if (!MarkerFileHelper.writeStringToFile(filesDir, TERMS_FILE, joinTerms(terms))) {
+                // Nothing persisted: the answer is the terms the
+                // disk actually holds, not the merged set (B25).
+                return parseTermsSet(
+                    MarkerFileHelper.readStringFromFile(filesDir, TERMS_FILE, "")
+                )
+            }
+            if (!MarkerFileHelper.writeStringToFile(filesDir, CUSTOM_WORDS_FILE, split[0])) {
+                // The terms are persisted; the plain lines remain
+                // in the words file too, and the next migration
+                // re-run converges (the terms side is a set, so
+                // the duplication heals instead of compounding).
+                Log.w(TAG, "migratePlainTerms: words rewrite failed; will re-run next time")
             }
             return terms
         }
     }
 
     companion object {
+        private const val TAG = "DictionaryTerms"
         const val TERMS_FILE = MarkerStore.DICTIONARY_TERMS
         const val CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS
 

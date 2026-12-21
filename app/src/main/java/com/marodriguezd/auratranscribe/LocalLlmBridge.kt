@@ -29,16 +29,26 @@ class LocalLlmBridge private constructor() {
         @Volatile
         private var sLoadAttempted = false
 
+        /** When the last load attempt failed (B20): a transient
+         *  failure used to disable the local engine for the whole
+         *  process. A retry is allowed once the window passes —
+         *  never per call, so a genuinely absent library is not
+         *  dlopen-spammed either. */
+        @Volatile
+        private var sLoadFailedAtMs = 0L
+
+        private const val LOAD_RETRY_WINDOW_MS = 30000L
+
         @Volatile
         private var sNativeLoaded = false
 
         @JvmStatic
         private fun ensureLoaded(): Boolean {
             if (sNativeLoaded) return true
-            if (sLoadAttempted) return false
+            if (sLoadAttempted && !loadRetryDue()) return false
             synchronized(LocalLlmBridge::class.java) {
                 if (sNativeLoaded) return true
-                if (sLoadAttempted) return false
+                if (sLoadAttempted && !loadRetryDue()) return false
                 sLoadAttempted = true
                 val loader = sLoader
                 try {
@@ -55,6 +65,9 @@ class LocalLlmBridge private constructor() {
                 } catch (e: SecurityException) {
                     Log.w(TAG, "libaura_llm.so unavailable: " + e.message)
                     sNativeLoaded = false
+                }
+                if (!sNativeLoaded) {
+                    sLoadFailedAtMs = android.os.SystemClock.elapsedRealtime()
                 }
                 return sNativeLoaded
             }
@@ -133,8 +146,14 @@ class LocalLlmBridge private constructor() {
             synchronized(LocalLlmBridge::class.java) {
                 sLoadAttempted = false
                 sNativeLoaded = false
+                sLoadFailedAtMs = 0L
                 sLoader = loader ?: SYSTEM_LOADER
             }
+        }
+
+        private fun loadRetryDue(): Boolean {
+            return sLoadFailedAtMs > 0 &&
+                android.os.SystemClock.elapsedRealtime() - sLoadFailedAtMs >= LOAD_RETRY_WINDOW_MS
         }
 
         @JvmStatic

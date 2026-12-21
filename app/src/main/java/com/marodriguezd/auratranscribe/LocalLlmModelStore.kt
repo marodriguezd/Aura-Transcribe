@@ -138,7 +138,12 @@ class LocalLlmModelStore(filesDir: File?) {
         val destFile = File(modelsDir, displayName)
         val tempFile = File(modelsDir, displayName + "." + UUID.randomUUID() + ".tmp")
         val full: InputStream = SequenceInputStream(ByteArrayInputStream(header), input)
-        val copied = ModelImportHelper.copyToTemp(full, tempFile, declaredSize, maxSizeBytes, listener)
+        // This store owns the composed stream (copyToTemp does
+        // not close its input, B19): closing the sequence closes
+        // the caller's stream with it.
+        val copied = full.use {
+            ModelImportHelper.copyToTemp(it, tempFile, declaredSize, maxSizeBytes, listener)
+        }
         if (!copied.success) return copied
         if (copied.bytesCopied < MIN_GGUF_BYTES) {
             tempFile.delete()

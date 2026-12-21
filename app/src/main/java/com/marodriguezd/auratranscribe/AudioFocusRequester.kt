@@ -6,7 +6,13 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.util.Log
 
-class AudioFocusPauser {
+/**
+ * Requests transient audio focus while a dictation is captured,
+ * so other apps duck or pause theirs. It pauses nothing of
+ * Aura's — the old name (AudioFocusRequester) promised a behaviour
+ * that does not exist and misled every reader (audit B26).
+ */
+class AudioFocusRequester {
     private var focusRequest: AudioFocusRequest? = null
 
     private val listener = AudioManager.OnAudioFocusChangeListener { focusChange ->
@@ -65,6 +71,6 @@ class AudioFocusPauser {
     }
 
     private companion object {
-        private const val TAG = "AudioFocusPauser"
+        private const val TAG = "AudioFocusRequester"
     }
 }

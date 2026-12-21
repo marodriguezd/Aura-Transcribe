@@ -87,8 +87,16 @@ class App : Application() {
     private fun applyDeviceLanguageIfUnset() {
         val f = File(filesDir, LANGUAGE_FILE)
         if (f.exists()) return
-        writeConfig(LANGUAGE_FILE, "auto")
+        // The guard file goes LAST (B21): it used to be written
+        // first, so a process death between the two writes left
+        // the guard in place and the device language unwritten
+        // forever. In this order a death retries both writes next
+        // launch (the device-language write is idempotent), and
+        // the existence re-check right before the guard write
+        // keeps a marker the user created in the meantime.
         writeConfig(DEVICE_LANGUAGE_FILE, Locale.getDefault().toLanguageTag())
+        if (f.exists()) return
+        writeConfig(LANGUAGE_FILE, "auto")
     }
 
     private fun writeConfig(name: String, value: String) {
