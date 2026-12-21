@@ -591,6 +591,8 @@
     <string name="home_pipeline_turn_on">Attiva</string>
     <string name="home_pipeline_set_up">Configura</string>
     <string name="home_stats_open_insights">Vedi le statistiche</string>
+    <string name="home_headline">Aura</string>
+    <string name="home_band_stats">%1$s parole · %2$d dettature</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>
     <string name="insights_empty">Ancora nessuna dettatura: le tue statistiche appariranno qui dopo la prima dettatura.</string>

@@ -626,6 +626,8 @@
     <string name="home_pipeline_turn_on">Turn on</string>
     <string name="home_pipeline_set_up">Set up</string>
     <string name="home_stats_open_insights">View insights</string>
+    <string name="home_headline">Aura</string>
+    <string name="home_band_stats">%1$s words · %2$d dictations</string>
     <string name="insights_title">Insights</string>
     <string name="insights_subtitle">Everything here is computed on this device from your dictation history. Nothing leaves the phone.</string>
     <string name="insights_empty">No dictations yet — your statistics will appear here after your first dictation.</string>

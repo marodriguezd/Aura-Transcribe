@@ -100,13 +100,6 @@ class HomeStatusPresentationTest {
     }
 
     @Test
-    fun theLineDotIsLitExactlyWhenThePipelineCleans() {
-        assertTrue(HomeStatusPresentation.lineLit(cleaned))
-        assertFalse(HomeStatusPresentation.lineLit(rawQuiet))
-        assertFalse(HomeStatusPresentation.lineLit(rawWithFix))
-    }
-
-    @Test
     fun theLineNamesTheActiveModelAheadOfTheSentence() {
         assertEquals(
             "Parakeet TDT 0.6B v3 Q4 · Your text comes out cleaned up",

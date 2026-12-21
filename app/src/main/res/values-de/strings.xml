@@ -591,6 +591,8 @@
     <string name="home_pipeline_turn_on">Einschalten</string>
     <string name="home_pipeline_set_up">Einrichten</string>
     <string name="home_stats_open_insights">Statistiken ansehen</string>
+    <string name="home_headline">Aura</string>
+    <string name="home_band_stats">%1$s Wörter · %2$d Diktate</string>
     <string name="insights_title">Statistiken</string>
     <string name="insights_subtitle">Alles hier wird auf diesem Gerät aus deinem Diktatverlauf berechnet. Nichts verlässt das Telefon.</string>
     <string name="insights_empty">Noch keine Diktate — deine Statistiken erscheinen hier nach deinem ersten Diktat.</string>

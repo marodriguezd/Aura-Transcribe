@@ -1391,7 +1391,9 @@ class MainActivity : AppCompatActivity() {
                     onStatsClick = {
                         startActivity(Intent(this, InsightsActivity::class.java))
                     },
-                    onStartDictating = { onFloatingModeChange(true) },
+                    onModelsClick = {
+                        startActivity(Intent(this, ModelsActivity::class.java))
+                    },
                     onPipelineFixClick = { homePipelineFixAction?.invoke() },
                     onNotesClick = {
                         startActivity(Intent(this, NotesActivity::class.java))
