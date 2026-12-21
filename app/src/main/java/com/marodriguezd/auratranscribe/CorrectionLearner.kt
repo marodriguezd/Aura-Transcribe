@@ -8,10 +8,6 @@ import java.util.regex.Pattern
 
 class CorrectionLearner(private val filesDir: File?) {
 
-    companion object {
-        private const val TAG = "CorrectionLearner"
-    }
-
     enum class Outcome {
         IGNORED,
         RECORDED_CANDIDATE,
@@ -323,6 +319,7 @@ class CorrectionLearner(private val filesDir: File?) {
     }
 
     companion object {
+        private const val TAG = "CorrectionLearner"
         const val CUSTOM_WORDS_FILE = MarkerStore.CUSTOM_WORDS
         const val CANDIDATES_FILE = MarkerStore.CUSTOM_WORDS_CANDIDATES
         const val ORIGINS_FILE = MarkerStore.CUSTOM_WORDS_ORIGINS
