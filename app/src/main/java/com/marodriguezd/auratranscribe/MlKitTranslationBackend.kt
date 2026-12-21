@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import android.os.SystemClock
 import android.util.Log
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -18,11 +19,20 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 internal class MlKitTranslationBackend : OnDeviceSubtitleTranslator.Backend {
 
     private var mAvailable: Boolean? = null
+    private var mUnavailableSinceMs = 0L
 
     @Synchronized
     override fun isAvailable(): Boolean {
         val cached = mAvailable
-        if (cached != null) return cached
+        // A positive answer is cached for the process; a negative
+        // one expires (B23): the first probe used to be able to
+        // catch a transient Play Services state and disable
+        // translation until the app restarted.
+        if (cached != null && (cached ||
+                SystemClock.elapsedRealtime() - mUnavailableSinceMs < UNAVAILABLE_RETRY_MS)
+        ) {
+            return cached
+        }
         var ok = false
         try {
             val probeOpts = TranslatorOptions.Builder()
@@ -42,6 +52,7 @@ internal class MlKitTranslationBackend : OnDeviceSubtitleTranslator.Backend {
             )
         }
         mAvailable = ok
+        if (!ok) mUnavailableSinceMs = SystemClock.elapsedRealtime()
         return ok
     }
 
@@ -85,6 +96,7 @@ internal class MlKitTranslationBackend : OnDeviceSubtitleTranslator.Backend {
     }
 
     companion object {
+        private const val UNAVAILABLE_RETRY_MS = 60000L
         private const val TAG = "MlKitTranslationBackend"
 
         /** App language code → ML Kit [TranslateLanguage] constant. */

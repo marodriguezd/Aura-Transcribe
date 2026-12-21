@@ -99,7 +99,7 @@ class RustInputMethodService : InputMethodService() {
     private var currentSessionId = 0
     private var pendingSwitchBack = false
     private var lastStatus = "Initializing..."
-    private val audioPauser = AudioFocusPauser()
+    private val audioPauser = AudioFocusRequester()
     private var pauseAudioActive = false
     private var inputActive = false
     private var windowVisible = false
@@ -814,10 +814,15 @@ class RustInputMethodService : InputMethodService() {
     private fun refreshSnippetsAsync() {
         MarkerIo.executor().execute {
             val file = File(filesDir, MarkerStore.SNIPPETS)
-            if (file.lastModified() == mSnippetsLoadedMtime) return@execute
+            // The mtime is captured BEFORE the load and that is
+            // the one kept (B22): re-reading it afterwards could
+            // record a newer mtime for content that was never
+            // loaded, and that change would never be detected.
+            val mtime = file.lastModified()
+            if (mtime == mSnippetsLoadedMtime) return@execute
             val loaded = SnippetStore.load(filesDir)
             mSnippets = loaded
-            mSnippetsLoadedMtime = file.lastModified()
+            mSnippetsLoadedMtime = mtime
         }
     }
 

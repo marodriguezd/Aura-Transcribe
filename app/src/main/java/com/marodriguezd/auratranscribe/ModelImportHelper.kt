@@ -81,6 +81,8 @@ object ModelImportHelper {
         return copied
     }
 
+    /** Copies [in] into [tempFile] under the size bound. The
+     *  caller keeps ownership of [in] and closes it (B19). */
     @JvmStatic
     fun copyToTemp(
         `in`: InputStream?,
@@ -123,6 +125,11 @@ object ModelImportHelper {
             copySucceeded = true
         } catch (e: IOException) {
             return ImportResult.error(copied, "Failed to read or write model data: " + e.message)
+        } catch (e: RuntimeException) {
+            // A throwing progress listener aborted the copy (B19):
+            // the import fails as a result, never as a propagation
+            // into the caller.
+            return ImportResult.error(copied, "Import listener failed: " + e.message)
         } finally {
             if (!copySucceeded && tempFile.exists()) tempFile.delete()
         }

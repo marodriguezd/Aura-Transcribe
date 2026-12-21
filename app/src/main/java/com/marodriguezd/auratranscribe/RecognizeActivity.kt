@@ -29,7 +29,7 @@ class RecognizeActivity : AppCompatActivity() {
     @Volatile
     private var currentSessionId = 0
     private var micLevel: MicLevelView? = null
-    private val audioPauser = AudioFocusPauser()
+    private val audioPauser = AudioFocusRequester()
     private var pauseAudioActive = false
 
     /** Snippet cache for [deliverResult]: the same pattern the
