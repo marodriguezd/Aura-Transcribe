@@ -36,6 +36,15 @@ pub fn cleanup_enabled() -> bool {
 
 static CACHE: Lazy<Mutex<Option<CachedDict>>> = Lazy::new(|| Mutex::new(None));
 
+/// One ephemeral context for the whole process, shared by the
+/// IME, the bubble and the popup (Rust B9 — a conscious decision,
+/// not an oversight): the single-capture-surface invariant means
+/// only one surface dictates at a time, and the generation
+/// counter clears the context when a session ends, so one
+/// surface's field terms can only leak into another's dictation
+/// if the surfaces actually overlap, which the invariant
+/// forbids. Per-surface contexts would buy isolation the
+/// invariant already provides.
 static EPHEMERAL: Lazy<Mutex<EphemeralState>> = Lazy::new(|| Mutex::new(EphemeralState::default()));
 
 static FILES_DIR: Lazy<Mutex<Option<PathBuf>>> = Lazy::new(|| Mutex::new(None));

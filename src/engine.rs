@@ -712,6 +712,11 @@ impl Engine {
 
 static GLOBAL_ENGINE: Lazy<Mutex<Option<Arc<Mutex<Engine>>>>> = Lazy::new(|| Mutex::new(None));
 
+/// Notified whenever an engine is published into GLOBAL_ENGINE,
+/// so waiters (the streaming pump) sleep on a condvar instead of
+/// polling (Rust B12 — the load path's own mechanism).
+static ENGINE_PUBLISHED: Condvar = Condvar::new();
+
 static STREAMING_CAPABLE: AtomicBool = AtomicBool::new(false);
 
 static ACTIVE_CLIENTS: AtomicUsize = AtomicUsize::new(0);
@@ -895,10 +900,16 @@ fn correct_or_raw(
             // chain is fail-open: the catch_unwind around this function
             // returns the raw transcript if any stage panics — no
             // polishing stage may eat a dictation.
-            let cleaned = if crate::corrector::cleanup_enabled() {
-                crate::corrector::clean_dictation(&text, language.as_deref())
+            // Cow, not a clone (Rust B11): with the cleanup off
+            // the correction borrows the raw text; the owned copy
+            // exists only when the cleanup actually produced one.
+            let cleaned: std::borrow::Cow<'_, str> = if crate::corrector::cleanup_enabled() {
+                std::borrow::Cow::Owned(crate::corrector::clean_dictation(
+                    &text,
+                    language.as_deref(),
+                ))
             } else {
-                text.clone()
+                std::borrow::Cow::Borrowed(&text)
             };
             crate::corrector::correct_persistent_only(&cleaned)
         } else {
@@ -936,6 +947,25 @@ pub fn get_engine() -> Option<Arc<Mutex<Engine>>> {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .clone()
+}
+
+/// Waits until an engine is published or `live` reports the
+/// waiting session is over (Rust B12). The wait wakes on publish
+/// and re-checks liveness at most every 100 ms.
+pub fn wait_engine(live: &dyn Fn() -> bool) -> Option<Arc<Mutex<Engine>>> {
+    let mut guard = GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner());
+    loop {
+        if let Some(engine) = guard.as_ref() {
+            return Some(engine.clone());
+        }
+        if !live() {
+            return None;
+        }
+        let (g, _timeout) = ENGINE_PUBLISHED
+            .wait_timeout(guard, std::time::Duration::from_millis(100))
+            .unwrap_or_else(|p| p.into_inner());
+        guard = g;
+    }
 }
 
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
@@ -1424,6 +1454,7 @@ fn install_engine(engine: Engine) -> &'static str {
     let status = engine.ready_status;
     STREAMING_CAPABLE.store(engine.supports_streaming, Ordering::SeqCst);
     *GLOBAL_ENGINE.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::new(Mutex::new(engine)));
+    ENGINE_PUBLISHED.notify_all();
     status
 }
 
@@ -1457,6 +1488,10 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
     let threads = read_config(&files_dir.join(MODEL_THREADS_FILE))
         .and_then(|s| s.parse::<i32>().ok())
         .filter(|&n| n > 0)
+        // Clamped to the autodetect range (Rust B4): the value
+        // used to go to the session unchecked, so a corrupt marker
+        // could ask the engine for an absurd thread count.
+        .map(|n| n.clamp(1, 4))
         .unwrap_or_else(performance_core_count);
 
     let stream_ctx_right = match read_config(&files_dir.join(STREAM_CONTEXT_RIGHT_FILE)) {
