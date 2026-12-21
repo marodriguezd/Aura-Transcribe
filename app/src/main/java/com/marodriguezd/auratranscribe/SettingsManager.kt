@@ -189,8 +189,12 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         }
 
     fun setProviderId(id: String?) {
-        val resolved = if (id == null || id.isEmpty()) "custom" else id
-        if (writeMarker(MarkerStore.PP_PROVIDER, id)) {
+        // The file gets the resolved, trimmed id (audit B24):
+        // writing the raw argument let cache and file diverge
+        // (null wrote a deletion the cache called "custom"; spaces
+        // persisted verbatim and silently disabled the provider).
+        val resolved = if (id == null || id.trim { it <= ' ' }.isEmpty()) "custom" else id.trim { it <= ' ' }
+        if (writeMarker(MarkerStore.PP_PROVIDER, resolved)) {
             sCachedProviderId = resolved
         } else {
             sCachedProviderId = null
