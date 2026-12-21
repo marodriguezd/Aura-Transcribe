@@ -71,11 +71,11 @@ object HomeStatusPresentation {
             }
         }
 
-        /**
-     * The slim line's text (DV-6.1): the active model's catalogue
-     * name ahead of the pipeline's status sentence, joined by the
-     * board's " · " separator — or the sentence alone when no name
-     * is known, so the line never carries a placeholder name.
+    /**
+     * The band's title text: the active model's catalogue name
+     * ahead of the pipeline's status sentence, joined by the
+     * board's " · " separator — or the sentence alone when no
+     * name is known, so the band never carries a placeholder name.
      */
     fun lineText(modelName: String?, statusSentence: String): String =
         if (modelName.isNullOrBlank()) statusSentence else "$modelName · $statusSentence"
