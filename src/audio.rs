@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use jni::JNIEnv;
@@ -328,14 +328,12 @@ where
     C: Fn() -> bool,
     P: FnMut(&mut JNIEnv, &JObject, &str),
 {
-    let engine_arc = loop {
-        if let Some(e) = engine::get_engine() {
-            break e;
-        }
-        if !live() {
-            return StreamOutcome::Skipped;
-        }
-        std::thread::sleep(Duration::from_millis(100));
+    // The wait sleeps on the engine's publish condvar (Rust
+    // B12), the same mechanism the load path uses, instead of
+    // this pump's own polling loop.
+    let engine_arc = match engine::wait_engine(&live) {
+        Some(e) => e,
+        None => return StreamOutcome::Skipped,
     };
 
     {

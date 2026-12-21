@@ -13,6 +13,9 @@ static GENERATION: AtomicU32 = AtomicU32::new(0);
 
 const SAMPLE_RATE: usize = 16_000;
 
+/// Upper bound of queued streaming-audio blocks (Rust B2).
+const STREAM_INPUT_CAPACITY: usize = 512;
+
 const TICK_SAMPLES: usize = 11_200;
 
 const FINALIZE_SILENCE_SAMPLES: usize = 11_200;
@@ -260,6 +263,7 @@ struct LiveSubtitleState {
     current_utterance_id: Arc<AtomicU64>,
 
     stream_tx: Option<crossbeam_channel::Sender<StreamInput>>,
+    stream_dropped: std::sync::atomic::AtomicU64,
 
     _busy: engine::AsrBusyGuard,
 }
@@ -275,7 +279,15 @@ fn deliver(env: &mut JNIEnv, service: &JObject, text: &str, is_final: bool) {
 
 fn send_stream_input(state: &LiveSubtitleState, input: StreamInput) {
     if let Some(tx) = &state.stream_tx {
-        let _ = tx.send(input);
+        // try_send: the producer (the capture path) never blocks
+        // on a stalled consumer; a full queue drops the block and
+        // the drop is counted and logged (Rust B2).
+        if tx.try_send(input).is_err() {
+            let dropped = state.stream_dropped.fetch_add(1, Ordering::SeqCst) + 1;
+            if dropped == 1 || dropped.is_multiple_of(500) {
+                log::warn!("streaming audio queue full; dropped block #{dropped}");
+            }
+        }
     }
 }
 
@@ -480,7 +492,13 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
 
     let (tx, rx) = crossbeam_channel::unbounded::<Job>();
-    let (stream_tx, stream_rx) = crossbeam_channel::unbounded::<StreamInput>();
+    // Bounded (Rust B2): if the streaming worker stalls on the
+    // engine mutex behind a long batch job, pushed audio used to
+    // accumulate at real-time rate with no cap. The bound is
+    // generous (hundreds of capture blocks, minutes of audio);
+    // past it, send_stream_input drops and counts rather than
+    // growing memory.
+    let (stream_tx, stream_rx) = crossbeam_channel::bounded::<StreamInput>(STREAM_INPUT_CAPACITY);
     let worker_busy = Arc::new(AtomicBool::new(false));
     let total_pushed = Arc::new(AtomicU64::new(0));
     let pending_finals = Arc::new(AtomicUsize::new(0));
@@ -518,6 +536,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
         } else {
             None
         },
+        stream_dropped: std::sync::atomic::AtomicU64::new(0),
         _busy: engine::AsrBusyGuard::acquire(),
     });
 
@@ -584,6 +603,12 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
                             }
                         }
 
+                        // A non-final job drained while merging
+                        // finals is discarded BY DESIGN (Rust B8):
+                        // a stale partial is worth nothing once a
+                        // final is being assembled. Anything else
+                        // ever queued on this channel disappears
+                        // here too — that is the channel's contract.
                         Ok(_) => {}
                         Err(_) => break 'merge,
                     }
@@ -736,6 +761,18 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
     if len == 0 {
         return;
     }
+    // The claimed length is validated against the array's real
+    // length before the buffer grows to meet it (Rust B1), and a
+    // failed region read is logged, not swallowed (Rust B7).
+    let array_len = env
+        .get_array_length(&data)
+        .ok()
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0);
+    if len > array_len {
+        log::error!("pushAudio: claimed length {len} exceeds array length {array_len}; dropping");
+        return;
+    }
 
     PUSH_BUFFER.with(|cell| {
         let mut input = cell.borrow_mut();
@@ -744,6 +781,7 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
         }
         let slice = &mut input[..len];
         if env.get_float_array_region(&data, 0, slice).is_err() {
+            log::error!("pushAudio: get_float_array_region failed; dropping block");
             return;
         }
 

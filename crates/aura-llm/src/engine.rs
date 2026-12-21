@@ -10,7 +10,7 @@ use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
 use llama_cpp_2::sampling::LlamaSampler;
-use once_cell::sync::{Lazy, OnceCell};
+use once_cell::sync::Lazy;
 
 use crate::sanitize::{
     clamp_context_size, clamp_max_tokens, clamp_threads, format_chatml_prompt, sanitize_output,
@@ -21,7 +21,14 @@ const SAMPLER_TEMP: f32 = 0.2;
 const SAMPLER_TOP_P: f32 = 0.9;
 const SAMPLER_SEED: u32 = 42;
 
-static BACKEND: OnceCell<Result<LlamaBackend, String>> = OnceCell::new();
+/// The backend, once successfully initialised (Rust B5): only
+/// success is cached for the process. The previous shape cached
+/// the init RESULT in a OnceCell, so one transient failure
+/// disabled the local engine until the app restarted; now a
+/// failure is remembered as an error string and the next request
+/// retries the init.
+static BACKEND: std::sync::OnceLock<LlamaBackend> = std::sync::OnceLock::new();
+static BACKEND_ERROR: Mutex<Option<String>> = Mutex::new(None);
 static CANCEL_FLAG: AtomicBool = AtomicBool::new(false);
 static ENGINE_STATE: Lazy<Mutex<Option<Arc<LoadedModel>>>> = Lazy::new(|| Mutex::new(None));
 
@@ -61,17 +68,27 @@ fn purge_native_allocator() {
 fn purge_native_allocator() {}
 
 fn get_backend() -> Result<&'static LlamaBackend> {
-    let result = BACKEND.get_or_init(|| {
-        LlamaBackend::init()
-            .map(|mut backend| {
-                backend.void_logs();
-                backend
-            })
-            .map_err(|e| format!("failed to initialize llama backend: {e}"))
-    });
-    match result {
-        Ok(backend) => Ok(backend),
-        Err(msg) => Err(anyhow!("{msg}")),
+    if let Some(backend) = BACKEND.get() {
+        return Ok(backend);
+    }
+    match LlamaBackend::init().map(|mut backend| {
+        backend.void_logs();
+        backend
+    }) {
+        Ok(backend) => {
+            // A racing init may have won; the loser's backend is
+            // dropped, which is its normal teardown.
+            let _ = BACKEND.set(backend);
+            match BACKEND.get() {
+                Some(stored) => Ok(stored),
+                None => Err(anyhow!("backend init raced and vanished")),
+            }
+        }
+        Err(e) => {
+            let msg = format!("failed to initialize llama backend: {e}");
+            *BACKEND_ERROR.lock().unwrap_or_else(|p| p.into_inner()) = Some(msg.clone());
+            Err(anyhow!("{msg}"))
+        }
     }
 }
 
@@ -105,7 +122,15 @@ fn build_context_params(threads: u32, context_size: u32, quantize_kv: bool) -> L
     }
 }
 
+/// The cancel epoch (Rust B6): every cancel() bumps it, and a
+/// generation honours only cancels issued after it started. The
+/// previous protocol — a plain flag the next generation reset at
+/// its start — could eat a cancel aimed at the generation that
+/// had just finished, or lose one issued in the gap.
+static CANCEL_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub fn cancel() {
+    CANCEL_EPOCH.fetch_add(1, Ordering::SeqCst);
     CANCEL_FLAG.store(true, Ordering::SeqCst);
 }
 
@@ -275,7 +300,12 @@ fn render_prompt(model: &LlamaModel, system_prompt: &str, user_prompt: &str) -> 
 }
 
 pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Result<Option<String>> {
+    // Consume any cancel latched while nothing was running (it
+    // was aimed at no generation) and snapshot the epoch: only a
+    // cancel issued from here on aborts this generation (B6).
+    let cancel_epoch = CANCEL_EPOCH.load(Ordering::SeqCst);
     CANCEL_FLAG.store(false, Ordering::SeqCst);
+    let cancelled = || CANCEL_EPOCH.load(Ordering::SeqCst) != cancel_epoch;
     let max_tokens = clamp_max_tokens(max_tokens);
     let started = std::time::Instant::now();
 
@@ -354,7 +384,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     let generation_res: Result<Option<(Vec<u8>, usize)>> = (|| {
         let mut pos: i32 = 0;
         for chunk in prompt_tokens.chunks(batch_cap) {
-            if is_cancelled() {
+            if cancelled() {
                 return Ok(None);
             }
             batch.clear();
@@ -382,7 +412,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
         let mut generated_tokens: usize = 0;
 
         for _ in 0..token_budget {
-            if is_cancelled() {
+            if cancelled() {
                 return Ok(None);
             }
             let token = sampler.sample(&ctx, batch.n_tokens() - 1);
@@ -396,7 +426,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             // tokens, which the old `if let Ok(...)` skipped the same way).
             output_bytes.extend_from_slice(&model.vocab().token_to_piece(token, false, None));
 
-            if is_cancelled() {
+            if cancelled() {
                 return Ok(None);
             }
             batch.clear();
@@ -407,7 +437,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
             ctx.decode(&mut batch).context("token decode failed")?;
         }
 
-        if is_cancelled() {
+        if cancelled() {
             return Ok(None);
         }
 

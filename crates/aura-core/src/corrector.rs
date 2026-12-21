@@ -114,11 +114,21 @@ pub fn build_ephemeral_terms(terms: &[String]) -> Vec<Term> {
     terms.iter().filter_map(|t| build_term(t)).collect()
 }
 
+/// Pathological-input bounds for the dictionary parsers (Rust
+/// B3): the files are user-editable and the learner appends to
+/// them, so an unbounded file would tax every dictation. The
+/// caps sit far above any real dictionary.
+pub const MAX_DICT_LINES: usize = 20_000;
+pub const MAX_DICT_LINE_CHARS: usize = 256;
+
 pub fn parse_dict(raw: &str) -> Dictionary {
     let mut single = Vec::new();
     let mut multi: HashMap<usize, Vec<Term>> = HashMap::new();
     let mut pairs: HashMap<usize, Vec<Pair>> = HashMap::new();
-    for line in raw.lines() {
+    for line in raw.lines().take(MAX_DICT_LINES) {
+        if line.chars().count() > MAX_DICT_LINE_CHARS {
+            continue;
+        }
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
@@ -167,7 +177,10 @@ pub fn parse_dict(raw: &str) -> Dictionary {
 pub fn parse_terms(raw: &str) -> Dictionary {
     let mut single = Vec::new();
     let mut multi: HashMap<usize, Vec<Term>> = HashMap::new();
-    for line in raw.lines() {
+    for line in raw.lines().take(MAX_DICT_LINES) {
+        if line.chars().count() > MAX_DICT_LINE_CHARS {
+            continue;
+        }
         let trimmed = line.trim();
         if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.contains("=>") {
             continue;

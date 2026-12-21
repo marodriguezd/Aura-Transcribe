@@ -132,6 +132,21 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_TranscribeFil
         return;
     }
 
+    // The claimed length is validated against the array's real
+    // length before allocating (Rust B1): a corrupt or desynced
+    // length would otherwise request gigabytes at once.
+    let array_len = env
+        .get_array_length(&samples_array)
+        .ok()
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0);
+    if len > array_len {
+        log::error!(
+            "transcribeAudio: claimed length {len} exceeds array length {array_len}; refusing"
+        );
+        return;
+    }
+
     let mut buffer = vec![0.0f32; len];
     if env
         .get_float_array_region(&samples_array, 0, &mut buffer)
