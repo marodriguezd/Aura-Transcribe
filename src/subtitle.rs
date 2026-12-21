@@ -764,7 +764,11 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LiveSubtitleS
     // The claimed length is validated against the array's real
     // length before the buffer grows to meet it (Rust B1), and a
     // failed region read is logged, not swallowed (Rust B7).
-    let array_len = env.get_array_length(&data).unwrap_or(0);
+    let array_len = env
+        .get_array_length(&data)
+        .ok()
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0);
     if len > array_len {
         log::error!("pushAudio: claimed length {len} exceeds array length {array_len}; dropping");
         return;
