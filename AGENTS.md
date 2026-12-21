@@ -979,6 +979,12 @@ standing practice, continuously:
   `compose-ui-testing-patterns`.
 - Material 3 Expressive UI: `m3-expressive-compose`, checked
   against material3 1.5.0 — this project's pin.
+- UI/UX design review and redesign: `ui-ux-pro-max` (design
+  intelligence: UX guidelines, hierarchy, stack guidance for
+  Jetpack Compose). Its generic palettes and styles yield to the
+  house material — Verdigrís, M3 Expressive, Frosted Glass —
+  wherever they diverge; the skill judges structure and
+  attention, the house owns the look.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
