@@ -15,9 +15,11 @@
 //!
 //! Dispatch is by capability, never by file name (the Handy study's
 //! CapabilityProbe pattern): the engine asks the GGUF which backend
-//! it announces — through CrispASR's own
-//! `crispasr_detect_backend_from_gguf` — and routes exactly the
-//! backends in [`CRISP_BACKENDS`] here. Everything else stays on
+//! serves it — through CrispASR's own
+//! `crispasr_detect_backend_from_gguf`, which reads the GGUF's
+//! `general.architecture` and returns the *backend name* the library
+//! maps it to — and routes exactly the backends in [`CRISP_BACKENDS`]
+//! here. Everything else stays on
 //! transcribe-cpp, including the `parakeet` files: CrispASR claims
 //! that architecture but cannot load the transcribe.cpp-schema GGUFs
 //! this app ships (production Parakeet v3 and the 110M tier both
@@ -39,11 +41,21 @@ use std::os::raw::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// The GGUF `general.architecture` values this build serves through
-/// CrispASR. Starts with the Cohere Transcribe v2 family (the Nano);
-/// extending it is a deliberate change, gated on the new backend's
-/// GGUF schema actually loading in CrispASR (see the module docs).
-pub const CRISP_BACKENDS: &[&str] = &["cohere-transcribe-v2"];
+/// The CrispASR *backend names* this build serves through CrispASR,
+/// exactly as `crispasr_detect_backend_from_gguf` returns them: the
+/// library reads the GGUF's `general.architecture` and maps it to a
+/// backend name through its own table (pinned source, CrispASR
+/// v0.8.61 commit `1c8cfaab`: `src/core/arch_backend_map.h` —
+/// `"cohere-transcribe-v2"` maps to `"cohere_v2"`). These are backend
+/// names, NOT architecture strings: the first version of this list
+/// held the architecture string, the detector's answer never matched,
+/// and the Nano fell through to transcribe-cpp, which cannot load it
+/// (device finding, 2026-12-23). A CrispASR bump must re-check the
+/// map before this list is trusted again. Starts with the Cohere
+/// Transcribe v2 family (the Nano); extending it is a deliberate
+/// change, gated on the new backend's GGUF schema actually loading in
+/// CrispASR (see the module docs).
+pub const CRISP_BACKENDS: &[&str] = &["cohere_v2"];
 
 /// Which runtime serves a model.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -376,7 +388,23 @@ mod tests {
 
     #[test]
     fn only_the_cohere_v2_backend_routes_to_crispasr() {
-        assert_eq!(route_for_backend("cohere-transcribe-v2"), Runtime::CrispAsr);
+        // The detector's real outputs, per the pinned CrispASR source
+        // (v0.8.61, commit 1c8cfaab, src/core/arch_backend_map.h): the
+        // Nano's GGUF announces architecture "cohere-transcribe-v2"
+        // and the detector returns the backend name "cohere_v2".
+        assert_eq!(route_for_backend("cohere_v2"), Runtime::CrispAsr);
+        // The architecture string itself is NOT a backend name: if it
+        // ever reaches the router, the route must miss — this is the
+        // exact mismatch that kept the Nano off CrispASR until the
+        // 2026-12-23 device finding.
+        assert_eq!(
+            route_for_backend("cohere-transcribe-v2"),
+            Runtime::TranscribeCpp
+        );
+        // The v1 Cohere backend name stays unadmitted on purpose: the
+        // catalogue's only Cohere artifact is the v2 Nano, and the
+        // allowlist grows deliberately (see CRISP_BACKENDS).
+        assert_eq!(route_for_backend("cohere"), Runtime::TranscribeCpp);
         // CrispASR claims `parakeet` but cannot load the
         // transcribe.cpp-schema GGUFs this app ships — it must stay on
         // transcribe-cpp (the D-M1 = B dispatch contract).
