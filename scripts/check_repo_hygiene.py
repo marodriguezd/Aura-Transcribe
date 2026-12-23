@@ -87,6 +87,20 @@ FORBIDDEN_SUFFIXES = (
 # Keystore policy: exactly one tracked keystore is legitimate (debug key,
 # versioned on purpose — the release workflow compares against it).
 ALLOWED_KEYSTORES = frozenset({"keystore/debug.keystore"})
+
+# Tracked files allowed over the size cap, by exact path. Each entry is
+# a pinned upstream source file inside a vendored tree whose provenance
+# is documented in that tree's VENDORED.md — the cap exists to keep
+# accidental blobs, models and build outputs out, not to amputate a
+# vendored dependency. Add to this list only with the same standard:
+# upstream source, exact path, provenance written down.
+ALLOWED_OVERSIZE_FILES = frozenset({
+    # miniaudio.h — single-header audio library (4.0 MB) vendored by
+    # llama.cpp itself under llama.cpp/vendor/; the vendored
+    # llama-cpp-sys-2 tree keeps the upstream vendor set intact
+    # (crates/vendor/llama-cpp-sys-2/VENDORED.md).
+    "crates/vendor/llama-cpp-sys-2/llama.cpp/vendor/miniaudio/miniaudio.h",
+})
 KEYSTORE_SUFFIXES = (".keystore", ".jks", ".p12", ".pem")
 
 SIZE_CAP_BYTES = 2 * 1024 * 1024
@@ -622,7 +636,7 @@ def run_checks(repo_root):
 
         if os.path.isfile(full):
             size = os.path.getsize(full)
-            if size > SIZE_CAP_BYTES:
+            if size > SIZE_CAP_BYTES and path.replace("\\", "/") not in ALLOWED_OVERSIZE_FILES:
                 violations.append(
                     "tracked file '%s' is %d bytes, over the %d-byte cap"
                     % (path, size, SIZE_CAP_BYTES)
