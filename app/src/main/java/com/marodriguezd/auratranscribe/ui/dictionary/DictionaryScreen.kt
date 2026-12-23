@@ -60,6 +60,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraSpacing
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.Locale
@@ -526,7 +527,7 @@ private fun TermChip(
     onDelete: () -> Unit,
 ) {
     AuraGlassSurface(
-        shape = AuraSquircleSmall,
+        shape = AuraSquircleChip,
         tint = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

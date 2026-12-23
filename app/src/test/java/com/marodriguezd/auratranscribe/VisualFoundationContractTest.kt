@@ -215,7 +215,9 @@ class VisualFoundationContractTest {
         assertTrue(buttons.contains("shape = AuraSquircleSmall"))
         assertFalse(buttons.contains("CircleShape"))
         val chip = mainSource("ui/components/AuraChip.kt")
-        assertTrue(chip.contains("shape = AuraSquircleSmall"))
+        // Finesse D5 (2026-12-23): chips wear their own 12 dp
+        // squircle, off the capsule boundary.
+        assertTrue(chip.contains("shape = AuraSquircleChip"))
         assertFalse(chip.contains("CircleShape"))
         val style = mainSource("ui/style/StyleScreen.kt")
         assertFalse(style.contains("CircleShape"))

@@ -180,6 +180,17 @@ val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
 val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
 
 /**
+ * The chips' own squircle (finesse pass, 2026-12-23, D5): at
+ * 16 dp on a 32 dp-tall chip the radius sat exactly on the
+ * capsule boundary — the superellipse kept its straights, but
+ * the seat was the limit case, the same one Mountain's pass
+ * corrected in its chips. Chips now wear 12 dp, clear of the
+ * boundary; buttons and IME keys keep the small squircle (16)
+ * on their taller seats.
+ */
+val AuraSquircleChip: AuraSquircleShape = AuraSquircleShape(12.dp)
+
+/**
  * The house shape scale, declared on the theme (finesse pass,
  * 2026-12-23): until now AuraTheme carried no `Shapes`, so every
  * stock-shaped surface — above all the `AlertDialog` corners —
