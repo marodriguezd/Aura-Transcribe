@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.ui.theme.AuraShapes
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
@@ -38,6 +39,11 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 // exception. The maintainer's eye caught the green-on-green
 // read the container pair gave these buttons (its contrast
 // was never the problem, 7.21:1) and he decided the ordinary
+// The finesse pass (2026-12-23, D1) gives the button its
+// Expressive press morph: the corner travels from the small
+// squircle (16) to the theme scale's medium (12) while pressed,
+// the native morph's direction, in the house curve family at
+// both ends — the resting shape Miguel approved does not move.
 // button (option A, 2026-12-19): this button returns to
 // primary / onPrimary, here so every call site inherits it,
 // and the container register stays where selection lives —
@@ -55,7 +61,10 @@ fun AuraButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = AuraSquircleSmall,
+        shapes = ButtonDefaults.shapes(
+            shape = AuraSquircleSmall,
+            pressedShape = AuraShapes.medium,
+        ),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -77,7 +86,10 @@ fun AuraTextButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = AuraSquircleSmall,
+        shapes = ButtonDefaults.shapes(
+            shape = AuraSquircleSmall,
+            pressedShape = AuraShapes.medium,
+        ),
         content = content,
     )
 }
