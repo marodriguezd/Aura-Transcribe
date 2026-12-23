@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
@@ -231,41 +233,40 @@ private fun ContextTabs(
     selectedContext: String,
     onSelectContext: (String) -> Unit,
 ) {
-    // The selector in the house's squircle register (the visual
-    // correction pass, 2026-12-19): the bar is a squircle slab and
-    // the selected segment a squircle block inside it — the bottom
-    // bar's selected-block grammar at this scale, not a capsule
-    // with a capsule pill inside.
-    Surface(
-        shape = AuraSquircleMedium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(Modifier.padding(4.dp)) {
-            for ((context, labelRes) in CONTEXT_LABELS) {
-                val selected = context == selectedContext
-                Surface(
-                    onClick = { onSelectContext(context) },
-                    shape = AuraSquircleSmall,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        Color.Transparent
-                    },
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
+    // The native segmented control (finesse pass, 2026-12-23,
+    // D2): SingleChoiceSegmentedButtonRow replaces the hand-built
+    // slab of Surfaces. The connected native grammar — one outline,
+    // divided segments — takes over the look; the house keeps its
+    // selection register (the active segment fills primaryContainer
+    // with onPrimaryContainer, the bottom bar's block colours) and
+    // its curve family (the row's outer shape is the medium
+    // squircle, its inner corners squared by itemShape).
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        CONTEXT_LABELS.forEachIndexed { index, (context, labelRes) ->
+            val selected = context == selectedContext
+            SegmentedButton(
+                selected = selected,
+                onClick = { onSelectContext(context) },
+                shape = SegmentedButtonDefaults.itemShape(
+                    index = index,
+                    count = CONTEXT_LABELS.size,
+                    baseShape = AuraSquircleMedium,
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+                label = {
                     Text(
                         text = stringResource(labelRes),
                         style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 12.dp),
                     )
-                }
-            }
+                },
+            )
         }
     }
 }
