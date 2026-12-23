@@ -1,12 +1,12 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -24,51 +24,92 @@ import kotlin.math.sign
  * on board `dv2-2`; Miguel's standing note that the indicator must
  * be an exact squircle, not a pill).
  *
- * Implemented on the plain Compose `Path` API on purpose: the
- * pinned Compose BOM (1.13.1) carries `androidx.graphics:graphics-shapes`
- * only as a transitive dependency of Material3, and the kit does
- * not take a direct dependency the version catalogue does not
- * declare. The corner arc is sampled at [ARC_SEGMENTS] points,
+ * Implemented on the plain Compose `Path` API on purpose. The
+ * finesse audit (2026-12-23, D4) weighed replacing it with
+ * `androidx.graphics:graphics-shapes` — declarable in the version
+ * catalogue since the 1.5.0 BOM — and the maintainer kept this
+ * shape: the house invariant is the exact exponent-4 superellipse,
+ * and graphics-shapes' corner smoothing is a different curve
+ * family (the bar episode below proved curve families read
+ * differently on screen). The corner arc is sampled at
+ * [ARC_SEGMENTS] points,
  * which at UI sizes is indistinguishable from the true curve.
  *
  * The radius is clamped to half the short side, exactly like a
  * rounded rect: a 64×32 indicator with a 16 dp radius is a true
  * squircle, not a stadium.
  */
-class AuraSquircleShape(private val cornerRadius: Dp) : Shape {
+class AuraSquircleShape(
+    topStart: CornerSize,
+    topEnd: CornerSize,
+    bottomEnd: CornerSize,
+    bottomStart: CornerSize,
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
 
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val radius = min(
-            with(density) { cornerRadius.toPx() },
-            min(size.width, size.height) / 2f,
+    constructor(cornerRadius: Dp) : this(
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+    )
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize,
+    ): CornerBasedShape = AuraSquircleShape(topStart, topEnd, bottomEnd, bottomStart)
+
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        layoutDirection: LayoutDirection,
+    ): Outline {
+        val cap = min(size.width, size.height) / 2f
+        return Outline.Generic(
+            squirclePath(
+                size,
+                min(topStart, cap),
+                min(topEnd, cap),
+                min(bottomEnd, cap),
+                min(bottomStart, cap),
+            )
         )
-        return Outline.Generic(squirclePath(size, radius))
     }
 
     override fun equals(other: Any?): Boolean =
-        other is AuraSquircleShape && other.cornerRadius == cornerRadius
+        other is AuraSquircleShape &&
+            topStart == other.topStart && topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd && bottomStart == other.bottomStart
 
-    override fun hashCode(): Int = cornerRadius.hashCode()
+    override fun hashCode(): Int =
+        listOf(topStart, topEnd, bottomEnd, bottomStart).hashCode()
 
-    override fun toString(): String = "AuraSquircleShape(cornerRadius=$cornerRadius)"
+    override fun toString(): String =
+        "AuraSquircleShape($topStart, $topEnd, $bottomEnd, $bottomStart)"
 
-    private fun squirclePath(size: Size, radius: Float): Path {
+    private fun squirclePath(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+    ): Path {
         val width = size.width
         val height = size.height
         val path = Path()
-        if (radius <= 0f) {
-            path.addRect(size.toRect())
-            return path
-        }
-        path.moveTo(radius, 0f)
-        path.lineTo(width - radius, 0f)
-        cornerArc(path, centerX = width - radius, centerY = radius, fromDeg = -90f, radius = radius)
-        path.lineTo(width, height - radius)
-        cornerArc(path, centerX = width - radius, centerY = height - radius, fromDeg = 0f, radius = radius)
-        path.lineTo(radius, height)
-        cornerArc(path, centerX = radius, centerY = height - radius, fromDeg = 90f, radius = radius)
-        path.lineTo(0f, radius)
-        cornerArc(path, centerX = radius, centerY = radius, fromDeg = 180f, radius = radius)
+        path.moveTo(topStart, 0f)
+        path.lineTo(width - topEnd, 0f)
+        cornerArc(path, centerX = width - topEnd, centerY = topEnd, fromDeg = -90f, radius = topEnd)
+        path.lineTo(width, height - bottomEnd)
+        cornerArc(path, centerX = width - bottomEnd, centerY = height - bottomEnd, fromDeg = 0f, radius = bottomEnd)
+        path.lineTo(bottomStart, height)
+        cornerArc(path, centerX = bottomStart, centerY = height - bottomStart, fromDeg = 90f, radius = bottomStart)
+        path.lineTo(0f, topStart)
+        cornerArc(path, centerX = topStart, centerY = topStart, fromDeg = 180f, radius = topStart)
         path.close()
         return path
     }
@@ -137,3 +178,21 @@ val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
  * (2026-12-19) this is the shape every ordinary clickable wears
  * — the house has no capsule buttons. */
 val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
+
+/**
+ * The house shape scale, declared on the theme (finesse pass,
+ * 2026-12-23): until now AuraTheme carried no `Shapes`, so every
+ * stock-shaped surface — above all the `AlertDialog` corners —
+ * wore Material's circular defaults while the furniture wore the
+ * squircle. The scale keeps the stock radii (4/8/12/16/28) and
+ * changes only the curve family, so a dialog's size is untouched
+ * and its corner joins the house. `large` is the kit's small
+ * squircle itself, the one buttons and chips wear.
+ */
+val AuraShapes: androidx.compose.material3.Shapes = androidx.compose.material3.Shapes(
+    extraSmall = AuraSquircleShape(4.dp),
+    small = AuraSquircleShape(8.dp),
+    medium = AuraSquircleShape(12.dp),
+    large = AuraSquircleSmall,
+    extraLarge = AuraSquircleShape(28.dp),
+)
