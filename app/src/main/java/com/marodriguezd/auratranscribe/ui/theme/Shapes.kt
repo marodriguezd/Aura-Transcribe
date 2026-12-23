@@ -1,14 +1,14 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.min
@@ -39,40 +39,77 @@ import kotlin.math.sign
  * rounded rect: a 64×32 indicator with a 16 dp radius is a true
  * squircle, not a stadium.
  */
-class AuraSquircleShape(private val cornerRadius: Dp) : Shape {
+class AuraSquircleShape(
+    topStart: CornerSize,
+    topEnd: CornerSize,
+    bottomEnd: CornerSize,
+    bottomStart: CornerSize,
+) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
 
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val radius = min(
-            with(density) { cornerRadius.toPx() },
-            min(size.width, size.height) / 2f,
+    constructor(cornerRadius: Dp) : this(
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+        CornerSize(cornerRadius),
+    )
+
+    override fun copy(
+        topStart: CornerSize,
+        topEnd: CornerSize,
+        bottomEnd: CornerSize,
+        bottomStart: CornerSize,
+    ): CornerBasedShape = AuraSquircleShape(topStart, topEnd, bottomEnd, bottomStart)
+
+    override fun createOutline(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+        density: Density,
+    ): Outline {
+        val cap = min(size.width, size.height) / 2f
+        return Outline.Generic(
+            squirclePath(
+                size,
+                min(topStart, cap),
+                min(topEnd, cap),
+                min(bottomEnd, cap),
+                min(bottomStart, cap),
+            )
         )
-        return Outline.Generic(squirclePath(size, radius))
     }
 
     override fun equals(other: Any?): Boolean =
-        other is AuraSquircleShape && other.cornerRadius == cornerRadius
+        other is AuraSquircleShape &&
+            topStart == other.topStart && topEnd == other.topEnd &&
+            bottomEnd == other.bottomEnd && bottomStart == other.bottomStart
 
-    override fun hashCode(): Int = cornerRadius.hashCode()
+    override fun hashCode(): Int =
+        listOf(topStart, topEnd, bottomEnd, bottomStart).hashCode()
 
-    override fun toString(): String = "AuraSquircleShape(cornerRadius=$cornerRadius)"
+    override fun toString(): String =
+        "AuraSquircleShape($topStart, $topEnd, $bottomEnd, $bottomStart)"
 
-    private fun squirclePath(size: Size, radius: Float): Path {
+    private fun squirclePath(
+        size: Size,
+        topStart: Float,
+        topEnd: Float,
+        bottomEnd: Float,
+        bottomStart: Float,
+    ): Path {
         val width = size.width
         val height = size.height
         val path = Path()
-        if (radius <= 0f) {
-            path.addRect(size.toRect())
-            return path
-        }
-        path.moveTo(radius, 0f)
-        path.lineTo(width - radius, 0f)
-        cornerArc(path, centerX = width - radius, centerY = radius, fromDeg = -90f, radius = radius)
-        path.lineTo(width, height - radius)
-        cornerArc(path, centerX = width - radius, centerY = height - radius, fromDeg = 0f, radius = radius)
-        path.lineTo(radius, height)
-        cornerArc(path, centerX = radius, centerY = height - radius, fromDeg = 90f, radius = radius)
-        path.lineTo(0f, radius)
-        cornerArc(path, centerX = radius, centerY = radius, fromDeg = 180f, radius = radius)
+        path.moveTo(topStart, 0f)
+        path.lineTo(width - topEnd, 0f)
+        cornerArc(path, centerX = width - topEnd, centerY = topEnd, fromDeg = -90f, radius = topEnd)
+        path.lineTo(width, height - bottomEnd)
+        cornerArc(path, centerX = width - bottomEnd, centerY = height - bottomEnd, fromDeg = 0f, radius = bottomEnd)
+        path.lineTo(bottomStart, height)
+        cornerArc(path, centerX = bottomStart, centerY = height - bottomStart, fromDeg = 90f, radius = bottomStart)
+        path.lineTo(0f, topStart)
+        cornerArc(path, centerX = topStart, centerY = topStart, fromDeg = 180f, radius = topStart)
         path.close()
         return path
     }
