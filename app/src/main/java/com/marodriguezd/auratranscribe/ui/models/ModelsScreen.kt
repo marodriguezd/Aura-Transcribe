@@ -1,4 +1,7 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.marodriguezd.auratranscribe.ui.models
+
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
@@ -26,7 +29,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -287,11 +290,11 @@ fun ModelsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (state.importIndeterminate) {
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         } else {
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { state.importPercent / 100f },
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
@@ -928,11 +931,11 @@ private fun DownloadCard(
                 }
             }
             if (state.downloadIndeterminate) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 )
             } else {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { state.downloadPercent / 100f },
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 )
