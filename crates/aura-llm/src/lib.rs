@@ -170,6 +170,47 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
     )
 }
 
+/// The last completed generation's measurements as a `key=value;…`
+/// string (see `engine::LastGeneration`), or an empty string when no
+/// generation has completed in this process. This is the bench and
+/// diagnostics surface for the local engine: it reports what the
+/// engine measured itself, on the run that actually happened.
+///
+/// # Safety
+/// Called from the JVM through JNI: every argument must satisfy the
+/// JNI contract of the corresponding Java `native` declaration.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridge_nativeLastGenerationStats(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    jni_guard(
+        &mut env,
+        "nativeLastGenerationStats",
+        JObject::null().into_raw(),
+        |env| {
+            let text = match engine::last_generation() {
+                Some(stats) => format!(
+                    "tokens={};prompt={};ms={};tps={:.1};gpu_layers={};model_bytes={}",
+                    stats.generated_tokens,
+                    stats.prompt_tokens,
+                    stats.elapsed_ms,
+                    stats.tokens_per_second,
+                    stats.gpu_layers,
+                    stats.model_bytes,
+                ),
+                None => String::new(),
+            };
+            env.new_string(text)
+                .map(|s| s.into_raw())
+                .unwrap_or_else(|_| {
+                    clear_pending_exception(env);
+                    JObject::null().into_raw()
+                })
+        },
+    )
+}
+
 /// # Safety
 /// Called from the JVM through JNI: every argument must satisfy the
 /// JNI contract of the corresponding Java `native` declaration.

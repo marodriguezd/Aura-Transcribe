@@ -179,7 +179,10 @@
     <string name="models_stream_latency_faster">Più veloce (160 ms)</string>
     <string name="models_stream_latency_lowest">Minima (80 ms)</string>
     <string name="models_backend_section">Motore di inferenza</string>
-    <string name="models_backend_desc">L\'inferenza viene eseguita sulla CPU, con accelerazione ARM NEON, dot-product e fp16. È l\'unico motore implementato dall\'app, quindi è l\'unico disponibile qui. L\'accelerazione NPU (NNAPI) e GPU (Vulkan) non è implementata.</string>
+    <string name="models_backend_desc">L\'inferenza viene eseguita sulla CPU (ARM NEON con accelerazione dot-product e fp16). Le build che includono il backend GPU possono eseguire l\'LLM locale anche sulla GPU tramite Vulkan; se un caricamento su GPU fallisce, il motore torna alla CPU da solo. La CPU funziona sempre.</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">Ultima generazione locale: %1$s tok/s · %2$s · modello da %3$s MB</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Predefinito di sistema</string>

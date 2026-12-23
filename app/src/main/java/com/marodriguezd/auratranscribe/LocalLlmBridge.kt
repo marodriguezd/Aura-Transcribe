@@ -107,6 +107,23 @@ class LocalLlmBridge private constructor() {
             }
         }
 
+        /**
+         * The last completed generation's measurements as reported by
+         * the engine itself (key=value pairs: tokens, prompt, ms, tps,
+         * gpu_layers, model_bytes), or null when no generation has
+         * completed in this process or the native library is absent.
+         */
+        @JvmStatic
+        fun lastGenerationStats(): String? {
+            if (!sNativeLoaded && !ensureLoaded()) return null
+            return try {
+                nativeLastGenerationStats()?.takeIf { it.isNotEmpty() }
+            } catch (e: UnsatisfiedLinkError) {
+                Log.w(TAG, "nativeLastGenerationStats unavailable: " + e.message)
+                null
+            }
+        }
+
         @JvmStatic
         fun cancel() {
             if (!sNativeLoaded) return
@@ -181,6 +198,8 @@ class LocalLlmBridge private constructor() {
         private external fun nativeGenerate(systemPrompt: String, userPrompt: String, maxTokens: Int): String?
 
         @JvmStatic
+        private external fun nativeLastGenerationStats(): String?
+
         private external fun nativeCancel()
 
         @JvmStatic

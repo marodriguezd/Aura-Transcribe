@@ -179,7 +179,10 @@
     <string name="models_stream_latency_faster">Plus rapide (160 ms)</string>
     <string name="models_stream_latency_lowest">Minimale (80 ms)</string>
     <string name="models_backend_section">Moteur d\'inférence</string>
-    <string name="models_backend_desc">L\'inférence s\'exécute sur le CPU, avec l\'accélération ARM NEON, dot-product et fp16. C\'est le seul moteur implémenté par l\'application, donc le seul proposé ici. L\'accélération NPU (NNAPI) et GPU (Vulkan) n\'est pas implémentée.</string>
+    <string name="models_backend_desc">L\'inférence s\'exécute sur le CPU (ARM NEON avec accélération dot-product et fp16). Les builds qui incluent le moteur GPU peuvent aussi exécuter le LLM local sur le GPU via Vulkan ; si un chargement GPU échoue, le moteur revient au CPU de lui-même. Le CPU fonctionne toujours.</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">Dernière génération locale : %1$s tok/s · %2$s · modèle de %3$s Mo</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Valeur système</string>

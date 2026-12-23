@@ -180,7 +180,10 @@
     <string name="models_stream_latency_faster">更快（160 毫秒）</string>
     <string name="models_stream_latency_lowest">最低（80 毫秒）</string>
     <string name="models_backend_section">推理后端</string>
-    <string name="models_backend_desc">推理在 CPU 上运行，使用 ARM NEON 点积和 fp16 加速。这是引擎实现的唯一后端，也是此处提供的唯一选项。NPU（NNAPI）和 GPU（Vulkan）加速尚未实现。</string>
+    <string name="models_backend_desc">推理在 CPU 上运行（ARM NEON，带 dot-product 和 fp16 加速）。包含 GPU 后端的构建也可以通过 Vulkan 在 GPU 上运行本地 LLM；如果 GPU 加载失败，引擎会自动回退到 CPU。CPU 始终可用。</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">上次本地生成：%1$s tok/s · %2$s · 模型 %3$s MB</string>
     <string name="models_backend_cpu">CPU（ARM NEON + 点积 + fp16）</string>
 
     <string name="theme_system">跟随系统</string>

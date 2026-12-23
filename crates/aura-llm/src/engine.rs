@@ -27,6 +27,33 @@ const SAMPLER_SEED: u32 = 42;
 /// disabled the local engine until the app restarted; now a
 /// failure is remembered as an error string and the next request
 /// retries the init.
+/// The most recent completed generation's measurements, kept so the
+/// app can show (and a bench can read) what the engine actually did —
+/// tokens, wall time, throughput, the GPU layers the model was loaded
+/// with and the model's own memory footprint — instead of the numbers
+/// living only in a log line nobody on the device can see.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LastGeneration {
+    pub generated_tokens: u32,
+    pub prompt_tokens: u32,
+    pub elapsed_ms: u128,
+    pub tokens_per_second: f64,
+    /// GPU layers the generating model was loaded with; 0 = the run
+    /// was CPU-only (never requested, or a Vulkan request that had
+    /// already degraded at load time and was served by the CPU retry).
+    pub gpu_layers: u32,
+    /// `llama_model_size` of the generating model, in bytes.
+    pub model_bytes: u64,
+}
+
+static LAST_GENERATION: Mutex<Option<LastGeneration>> = Mutex::new(None);
+
+/// The last completed generation's measurements, if any generation
+/// has completed in this process.
+pub fn last_generation() -> Option<LastGeneration> {
+    *LAST_GENERATION.lock().unwrap()
+}
+
 static BACKEND: std::sync::OnceLock<LlamaBackend> = std::sync::OnceLock::new();
 static BACKEND_ERROR: Mutex<Option<String>> = Mutex::new(None);
 static CANCEL_FLAG: AtomicBool = AtomicBool::new(false);
@@ -446,6 +473,8 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
 
     drop(batch);
     drop(ctx);
+    let loaded_gpu_layers = loaded.gpu_layers;
+    let loaded_model_bytes = loaded.model.size();
     drop(loaded);
     purge_native_allocator();
 
@@ -459,6 +488,14 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
     } else {
         0.0
     };
+    *LAST_GENERATION.lock().unwrap() = Some(LastGeneration {
+        generated_tokens: generated_tokens as u32,
+        prompt_tokens: prompt_token_count as u32,
+        elapsed_ms,
+        tokens_per_second: tok_per_sec,
+        gpu_layers: loaded_gpu_layers,
+        model_bytes: loaded_model_bytes,
+    });
     log::info!(
         "aura-llm: generated {} tokens (prompt={}) in {}ms ({:.1} tok/s, kv_q8={})",
         generated_tokens,

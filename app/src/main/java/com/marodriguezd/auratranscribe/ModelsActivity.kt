@@ -191,6 +191,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                     onTranslateChange = { checked -> onTranslateChange(checked) },
                     onLatencySelect = { index -> onLatencySelected(index) },
                     onThreadsSelect = { index -> onThreadsSelected(index) },
+                    onBackendSelect = { index -> onBackendSelected(index) },
                     onCloudEngineSelect = { index -> onCloudEngineSelected(index) },
                     onCloudProviderSelect = { index -> onCloudProviderSelected(index) },
                     onCloudUrlChange = { cloudUrl = it },
@@ -226,19 +227,19 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             for (key in CONFIG_KEYS) {
                 snapshot[key] = MarkerFileHelper.readString(this, key, "") ?: ""
             }
-            // The engine implements only the CPU backend, and the
-            // Models card now says so as plain text instead of offering
-            // a selector that cannot change anything. The marker itself
-            // is still normalized here because Rust reads it directly.
-            if (snapshot[MarkerStore.HARDWARE_BACKEND] != "cpu") {
-                MarkerFileHelper.writeString(this, MarkerStore.HARDWARE_BACKEND, "cpu")
-                snapshot[MarkerStore.HARDWARE_BACKEND] = "cpu"
-            }
+            // The hardware_backend marker is user state with a safe
+            // default: both engines parse anything unrecognized as
+            // CPU, so nothing is normalized here anymore. The Models
+            // card offers the Vulkan choice only when this build
+            // actually carries the backend (BuildConfig.AURA_LLM_VULKAN);
+            // a Vulkan request the device or driver cannot honor
+            // degrades to CPU inside the engines, one-way per process.
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     configCache.putAll(snapshot)
                     setupLanguageControl()
                     setupThreadsControl()
+                    setupBackendControl()
                     setupLatencyControl()
                     setupCloudControls()
                     state = state.copy(
@@ -519,6 +520,50 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         if (value == readConfig(MarkerStore.MODEL_THREADS)) return
         writeConfig(MarkerStore.MODEL_THREADS, value)
         reloadAfterConfigChange()
+    }
+
+    private fun setupBackendControl() {
+        val stored = readConfig(MarkerStore.HARDWARE_BACKEND)
+        state = state.copy(
+            backendLabels = listOf(
+                getString(R.string.models_backend_cpu),
+                getString(R.string.models_backend_vulkan),
+            ),
+            backendIndex = if (stored.equals("vulkan", ignoreCase = true)) 1 else 0,
+            backendVulkanAvailable = BuildConfig.AURA_LLM_VULKAN,
+            lastGenerationText = formatLastGenerationStats(),
+        )
+    }
+
+    private fun onBackendSelected(index: Int) {
+        state = state.copy(backendIndex = index)
+        val value = if (index == 1) "vulkan" else "cpu"
+        if (value == readConfig(MarkerStore.HARDWARE_BACKEND)) return
+        writeConfig(MarkerStore.HARDWARE_BACKEND, value)
+        reloadAfterConfigChange()
+    }
+
+    /**
+     * The local engine's own report of its last completed generation,
+     * as one display line; null when it has not generated yet in this
+     * process. The numbers are the engine's measurements, not estimates.
+     */
+    private fun formatLastGenerationStats(): String? {
+        val raw = LocalLlmBridge.lastGenerationStats() ?: return null
+        val fields = raw.split(';').mapNotNull { part ->
+            val kv = part.split('=', limit = 2)
+            if (kv.size == 2) kv[0] to kv[1] else null
+        }.toMap()
+        val tps = fields["tps"] ?: return null
+        val gpuLayers = fields["gpu_layers"]?.toIntOrNull() ?: 0
+        val modelBytes = fields["model_bytes"]?.toLongOrNull() ?: 0L
+        val backend = if (gpuLayers > 0) {
+            getString(R.string.models_backend_vulkan)
+        } else {
+            getString(R.string.models_backend_cpu_short)
+        }
+        val sizeMb = modelBytes / (1024.0 * 1024.0)
+        return getString(R.string.models_backend_last_run, tps, backend, "%.0f".format(sizeMb))
     }
 
     private fun onTranslateChange(checked: Boolean) {

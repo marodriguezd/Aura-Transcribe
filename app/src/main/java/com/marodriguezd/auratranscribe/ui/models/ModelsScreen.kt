@@ -151,6 +151,17 @@ data class ModelsState(
     val latencyIndex: Int = 0,
     val threadsLabels: List<String> = emptyList(),
     val threadsIndex: Int = 0,
+    val backendLabels: List<String> = emptyList(),
+    val backendIndex: Int = 0,
+    // True only when the binary actually carries the Vulkan backend
+    // (BuildConfig.AURA_LLM_VULKAN, fed by -PauraLlmVulkan): the
+    // selector is offered only then; otherwise the section keeps its
+    // plain CPU text, which stays the truth for CPU-only builds.
+    val backendVulkanAvailable: Boolean = false,
+    // The engine's own measurements of its last completed generation
+    // (LocalLlmBridge.lastGenerationStats), preformatted for display;
+    // null until a generation has completed in this process.
+    val lastGenerationText: String? = null,
     val cloudEngineIndex: Int = 0,
     val cloudAreaVisible: Boolean = false,
     val cloudProviderLabels: List<String> = emptyList(),
@@ -159,7 +170,7 @@ data class ModelsState(
     val cloudKeyError: String? = null,
 )
 
-private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, CLOUD_ENGINE, CLOUD_PROVIDER }
+private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, BACKEND, CLOUD_ENGINE, CLOUD_PROVIDER }
 
 // The Models screen in the house's Compose language: the toolbar, then
 // the old ScrollView's sections in their old order — the local models
@@ -214,6 +225,7 @@ fun ModelsScreen(
     onTranslateChange: (Boolean) -> Unit,
     onLatencySelect: (Int) -> Unit,
     onThreadsSelect: (Int) -> Unit,
+    onBackendSelect: (Int) -> Unit,
     onCloudEngineSelect: (Int) -> Unit,
     onCloudProviderSelect: (Int) -> Unit,
     onCloudUrlChange: (String) -> Unit,
@@ -563,10 +575,26 @@ fun ModelsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        Text(
-                            text = stringResource(R.string.models_backend_cpu),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                        if (state.backendVulkanAvailable) {
+                            PickerRow(
+                                label = null,
+                                value = state.backendLabels.getOrNull(state.backendIndex) ?: "",
+                                onClick = { picker = ModelsPicker.BACKEND },
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.models_backend_cpu),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        state.lastGenerationText?.let { stats ->
+                            Text(
+                                text = stats,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -600,6 +628,16 @@ fun ModelsScreen(
             onSelect = { index ->
                 picker = null
                 onThreadsSelect(index)
+            },
+            onDismiss = { picker = null },
+        )
+        ModelsPicker.BACKEND -> PickerDialog(
+            titleRes = R.string.models_backend_section,
+            options = state.backendLabels,
+            selectedIndex = state.backendIndex,
+            onSelect = { index ->
+                picker = null
+                onBackendSelect(index)
             },
             onDismiss = { picker = null },
         )
@@ -1209,6 +1247,7 @@ private fun ModelsScreenPreviewContent() {
         onTranslateChange = {},
         onLatencySelect = {},
         onThreadsSelect = {},
+        onBackendSelect = {},
         onCloudEngineSelect = {},
         onCloudProviderSelect = {},
         onCloudUrlChange = {},

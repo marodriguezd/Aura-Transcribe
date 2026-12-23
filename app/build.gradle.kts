@@ -22,6 +22,13 @@ licenseReport {
     )
 }
 
+// Opt-in switch for compiling ggml's Vulkan backend into the local
+// LLM library: -PauraLlmVulkan=true. Read once here; the defaultConfig
+// BuildConfig field and the cargoNdkBuildLlm task both consume this
+// one value so the UI can never claim a backend the binary lacks.
+val auraLlmVulkanEnabled =
+    project.findProperty("auraLlmVulkan")?.toString()?.toBooleanStrictOrNull() ?: false
+
 android {
     namespace = "com.marodriguezd.auratranscribe"
     // Compose Preview Screenshot Testing (piece R1, route A): opt this
@@ -50,6 +57,14 @@ android {
 
     defaultConfig {
         applicationId = "com.marodriguezd.auratranscribe"
+        // Whether this build compiles ggml's Vulkan backend into the
+        // local LLM library (aura-llm's `vulkan` Cargo feature). Driven
+        // by the -PauraLlmVulkan Gradle property so the shipped default
+        // stays CPU-only until the device measurement earns the GPU
+        // backend a place in the release; the Models screen reads this
+        // field to offer the backend selector only when the backend is
+        // actually in the binary. See crates/aura-llm/Cargo.toml.
+        buildConfigField("boolean", "AURA_LLM_VULKAN", auraLlmVulkanEnabled.toString())
         minSdk = 26
         targetSdk = 37
         // JUnit4 instrumentation tests (currently the AndroidKeyStore seam of
@@ -826,6 +841,7 @@ val cargoNdkBuildLlm = tasks.register<Exec>("cargoNdkBuildLlm") {
     inputs.property("rustFlags", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
     inputs.property("ggmlArmArch", "armv8.2-a+dotprod+fp16")
     inputs.property("ndkVersion", android.ndkVersion)
+    inputs.property("auraLlmVulkan", auraLlmVulkanEnabled)
 
     outputs.file(llmSoFile).withPropertyName("llmNativeLibrary")
 
@@ -843,12 +859,28 @@ val cargoNdkBuildLlm = tasks.register<Exec>("cargoNdkBuildLlm") {
         environment("RUSTFLAGS", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
     }
 
-    commandLine(
+    if (auraLlmVulkanEnabled) {
+        // The vendored sys crate's build.rs cross-compiles ggml's
+        // Vulkan backend for Android only with these inputs present
+        // (Vulkan-Hpp headers, SPIRV-Headers and a glslc to compile
+        // the shaders); they come from the build environment, the
+        // same places CI provisions them from.
+        listOf("VULKAN_INCLUDE_DIR", "SPIRV_HEADERS_DIR", "VULKAN_GLSLC").forEach { name ->
+            System.getenv(name)?.let { environment(name, it) }
+            (project.findProperty(name.lowercase())?.toString())?.let { environment(name, it) }
+        }
+    }
+
+    val llmCargoArgs = mutableListOf(
         "cargo", "ndk",
         "-t", "arm64-v8a",
         "-o", jniLibsDir.absolutePath,
         "build", "--release", "-p", "aura-llm"
     )
+    if (auraLlmVulkanEnabled) {
+        llmCargoArgs += listOf("--features", "vulkan")
+    }
+    commandLine(llmCargoArgs)
 }
 
 // CrispASR (M1): the second ASR runtime's libraries, compiled from the
