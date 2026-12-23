@@ -7,8 +7,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.min
@@ -66,7 +66,7 @@ class AuraSquircleShape(
         topEnd: Float,
         bottomEnd: Float,
         bottomStart: Float,
-        density: Density,
+        layoutDirection: LayoutDirection,
     ): Outline {
         val cap = min(size.width, size.height) / 2f
         return Outline.Generic(
