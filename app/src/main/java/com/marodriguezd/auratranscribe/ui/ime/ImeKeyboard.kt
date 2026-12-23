@@ -271,6 +271,13 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
  * shapes the refinement, so the row follows the AI Fix switch:
  * while it is off the chips render dimmed and take no taps
  * ([ImeRegisterSelector.isEnabled]).
+ *
+ * Finesse D2 verification (2026-12-23): the native segmented row
+ * was weighed for this seat and the maintainer's spec stands —
+ * this is a centred chip row by his 19 Dec design, and the seat
+ * already rides the native FilterChip through AuraChip; a
+ * full-width connected segmented control would be a different
+ * component than the one he specified. Ratified as deliberate.
  */
 @Composable
 private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
