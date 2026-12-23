@@ -221,8 +221,13 @@ class VisualFoundationContractTest {
         assertFalse(style.contains("CircleShape"))
         val selector = style.substringAfter("private fun ContextTabs")
             .substringBefore("private fun StylePresetCard")
-        assertTrue(selector.contains("shape = AuraSquircleMedium"))
-        assertTrue(selector.contains("shape = AuraSquircleSmall"))
+        // Finesse D2 (2026-12-23): the selector is the native
+        // segmented control now; its outline is the medium
+        // squircle handed to itemShape as the base shape, the
+        // inner corners squared by the native item shapes — the
+        // house curve family still owns the outline.
+        assertTrue(selector.contains("SingleChoiceSegmentedButtonRow"))
+        assertTrue(selector.contains("baseShape = AuraSquircleMedium"))
         val models = mainSource("ui/models/ModelsScreen.kt")
         assertTrue(models.contains("shape = AuraSquircleSmall"))
         assertFalse(models.contains("CircleShape"))
