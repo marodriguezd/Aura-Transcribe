@@ -1,7 +1,9 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -99,9 +101,19 @@ fun AuraTheme(
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(LocalAuraDarkTheme provides darkTheme) {
-        MaterialTheme(
+        // The Expressive root (finesse pass, 2026-12-23, D1): the
+        // theme now carries the expressive motion scheme and the
+        // house shape scale, so the furniture that reads the theme
+        // — buttons, dialogs, the M3E components — animates and
+        // rounds the house way instead of on hand-picked tweens and
+        // stock corners. The voice surfaces (bubble, IME) keep
+        // their own deliberately tuned motion: they never read the
+        // scheme, and the guardrail test pins their tween seats.
+        MaterialExpressiveTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
             typography = AuraTypography,
+            shapes = AuraShapes,
+            motionScheme = MotionScheme.expressive(),
             content = content,
         )
     }

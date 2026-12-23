@@ -24,11 +24,15 @@ import kotlin.math.sign
  * on board `dv2-2`; Miguel's standing note that the indicator must
  * be an exact squircle, not a pill).
  *
- * Implemented on the plain Compose `Path` API on purpose: the
- * pinned Compose BOM (1.13.1) carries `androidx.graphics:graphics-shapes`
- * only as a transitive dependency of Material3, and the kit does
- * not take a direct dependency the version catalogue does not
- * declare. The corner arc is sampled at [ARC_SEGMENTS] points,
+ * Implemented on the plain Compose `Path` API on purpose. The
+ * finesse audit (2026-12-23, D4) weighed replacing it with
+ * `androidx.graphics:graphics-shapes` — declarable in the version
+ * catalogue since the 1.5.0 BOM — and the maintainer kept this
+ * shape: the house invariant is the exact exponent-4 superellipse,
+ * and graphics-shapes' corner smoothing is a different curve
+ * family (the bar episode below proved curve families read
+ * differently on screen). The corner arc is sampled at
+ * [ARC_SEGMENTS] points,
  * which at UI sizes is indistinguishable from the true curve.
  *
  * The radius is clamped to half the short side, exactly like a
@@ -137,3 +141,21 @@ val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
  * (2026-12-19) this is the shape every ordinary clickable wears
  * — the house has no capsule buttons. */
 val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
+
+/**
+ * The house shape scale, declared on the theme (finesse pass,
+ * 2026-12-23): until now AuraTheme carried no `Shapes`, so every
+ * stock-shaped surface — above all the `AlertDialog` corners —
+ * wore Material's circular defaults while the furniture wore the
+ * squircle. The scale keeps the stock radii (4/8/12/16/28) and
+ * changes only the curve family, so a dialog's size is untouched
+ * and its corner joins the house. `large` is the kit's small
+ * squircle itself, the one buttons and chips wear.
+ */
+val AuraShapes: androidx.compose.material3.Shapes = androidx.compose.material3.Shapes(
+    extraSmall = AuraSquircleShape(4.dp),
+    small = AuraSquircleShape(8.dp),
+    medium = AuraSquircleShape(12.dp),
+    large = AuraSquircleSmall,
+    extraLarge = AuraSquircleShape(28.dp),
+)
