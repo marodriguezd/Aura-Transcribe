@@ -2,6 +2,48 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.11] - 2026-12-23 (versionCode 77)
+
+### Fixed
+- **The Cohere Transcribe 2 Nano could not load
+  in 1.3.10.** The engine's per-model dispatch
+  asked CrispASR's probe for the model's runtime
+  and compared the answer against the GGUF
+  architecture string (`cohere-transcribe-v2`),
+  but the probe returns the *backend name*
+  (`cohere_v2`, per the pinned CrispASR
+  v0.8.61 source map). Every Cohere model fell
+  through to transcribe-cpp, which cannot load
+  it, and the app reported a model problem on
+  any fresh install. The allowlist now holds
+  the backend name, and the route tests pin
+  the detector's real outputs — including the
+  negative case that the architecture string
+  itself must not route (PR #290). Found by
+  the 2026-12-23 clean-install device pass.
+
+### Changed
+- **Content-first redesign of the four main
+  screens** (Redesign A): Home leads with
+  notes and history instead of the decorative
+  hero, the Dictionary puts terms before
+  administration, Style and Settings group
+  their content under short explanations
+  (PRs #280–#283).
+- **Material 3 Expressive finesse pass**: the
+  expressive theme root and motion scheme, the
+  house shape scale, the button press morph,
+  the native segmented control for Style's
+  context selector, wavy progress indicators
+  in Models, a dedicated 12 dp chip squircle,
+  and the card corner joining the squircle
+  family (PRs #284–#289).
+
+### Added
+- **About & licenses screen** with the
+  packaged bibliography of third-party
+  libraries (PR #259).
+
 ## [1.3.10] - 2026-12-20 (versionCode 76)
 
 ### Changed

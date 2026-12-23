@@ -428,8 +428,26 @@ android {
         // translation with sliding context window and ML Kit pre-warming, and
         // Local Agreement-2 visual stabilization with monotonic scroll.
         // versionCode must always increase.
-        versionCode = 76
-        versionName = "1.3.10"
+        // versionCode 77 = v1.3.11 (2026-12-23): the
+        // CrispASR dispatch fix. In 1.3.10 the Nano
+        // could never load: the runtime probe returns
+        // the backend name (cohere_v2) while the
+        // allowlist held the GGUF architecture string
+        // (cohere-transcribe-v2), so every Cohere
+        // model fell through to transcribe-cpp and
+        // failed there. The allowlist now holds the
+        // backend name, and the route tests pin the
+        // detector's real outputs. Also in this
+        // version: the content-first redesign of
+        // Home, Dictionary, Style and Settings, the
+        // About & licenses screen, and the Material 3
+        // Expressive finesse pass (expressive theme
+        // and motion, the button press morph, the
+        // native segmented control in Style, wavy
+        // progress in Models, the 12 dp chip squircle
+        // and the card corner).
+        versionCode = 77
+        versionName = "1.3.11"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
