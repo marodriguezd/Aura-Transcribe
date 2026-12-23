@@ -14,11 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 
-// The design's chip, in the house squircle (the visual correction
-// pass, 2026-12-19: clickables are squircles, not capsules).
+// The design's chip, in the chips' own squircle (the visual
+// correction pass, 2026-12-19: clickables are squircles, not
+// capsules; the finesse pass, 2026-12-23, D5: at 12 dp, clear
+// of the capsule boundary the 16 dp radius touched at 32 dp).
 // Selected it is the sampled Verdigris register — the
 // primaryContainer surface (#3B6328 in the dark scheme) with its mint
 // onPrimaryContainer label; unselected it rests on surfaceContainerHigh.
@@ -37,7 +39,7 @@ fun AuraChip(
             onClick = onClick,
             label = { Text(label) },
             modifier = modifier,
-            shape = AuraSquircleSmall,
+            shape = AuraSquircleChip,
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -57,7 +59,7 @@ fun AuraChip(
     } else {
         Surface(
             modifier = modifier,
-            shape = AuraSquircleSmall,
+            shape = AuraSquircleChip,
             color = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {

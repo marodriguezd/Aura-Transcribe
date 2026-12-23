@@ -84,7 +84,7 @@ fun termsAreQuietChipsWithTheHouseGlyph() {
         assertTrue(chip.contains("AuraGlassSurface("))
         assertTrue(chip.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
         assertFalse(chip.contains("primaryContainer"))
-        assertTrue(chip.contains("shape = AuraSquircleSmall"))
+        assertTrue(chip.contains("shape = AuraSquircleChip"))
         assertFalse(chip.contains("CircleShape"))
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
         assertTrue(chip.contains("Icons.Filled.Close"))
