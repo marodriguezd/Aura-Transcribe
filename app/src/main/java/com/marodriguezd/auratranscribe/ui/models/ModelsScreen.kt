@@ -1,6 +1,7 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.marodriguezd.auratranscribe.ui.models
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
