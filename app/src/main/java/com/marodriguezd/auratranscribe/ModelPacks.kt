@@ -11,26 +11,30 @@ package com.marodriguezd.auratranscribe
  * fit rule below); a pair that fits in no form is marked as needing a
  * higher tier instead of being offered.
  *
- * The table is the one Miguel closed with the M10 catalogue audit
- * (2026-12-20), one speech model per pack:
+ * The table is the one Miguel closed on 2026-12-24, simplifying
+ * the M10 ladder (2026-12-20) to three packs over four models:
  *
- * - **Super Lite** — Canary 180M Flash, no companion: the under-0.2B
+ * - **Lite** — Canary 180M Flash, no companion: the under-0.2B
  *   pack for the tightest phones. Its card states the Canary's
  *   coverage limit (no Italian or Chinese in the measured table).
- * - **Basic** — Cohere Transcribe 2 Nano, no companion: the Nano
- *   alone, the entry pack (BASELINE tier).
- * - **Standard** (the recommended pack) — Cohere Transcribe 2 Nano
- *   + Qwen3 0.6B: the daily pair, precise finished-phrase dictation
- *   with fast local cleanup.
+ * - **Standard** — Cohere Transcribe 2 Nano + Qwen3 0.6B: the
+ *   daily pair, precise finished-phrase dictation with fast
+ *   local cleanup (681 MB with the Nano's q4_k artifact).
  * - **IME / Subtitles** — Nemotron 3.5 Streaming + Qwen3 0.6B: the
  *   streaming speech model for the keyboard and live subtitling,
  *   with the same companion for the keyboard's refinement (live
  *   subtitling itself runs ASR + ML Kit translation, no LLM — §11.2
  *   of AGENTS.md, a pipeline rule, not a pack property).
- * - **Maximum** — Whisper Large v3 Turbo + Qwen3 0.6B: the most
- *   precise speech model under the 0.9B line in the M10 table
- *   (it beat the Canary 1B Flash on every shared language), HIGH
- *   tier.
+ *
+ * The two rungs the simplification folded away — Basic (the Nano
+ * alone) and Maximum (Whisper Large v3 Turbo + Qwen3 0.6B) — are
+ * gone, and the Turbo left the downloadable catalog with its
+ * pack. No pack id is persisted anywhere: the active pack is
+ * derived from the installed file names (see [activePack]), so a
+ * phone whose configuration was one of the folded packs simply
+ * reads as a manual assembly now — its models stay installed
+ * and active as loose models, nothing is removed or
+ * re-downloaded.
  *
  * A pack with no companion is complete with its speech model alone:
  * activation then only writes the active speech model and never
@@ -64,7 +68,7 @@ package com.marodriguezd.auratranscribe
  */
 object ModelPacks {
 
-    enum class PackId { SUPER_LITE, BASIC, STANDARD, IME_SUBTITLES, MAXIMUM }
+    enum class PackId { SUPER_LITE, STANDARD, IME_SUBTITLES }
 
     /** Whether one pack piece is on the phone in its verified form. */
     enum class PieceState { INSTALLED, MISSING, PRESENT_UNVERIFIED }
@@ -85,7 +89,7 @@ object ModelPacks {
         @JvmField val extraAsrKey: String?,
         /**
          * [LlmDownloadCatalog] key of the full companion, or null
-         * for a speech-only pack (Super Lite, Basic).
+         * for a speech-only pack (Lite).
          */
         @JvmField val llmKey: String?,
         /** Companion offered when the full one does not fit, or null. */
@@ -218,14 +222,6 @@ object ModelPacks {
             DeviceMemoryPolicy.RamTier.BASELINE_4GB,
         ),
         PackDef(
-            PackId.BASIC,
-            ModelLanguageGrades.COHERE,
-            null,
-            null,
-            null,
-            DeviceMemoryPolicy.RamTier.BASELINE_4GB,
-        ),
-        PackDef(
             PackId.STANDARD,
             ModelLanguageGrades.COHERE,
             null,
@@ -240,14 +236,6 @@ object ModelPacks {
             LlmDownloadCatalog.QWEN3_06B,
             null,
             DeviceMemoryPolicy.RamTier.MID_6GB,
-        ),
-        PackDef(
-            PackId.MAXIMUM,
-            ModelLanguageGrades.WHISPER_TURBO,
-            null,
-            LlmDownloadCatalog.QWEN3_06B,
-            null,
-            DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS,
         ),
     )
 
@@ -372,8 +360,9 @@ object ModelPacks {
      * companion counts, since it is the pack's honest form there)
      * for a pack that has one, or no local companion at all for a
      * speech-only pack (the Nano with a companion selected is
-     * Standard or a manual pairing, never Basic). Names are file
-     * names, as both stores record them.
+     * Standard or a manual pairing, never the speech-only Lite,
+     * whose model is the Canary). Names are file names, as both
+     * stores record them.
      */
     @JvmStatic
     fun activePack(
@@ -405,15 +394,17 @@ object ModelPacks {
     }
 
     /**
-     * The pack a phone should be steered to: Basic on BASELINE (the
-     * Nano alone fits and is the strongest light option; Super Lite
-     * is the budget extreme below it), Standard on MID and HIGH
-     * (Maximum stays the max option, not the default).
+     * The pack a phone should be steered to: Lite on BASELINE —
+     * the Standard pair (681 MB with the Nano's q4_k artifact) is
+     * a TIGHT_WARNING fit there under the [DeviceMemoryPolicy]
+     * scale, so the pack that FITS is the recommendation and
+     * Standard stays an installable option carrying its warning —
+     * and Standard on MID and HIGH.
      */
     @JvmStatic
     fun recommendedPackForTier(tier: DeviceMemoryPolicy.RamTier?): PackId =
         if (tier == DeviceMemoryPolicy.RamTier.BASELINE_4GB) {
-            PackId.BASIC
+            PackId.SUPER_LITE
         } else {
             PackId.STANDARD
         }

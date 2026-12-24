@@ -70,15 +70,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelos recomendados</string>
     <string name="modelpack_dialog_title">Packs de modelos</string>
-    <string name="modelpack_superlite_title">Pack Súper Ligero</string>
-    <string name="modelpack_basic_title">Pack Básico</string>
-    <string name="modelpack_ime_title">Pack Teclado y subtítulos</string>
-    <string name="modelpack_maximum_title">Pack Máximo</string>
+    <string name="modelpack_superlite_title">Pack Lite</string>
+    <string name="modelpack_ime_title">Pack Streaming y subtítulos</string>
     <string name="modelpack_pieces_solo">%1$s para dictar · sin modelo de limpieza local</string>
     <string name="modelpack_why_superlite">Por qué este pack: la descarga más pequeña que aún dicta bien — un solo modelo de voz ligero y nada más, para los teléfonos más justos.</string>
-    <string name="modelpack_why_basic">Por qué este pack: el Nano por sí solo — dictado preciso de frases completas, sin modelo de limpieza que descargar ni ejecutar.</string>
     <string name="modelpack_why_ime">Por qué este pack: el modelo de voz en streaming muestra tus palabras mientras hablas en el teclado y subtitula el audio en directo, con limpieza local para el teclado.</string>
-    <string name="modelpack_why_maximum">Por qué este pack: el modelo de voz más preciso del catálogo para frases completas y grabaciones, con la misma limpieza local rápida.</string>
     <string name="modelpack_superlite_coverage_note">Su modelo de voz no cubre el italiano ni el chino.</string>
     <string name="modelpack_standard_title">Pack Estándar</string>
     <string name="modelpack_pieces">%1$s para dictar · %2$s para la limpieza local</string>

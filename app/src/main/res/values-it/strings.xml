@@ -70,15 +70,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelli consigliati</string>
     <string name="modelpack_dialog_title">Pacchetti di modelli</string>
-    <string name="modelpack_superlite_title">Pacchetto Super Leggero</string>
-    <string name="modelpack_basic_title">Pacchetto Base</string>
-    <string name="modelpack_ime_title">Pacchetto Tastiera e sottotitoli</string>
-    <string name="modelpack_maximum_title">Pacchetto Massimo</string>
+    <string name="modelpack_superlite_title">Pacchetto Lite</string>
+    <string name="modelpack_ime_title">Pacchetto Streaming e sottotitoli</string>
     <string name="modelpack_pieces_solo">%1$s per la dettatura · nessun modello di pulizia locale</string>
     <string name="modelpack_why_superlite">Perché questo pacchetto: il download più piccolo che detta ancora bene — un solo modello vocale leggero e nient’altro, per i telefoni più limitati.</string>
-    <string name="modelpack_why_basic">Perché questo pacchetto: il Nano da solo — dettatura precisa delle frasi complete, senza alcun modello di pulizia da scaricare o eseguire.</string>
     <string name="modelpack_why_ime">Perché questo pacchetto: il modello vocale in streaming mostra le tue parole mentre parli sulla tastiera e sottotitola l’audio in diretta, con la pulizia locale per la tastiera.</string>
-    <string name="modelpack_why_maximum">Perché questo pacchetto: il modello vocale più preciso del catalogo per frasi complete e registrazioni, con la stessa pulizia locale rapida.</string>
     <string name="modelpack_superlite_coverage_note">Il suo modello vocale non copre l’italiano né il cinese.</string>
     <string name="modelpack_standard_title">Pacchetto Standard</string>
     <string name="modelpack_pieces">%1$s per la dettatura · %2$s per la pulizia locale</string>

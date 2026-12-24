@@ -2189,10 +2189,8 @@ class MainActivity : AppCompatActivity() {
     private fun packTitleRes(id: ModelPacks.PackId): Int {
         return when (id) {
             ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
-            ModelPacks.PackId.BASIC -> R.string.modelpack_basic_title
             ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
             ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
-            ModelPacks.PackId.MAXIMUM -> R.string.modelpack_maximum_title
         }
     }
 

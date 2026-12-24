@@ -21,17 +21,19 @@ public class ModelPacksTest {
             DeviceMemoryPolicy.RamTier.HIGH_8GB_PLUS;
 
     // Verified catalog sizes (bytes) used across the cases below.
-    private static final long CANARY_BYTES = 218_447_552L;
-    private static final long NANO_BYTES = 504_498_240L;
+    private static final long CANARY_BYTES = 139_223_744L;
+    private static final long NANO_BYTES = 283_641_920L;
     private static final long NEMOTRON_BYTES = 495_831_520L;
-    private static final long TURBO_BYTES = 886_381_728L;
     private static final long QWEN06_BYTES = 396_705_472L;
 
     @Test
-    public void theFivePacksHaveTheirClosedComposition() {
-        // The table Miguel closed with the M10 audit (2026-12-20):
-        // one speech model per pack, the 0.6B companion or none.
-        assertEquals(5, ModelPacks.defs().length);
+    public void theThreePacksHaveTheirClosedComposition() {
+        // The table Miguel closed on 2026-12-24, simplifying the
+        // M10 ladder to three packs over four models: one speech
+        // model per pack, the 0.6B companion or none. Basic (the
+        // Nano alone) and Maximum (the Turbo pair) are folded
+        // away, and the Turbo left the catalog with its pack.
+        assertEquals(3, ModelPacks.defs().length);
 
         ModelPacks.PackDef superLite = ModelPacks.def(ModelPacks.PackId.SUPER_LITE);
         assertNotNull(superLite);
@@ -40,13 +42,6 @@ public class ModelPacksTest {
         assertNull(superLite.llmKey);
         assertNull(superLite.degradedLlmKey);
         assertEquals(BASELINE, superLite.minTier);
-
-        ModelPacks.PackDef basic = ModelPacks.def(ModelPacks.PackId.BASIC);
-        assertNotNull(basic);
-        assertEquals(ModelLanguageGrades.COHERE, basic.asrKey);
-        assertNull(basic.extraAsrKey);
-        assertNull(basic.llmKey);
-        assertEquals(BASELINE, basic.minTier);
 
         ModelPacks.PackDef standard = ModelPacks.def(ModelPacks.PackId.STANDARD);
         assertNotNull(standard);
@@ -63,46 +58,34 @@ public class ModelPacksTest {
         assertNull(ime.extraAsrKey);
         assertEquals(LlmDownloadCatalog.QWEN3_06B, ime.llmKey);
         assertEquals(MID, ime.minTier);
-
-        ModelPacks.PackDef maximum = ModelPacks.def(ModelPacks.PackId.MAXIMUM);
-        assertNotNull(maximum);
-        assertEquals(ModelLanguageGrades.WHISPER_TURBO, maximum.asrKey);
-        assertNull(maximum.extraAsrKey);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, maximum.llmKey);
-        assertEquals(HIGH, maximum.minTier);
     }
 
     @Test
     public void packTotalsMatchTheVerifiedCatalogSizes() {
         assertEquals(CANARY_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, BASELINE).totalBytes());
-        assertEquals(NANO_BYTES,
-                ModelPacks.resolve(ModelPacks.PackId.BASIC, BASELINE).totalBytes());
+        // The decided Standard total: the Nano's q4_k artifact
+        // plus the 0.6B companion is the 681 MB of the decision.
         assertEquals(NANO_BYTES + QWEN06_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
         assertEquals(NEMOTRON_BYTES + QWEN06_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.IME_SUBTITLES, MID).totalBytes());
-        assertEquals(TURBO_BYTES + QWEN06_BYTES,
-                ModelPacks.resolve(ModelPacks.PackId.MAXIMUM, HIGH).totalBytes());
         // No pack degrades its companion, so totals are tier-stable.
         assertEquals(NANO_BYTES + QWEN06_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE).totalBytes());
     }
 
     @Test
-    public void speechOnlyPacksAreAvailableOnEveryTier() {
+    public void theSpeechOnlyPackIsAvailableOnEveryTier() {
         for (DeviceMemoryPolicy.RamTier tier : DeviceMemoryPolicy.RamTier.values()) {
             ModelPacks.ResolvedPack superLite =
                     ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, tier);
             assertEquals(ModelPacks.Availability.AVAILABLE, superLite.availability);
             assertNull(superLite.llmKey);
-            ModelPacks.ResolvedPack basic = ModelPacks.resolve(ModelPacks.PackId.BASIC, tier);
-            assertEquals(ModelPacks.Availability.AVAILABLE, basic.availability);
-            assertNull(basic.llmKey);
         }
-        // The Nano alone (504,498,240 B) fits the BASELINE fits cap.
+        // The Canary alone (139,223,744 B) fits the BASELINE fits cap.
         assertEquals(DeviceMemoryPolicy.ModelFit.FITS,
-                ModelPacks.resolve(ModelPacks.PackId.BASIC, BASELINE).pairFit);
+                ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, BASELINE).pairFit);
     }
 
     @Test
@@ -117,19 +100,11 @@ public class ModelPacksTest {
         assertEquals(LlmDownloadCatalog.QWEN3_06B, mid.llmKey);
     }
 
-    @Test
-    public void maximumNeedsMidOrHigh() {
-        ModelPacks.ResolvedPack baseline =
-                ModelPacks.resolve(ModelPacks.PackId.MAXIMUM, BASELINE);
-        assertEquals(ModelPacks.Availability.REQUIRES_HIGHER_TIER, baseline.availability);
-        assertFalse(baseline.installable());
-        ModelPacks.ResolvedPack mid = ModelPacks.resolve(ModelPacks.PackId.MAXIMUM, MID);
-        assertEquals(ModelPacks.Availability.AVAILABLE, mid.availability);
-        assertEquals(DeviceMemoryPolicy.ModelFit.TIGHT_WARNING, mid.pairFit);
-        ModelPacks.ResolvedPack high = ModelPacks.resolve(ModelPacks.PackId.MAXIMUM, HIGH);
-        assertEquals(ModelPacks.Availability.AVAILABLE, high.availability);
-        assertEquals(DeviceMemoryPolicy.ModelFit.FITS, high.pairFit);
-    }
+    // The Maximum pack's tier-gate test went with its pack
+    // (2026-12-24): no surviving pack resolves to
+    // REQUIRES_HIGHER_TIER on any tier, and the gate itself stays
+    // covered by the scale tests below (pairFitIsTheDeviceMemory…,
+    // aSpeechModelThatAloneExceedsTheTierDoomsThePair).
 
     @Test
     public void pairFitIsTheDeviceMemoryScaleAppliedToTheCombinedFootprint() {
@@ -163,7 +138,11 @@ public class ModelPacksTest {
 
     @Test
     public void recommendedPackFollowsTheTier() {
-        assertEquals(ModelPacks.PackId.BASIC, ModelPacks.recommendedPackForTier(BASELINE));
+        // BASELINE gets the pack that FITS there: the Standard
+        // pair is a TIGHT_WARNING fit on that tier even with the
+        // Nano's q4_k artifact, so Lite is the recommendation and
+        // Standard the installable option above it.
+        assertEquals(ModelPacks.PackId.SUPER_LITE, ModelPacks.recommendedPackForTier(BASELINE));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.recommendedPackForTier(MID));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.recommendedPackForTier(HIGH));
     }
@@ -180,17 +159,12 @@ public class ModelPacksTest {
     public void activePackRecognisesEachPack() {
         assertEquals(ModelPacks.PackId.SUPER_LITE, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.CANARY_180M), "", BASELINE));
-        assertEquals(ModelPacks.PackId.BASIC, ModelPacks.activePack(
-                asrFile(ModelLanguageGrades.COHERE), "", BASELINE));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.COHERE),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
         assertEquals(ModelPacks.PackId.IME_SUBTITLES, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
-        assertEquals(ModelPacks.PackId.MAXIMUM, ModelPacks.activePack(
-                asrFile(ModelLanguageGrades.WHISPER_TURBO),
-                llmFile(LlmDownloadCatalog.QWEN3_06B), HIGH));
     }
 
     @Test
@@ -200,6 +174,12 @@ public class ModelPacksTest {
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.CANARY_180M),
                 llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
+        // The Nano alone is a manual assembly since the Basic
+        // pack folded away (2026-12-24): no pack claims it, and a
+        // phone still running it loses nothing — it stays a loose
+        // installed model.
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.COHERE), "", BASELINE));
         // The Nano with the 3B companion (the old Quality pair) is
         // manual too; so is a streaming model with no companion.
         assertNull(ModelPacks.activePack(
@@ -278,21 +258,21 @@ public class ModelPacksTest {
 
     @Test
     public void evaluateSpeechOnlyPackHasNoCompanionPiece() {
-        ModelDownloadCatalog.Entry nano =
-                ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
-        ModelPacks.ResolvedPack basic = ModelPacks.resolve(ModelPacks.PackId.BASIC, BASELINE);
+        ModelDownloadCatalog.Entry canary =
+                ModelDownloadCatalog.forKey(ModelLanguageGrades.CANARY_180M);
+        ModelPacks.ResolvedPack lite = ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, BASELINE);
 
         Map<String, Long> asrFiles = new HashMap<>();
         ModelPacks.PackState empty = ModelPacks.evaluate(
-                basic, asrFiles, new HashMap<>());
+                lite, asrFiles, new HashMap<>());
         // No companion exists to miss: the state is installed by
         // vacuity and only the speech model is due.
         assertEquals(ModelPacks.PieceState.INSTALLED, empty.llmState);
         assertFalse(empty.allInstalled());
-        assertEquals(NANO_BYTES, empty.missingBytes);
+        assertEquals(CANARY_BYTES, empty.missingBytes);
 
-        asrFiles.put(nano.fileName, nano.sizeBytes);
-        ModelPacks.PackState full = ModelPacks.evaluate(basic, asrFiles, new HashMap<>());
+        asrFiles.put(canary.fileName, canary.sizeBytes);
+        ModelPacks.PackState full = ModelPacks.evaluate(lite, asrFiles, new HashMap<>());
         assertTrue(full.allInstalled());
         assertEquals(0L, full.missingBytes);
     }

@@ -84,15 +84,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
-    <string name="modelpack_superlite_title">超轻量包</string>
-    <string name="modelpack_basic_title">基础包</string>
-    <string name="modelpack_ime_title">键盘与字幕包</string>
-    <string name="modelpack_maximum_title">顶配包</string>
+    <string name="modelpack_superlite_title">轻量包</string>
+    <string name="modelpack_ime_title">流媒体与字幕包</string>
     <string name="modelpack_pieces_solo">%1$s 用于听写 · 无本地清理模型</string>
     <string name="modelpack_why_superlite">为什么选这个包：体积最小、仍能出色听写的组合——只有一个轻量语音模型，别无其他，适合配置最紧的手机。</string>
-    <string name="modelpack_why_basic">为什么选这个包：单独的 Nano——完整句子听写精准，没有需要下载或运行的清理模型。</string>
     <string name="modelpack_why_ime">为什么选这个包：流式语音模型在键盘上边说边显示文字，并为实时音频生成字幕，键盘还有本地清理。</string>
-    <string name="modelpack_why_maximum">为什么选这个包：目录中对完整句子和录音最精准的语音模型，配合同样快速的本地清理。</string>
     <string name="modelpack_superlite_coverage_note">其语音模型不支持意大利语和中文。</string>
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>

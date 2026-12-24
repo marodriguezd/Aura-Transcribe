@@ -87,15 +87,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
-    <string name="modelpack_superlite_title">Super Lite pack</string>
-    <string name="modelpack_basic_title">Basic pack</string>
-    <string name="modelpack_ime_title">Keyboard &amp; subtitles pack</string>
-    <string name="modelpack_maximum_title">Maximum pack</string>
+    <string name="modelpack_superlite_title">Lite pack</string>
+    <string name="modelpack_ime_title">Streaming &amp; subtitles pack</string>
     <string name="modelpack_pieces_solo">%1$s for dictation · no local cleanup model</string>
     <string name="modelpack_why_superlite">Why this pack: the smallest download that still dictates well — one light speech model and nothing else, for the tightest phones.</string>
-    <string name="modelpack_why_basic">Why this pack: the Nano on its own — precise dictation of finished phrases, with no cleanup model to download or run.</string>
     <string name="modelpack_why_ime">Why this pack: the streaming speech model shows your words as you speak on the keyboard and captions live audio, with local cleanup for the keyboard.</string>
-    <string name="modelpack_why_maximum">Why this pack: the most accurate speech model in the catalogue for finished phrases and recordings, with the same fast local cleanup.</string>
     <string name="modelpack_superlite_coverage_note">Its speech model does not cover Italian or Chinese.</string>
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
