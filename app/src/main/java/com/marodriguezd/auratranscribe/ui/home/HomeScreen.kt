@@ -210,20 +210,36 @@ fun HomeScreen(
                 )
             }
         } else {
-            itemsIndexed(
-                visible,
-                key = { index, entry -> "${entry.timestampMillis}:$index" },
-            ) { _, entry ->
-                val time = remember(entry.timestampMillis) {
-                    DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
+            // The reference's day groups (2026-12-24): the day
+            // label heads its entries as a section header instead
+            // of riding every card's caption. groupBy keeps the
+            // list's own order — newest first, as the history
+            // hands it over.
+            val dayGroups = visible.groupBy { historyDayLabel(it.timestampMillis) }
+            dayGroups.forEach { (dayLabel, dayEntries) ->
+                item(key = "day:$dayLabel") {
+                    Text(
+                        text = dayLabel.uppercase(Locale.ROOT),
+                        style = AuraT3Type.SectionHeader,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
                 }
-                HistoryEntryCard(
-                    entry = entry,
-                    caption = "${historyDayLabel(entry.timestampMillis)} · $time",
-                    onCopy = { onCopyEntry(entry) },
-                    onDelete = { pendingDelete = entry },
-                    onFixPair = { pair -> pendingFix = entry to pair },
-                )
+                itemsIndexed(
+                    dayEntries,
+                    key = { index, entry -> "${entry.timestampMillis}:$index" },
+                ) { _, entry ->
+                    val time = remember(entry.timestampMillis) {
+                        DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
+                    }
+                    HistoryEntryCard(
+                        entry = entry,
+                        caption = time,
+                        onCopy = { onCopyEntry(entry) },
+                        onDelete = { pendingDelete = entry },
+                        onFixPair = { pair -> pendingFix = entry to pair },
+                    )
+                }
             }
             item { Spacer(Modifier.size(4.dp)) }
         }
@@ -819,17 +835,21 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     }
 }
 
-// One history entry as a flat card (DV-6.1; the flat register
-// since the similarity pass, 2026-12-19): the surface chip at
-// the left, the day-and-time caption with the measured duration
-// at its right when the surface recorded one, and the text as
-// calm reading. The whole card keeps the row's copy tap; the
-// delete button and the raw-text expander keep their actions.
-// Entries carrying the pre-correction original (piece M7) switch
-// the reading between the Final and Original views with the two
-// chips under the caption; in the Original the terms the
-// dictionary stage replaced stand underlined and tappable into
-// the fix sheet, and the raw expander steps aside for them.
+// One history entry as a glass card (DV-6.1; the flat register
+// of the similarity pass, 2026-12-19, until the approved visual
+// reference, 2026-12-24, drew the history cards in glass and
+// superseded it for this family): the surface chip at the left,
+// the time in the title register with the measured duration
+// beside it when the surface recorded one — the day now heads
+// the group above the card — and the text as calm reading. The
+// whole card keeps the row's copy tap; the delete button and
+// the raw-text expander keep their actions. Entries carrying
+// the pre-correction original (piece M7) switch the reading
+// between the Final and Original views with the two chips under
+// the caption — the reference's IA tag's richer form; in the
+// Original the terms the dictionary stage replaced stand
+// underlined and tappable into the fix sheet, and the raw
+// expander steps aside for them.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
@@ -842,8 +862,6 @@ private fun HistoryEntryCard(
     var originalShown by rememberSaveable { mutableStateOf(false) }
     AuraGlassSurface(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        flat = true,
-        tint = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             modifier = Modifier
@@ -856,15 +874,20 @@ private fun HistoryEntryCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = caption,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     val duration = HomeHistoryFormat.durationText(entry.durationMs)
                     if (duration != null) {
                         Text(
+                            text = "·",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                        Text(
                             text = duration,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -973,10 +996,12 @@ private fun HistoryEntryCard(
     }
 }
 
-// The entry chip: a tonal circle keyed to the producing surface —
-// the waveform mark on the primary container for the bubble, the
-// note glyph on the tertiary container for file transcriptions,
-// the microphone on the secondary container for the rest.
+// The entry chip: a tonal squircle keyed to the producing
+// surface (the exact superellipse since the approved reference,
+// 2026-12-24; a circle before) — the waveform mark on the
+// primary container for the bubble, the note glyph on the
+// tertiary container for file transcriptions, the microphone
+// on the secondary container for the rest.
 @Composable
 private fun EntryGlyphChip(surface: String?) {
     val glyph = HomeHistoryFormat.glyphFor(surface)
@@ -991,7 +1016,7 @@ private fun EntryGlyphChip(surface: String?) {
         HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.onSecondaryContainer
     }
     Box(
-        modifier = Modifier.size(44.dp).background(container, CircleShape),
+        modifier = Modifier.size(44.dp).background(container, AuraSquircleChip),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

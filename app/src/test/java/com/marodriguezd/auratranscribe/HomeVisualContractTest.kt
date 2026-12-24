@@ -153,22 +153,25 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun historyEntriesAreFlatCardsWithRealDurations() {
-        // Entries render as flat cards (the similarity pass,
-        // 2026-12-19) whose duration comes from the stored
-        // measurement via the pure formatter — never from
-        // invented data.
+    fun historyEntriesAreGlassCardsWithRealDurations() {
+        // Entries render as glass cards since the approved
+        // visual reference (2026-12-24) superseded the
+        // similarity pass's flat step for this family; their
+        // duration comes from the stored measurement via the
+        // pure formatter — never from invented data — and the
+        // day label heads each day group (the reference's HOY /
+        // AYER) instead of riding every card's caption.
         val source = mainSource("ui/home/HomeScreen.kt")
         assertTrue(source.contains("private fun HistoryEntryCard"))
         val card = source.substringAfter("private fun HistoryEntryCard")
             .substringBefore("private fun NotesRow")
         assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
-        // Redesign A: the entries sit on the step that reads
-        // (surfaceContainer), not the invisible first step.
-        assertTrue(card.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
+        assertFalse(card.contains("flat = true"))
+        assertTrue(source.contains("visible.groupBy { historyDayLabel(it.timestampMillis) }"))
         assertTrue(source.contains("HomeHistoryFormat.durationText(entry.durationMs)"))
         assertTrue(source.contains("HomeHistoryFormat.glyphFor(surface)"))
+        // The glyph chip is the exact squircle, in the span.
+        assertTrue(card.contains("AuraSquircleChip"))
     }
 
     @Test
