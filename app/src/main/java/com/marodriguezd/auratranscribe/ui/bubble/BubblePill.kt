@@ -3,8 +3,14 @@ package com.marodriguezd.auratranscribe.ui.bubble
 import android.animation.ValueAnimator
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -52,12 +57,19 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  *  - the resting square (56 dp, 16 dp corners, the Aura mark at 26 dp,
  *    corner badges for a waiting transcript and a missing accessibility
  *    service) — plus, only while the M8 copy window runs, the copy
- *    action circle at its left, in the capsule circles' register, and
- *  - the active three-piece capsule ([X] circle · centre pill · [✓] /
- *    spinner circle, 48 dp pieces, 8 dp gaps, 8 dp shadow margin
+ *    action tile at its left, in the capsule tiles' register, and
+ *  - the active three-piece capsule ([X] tile · centre pill · [✓] /
+ *    processing-glow tile, 48 dp pieces, 8 dp gaps, 8 dp shadow margin
  *    around the row — the window keeps the margin so the 6 dp
  *    elevation shadows are not clipped, exactly as the XML root's
- *    padding does).
+ *    padding does). The pieces were circles in the XML era; the
+ *    approved visual reference (2026-12-24) puts every touchable in
+ *    the exact squircle, so the tiles wear [AuraSquircleSmall], and
+ *    its processing state carries no generic spinner: the busy
+ *    slot's paint is the pulsing glow ([ProcessingGlow]) while the
+ *    policy still decides the slot itself. The reference's timer
+ *    inside the centre pill stays out — this surface paints no
+ *    text, by the parity rule below and §11.1.
  *
  * Parity notes, by construction:
  *
@@ -70,7 +82,7 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  *    to the host view exactly as it is attached to today's root view —
  *    it drives the window params, not the painted content. The only
  *    pointer consumers inside the composition are the two action
- *    circles' `clickable`, mirroring today's clickable circle wrappers
+ *    tiles' `clickable`, mirroring today's clickable circle wrappers
  *    (they consume their own taps; the root listener never sees them).
  *    That fall-through only holds because the painted surfaces are
  *    [AuraGlassSurface] (the furniture) and [BubbleSurface] (the
@@ -146,7 +158,9 @@ fun BubblePill(
     }
 }
 
-/** The resting brand square: the Aura mark owns it; state is badges. */
+/** The resting brand square: the Aura mark owns it, in the
+ * primary voice the approved reference (2026-12-24) gives it;
+ * state is badges. */
 @Composable
 private fun RestingSquare(state: BubblePillState) {
     AuraGlassSurface(
@@ -160,7 +174,7 @@ private fun RestingSquare(state: BubblePillState) {
                     if (state.deliveryConfirm) R.drawable.ic_check_circle else R.drawable.ic_aura_mark
                 ),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(26.dp)
                     .align(Alignment.Center),
@@ -202,7 +216,7 @@ private fun RestingSquare(state: BubblePillState) {
     }
 }
 
-/** The active capsule row: [X] · centre pill · [✓]/spinner. */
+/** The active capsule row: [X] · centre pill · [✓]/glow. */
 @Composable
 private fun ActiveCapsule(
     state: BubblePillState,
@@ -216,8 +230,8 @@ private fun ActiveCapsule(
         modifier = Modifier.height(48.dp),
     ) {
         if (state.showsCancel) {
-            ActionCircle(
-                background = MaterialTheme.colorScheme.surfaceVariant,
+            ActionTile(
+                background = MaterialTheme.colorScheme.surfaceContainerHigh,
                 onClick = onCancel,
             ) {
                 Icon(
@@ -269,15 +283,12 @@ private fun ActiveCapsule(
         }
         if (state.rightCircle != OverlayPillPolicy.RightCircle.HIDDEN) {
             Spacer(Modifier.width(8.dp))
-            ActionCircle(
+            ActionTile(
                 background = MaterialTheme.colorScheme.primary,
                 onClick = onConfirm,
             ) {
                 if (state.rightCircle == OverlayPillPolicy.RightCircle.SPINNER) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    ProcessingGlow(color = MaterialTheme.colorScheme.onPrimary)
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
@@ -291,22 +302,70 @@ private fun ActiveCapsule(
     }
 }
 
-/** The M8 safety net's circle: the capsule's cancel-circle register
+/**
+ * The processing slot's paint since the approved reference
+ * (2026-12-24): no generic spinner — the wave's energy gathered
+ * into a glowing core, a halo breathing around a solid centre.
+ * The slot itself (and the tap it still takes) is the policy's;
+ * only the paint changed. With animations off the glow rests at
+ * full strength, the waveform's own degradation rule.
+ */
+@Composable
+internal fun ProcessingGlow(
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    boxSize: androidx.compose.ui.unit.Dp = 24.dp,
+    coreSize: androidx.compose.ui.unit.Dp = 12.dp,
+) {
+    val context = LocalContext.current
+    val animate = remember(context) { waveformAnimationsAllowed(context) }
+    val pulse = if (animate) {
+        val transition = rememberInfiniteTransition(label = "processingGlow")
+        val value by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(700),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "processingGlowPulse",
+        )
+        value
+    } else {
+        1f
+    }
+    Box(modifier.size(boxSize), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(boxSize)
+                .alpha(0.35f * pulse)
+                .background(color, CircleShape)
+        )
+        Box(
+            Modifier
+                .size(coreSize)
+                .alpha(0.65f + 0.35f * pulse)
+                .background(color, CircleShape)
+        )
+    }
+}
+
+/** The M8 safety net's tile: the capsule's neutral-tile register
  * (48 dp, surfaceVariant) carrying the copy glyph in the resting
  * glyphs' tint, sitting to the LEFT of the resting square for the
  * post-delivery window — Wispr Flow's gesture: the copy affordance
  * where the finger already is, next to the record surface. Once the
  * copy lands, the glyph becomes the check in the primary colour
  * (#A5D48B) for the rest of the window; the square itself — mark,
- * badges — is untouched, and the circle is gone when the window
+ * badges — is untouched, and the tile is gone when the window
  * closes. Its tap is consumed by the same `clickable` pattern as the
- * capsule circles, so the host view's listener never sees it. */
+ * capsule tiles, so the host view's listener never sees it. */
 @Composable
 private fun CopyCircle(
     copied: Boolean,
     onClick: () -> Unit,
 ) {
-    ActionCircle(
+    ActionTile(
         background = MaterialTheme.colorScheme.surfaceVariant,
         onClick = onClick,
     ) {
@@ -328,17 +387,19 @@ private fun CopyCircle(
     }
 }
 
-/** One 48 dp action circle. `clickable` is the Compose counterpart of
- * today's clickable wrappers: the tap is consumed here and never
- * reaches the host view's touch listener, as with the XML circles. */
+/** One 48 dp action tile, in the exact squircle the approved
+ * reference (2026-12-24) gives every touchable. `clickable` is the
+ * Compose counterpart of today's clickable wrappers: the tap is
+ * consumed here and never reaches the host view's touch listener,
+ * as with the XML circles it replaces. */
 @Composable
-private fun ActionCircle(
+private fun ActionTile(
     background: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     BubbleSurface(
-        shape = CircleShape,
+        shape = AuraSquircleSmall,
         color = background,
         shadowElevation = 6.dp,
         modifier = Modifier
@@ -487,5 +548,5 @@ private const val IDLE_FRAME_NANOS = 50_000_000L
 
 /** Waveform alpha while the pill processes (the service's
  * BUBBLE_WAVEFORM_PROCESSING_ALPHA: the wave stays visible, faded,
- * next to the spinner). */
+ * next to the processing glow). */
 private const val PROCESSING_ALPHA = 0.35f
