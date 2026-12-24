@@ -557,6 +557,7 @@ fn main() {
         .allowlist_item("ggml_.*")
         .allowlist_item("gguf_.*")
         .allowlist_item("llama_.*")
+        .allowlist_item("aura_llama_.*")
         // We'd rather use a relatively decent cross-platform definition for
         // `FILE` (we could use `use libc::FILE` here too, but that'd
         // introduce a dependency which we don't really need).
@@ -706,6 +707,8 @@ fn main() {
         .expect("Failed to write bindings");
 
     println!("cargo:rerun-if-changed=wrapper.h");
+    println!("cargo:rerun-if-changed=wrapper_guard.h");
+    println!("cargo:rerun-if-changed=wrapper_guard.cpp");
     println!("cargo:rerun-if-changed=wrapper_common.h");
     println!("cargo:rerun-if-changed=wrapper_common.cpp");
     println!("cargo:rerun-if-changed=wrapper_utils.h");
@@ -743,6 +746,27 @@ fn main() {
         }
 
         common_wrapper_build.compile("llama_cpp_sys_2_common_wrapper");
+    }
+
+    // Aura addition (vendored patch, see VENDORED.md): the C++ boundary
+    // guard is compiled unconditionally -- unlike wrapper_common.cpp it
+    // does not depend on the `common` feature, which Aura's build does
+    // not enable. Plain C++17 against the llama C API headers; the
+    // llama_* symbols resolve when the final binary links llama.cpp.
+    {
+        let mut guard_build = cc::Build::new();
+        guard_build
+            .cpp(true)
+            .file("wrapper_guard.cpp")
+            .include(llama_src.join("include"))
+            .include(llama_src.join("ggml/include"))
+            .flag_if_supported("-std=c++17")
+            .flag_if_supported("-Wno-deprecated-declarations")
+            .pic(true);
+        if matches!(target_os, TargetOs::Windows(WindowsVariant::Msvc)) {
+            guard_build.flag("/std:c++17");
+        }
+        guard_build.compile("llama_cpp_sys_2_guard_wrapper");
     }
 
     // Build with Cmake

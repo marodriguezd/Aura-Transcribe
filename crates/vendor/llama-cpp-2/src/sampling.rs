@@ -86,7 +86,7 @@ impl LlamaSampler {
     #[must_use]
     pub fn sample(&mut self, ctx: &LlamaContext<'_>, idx: i32) -> LlamaToken {
         let token = unsafe {
-            llama_cpp_sys_2::llama_sampler_sample(
+            llama_cpp_sys_2::aura_llama_sampler_sample(
                 self.sampler.as_mut_ptr(),
                 ctx.synchronizable_ptr(),
                 idx,

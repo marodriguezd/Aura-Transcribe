@@ -32,3 +32,19 @@ for the binding's release cadence (its repo's unpublished 0.1.162 still
 pins llama.cpp 1.1.1 of 2026-12-04). Any C-API drift between the
 0.6.0-era wrapper and the 1.2.0 tree is absorbed in this copy, in the
 open, rather than in a fork nobody here controls.
+
+- Boundary guard (Aura addition, 2026-12-24): `wrapper_guard.h` /
+  `wrapper_guard.cpp` add `aura_llama_*` try/catch wrappers around the
+  llama C API calls on aura-llm's generation path (model load, context
+  creation, decode, encode, sampler sample). A C++ exception thrown
+  inside llama.cpp/ggml otherwise propagates into Rust frames and
+  aborts the process ("Rust cannot catch foreign exceptions" —
+  measured on device 2026-12-24: `std::out_of_range` from a
+  `std::map::at` lookup on the Vulkan path); the wrappers convert it
+  into the error value the binding already propagates and record
+  type + `what()` in a thread-local slot (`aura_llama_last_error`).
+  `build.rs` compiles the TU unconditionally (Aura's build does not
+  enable the `common` feature that gates `wrapper_common.cpp`) and
+  allowlists `aura_llama_.*` for bindgen; `wrapper.h` includes the
+  header. The tokenize family is deliberately NOT wrapped: its
+  negative-return size convention makes a silent conversion unsafe.

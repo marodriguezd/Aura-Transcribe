@@ -357,7 +357,7 @@ impl LlamaModel {
 
         let cstr = CString::new(path)?;
         let llama_model =
-            unsafe { llama_cpp_sys_2::llama_model_load_from_file(cstr.as_ptr(), params.params) };
+            unsafe { llama_cpp_sys_2::aura_llama_model_load_from_file(cstr.as_ptr(), params.params) };
 
         let model = Ptr::new(llama_model).ok_or(LlamaModelLoadError::NullResult)?;
 
@@ -415,7 +415,7 @@ impl LlamaModel {
         // <https://github.com/ggml-org/llama.cpp/blob/f45576aa86c07d60d346b469651a098a15cc4f81/src/llama-context.cpp#L3751>
         // FIXME(madsmtm): Make this sound!
         let context = unsafe {
-            llama_cpp_sys_2::llama_init_from_model(
+            llama_cpp_sys_2::aura_llama_init_from_model(
                 self.model.as_mut_ptr_unsound(),
                 context_params,
             )
@@ -447,7 +447,7 @@ impl LlamaModel {
         context_params.ctx_other = unsafe { ctx_other.context.as_mut_ptr_unsound() };
         // Unsoundness: See `LlamaMode::new_context`.
         let context = unsafe {
-            llama_cpp_sys_2::llama_init_from_model(
+            llama_cpp_sys_2::aura_llama_init_from_model(
                 self.model.as_mut_ptr_unsound(),
                 context_params,
             )
@@ -510,7 +510,7 @@ impl LlamaModel {
 
         // Unsoundness: See `LlamaMode::new_context`.
         let context = unsafe {
-            llama_cpp_sys_2::llama_init_from_model(
+            llama_cpp_sys_2::aura_llama_init_from_model(
                 self.model.as_mut_ptr_unsound(),
                 context_params,
             )
