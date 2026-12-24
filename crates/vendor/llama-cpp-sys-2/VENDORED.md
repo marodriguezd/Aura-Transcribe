@@ -32,3 +32,12 @@ for the binding's release cadence (its repo's unpublished 0.1.162 still
 pins llama.cpp 1.1.1 of 2026-12-04). Any C-API drift between the
 0.6.0-era wrapper and the 1.2.0 tree is absorbed in this copy, in the
 open, rather than in a fork nobody here controls.
+
+## Bench-only diagnostic addition (Aura branch, 2026-12-24 — not upstream)
+
+`wrapper_diag.cpp` + its Android-only block in `build.rs`: an interposed
+`__cxa_throw` and a `std::terminate` handler that record a foreign C++
+exception's type and `what()` with `android_set_abort_message()`, built
+for the Vulkan-crash diagnosis piece. It exists only on the diagnostic
+branch; if this branch is ever considered for merging, this addition is
+the first thing to drop or to redesign as a proper guard.

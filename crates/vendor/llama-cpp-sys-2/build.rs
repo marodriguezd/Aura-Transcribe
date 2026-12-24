@@ -710,6 +710,24 @@ fn main() {
     println!("cargo:rerun-if-changed=wrapper_common.cpp");
     println!("cargo:rerun-if-changed=wrapper_utils.h");
     println!("cargo:rerun-if-changed=wrapper_mtmd.h");
+    println!("cargo:rerun-if-changed=wrapper_diag.cpp");
+
+    // BENCH-ONLY (Aura diagnostic branch, 2026-12-24): on Android, compile
+    // the foreign-exception capture TU (wrapper_diag.cpp) and force-link
+    // it into the final library, so its __cxa_throw interposition and
+    // std::terminate handler are present even though nothing references
+    // them by name. See the file's header comment; not upstream code.
+    if matches!(target_os, TargetOs::Android) {
+        let mut diag_build = cc::Build::new();
+        diag_build
+            .cpp(true)
+            .file("wrapper_diag.cpp")
+            .flag_if_supported("-std=c++17")
+            .pic(true);
+        diag_build.compile("llama_cpp_sys_2_diag");
+        println!("cargo:rustc-link-lib=dl");
+        println!("cargo:rustc-link-arg=-Wl,-u,aura_diag_force_link");
+    }
 
     debug_log!("Bindings Created");
 
