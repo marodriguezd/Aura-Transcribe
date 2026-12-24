@@ -179,7 +179,10 @@
     <string name="models_stream_latency_faster">Schneller (160 ms)</string>
     <string name="models_stream_latency_lowest">Minimal (80 ms)</string>
     <string name="models_backend_section">Inferenz-Backend</string>
-    <string name="models_backend_desc">Die Inferenz läuft auf der CPU, mit ARM NEON, Dot-Product- und fp16-Beschleunigung. Das ist das einzige Backend, das die Engine implementiert, deshalb wird hier nur dieses angeboten. NPU- (NNAPI) und GPU-Beschleunigung (Vulkan) sind nicht implementiert.</string>
+    <string name="models_backend_desc">Die Inferenz läuft auf der CPU (ARM NEON mit Dot-Product- und fp16-Beschleunigung). Builds mit GPU-Backend können das lokale LLM auch über Vulkan auf der GPU ausführen; schlägt ein GPU-Ladevorgang fehl, fällt die Engine von selbst auf die CPU zurück. Die CPU funktioniert immer.</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">Letzte lokale Generierung: %1$s Tok/s · %2$s · Modell mit %3$s MB</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Systemstandard</string>

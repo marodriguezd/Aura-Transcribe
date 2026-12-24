@@ -183,7 +183,10 @@
     <string name="models_stream_latency_faster">Faster (160 ms)</string>
     <string name="models_stream_latency_lowest">Lowest (80 ms)</string>
     <string name="models_backend_section">Inference backend</string>
-    <string name="models_backend_desc">Inference runs on the CPU, using ARM NEON with dot-product and fp16 acceleration. That is the only backend the engine implements, so it is the only one offered here. NPU (NNAPI) and GPU (Vulkan) acceleration are not implemented.</string>
+    <string name="models_backend_desc">Inference runs on the CPU (ARM NEON with dot-product and fp16 acceleration). Builds that include the GPU backend can also run the local LLM on the GPU through Vulkan; if a GPU load fails, the engine falls back to the CPU on its own. The CPU always works.</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">Last local generation: %1$s tok/s · %2$s · %3$s MB model</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">System default</string>

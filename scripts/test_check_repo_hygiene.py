@@ -160,6 +160,12 @@ class RunChecksTest(unittest.TestCase):
         self.assertEqual(len(violations), 1)
         self.assertIn("over the", violations[0])
 
+    def test_allowlisted_oversized_file_passes(self):
+        big = b"x" * (hyg.SIZE_CAP_BYTES + 1)
+        for path in hyg.ALLOWED_OVERSIZE_FILES:
+            self._track(path, big)
+        self.assertEqual(hyg.run_checks(self.root), [])
+
     def test_binary_files_skip_secret_scan_but_not_size(self):
         # PNG-like binary with a NUL byte must not be string-scanned.
         self._track("image.png", b"\x89PNG\x00\x01\x02binary")

@@ -86,7 +86,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Rust | edition 2024, `rust-version` 1.100.1, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
 | transcribe-cpp | 0.6.0 | `Cargo.toml` |
 | CrispASR | 0.8.61 (tag `v0.8.61`, commit `1c8cfaab…`) — the second ASR runtime, serving the Cohere Transcribe v2 models behind the engine's per-model dispatch (M1); compiled from the pinned source by `scripts/build_crispasr.sh` (the official prebuilt libraries are 4 KB-aligned and fail §4's gate), session C ABI bound by hand in `src/crispasr.rs` | `app/build.gradle.kts` (`buildCrispASR`), `third_party/crispasr/` |
-| llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161` | `crates/aura-llm/Cargo.toml` |
+| llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161`, redirected by `[patch.crates-io]` to the vendored copies under `crates/vendor/` — the sys crate's llama.cpp tree is the upstream **v1.2.0** release (`7b923e60`, 2026-12-16), not the snapshot crates.io 0.1.161 shipped (0.6.0); provenance and C-API drift fixes in each vendored crate's `VENDORED.md` | `Cargo.toml`, `crates/aura-llm/Cargo.toml`, `crates/vendor/` |
 | cpal / jni | 0.15 / 0.21 | `Cargo.toml` |
 | Android NDK | 28.2.13676358 | `app/build.gradle.kts` (`ndkVersion`) |
 | cargo-ndk | 4.1.2 | CI workflows only |
@@ -152,10 +152,10 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 39/39 and is a test, not a hope.** Every Java `native`
+- **Parity is 40/40 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (35 in `src/*.rs`, 4 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (35 in `src/*.rs`, 5 in `crates/aura-llm/src/lib.rs`). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.

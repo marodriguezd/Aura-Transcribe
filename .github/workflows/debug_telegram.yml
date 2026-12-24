@@ -12,6 +12,11 @@ on:
       - 'feat/**'
   pull_request:
   workflow_dispatch:
+    inputs:
+      llm_vulkan:
+        description: 'Build the local LLM with the Vulkan GPU backend (-PauraLlmVulkan=true)'
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -159,6 +164,36 @@ jobs:
     - name: Install CMake & Ninja
       run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libclang-dev
 
+    # Only for dispatch runs that ask for the LLM Vulkan backend: the
+    # vendored sys crate's build.rs cross-compiles ggml-vulkan for
+    # Android with a full Vulkan-Hpp header set, a SPIRV-Headers config
+    # package and a host glslc — none of which the NDK ships. The
+    # headers are pinned Khronos releases; glslc is the NDK's own.
+    - name: Provision Vulkan Android build inputs
+      if: inputs.llm_vulkan
+      run: |
+        set -e
+        VK_DIR="$RUNNER_TEMP/vulkan-headers-1.4.321.0"
+        curl -sfL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz | tar xz -C "$RUNNER_TEMP"
+        mv "$RUNNER_TEMP/Vulkan-Headers-vulkan-sdk-1.4.321.0" "$VK_DIR"
+        echo "VULKAN_INCLUDE_DIR=$VK_DIR/include" >> $GITHUB_ENV
+        curl -sfL https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz | tar xz -C "$RUNNER_TEMP"
+        cmake -S "$RUNNER_TEMP/SPIRV-Headers-vulkan-sdk-1.4.321.0" -B "$RUNNER_TEMP/spirv-build" -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/spirv-headers" > /dev/null
+        cmake --install "$RUNNER_TEMP/spirv-build" > /dev/null
+        SPIRV_CFG=$(find "$RUNNER_TEMP/spirv-headers" -name 'SPIRV-HeadersConfig.cmake' | head -1)
+        echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG")" >> $GITHUB_ENV
+        GLSLC=$(find "$ANDROID_NDK_HOME/shader-tools" -name glslc -type f | head -1)
+        echo "VULKAN_GLSLC=$GLSLC" >> $GITHUB_ENV
+        echo "Provisioned: VULKAN_INCLUDE_DIR=$VK_DIR/include SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG") VULKAN_GLSLC=$GLSLC"
+        # ggml-vulkan's host-side vulkan-shaders-gen sub-configure breaks
+        # under the runner's CMake 4.5 (its ABI try_compile fails to
+        # generate with "CMAKE_C_COMPILER not set"; the identical flow
+        # passes on CMake 3.28). Pin the CMake the llama.cpp v1.2.0
+        # ecosystem was built against for the rest of this job.
+        curl -sfL https://cmake.org/files/v3.31/cmake-3.31.8-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/cmake-3.31.8-linux-x86_64/bin" >> $GITHUB_PATH
+        echo "Pinned CMake for the Vulkan build: $RUNNER_TEMP/cmake-3.31.8-linux-x86_64/bin"
+
     - name: Cache cargo-ndk
       id: cache-cargo-ndk
       uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
@@ -180,7 +215,20 @@ jobs:
       run: |
         export PATH="$HOME/.cargo/bin:$PATH"
         set -e -o pipefail
-        ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle_build.log
+        VULKAN_PROP=""
+        if [ "${{ inputs.llm_vulkan }}" = "true" ]; then VULKAN_PROP="-PauraLlmVulkan=true"; fi
+        ./gradlew assembleDebug $VULKAN_PROP --stacktrace 2>&1 | tee gradle_build.log
+
+    # Evidence for the ggml-vulkan host sub-configure, if the build
+    # above ever fails there again: the generated host toolchain and
+    # the sub-build's own configure log say why, in its own words.
+    - name: Dump Vulkan sub-build diagnostics
+      if: failure() && inputs.llm_vulkan
+      run: |
+        GEN_DIR=$(find target -type d -name gen -path '*ggml-vulkan*' | head -1)
+        echo "gen dir: $GEN_DIR"
+        find target -name 'host-toolchain.cmake' -exec echo "== {}" \; -exec cat {} \;
+        [ -n "$GEN_DIR" ] && tail -200 "$GEN_DIR/CMakeFiles/CMakeConfigureLog.yaml" || true
 
     # Compiles the JUnit4 Android instrumented test APK (e.g. AndroidCredentialKeyProviderTest).
     # Hard gate: fails the workflow if compilation fails. Device execution is not run on device-less CI runners.

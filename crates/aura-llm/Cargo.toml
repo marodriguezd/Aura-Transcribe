@@ -11,11 +11,15 @@ name = "aura_llm"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-# P7 GPU spike: compile ggml's Vulkan backend into llama.cpp
+# GPU backend: compile ggml's Vulkan backend into llama.cpp
 # (GGML_VULKAN=ON). Off by default — without it there is no GPU backend
 # to offload to and n_gpu_layers stays inert, exactly like the CPU-only
-# builds before it. Enabling it in the shipped build is gated on the
-# device measurement in scripts/bench_gpu.sh; see the spike report.
+# builds before it. The Android build turns it on with the
+# -PauraLlmVulkan Gradle property (which also feeds
+# BuildConfig.AURA_LLM_VULKAN, the Models screen's backend selector
+# and the engine's own generation stats). Whether it ships by default
+# is decided by the CPU-vs-Vulkan device measurement on the Qwen3-0.6B;
+# the spike-era gate and its history live in the P7 spike report.
 vulkan = ["llama-cpp-2/vulkan"]
 
 [dependencies]

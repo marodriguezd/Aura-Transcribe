@@ -179,7 +179,10 @@
     <string name="models_stream_latency_faster">Más rápido (160 ms)</string>
     <string name="models_stream_latency_lowest">Mínima (80 ms)</string>
     <string name="models_backend_section">Motor de inferencia</string>
-    <string name="models_backend_desc">La inferencia se ejecuta en la CPU, con aceleración ARM NEON, dot-product y fp16. Es el único motor que implementa la aplicación, así que es la única opción disponible aquí. La aceleración por NPU (NNAPI) y GPU (Vulkan) no está implementada.</string>
+    <string name="models_backend_desc">La inferencia se ejecuta en la CPU (ARM NEON con aceleración dot-product y fp16). Las compilaciones que incluyen el motor de GPU también pueden ejecutar el LLM local en la GPU mediante Vulkan; si una carga en GPU falla, el motor vuelve a la CPU por sí solo. La CPU siempre funciona.</string>
+    <string name="models_backend_vulkan">Vulkan (GPU)</string>
+    <string name="models_backend_cpu_short">CPU</string>
+    <string name="models_backend_last_run">Última generación local: %1$s tok/s · %2$s · modelo de %3$s MB</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Predeterminado del sistema</string>
