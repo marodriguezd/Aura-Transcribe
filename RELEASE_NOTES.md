@@ -1,7 +1,9 @@
-# Aura Transcribe v1.3.11
+# Aura Transcribe v1.3.12
 
-Aura Transcribe 1.3.11 fixes the one thing the last release got wrong, and polishes almost everything else. The Cohere Transcribe 2 Nano — the default speech model since that release — could fail to load on a fresh install, leaving the keyboard and the bubble with no working dictation. The fault was in the engine's dispatch, not in the model: the app asked its runtime probe for one name and listened for another. The Nano now loads and dictates as measured, and the Parakeet models are unaffected, as they were throughout.
+Aura Transcribe 1.3.12 is the robust release: the same on-device dictation, hardened where it was fragile and lighter where it was heavy.
 
-The four main screens have been rearranged around their content. Home leads with your notes and dictation history instead of a decorative header, the Dictionary puts your terms before its housekeeping, and Settings groups its options under short explanations. A new About & licenses screen lists every library the app ships.
+The local AI refinement can no longer take the app down with it. A failure deep inside the native inference engine used to abort the whole process without a word; the boundary around that engine now catches those failures and returns them as ordinary errors, so a bad generation is a message on screen, not a vanished keyboard. The inference base underneath was also brought fully up to date.
 
-On top sits a Material 3 Expressive pass in the house style: buttons ease into a tighter corner when pressed, the Style screen's context selector is now the native segmented control, downloads in Models draw the wavy progress indicator, and chips and cards take their final squircle shapes. Nothing about how your audio is handled changes: everything still runs on this device.
+The six surfaces take their final visual form: real frosted glass over the Verdigrís aurora, the exact squircle on everything you touch, the floating glass bar, and a dictation hero on Home whose call to dictate is back where your thumb expects it. Processing draws an organic glow instead of a generic spinner.
+
+Downloads shrink where measurement said they safely could. The standard speech model now arrives in a leaner quantization — the standard pack drops from over nine hundred megabytes to six hundred and eighty-one — and the light pack's model nearly halves, with transcription quality held inside the margin the on-device bench verified. The pack ladder is now three: Light, Standard, and Streaming & subtitles.

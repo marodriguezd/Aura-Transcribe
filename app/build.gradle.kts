@@ -461,8 +461,21 @@ android {
         // native segmented control in Style, wavy
         // progress in Models, the 12 dp chip squircle
         // and the card corner).
-        versionCode = 77
-        versionName = "1.3.11"
+        // versionCode 78 = v1.3.12 (2026-12-24): the
+        // robust release. The local LLM's C++ boundary
+        // is guarded: a foreign exception inside
+        // llama.cpp/ggml now returns as an error
+        // instead of aborting the process (the Vulkan
+        // diagnostic crash of the measurement bench
+        // was a std::out_of_range escaping into Rust).
+        // The vendored llama.cpp base is current, the
+        // six surfaces follow the approved glass-over-
+        // aurora visual reference, and the packs carry
+        // the quantizations measured on-device that
+        // day: the Nano in q4_k and the Canary in
+        // Q4_K_M, in a ladder of three packs.
+        versionCode = 78
+        versionName = "1.3.12"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is
