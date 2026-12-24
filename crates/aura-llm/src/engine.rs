@@ -432,9 +432,8 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                     .context("failed to add prompt token to batch")?;
                 pos += 1;
             }
-            ctx.decode(&mut batch).with_context(|| {
-                format!("prompt prefill decode failed{}", guard_note())
-            })?;
+            ctx.decode(&mut batch)
+                .with_context(|| format!("prompt prefill decode failed{}", guard_note()))?;
         }
 
         let mut sampler = LlamaSampler::chain_simple([
@@ -476,9 +475,8 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 .add(token, pos, &[0], true)
                 .context("failed to add generated token to batch")?;
             pos += 1;
-            ctx.decode(&mut batch).with_context(|| {
-                format!("token decode failed{}", guard_note())
-            })?;
+            ctx.decode(&mut batch)
+                .with_context(|| format!("token decode failed{}", guard_note()))?;
         }
 
         if cancelled() {
