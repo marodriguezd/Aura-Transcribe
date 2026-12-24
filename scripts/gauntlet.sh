@@ -21,23 +21,53 @@
 # The tee'd log files (cargo_test.log, gradle_test.log,
 # gradle_native_gate.log, gradle_native_build_gate.log) are the ones the
 # workflows' failure-reporting steps read; keep their names stable.
+#
+# The script also writes gauntlet.log (repo root, gitignored): one
+# timestamped line at the start and end of every phase and a closing
+# line with the exit code, so a long or failed run is never a black
+# box — the log's last timestamp is its proof of life (fleet rule,
+# 2026-12-24). Both workflows upload the log as an artifact on every
+# validate run, pass or fail. The checks, their order and the verdict
+# are unchanged by the logging.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 GRADLE_CMD="${GRADLE_CMD:-./gradlew}"
 
-phase() { printf '\n=== gauntlet: %s ===\n' "$1"; }
+LOG_FILE="gauntlet.log"
+: >"$LOG_FILE"
 
-phase "1/4 format — cargo fmt --check"
+stamp() { date '+%Y-%m-%dT%H:%M:%S%z'; }
+
+# Phase lines go to stdout (the console / CI log) and to the log file.
+log() {
+  local line="[$(stamp)] $*"
+  echo "$line"
+  echo "$line" >>"$LOG_FILE"
+}
+
+GAUNTLET_START=$SECONDS
+trap 'rc=$?; log "== gauntlet exit $rc after $((SECONDS - GAUNTLET_START))s =="; exit $rc' EXIT
+
+log '== gauntlet start =='
+
+PHASE_START=$SECONDS
+log '== phase format — cargo fmt --check =='
 cargo fmt --all -- --check
+log "== phase format done in $((SECONDS - PHASE_START))s =="
 
-phase "2/4 lint — cargo clippy (-D warnings)"
+PHASE_START=$SECONDS
+log '== phase lint — cargo clippy (-D warnings) =='
 cargo clippy --workspace --all-targets -- -D warnings
+log "== phase lint done in $((SECONDS - PHASE_START))s =="
 
-phase "3/4 rust tests — cargo test --workspace"
+PHASE_START=$SECONDS
+log '== phase rust tests — cargo test --workspace =='
 cargo test --workspace 2>&1 | tee cargo_test.log
+log "== phase rust tests done in $((SECONDS - PHASE_START))s =="
 
-phase "4/4 guardrails — python gate tests, then the gates"
+PHASE_START=$SECONDS
+log '== phase guardrails — python gate tests, then the gates =='
 for t in scripts/test_*.py; do
   python3 "$t"
 done
@@ -45,12 +75,15 @@ for c in scripts/check_*.py; do
   python3 "$c"
 done
 python3 scripts/report_cargo_licenses.py --output build/reports/cargo-licenses.md
+log "== phase guardrails done in $((SECONDS - PHASE_START))s =="
 
-phase "3/4 gradle — license report, JVM tests, native gates ($GRADLE_CMD)"
+PHASE_START=$SECONDS
+log "== phase gradle — license report, JVM tests, native gates ($GRADLE_CMD) =="
 $GRADLE_CMD :app:generateLicenseReport
 $GRADLE_CMD testDebugUnitTest --stacktrace 2>&1 | tee gradle_test.log
 $GRADLE_CMD :app:validateDebugScreenshotTest --stacktrace 2>&1 | tee gradle_screenshot.log
 $GRADLE_CMD verifyNativeAlignmentGate 2>&1 | tee gradle_native_gate.log
 $GRADLE_CMD verifyNativeBuildDecision 2>&1 | tee gradle_native_build_gate.log
+log "== phase gradle done in $((SECONDS - PHASE_START))s =="
 
 printf '\nGAUNTLET OK\n'

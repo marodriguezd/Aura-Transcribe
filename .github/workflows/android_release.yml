@@ -62,6 +62,20 @@ jobs:
     - name: Run the gauntlet (hard gate)
       run: scripts/gauntlet.sh
 
+    # The gauntlet writes timestamped phase lines to gauntlet.log; keep
+    # it on every run, pass or fail, so a stalled or failed run shows
+    # where it stopped. The phases stay inside the single gauntlet
+    # step: splitting them into steps would create a second list of
+    # checks to keep in sync with the script (AGENTS.md §0).
+    - name: Upload gauntlet phase log
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: gauntlet-log
+        path: gauntlet.log
+        if-no-files-found: ignore
+        retention-days: 30
+
     - name: Upload dependency license inventories
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

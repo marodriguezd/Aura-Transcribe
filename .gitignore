@@ -32,6 +32,16 @@ app/src/main/jniLibs/
 # Model files (downloaded at build time)
 *.gguf
 
+# Gauntlet logs (scripts/gauntlet.sh): the phase log and the tee'd
+# per-suite logs the workflows' failure steps read. Generated, never
+# committed; CI keeps the phase log as an artifact.
+/gauntlet.log
+/cargo_test.log
+/gradle_test.log
+/gradle_screenshot.log
+/gradle_native_gate.log
+/gradle_native_build_gate.log
+
 # Python bytecode (created when a scripts/*.py self-test imports its module)
 __pycache__/
 *.pyc
