@@ -9,15 +9,16 @@ import org.junit.Test
  * Structural pins for Home's visual contract, in the [RepoSource]
  * pattern of `VisualFoundationContractTest`: the properties no
  * JVM seam can exercise are pinned against the sources. The
- * current Home contract is redesign A (2026-12-21, the
- * maintainer's choice over the rendered prototypes): content
- * first — a headline, the ready state as one filled band, Notes
- * up top, the history owning the screen — over the DV-era
- * «Grabar primero» hero it supersedes. The pins that survive
- * from the visual phase (the amber problem card, the bottom
- * bar, the delete confirmations, the setup dividers) keep their
- * original wording; the runtime-testable presentation model has
- * its own suite (`HomeStatusPresentationTest`).
+ * current Home contract is the approved visual reference
+ * (2026-12-24, the maintainer's approval of the AntiGravity
+ * spike previews as they are), which supersedes redesign A
+ * (2026-12-21) on the ready state: the glass dictation hero and
+ * the glass model band replace the filled band and the
+ * no-hero rule. The pins the reference does not touch — the
+ * amber problem card, the bottom bar, the delete confirmations,
+ * the setup dividers — keep their original wording; the
+ * runtime-testable presentation model has its own suite
+ * (`HomeStatusPresentationTest`).
  */
 class HomeVisualContractTest {
 
@@ -26,24 +27,34 @@ class HomeVisualContractTest {
     )
 
     @Test
-    fun homeHasNoHeroAndOpensWithItsHeadline() {
-        // Redesign A (2026-12-21): the 232 dp hero disc is gone
-        // from Home — dictation lives on the bubble and the IME,
-        // and Home is the record of it. The screen opens with
-        // its name in the headline register, like the other
-        // three destinations, and the marketing sentence and
-        // the hero's start door go with the disc.
+    fun homeOpensWithItsHeadlineAndTheDictationHero() {
+        // The approved reference (2026-12-24) supersedes
+        // redesign A's no-hero rule: the screen opens with its
+        // name in the headline register over its tagline and
+        // the local badge, and the ready state carries the
+        // glass dictation hero — the call to dictate in the
+        // headline face, both gestures (tap and long press)
+        // taking the one door the activity hands in. The
+        // DV-era doors and sentences stay out: no start-steps
+        // list, no marketing subtitle, and the hero speaks in
+        // the headline register, never the state word.
         val source = mainSource("ui/home/HomeScreen.kt")
-        assertFalse(source.contains("HeroSection"))
+        assertTrue(source.contains("R.string.home_headline"))
+        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
+        assertTrue(source.contains("R.string.home_tagline"))
+        assertTrue(source.contains("R.string.home_local_badge"))
+        assertTrue(source.contains("private fun DictationHero"))
+        assertTrue(source.contains("R.string.home_dictate_cta"))
+        assertTrue(source.contains("R.string.home_dictate_hint"))
+        assertTrue(source.contains("combinedClickable("))
+        assertTrue(source.contains("onDictateClick"))
         assertFalse(source.contains("onStartDictating"))
         assertFalse(source.contains("AuraT3Type.StateWord"))
         assertFalse(source.contains("R.string.welcome_subtitle"))
         assertFalse(source.contains("R.string.home_start_steps"))
-        assertTrue(source.contains("R.string.home_headline"))
-        assertTrue(source.contains("AuraT3Type.ScreenHeadline"))
-        // The hero's theme geometry went with it: the ring's
-        // measured constants and its interior brush are out of
-        // the theme, while the gradient itself stays — the IME
+        // The DV hero's theme geometry stays out of the theme:
+        // the ring's measured constants and its interior brush
+        // are gone, while the gradient itself stays — the IME
         // paints its rest surface with it.
         val glass = mainSource("ui/theme/Glass.kt")
         assertFalse(glass.contains("AuraPrimarySurface"))
@@ -54,24 +65,33 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun readyBandIsTheFilledSecondaryStepAndOpensModels() {
-        // The ready state is one filled band in the secondary
-        // register (the live/ready colour): the Aura mark, the
-        // state sentence as its title, the lifetime stats as
-        // its quiet second line. The band opens Models — the
+    fun readyBandIsTheGlassBandOfTheApprovedReference() {
+        // The ready state is one glass band (the approved
+        // reference, 2026-12-24 — the filled secondary step of
+        // redesign A is superseded): the model chip in its
+        // squircle, the model's name with the ready dot over
+        // the state sentence, and the lifetime stats as its
+        // quiet third line. The band opens Models — the
         // destination the three-click audit found too far —
         // and the stats line keeps its own tap to Insights.
         val source = mainSource("ui/home/HomeScreen.kt")
         val band = source.substringAfter("private fun StatusBand")
             .substringBefore("private fun SetupRow")
-        assertTrue(band.contains("tint = MaterialTheme.colorScheme.secondaryContainer"))
-        assertTrue(band.contains("flat = true"))
-        assertTrue(band.contains("R.drawable.ic_aura_mark"))
+        assertTrue(band.contains("AuraGlassSurface("))
+        assertFalse(band.contains("flat = true"))
+        assertTrue(band.contains("R.drawable.ic_model"))
+        assertTrue(band.contains("AuraSquircleChip"))
         assertTrue(band.contains(".clickable(onClick = onModelsClick)"))
         assertTrue(band.contains("R.string.home_band_stats"))
         assertTrue(band.contains(".clickable(onClick = onStatsClick)"))
         assertTrue(band.contains("R.string.home_stats_open_insights"))
         assertTrue(band.contains("Icons.Filled.ChevronRight"))
+        // The quick cards ride in the same window: the bubble
+        // card with its switch, on the change flow the activity
+        // hands in.
+        assertTrue(band.contains("private fun QuickCards"))
+        assertTrue(band.contains("R.string.home_bubble_card_title"))
+        assertTrue(band.contains("Switch(checked = bubbleEnabled"))
     }
 
     @Test
@@ -100,15 +120,16 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun bandNamesTheActiveModelThroughThePresentationModel() {
-        // The band's title heads the sentence with the active
-        // model's catalogue name: the composition goes through
-        // the pure lineText join over the state's modelName, so
-        // an unknown name degrades to the sentence alone.
+    fun bandHeadsWithTheActiveModelName() {
+        // The band's title is the active model's catalogue
+        // name, with the state sentence under it; an unknown
+        // name degrades the title to the sentence alone. The
+        // name rides the pipeline state's modelName, resolved
+        // off the UI thread by the activity.
         val source = mainSource("ui/home/HomeScreen.kt")
         val band = source.substringAfter("private fun StatusBand")
             .substringBefore("private fun SetupRow")
-        assertTrue(band.contains("HomeStatusPresentation.lineText("))
+        assertTrue(band.contains("pipeline.modelName ?: stringResource(statusRes)"))
         assertTrue(band.contains("pipeline.modelName"))
         val presentation = mainSource("ui/home/HomeStatusPresentation.kt")
         assertTrue(presentation.contains("fun lineText(modelName: String?, statusSentence: String)"))
@@ -347,10 +368,11 @@ class HomeVisualContractTest {
         // The audit's H2 (2026-12-21): the old stats row set the
         // lifetime count in displaySmall Syne and the numeral
         // clipped in the golden. Redesign A dissolves the row:
-        // the count is the band's quiet second line (words and
-        // dictations, body register), and the auto-fit counter
-        // machinery — StatsRow, HomeStatsFit and its floor —
-        // is gone with the row it served.
+        // the count is the band's quiet stats line (words and
+        // dictations, body register — the approved reference
+        // keeps it as the band's third line), and the auto-fit
+        // counter machinery — StatsRow, HomeStatsFit and its
+        // floor — is gone with the row it served.
         val source = mainSource("ui/home/HomeScreen.kt")
         assertFalse(source.contains("private fun StatsRow"))
         assertFalse(source.contains("HomeStatsFit"))

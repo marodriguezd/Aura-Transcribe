@@ -632,6 +632,15 @@
     <string name="home_pipeline_set_up">Set up</string>
     <string name="home_stats_open_insights">View insights</string>
     <string name="home_headline">Aura</string>
+    <string name="home_tagline">Voice dictation on your device · no cloud</string>
+    <string name="home_local_badge">100% local</string>
+    <string name="home_dictate_cta">Tap to dictate</string>
+    <string name="home_dictate_hint">or hold for quick dictation</string>
+    <string name="home_hero_capsule_clean">AI cleanup on</string>
+    <string name="home_bubble_card_title">Floating bubble</string>
+    <string name="home_bubble_card_on">Active over apps</string>
+    <string name="home_bubble_card_off">Off</string>
+    <string name="home_last_dictation">Last dictation</string>
     <string name="home_band_stats">%1$s words · %2$d dictations</string>
     <string name="insights_title">Insights</string>
     <string name="insights_subtitle">Everything here is computed on this device from your dictation history. Nothing leaves the phone.</string>

@@ -597,6 +597,15 @@
     <string name="home_pipeline_set_up">Configurer</string>
     <string name="home_stats_open_insights">Voir les statistiques</string>
     <string name="home_headline">Aura</string>
+    <string name="home_tagline">Dictée vocale sur votre appareil · sans cloud</string>
+    <string name="home_local_badge">100 % local</string>
+    <string name="home_dictate_cta">Touchez pour dicter</string>
+    <string name="home_dictate_hint">ou maintenez pour une dictée rapide</string>
+    <string name="home_hero_capsule_clean">Nettoyage IA activé</string>
+    <string name="home_bubble_card_title">Bulle flottante</string>
+    <string name="home_bubble_card_on">Active par-dessus les applis</string>
+    <string name="home_bubble_card_off">Désactivée</string>
+    <string name="home_last_dictation">Dernière dictée</string>
     <string name="home_band_stats">%1$s mots · %2$d dictées</string>
     <string name="insights_title">Statistiques</string>
     <string name="insights_subtitle">Tout est calculé sur cet appareil à partir de votre historique de dictées. Rien ne quitte le téléphone.</string>

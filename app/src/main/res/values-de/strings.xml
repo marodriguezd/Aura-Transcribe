@@ -597,6 +597,15 @@
     <string name="home_pipeline_set_up">Einrichten</string>
     <string name="home_stats_open_insights">Statistiken ansehen</string>
     <string name="home_headline">Aura</string>
+    <string name="home_tagline">Sprachdiktat auf deinem Gerät · keine Cloud</string>
+    <string name="home_local_badge">100 % lokal</string>
+    <string name="home_dictate_cta">Tippen zum Diktieren</string>
+    <string name="home_dictate_hint">oder gedrückt halten für Schnelldiktat</string>
+    <string name="home_hero_capsule_clean">KI-Bereinigung an</string>
+    <string name="home_bubble_card_title">Schwebende Blase</string>
+    <string name="home_bubble_card_on">Über Apps aktiv</string>
+    <string name="home_bubble_card_off">Aus</string>
+    <string name="home_last_dictation">Letztes Diktat</string>
     <string name="home_band_stats">%1$s Wörter · %2$d Diktate</string>
     <string name="insights_title">Statistiken</string>
     <string name="insights_subtitle">Alles hier wird auf diesem Gerät aus deinem Diktatverlauf berechnet. Nichts verlässt das Telefon.</string>
