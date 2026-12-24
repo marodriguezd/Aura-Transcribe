@@ -89,6 +89,24 @@ fn read_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
     }
 }
 
+/// BENCH-ONLY (diagnostic branch, 2026-12-24): link anchor for the
+/// foreign-exception capture translation unit in the vendored sys
+/// crate (`wrapper_diag.cpp`). The reference exists so the linker
+/// pulls that unit — and its `__cxa_throw` interposition — into this
+/// cdylib; a dependency's `cargo:rustc-link-arg` cannot do this, as
+/// those flags do not propagate to the final link.
+#[cfg(target_os = "android")]
+extern "C" {
+    fn aura_diag_force_link();
+}
+
+/// BENCH-ONLY: see [`aura_diag_force_link`].
+#[cfg(target_os = "android")]
+fn diag_force_link() {
+    // SAFETY: the marker is an empty C function; calling it is a no-op.
+    unsafe { aura_diag_force_link() }
+}
+
 fn jni_guard<'local, T>(
     env: &mut JNIEnv<'local>,
     name: &str,
@@ -116,6 +134,8 @@ pub unsafe extern "system" fn Java_com_marodriguezd_auratranscribe_LocalLlmBridg
 ) -> jboolean {
     jni_guard(&mut env, "nativeLoadModel", JNI_FALSE, |env| {
         android_log::init();
+        #[cfg(target_os = "android")]
+        diag_force_link();
         let Some(path) = read_jstring(env, &model_path) else {
             return JNI_FALSE;
         };

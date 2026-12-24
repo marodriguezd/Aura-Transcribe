@@ -80,8 +80,9 @@ DiagInstaller g_diag_installer;
 
 } // namespace
 
-// Force-link marker: build.rs passes -Wl,-u,aura_diag_force_link so
-// this translation unit is always pulled into the final library.
+// Force-link marker: aura-llm references this symbol from Rust, so
+// the linker always pulls this translation unit into the final
+// library (a dependency's -Wl,-u flag would not reach the final link).
 extern "C" void aura_diag_force_link() {}
 
 // Interposed throw entry point (Itanium C++ ABI). Records the throw,
