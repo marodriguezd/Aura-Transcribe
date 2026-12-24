@@ -15,8 +15,14 @@ public class ModelDownloadCatalogTest {
 
     @Test
     public void theCatalogCoversExactlyTheGradedModels() {
+        // Eight models since 2026-12-24: Whisper Large-v3-Turbo
+        // left the downloadable catalog with the Maximum pack —
+        // the maintainer's ≤0.8–0.9B filter for the catalog
+        // excludes it. Its ModelLanguageGrades key stays for
+        // hand-imported files and the language grades, which are
+        // not the catalog.
         ModelDownloadCatalog.Entry[] entries = ModelDownloadCatalog.entries();
-        assertEquals(9, entries.length);
+        assertEquals(8, entries.length);
         Set<String> keys = new HashSet<>();
         for (ModelDownloadCatalog.Entry entry : entries) {
             assertTrue("duplicate key " + entry.key, keys.add(entry.key));
@@ -27,7 +33,7 @@ public class ModelDownloadCatalogTest {
         assertTrue(keys.contains(ModelLanguageGrades.WHISPER_SMALL));
         assertTrue(keys.contains(ModelLanguageGrades.NEMOTRON));
         assertTrue(keys.contains(ModelLanguageGrades.PARAKEET_V3));
-        assertTrue(keys.contains(ModelLanguageGrades.WHISPER_TURBO));
+        assertFalse(keys.contains(ModelLanguageGrades.WHISPER_TURBO));
         assertTrue(keys.contains(ModelLanguageGrades.QWEN3_ASR));
         assertTrue(keys.contains(ModelLanguageGrades.COHERE));
     }

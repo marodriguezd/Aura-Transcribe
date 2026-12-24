@@ -122,7 +122,6 @@
     <string name="model_desc_whisper_small">99 idiomas, compacto; traduce al inglés</string>
     <string name="model_desc_nemotron">40 idiomas incl. chino, japonés, coreano, árabe, hindi; con puntuación</string>
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeos, alta precisión</string>
-    <string name="model_desc_whisper_turbo">99 idiomas, el más preciso de esta lista; no traduce</string>
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
     <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~284 MB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
@@ -131,7 +130,6 @@
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para una transcripción 100% sin conexión, ultrarrápida y con muy poca memoria.</string>
     <string name="pack_pro_title">Ajustes de posprocesado con IA</string>
     <string name="pack_pro_desc">Limpieza opcional con IA para tus transcripciones: corrección, puntuación y formato inteligente. Abre los ajustes de posprocesado; no es un modelo de voz.</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
     <string name="models_desc" formatted="false">Ningún modelo viene incluido en la app: el activo es un archivo en este teléfono — el que elegiste en el primer arranque, o cualquier modelo GGUF de transcribe.cpp que hayas descargado. Las descargas se hacen aquí mismo, en la app; el reconocimiento es 100% en el dispositivo y la app solo se conecta cuando tú le pides descargar un modelo. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
     <string name="models_loading">Cargando modelo…</string>
     <string name="models_status_problem">El modelo de voz ha tenido un problema. Prueba a elegir el modelo de nuevo o a descargarlo otra vez.</string>

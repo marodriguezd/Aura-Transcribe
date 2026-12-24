@@ -122,7 +122,6 @@
     <string name="model_desc_whisper_small">99 langues, compact ; traduit vers l\'anglais</string>
     <string name="model_desc_nemotron">40 langues dont chinois, japonais, coréen, arabe, hindi ; avec ponctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 langues européennes, haute précision</string>
-    <string name="model_desc_whisper_turbo">99 langues, le plus précis de cette liste ; ne traduit pas</string>
     <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand vous vous arrêtez.</string>
     <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~284 Mo, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
@@ -131,7 +130,6 @@
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M pour une transcription 100% hors ligne ultra-rapide et économe.</string>
     <string name="pack_pro_title">Réglages du post-traitement IA</string>
     <string name="pack_pro_desc">Nettoyage IA optionnel de vos transcriptions : correction, ponctuation et formatage intelligent. Ouvre les réglages de post-traitement — ce n\'est pas un modèle vocal.</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo pour audio bruyant, accents prononcés et transcription en 99 langues.</string>
     <string name="models_desc" formatted="false">Aucun modèle n\'est inclus dans l\'application : le modèle actif est un fichier sur ce téléphone — celui que vous avez choisi au premier lancement, ou n\'importe quel modèle GGUF transcribe.cpp téléchargé. Les téléchargements se font directement dans l\'application ; la reconnaissance est 100 % locale et l\'application ne se connecte que lorsque vous lui demandez de télécharger un modèle. Le clavier vocal prend en compte un changement de modèle après son redémarrage.</string>
     <string name="models_loading">Chargement du modèle…</string>
     <string name="models_status_problem">Le modèle vocal a rencontré un problème. Essayez de choisir le modèle à nouveau ou de le retélécharger.</string>

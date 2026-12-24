@@ -122,7 +122,6 @@
     <string name="model_desc_whisper_small">99 Sprachen, kompakt; übersetzt ins Englische</string>
     <string name="model_desc_nemotron">40 Sprachen inkl. Chinesisch, Japanisch, Koreanisch, Arabisch, Hindi; mit Interpunktion</string>
     <string name="model_desc_parakeet_v3_q8">25 europäische Sprachen, hohe Präzision</string>
-    <string name="model_desc_whisper_turbo">99 Sprachen, am genauesten in dieser Liste; kann nicht übersetzen</string>
     <string name="model_desc_qwen3_asr">Die genaueste Option: 30 Sprachen mit automatischer Erkennung (am besten für Englisch und Spanisch). Keine Live-Teilresultate: der Text erscheint, wenn du aufhörst.</string>
     <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~284 MB, keine Live-Teilresultate.</string>
     <string name="model_desc_browse">Alle transcribe.cpp-Modelle durchstöbern</string>
@@ -131,7 +130,6 @@
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M für ultraschnelle, speicherschonende 100% Offline-Transkription.</string>
     <string name="pack_pro_title">Einstellungen zur KI-Nachbearbeitung</string>
     <string name="pack_pro_desc">Optionale KI-Nachbearbeitung deiner Transkripte: Korrektur, Zeichensetzung und intelligente Formatierung. Öffnet die Einstellungen zur Nachbearbeitung – kein Sprachmodell.</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo für lautes Audio, starke Akzente und Transkription in 99 Sprachen.</string>
     <string name="models_desc" formatted="false">Kein Modell ist in der App enthalten: Das aktive Modell ist eine Datei auf diesem Telefon — das Modell, das du beim ersten Start gewählt hast, oder ein beliebiges heruntergeladenes transcribe.cpp-GGUF-Modell. Downloads laufen direkt hier in der App; die Erkennung läuft zu 100 % auf dem Gerät und die App geht nur online, wenn du sie ein Modell herunterladen lässt. Die Sprachtastatur übernimmt einen Modellwechsel nach ihrem Neustart.</string>
     <string name="models_loading">Modell wird geladen…</string>
     <string name="models_status_problem">Beim Sprachmodell ist ein Problem aufgetreten. Wähle das Modell erneut aus oder lade es noch einmal herunter.</string>

@@ -136,7 +136,6 @@
     <string name="model_desc_whisper_small">99 种语言，紧凑；可译为英文</string>
     <string name="model_desc_nemotron">40 种语言（含中文、日文、韩文、阿拉伯文、印地文）；带标点</string>
     <string name="model_desc_parakeet_v3_q8">25 种欧洲语言，高精度</string>
-    <string name="model_desc_whisper_turbo">99 种语言，本列表中最准确；不可翻译</string>
     <string name="model_desc_qwen3_asr">这里最精确的选项：30 种语言自动识别（英语和西班牙语最佳）。没有实时中间结果：停下后才会出现文字。</string>
     <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 284 MB，且没有实时中间结果。</string>
     <string name="model_desc_browse">浏览全部 transcribe.cpp 模型</string>
@@ -145,7 +144,6 @@
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M，超快、低内存、100% 离线转写。</string>
     <string name="pack_pro_title">AI 后期处理设置</string>
     <string name="pack_pro_desc">可选的 AI 转写润色：纠错、标点和智能排版。打开后期处理设置——这不是语音模型。</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo，适用于嘈杂音频、重口音和 99 种语言转录。</string>
     <string name="models_no_browser">未找到可打开链接的浏览器。</string>
     <string name="model_download_channel_name">模型下载</string>
     <string name="model_download_channel_desc">模型下载进度</string>

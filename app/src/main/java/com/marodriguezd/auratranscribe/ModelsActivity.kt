@@ -1656,7 +1656,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             modelLink(ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
             modelLink(ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
             modelLink(ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            modelLink(ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
             modelLink(ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
             modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "284 MB"),
             ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
@@ -1679,9 +1678,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             ),
             RecommendedPack(
                 ModelLanguageGrades.CANARY_180M, 0, R.string.pack_ultralight_desc, false
-            ),
-            RecommendedPack(
-                ModelLanguageGrades.WHISPER_TURBO, 0, R.string.pack_multilingual_desc, false
             ),
             RecommendedPack(
                 null, R.string.pack_pro_title, R.string.pack_pro_desc, true

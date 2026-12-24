@@ -79,14 +79,6 @@ object ModelDownloadCatalog {
             485_425_504L,
         ),
         Entry(
-            ModelLanguageGrades.WHISPER_TURBO,
-            "Whisper Large-v3-Turbo",
-            "whisper-large-v3-turbo-Q8_0.gguf",
-            "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf",
-            "257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220",
-            886_381_728L,
-        ),
-        Entry(
             ModelLanguageGrades.QWEN3_ASR,
             "Qwen3-ASR 0.6B",
             "Qwen3-ASR-0.6B-Q8_0.gguf",
