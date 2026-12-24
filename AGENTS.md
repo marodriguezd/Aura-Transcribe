@@ -430,9 +430,9 @@ where a surface has no test (the file surface's engine choice is §11.4).
 
 ## 9. Models, downloads and packs
 
-- **ASR catalogue** (`ModelDownloadCatalog`, 9 models): Parakeet TDT CTC
+- **ASR catalogue** (`ModelDownloadCatalog`, 8 models): Parakeet TDT CTC
   110M, Canary 180M Flash, SenseVoice Small, Whisper Small, Nemotron 3.5
-  ASR Streaming 0.6B, Parakeet TDT 0.6B v3, Whisper Large-v3-Turbo,
+  ASR Streaming 0.6B, Parakeet TDT 0.6B v3,
   Qwen3-ASR 0.6B, Cohere Transcribe. **LLM catalogue**
   (`LlmDownloadCatalog`, 4 models): Qwen3 0.6B / 1.7B / 4B, SmolLM3 3B
   (SmolLM3 lacks German). Every entry pins its Hugging Face revision,
@@ -459,22 +459,29 @@ where a surface has no test (the file surface's engine choice is §11.4).
   flag, unknown, or ≤ 4 GiB + 512 MiB), MID (≤ 6 GiB + 512 MiB), HIGH
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
-- **Packs** (`ModelPacks`): the table Miguel closed with the M10
-  catalogue audit (2026-12-20) — one speech model per pack, the
-  Qwen3-0.6B companion or none. Súper Ligero = Canary 180M Flash
-  solo (≈218 MB, BASELINE; its card states the Canary covers no
-  Italian or Chinese), Básico = Cohere Nano solo (≈504 MB,
-  BASELINE), Estándar = Cohere Nano + Qwen3-0.6B (≈901 MB, MID;
-  tight on BASELINE), IME/Subtitulado = Nemotron 3.5 + Qwen3-0.6B
-  (≈893 MB, MID), Máximo = Whisper Large v3 Turbo + Qwen3-0.6B
-  (≈1.28 GB, HIGH; tight on MID). A speech-only pack is complete
-  with its speech model alone (its companion state is INSTALLED by
-  vacuity) and is only "active" with no local companion selected.
-  The dual-ASR machinery (`extraAsrKey`, `resolveVariant`) remains
-  but no pack uses it; SmolLM3 3B left the packs and stays a loose
-  catalogue LLM. `recommendedPackForTier`: BASELINE → Básico, MID →
-  Estándar, HIGH → Estándar (Máximo is the top option, never the
-  default). Piece state is judged by exact catalogue size: INSTALLED /
+- **Packs** (`ModelPacks`): the table Miguel closed on 2026-12-24,
+  simplifying the M10 ladder (2026-12-20) to three packs over four
+  models — one speech model per pack, the Qwen3-0.6B companion or
+  none. Lite = Canary 180M Flash solo (Q4_K_M, ≈139 MB, BASELINE;
+  its card states the Canary covers no Italian or Chinese),
+  Estándar = Cohere Nano (q4_k) + Qwen3-0.6B (≈681 MB, MID; tight
+  on BASELINE), IME/Subtitulado = Nemotron 3.5 + Qwen3-0.6B
+  (≈893 MB, MID). The M10 rungs Básico (Nano solo) and Máximo
+  (Whisper Large v3 Turbo + Qwen3-0.6B) are gone, and the Turbo
+  left the downloadable catalogue with its pack (the ≤0.8–0.9B
+  catalogue filter excludes it; its `ModelLanguageGrades` key
+  stays for hand-imported files and the language grades). A
+  speech-only pack is complete with its speech model alone (its
+  companion state is INSTALLED by vacuity) and is only "active"
+  with no local companion selected. No pack id is persisted: the
+  active pack is derived from the installed file names, so a
+  configuration that was a folded pack reads as a manual assembly
+  and its models stay installed as loose models. The dual-ASR
+  machinery (`extraAsrKey`, `resolveVariant`) remains but no pack
+  uses it; SmolLM3 3B left the packs and stays a loose catalogue
+  LLM. `recommendedPackForTier`: BASELINE → Lite (the Estándar
+  pair is a tight fit there), MID → Estándar, HIGH → Estándar.
+  Piece state is judged by exact catalogue size: INSTALLED /
   PRESENT_UNVERIFIED / MISSING.
 - **Status line.** `ModelsActivity` never prints the raw engine status:
   `ModelStatusText.classify` maps it to READY / LOADING / PROBLEM and the
@@ -849,8 +856,7 @@ rules themselves).
   relicensed:** Nemotron is OpenMDW-1.1; Parakeet
   TDT 0.6B v3, Parakeet TDT CTC 110M and Canary 180M are CC-BY-4.0;
   SenseVoice uses the FunASR model licence; Whisper Small, Qwen3-ASR and
-  Cohere are Apache-2.0; Whisper Large-v3-Turbo is MIT per its conversion
-  card; all four companion LLMs are Apache-2.0. The per-model record is
+  Cohere are Apache-2.0; all four companion LLMs are Apache-2.0. The per-model record is
   `MODEL_LICENSE.md`; never describe a model with another model's licence.
 - The legal texts are pinned: the OpenMDW and CC-BY licence texts and the
   upstream NOTICE block inside `MODEL_NOTICE.md` are SHA-256-pinned, and
