@@ -26,7 +26,11 @@ It runs, in order: `cargo fmt --check` → `cargo clippy -D warnings` →
 own tests) → the Gradle license report, JVM tests and native gates. Both
 CI workflows' validate jobs run exactly this script; a run is green only
 when **both** jobs (validate, then build) finish `success` on the exact
-head being judged.
+head being judged. The script also writes `gauntlet.log` (gitignored):
+one timestamped line at the start and end of every phase plus a closing
+exit line — the run's proof of life — and both workflows upload it as an
+artifact on every validate run, pass or fail (fleet logging rule,
+2026-12-24). The logging changes no check, order or verdict.
 
 ## 1. Product facts (verified against the code)
 
