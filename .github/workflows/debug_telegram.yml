@@ -185,6 +185,14 @@ jobs:
         GLSLC=$(find "$ANDROID_NDK_HOME/shader-tools" -name glslc -type f | head -1)
         echo "VULKAN_GLSLC=$GLSLC" >> $GITHUB_ENV
         echo "Provisioned: VULKAN_INCLUDE_DIR=$VK_DIR/include SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG") VULKAN_GLSLC=$GLSLC"
+        # ggml-vulkan's host-side vulkan-shaders-gen sub-configure breaks
+        # under the runner's CMake 4.5 (its ABI try_compile fails to
+        # generate with "CMAKE_C_COMPILER not set"; the identical flow
+        # passes on CMake 3.28). Pin the CMake the llama.cpp v1.2.0
+        # ecosystem was built against for the rest of this job.
+        curl -sfL https://cmake.org/files/v3.31/cmake-3.31.8-linux-x86_64.tar.gz | tar xz -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/cmake-3.31.8-linux-x86_64/bin" >> $GITHUB_PATH
+        echo "Pinned CMake for the Vulkan build: $RUNNER_TEMP/cmake-3.31.8-linux-x86_64/bin"
 
     - name: Cache cargo-ndk
       id: cache-cargo-ndk
@@ -210,6 +218,17 @@ jobs:
         VULKAN_PROP=""
         if [ "${{ inputs.llm_vulkan }}" = "true" ]; then VULKAN_PROP="-PauraLlmVulkan=true"; fi
         ./gradlew assembleDebug $VULKAN_PROP --stacktrace 2>&1 | tee gradle_build.log
+
+    # Evidence for the ggml-vulkan host sub-configure, if the build
+    # above ever fails there again: the generated host toolchain and
+    # the sub-build's own configure log say why, in its own words.
+    - name: Dump Vulkan sub-build diagnostics
+      if: failure() && inputs.llm_vulkan
+      run: |
+        GEN_DIR=$(find target -type d -name gen -path '*ggml-vulkan*' | head -1)
+        echo "gen dir: $GEN_DIR"
+        find target -name 'host-toolchain.cmake' -exec echo "== {}" \; -exec cat {} \;
+        [ -n "$GEN_DIR" ] && tail -200 "$GEN_DIR/CMakeFiles/CMakeConfigureLog.yaml" || true
 
     # Compiles the JUnit4 Android instrumented test APK (e.g. AndroidCredentialKeyProviderTest).
     # Hard gate: fails the workflow if compilation fails. Device execution is not run on device-less CI runners.
