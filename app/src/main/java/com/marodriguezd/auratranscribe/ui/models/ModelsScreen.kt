@@ -1247,7 +1247,7 @@ private fun ModelsScreenPreviewContent() {
                     "Best for the floating bubble · Recommended",
                     true,
                 ),
-                ModelRowState("canary-180m-flash-Q8_0.gguf", "210 MB", null, false),
+                ModelRowState("canary-180m-flash-Q4_K_M.gguf", "139 MB", null, false),
             ),
             activePackLine = "Active pack: Standard",
             llmSummary = "Qwen3 0.6B",

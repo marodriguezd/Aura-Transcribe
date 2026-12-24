@@ -87,15 +87,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
-    <string name="modelpack_superlite_title">Super Lite pack</string>
-    <string name="modelpack_basic_title">Basic pack</string>
-    <string name="modelpack_ime_title">Keyboard &amp; subtitles pack</string>
-    <string name="modelpack_maximum_title">Maximum pack</string>
+    <string name="modelpack_superlite_title">Lite pack</string>
+    <string name="modelpack_ime_title">Streaming &amp; subtitles pack</string>
     <string name="modelpack_pieces_solo">%1$s for dictation · no local cleanup model</string>
     <string name="modelpack_why_superlite">Why this pack: the smallest download that still dictates well — one light speech model and nothing else, for the tightest phones.</string>
-    <string name="modelpack_why_basic">Why this pack: the Nano on its own — precise dictation of finished phrases, with no cleanup model to download or run.</string>
     <string name="modelpack_why_ime">Why this pack: the streaming speech model shows your words as you speak on the keyboard and captions live audio, with local cleanup for the keyboard.</string>
-    <string name="modelpack_why_maximum">Why this pack: the most accurate speech model in the catalogue for finished phrases and recordings, with the same fast local cleanup.</string>
     <string name="modelpack_superlite_coverage_note">Its speech model does not cover Italian or Chinese.</string>
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
@@ -134,21 +130,19 @@
     <string name="pack_activated">Pack activated: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (139 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>
     <string name="model_desc_whisper_small">99 languages, compact; translates to English</string>
     <string name="model_desc_nemotron">40 languages incl. Chinese, Japanese, Korean, Arabic, Hindi; with punctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 European languages, high precision</string>
-    <string name="model_desc_whisper_turbo">99 languages, most accurate in this list; can\'t translate</string>
     <string name="model_desc_qwen3_asr">Most accurate option here: 30 languages with auto-detect (best in English and Spanish). No live partials: the text appears when you stop.</string>
-    <string name="model_desc_cohere_transcribe">Highest local accuracy in 14 languages (Spanish included). Needs the language picked in Settings, ~504 MB, and no live partials.</string>
+    <string name="model_desc_cohere_transcribe">Highest local accuracy in 14 languages (Spanish included). Needs the language picked in Settings, ~284 MB, and no live partials.</string>
     <string name="model_desc_browse">Browse all transcribe.cpp models</string>
     <string name="pack_bubble_desc">Recommended for the floating bubble. No live streaming: each finished phrase is transcribed at once, which keeps the bubble fast and light.</string>
     <string name="pack_keyboard_desc">Recommended for the voice keyboard (IME) and live dictation. Live streaming shows your words while you speak.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M for ultra-fast, low-memory 100% offline transcription.</string>
     <string name="pack_pro_title">AI post-processing settings</string>
     <string name="pack_pro_desc">Optional AI cleanup for your transcripts: correction, punctuation and smart formatting. Opens the post-processing settings — not a speech model.</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo for noisy audio, heavy accents, and 99-language transcription.</string>
     <string name="models_no_browser">No browser found to open the link.</string>
     <string name="model_download_channel_name">Model downloads</string>
     <string name="model_download_channel_desc">Progress of model downloads</string>

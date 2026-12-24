@@ -41,10 +41,10 @@ object ModelDownloadCatalog {
         Entry(
             ModelLanguageGrades.CANARY_180M,
             "Canary 180M Flash",
-            "canary-180m-flash-Q8_0.gguf",
-            "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-Q8_0.gguf",
-            "e13c7f5d0952b056a027cfffec13e3a3a134d1608babed24f983568f141e297c",
-            218_447_552L,
+            "canary-180m-flash-Q4_K_M.gguf",
+            "https://huggingface.co/epapanita/canary-180m-flash-gguf/resolve/df29a9b3faef9844a68571c8ba201787aa38bee8/canary-180m-flash-Q4_K_M.gguf",
+            "c8ae5758d7d4dc59c48d816474a33544e362ca52c635f96ee0b4b95e1b48f90c",
+            139_223_744L,
         ),
         Entry(
             ModelLanguageGrades.SENSEVOICE,
@@ -79,14 +79,6 @@ object ModelDownloadCatalog {
             485_425_504L,
         ),
         Entry(
-            ModelLanguageGrades.WHISPER_TURBO,
-            "Whisper Large-v3-Turbo",
-            "whisper-large-v3-turbo-Q8_0.gguf",
-            "https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf",
-            "257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220",
-            886_381_728L,
-        ),
-        Entry(
             ModelLanguageGrades.QWEN3_ASR,
             "Qwen3-ASR 0.6B",
             "Qwen3-ASR-0.6B-Q8_0.gguf",
@@ -97,10 +89,10 @@ object ModelDownloadCatalog {
         Entry(
             ModelLanguageGrades.COHERE,
             "Cohere Transcribe 2 Nano",
-            "cohere-transcribe-2-nano-q8_0.gguf",
-            "https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/e6ea048e799a67d0d41085ccb48d72f34a6aaecb/cohere-transcribe-2-nano-q8_0.gguf",
-            "190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
-            504_498_240L,
+            "cohere-transcribe-2-nano-q4_k.gguf",
+            "https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/e6ea048e799a67d0d41085ccb48d72f34a6aaecb/cohere-transcribe-2-nano-q4_k.gguf",
+            "8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6",
+            283_641_920L,
         ),
     )
 

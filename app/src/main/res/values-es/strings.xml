@@ -70,15 +70,11 @@
     <!-- Real packs (ASR + companion LLM) and the renamed recommended models. -->
     <string name="models_recommended_models">Modelos recomendados</string>
     <string name="modelpack_dialog_title">Packs de modelos</string>
-    <string name="modelpack_superlite_title">Pack Súper Ligero</string>
-    <string name="modelpack_basic_title">Pack Básico</string>
-    <string name="modelpack_ime_title">Pack Teclado y subtítulos</string>
-    <string name="modelpack_maximum_title">Pack Máximo</string>
+    <string name="modelpack_superlite_title">Pack Lite</string>
+    <string name="modelpack_ime_title">Pack Streaming y subtítulos</string>
     <string name="modelpack_pieces_solo">%1$s para dictar · sin modelo de limpieza local</string>
     <string name="modelpack_why_superlite">Por qué este pack: la descarga más pequeña que aún dicta bien — un solo modelo de voz ligero y nada más, para los teléfonos más justos.</string>
-    <string name="modelpack_why_basic">Por qué este pack: el Nano por sí solo — dictado preciso de frases completas, sin modelo de limpieza que descargar ni ejecutar.</string>
     <string name="modelpack_why_ime">Por qué este pack: el modelo de voz en streaming muestra tus palabras mientras hablas en el teclado y subtitula el audio en directo, con limpieza local para el teclado.</string>
-    <string name="modelpack_why_maximum">Por qué este pack: el modelo de voz más preciso del catálogo para frases completas y grabaciones, con la misma limpieza local rápida.</string>
     <string name="modelpack_superlite_coverage_note">Su modelo de voz no cubre el italiano ni el chino.</string>
     <string name="modelpack_standard_title">Pack Estándar</string>
     <string name="modelpack_pieces">%1$s para dictar · %2$s para la limpieza local</string>
@@ -117,21 +113,19 @@
     <string name="pack_activated">Pack activado: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
     <string name="model_desc_parakeet110m">Solo inglés, pequeño y rápido</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (139 MB)</string>
     <string name="model_desc_sensevoice">Inglés, chino, cantonés, japonés, coreano; rápido</string>
     <string name="model_desc_whisper_small">99 idiomas, compacto; traduce al inglés</string>
     <string name="model_desc_nemotron">40 idiomas incl. chino, japonés, coreano, árabe, hindi; con puntuación</string>
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeos, alta precisión</string>
-    <string name="model_desc_whisper_turbo">99 idiomas, el más preciso de esta lista; no traduce</string>
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
-    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~504 MB y no da parciales en vivo.</string>
+    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~284 MB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
     <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
     <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
     <string name="pack_ultralight_desc" formatted="false">Canary 180M / Parakeet 110M para una transcripción 100% sin conexión, ultrarrápida y con muy poca memoria.</string>
     <string name="pack_pro_title">Ajustes de posprocesado con IA</string>
     <string name="pack_pro_desc">Limpieza opcional con IA para tus transcripciones: corrección, puntuación y formato inteligente. Abre los ajustes de posprocesado; no es un modelo de voz.</string>
-    <string name="pack_multilingual_desc">Whisper Large-v3-Turbo para audio ruidoso, acentos marcados y transcripción en 99 idiomas.</string>
     <string name="models_desc" formatted="false">Ningún modelo viene incluido en la app: el activo es un archivo en este teléfono — el que elegiste en el primer arranque, o cualquier modelo GGUF de transcribe.cpp que hayas descargado. Las descargas se hacen aquí mismo, en la app; el reconocimiento es 100% en el dispositivo y la app solo se conecta cuando tú le pides descargar un modelo. El teclado de voz aplica un cambio de modelo tras reiniciarse.</string>
     <string name="models_loading">Cargando modelo…</string>
     <string name="models_status_problem">El modelo de voz ha tenido un problema. Prueba a elegir el modelo de nuevo o a descargarlo otra vez.</string>

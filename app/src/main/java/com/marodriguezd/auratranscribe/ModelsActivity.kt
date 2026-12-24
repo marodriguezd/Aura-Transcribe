@@ -1651,14 +1651,13 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
 
         private val MODEL_LINKS = arrayOf(
             modelLink(ModelLanguageGrades.PARAKEET_110M, R.string.model_desc_parakeet110m, "135 MB"),
-            modelLink(ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "210 MB"),
+            modelLink(ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "139 MB"),
             modelLink(ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
             modelLink(ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
             modelLink(ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
             modelLink(ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
-            modelLink(ModelLanguageGrades.WHISPER_TURBO, R.string.model_desc_whisper_turbo, "845 MB"),
             modelLink(ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
-            modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "504 MB"),
+            modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "284 MB"),
             ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
         )
 
@@ -1679,9 +1678,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             ),
             RecommendedPack(
                 ModelLanguageGrades.CANARY_180M, 0, R.string.pack_ultralight_desc, false
-            ),
-            RecommendedPack(
-                ModelLanguageGrades.WHISPER_TURBO, 0, R.string.pack_multilingual_desc, false
             ),
             RecommendedPack(
                 null, R.string.pack_pro_title, R.string.pack_pro_desc, true
@@ -1720,20 +1716,16 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         private fun packWhyRes(id: ModelPacks.PackId): Int {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_why_superlite
-                ModelPacks.PackId.BASIC -> R.string.modelpack_why_basic
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_why_standard
                 ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_why_ime
-                ModelPacks.PackId.MAXIMUM -> R.string.modelpack_why_maximum
             }
         }
 
         private fun packTitleRes(id: ModelPacks.PackId): Int {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
-                ModelPacks.PackId.BASIC -> R.string.modelpack_basic_title
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
                 ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
-                ModelPacks.PackId.MAXIMUM -> R.string.modelpack_maximum_title
             }
         }
 

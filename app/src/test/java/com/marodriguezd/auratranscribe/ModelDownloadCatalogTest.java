@@ -15,8 +15,14 @@ public class ModelDownloadCatalogTest {
 
     @Test
     public void theCatalogCoversExactlyTheGradedModels() {
+        // Eight models since 2026-12-24: Whisper Large-v3-Turbo
+        // left the downloadable catalog with the Maximum pack —
+        // the maintainer's ≤0.8–0.9B filter for the catalog
+        // excludes it. Its ModelLanguageGrades key stays for
+        // hand-imported files and the language grades, which are
+        // not the catalog.
         ModelDownloadCatalog.Entry[] entries = ModelDownloadCatalog.entries();
-        assertEquals(9, entries.length);
+        assertEquals(8, entries.length);
         Set<String> keys = new HashSet<>();
         for (ModelDownloadCatalog.Entry entry : entries) {
             assertTrue("duplicate key " + entry.key, keys.add(entry.key));
@@ -27,7 +33,7 @@ public class ModelDownloadCatalogTest {
         assertTrue(keys.contains(ModelLanguageGrades.WHISPER_SMALL));
         assertTrue(keys.contains(ModelLanguageGrades.NEMOTRON));
         assertTrue(keys.contains(ModelLanguageGrades.PARAKEET_V3));
-        assertTrue(keys.contains(ModelLanguageGrades.WHISPER_TURBO));
+        assertFalse(keys.contains(ModelLanguageGrades.WHISPER_TURBO));
         assertTrue(keys.contains(ModelLanguageGrades.QWEN3_ASR));
         assertTrue(keys.contains(ModelLanguageGrades.COHERE));
     }
@@ -79,14 +85,18 @@ public class ModelDownloadCatalogTest {
         assertEquals(495_831_520L, nemotron.sizeBytes);
 
         // The Nano is the other first-run model since the 1.3.10
-        // migration: the cstr Q8_0 artifact the A/B spike measured,
-        // pinned at the revision whose LFS object is this hash.
+        // migration. Since the 2026-12-24 quantization bench its
+        // catalog artifact is the cstr q4_k file: measured within
+        // the 95th-percentile quality margin of the old Q8_0 at
+        // 44% less weight, and chosen by the maintainer for the
+        // Standard pack. The hash is the bench-verified file's,
+        // at the same pinned revision that already carried it.
         ModelDownloadCatalog.Entry nano =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
         assertNotNull(nano);
-        assertEquals("190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
+        assertEquals("8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6",
                 nano.sha256);
-        assertEquals(504_498_240L, nano.sizeBytes);
+        assertEquals(283_641_920L, nano.sizeBytes);
 
         // Parakeet is no longer a first-run model, but its pin is a
         // legal one (MODEL_LICENSE.md and the license gate pin the

@@ -49,8 +49,8 @@ fun ModelsNanoActiveScreenshotTest() {
                     statusText = "Cohere Transcribe 2 Nano activo",
                     models = listOf(
                         ModelRowState(
-                            fileName = "cohere-transcribe-2-nano-q8_0.gguf",
-                            sizeLabel = "481 MB",
+                            fileName = "cohere-transcribe-2-nano-q4_k.gguf",
+                            sizeLabel = "271 MB",
                             badgeLine = null,
                             active = true,
                         ),

@@ -80,7 +80,7 @@ separately-licensed-data-asset scope described for Nemotron applies here.
 
 ## Other models linked from the model list
 
-The model list (`ModelsActivity`) also offers seven further GGUF conversions,
+The model list (`ModelsActivity`) also offers six further GGUF conversions,
 which the app itself downloads: the download runs in-app from the same pinned
 Hugging Face revision, and the file is verified against the SHA-256 recorded
 below before it is installed. The user can still download the file in the
@@ -104,8 +104,8 @@ relicensed by this repository.
 
 ### Canary 180M Flash (CC-BY-4.0)
 
-**Artifact:** `canary-180m-flash-Q8_0.gguf` (218,447,552 bytes)
-**SHA-256:** `e13c7f5d0952b056a027cfffec13e3a3a134d1608babed24f983568f141e297c`
+**Artifact:** `canary-180m-flash-Q4_K_M.gguf` (139,223,744 bytes)
+**SHA-256:** `c8ae5758d7d4dc59c48d816474a33544e362ca52c635f96ee0b4b95e1b48f90c`
 **Base model:** [nvidia/canary-180m-flash](https://huggingface.co/nvidia/canary-180m-flash) by NVIDIA Corporation
 **GGUF conversion:** [epapanita/canary-180m-flash-gguf](https://huggingface.co/epapanita/canary-180m-flash-gguf), pinned at revision `df29a9b3faef9844a68571c8ba201787aa38bee8`
 **Model license:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
@@ -136,19 +136,6 @@ it for distribution; the link above is recorded here rather than reproduced.
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
 
-### Whisper Large-v3-Turbo (MIT)
-
-**Artifact:** `whisper-large-v3-turbo-Q8_0.gguf` (886,381,728 bytes)
-**SHA-256:** `257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220`
-**Base model:** [openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) by OpenAI
-**GGUF conversion:** [handy-computer/whisper-large-v3-turbo-gguf](https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf), pinned at revision `18ada752005f5fddef499256f9a458d0b37a203a`
-**Model license:** MIT License (as declared on the conversion repository's model card)
-**License text:** https://opensource.org/licenses/MIT
-
-Note: this MIT grant covers the Whisper model weights as declared by the
-conversion repository; it is separate from the MIT license of the application
-source code and says nothing about the other models in this file.
-
 ### Qwen3-ASR 0.6B (Apache-2.0)
 
 **Artifact:** `Qwen3-ASR-0.6B-Q8_0.gguf` (850,423,456 bytes)
@@ -161,8 +148,8 @@ source code and says nothing about the other models in this file.
 
 ### Cohere Transcribe 2 Nano (Apache-2.0)
 
-**Artifact:** `cohere-transcribe-2-nano-q8_0.gguf` (504,498,240 bytes)
-**SHA-256:** `190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037`
+**Artifact:** `cohere-transcribe-2-nano-q4_k.gguf` (283,641,920 bytes)
+**SHA-256:** `8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6`
 **Base model:** [CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs
 **GGUF conversion:** [cstr/cohere-transcribe-2.0-nano-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF), pinned at revision `e6ea048e799a67d0d41085ccb48d72f34a6aaecb`
 **Model license:** Apache License 2.0 (Apache-2.0), as declared on the conversion repository's model card

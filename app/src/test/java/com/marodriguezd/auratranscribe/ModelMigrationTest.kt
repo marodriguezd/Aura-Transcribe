@@ -105,7 +105,7 @@ class ModelMigrationTest {
     private companion object {
         const val PARAKEET_V3 = "parakeet-tdt-0.6b-v3-Q4_K_M.gguf"
         const val PARAKEET_110M = "parakeet-tdt_ctc-110m-Q8_0.gguf"
-        const val NANO = "cohere-transcribe-2-nano-q8_0.gguf"
+        const val NANO = "cohere-transcribe-2-nano-q4_k.gguf"
         const val NEMOTRON = "nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf"
     }
 }
