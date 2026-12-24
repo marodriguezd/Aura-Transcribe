@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -181,14 +182,17 @@ private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, BACKEND, CLOUD_ENG
 // Since V4 the surface speaks the visual phase's P1 grammar (DV-6.6):
 // the section cards are the kit's flat cards (the similarity pass,
 // 2026-12-19: in flow, the flat register; the grammar's shapes are
-// unchanged), every installed model is its own flat card with the
+// unchanged), every installed model is its own card with the
 // state ring (arc = state/progress, size = the number at its
 // centre — ModelRingPolicy), the running download is a protagonist
 // card of the same grammar, and both catalogues' dialog rows stay
 // glass cards of the floating grammar — they render inside dialogs,
-// where the glass register lives. The pack flows — the
-// recommendations dialog, the engine-choice dialog — keep their
-// exact shapes underneath it.
+// where the glass register lives. The approved visual reference
+// (2026-12-24) moves the model family — the installed cards and
+// the download card — into that same glass register and gives the
+// import its glass bar; the section cards keep the flat step.
+// The pack flows — the recommendations dialog, the engine-choice
+// dialog — keep their exact shapes underneath it.
 @Composable
 fun ModelsScreen(
     state: ModelsState,
@@ -318,13 +322,38 @@ fun ModelsScreen(
                     ) {
                         Text(stringResource(R.string.models_recommendations))
                     }
-                    OutlinedButton(
-                        onClick = onImportClick,
-                        enabled = state.importEnabled,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        shape = AuraSquircleSmall,
+                    // The import as the reference's glass bar
+                    // (2026-12-24): the label at the leading edge,
+                    // the chevron at the trailing one, the whole
+                    // bar the old button's tap — dimmed and deaf
+                    // while an import runs, as the button was.
+                    AuraGlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .alpha(if (state.importEnabled) 1f else 0.5f),
                     ) {
-                        Text(stringResource(R.string.models_import))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    enabled = state.importEnabled,
+                                    onClick = onImportClick,
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.models_import),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     Text(
                         text = stringResource(R.string.models_import_unverified_note),
@@ -859,13 +888,16 @@ private fun SectionHeading(textRes: Int, top: androidx.compose.ui.unit.Dp) {
     )
 }
 
-/** One installed model as its own flat card (DV-6.6 · P1; the
- *  flat register since the similarity pass, 2026-12-19): the
- *  ring at the left reads INSTALLED — a full arc, whatever the
- *  model's weight — with the size as the number at its centre; the
- *  active model's arc is the primary green, the rest read in the
- *  house mint. The selection tap, the radio and the delete button
- *  are the old row's exact controls. */
+/** One installed model as its own card (DV-6.6 · P1; the flat
+ *  register of the similarity pass, 2026-12-19, until the
+ *  approved visual reference, 2026-12-24, drew the model cards
+ *  in glass and superseded it for this family — the section
+ *  cards below keep the flat step): the ring at the left reads
+ *  INSTALLED — a full arc, whatever the model's weight — with
+ *  the size as the number at its centre; the active model's arc
+ *  is the primary green, the rest read in the house mint. The
+ *  selection tap, the radio and the delete button are the old
+ *  row's exact controls. */
 @Composable
 private fun InstalledModelCard(
     row: ModelRowState,
@@ -874,7 +906,6 @@ private fun InstalledModelCard(
 ) {
     AuraGlassSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        flat = true,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -918,16 +949,20 @@ private fun InstalledModelCard(
     }
 }
 
-/** The working card (DV-6.6 · P1 + DV-3's working register): while
- *  a download runs, its card is the section's protagonist — the
- *  pack's (or model's) name as the card title, the piece currently
- *  moving named quietly under it, the ring reading the live
- *  percent with the moving piece's exact size as the number at its
+/** The working card (DV-6.6 · P1 + DV-3's working register; in
+ *  the glass register since the approved visual reference,
+ *  2026-12-24, like the installed cards): while a download runs,
+ *  its card is the section's protagonist — the pack's (or
+ *  model's) name as the card title, the piece currently moving
+ *  named quietly under it, the ring reading the live percent
+ *  with the moving piece's exact size as the number at its
  *  centre, the wide bar under both, and the shipped progress
- *  sentence as the largest type on the card. The cancel is the old
- *  area's exact action. The service reports progress per piece, so
- *  the card follows the piece; a pack-aggregate percent is not
- *  data this screen has (see the piece report). */
+ *  sentence as the largest type on the card. The cancel is the
+ *  old area's exact action. The service reports progress per
+ *  piece, so the card follows the piece; a pack-aggregate
+ *  percent is not data this screen has (see the piece report).
+ *  The reference's speed and remaining-time figures are not
+ *  painted either: the state carries neither reading. */
 @Composable
 private fun DownloadCard(
     state: ModelsState,
@@ -949,7 +984,6 @@ private fun DownloadCard(
     )
     AuraGlassSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        flat = true,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -983,7 +1017,15 @@ private fun DownloadCard(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            AuraTextButton(onClick = onCancel) {
+            // The reference's wide cancel bar (2026-12-24): the
+            // old area's exact action at the card's full width.
+            // Its pause sibling is not painted — the download
+            // has no pause action to wire it to.
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                shape = AuraSquircleSmall,
+            ) {
                 Text(stringResource(R.string.model_download_cancel))
             }
         }
