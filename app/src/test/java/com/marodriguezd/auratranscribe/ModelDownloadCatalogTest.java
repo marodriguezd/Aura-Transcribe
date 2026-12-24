@@ -79,14 +79,18 @@ public class ModelDownloadCatalogTest {
         assertEquals(495_831_520L, nemotron.sizeBytes);
 
         // The Nano is the other first-run model since the 1.3.10
-        // migration: the cstr Q8_0 artifact the A/B spike measured,
-        // pinned at the revision whose LFS object is this hash.
+        // migration. Since the 2026-12-24 quantization bench its
+        // catalog artifact is the cstr q4_k file: measured within
+        // the 95th-percentile quality margin of the old Q8_0 at
+        // 44% less weight, and chosen by the maintainer for the
+        // Standard pack. The hash is the bench-verified file's,
+        // at the same pinned revision that already carried it.
         ModelDownloadCatalog.Entry nano =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
         assertNotNull(nano);
-        assertEquals("190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
+        assertEquals("8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6",
                 nano.sha256);
-        assertEquals(504_498_240L, nano.sizeBytes);
+        assertEquals(283_641_920L, nano.sizeBytes);
 
         // Parakeet is no longer a first-run model, but its pin is a
         // legal one (MODEL_LICENSE.md and the license gate pin the

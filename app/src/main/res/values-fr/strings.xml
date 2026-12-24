@@ -117,14 +117,14 @@
     <string name="pack_activated">Pack activé : %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optionnel pour 8 Go+ de RAM · Q4_K_M (~1,9 Go) — le nettoyage le plus puissant ici (EN/FR/ES/IT/PT/ZH/AR/RU), mais sans allemand</string>
     <string name="model_desc_parakeet110m">Anglais uniquement, petit et rapide</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingue — ultra-rapide et léger (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingue — ultra-rapide et léger (139 MB)</string>
     <string name="model_desc_sensevoice">Anglais, chinois, cantonais, japonais, coréen ; rapide</string>
     <string name="model_desc_whisper_small">99 langues, compact ; traduit vers l\'anglais</string>
     <string name="model_desc_nemotron">40 langues dont chinois, japonais, coréen, arabe, hindi ; avec ponctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 langues européennes, haute précision</string>
     <string name="model_desc_whisper_turbo">99 langues, le plus précis de cette liste ; ne traduit pas</string>
     <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand vous vous arrêtez.</string>
-    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~504 Mo, sans résultats partiels.</string>
+    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~284 Mo, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
     <string name="pack_bubble_desc">Recommandé pour la bulle flottante. Pas de streaming en direct : chaque phrase terminée est transcrite d\'un coup, pour une bulle rapide et légère.</string>
     <string name="pack_keyboard_desc">Recommandé pour le clavier vocal (IME) et la dictée en direct. Le streaming en direct affiche vos mots pendant que vous parlez.</string>

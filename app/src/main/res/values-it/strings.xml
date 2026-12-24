@@ -117,14 +117,14 @@
     <string name="pack_activated">Pacchetto attivato: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opzionale per 8 GB+ di RAM · Q4_K_M (~1,9 GB) — la pulizia più potente qui (EN/FR/ES/IT/PT/ZH/AR/RU), ma senza tedesco</string>
     <string name="model_desc_parakeet110m">Solo inglese, piccolo e veloce</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingue — ultra-veloce e leggero (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingue — ultra-veloce e leggero (139 MB)</string>
     <string name="model_desc_sensevoice">Inglese, cinese, cantonese, giapponese, coreano; veloce</string>
     <string name="model_desc_whisper_small">99 lingue, compatto; traduce in inglese</string>
     <string name="model_desc_nemotron">40 lingue incl. cinese, giapponese, coreano, arabo, hindi; con punteggiatura</string>
     <string name="model_desc_parakeet_v3_q8">25 lingue europee, alta precisione</string>
     <string name="model_desc_whisper_turbo">99 lingue, il più accurato di questa lista; non traduce</string>
     <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
-    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~504 MB e nessun risultato parziale.</string>
+    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~284 MB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_bubble_desc">Consigliato per la bolla flottante. Nessuno streaming in diretta: ogni frase conclusa viene trascritta in una volta sola, per una bolla veloce e leggera.</string>
     <string name="pack_keyboard_desc">Consigliato per la tastiera vocale (IME) e la dettatura in diretta. Lo streaming in diretta mostra le tue parole mentre parli.</string>

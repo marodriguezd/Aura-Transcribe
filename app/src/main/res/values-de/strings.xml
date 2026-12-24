@@ -117,14 +117,14 @@
     <string name="pack_activated">Paket aktiviert: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Optional für 8 GB+ RAM · Q4_K_M (~1,9 GB) — stärkste Nachbearbeitung hier (EN/FR/ES/IT/PT/ZH/AR/RU), aber ohne Deutsch</string>
     <string name="model_desc_parakeet110m">Nur Englisch, klein und schnell</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash mehrsprachiges ASR – ultraschnell und leicht (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash mehrsprachiges ASR – ultraschnell und leicht (139 MB)</string>
     <string name="model_desc_sensevoice">Englisch, Chinesisch, Kantonesisch, Japanisch, Koreanisch; schnell</string>
     <string name="model_desc_whisper_small">99 Sprachen, kompakt; übersetzt ins Englische</string>
     <string name="model_desc_nemotron">40 Sprachen inkl. Chinesisch, Japanisch, Koreanisch, Arabisch, Hindi; mit Interpunktion</string>
     <string name="model_desc_parakeet_v3_q8">25 europäische Sprachen, hohe Präzision</string>
     <string name="model_desc_whisper_turbo">99 Sprachen, am genauesten in dieser Liste; kann nicht übersetzen</string>
     <string name="model_desc_qwen3_asr">Die genaueste Option: 30 Sprachen mit automatischer Erkennung (am besten für Englisch und Spanisch). Keine Live-Teilresultate: der Text erscheint, wenn du aufhörst.</string>
-    <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~504 MB, keine Live-Teilresultate.</string>
+    <string name="model_desc_cohere_transcribe">Höchste lokale Genauigkeit in 14 Sprachen (inkl. Spanisch). Die Sprache muss in den Einstellungen gewählt werden, ~284 MB, keine Live-Teilresultate.</string>
     <string name="model_desc_browse">Alle transcribe.cpp-Modelle durchstöbern</string>
     <string name="pack_bubble_desc">Empfohlen für die schwebende Blase. Kein Live-Streaming: Jeder fertige Satz wird am Stück transkribiert – das hält die Blase schnell und leicht.</string>
     <string name="pack_keyboard_desc">Empfohlen für die Sprachtastatur (IME) und Live-Diktate. Live-Streaming zeigt deine Worte, während du sprichst.</string>

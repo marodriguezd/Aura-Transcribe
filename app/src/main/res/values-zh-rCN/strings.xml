@@ -131,14 +131,14 @@
     <string name="pack_activated">模型包已启用：%1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（210 MB）</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（139 MB）</string>
     <string name="model_desc_sensevoice">英文、中文、粤语、日文、韩文；快速</string>
     <string name="model_desc_whisper_small">99 种语言，紧凑；可译为英文</string>
     <string name="model_desc_nemotron">40 种语言（含中文、日文、韩文、阿拉伯文、印地文）；带标点</string>
     <string name="model_desc_parakeet_v3_q8">25 种欧洲语言，高精度</string>
     <string name="model_desc_whisper_turbo">99 种语言，本列表中最准确；不可翻译</string>
     <string name="model_desc_qwen3_asr">这里最精确的选项：30 种语言自动识别（英语和西班牙语最佳）。没有实时中间结果：停下后才会出现文字。</string>
-    <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 504 MB，且没有实时中间结果。</string>
+    <string name="model_desc_cohere_transcribe">本地精度最高，支持 14 种语言（含西班牙语）。需在设置中选择语言，约 284 MB，且没有实时中间结果。</string>
     <string name="model_desc_browse">浏览全部 transcribe.cpp 模型</string>
     <string name="pack_bubble_desc">推荐用于悬浮气泡。无实时流式识别：每说完一句立即转写，气泡快速轻量。</string>
     <string name="pack_keyboard_desc">推荐用于语音键盘（IME）和实时听写。实时流式识别会在你说话时同步显示文字。</string>

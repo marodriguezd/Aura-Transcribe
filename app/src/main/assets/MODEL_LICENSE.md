@@ -104,8 +104,8 @@ relicensed by this repository.
 
 ### Canary 180M Flash (CC-BY-4.0)
 
-**Artifact:** `canary-180m-flash-Q8_0.gguf` (218,447,552 bytes)
-**SHA-256:** `e13c7f5d0952b056a027cfffec13e3a3a134d1608babed24f983568f141e297c`
+**Artifact:** `canary-180m-flash-Q4_K_M.gguf` (139,223,744 bytes)
+**SHA-256:** `c8ae5758d7d4dc59c48d816474a33544e362ca52c635f96ee0b4b95e1b48f90c`
 **Base model:** [nvidia/canary-180m-flash](https://huggingface.co/nvidia/canary-180m-flash) by NVIDIA Corporation
 **GGUF conversion:** [epapanita/canary-180m-flash-gguf](https://huggingface.co/epapanita/canary-180m-flash-gguf), pinned at revision `df29a9b3faef9844a68571c8ba201787aa38bee8`
 **Model license:** Creative Commons Attribution 4.0 International (CC-BY-4.0)
@@ -161,8 +161,8 @@ source code and says nothing about the other models in this file.
 
 ### Cohere Transcribe 2 Nano (Apache-2.0)
 
-**Artifact:** `cohere-transcribe-2-nano-q8_0.gguf` (504,498,240 bytes)
-**SHA-256:** `190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037`
+**Artifact:** `cohere-transcribe-2-nano-q4_k.gguf` (283,641,920 bytes)
+**SHA-256:** `8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6`
 **Base model:** [CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs
 **GGUF conversion:** [cstr/cohere-transcribe-2.0-nano-GGUF](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF), pinned at revision `e6ea048e799a67d0d41085ccb48d72f34a6aaecb`
 **Model license:** Apache License 2.0 (Apache-2.0), as declared on the conversion repository's model card

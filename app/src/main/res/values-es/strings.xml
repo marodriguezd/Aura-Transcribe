@@ -117,14 +117,14 @@
     <string name="pack_activated">Pack activado: %1$s</string>
     <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
     <string name="model_desc_parakeet110m">Solo inglés, pequeño y rápido</string>
-    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (210 MB)</string>
+    <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (139 MB)</string>
     <string name="model_desc_sensevoice">Inglés, chino, cantonés, japonés, coreano; rápido</string>
     <string name="model_desc_whisper_small">99 idiomas, compacto; traduce al inglés</string>
     <string name="model_desc_nemotron">40 idiomas incl. chino, japonés, coreano, árabe, hindi; con puntuación</string>
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeos, alta precisión</string>
     <string name="model_desc_whisper_turbo">99 idiomas, el más preciso de esta lista; no traduce</string>
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
-    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~504 MB y no da parciales en vivo.</string>
+    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~284 MB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
     <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
     <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
