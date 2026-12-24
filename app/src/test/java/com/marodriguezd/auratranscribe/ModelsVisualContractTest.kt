@@ -9,12 +9,13 @@ import org.junit.Test
  * Structural pins for the visual phase's V4 Modelos (DV-6.6 · P1
  * «Tarjetas con peso»), in the [RepoSource] pattern of the earlier
  * visual pieces: the properties no JVM seam can exercise — the
- * in-flow cards' flat step (the similarity pass, 2026-12-19; the
- * catalogue cards inside dialogs keep the glass), the ring on
- * every card family, the protagonist download card, the policy's
- * blindness to size — are pinned against the sources. The
- * runtime-testable half of the rule has its own suite
- * (`ModelRingPolicyTest`).
+ * section cards' flat step (the similarity pass, 2026-12-19; the
+ * model family moved to the glass register under the approved
+ * visual reference, 2026-12-24, and the catalogue cards inside
+ * dialogs keep the glass), the ring on every card family, the
+ * protagonist download card, the policy's blindness to size —
+ * are pinned against the sources. The runtime-testable half of
+ * the rule has its own suite (`ModelRingPolicyTest`).
  */
 class ModelsVisualContractTest {
 
@@ -83,14 +84,17 @@ class ModelsVisualContractTest {
     }
 
     @Test
-    fun installedModelsAreFlatCardsWithTheRing() {
-        // One card per installed model: flat, the ring fed by the
-        // card's own size label, and the old row's exact controls —
-        // the selection tap, the radio that says which model is
-        // active, and the delete button with its spoken label.
+    fun installedModelsAreGlassCardsWithTheRing() {
+        // One card per installed model: glass since the approved
+        // visual reference (2026-12-24) superseded the similarity
+        // pass's flat step for the model family, the ring fed by
+        // the card's own size label, and the old row's exact
+        // controls — the selection tap, the radio that says which
+        // model is active, and the delete button with its spoken
+        // label.
         val card = installedCardSource()
         assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
+        assertFalse(card.contains("flat = true"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("ModelCardState.INSTALLED"))
         assertTrue(card.contains("sizeLabel = row.sizeLabel"))
@@ -101,21 +105,25 @@ class ModelsVisualContractTest {
 
     @Test
     fun theDownloadIsAProtagonistCard() {
-        // The working card: flat and protagonist by its content —
+        // The working card: glass since the approved visual
+        // reference (2026-12-24) and protagonist by its content —
         // the ring, the title, the shipped progress sentence as
         // the card's largest type and the old area's exact cancel
-        // action. Its old Strong-glass emphasis is superseded by
-        // the flat register: in flow, emphasis is content, not
-        // material (the similarity pass, 2026-12-19).
+        // action, now at the card's full width as the reference
+        // draws it. (Its Strong-glass emphasis of the visual
+        // phase was superseded by the flat register in the
+        // similarity pass, 2026-12-19; the reference supersedes
+        // the flat step in turn for this family.)
         val card = downloadCardSource()
         assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
+        assertFalse(card.contains("flat = true"))
         assertFalse(card.contains("GlassStrength"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("state.downloadTitle"))
         assertTrue(card.contains("state.downloadText"))
         assertTrue(card.contains("MaterialTheme.typography.headlineMedium"))
         assertTrue(card.contains("R.string.model_download_cancel"))
+        assertTrue(card.contains("OutlinedButton("))
     }
 
     @Test

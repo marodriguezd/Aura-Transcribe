@@ -335,6 +335,12 @@ class MainActivity : AppCompatActivity() {
     )
     private var homePipeline by mutableStateOf(HomePipelineState())
 
+    /** Whether the floating bubble is live, for Home's quick
+     *  card; refreshed with the Settings switch by
+     *  [refreshFloatingModeControls], and its toggle runs that
+     *  switch's own change flow. */
+    private var homeBubbleEnabled by mutableStateOf(false)
+
     /** The active speech model's catalogue display name for the
      *  Home status line, refreshed off the UI thread by
      *  [refreshHomeModelName]; null while unknown, and for an
@@ -1144,6 +1150,7 @@ class MainActivity : AppCompatActivity() {
                 isServiceRunning(FloatingOverlayService::class.java),
             fieldScopeEnabled = SettingsManager(this).isFloatingFieldScopeEnabled
         )
+        homeBubbleEnabled = settings.floatingEnabled
     }
 
     private fun openOverlayPermissionSettings() {
@@ -1317,6 +1324,21 @@ class MainActivity : AppCompatActivity() {
             packageName == resolved.activityInfo.packageName
     }
 
+    /**
+     * The Home hero's door: open the app's own dictation surface
+     * explicitly — the recognizer popup other apps call — so the
+     * dictation starts on Aura's engine and lands in the history
+     * whatever the device's default recognizer is.
+     */
+    private fun launchHomeDictation() {
+        try {
+            startActivity(Intent(this, RecognizeActivity::class.java))
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not open the dictation surface", e)
+            snackbar(getString(R.string.voice_test_failed))
+        }
+    }
+
     private fun launchVoiceTest() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         intent.putExtra(
@@ -1397,6 +1419,12 @@ class MainActivity : AppCompatActivity() {
                     onPipelineFixClick = { homePipelineFixAction?.invoke() },
                     onNotesClick = {
                         startActivity(Intent(this, NotesActivity::class.java))
+                    },
+                    onDictateClick = { launchHomeDictation() },
+                    bubbleEnabled = homeBubbleEnabled,
+                    onBubbleToggle = { checked ->
+                        onFloatingModeChange(checked)
+                        homeBubbleEnabled = settings.floatingEnabled
                     },
                     onCopyEntry = { copyDictation(it.text) },
                     onDeleteEntry = { deleteHistoryEntry(it) },

@@ -9,9 +9,11 @@ import org.junit.Test
  * Structural pins for the visual phase's V2 Estilo surface
  * (DV-6.3 · E1 «Perfiles como tarjetas»), in the [RepoSource]
  * pattern of `HomeVisualContractTest`: the properties no JVM seam
- * can exercise — the cards' flat step, the active card's selection
- * fill, the fixed example strip, the edit and new-profile
- * entries — are pinned against the sources. The runtime-testable
+ * can exercise — the profile cards' step (flat in the
+ * similarity pass, glass since the approved visual reference of
+ * 2026-12-24), the active card's selection fill, the fixed
+ * example strip, the edit and new-profile entries — are pinned
+ * against the sources. The runtime-testable
  * logic (the editor's entry selection, the budget meter) has its
  * own suites (`StyleChipsTest`, `PromptBudgetTest`).
  */
@@ -22,15 +24,19 @@ class StyleVisualContractTest {
     )
 
     @Test
-    fun profileCardsAreFlatAndTheOldCardIsGoneFromTheScreen() {
-        // Every card on the screen — profile cards and the context
-        // card alike — is the kit's flat register (the similarity
-        // pass, 2026-12-19); the pre-visual AuraCard renders
-        // nothing here any more.
+    fun profileCardsAreGlassAndTheOldCardIsGoneFromTheScreen() {
+        // The profile cards wear the kit's glass register since
+        // the approved visual reference (2026-12-24) superseded
+        // the similarity pass's flat step for them; the context
+        // summary card keeps the flat step, and the pre-visual
+        // AuraCard renders nothing here any more.
         val source = mainSource("ui/style/StyleScreen.kt")
         assertTrue(source.contains("AuraGlassSurface("))
         assertTrue(source.contains("flat = true"))
         assertFalse(source.contains("AuraCard("))
+        val card = source.substringAfter("private fun StylePresetCard")
+            .substringBefore("@Preview")
+        assertFalse(card.contains("flat = true"))
     }
 
     @Test
@@ -42,18 +48,20 @@ class StyleVisualContractTest {
     @Test
     fun theResolvedCardIsTheProtagonist() {
         // The resolved profile's card is the protagonist by fill:
-        // its flat step takes the house selection register — the
+        // its step takes the house selection register — the
         // primaryContainer fill the bottom bar's selected block
         // wears — never a ring around the card, and no «Activo»
         // badge on top of the fill (Mountain's measured selection
         // is a container fill; its selected surfaces carry no
-        // badge, the fill speaks). The description rides as the
-        // card's own line for every profile, no longer folded into
-        // the pill.
+        // badge, the fill speaks). The fill rides as the glass
+        // tint since the approved visual reference (2026-12-24);
+        // it was the flat step in the similarity pass
+        // (2026-12-19). The description rides as the card's own
+        // line for every profile, no longer folded into the pill.
         val source = mainSource("ui/style/StyleScreen.kt")
         val card = source.substringAfter("private fun StylePresetCard")
             .substringBefore("@Preview")
-        assertTrue(card.contains("flat = true"))
+        assertFalse(card.contains("flat = true"))
         assertTrue(card.contains("profile.resolved"))
         assertTrue(card.contains("MaterialTheme.colorScheme.primaryContainer"))
         // Redesign A: the unresolved cards sit on the step that

@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,11 +27,13 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
@@ -63,19 +66,23 @@ import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 
-// The Home destination in the I2 shape of the visual phase
-// (DV-6.1, «Grabar primero»): the record disc as the hero, the
-// ready word as the largest quiet type, the status zone as one
-// slim line that grows into the amber card on a problem, and the
-// history as glass cards below. The state classes live with their
-// presentation model in HomeStatusPresentation.kt. The state and
-// every action stay in MainActivity; this is rendering only.
+// The Home destination in the shape of the approved visual
+// reference (the AntiGravity spike previews, approved by the
+// maintainer 2026-12-24): the name with its tagline and the
+// local badge, the glass dictation hero in the ready state,
+// the model band, the two quick cards, and the history below.
+// The status zone keeps its presentation model: a problem
+// still grows the amber card (HomeStatusPresentation.kt). The
+// state and every action stay in MainActivity; this is
+// rendering only.
 @Composable
 fun HomeScreen(
     setup: HomeSetupState,
@@ -89,6 +96,9 @@ fun HomeScreen(
     onModelsClick: () -> Unit,
     onPipelineFixClick: () -> Unit,
     onNotesClick: () -> Unit,
+    onDictateClick: () -> Unit,
+    bubbleEnabled: Boolean,
+    onBubbleToggle: (Boolean) -> Unit,
     onCopyEntry: (DictationHistory.Entry) -> Unit,
     onDeleteEntry: (DictationHistory.Entry) -> Unit,
     onClearHistory: () -> Unit,
@@ -112,12 +122,9 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = AuraBarClearance),
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.home_headline),
-                style = AuraT3Type.ScreenHeadline,
-                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
-            )
+        item { HomeHeader() }
+        if (setup.complete) {
+            item { DictationHero(pipeline, onDictateClick) }
         }
         statusBlocks.forEach { block ->
             item {
@@ -130,6 +137,16 @@ fun HomeScreen(
                         pipeline, entries, onModelsClick, onStatsClick
                     )
                 }
+            }
+        }
+        if (setup.complete) {
+            item {
+                QuickCards(
+                    bubbleEnabled = bubbleEnabled,
+                    onBubbleToggle = onBubbleToggle,
+                    latest = entries.firstOrNull(),
+                    onCopyLatest = onCopyEntry,
+                )
             }
         }
         item { NotesRow(onNotesClick) }
@@ -193,20 +210,36 @@ fun HomeScreen(
                 )
             }
         } else {
-            itemsIndexed(
-                visible,
-                key = { index, entry -> "${entry.timestampMillis}:$index" },
-            ) { _, entry ->
-                val time = remember(entry.timestampMillis) {
-                    DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
+            // The reference's day groups (2026-12-24): the day
+            // label heads its entries as a section header instead
+            // of riding every card's caption. groupBy keeps the
+            // list's own order — newest first, as the history
+            // hands it over.
+            val dayGroups = visible.groupBy { historyDayLabel(it.timestampMillis) }
+            dayGroups.forEach { (dayLabel, dayEntries) ->
+                item(key = "day:$dayLabel") {
+                    Text(
+                        text = dayLabel.uppercase(Locale.ROOT),
+                        style = AuraT3Type.SectionHeader,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
                 }
-                HistoryEntryCard(
-                    entry = entry,
-                    caption = "${historyDayLabel(entry.timestampMillis)} · $time",
-                    onCopy = { onCopyEntry(entry) },
-                    onDelete = { pendingDelete = entry },
-                    onFixPair = { pair -> pendingFix = entry to pair },
-                )
+                itemsIndexed(
+                    dayEntries,
+                    key = { index, entry -> "${entry.timestampMillis}:$index" },
+                ) { _, entry ->
+                    val time = remember(entry.timestampMillis) {
+                        DateFormat.getTimeFormat(context).format(Date(entry.timestampMillis))
+                    }
+                    HistoryEntryCard(
+                        entry = entry,
+                        caption = time,
+                        onCopy = { onCopyEntry(entry) },
+                        onDelete = { pendingDelete = entry },
+                        onFixPair = { pair -> pendingFix = entry to pair },
+                    )
+                }
             }
             item { Spacer(Modifier.size(4.dp)) }
         }
@@ -404,17 +437,139 @@ private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> 
     }
 }
 
-// The ready state's band (redesign A, 2026-12-21): when setup is
-// complete and the pipeline has nothing to fix, the status zone is
-// ONE filled band in the secondary register — the live/ready
-// colour — carrying the state sentence headed by the active model
-// and, as its quiet second line, the lifetime stats. The band
-// itself opens Models (the destination the three-click audit
-// found too far away); the stats line keeps its own tap and its
-// own description, so Insights stays one tap from Home exactly
-// as the old stats row left it. The amber cards above keep the
-// problem states: the tertiary is the attention register, never
-// decoration.
+// The screen's head (the approved reference, 2026-12-24): the
+// name in the headline register, the tagline under it, and the
+// local badge at the row's end — the one promise the app makes
+// before anything else on the screen.
+@Composable
+private fun HomeHeader() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.home_headline),
+                style = AuraT3Type.ScreenHeadline,
+            )
+            Text(
+                text = stringResource(R.string.home_tagline),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    RoundedCornerShape(50),
+                )
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.VerifiedUser,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.home_local_badge),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+    }
+}
+
+// The dictation hero of the approved reference (2026-12-24),
+// shown in the ready state: one glass card carrying the cleanup
+// capsule when the pipeline cleans, the wave mark on its dark
+// green squircle tile, and the call to dictate in the headline
+// face. Tap and long press both take the same door — the
+// activity's dictation surface — so the hint's two gestures
+// never promise different outcomes.
+@Composable
+private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Unit) {
+    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onDictateClick,
+                    onLongClick = onDictateClick,
+                )
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (pipeline.cleaned) {
+                Row(
+                    modifier = Modifier
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            CircleShape,
+                        )
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Text(
+                        text = stringResource(R.string.home_hero_capsule_clean),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                Spacer(Modifier.size(28.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(128.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        AuraSquircleShape(28.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_aura_mark),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(64.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_dictate_cta),
+                style = AuraT3Type.ScreenHeadline,
+                modifier = Modifier.padding(top = 24.dp),
+            )
+            Text(
+                text = stringResource(R.string.home_dictate_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+// The ready state's band (the approved reference, 2026-12-24):
+// when setup is complete and the pipeline has nothing to fix,
+// the status zone is ONE glass band carrying the active model —
+// its name with the ready dot — over the state sentence, and
+// the lifetime stats as its quiet third line. The band itself
+// opens Models (the destination the three-click audit found
+// too far away); the stats line keeps its own tap and its own
+// description, so Insights stays one tap from Home exactly as
+// the old stats row left it. The amber cards above keep the
+// problem states: the tertiary is the attention register,
+// never decoration.
 @Composable
 private fun StatusBand(
     pipeline: HomePipelineState,
@@ -429,8 +584,6 @@ private fun StatusBand(
     val statsDescription = stringResource(R.string.home_stats_open_insights)
     AuraGlassSurface(
         Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        flat = true,
-        tint = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         Row(
             modifier = Modifier
@@ -438,32 +591,58 @@ private fun StatusBand(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_aura_mark),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(28.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        AuraSquircleChip,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_model),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = 12.dp),
             ) {
-                Text(
-                    text = HomeStatusPresentation.lineText(
-                        pipeline.modelName, stringResource(statusRes)
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = pipeline.modelName ?: stringResource(statusRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Box(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .size(8.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                }
+                if (pipeline.modelName != null) {
+                    Text(
+                        text = stringResource(statusRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
                 Text(
                     text = stringResource(
                         R.string.home_band_stats, words, entries.size
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .clickable(onClick = onStatsClick)
                         .semantics { contentDescription = statsDescription }
@@ -473,8 +652,110 @@ private fun StatusBand(
             Icon(
                 imageVector = Icons.Filled.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+// The two quick cards of the approved reference (2026-12-24),
+// under the band in the ready state: the floating bubble with
+// its own switch — the same change flow the Settings switch
+// runs, handed in by the activity — and the last dictation,
+// whose tap is the entry card's own copy. With no dictation
+// yet the bubble card takes the row alone.
+@Composable
+private fun QuickCards(
+    bubbleEnabled: Boolean,
+    onBubbleToggle: (Boolean) -> Unit,
+    latest: DictationHistory.Entry?,
+    onCopyLatest: (DictationHistory.Entry) -> Unit,
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AuraGlassSurface(Modifier.weight(1f)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                AuraSquircleChip,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_aura_mark),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Switch(checked = bubbleEnabled, onCheckedChange = onBubbleToggle)
+                }
+                Text(
+                    text = stringResource(R.string.home_bubble_card_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(
+                    text = stringResource(
+                        if (bubbleEnabled) {
+                            R.string.home_bubble_card_on
+                        } else {
+                            R.string.home_bubble_card_off
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (bubbleEnabled) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        if (latest != null) {
+            val time = remember(latest.timestampMillis) {
+                DateFormat.getTimeFormat(context).format(Date(latest.timestampMillis))
+            }
+            AuraGlassSurface(Modifier.weight(1f)) {
+                Column(
+                    Modifier
+                        .clickable { onCopyLatest(latest) }
+                        .padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.home_last_dictation),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = time,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        text = latest.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -554,17 +835,21 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     }
 }
 
-// One history entry as a flat card (DV-6.1; the flat register
-// since the similarity pass, 2026-12-19): the surface chip at
-// the left, the day-and-time caption with the measured duration
-// at its right when the surface recorded one, and the text as
-// calm reading. The whole card keeps the row's copy tap; the
-// delete button and the raw-text expander keep their actions.
-// Entries carrying the pre-correction original (piece M7) switch
-// the reading between the Final and Original views with the two
-// chips under the caption; in the Original the terms the
-// dictionary stage replaced stand underlined and tappable into
-// the fix sheet, and the raw expander steps aside for them.
+// One history entry as a glass card (DV-6.1; the flat register
+// of the similarity pass, 2026-12-19, until the approved visual
+// reference, 2026-12-24, drew the history cards in glass and
+// superseded it for this family): the surface chip at the left,
+// the time in the title register with the measured duration
+// beside it when the surface recorded one — the day now heads
+// the group above the card — and the text as calm reading. The
+// whole card keeps the row's copy tap; the delete button and
+// the raw-text expander keep their actions. Entries carrying
+// the pre-correction original (piece M7) switch the reading
+// between the Final and Original views with the two chips under
+// the caption — the reference's IA tag's richer form; in the
+// Original the terms the dictionary stage replaced stand
+// underlined and tappable into the fix sheet, and the raw
+// expander steps aside for them.
 @Composable
 private fun HistoryEntryCard(
     entry: DictationHistory.Entry,
@@ -577,8 +862,6 @@ private fun HistoryEntryCard(
     var originalShown by rememberSaveable { mutableStateOf(false) }
     AuraGlassSurface(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        flat = true,
-        tint = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
             modifier = Modifier
@@ -591,15 +874,20 @@ private fun HistoryEntryCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = caption,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     val duration = HomeHistoryFormat.durationText(entry.durationMs)
                     if (duration != null) {
                         Text(
+                            text = "·",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                        Text(
                             text = duration,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -708,10 +996,12 @@ private fun HistoryEntryCard(
     }
 }
 
-// The entry chip: a tonal circle keyed to the producing surface —
-// the waveform mark on the primary container for the bubble, the
-// note glyph on the tertiary container for file transcriptions,
-// the microphone on the secondary container for the rest.
+// The entry chip: a tonal squircle keyed to the producing
+// surface (the exact superellipse since the approved reference,
+// 2026-12-24; a circle before) — the waveform mark on the
+// primary container for the bubble, the note glyph on the
+// tertiary container for file transcriptions, the microphone
+// on the secondary container for the rest.
 @Composable
 private fun EntryGlyphChip(surface: String?) {
     val glyph = HomeHistoryFormat.glyphFor(surface)
@@ -726,7 +1016,7 @@ private fun EntryGlyphChip(surface: String?) {
         HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.onSecondaryContainer
     }
     Box(
-        modifier = Modifier.size(44.dp).background(container, CircleShape),
+        modifier = Modifier.size(44.dp).background(container, AuraSquircleChip),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -822,6 +1112,9 @@ private fun HomeScreenPreviewContent() {
         onModelsClick = {},
         onPipelineFixClick = {},
         onNotesClick = {},
+        onDictateClick = {},
+        bubbleEnabled = true,
+        onBubbleToggle = {},
         onCopyEntry = {},
         onDeleteEntry = {},
         onClearHistory = {},

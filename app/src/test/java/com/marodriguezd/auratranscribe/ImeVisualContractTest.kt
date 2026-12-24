@@ -8,7 +8,9 @@ import org.junit.Test
 /**
  * Structural pins for the visual phase's V6 IME (DV-6.8 · K1 +
  * DV-3 · T3 + DV-4 · M3), as revised by V6R (Miguel's dictation-
- * panel rework from real use of 1.3.2), in the [RepoSource]
+ * panel rework from real use of 1.3.2) and by the approved
+ * visual reference (2026-12-24: the status row's glass header
+ * bar and the record tile's exact squircle), in the [RepoSource]
  * pattern of the sibling visual contract tests: V6 is skin,
  * hierarchy and the state panel's presentation — §11.5 behaviour
  * is the P5 one's — so what no JVM seam can exercise (no test
@@ -46,6 +48,32 @@ class ImeVisualContractTest {
         // glass component is the only surface paint.
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
         assertFalse(stockSurfaceCall.containsMatchIn(source))
+    }
+
+    @Test
+    fun theStatusRowIsTheReferenceGlassHeaderBar() {
+        // The approved visual reference (2026-12-24): the status
+        // row rides in its own glass sheet — the header bar of
+        // the reference's IME previews — at the keys' quieter
+        // strength and squircle, with the state word at the
+        // leading edge over its ready dot. The reference's
+        // model name and timer capsule are not painted: the
+        // state (ImeUiState) carries neither, and adding them
+        // is service state work, not paint.
+        val source = keyboardSource()
+        val row = source.substringAfter("private fun ImeStatusRow")
+            .substringBefore("private fun ImeRegisterRow")
+        assertTrue(row.contains("AuraGlassSurface("))
+        assertTrue(row.contains("shape = AuraSquircleSmall"))
+        assertTrue(row.contains("strength = GlassStrength.Subtle"))
+        assertTrue(row.contains("state.statusText"))
+        // The record tile is the exact squircle the reference
+        // gives every touchable, at the size the surface has
+        // always measured.
+        val surface = source.substringAfter("private fun ImeRecordSurface")
+            .substringBefore("private fun ImeMicHalo")
+        assertTrue(surface.contains(".clip(AuraSquircleShape(24.dp))"))
+        assertTrue(surface.contains(".size(84.dp)"))
     }
 
     @Test

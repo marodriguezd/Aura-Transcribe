@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -202,9 +201,14 @@ private fun HeaderRow(
         )
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             if (state.progressVisible) {
-                CircularProgressIndicator(
+                // The approved reference's processing paint
+                // (2026-12-24): the gathering glow, not a generic
+                // spinner — the same core the pill's busy slot
+                // wears, in the primary voice.
+                ProcessingGlow(
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    boxSize = 20.dp,
+                    coreSize = 10.dp,
                 )
             }
             if (state.recording) {

@@ -68,6 +68,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraStateAccent
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGeometry
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGrammar
 import com.marodriguezd.auratranscribe.ui.components.AuraStateWordRegister
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -101,16 +102,19 @@ private const val REPEAT_INTERVAL_MS = 50L
  *   back into the record button's second tap; the cancel moved
  *   up to the status row)
  * - the dictation card with the live partial (`bg_dictation_card`)
- * - the record surface: level halo, record circle, hint
+ * - the record surface: level halo, record tile, hint
  * - the key row: switch keyboard / space / enter / backspace,
  *   the `bg_ime_key` surfaces of the View era
  *
  * Geometry comes from the layout and its drawables: 12 dp root
- * padding, keys 48 dp tall (`min_touch_target`), the record circle
- * 84 dp on Mountain's measured gradient at rest (error while
- * recording; its earlier flat fills — the View era's muted
- * `colorPrimaryContainer`, then V6R's vivid `primary` — are its
- * history). Since
+ * padding, keys 48 dp tall (`min_touch_target`), the record tile
+ * 84 dp — a squircle since the approved visual reference
+ * (2026-12-24) put every touchable in the exact superellipse;
+ * it was a circle before — on Mountain's measured gradient at
+ * rest (error while recording; its earlier flat fills — the
+ * View era's muted `colorPrimaryContainer`, then V6R's vivid
+ * `primary` — are its history). The status row rides in its own
+ * glass sheet since the same reference (its header bar). Since
  * the visual phase's V6 (DV-6.8 · K1) the material is the house's
  * one tinted glass: the bar itself is an [AuraGlassSurface] sheet,
  * the partial card the same glass, and the keys squircle pieces of
@@ -203,61 +207,89 @@ fun ImeKeyboard(
 
 @Composable
 private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
-    Row(
+    // The row rides in its own glass sheet since the approved
+    // visual reference (2026-12-24): the header bar of its three
+    // IME previews — the state word with its dot at the leading
+    // edge, the AI Fix cluster at the trailing one. The bar is
+    // the keys' quieter glass at the key squircle, one more
+    // glass-on-glass piece of the same sheet. The reference's
+    // model name and timer capsule are not painted: the state
+    // carries neither (ImeUiState), and adding them is service
+    // state work, not paint.
+    AuraGlassSurface(
+        shape = AuraSquircleSmall,
+        strength = GlassStrength.Subtle,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (state.cancelVisible) {
-            // The cancel's seat since V6R: the row's leading edge,
-            // symmetric with the AI Fix toggle at its trailing
-            // edge — Miguel's call from real use of 1.3.2 (the
-            // panel's old slot sat beside the waveform, mid-panel).
-            // Same callback, same visibility rule the action has
-            // always followed (recording or result pending — the
-            // panel's own rule, so the two still appear together).
-            IconButton(onClick = callbacks.onCancel) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.action_cancel),
-                    tint = MaterialTheme.colorScheme.error,
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.cancelVisible) {
+                // The cancel's seat since V6R: the row's leading edge,
+                // symmetric with the AI Fix toggle at its trailing
+                // edge — Miguel's call from real use of 1.3.2 (the
+                // panel's old slot sat beside the waveform, mid-panel).
+                // Same callback, same visibility rule the action has
+                // always followed (recording or result pending — the
+                // panel's own rule, so the two still appear together).
+                IconButton(onClick = callbacks.onCancel) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (state.statePanelVisible) {
+                // While the surface works, the status word lives in
+                // the grown panel below at the protagonist register
+                // (DV-3); the row keeps the toggle cluster at the same
+                // end of the same row, so no chrome moves — the word
+                // swaps stage, by cut, per the DV-4 grammar.
+                Spacer(Modifier.weight(1f))
+            } else {
+                Box(
+                    Modifier
+                        .padding(start = 8.dp)
+                        .size(8.dp)
+                        .background(
+                            if (state.recordEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            CircleShape,
+                        ),
+                )
+                Text(
+                    text = state.statusText,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (state.statePanelVisible) {
-            // While the surface works, the status word lives in
-            // the grown panel below at the protagonist register
-            // (DV-3); the row keeps the toggle cluster at the same
-            // end of the same row, so no chrome moves — the word
-            // swaps stage, by cut, per the DV-4 grammar.
-            Spacer(Modifier.weight(1f))
-        } else {
+            // The layout's MaterialSwitch carries its label as the switch's
+            // own text; the Material3 Switch has no text slot, so the label
+            // rides beside it — same string, same styles.
             Text(
-                text = state.statusText,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
+                text = stringResource(R.string.ime_ai_fix_toggle),
+                modifier = Modifier.padding(end = 4.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Switch(
+                checked = state.ppChecked,
+                onCheckedChange = callbacks.onPpToggle,
+                enabled = state.ppEnabled,
             )
         }
-        // The layout's MaterialSwitch carries its label as the switch's
-        // own text; the Material3 Switch has no text slot, so the label
-        // rides beside it — same string, same styles.
-        Text(
-            text = stringResource(R.string.ime_ai_fix_toggle),
-            modifier = Modifier.padding(end = 4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-        )
-        Switch(
-            checked = state.ppChecked,
-            onCheckedChange = callbacks.onPpToggle,
-            enabled = state.ppEnabled,
-        )
     }
 }
 
@@ -460,7 +492,7 @@ private fun ImeRecordSurface(
         Box(
             modifier = Modifier
                 .size(84.dp)
-                .clip(CircleShape)
+                .clip(AuraSquircleShape(24.dp))
                 .then(
                     if (state.recording) {
                         Modifier.background(MaterialTheme.colorScheme.error)

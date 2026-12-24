@@ -597,6 +597,15 @@
     <string name="home_pipeline_set_up">Configura</string>
     <string name="home_stats_open_insights">Vedi le statistiche</string>
     <string name="home_headline">Aura</string>
+    <string name="home_tagline">Dettatura vocale sul tuo dispositivo · senza cloud</string>
+    <string name="home_local_badge">100% locale</string>
+    <string name="home_dictate_cta">Tocca per dettare</string>
+    <string name="home_dictate_hint">o tieni premuto per la dettatura rapida</string>
+    <string name="home_hero_capsule_clean">Pulizia IA attiva</string>
+    <string name="home_bubble_card_title">Bolla fluttuante</string>
+    <string name="home_bubble_card_on">Attiva sopra le app</string>
+    <string name="home_bubble_card_off">Disattivata</string>
+    <string name="home_last_dictation">Ultima dettatura</string>
     <string name="home_band_stats">%1$s parole · %2$d dettature</string>
     <string name="insights_title">Statistiche</string>
     <string name="insights_subtitle">Tutto viene calcolato su questo dispositivo dalla cronologia delle dettature. Nulla lascia il telefono.</string>

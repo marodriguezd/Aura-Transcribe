@@ -618,6 +618,15 @@
     <string name="home_pipeline_set_up">去设置</string>
     <string name="home_stats_open_insights">查看统计</string>
     <string name="home_headline">Aura</string>
+    <string name="home_tagline">在本设备上语音听写 · 无云端</string>
+    <string name="home_local_badge">100% 本地</string>
+    <string name="home_dictate_cta">点按即可听写</string>
+    <string name="home_dictate_hint">或长按快速听写</string>
+    <string name="home_hero_capsule_clean">AI 清理已开启</string>
+    <string name="home_bubble_card_title">悬浮气泡</string>
+    <string name="home_bubble_card_on">在其他应用上方活跃</string>
+    <string name="home_bubble_card_off">已关闭</string>
+    <string name="home_last_dictation">最近一次听写</string>
     <string name="home_band_stats">%1$s 词 · 共 %2$d 条听写</string>
     <string name="insights_title">统计</string>
     <string name="insights_subtitle">这里的所有数据都根据您的听写历史在本设备上计算。任何内容都不会离开手机。</string>
