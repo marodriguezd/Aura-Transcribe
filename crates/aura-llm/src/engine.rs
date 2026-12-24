@@ -133,6 +133,15 @@ fn lock_quantize_kv(model: &LoadedModel) -> std::sync::MutexGuard<'_, Option<boo
     })
 }
 
+/// The boundary guard's captured C++ exception message, formatted as
+/// an error-context suffix (empty when the guard caught nothing).
+fn guard_note() -> String {
+    match llama_cpp_2::guard::take_last_error() {
+        Some(message) => format!(" (C++ exception caught at the boundary: {message})"),
+        None => String::new(),
+    }
+}
+
 fn build_context_params(threads: u32, context_size: u32, quantize_kv: bool) -> LlamaContextParams {
     let n_batch = context_size.min(MAX_PREFILL_BATCH as u32);
     let params = LlamaContextParams::default()
@@ -424,7 +433,7 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 pos += 1;
             }
             ctx.decode(&mut batch)
-                .context("prompt prefill decode failed")?;
+                .with_context(|| format!("prompt prefill decode failed{}", guard_note()))?;
         }
 
         let mut sampler = LlamaSampler::chain_simple([
@@ -443,6 +452,11 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 return Ok(None);
             }
             let token = sampler.sample(&ctx, batch.n_tokens() - 1);
+            if let Some(message) = llama_cpp_2::guard::take_last_error() {
+                return Err(anyhow!(
+                    "llama.cpp C++ exception caught at the guarded boundary during sampling: {message}"
+                ));
+            }
             if model.vocab().is_eog(token) {
                 break;
             }
@@ -461,7 +475,8 @@ pub fn generate(system_prompt: &str, user_prompt: &str, max_tokens: i32) -> Resu
                 .add(token, pos, &[0], true)
                 .context("failed to add generated token to batch")?;
             pos += 1;
-            ctx.decode(&mut batch).context("token decode failed")?;
+            ctx.decode(&mut batch)
+                .with_context(|| format!("token decode failed{}", guard_note()))?;
         }
 
         if cancelled() {

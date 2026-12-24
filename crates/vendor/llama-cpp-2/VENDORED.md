@@ -29,3 +29,14 @@ marked at the site with a "Vendored-base drift fix" comment:
 
 Nothing else changes: the public Rust API is the 0.1.161 API, so
 `aura-llm` consumes this copy exactly as it consumed crates.io.
+
+- Boundary guard (Aura addition, 2026-12-24): the call sites on
+  aura-llm's generation path invoke the sys crate's guarded
+  `aura_llama_*` wrappers instead of the raw C API —
+  `llama_model_load_from_file` (model.rs), `llama_init_from_model`
+  (model.rs, three sites), `llama_decode` / `llama_encode`
+  (context.rs), `llama_sampler_sample` (sampling.rs). A new
+  `guard` module exposes `take_last_error()`, the captured C++
+  exception message; aura-llm checks it after each sampling step
+  and attaches it to decode errors. See the sys crate's
+  `VENDORED.md` for the mechanism and the unwrapped remainder.

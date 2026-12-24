@@ -25,6 +25,7 @@ use std::path::PathBuf;
 use std::string::FromUtf8Error;
 
 pub mod context;
+pub mod guard;
 pub mod gguf;
 pub mod llama_backend;
 pub mod llama_batch;
