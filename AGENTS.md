@@ -5,7 +5,7 @@
 > v0.1.18 / commit `d95e3a7e5555fa7309975751dc790e2c96387a28`).
 > Identity: `applicationId` and Java/JNI namespace are both
 > `com.marodriguezd.auratranscribe`.
-> Version on `main`: **1.3.11 / versionCode 77** (`app/build.gradle.kts`).
+> Version on `main`: **1.3.12 / versionCode 78** (`app/build.gradle.kts`).
 > Last published release: **1.3.11** (pre-release, 2026-12-23, tag `v1.3.11`);
 > promotion to Latest awaits the maintainer's device test — publishing is
 > the maintainer's decision, never an agent's.

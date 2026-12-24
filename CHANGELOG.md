@@ -2,6 +2,47 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.3.12] - 2026-12-24 (versionCode 78)
+
+### Fixed
+- **A native failure in the local LLM could
+  abort the whole app.** A C++ exception thrown
+  inside llama.cpp/ggml on the generation path
+  (measured on-device as a `std::out_of_range`
+  from a map lookup on the Vulkan path) crossed
+  into Rust, which cannot catch foreign
+  exceptions, and killed the process — no error
+  ever reached the UI. The vendored binding now
+  guards the C API boundary (model load, context
+  creation, decode, encode, sampling): a throw
+  returns as an ordinary error carrying the
+  captured message. The tokenize family stays
+  deliberately unguarded in this version (its
+  size-return convention makes a silent
+  conversion unsafe); documented in the vendored
+  crates.
+
+### Changed
+- **The six surfaces follow the approved visual
+  reference**: real frosted glass over the
+  Verdigrís aurora, the exact squircle on every
+  touchable, the floating glass bar, the
+  dictation hero back on Home, and an organic
+  glow instead of the generic spinner in the
+  processing states.
+- **The packs carry the quantizations measured
+  on-device on 2026-12-24**: the Cohere Nano in
+  q4_k (the Standard pack drops to 681 MB with
+  Qwen3-0.6B Q4_K_M) and the Canary in Q4_K_M
+  (the Lite pack at 139 MB). The ladder closes
+  at three packs (Lite, Standard, Streaming &
+  subtitles); Whisper Large-v3-Turbo leaves the
+  downloadable catalogue under the size filter.
+- **The vendored llama.cpp base is current**
+  (the binding crates are vendored in-repo with
+  the upstream tree swapped in; provenance in
+  their VENDORED.md files).
+
 ## [1.3.11] - 2026-12-23 (versionCode 77)
 
 ### Fixed
