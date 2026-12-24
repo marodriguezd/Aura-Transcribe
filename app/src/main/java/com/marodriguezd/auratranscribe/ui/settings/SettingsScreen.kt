@@ -568,12 +568,14 @@ private fun languageLabel(tag: String): String =
     }
 
 // One group of the S1 grammar: the group's green heading over its
-// flat card (the kit's AuraGlassSurface in its flat register and
-// squircle — the group sits in flow, the similarity pass,
-// 2026-12-19), the controls inside keeping their flat list form
-// with the card's own inset. The five groups render through this
-// one shape, in the pinned order the contract test holds
-// (SettingsVisualContractTest).
+// card (the kit's AuraGlassSurface in its squircle — flat in the
+// similarity pass, 2026-12-19, and in the glass register since
+// the approved visual reference, 2026-12-24, drew the Ajustes
+// cards in glass; the voice banner above keeps the flat filled
+// register redesign A gave it), the controls inside keeping
+// their list form with the card's own inset. The five groups
+// render through this one shape, in the pinned order the
+// contract test holds (SettingsVisualContractTest).
 /** The voice state as a filled banner (redesign A, 2026-12-21):
  *  the most actionable fact in Settings — is the voice ready —
  *  stops whispering from a 28 dp icon inside a group and heads
@@ -674,7 +676,6 @@ private fun SettingsGroup(
         GroupHeading(headingRes, top = top)
         AuraGlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            flat = true,
             tint = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {

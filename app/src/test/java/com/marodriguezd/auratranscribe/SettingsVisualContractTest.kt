@@ -9,12 +9,14 @@ import org.junit.Test
  * Structural pins for the visual phase's V3 Ajustes (DV-6.4 ·
  * S1 «Grupos en cristal»), in the [RepoSource] pattern of
  * `HomeVisualContractTest`: S1 is skin, not architecture, so what
- * no JVM seam can exercise — the five groups rendered as flat
- * cards through one shape, the inventory's exact order inside
- * them, every control still wired to its activity action — is
- * pinned against the sources. The group inventory and order are
- * the contract: a setting that moves, appears, disappears or
- * changes meaning fails here before it fails a user.
+ * no JVM seam can exercise — the five groups rendered as cards
+ * through one shape (flat in the similarity pass, glass since
+ * the approved visual reference of 2026-12-24), the inventory's
+ * exact order inside them, every control still wired to its
+ * activity action — is pinned against the sources. The group
+ * inventory and order are the contract: a setting that moves,
+ * appears, disappears or changes meaning fails here before it
+ * fails a user.
  */
 class SettingsVisualContractTest {
 
@@ -32,24 +34,27 @@ class SettingsVisualContractTest {
     }
 
     @Test
-    fun theFiveGroupsAreFlatCardsThroughOneShape() {
+    fun theFiveGroupsAreGlassCardsThroughOneShape() {
         // Every group renders through SettingsGroup, whose only
-        // surface is the kit's flat register (the similarity
-        // pass, 2026-12-19); the bare heading items are gone.
+        // surface is the kit's glass register since the approved
+        // visual reference (2026-12-24) superseded the similarity
+        // pass's flat step for the group cards; the bare heading
+        // items are gone.
         val source = screenSource()
         assertEquals(
             5,
             Regex("SettingsGroup\\(R\\.string\\.settings_tab_").findAll(source).count(),
         )
-        // Redesign A adds the second flat surface: the voice
-        // banner that heads the screen. The groups still share
-        // the one SettingsGroup shape.
+        // Redesign A adds the second surface: the voice banner
+        // that heads the screen, which keeps its flat filled
+        // register. The groups still share the one SettingsGroup
+        // shape.
         assertEquals(2, Regex("AuraGlassSurface\\(").findAll(source).count())
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
         assertTrue(helper.contains("AuraGlassSurface("))
-        assertTrue(helper.contains("flat = true"))
-        // Redesign A: the groups sit on the step that reads.
+        assertFalse(helper.contains("flat = true"))
+        // The groups sit on the step that reads, as the glass tint.
         assertTrue(helper.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
