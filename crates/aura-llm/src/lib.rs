@@ -96,7 +96,7 @@ fn read_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
 /// cdylib; a dependency's `cargo:rustc-link-arg` cannot do this, as
 /// those flags do not propagate to the final link.
 #[cfg(target_os = "android")]
-extern "C" {
+unsafe extern "C" {
     fn aura_diag_force_link();
 }
 
