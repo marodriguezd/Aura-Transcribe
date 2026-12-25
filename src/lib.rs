@@ -14,6 +14,5 @@ pub mod recog_service;
 pub mod recognize;
 pub mod subtitle;
 pub mod transcribe_file;
-pub mod vad;
 pub mod vocab_bias;
 pub mod voice_session;
