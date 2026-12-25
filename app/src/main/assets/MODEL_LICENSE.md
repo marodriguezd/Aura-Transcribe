@@ -158,24 +158,28 @@ it for distribution; the link above is recorded here rather than reproduced.
 
 ## Downloadable companion LLMs for local post-processing
 
-Post-processing can also run fully on-device with a small GGUF language
-model. The app offers four such companions (from the post-processing
-settings and as the second piece of the model packs), which it downloads
-in-app from the pinned Hugging Face revision below into
-`filesDir()/llm_models/` and verifies against the recorded SHA-256
+Post-processing can also run fully on-device with a small local
+language model. The app offers four such companions (from the
+post-processing settings and as the second piece of the model packs),
+which it downloads in-app from the pinned Hugging Face revision below
+into `filesDir()/llm_models/` and verifies against the recorded SHA-256
 before installing; a manual import remains possible and is not
-hash-verified. The revision, artifact SHA-256 and license below were
-verified against the Hugging Face API on 2026-12-10. The same
+hash-verified. The first companion is a LiteRT-LM artifact
+(`.litertlm`) served by the LiteRT-LM runtime; the other three are
+GGUF files served by the legacy llama.cpp engine. The revision,
+artifact SHA-256 and license below were verified against the Hugging
+Face API on 2026-12-10 (the Qwen3.5 0.8B pin on 2026-12-25). The same
 no-bundling and separately-licensed-data-asset scope described above
 applies to each of them: the weights are not MIT-licensed and are not
 relicensed by this repository.
 
-### Qwen3 0.6B (Apache-2.0)
+### Qwen3.5 0.8B (Apache-2.0)
 
-**Artifact:** `Qwen3-0.6B-Q4_K_M.gguf` (396,705,472 bytes)
-**SHA-256:** `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`
-**Base model:** [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) by Alibaba Group
-**GGUF conversion:** [unsloth/Qwen3-0.6B-GGUF](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF), pinned at revision `50968a4468ef4233ed78cd7c3de230dd1d61a56b`
+**Artifact:** `Qwen3.5-0.8B_mixed48_h1024.litertlm` (486,539,264 bytes)
+**SHA-256:** `61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35`
+**Base model:** Qwen3.5-0.8B by Alibaba Group
+**LiteRT-LM conversion:** [litert-community/Qwen3.5-0.8B](https://huggingface.co/litert-community/Qwen3.5-0.8B), pinned at revision `425f6cc475e0144a0aff276beb00f46a5b0218a8`
+**Quantisation:** mixed48-Hadamard (mixed int4/int8, fp32 activations) — no pure-int4 artifact of this model exists
 **Model license:** Apache License 2.0 (Apache-2.0)
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)

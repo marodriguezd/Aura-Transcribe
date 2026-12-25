@@ -19,7 +19,7 @@ import java.util.TimeZone
  * active (the catalogue's real file name and byte count, shown at
  * the size the fixture formats), the Parakeet v3 installed beside it
  * as the downloadable alternative D-M1 keeps, and the local-LLM
- * summary naming the Qwen3 0.6B. No dialog is open: the golden pins
+ * summary naming the Qwen3.5 0.8B. No dialog is open: the golden pins
  * the screen's resting composition, its flat cards and the active
  * model's ring.
  *
@@ -61,7 +61,7 @@ fun ModelsNanoActiveScreenshotTest() {
                             active = false,
                         ),
                     ),
-                    llmSummary = "Qwen3 0.6B · instalado",
+                    llmSummary = "Qwen3.5 0.8B · instalado",
                     languageLabels = listOf("Español", "English", "Deutsch"),
                     languageIndex = 0,
                     latencyLabels = listOf("Equilibrado"),
