@@ -60,6 +60,78 @@ def cfg_fn_export(symbol: str, cfg: str) -> str:
     return f"#[cfg({cfg})]\n" + rust_export(symbol)
 
 
+def voice_bridge_macros() -> str:
+    """Miniature of the real ``voice_bridge!`` definitions, same shape:
+    the symbol prefix and the method suffixes sit in ``export_name``
+    concats around ``stringify!($class)``; the core macro emits the
+    five shared suffixes and the wrapper macro adds the ephemeral one.
+    """
+    core = "".join(
+        "        #[unsafe(export_name = concat!(\"Java_com_example_\", "
+        f"stringify!($class), \"_{suffix}\"))]\n"
+        f"        pub unsafe extern \"system\" fn jni_{suffix}() {{}}\n"
+        for suffix in (
+            "initNative",
+            "cleanupNative",
+            "startRecording",
+            "stopRecording",
+            "cancelRecording",
+        )
+    )
+    return (
+        "macro_rules! voice_bridge_core {\n"
+        "    (state: $state:ident, class: $class:ident, "
+        "cleanup_clears_context: $c:expr, start_clears_context: $s:expr) => {\n"
+        + core
+        + "    };\n"
+        "}\n"
+        "macro_rules! voice_bridge {\n"
+        "    (state: $state:ident, class: $class:ident, "
+        "cleanup_clears_context: $c:expr, start_clears_context: $s:expr, "
+        "with_ephemeral_context) => {\n"
+        "        #[unsafe(export_name = concat!(\"Java_com_example_\", "
+        "stringify!($class), \"_setEphemeralContext\"))]\n"
+        "        pub unsafe extern \"system\" fn jni_set_ephemeral_context() {}\n"
+        "    };\n"
+        "    (state: $state:ident, class: $class:ident, "
+        "cleanup_clears_context: $c:expr, start_clears_context: $s:expr) => {};\n"
+        "}\n"
+    )
+
+
+def voice_bridge_invocation(class_name: str, ephemeral: bool) -> str:
+    marker = ",\n    with_ephemeral_context" if ephemeral else ""
+    return (
+        "voice_bridge! {\n"
+        "    state: SOME_STATE,\n"
+        f"    class: {class_name},\n"
+        "    cleanup_clears_context: true,\n"
+        "    start_clears_context: false"
+        + marker
+        + "\n}\n"
+    )
+
+
+def voice_bridge_java(ephemeral: bool) -> str:
+    methods = "".join(
+        f"    private native void {name}();\n"
+        for name in (
+            "initNative",
+            "cleanupNative",
+            "startRecording",
+            "stopRecording",
+            "cancelRecording",
+        )
+        + (("setEphemeralContext",) if ephemeral else ())
+    )
+    return (
+        "package com.example;\n"
+        "public class Hello {\n"
+        + methods
+        + "}\n"
+    )
+
+
 class JniParityGateTest(unittest.TestCase):
     maxDiff = None
 
@@ -587,17 +659,93 @@ class JniParityGateTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertGreaterEqual(self.verified_count(out), 29)
 
+        # recognize.rs is a voice_bridge! invocation since the macro
+        # collapse: renaming the class it generates exports for is the
+        # same regression class as renaming a literal export was.
         target = copy / "src" / "recognize.rs"
         original = "Java_com_marodriguezd_auratranscribe_RecognizeActivity_initNative"
-        mutated = original + "X"
         text = target.read_text(encoding="utf-8")
-        self.assertIn(original, text)
-        target.write_text(text.replace(original, mutated), encoding="utf-8")
+        self.assertIn("class: RecognizeActivity", text)
+        target.write_text(
+            text.replace("class: RecognizeActivity", "class: RecognizeActivityX"),
+            encoding="utf-8",
+        )
 
         code, out = self.run_gate(copy)
         self.assertEqual(1, code, out)
         self.assertIn(original, out)
         self.assertIn("without Rust export", out)
+
+    def test_voice_bridge_invocation_passes(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=False)},
+            {
+                "voice_session.rs": voice_bridge_macros(),
+                "bridge.rs": voice_bridge_invocation("Hello", ephemeral=False),
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(5, self.verified_count(out))
+
+    def test_voice_bridge_ephemeral_invocation_passes(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=True)},
+            {
+                "voice_session.rs": voice_bridge_macros(),
+                "bridge.rs": voice_bridge_invocation("Hello", ephemeral=True),
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(0, code, out)
+        self.assertEqual(6, self.verified_count(out))
+
+    def test_voice_bridge_missing_ephemeral_export_fails(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=True)},
+            {
+                "voice_session.rs": voice_bridge_macros(),
+                "bridge.rs": voice_bridge_invocation("Hello", ephemeral=False),
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("Java_com_example_Hello_setEphemeralContext", out)
+        self.assertIn("without Rust export", out)
+
+    def test_voice_bridge_orphan_ephemeral_export_fails(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=False)},
+            {
+                "voice_session.rs": voice_bridge_macros(),
+                "bridge.rs": voice_bridge_invocation("Hello", ephemeral=True),
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("Java_com_example_Hello_setEphemeralContext", out)
+        self.assertIn("without Java native declaration", out)
+
+    def test_voice_bridge_wrong_class_fails(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=False)},
+            {
+                "voice_session.rs": voice_bridge_macros(),
+                "bridge.rs": voice_bridge_invocation("Goodbye", ephemeral=False),
+            },
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("Java_com_example_Hello_initNative", out)
+
+    def test_voice_bridge_invocation_without_definition_fails_closed(self) -> None:
+        root = self.build_tree(
+            {"com/example/Hello.java": voice_bridge_java(ephemeral=False)},
+            {"bridge.rs": voice_bridge_invocation("Hello", ephemeral=False)},
+        )
+        code, out = self.run_gate(root)
+        self.assertEqual(1, code, out)
+        self.assertIn("FAIL", out)
 
 
 if __name__ == "__main__":
