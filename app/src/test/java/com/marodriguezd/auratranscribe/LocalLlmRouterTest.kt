@@ -2,15 +2,15 @@ package com.marodriguezd.auratranscribe
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The router behind the production seam (piece M2): dispatch by
- * model file, generate/cancel following the loaded engine, unload
- * reaching both engines, and the stats line reading from whichever
- * engine generated last.
+ * The router behind the production seam: the single bridge to the
+ * LiteRT-LM engine since M4 retired the llama.cpp path. Every call
+ * delegates to the one runner, the stats line reads the engine's
+ * provider, and the seam's knob guardrails — moved here from the
+ * retired native bridge — clamp with the same ranges.
  */
 class LocalLlmRouterTest {
 
@@ -52,110 +52,75 @@ class LocalLlmRouterTest {
     }
 
     private fun router(
-        llama: FakeRunner,
         liteRt: FakeRunner,
-        llamaStats: () -> String? = { "llama-stats" },
         liteRtStats: () -> String? = { "litert-stats" }
-    ): LocalLlmRouter = LocalLlmRouter(llama, liteRt, llamaStats, liteRtStats)
+    ): LocalLlmRouter = LocalLlmRouter(liteRt, liteRtStats)
 
     @Test
-    fun ggufAndNullPathsLoadThroughTheLlamaEngine() {
-        val llama = FakeRunner()
+    fun loadsDelegateToTheOnlyEngine() {
         val liteRt = FakeRunner()
-        val router = router(llama, liteRt)
-
-        assertTrue(router.loadModel("/models/a.gguf", 4, 1024))
-        assertTrue(router.loadModel(null, 4, 1024))
-        assertEquals(2, llama.loads)
-        assertEquals(0, liteRt.loads)
-    }
-
-    @Test
-    fun litertlmPathsLoadThroughTheLitertEngine() {
-        val llama = FakeRunner()
-        val liteRt = FakeRunner()
-        val router = router(llama, liteRt)
+        val router = router(liteRt)
 
         assertTrue(router.loadModel("/models/Qwen3.5-0.8B_mixed48_h1024.litertlm", 4, 1024))
-        assertEquals(0, llama.loads)
-        assertEquals(1, liteRt.loads)
+        assertTrue(router.loadModel(null, 4, 1024))
+        assertEquals(2, liteRt.loads)
+        assertEquals(null, liteRt.lastPath)
     }
 
     @Test
-    fun generateAndCancelFollowTheMostRecentLoad() {
-        val llama = FakeRunner(reply = "llama-reply")
+    fun generateAndCancelDelegateToTheOnlyEngine() {
         val liteRt = FakeRunner(reply = "litert-reply")
-        val router = router(llama, liteRt)
-
-        router.loadModel("/models/a.gguf", 4, 1024)
-        assertEquals("llama-reply", router.generate("s", "u", 128))
-        router.cancel()
-        assertEquals(1, llama.cancels)
-        assertEquals(0, liteRt.cancels)
+        val router = router(liteRt)
 
         router.loadModel("/models/b.litertlm", 4, 1024)
         assertEquals("litert-reply", router.generate("s", "u", 128))
         router.cancel()
+        assertEquals(1, liteRt.generates)
         assertEquals(1, liteRt.cancels)
     }
 
     @Test
-    fun generateBeforeAnyLoadUsesTheLlamaDefault() {
-        val llama = FakeRunner(reply = "llama-reply")
+    fun generateBeforeAnyLoadUsesTheOnlyEngine() {
         val liteRt = FakeRunner(reply = "litert-reply")
-        val router = router(llama, liteRt)
-        assertEquals("llama-reply", router.generate("s", "u", 128))
-        assertEquals(0, liteRt.generates)
+        val router = router(liteRt)
+        assertEquals("litert-reply", router.generate("s", "u", 128))
+        assertEquals(1, liteRt.generates)
     }
 
     @Test
-    fun unloadIfLoadedReachesBothEngines() {
-        val llama = FakeRunner()
+    fun unloadIfLoadedReachesTheOnlyEngine() {
         val liteRt = FakeRunner()
-        val router = router(llama, liteRt)
+        val router = router(liteRt)
         router.unloadIfLoaded()
-        assertEquals(1, llama.unloads)
         assertEquals(1, liteRt.unloads)
     }
 
     @Test
-    fun availabilityIsTheOrOfBothEngines() {
-        val llama = FakeRunner(available = false)
+    fun availabilityIsTheOnlyEngines() {
         val liteRt = FakeRunner(available = true)
-        assertTrue(router(llama, liteRt).isAvailable())
+        assertTrue(router(liteRt).isAvailable())
         liteRt.available = false
-        assertFalse(router(llama, liteRt).isAvailable())
+        assertFalse(router(liteRt).isAvailable())
     }
 
     @Test
-    fun statsComeFromTheEngineThatGeneratedLast() {
-        val llama = FakeRunner(reply = "llama-reply")
-        val liteRt = FakeRunner(reply = "litert-reply")
-        val router = router(llama, liteRt)
-
-        // Before any generation: the native engine's report, as the
-        // stats line behaved before M2.
-        assertEquals("llama-stats", router.lastGenerationStats())
-
-        router.loadModel("/models/b.litertlm", 4, 1024)
-        router.generate("s", "u", 128)
+    fun statsComeFromTheOnlyProvider() {
+        val liteRt = FakeRunner()
+        val router = router(liteRt)
         assertEquals("litert-stats", router.lastGenerationStats())
-
-        router.loadModel("/models/a.gguf", 4, 1024)
-        router.generate("s", "u", 128)
-        assertEquals("llama-stats", router.lastGenerationStats())
     }
 
     @Test
-    fun aFailedGenerationDoesNotMoveTheStatsSource() {
-        val llama = FakeRunner(reply = "llama-reply")
-        val liteRt = FakeRunner(reply = null)
-        val router = router(llama, liteRt)
-
-        router.loadModel("/models/a.gguf", 4, 1024)
-        router.generate("s", "u", 128)
-        router.loadModel("/models/b.litertlm", 4, 1024)
-        assertNull(router.generate("s", "u", 128))
-        assertEquals("llama-stats", router.lastGenerationStats())
+    fun parametersAreClampedToMobileGuardrails() {
+        // The retired native bridge's clamp assertions, unchanged:
+        // the guardrails moved to the router with the same ranges.
+        assertEquals(4, LocalLlmRouter.clampThreads(-1))
+        assertEquals(1, LocalLlmRouter.clampThreads(1))
+        assertEquals(8, LocalLlmRouter.clampThreads(32))
+        assertEquals(512, LocalLlmRouter.clampContextSize(128))
+        assertEquals(4096, LocalLlmRouter.clampContextSize(16384))
+        assertEquals(512, LocalLlmRouter.clampMaxTokens(0))
+        assertEquals(16, LocalLlmRouter.clampMaxTokens(2))
+        assertEquals(1024, LocalLlmRouter.clampMaxTokens(8192))
     }
 }

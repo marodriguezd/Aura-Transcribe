@@ -2196,7 +2196,7 @@ public class PostProcessorTest {
     @Test
     public void localLlmRaisesContextSizeWhenPromptOverflowsConfiguredSize() throws Exception {
         FakeSettings settings = localSettings();
-        settings.localContextSize = LocalLlmBridge.MIN_CONTEXT_SIZE;
+        settings.localContextSize = LocalLlmRouter.MIN_CONTEXT_SIZE;
 
         String[] sentences = {
                 "El zorro marron salta sobre el perro perezoso del parque",
@@ -2234,7 +2234,7 @@ public class PostProcessorTest {
                         + settings.localContextSize + ", was " + runner.loadContextSize.get(),
                 runner.loadContextSize.get() > settings.localContextSize);
         assertTrue("raised context must stay within the bridge ceiling",
-                runner.loadContextSize.get() <= LocalLlmBridge.MAX_CONTEXT_SIZE);
+                runner.loadContextSize.get() <= LocalLlmRouter.MAX_CONTEXT_SIZE);
     }
 
     /** Runner that counts its loads and generations and echoes its user
@@ -2382,7 +2382,7 @@ public class PostProcessorTest {
         assertEquals("the whole dictation is generated in a single pass",
                 1, runner.generatedUserPrompts.size());
         assertEquals("the fitted context rises to the bridge ceiling",
-                LocalLlmBridge.MAX_CONTEXT_SIZE, runner.loadContextSize.get());
+                LocalLlmRouter.MAX_CONTEXT_SIZE, runner.loadContextSize.get());
     }
 
     @Test

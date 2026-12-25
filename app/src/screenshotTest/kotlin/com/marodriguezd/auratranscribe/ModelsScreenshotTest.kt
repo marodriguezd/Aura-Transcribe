@@ -102,7 +102,6 @@ fun ModelsNanoActiveScreenshotTest() {
                 onTranslateChange = {},
                 onLatencySelect = {},
                 onThreadsSelect = {},
-                onBackendSelect = {},
                 onCloudEngineSelect = {},
                 onCloudProviderSelect = {},
                 onCloudUrlChange = {},
