@@ -16141,7 +16141,7 @@ static void ggml_backend_vk_set_tensor_2d_async_impl(ggml_backend_t backend, ggm
 
 static void ggml_backend_vk_set_tensor_async_impl(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_set_tensor_async(" << size << ")");
-    ggml_backend_vk_set_tensor_2d_async(backend, tensor, data, offset, size, 1, size, size);
+    ggml_backend_vk_set_tensor_2d_async_impl(backend, tensor, data, offset, size, 1, size, size);
 }
 
 static void ggml_backend_vk_get_tensor_2d_async_impl(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset,
@@ -16197,7 +16197,7 @@ static void ggml_backend_vk_get_tensor_2d_async_impl(ggml_backend_t backend, con
 
 static void ggml_backend_vk_get_tensor_async_impl(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_get_tensor_async(" << size << ")");
-    ggml_backend_vk_get_tensor_2d_async(backend, tensor, data, offset, size, 1, size, size);
+    ggml_backend_vk_get_tensor_2d_async_impl(backend, tensor, data, offset, size, 1, size, size);
 }
 
 static bool ggml_backend_vk_cpy_tensor_async_impl(ggml_backend_t backend_src, ggml_backend_t backend_dst, const ggml_tensor * src, ggml_tensor * dst){
