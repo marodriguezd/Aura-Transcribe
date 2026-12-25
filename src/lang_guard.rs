@@ -1,6 +1,6 @@
 //! Deterministic script guard for ASR runs.
 //!
-//! In the batch path (`Engine::transcribe_with_task`) every piece is an
+//! In the batch path (`Engine::transcribe_with_surface`) every piece is an
 //! independent cold run of the model, and a streaming session
 //! (`Engine::run_stream`) is one run of the same kind. With the model
 //! language on Auto, a native-detect model decides the language per
@@ -237,7 +237,7 @@ pub fn guard_decision(
     }
 }
 
-/// Per-call guard state for one `transcribe_with_task` invocation or
+/// Per-call guard state for one `transcribe_with_surface` invocation or
 /// one streaming session: the expected family plus the tags a retry
 /// could force. The expectation resolves from a fixed tag (the pinned
 /// model language, or the subtitle source language) when one is set,
