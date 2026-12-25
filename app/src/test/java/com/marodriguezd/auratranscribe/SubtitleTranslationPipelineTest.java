@@ -4,7 +4,6 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 public class SubtitleTranslationPipelineTest {
 
@@ -67,7 +66,12 @@ public class SubtitleTranslationPipelineTest {
         for (int i = 0; i < 70; i++) {
             w.putCached("zh", "es", "ctx", "src" + i, "dst" + i);
         }
-        assertTrue(w.cacheSize() <= SubtitleContextWindow.CACHE_CAPACITY);
+        // Capacity is 64: of the 70 entries put, the six eldest are
+        // evicted and the remaining 64 answer through the real API.
+        assertNull(w.getCached("zh", "es", "ctx", "src0"));
+        assertNull(w.getCached("zh", "es", "ctx", "src5"));
+        assertEquals("dst6", w.getCached("zh", "es", "ctx", "src6"));
+        assertEquals("dst69", w.getCached("zh", "es", "ctx", "src69"));
     }
 
     @Test
