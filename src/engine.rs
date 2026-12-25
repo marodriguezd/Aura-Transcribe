@@ -79,7 +79,7 @@ pub struct Engine {
 /// run options need one (dictation runs the engine's configured
 /// task, which may be Translate; subtitles always transcribe).
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Surface {
+pub enum Surface {
     Dictation,
 
     Subtitle,
