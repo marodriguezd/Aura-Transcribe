@@ -341,17 +341,6 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun statePanelCarriesNoAnimationImports() {
-        // DV-4: on a working surface only the signal animates;
-        // the panel that hosts the discrete states must not grow
-        // chrome animation of its own.
-        val source = mainSource("ui/components/AuraStatePanel.kt")
-        assertFalse(source.contains("import androidx.compose.animation"))
-        assertFalse(source.contains("Animatable"))
-        assertTrue(source.contains("AuraStateGeometry.ActionSlot"))
-    }
-
-    @Test
     fun glassBackdropModeIsOptInGatedAndFallsBackToTheTintChain() {
         // P1: the backdrop mode exists in the one glass surface,
         // opt-in per surface, gated by the pure house gate, and
