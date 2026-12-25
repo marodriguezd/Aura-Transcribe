@@ -995,6 +995,8 @@ standing practice, continuously:
   house material — Verdigrís, M3 Expressive, Frosted Glass —
   wherever they diverge; the skill judges structure and
   attention, the house owns the look.
+- Architecture and SOLID review: `clean-code-principles` —
+  the design-principles check for refactors and new structure.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
