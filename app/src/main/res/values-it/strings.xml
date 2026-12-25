@@ -366,12 +366,14 @@
     <string name="model_choice_title">Scegli il modello vocale</string>
     <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dettatura leggera · solo voce, senza modello di pulizia</string>
     <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
     <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>
+    <string name="model_choice_lite_badge">Lite · per i telefoni più piccoli</string>
     <string name="model_choice_pack_header">Oppure entrambi insieme</string>
     <string name="model_choice_pack_badge">Consigliato per il tuo telefono</string>
     <string name="model_choice_pack_desc">Modello vocale + modello di pulizia · la dettatura esce ripulita</string>
+    <string name="model_choice_pack_desc_solo">Solo il modello vocale · il modo più leggero per iniziare a dettare</string>
     <string name="model_grade_for">Voto per %1$s: %2$s</string>
     <string name="model_grade_unsupported">Non supportato in %1$s</string>
     <string name="model_badge_recommended">Consigliato</string>

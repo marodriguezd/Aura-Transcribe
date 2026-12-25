@@ -366,12 +366,14 @@
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
     <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dictée légère · voix seule, sans modèle de nettoyage</string>
     <string name="model_choice_for_bubble">Pour la bulle flottante</string>
     <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>
+    <string name="model_choice_lite_badge">Lite · pour les téléphones les plus modestes</string>
     <string name="model_choice_pack_header">Ou les deux ensemble</string>
     <string name="model_choice_pack_badge">Recommandé pour ton téléphone</string>
     <string name="model_choice_pack_desc">Modèle vocal + modèle de nettoyage · ta dictée sort nettoyée</string>
+    <string name="model_choice_pack_desc_solo">Le modèle vocal seul · la façon la plus légère de commencer à dicter</string>
     <string name="model_grade_for">Note pour %1$s : %2$s</string>
     <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
     <string name="model_badge_recommended">Recommandé</string>

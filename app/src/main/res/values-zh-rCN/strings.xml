@@ -369,12 +369,14 @@
     <string name="model_choice_title">选择语音模型</string>
     <string name="model_choice_body">未包含任何模型。根据你的听写方式选择语音模型，或选择推荐模型包，一次获得语音与 AI 清理。</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · 轻量听写 · 仅语音，无清理模型</string>
     <string name="model_choice_for_bubble">用于悬浮气泡</string>
     <string name="model_choice_for_keyboard">用于键盘和实时听写</string>
+    <string name="model_choice_lite_badge">Lite · 适合配置最低的手机</string>
     <string name="model_choice_pack_header">或一次获取两者</string>
     <string name="model_choice_pack_badge">为你的手机推荐</string>
     <string name="model_choice_pack_desc">语音模型 + 清理模型 · 口述内容会经过清理</string>
+    <string name="model_choice_pack_desc_solo">只有语音模型 · 开始听写最轻量的方式</string>
     <string name="model_grade_for">%1$s评分：%2$s</string>
     <string name="model_grade_unsupported">不支持%1$s</string>
     <string name="model_badge_recommended">推荐</string>

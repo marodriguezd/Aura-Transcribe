@@ -7,8 +7,8 @@ import java.util.Locale
  * Which catalog model each dictation surface is best served by, and how
  * an installed `.gguf` file maps back to one of those picks.
  *
- * The mapping is the one the first-run chooser already states in
- * `model_choice_nano` / `model_choice_nemotron`:
+ * The mapping is the one the model surfaces state in
+ * `model_choice_nano` and the Settings streaming row:
  *
  * - **Floating bubble** — Cohere Transcribe 2 Nano: no live streaming,
  *   each finished phrase is transcribed at once, which keeps the

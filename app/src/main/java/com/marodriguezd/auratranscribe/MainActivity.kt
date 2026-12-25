@@ -1966,21 +1966,27 @@ class MainActivity : AppCompatActivity() {
         var body = getString(R.string.model_choice_body)
         if (!error.isNullOrEmpty()) body = error + "\n\n" + body
         val content = layoutInflater.inflate(R.layout.dialog_model_choice, null)
-        val optionIds = intArrayOf(R.id.model_option_nano, R.id.model_option_nemotron)
+        // The window's three options (Miguel's design, 2026-12-25):
+        // Lite is the Canary alone, Standard is the Cohere alone,
+        // and below the divider the recommended pack (Cohere with
+        // its Qwen companion on phones that fit it). The Nemotron
+        // is not here: it is the streaming surface's engine and
+        // lives in Settings, downloadable there.
+        val optionIds = intArrayOf(R.id.model_option_canary, R.id.model_option_nano)
         val labelIds = intArrayOf(
-            R.id.model_option_nano_label, R.id.model_option_nemotron_label
+            R.id.model_option_canary_label, R.id.model_option_nano_label
         )
         val badgeIds = intArrayOf(
-            R.id.model_option_nano_badge, R.id.model_option_nemotron_badge
+            R.id.model_option_canary_badge, R.id.model_option_nano_badge
         )
         val gradeIds = intArrayOf(
-            R.id.model_option_nano_grade, R.id.model_option_nemotron_grade
+            R.id.model_option_canary_grade, R.id.model_option_nano_grade
         )
         val labelRes = intArrayOf(
-            R.string.model_choice_nano, R.string.model_choice_nemotron
+            R.string.model_choice_canary, R.string.model_choice_nano
         )
         val modelKeys = arrayOf(
-            ModelLanguageGrades.COHERE, ModelLanguageGrades.NEMOTRON
+            ModelLanguageGrades.CANARY_180M, ModelLanguageGrades.COHERE
         )
         val recommended = ModelRecommendation.recommendForDevice(this)
         val languageTag = Locale.getDefault().toLanguageTag()
@@ -2009,10 +2015,14 @@ class MainActivity : AppCompatActivity() {
             // (pass null as recommendedKey there).
             val surface = ModelSurfaceRecommendation.surfaceForKey(modelKey)
             var badgeText = getString(
-                if (surface == ModelSurfaceRecommendation.Surface.BUBBLE) {
-                    R.string.model_choice_for_bubble
-                } else {
-                    R.string.model_choice_for_keyboard
+                when (surface) {
+                    ModelSurfaceRecommendation.Surface.BUBBLE ->
+                        R.string.model_choice_for_bubble
+                    ModelSurfaceRecommendation.Surface.KEYBOARD ->
+                        R.string.model_choice_for_keyboard
+                    // No surface claims the Canary: it is the Lite
+                    // option, the lightest download for any phone.
+                    null -> R.string.model_choice_lite_badge
                 }
             )
             if (modelKey == ModelRecommendation.modelKeyFor(recommended)) {
@@ -2075,7 +2085,13 @@ class MainActivity : AppCompatActivity() {
         val packBadge = content.findViewById<TextView>(R.id.model_option_pack_badge)
         packBadge.setText(R.string.model_choice_pack_badge)
         packBadge.visibility = View.VISIBLE
-        var desc = getString(R.string.model_choice_pack_desc)
+        var desc = getString(
+            if (llm == null) {
+                R.string.model_choice_pack_desc_solo
+            } else {
+                R.string.model_choice_pack_desc
+            }
+        )
         if (llm != null && resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName)
         }
