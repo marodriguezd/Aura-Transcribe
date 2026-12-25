@@ -5,7 +5,9 @@ package com.marodriguezd.auratranscribe.ui.models
 
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -1058,11 +1060,21 @@ private fun CatalogueCard(
         ) {
             ModelRingBadge(presentation = presentation, size = 64.dp)
             Column(Modifier.padding(start = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The name and its state pill share a flow row, not a
+                // weighted row: measured side by side in a plain Row,
+                // a long pill («Instalado parcialmente») starved the
+                // weighted name down to a one-letter column in the
+                // recommendations sheet (v1.3.12 device pass, 25 Dec
+                // 2026). In a flow row the name keeps the width its
+                // words need and the pill wraps whole underneath when
+                // the two do not fit on one line.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
                         text = name,
                         style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
                     )
                     val pillRes = when (presentation.state) {
                         ModelCardState.INSTALLED -> R.string.modelpack_status_installed
@@ -1075,7 +1087,6 @@ private fun CatalogueCard(
                             label = stringResource(pillRes),
                             selected = presentation.state == ModelCardState.INSTALLED,
                             onClick = null,
-                            modifier = Modifier.padding(start = 8.dp),
                         )
                     }
                 }
