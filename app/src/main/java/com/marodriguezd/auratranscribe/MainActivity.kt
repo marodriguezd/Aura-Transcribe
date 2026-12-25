@@ -65,6 +65,7 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
 import com.marodriguezd.auratranscribe.ui.theme.glassBackdropSource
 import com.marodriguezd.auratranscribe.ui.theme.rememberGlassBackdropState
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
