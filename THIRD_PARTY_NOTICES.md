@@ -239,6 +239,34 @@ artifacts). The resolved inventory above was regenerated before this
 adoption; its counts are refreshed at the next `:app:generateLicenseReport`
 regeneration (§8).
 
+`com.google.ai.edge.litertlm:litertlm-android` **0.20.1**
+([LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), Copyright The
+LiteRT-LM Authors) is **Apache-2.0**; the Apache-2.0 text ships as
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). LiteRT-LM is the
+Kotlin runtime of the local LLM's second engine (piece M2 of the
+LiteRT-LM migration): it serves `.litertlm` models behind the
+`LocalLlmRunner` seam while the llama.cpp engine keeps the GGUF path,
+until M4 retires the old stack. The maintainer adopted it on 2026-12-25,
+replacing llama.cpp as the house LLM runtime going forward, under the
+house library policy: a library that contributes, eases and accelerates
+the work is used, on the single condition that it carries no known
+vulnerabilities, checked at adoption and recorded. The adoption check of
+2026-12-25 queried the OSV database (which aggregates the GitHub
+Advisory Database and the Maven-ecosystem advisories) for
+`com.google.ai.edge.litertlm:litertlm-android` at 0.20.1 and for the new
+transitives the adoption resolves (`com.google.ai.edge.litert:litert`
+and `:litert-gpu` 2.4.1, `com.google.code.gson:gson` 2.14.0,
+`org.jetbrains.kotlin:kotlin-reflect` 2.4.0 and
+`org.jetbrains.kotlinx:kotlinx-coroutines-android` 1.11.0): **no known
+vulnerabilities were returned for any of them**. The version is pinned
+deliberately: 0.20.1 is the release Project Mountain runs and has
+proven on-device, and the later 0.21.0 has a consumer-reported
+manifest-merge error on file (escoba M1 fixing file). Its AAR declares
+minSdk 24 (the app floor is 26) and ships arm64-v8a and x86_64 native
+libraries (the app ships arm64-v8a). The resolved inventory above was
+regenerated before this adoption; its counts are refreshed at the next
+`:app:generateLicenseReport` regeneration (§8).
+
 `com.android.compose.screenshot:screenshot-test-gradle-plugin` and
 `com.android.tools.screenshot:screenshot-validation-api` **0.0.1-alpha16**
 ([Compose Preview Screenshot Testing](https://developer.android.com/studio/preview/compose-screenshot-testing),
