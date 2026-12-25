@@ -995,6 +995,9 @@ standing practice, continuously:
   house material — Verdigrís, M3 Expressive, Frosted Glass —
   wherever they diverge; the skill judges structure and
   attention, the house owns the look.
+- Rust work (the ASR glue and aura-core): `rust-skills`, the
+  rule set for the project's pinned toolchain (Rust 1.100,
+  2024 edition) — idioms, error handling, ownership, perf.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
