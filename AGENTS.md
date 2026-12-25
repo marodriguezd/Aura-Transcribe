@@ -995,6 +995,9 @@ standing practice, continuously:
   house material — Verdigrís, M3 Expressive, Frosted Glass —
   wherever they diverge; the skill judges structure and
   attention, the house owns the look.
+- LiteRT-LM work (the LLM stage): `litert-lm`, Google's official
+  skill for the runtime — Engine/Conversation lifecycle, .litertlm
+  models, backends and the manifest entries.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
