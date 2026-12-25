@@ -114,8 +114,7 @@ object AuraStateGeometry {
  *    there is nothing to confirm until the result lands — the
  *    confirm slot stands empty, at its fixed place, waiting.
  *
- * Pure and JVM-tested (`AuraStateGrammarTest`); the composable
- * that paints it is [AuraStatePanel].
+ * Pure and JVM-tested (`AuraStateGrammarTest`).
  */
 object AuraStateGrammar {
 
