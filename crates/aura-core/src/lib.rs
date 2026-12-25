@@ -14,7 +14,7 @@ pub use corrector::{
 pub use phonetic::{collapse_duplicates, levenshtein_distance, phonetic_distance, phonetic_key};
 pub use proximity::{
     PROXIMITY_THRESHOLD, ProximityEntry, Substitution, apply_custom_words, apply_entry_groups,
-    apply_entry_groups_with_substitutions, echoes_vocabulary, soundex,
+    apply_entry_groups_with_substitutions, soundex,
 };
 
 #[cfg(test)]
