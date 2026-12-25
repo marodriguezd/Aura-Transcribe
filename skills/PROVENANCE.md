@@ -10,6 +10,7 @@ the project (AGENTS.md §17), not an external extra.
 | ui-ux-pro-max | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | b8226e237e5815461b704137c615b7140033b2b7 | MIT (ui-ux-pro-max/LICENSE) |
 | litert-lm | https://github.com/android/skills (device-ai/litert/litert-lm) | c3391a1fd07434c7d4e4b34838cbca26e5f569d0 | Apache-2.0 (LICENSE.android-skills) |
 | rust-skills | https://github.com/leonardomso/rust-skills | 0e94a9e517cb2539bfd30694f5d785f610c27374 | MIT (LICENSE.leonardomso-rust-skills) |
+| clean-code-principles | https://github.com/AsyrafHussin/agent-skills (skills/clean-code-principles, skill v1.0.3) | a57920e5dc3d460335677758a92ec7da0f5bb862 | MIT (LICENSE.asyrafhussin-agent-skills) |
 
 Update by re-vendoring from upstream and bumping the revision here;
 do not edit a vendored skill in place — local adaptations belong in

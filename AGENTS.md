@@ -1001,6 +1001,8 @@ standing practice, continuously:
 - Rust work (the ASR glue and aura-core): `rust-skills`, the
   rule set for the project's pinned toolchain (Rust 1.100,
   2024 edition) — idioms, error handling, ownership, perf.
+- Architecture and SOLID review: `clean-code-principles` —
+  the design-principles check for refactors and new structure.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
