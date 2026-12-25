@@ -36,7 +36,10 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * exactly once. Tokens live in [AuraGlass]; the decided recipe is
  * the slate-green tint dominant at [GlassStrength.Standard]
  * opacity, a 1 dp edge hairline, a soft sheen from the top, and
- * squircle corners.
+ * squircle corners. (The quantities are the frosted-glass
+ * reference's since spike 2, 2026-12-25 — see [AuraGlass]: the
+ * tint band, the gradient edge and the matte veil supersede the
+ * board's numbers; the chain below is unchanged.)
  *
  * **Painting is `BubbleSurface`'s chain** (the bubble window's
  * surface from the 1.3.1 hotfix), extended with the tint alpha and
@@ -123,6 +126,7 @@ fun AuraGlassSurface(
     shape: Shape = AuraSquircleLarge,
     strength: GlassStrength = GlassStrength.Standard,
     backdrop: Boolean = false,
+    blurRadius: Dp = AuraGlass.BLUR_BEHIND_RADIUS_DP.dp,
     flat: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     shadowElevation: Dp = 0.dp,
@@ -130,9 +134,20 @@ fun AuraGlassSurface(
     sheenAlpha: Float = AuraGlass.HIGHLIGHT_ALPHA,
     content: @Composable () -> Unit,
 ) {
+    val edgeBase = MaterialTheme.colorScheme.onSurface
     val edge = BorderStroke(
         width = AuraGlass.EdgeWidth,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = edgeAlpha),
+        // The edge is a gradient of light, not a hairline of one
+        // alpha (frosted-glass reference, spike 2, 2026-12-25):
+        // the lip carries the caller's alpha and it falls by
+        // EDGE_FALLOFF towards the base, so the surface reads as
+        // lit from above at every size.
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                edgeBase.copy(alpha = edgeAlpha),
+                edgeBase.copy(alpha = edgeAlpha * AuraGlass.EDGE_FALLOFF),
+            ),
+        ),
     )
     CompositionLocalProvider(LocalContentColor provides contentColorFor(tint)) {
         // The flat register never consumes the backdrop: in-flow
@@ -142,13 +157,14 @@ fun AuraGlassSurface(
             sourcePresent = backdropState != null,
             sdkInt = Build.VERSION.SDK_INT,
         )
-        // The house blur as a Haze style: the recipe's own radius
-        // and grain, no tint of its own — the tint chain below
-        // paints it, unchanged. Styles compare by identity in
-        // Haze, so the style is remembered once per surface.
-        val backdropStyle = remember {
+        // The house blur as a Haze style: the surface's own radius
+        // (the reference's per-seat 24/26/28 dp) and the recipe's
+        // grain, no tint of its own — the tint chain below paints
+        // it, unchanged. Styles compare by identity in Haze, so
+        // the style is remembered once per surface and radius.
+        val backdropStyle = remember(blurRadius) {
             HazeBlurStyle {
-                blurRadius(AuraGlass.BLUR_BEHIND_RADIUS_DP.dp)
+                blurRadius(blurRadius)
                 noiseFactor(AuraGlass.BACKDROP_NOISE_FACTOR)
             }
         }
@@ -205,7 +221,7 @@ fun AuraGlassSurface(
                             // always fades by HIGHLIGHT_FRACTION of the
                             // glass, whatever its size.
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = sheenAlpha),
+                                0f to AuraGlass.VEIL_COLOR.copy(alpha = sheenAlpha),
                                 AuraGlass.HIGHLIGHT_FRACTION to Color.Transparent,
                             ),
                             shape = shape,

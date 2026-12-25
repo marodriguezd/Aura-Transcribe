@@ -20,6 +20,19 @@ import androidx.compose.ui.unit.dp
  * is a subtle 1 dp hairline, and a soft sheen falls from the top.
  * Text on the glass is the scheme's `onSurface` (#ECE8E5 on dark).
  *
+ * **Retuned by the frosted-glass reference (spike 2, approved
+ * 2026-12-25).** The paragraph above is the recipe as decided on
+ * 2026-12-18; the maintainer's verdict on its rendering was that
+ * the glass read as opaque, and the approved reference replaces
+ * its quantities: the tint drops to the 35–42 % band by seat
+ * ([GlassStrength]), the edge becomes a 1 dp gradient of light
+ * (lip 30–40 % falling to 8–14 %), the sheen becomes the matte
+ * veil [VEIL_COLOR] at 9–14 %, the backdrop grain drops to
+ * 3,4–3,8 % and the backdrop blur takes a radius per seat
+ * (24/26/28 dp). What the reference keeps from `dv2-2` is the
+ * material's grammar — one recipe, squircle corners, the tint
+ * token from the scheme — and the two finishes below.
+ *
  * The tint has two finishes, split by seat (the similarity pass,
  * 2026-12-19, deciding the polish audit's parked I4): the recipe
  * above is the *floating* finish — bar, dialogs, panels and the
@@ -39,34 +52,54 @@ object AuraGlass {
     val EdgeWidth: Dp = 1.dp
 
     /**
-     * Alpha of the edge hairline, taken over the scheme's
+     * Alpha of the edge's top lip, taken over the scheme's
      * `onSurface`: a light line on the dark glass, a dark line on the
-     * derived light glass — one token, correct in both themes.
+     * derived light glass — one token, correct in both themes. The
+     * edge is a vertical gradient, not a hairline of one alpha: the
+     * lip carries this alpha and it falls to
+     * [EDGE_ALPHA] × [EDGE_FALLOFF] at the base (the approved
+     * frosted-glass reference, spike 2 of 2026-12-25: lip 30–40 %,
+     * base 8–14 %).
      */
-    const val EDGE_ALPHA: Float = 0.16f
+    const val EDGE_ALPHA: Float = 0.35f
+
+    /** How much of the edge's lip alpha survives at its base. */
+    const val EDGE_FALLOFF: Float = 0.29f
 
     /** Alpha of the top sheen where it enters the glass. */
     const val HIGHLIGHT_ALPHA: Float = 0.10f
+
+    /**
+     * The sheen's colour: the matte veil of the approved
+     * frosted-glass reference (spike 2, 2026-12-25) —
+     * `rgba(226, 244, 236, …)`, a pale Verdigrís white, not a pure
+     * white: the veil is what makes the finish read as satin
+     * rather than gloss. [HIGHLIGHT_ALPHA] and the bar's
+     * [BAR_HIGHLIGHT_ALPHA] are its alphas by seat (reference
+     * band 9–14 %).
+     */
+    val VEIL_COLOR: Color = Color(0xFFE2F4EC)
 
     /** How far down the surface the top sheen fades out. */
     const val HIGHLIGHT_FRACTION: Float = 0.45f
 
     /**
-     * The floating bar's own light, measured on Mountain's closing
-     * captures (2026-12-19, similarity pass SIM-3): Mountain's bar
-     * body is uniform — no sheen gradient at all (its top/mid/bottom
-     * lanes measure within 0,3 luminance of each other) — and its
-     * edge line sits only ≈ +4 luminance over the body, where the
-     * recipe's [EDGE_ALPHA] composes to ≈ +30. The bar therefore
-     * asks the kit for no sheen and this faint edge; every other
-     * surface keeps the recipe values, and the fallback tint chain
-     * (no backdrop) carries the same light, since both live in the
-     * shared paint.
+     * The floating bar's own light. The similarity pass (SIM-3,
+     * 2026-12-19) measured Mountain's bar as uniform — no sheen, an
+     * edge ≈ +4 luminance over the body — and the bar asked the kit
+     * for that faint light. The approved frosted-glass reference
+     * (spike 2, 2026-12-25) supersedes that reading for Aura's bar:
+     * its bar carries the recipe's matte veil and light edge like
+     * every other floating surface, at the quiet end of the
+     * reference's bands (veil 0,09–0,14, edge lip 30–40 %). The bar
+     * therefore asks for the veil's floor and an edge just under
+     * the recipe's lip; the fallback tint chain (no backdrop)
+     * carries the same light, since both live in the shared paint.
      */
-    const val BAR_HIGHLIGHT_ALPHA: Float = 0f
+    const val BAR_HIGHLIGHT_ALPHA: Float = 0.09f
 
-    /** The bar's edge alpha; see [BAR_HIGHLIGHT_ALPHA]. */
-    const val BAR_EDGE_ALPHA: Float = 0.03f
+    /** The bar's edge lip alpha; see [BAR_HIGHLIGHT_ALPHA]. */
+    const val BAR_EDGE_ALPHA: Float = 0.30f
 
     /**
      * The «blur medio» of the recipe, as the radius handed to the
@@ -88,15 +121,14 @@ object AuraGlass {
     const val BACKDROP_MIN_SDK: Int = 31
 
     /**
-     * The grain of the backdrop mode, as Haze's noise factor.
-     * Mountain's frosted bodies measure a fine grain over the blur
-     * (the polish audit's sheet patches: pixel sd ≈ 12 on empty
-     * areas); the noise is what keeps a blurred flat field from
-     * banding. The factor is the library's own default, taken as a
-     * house token so the recipe states it instead of inheriting it
-     * silently.
+     * The grain of the backdrop mode, as Haze's noise factor: the
+     * fine matte grain of the approved frosted-glass reference
+     * (spike 2, 2026-12-25: 3,4–3,8 %), far below the library's own
+     * default of 0,15 — the noise is what keeps a blurred flat
+     * field from banding, and the reference's satin finish asks
+     * for a whisper of it, not a texture.
      */
-    const val BACKDROP_NOISE_FACTOR: Float = 0.15f
+    const val BACKDROP_NOISE_FACTOR: Float = 0.036f
 
     /**
      * Whether a surface in backdrop mode paints a captured,
@@ -111,14 +143,23 @@ object AuraGlass {
 }
 
 /**
- * How much of what sits behind the glass shows through the tint.
- * [Standard] is the decided recipe; the neighbours exist so a
- * surface can ask for a quieter or a more private glass without
- * inventing its own alpha (the subtitle strip and the IME panel are
- * the expected consumers, in their own passes).
+ * How much of what sits behind the glass the tint lets through.
+ * The band is the approved frosted-glass reference's (spike 2,
+ * 2026-12-25): the tint `#1A1B23` at 35–42 % by seat — [Subtle]
+ * the bubble's 35 %, [Standard] the cards' 40 %, [Strong] the IME
+ * sheet's 42 %. (The floating bar's nominal 38 % rides [Standard]:
+ * two points inside the reference's own tolerance, one strength
+ * fewer to keep.) Before the reference, the band sat at
+ * 0,74/0,84/0,93 and the glass read as opaque slate; the
+ * reference's whole point is that the background shows through.
+ * The neighbours still exist so a surface can ask for a quieter
+ * or a more private glass without inventing its own alpha (the
+ * bubble card picks between the two ends by whether cross-window
+ * blur is live; the IME panel takes [Subtle] for its keys and
+ * [Strong] is the sheet's seat when a surface asks for it).
  */
 enum class GlassStrength(val tintAlpha: Float) {
-    Subtle(0.74f),
-    Standard(0.84f),
-    Strong(0.93f),
+    Subtle(0.35f),
+    Standard(0.40f),
+    Strong(0.42f),
 }

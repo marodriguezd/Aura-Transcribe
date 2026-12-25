@@ -226,9 +226,12 @@ class HomeVisualContractTest {
         // (SIM-3, same day) adds the measured corner and light:
         // the bar's shape is the circular AuraBarShape (Mountain's
         // corner fits a circle at ≈24 dp, not the house
-        // squircle), and the bar asks the kit for Mountain's
-        // uniform body — no sheen, a barely-present edge — through
-        // the BAR_* alphas.
+        // squircle), and the bar asks the kit for its own light
+        // through the BAR_* alphas — since the frosted-glass
+        // reference (spike 2, 2026-12-25) that light is the
+        // recipe's matte veil and gradient edge at the quiet end
+        // of the reference's bands, re-pinned here from the
+        // similarity pass's no-sheen / barely-present-edge values.
         val source = mainSource("ui/components/AuraBottomBar.kt")
         assertTrue(
             source.contains("tint = MaterialTheme.colorScheme.surfaceContainerHigh")
@@ -239,8 +242,8 @@ class HomeVisualContractTest {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("val AuraBarShape: Shape = RoundedCornerShape(24.dp)"))
         val glass = mainSource("ui/theme/Glass.kt")
-        assertTrue(glass.contains("const val BAR_HIGHLIGHT_ALPHA: Float = 0f"))
-        assertTrue(glass.contains("const val BAR_EDGE_ALPHA: Float = 0.03f"))
+        assertTrue(glass.contains("const val BAR_HIGHLIGHT_ALPHA: Float = 0.09f"))
+        assertTrue(glass.contains("const val BAR_EDGE_ALPHA: Float = 0.30f"))
         assertTrue(source.contains("Modifier.size(24.dp)"))
         val blockStart = source.indexOf("AuraSelectedIndicator(selected = isSelected)")
         assertTrue(blockStart >= 0)
