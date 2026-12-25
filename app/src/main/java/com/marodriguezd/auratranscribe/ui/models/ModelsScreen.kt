@@ -1277,7 +1277,7 @@ private fun ModelsScreenPreviewContent() {
                 ModelRowState("canary-180m-flash-Q4_K_M.gguf", "139 MB", null, false),
             ),
             activePackLine = "Active pack: Standard",
-            llmSummary = "Qwen3 0.6B",
+            llmSummary = "Qwen3.5 0.8B",
             languageLabels = listOf("Automatic", "English (en-US)", "Español (es-ES)"),
             latencyLabels = listOf("Balanced", "Fast", "Faster", "Lowest"),
             threadsLabels = listOf("Automatic", "2", "4"),

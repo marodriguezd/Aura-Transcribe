@@ -959,7 +959,7 @@ private fun SettingsScreenPreviewContent() {
             micMode = AudioDeviceManager.MIC_MODE_AUTO,
             micDeviceText = "Active device: Phone microphone",
             modelStatus = "Ready",
-            localLlmName = "Qwen3 0.6B",
+            localLlmName = "Qwen3.5 0.8B",
             idleUnload = DeviceMemoryPolicy.IdleUnloadPreference.TWO_MINUTES,
             autoRecord = true,
             recordBackground = true,
