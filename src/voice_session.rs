@@ -106,6 +106,140 @@ impl VoiceSessionSlot {
     }
 }
 
+/// The five JNI exports every voice-session bridge shares, generated
+/// once here instead of being spelled out per surface (the floating
+/// overlay, the IME and the recognize activity differ only in the
+/// parameters `voice_bridge!` passes). The exported symbol is pinned
+/// by `export_name` built from the Java class name, so the symbols in
+/// the shipped library are exactly the ones the literal exports used
+/// to declare; `scripts/check_jni_parity.py` expands the invocations
+/// against this definition.
+///
+/// The two `*_clears_context` parameters name the `clear_context`
+/// argument of [`VoiceSessionSlot::cleanup`] and
+/// [`VoiceSessionSlot::start`] for that surface: the overlay and the
+/// IME clear the ephemeral context when a session is torn down, the
+/// recognize activity clears it when a recording starts.
+macro_rules! voice_bridge_core {
+    (
+        state: $state:ident,
+        class: $class:ident,
+        cleanup_clears_context: $cleanup_clears_context:expr,
+        start_clears_context: $start_clears_context:expr
+    ) => {
+        static $state: $crate::voice_session::VoiceSessionSlot =
+            $crate::voice_session::VoiceSessionSlot::new();
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_initNative"))]
+        pub unsafe extern "system" fn jni_init_native(
+            env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+            service: jni::objects::JObject,
+        ) {
+            $state.init(env, service);
+        }
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_cleanupNative"))]
+        pub unsafe extern "system" fn jni_cleanup_native(
+            _env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+        ) {
+            $state.cleanup($cleanup_clears_context);
+        }
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_startRecording"))]
+        pub unsafe extern "system" fn jni_start_recording(
+            env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+            auto_stop: jni::sys::jboolean,
+            session_id: jni::sys::jint,
+        ) {
+            $state.start(env, auto_stop != 0, session_id, $start_clears_context);
+        }
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_stopRecording"))]
+        pub unsafe extern "system" fn jni_stop_recording(
+            env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+        ) {
+            $state.stop(env);
+        }
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_cancelRecording"))]
+        pub unsafe extern "system" fn jni_cancel_recording(
+            env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+        ) {
+            $state.cancel(env);
+        }
+    };
+}
+
+pub(crate) use voice_bridge_core;
+
+/// One voice-session JNI bridge: the shared exports from
+/// `voice_bridge_core!`, plus — only with the trailing
+/// `with_ephemeral_context` marker — the `setEphemeralContext` export
+/// the overlay and the IME declare (the recognize activity does not).
+macro_rules! voice_bridge {
+    (
+        state: $state:ident,
+        class: $class:ident,
+        cleanup_clears_context: $cleanup_clears_context:expr,
+        start_clears_context: $start_clears_context:expr,
+        with_ephemeral_context
+    ) => {
+        $crate::voice_session::voice_bridge_core! {
+            state: $state,
+            class: $class,
+            cleanup_clears_context: $cleanup_clears_context,
+            start_clears_context: $start_clears_context
+        }
+
+        /// # Safety
+        /// Called from the JVM through JNI: every argument must satisfy the
+        /// JNI contract of the corresponding Java `native` declaration.
+        #[unsafe(export_name = concat!("Java_com_marodriguezd_auratranscribe_", stringify!($class), "_setEphemeralContext"))]
+        pub unsafe extern "system" fn jni_set_ephemeral_context(
+            mut env: jni::JNIEnv,
+            _class: jni::objects::JClass,
+            context: jni::objects::JString,
+        ) {
+            $crate::jni_util::set_ephemeral_context_from_jstring(&mut env, context);
+        }
+    };
+    (
+        state: $state:ident,
+        class: $class:ident,
+        cleanup_clears_context: $cleanup_clears_context:expr,
+        start_clears_context: $start_clears_context:expr
+    ) => {
+        $crate::voice_session::voice_bridge_core! {
+            state: $state,
+            class: $class,
+            cleanup_clears_context: $cleanup_clears_context,
+            start_clears_context: $start_clears_context
+        }
+    };
+}
+
+pub(crate) use voice_bridge;
+
 pub fn init_session(env: JNIEnv, target: JObject) -> Option<VoiceSessionState> {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
