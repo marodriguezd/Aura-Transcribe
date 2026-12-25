@@ -25,6 +25,7 @@ import com.marodriguezd.auratranscribe.ui.models.ModelsState
 import com.marodriguezd.auratranscribe.ui.models.PackRowState
 import com.marodriguezd.auratranscribe.ui.models.PickRowState
 import com.marodriguezd.auratranscribe.ui.models.RecommendationsRows
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -140,68 +141,70 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         state = ModelsState(llmSummary = getString(R.string.pp_local_model_none))
         setContent {
             AuraTheme {
-                ModelsScreen(
-                    state = state,
-                    cloudUrl = cloudUrl,
-                    cloudModel = cloudModel,
-                    cloudKey = cloudKey,
-                    links = linksDialog,
-                    recommendations = recommendationsDialog,
-                    engineOptions = engineOptionsDialog,
-                    deleteTarget = deleteTarget,
-                    importBadVisible = importBadVisible,
-                    unverifiedPackTitle = unverifiedPackTitle,
-                    onBack = { finish() },
-                    onModelSelect = { name ->
-                        if (name != readConfig(MarkerStore.ACTIVE_MODEL)) selectModel(name)
-                    },
-                    onModelDelete = { name -> confirmDelete(name) },
-                    onDeleteConfirm = {
-                        val target = deleteTarget
-                        deleteTarget = null
-                        if (target != null) deleteModelFile(target)
-                    },
-                    onDeleteDismiss = { deleteTarget = null },
-                    onDownloadCancel = { ModelDownloadService.cancelDownload(this) },
-                    onRecommendationsClick = { showRecommendationsDialog() },
-                    onPackClick = { index ->
-                        val packState = recommendationPackStates[index]
-                        recommendationsDialog = null
-                        onPackTapped(packState)
-                    },
-                    onPickClick = { index ->
-                        recommendationsDialog = null
-                        onRecommendedPackTapped(RECOMMENDED_PACKS[index])
-                    },
-                    onRecommendationsDismiss = { recommendationsDialog = null },
-                    onImportClick = { pickModelLauncher.launch(arrayOf("*/*")) },
-                    onImportBadDismiss = { importBadVisible = false },
-                    onLinksClick = { showLinksDialog() },
-                    onLinkClick = { index -> onLinkClicked(index) },
-                    onLinksDismiss = { linksDialog = null },
-                    onEngineOptionClick = { index -> onEngineOptionSelected(index) },
-                    onEngineOptionsDismiss = { engineOptionsDialog = null },
-                    onUnverifiedConfirm = { confirmUnverifiedPack() },
-                    onUnverifiedDismiss = {
-                        unverifiedPackTitle = null
-                        pendingUnverifiedPack = null
-                    },
-                    onManageLlmClick = { localModels?.showModelsDialog() },
-                    onLanguageSelect = { index -> onLanguageSelected(index) },
-                    onTranslateChange = { checked -> onTranslateChange(checked) },
-                    onLatencySelect = { index -> onLatencySelected(index) },
-                    onThreadsSelect = { index -> onThreadsSelected(index) },
-                    onBackendSelect = { index -> onBackendSelected(index) },
-                    onCloudEngineSelect = { index -> onCloudEngineSelected(index) },
-                    onCloudProviderSelect = { index -> onCloudProviderSelected(index) },
-                    onCloudUrlChange = { cloudUrl = it },
-                    onCloudModelChange = { cloudModel = it },
-                    onCloudKeyChange = { cloudKey = it },
-                    onCloudSaveClick = { saveCloudAsr() },
-                    onCloudOpenFileClick = {
-                        startActivity(Intent(this, TranscribeFileActivity::class.java))
-                    },
-                )
+                AuraAuroraShell {
+                    ModelsScreen(
+                        state = state,
+                        cloudUrl = cloudUrl,
+                        cloudModel = cloudModel,
+                        cloudKey = cloudKey,
+                        links = linksDialog,
+                        recommendations = recommendationsDialog,
+                        engineOptions = engineOptionsDialog,
+                        deleteTarget = deleteTarget,
+                        importBadVisible = importBadVisible,
+                        unverifiedPackTitle = unverifiedPackTitle,
+                        onBack = { finish() },
+                        onModelSelect = { name ->
+                            if (name != readConfig(MarkerStore.ACTIVE_MODEL)) selectModel(name)
+                        },
+                        onModelDelete = { name -> confirmDelete(name) },
+                        onDeleteConfirm = {
+                            val target = deleteTarget
+                            deleteTarget = null
+                            if (target != null) deleteModelFile(target)
+                        },
+                        onDeleteDismiss = { deleteTarget = null },
+                        onDownloadCancel = { ModelDownloadService.cancelDownload(this) },
+                        onRecommendationsClick = { showRecommendationsDialog() },
+                        onPackClick = { index ->
+                            val packState = recommendationPackStates[index]
+                            recommendationsDialog = null
+                            onPackTapped(packState)
+                        },
+                        onPickClick = { index ->
+                            recommendationsDialog = null
+                            onRecommendedPackTapped(RECOMMENDED_PACKS[index])
+                        },
+                        onRecommendationsDismiss = { recommendationsDialog = null },
+                        onImportClick = { pickModelLauncher.launch(arrayOf("*/*")) },
+                        onImportBadDismiss = { importBadVisible = false },
+                        onLinksClick = { showLinksDialog() },
+                        onLinkClick = { index -> onLinkClicked(index) },
+                        onLinksDismiss = { linksDialog = null },
+                        onEngineOptionClick = { index -> onEngineOptionSelected(index) },
+                        onEngineOptionsDismiss = { engineOptionsDialog = null },
+                        onUnverifiedConfirm = { confirmUnverifiedPack() },
+                        onUnverifiedDismiss = {
+                            unverifiedPackTitle = null
+                            pendingUnverifiedPack = null
+                        },
+                        onManageLlmClick = { localModels?.showModelsDialog() },
+                        onLanguageSelect = { index -> onLanguageSelected(index) },
+                        onTranslateChange = { checked -> onTranslateChange(checked) },
+                        onLatencySelect = { index -> onLatencySelected(index) },
+                        onThreadsSelect = { index -> onThreadsSelected(index) },
+                        onBackendSelect = { index -> onBackendSelected(index) },
+                        onCloudEngineSelect = { index -> onCloudEngineSelected(index) },
+                        onCloudProviderSelect = { index -> onCloudProviderSelected(index) },
+                        onCloudUrlChange = { cloudUrl = it },
+                        onCloudModelChange = { cloudModel = it },
+                        onCloudKeyChange = { cloudKey = it },
+                        onCloudSaveClick = { saveCloudAsr() },
+                        onCloudOpenFileClick = {
+                            startActivity(Intent(this, TranscribeFileActivity::class.java))
+                        },
+                    )
+                }
             }
         }
 
