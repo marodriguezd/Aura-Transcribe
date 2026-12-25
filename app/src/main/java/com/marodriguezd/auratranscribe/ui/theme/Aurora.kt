@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 
 /**
  * The aurora canvas of the frosted-glass reference (spike 2,
@@ -142,7 +143,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.filament(
     pivot: Offset,
     bandHeight: Float,
 ) {
-    withTransform({ rotate(degrees = -16f, pivot = pivot) }) {
+    rotate(degrees = -16f, pivot = pivot) {
         drawRect(
             brush = Brush.horizontalGradient(
                 colors = listOf(
