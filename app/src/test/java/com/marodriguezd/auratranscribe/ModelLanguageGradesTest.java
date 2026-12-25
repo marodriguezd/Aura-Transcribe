@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class ModelLanguageGradesTest {
 
@@ -109,6 +110,40 @@ public class ModelLanguageGradesTest {
                 ModelLanguageGrades.fastestFor("zh"));
         assertEquals(ModelLanguageGrades.WHISPER_SMALL,
                 ModelLanguageGrades.fastestFor("pt"));
+    }
+
+    @Test
+    public void sizesDeriveFromTheDownloadCatalog() {
+        // One source of truth: the size fastestFor() sorts by is the
+        // catalog's pinned byte size for every downloadable model, so
+        // the two tables can never diverge again (the grades table
+        // once carried Canary at 210 MB against the catalog's
+        // 139,223,744 bytes, and Cohere at 481 MB against 283,641,920).
+        for (ModelDownloadCatalog.Entry entry : ModelDownloadCatalog.entries()) {
+            assertEquals(entry.sizeBytes,
+                    ModelLanguageGrades.sizeBytesFor(entry.key));
+        }
+        // The Turbo has no catalog entry (hand-imported files only):
+        // it keeps its own approximate size, still a heavyweight.
+        assertTrue(ModelLanguageGrades.sizeBytesFor(ModelLanguageGrades.WHISPER_TURBO)
+                > ModelLanguageGrades.sizeBytesFor(ModelLanguageGrades.COHERE));
+        assertEquals(Long.MAX_VALUE,
+                ModelLanguageGrades.sizeBytesFor("no-such-model"));
+    }
+
+    @Test
+    public void fastestWithCatalogSizesKeepsTheSameWinners() {
+        // With the derived byte sizes the closest calls still land
+        // where the old approximate table put them: German only has
+        // Canary below Whisper Small, Japanese is SenseVoice's, and
+        // Italian stays Whisper Small's (269,751,136 < Cohere's
+        // 283,641,920 — the old table had Cohere at 481 MB).
+        assertEquals(ModelLanguageGrades.CANARY_180M,
+                ModelLanguageGrades.fastestFor("de"));
+        assertEquals(ModelLanguageGrades.SENSEVOICE,
+                ModelLanguageGrades.fastestFor("ja"));
+        assertEquals(ModelLanguageGrades.WHISPER_SMALL,
+                ModelLanguageGrades.fastestFor("it"));
     }
 
     @Test

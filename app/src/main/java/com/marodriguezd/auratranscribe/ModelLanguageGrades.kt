@@ -74,17 +74,12 @@ object ModelLanguageGrades {
     // SenseVoice Small: Mandarin, Cantonese, English, Japanese, Korean.
     private val SENSEVOICE_LANGUAGES = arrayOf("zh", "yue", "en", "ja", "ko")
 
-    // Approximate download sizes in MB, used only to pick the smallest
-    // (usually fastest on a phone) model that supports a language.
-    private const val SIZE_PARAKEET_110M = 135
-    private const val SIZE_CANARY_180M = 210
-    private const val SIZE_SENSEVOICE = 241
-    private const val SIZE_WHISPER_SMALL = 257
-    private const val SIZE_PARAKEET_V3 = 485
-    private const val SIZE_NEMOTRON = 496
-    private const val SIZE_WHISPER_TURBO = 845
-    private const val SIZE_QWEN3_ASR = 850
-    private const val SIZE_COHERE = 481
+    // Approximate size of the one model with no catalog entry: the
+    // Turbo left the downloadable catalog (AGENTS.md §9) and only
+    // reaches the app as a hand-imported file, so there is no pinned
+    // size to derive from. The value only has to keep it the
+    // heavyweight it is next to the derived sizes below.
+    private const val SIZE_WHISPER_TURBO_BYTES = 845_000_000L
 
     private val ALL_MODEL_KEYS = arrayOf(
         PARAKEET_110M, CANARY_180M, SENSEVOICE, WHISPER_SMALL, NEMOTRON,
@@ -138,19 +133,19 @@ object ModelLanguageGrades {
         }
     }
 
-    private fun sizeMbFor(modelKey: String): Int =
-        when (modelKey) {
-            PARAKEET_110M -> SIZE_PARAKEET_110M
-            CANARY_180M -> SIZE_CANARY_180M
-            SENSEVOICE -> SIZE_SENSEVOICE
-            WHISPER_SMALL -> SIZE_WHISPER_SMALL
-            PARAKEET_V3 -> SIZE_PARAKEET_V3
-            NEMOTRON -> SIZE_NEMOTRON
-            WHISPER_TURBO -> SIZE_WHISPER_TURBO
-            QWEN3_ASR -> SIZE_QWEN3_ASR
-            COHERE -> SIZE_COHERE
-            else -> Int.MAX_VALUE
-        }
+    /**
+     * Exact download size of a model in bytes, derived from the one
+     * pinned table — [ModelDownloadCatalog] — so the sizes here can
+     * never diverge from the pinned sizes the downloader checks
+     * every download against.
+     * The Turbo is not in that catalog (see [SIZE_WHISPER_TURBO_BYTES])
+     * and unknown keys sort last.
+     */
+    @JvmStatic
+    fun sizeBytesFor(modelKey: String): Long {
+        if (modelKey == WHISPER_TURBO) return SIZE_WHISPER_TURBO_BYTES
+        return ModelDownloadCatalog.forKey(modelKey)?.sizeBytes ?: Long.MAX_VALUE
+    }
 
     /** Smallest model that supports the language, or null if none does. */
     @JvmStatic
@@ -160,7 +155,7 @@ object ModelLanguageGrades {
             val grade = gradeFor(key, languageTag)
             if (grade == Grade.F || grade == Grade.UNKNOWN) continue
             val current = best
-            if (current == null || sizeMbFor(key) < sizeMbFor(current)) best = key
+            if (current == null || sizeBytesFor(key) < sizeBytesFor(current)) best = key
         }
         return best
     }
