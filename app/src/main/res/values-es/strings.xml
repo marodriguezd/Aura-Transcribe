@@ -474,8 +474,6 @@
     <string name="floating_tutorial_dismiss">Entendido</string>
     <string name="floating_session_limit_warning">Queda 1 minuto de dictado</string>
     <string name="floating_action_more">Más acciones</string>
-    <string name="floating_bubble_mode_compact">Burbuja compacta</string>
-    <string name="floating_bubble_mode_expanded">Tarjeta expandida</string>
     <string name="floating_overlay_permission_title">Permiso de superposición requerido</string>
     <string name="floating_overlay_permission_msg">Concede el permiso de Mostrar sobre otras aplicaciones para usar la burbuja flotante de dictado.</string>
     <string name="restricted_guide_title">Un paso extra de Android</string>

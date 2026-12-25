@@ -114,13 +114,6 @@ class FloatingOverlayService : Service() {
     internal var mMainHandler: Handler? = null
     private val mSession = OverlaySessionController()
 
-    /** Expanded card or compact pill while streaming (OverlayBubbleMode).
-     * Default COMPACT (capsule-first) until the marker is read; the marker
-     * is loaded off the main thread, like the bubble position. Only a
-     * stored "expanded" — written solely by the mode button, so always an
-     * explicit user choice — switches a session to the card. */
-    private var mBubbleMode: OverlayBubbleMode.Mode = OverlayBubbleMode.Mode.COMPACT
-
     /** Latest real partial of the running session, or null. Recorded as
      * session data only: since 2026-12-11 the floating card never renders
      * transcript text (waveform and state glyphs only, Miguel's design
@@ -178,7 +171,6 @@ class FloatingOverlayService : Service() {
         mDismiss = OverlayDismissTarget(this)
         mScope = OverlayScopeController(this)
         refreshSnippetsAsync()
-        loadBubbleMode()
         initSnooze()
         if (!hasStartPermissions() || !startNativeForeground()) return
         attachOverlayView()
@@ -417,7 +409,6 @@ class FloatingOverlayService : Service() {
                         }
                     },
                     onPpChange = { checked -> onPostProcessToggleChanged(checked) },
-                    onModeClick = { toggleBubbleMode() },
                     onCancelClick = { cancelCurrentTranscription() },
                     onCloseClick = { collapsePanel() },
                     onRecordRowClick = {
@@ -436,7 +427,6 @@ class FloatingOverlayService : Service() {
         createWindowParams()
         installPillTouchListener()
         refreshChrome()
-        updateModeButton()
         syncPostProcessToggle()
         mWindowManager?.addView(mOverlayView, mParams)
         mLastScreenWidth = getRealScreenWidth()
@@ -849,82 +839,11 @@ class FloatingOverlayService : Service() {
     private fun onRestingPillTap() {
         if (handlePendingResult()) return
         // A tap on the resting bubble starts dictating at once, on the
-        // three-piece capsule — in both modes. The stored mode never
-        // opens the card at session start (OverlayBubbleMode
-        // .opensCardAtSessionStart is always false); the card appears
-        // only on a mid-session expand or when the final text needs
-        // review.
+        // three-piece capsule; the card appears only on a mid-session
+        // expand or when the final text needs review.
         startRecordingSession()
     }
 
-    /** Loads the persisted bubble mode off the main thread; COMPACT until then. */
-    private fun loadBubbleMode() {
-        val reader = mPositionWriter
-        if (reader == null || reader.isShutdown) return
-        reader.execute {
-            var saved: String? = null
-            try {
-                saved = MarkerFileHelper.readString(
-                    applicationContext, OverlayBubbleMode.MARKER, null
-                )
-            } catch (t: RuntimeException) {
-                Log.w(TAG, "Could not read the bubble mode", t)
-            }
-            val value = saved
-            val handler = mMainHandler ?: return@execute
-            handler.post {
-                if (!mIsDestroyed) {
-                    mBubbleMode = OverlayBubbleMode.parse(value)
-                    updateModeButton()
-                }
-            }
-        }
-    }
-
-    private fun saveBubbleMode() {
-        val writer = mPositionWriter
-        if (writer == null || writer.isShutdown) return
-        val value = OverlayBubbleMode.serialize(mBubbleMode)
-        writer.execute {
-            try {
-                MarkerFileHelper.writeString(
-                    applicationContext, OverlayBubbleMode.MARKER, value
-                )
-            } catch (t: RuntimeException) {
-                Log.w(TAG, "Could not save the bubble mode", t)
-            }
-        }
-    }
-
-    /**
-     * Quick switch between the expanded card and the compact pill, from the
-     * card's action strip. The choice persists (it drives this button's
-     * label and the next mid-session switch) and applies immediately to a
-     * running session: switching to compact collapses the card back to
-     * the pill without stopping, switching to expanded opens the card on
-     * the partials received so far. It no longer decides where the next
-     * session starts — every session starts on the capsule.
-     */
-    private fun toggleBubbleMode() {
-        mBubbleMode = OverlayBubbleMode.toggle(mBubbleMode)
-        saveBubbleMode()
-        updateModeButton()
-        if (mSession.isRecording() || mSession.isResultPending()) {
-            if (mBubbleMode == OverlayBubbleMode.Mode.COMPACT && isPanelVisible()) {
-                collapsePanel()
-            } else if (mBubbleMode == OverlayBubbleMode.Mode.EXPANDED
-                && !isPanelVisible()
-            ) {
-                expandPanel()
-            }
-        }
-    }
-
-    /** The button offers the mode it switches to, so its label is the action. */
-    private fun updateModeButton() {
-        val expanded = mBubbleMode == OverlayBubbleMode.Mode.EXPANDED
-        pushCardState { it.copy(expandedMode = expanded) }
-    }
 
     private fun onPillTap() {
         if (handlePendingResult()) return
@@ -1477,15 +1396,11 @@ class FloatingOverlayService : Service() {
         refreshChrome()
         AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         stopRecording()
-        // The result is in flight: processing stays on the capsule in both
-        // modes (OverlayBubbleMode.opensCardOnProcessing is false) — the
+        // The result is in flight: processing stays on the capsule — the
         // dimmed waveform plus the spinner in the right circle, with [X]
         // cancelling the pending result, like the Wispr Flow capsule. The
         // card opens later, on the final text, only if it needs review
-        // (deliverFinalText). In expanded mode the card is already open.
-        if (OverlayBubbleMode.opensCardOnProcessing(mBubbleMode) && !isPanelVisible()) {
-            expandPanel()
-        }
+        // (deliverFinalText).
     }
 
     private fun cancelCurrentTranscription() {
@@ -1678,7 +1593,7 @@ class FloatingOverlayService : Service() {
             openCopyWindow(text)
         }
         var cardVisible = isPanelVisible()
-        if (!cardVisible && OverlayBubbleMode.opensCardOnFinalText(delivery)) {
+        if (!cardVisible && OverlayDelivery.opensCardOnFinalText(delivery)) {
             // Capsule-first: processing stayed on the pill, and the only
             // final text that still opens the card is one that landed
             // nowhere (FAILED) — an error that needs the card's

@@ -654,7 +654,7 @@ exists in this project) — device verification covers it.
 `OverlaySnoozeControllerTest`, `OverlayDismissTargetTest`,
 `OverlayWindowGeometryTest`, `OverlayBubblePositionTest`,
 `OverlayDeliveryTest`, `InputFieldHeuristicTest`,
-`DictationSessionLimitTest`, `FloatingOverlayTest`, `OverlayBubbleModeTest`,
+`DictationSessionLimitTest`, `FloatingOverlayTest`,
 `WindowStateFocusPolicyTest`.
 On-device behaviour (One UI inset quirks, real focus events) remains
 device-verified — **discipline only** at that layer.

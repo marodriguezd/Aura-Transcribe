@@ -63,4 +63,19 @@ public class OverlayDeliveryTest {
         assertEquals(OverlayDelivery.Action.PILL_PASTE,
                 OverlayDelivery.afterAttempt(OverlayDelivery.Kind.FAILED, false));
     }
+
+    @Test
+    public void onlyAFailedDeliveryOpensTheCardOnTheFinalText() {
+        // Inserted confirms on the pill; copied returns the pill to
+        // standby with its paste badge (Wispr Flow: no card, the text
+        // waits on the clipboard and a tap pastes it). Only a delivery
+        // that landed nowhere opens the card — an error needs its
+        // explanation and its Insert action.
+        assertFalse(OverlayDelivery.opensCardOnFinalText(
+                OverlayDelivery.Kind.INSERTED));
+        assertFalse(OverlayDelivery.opensCardOnFinalText(
+                OverlayDelivery.Kind.COPIED));
+        assertTrue(OverlayDelivery.opensCardOnFinalText(
+                OverlayDelivery.Kind.FAILED));
+    }
 }
