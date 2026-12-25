@@ -370,7 +370,7 @@
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">选择语音模型</string>
     <string name="model_choice_body">未包含任何模型。根据你的听写方式选择语音模型，或选择推荐模型包，一次获得语音与 AI 清理。</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
     <string name="model_choice_for_bubble">用于悬浮气泡</string>
     <string name="model_choice_for_keyboard">用于键盘和实时听写</string>

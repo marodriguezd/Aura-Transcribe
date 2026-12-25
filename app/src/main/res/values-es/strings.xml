@@ -367,7 +367,7 @@
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
     <string name="model_choice_body">No se incluye ningún modelo. Elige un modelo de voz según cómo dictes, o el pack recomendado para tener voz y limpieza con IA juntos.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en vivo · mejor para el IME y el dictado en vivo</string>
     <string name="model_choice_for_bubble">Para la burbuja flotante</string>
     <string name="model_choice_for_keyboard">Para el teclado y el dictado en vivo</string>
