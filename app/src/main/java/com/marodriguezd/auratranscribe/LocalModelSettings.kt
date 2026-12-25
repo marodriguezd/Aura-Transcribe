@@ -395,7 +395,27 @@ internal class LocalModelSettings(
         if (host.isGone()) return
         val transition = snapshot.status != lastDownloadStatus
         lastDownloadStatus = snapshot.status
-        if (snapshot.kind != ModelDownloadService.Kind.LLM || snapshot.packTitle != null) {
+        if (snapshot.kind != ModelDownloadService.Kind.LLM) {
+            return
+        }
+        if (snapshot.packTitle != null) {
+            // A pack's companion piece: the service's own activation
+            // selects the model when the pack completes, so there is
+            // nothing to select or announce here — but the summary
+            // must still be re-read at the terminal states, or the
+            // card keeps the text it was seeded with ("no model
+            // selected") after the pack has in fact selected one.
+            // Observed on the A059 in the v1.3.12 device pass
+            // (25 Dec 2026): the manage dialog already showed the
+            // Qwen with its active check while the card behind it
+            // still claimed nothing was selected, until a manual
+            // "use model" tap forced this same re-read.
+            if (snapshot.status == ModelDownloadService.Status.DONE ||
+                snapshot.status == ModelDownloadService.Status.ERROR ||
+                snapshot.status == ModelDownloadService.Status.CANCELLED
+            ) {
+                showSummaryAsync()
+            }
             return
         }
         when (snapshot.status) {
