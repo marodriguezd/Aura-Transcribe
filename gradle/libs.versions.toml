@@ -43,6 +43,18 @@ haze = "2.2.0"
 # recorded in THIRD_PARTY_NOTICES.md §4.
 screenshot = "0.0.1-alpha16"
 securityCrypto = "1.1.0-alpha06"
+# LiteRT-LM (Google AI Edge): the Kotlin runtime of the local LLM's
+# second engine (piece M2 of the LiteRT-LM migration), serving
+# .litertlm models behind the LocalLlmRunner seam while llama.cpp
+# keeps the GGUF path. 0.20.1 is pinned deliberately: it is the
+# version Project Mountain runs and has proven on-device, and a real
+# consumer reports a manifest-merge error on the later 0.21.0
+# (M1 file, escoba loop). Apache-2.0, adopted under the maintainer's
+# library policy by his decision of 2026-12-25, after the
+# known-vulnerability check recorded in THIRD_PARTY_NOTICES.md §4.
+# Its AAR declares minSdk 24 (the app floor is 26) and ships
+# arm64-v8a + x86_64 native libraries (the app ships arm64-v8a).
+litertlm = "0.20.1"
 junit = "4.13.2"
 json = "20240303"
 kotlin = "2.5.0"
@@ -69,6 +81,7 @@ mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkitT
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 junit = { module = "junit:junit", version.ref = "junit" }
 screenshot-validation-api = { module = "com.android.tools.screenshot:screenshot-validation-api", version.ref = "screenshot" }
 json = { module = "org.json:json", version.ref = "json" }

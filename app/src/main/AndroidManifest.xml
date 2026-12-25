@@ -68,6 +68,18 @@
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config">
 
+        <!-- LiteRT-LM GPU backend (piece M2): the OpenCL libraries the
+             runtime loads when its GPU backend is selected. Both are
+             optional (required="false") so devices without them simply
+             keep the CPU backend; without these entries the GPU
+             backend fails with "Can not find OpenCL library". -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+
         <!-- Main Activity.
              No android:configChanges: the screen is recreation-safe by design
              (the in-flight model download tracks a static, sActiveInstance is
