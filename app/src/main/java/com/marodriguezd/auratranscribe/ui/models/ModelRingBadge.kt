@@ -20,7 +20,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraProgressRing
  * centre. The badge is where the piece's written rule is made
  * visible — **the arc shows state/progress; the size is always a
  * number** — so the centre text is not a parameter the caller can
- * forget: it is [ModelCardPresentation.centerLabel], the size
+ * forget: it is [ModelCardPresentation.sizeLabel], the size
  * label, rendered in every state. The arc's colour follows the
  * state (the house mint for what is here, the primary green for
  * what is active or moving, a quiet variant for what is not here
@@ -49,7 +49,7 @@ fun ModelRingBadge(
             arcColor = arcColor ?: stateArc,
         )
         Text(
-            text = presentation.centerLabel(),
+            text = presentation.sizeLabel,
             style = MaterialTheme.typography.titleSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 8.dp),
