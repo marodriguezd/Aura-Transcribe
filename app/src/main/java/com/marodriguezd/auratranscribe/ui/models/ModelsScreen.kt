@@ -154,21 +154,10 @@ data class ModelsState(
     val latencyIndex: Int = 0,
     val threadsLabels: List<String> = emptyList(),
     val threadsIndex: Int = 0,
-    val backendLabels: List<String> = emptyList(),
-    val backendIndex: Int = 0,
-    // True only when the binary actually carries the Vulkan backend
-    // (BuildConfig.AURA_LLM_VULKAN, fed by -PauraLlmVulkan): the
-    // selector is offered only then; otherwise the section keeps its
-    // plain CPU text, which stays the truth for CPU-only builds.
-    val backendVulkanAvailable: Boolean = false,
-    // True when the active companion is a .litertlm model: the
-    // backend section then speaks LiteRT-LM (its backend is the
-    // runtime's own choice, today CPU) and the legacy CPU/Vulkan
-    // selector — a llama.cpp control — is not offered (piece M3).
-    val backendLiteRt: Boolean = false,
     // The engine's own measurements of its last completed generation
-    // (LocalLlmRouter.lastGenerationStats), preformatted for display;
-    // null until a generation has completed in this process.
+    // (LocalLlmRouter.PRODUCTION.lastGenerationStats), preformatted
+    // for display; null until a generation has completed in this
+    // process.
     val lastGenerationText: String? = null,
     val cloudEngineIndex: Int = 0,
     val cloudAreaVisible: Boolean = false,
@@ -178,7 +167,7 @@ data class ModelsState(
     val cloudKeyError: String? = null,
 )
 
-private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, BACKEND, CLOUD_ENGINE, CLOUD_PROVIDER }
+private enum class ModelsPicker { LANGUAGE, LATENCY, THREADS, CLOUD_ENGINE, CLOUD_PROVIDER }
 
 // The Models screen in the house's Compose language: the toolbar, then
 // the old ScrollView's sections in their old order — the local models
@@ -236,7 +225,6 @@ fun ModelsScreen(
     onTranslateChange: (Boolean) -> Unit,
     onLatencySelect: (Int) -> Unit,
     onThreadsSelect: (Int) -> Unit,
-    onBackendSelect: (Int) -> Unit,
     onCloudEngineSelect: (Int) -> Unit,
     onCloudProviderSelect: (Int) -> Unit,
     onCloudUrlChange: (String) -> Unit,
@@ -606,34 +594,15 @@ fun ModelsScreen(
                             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                         )
                         Text(
-                            text = stringResource(
-                                if (state.backendLiteRt) {
-                                    R.string.models_backend_desc_litert
-                                } else {
-                                    R.string.models_backend_desc
-                                }
-                            ),
+                            text = stringResource(R.string.models_backend_desc_litert),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        if (state.backendLiteRt) {
-                            Text(
-                                text = stringResource(R.string.models_backend_litert_cpu),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        } else if (state.backendVulkanAvailable) {
-                            PickerRow(
-                                label = null,
-                                value = state.backendLabels.getOrNull(state.backendIndex) ?: "",
-                                onClick = { picker = ModelsPicker.BACKEND },
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.models_backend_cpu),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.models_backend_litert_cpu),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                         state.lastGenerationText?.let { stats ->
                             Text(
                                 text = stats,
@@ -675,16 +644,6 @@ fun ModelsScreen(
             onSelect = { index ->
                 picker = null
                 onThreadsSelect(index)
-            },
-            onDismiss = { picker = null },
-        )
-        ModelsPicker.BACKEND -> PickerDialog(
-            titleRes = R.string.models_backend_section,
-            options = state.backendLabels,
-            selectedIndex = state.backendIndex,
-            onSelect = { index ->
-                picker = null
-                onBackendSelect(index)
             },
             onDismiss = { picker = null },
         )
@@ -1316,7 +1275,6 @@ private fun ModelsScreenPreviewContent() {
         onTranslateChange = {},
         onLatencySelect = {},
         onThreadsSelect = {},
-        onBackendSelect = {},
         onCloudEngineSelect = {},
         onCloudProviderSelect = {},
         onCloudUrlChange = {},

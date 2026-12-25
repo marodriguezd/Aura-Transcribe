@@ -1,111 +1,79 @@
 package com.marodriguezd.auratranscribe
 
 /**
- * The production [PostProcessor.LocalLlmRunner]: routes the seam
- * between the two local engines that coexist from piece M2 until M4
- * retires the old path.
+ * The production [PostProcessor.LocalLlmRunner]: the local LLM
+ * stage's single bridge since piece M4 retired the llama.cpp path.
+ * Every call dispatches directly to the LiteRT-LM engine through
+ * [LiteRtLlmBridge] — `.litertlm` is the only model format the
+ * stage accepts now, so there is no dispatch left to make: the
+ * file the user (or a pack) selected is served by the one engine,
+ * and the seam's callers neither know nor care which runtime that
+ * is.
  *
- *  - `.gguf` models (and anything without the LiteRT extension,
- *    including a null path) go to the llama.cpp engine through
- *    [LocalLlmBridge] — the shipped behaviour, unchanged; it stays
- *    the default for everything the catalogue has served so far.
- *  - `.litertlm` models go to the LiteRT-LM engine through
- *    [LiteRtLlmBridge].
+ * This class is also the home of the seam's knob guardrails (the
+ * thread / context / max-token clamps and their defaults): they
+ * lived on the retired native bridge and bounded both engines, and
+ * they now bound the one engine that remains, with the same
+ * ranges, so the stored settings mean exactly what they meant.
  *
- * The dispatch key is the model file itself, because the file is
- * what the user (or a pack) selected: no new setting or marker
- * chooses the engine, and the seam's callers neither know nor care
- * which engine serves a request. [generate], [cancel] follow the
- * engine of the most recent [loadModel]; [unloadIfLoaded] unloads
- * BOTH engines, since its callers (idle unload, memory trim,
- * post-processing switched off, active model deleted) mean "the
- * local LLM", whichever one is resident.
- *
- * The delegates and stats providers are constructor-injected so the
- * routing is unit-testable with fakes; production wires [PRODUCTION].
+ * The delegate and the stats provider are constructor-injected so
+ * the bridge is unit-testable with fakes; production wires
+ * [PRODUCTION].
  */
 class LocalLlmRouter(
-    private val llamaRunner: PostProcessor.LocalLlmRunner,
     private val liteRtRunner: PostProcessor.LocalLlmRunner,
-    private val llamaStats: () -> String?,
     private val liteRtStats: () -> String?
 ) : PostProcessor.LocalLlmRunner {
 
-    @Volatile
-    private var active: PostProcessor.LocalLlmRunner = llamaRunner
+    override fun isAvailable(): Boolean = liteRtRunner.isAvailable()
 
-    @Volatile
-    private var lastGenerator: PostProcessor.LocalLlmRunner? = null
+    override fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean =
+        liteRtRunner.loadModel(modelPath, threads, contextSize)
 
-    override fun isAvailable(): Boolean =
-        llamaRunner.isAvailable() || liteRtRunner.isAvailable()
-
-    override fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean {
-        val target = if (LiteRtLlmBridge.isLiteRtModel(modelPath)) liteRtRunner else llamaRunner
-        active = target
-        return target.loadModel(modelPath, threads, contextSize)
-    }
-
-    override fun generate(systemPrompt: String?, userPrompt: String?, maxTokens: Int): String? {
-        val result = active.generate(systemPrompt, userPrompt, maxTokens)
-        if (result != null) {
-            lastGenerator = active
-        }
-        return result
-    }
+    override fun generate(systemPrompt: String?, userPrompt: String?, maxTokens: Int): String? =
+        liteRtRunner.generate(systemPrompt, userPrompt, maxTokens)
 
     override fun cancel() {
-        active.cancel()
+        liteRtRunner.cancel()
     }
 
     override fun unloadIfLoaded() {
-        llamaRunner.unloadIfLoaded()
         liteRtRunner.unloadIfLoaded()
     }
 
-    /**
-     * The stats line's source: whichever engine completed the last
-     * generation in this process. Before any generation it is the
-     * native engine's report (which is itself null until it
-     * generates), preserving the pre-M2 behaviour exactly.
-     */
-    fun lastGenerationStats(): String? =
-        if (lastGenerator === liteRtRunner) liteRtStats() else llamaStats()
+    /** The stats line's source: the engine's own report of its last
+     *  completed generation in this process (null until it
+     *  generates). */
+    fun lastGenerationStats(): String? = liteRtStats()
 
     companion object {
+        const val DEFAULT_THREADS = 4
+        const val MIN_THREADS = 1
+        const val MAX_THREADS = 8
+        const val DEFAULT_CONTEXT_SIZE = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
+        const val MIN_CONTEXT_SIZE = 512
+        const val MAX_CONTEXT_SIZE = 4096
+        const val DEFAULT_MAX_TOKENS = 512
+        const val MIN_MAX_TOKENS = 16
+        const val MAX_MAX_TOKENS = 1024
 
-        /** The llama.cpp delegate: the exact body the seam's
-         *  production runner had before M2. */
-        private val LLAMA_RUNNER: PostProcessor.LocalLlmRunner =
-            object : PostProcessor.LocalLlmRunner {
-                override fun isAvailable(): Boolean {
-                    return LocalLlmBridge.isNativeAvailable()
-                }
+        @JvmStatic
+        fun clampThreads(threads: Int): Int {
+            if (threads <= 0) return DEFAULT_THREADS
+            return Math.max(MIN_THREADS, Math.min(MAX_THREADS, threads))
+        }
 
-                override fun loadModel(
-                    modelPath: String?,
-                    threads: Int,
-                    contextSize: Int
-                ): Boolean {
-                    return LocalLlmBridge.loadModel(modelPath, threads, contextSize)
-                }
+        @JvmStatic
+        fun clampContextSize(contextSize: Int): Int {
+            if (contextSize <= 0) return DEFAULT_CONTEXT_SIZE
+            return Math.max(MIN_CONTEXT_SIZE, Math.min(MAX_CONTEXT_SIZE, contextSize))
+        }
 
-                override fun generate(
-                    systemPrompt: String?,
-                    userPrompt: String?,
-                    maxTokens: Int
-                ): String? {
-                    return LocalLlmBridge.generate(systemPrompt, userPrompt, maxTokens)
-                }
-
-                override fun cancel() {
-                    LocalLlmBridge.cancel()
-                }
-
-                override fun unloadIfLoaded() {
-                    LocalLlmBridge.unloadIfLoaded()
-                }
-            }
+        @JvmStatic
+        fun clampMaxTokens(maxTokens: Int): Int {
+            if (maxTokens <= 0) return DEFAULT_MAX_TOKENS
+            return Math.max(MIN_MAX_TOKENS, Math.min(MAX_MAX_TOKENS, maxTokens))
+        }
 
         /** The LiteRT-LM delegate: a thin seam-shaped view of
          *  [LiteRtLlmBridge]'s static facade. */
@@ -142,9 +110,7 @@ class LocalLlmRouter(
 
         /** The instance the production seam runs by default. */
         val PRODUCTION: LocalLlmRouter = LocalLlmRouter(
-            llamaRunner = LLAMA_RUNNER,
             liteRtRunner = LITERT_RUNNER,
-            llamaStats = { LocalLlmBridge.lastGenerationStats() },
             liteRtStats = { LiteRtLlmBridge.lastGenerationStats() }
         )
     }

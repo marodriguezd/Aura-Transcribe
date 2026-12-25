@@ -19,10 +19,9 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * The LiteRT-LM engine behind the local-LLM seam (piece M2), the
- * counterpart of [LocalLlmBridge] for `.litertlm` models. The two
- * engines coexist behind [PostProcessor.LocalLlmRunner] —
- * [LocalLlmRouter] routes by model file — until M4 retires the
- * llama.cpp path.
+ * stage's only engine since M4 retired the llama.cpp path:
+ * [LocalLlmRouter] dispatches every call here, and `.litertlm` is
+ * the only model format the stage serves.
  *
  * Runtime facts this class is built on, verified against the pinned
  * 0.20.1 artifact itself (AAR + sources, M2): the class/member names
@@ -51,8 +50,9 @@ class LiteRtLlmBridge private constructor() {
         private const val TAG = "LiteRtLlmBridge"
         private const val MODEL_EXTENSION = ".litertlm"
 
-        /** Whether this bridge serves the given model file: the
-         *  router's whole dispatch rule. */
+        /** Whether the given model file is in the format this
+         *  engine serves: the store's validity rule and the Models
+         *  screen's engine-section wording key on it. */
         fun isLiteRtModel(modelPath: String?): Boolean =
             modelPath != null &&
                 modelPath.trim().endsWith(MODEL_EXTENSION, ignoreCase = true)
@@ -95,7 +95,7 @@ class LiteRtLlmBridge private constructor() {
          * app; the probe exists so a future build that strips the
          * runtime reports unavailable instead of failing at load.
          * Whether a given model actually loads is [loadModel]'s
-         * answer, as with the native bridge.
+         * answer.
          */
         @JvmStatic
         fun isAvailable(): Boolean {
@@ -123,20 +123,20 @@ class LiteRtLlmBridge private constructor() {
          * the runtime has a known state-leak report between
          * conversations (M1 file §5). Returns the reply text, or
          * null on any failure; the seam's caller turns null into its
-         * deterministic fallback, exactly as on the GGUF path.
+         * deterministic fallback.
          */
         @JvmStatic
         fun generate(systemPrompt: String?, userPrompt: String?, maxTokens: Int): String? {
             if (userPrompt.isNullOrEmpty()) return null
-            val cappedTokens = LocalLlmBridge.clampMaxTokens(maxTokens)
+            val cappedTokens = LocalLlmRouter.clampMaxTokens(maxTokens)
             return submit(
                 Callable { generateOnOwner(systemPrompt ?: "", userPrompt, cappedTokens) }
             )
         }
 
         /** The last completed generation's measurements, in the
-         *  native engine's key=value shape ([LiteRtGenerationStats]);
-         *  null when this engine has not generated in this process. */
+         *  key=value shape ([LiteRtGenerationStats]); null when this
+         *  engine has not generated in this process. */
         @JvmStatic
         fun lastGenerationStats(): String? = lastStats
 

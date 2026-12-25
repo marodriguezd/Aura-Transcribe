@@ -109,7 +109,6 @@
     <string name="refine_activated_toast">KI-Nachbearbeitung ist an</string>
     <string name="pack_install_failed">Das Paket %1$s konnte nicht installiert werden. Es wurde nichts aktiviert.</string>
     <string name="pack_activated">Paket aktiviert: %1$s</string>
-    <string name="pp_local_model_desc_smollm3_3b">Optional für 8 GB+ RAM · Q4_K_M (~1,9 GB) — stärkste Nachbearbeitung hier (EN/FR/ES/IT/PT/ZH/AR/RU), aber ohne Deutsch</string>
     <string name="model_desc_parakeet110m">Nur Englisch, klein und schnell</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash mehrsprachiges ASR – ultraschnell und leicht (139 MB)</string>
     <string name="model_desc_sensevoice">Englisch, Chinesisch, Kantonesisch, Japanisch, Koreanisch; schnell</string>
@@ -177,14 +176,10 @@
     <string name="models_stream_latency_faster">Schneller (160 ms)</string>
     <string name="models_stream_latency_lowest">Minimal (80 ms)</string>
     <string name="models_backend_section">Inferenz-Backend</string>
-    <string name="models_backend_desc">Die Inferenz läuft auf der CPU (ARM NEON mit Dot-Product- und fp16-Beschleunigung). Builds mit GPU-Backend können das lokale LLM auch über Vulkan auf der GPU ausführen; schlägt ein GPU-Ladevorgang fehl, fällt die Engine von selbst auf die CPU zurück. Die CPU funktioniert immer.</string>
-    <string name="models_backend_vulkan">Vulkan (GPU)</string>
-    <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Letzte lokale Generierung: %1$s Tok/s · %2$s · Modell mit %3$s MB</string>
     <string name="models_backend_desc_litert">LiteRT-LM-Modelle laufen mit Googles LiteRT-LM-Runtime auf dem Gerät. Die Runtime wählt ihr Backend selbst — auf aktuellen Geräten ist das die CPU —, hier gibt es also nichts umzustellen; der Bericht der letzten Generierung unten nennt das verwendete Backend.</string>
     <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
     <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
-    <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Systemstandard</string>
     <string name="theme_light">Hell</string>
@@ -571,8 +566,6 @@
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
     <string name="pp_local_model_desc_qwen35_08b">Standard für 4 GB+ RAM · mixed48-Hadamard (gemischt int4/int8, fp32-Aktivierungen) (~490 MB) — schnelle Nachbearbeitung mit der LiteRT-LM-Engine und die Formell/Locker-Presets auf kleinen Geräten</string>
-    <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · UD-IQ2_M (~0,7 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
-    <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>
     <string name="pp_local_model_fit_too_large">Zu groß für den RAM dieses Geräts — wird übersprungen, um Abstürze zu vermeiden</string>
     <string name="pp_local_model_too_large_error">Das ausgewählte GGUF-Modell ist zu groß für den RAM dieses Geräts</string>

@@ -46,7 +46,7 @@ interface RefinementStage {
         /** No provider serves the stage: the raw transcript is delivered. */
         NONE,
 
-        /** The on-device GGUF LLM ({@code libaura_llm.so}), fully offline. */
+        /** The on-device LiteRT-LM LLM, fully offline. */
         LOCAL_LLM,
 
         /** An OpenAI-compatible HTTP provider (user's own key, BYOK). */

@@ -34,7 +34,7 @@ internal class LocalModelSettings(
         /** Enables/disables the Manage button while an import runs. */
         fun setManageEnabled(enabled: Boolean)
 
-        /** Opens the document picker for a manual GGUF import. */
+        /** Opens the document picker for a manual .litertlm import. */
         fun launchModelPicker()
 
         /** Starts a companion download, asking for the notification
@@ -137,7 +137,7 @@ internal class LocalModelSettings(
             val displayName = querySafDisplayName(uri)
             val declaredSize = querySafFileSize(uri)
             if (!LocalLlmModelStore.isValidFileName(displayName)) {
-                postImportFailure("invalid .gguf filename")
+                postImportFailure("invalid .litertlm filename")
             } else {
                 host.mainHandler().post {
                     if (!host.isGone()) {
@@ -299,7 +299,9 @@ internal class LocalModelSettings(
             .append(" (")
             .append(Formatter.formatShortFileSize(ctx(), entry.sizeBytes))
             .append(")\n")
-            .append(str(descResFor(entry.key)))
+            // The catalogue's single companion since M4 has the one
+            // description there is to show.
+            .append(str(R.string.pp_local_model_desc_qwen35_08b))
         if (isInstalledVerified(entry, installed)) {
             text.append('\n').append(str(R.string.modelpack_status_installed))
         } else if (isPresentWithCatalogSize(entry, installed)) {
@@ -527,17 +529,5 @@ internal class LocalModelSettings(
             return false
         }
 
-        private fun descResFor(key: String): Int {
-            if (key == LlmDownloadCatalog.QWEN35_08B) {
-                return R.string.pp_local_model_desc_qwen35_08b
-            }
-            if (key == LlmDownloadCatalog.QWEN3_17B) {
-                return R.string.pp_local_model_desc_qwen3_17b
-            }
-            if (key == LlmDownloadCatalog.QWEN3_4B) {
-                return R.string.pp_local_model_desc_qwen3_4b
-            }
-            return R.string.pp_local_model_desc_smollm3_3b
-        }
     }
 }

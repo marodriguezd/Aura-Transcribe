@@ -17,6 +17,16 @@ object ModelImportHelper {
     const val MAX_MODEL_SIZE_BYTES: Long = 4L * 1024 * 1024 * 1024L
     const val BUFFER_SIZE: Int = 1024 * 1024
 
+    /** Whether the first four bytes are the GGUF magic ("GGUF").
+     *  The ASR model import checks it (the ASR engines serve GGUF
+     *  files); it lived on the LLM store until M4 made the LLM
+     *  stage `.litertlm`-only. */
+    fun isValidGgufMagic(first4: ByteArray?): Boolean {
+        return first4 != null && first4.size >= 4
+            && first4[0].toInt() == 0x47 && first4[1].toInt() == 0x47
+            && first4[2].toInt() == 0x55 && first4[3].toInt() == 0x46
+    }
+
     fun interface ProgressListener {
         fun onProgress(bytesCopied: Long, declaredSize: Long)
     }

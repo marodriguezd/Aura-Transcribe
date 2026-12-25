@@ -1211,7 +1211,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         afterPersist: PersistCallback?
     ) {
         val validModel = settings.getLocalLlmModelStore().hasValidActiveModel()
-        val nativeOk = LocalLlmBridge.isNativeAvailable()
+        val nativeOk = LocalLlmRouter.PRODUCTION.isAvailable()
         val effectiveEnabled = requestedEnabled && validModel && nativeOk
         settings.setPostProcessEnabledAsync(effectiveEnabled)
         mainHandler.post {
