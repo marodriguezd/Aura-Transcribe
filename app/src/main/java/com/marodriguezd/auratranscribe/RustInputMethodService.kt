@@ -14,7 +14,6 @@ import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.view.View
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
@@ -234,24 +233,12 @@ class RustInputMethodService : InputMethodService() {
         val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
             GlassWindowKind.IME,
             Build.VERSION.SDK_INT,
-            isCrossWindowBlurAvailable(),
+            GlassWindowBlur.isCrossWindowBlurAvailable(this),
             resources.displayMetrics.density,
         )
         val attrs = win.attributes
         GlassWindowBlur.apply(attrs, radiusPx)
         win.setAttributes(attrs)
-    }
-
-    /** The overlay services' reading, same shape: API 31+ and the
-     * device's cross-window blur on; any failure reads as off. */
-    private fun isCrossWindowBlurAvailable(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        val wm = getSystemService(WindowManager::class.java) ?: return false
-        return try {
-            wm.isCrossWindowBlurEnabled
-        } catch (t: Throwable) {
-            false
-        }
     }
 
     /** Pushes the current snapshot to the host (which also applies
