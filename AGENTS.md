@@ -6,7 +6,7 @@
 > Identity: `applicationId` and Java/JNI namespace are both
 > `com.marodriguezd.auratranscribe`.
 > Version on `main`: **1.3.12 / versionCode 78** (`app/build.gradle.kts`).
-> Last published release: **1.3.11** (pre-release, 2026-12-23, tag `v1.3.11`);
+> Last published release: **1.3.12** (pre-release, 2026-12-24, tag `v1.3.12`);
 > promotion to Latest awaits the maintainer's device test — publishing is
 > the maintainer's decision, never an agent's.
 > When this file and the code disagree, the code wins and this file is the bug.
