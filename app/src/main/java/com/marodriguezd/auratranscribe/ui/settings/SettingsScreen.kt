@@ -78,6 +78,15 @@ data class SettingsState(
     val micDeviceText: String = "",
     val modelStatus: String = "",
     val localLlmName: String? = null,
+    // The Settings «recommended» preset row (Miguel's design,
+    // 2026-12-25): this phone's recommended pack, named with its
+    // total size, reappliable from here like the first run offered
+    // it. Empty when no pack resolves for the phone.
+    val recommendedPresetLabel: String = "",
+    // The streaming surface's model (Nemotron) as the subtitles
+    // group shows it: its name and size when installed, null when
+    // the streaming surface still needs its model.
+    val streamingModelLabel: String? = null,
     val idleUnload: DeviceMemoryPolicy.IdleUnloadPreference =
         DeviceMemoryPolicy.IdleUnloadPreference.UNSET,
     val subsStartEnabled: Boolean = true,
@@ -150,6 +159,8 @@ fun SettingsScreen(
     onMicTestClick: () -> Unit,
     onSubsStartClick: () -> Unit,
     onModelsClick: () -> Unit,
+    onRecommendedPresetClick: () -> Unit = {},
+    onStreamingDownloadClick: () -> Unit = {},
     onPostProcessClick: () -> Unit,
     onIdleUnloadChange: (DeviceMemoryPolicy.IdleUnloadPreference) -> Unit,
     onImeSettingsClick: () -> Unit,
@@ -347,6 +358,43 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.btn_subs_start))
                 }
+                AuraBlockDivider()
+                Text(
+                    text = stringResource(R.string.settings_streaming_engine),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.settings_streaming_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                val streamingLabel = state.streamingModelLabel
+                if (streamingLabel != null) {
+                    Text(
+                        text = streamingLabel,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                } else {
+                    // The streaming surface without its model: the
+                    // row reads greyed, names what is missing and
+                    // offers the download right here (Miguel's
+                    // design, 2026-12-25) — no invented latency
+                    // figure stands in for the model.
+                    Text(
+                        text = stringResource(R.string.settings_streaming_needs_model),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    AuraButton(
+                        onClick = onStreamingDownloadClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.settings_streaming_download))
+                    }
+                }
             }
         }
         item {
@@ -369,6 +417,15 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.btn_models))
+                }
+                if (state.recommendedPresetLabel.isNotEmpty()) {
+                    ValueRow(
+                        label = stringResource(R.string.settings_preset_recommended),
+                        value = state.recommendedPresetLabel,
+                        supporting = stringResource(R.string.settings_preset_recommended_desc),
+                        onClick = onRecommendedPresetClick,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                 }
                 ValueRow(
                     label = stringResource(R.string.pp_card_title),

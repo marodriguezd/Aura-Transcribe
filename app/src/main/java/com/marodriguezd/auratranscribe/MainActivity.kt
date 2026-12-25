@@ -143,6 +143,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingFloatingStart = false
     private var pendingFirstRunDownload = false
 
+    /** Settings streaming-model download waiting on the notification
+     *  permission answer. */
+    private var pendingStreamingDownload = false
+
     /** Catalog key chosen in the first-run chooser, or null. */
     private var selectedModelKey: String? = null
 
@@ -204,6 +208,17 @@ class MainActivity : AppCompatActivity() {
                     snackbar(getString(R.string.debug_model_notification_denied))
                 }
                 startFirstRunDownload()
+            } else if (pendingStreamingDownload) {
+                pendingStreamingDownload = false
+                val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    result[Manifest.permission.POST_NOTIFICATIONS]
+                } else {
+                    null
+                }
+                if (granted == false) {
+                    snackbar(getString(R.string.debug_model_notification_denied))
+                }
+                startStreamingDownloadNow()
             }
         }
 
@@ -875,6 +890,8 @@ class MainActivity : AppCompatActivity() {
                 AudioDeviceManager.getActiveInputDeviceName(this)
             ),
             modelStatus = getString(R.string.status_checking),
+            recommendedPresetLabel = recommendedPresetLabel(),
+            streamingModelLabel = streamingModelLabel(),
             idleUnload = settingsManager.idleUnloadPreference,
             autoRecord = MarkerFileHelper.exists(this, MarkerStore.AUTO_RECORD),
             pauseAudio = MarkerFileHelper.exists(this, MarkerStore.PAUSE_AUDIO),
@@ -928,6 +945,15 @@ class MainActivity : AppCompatActivity() {
                         onModelsClick = {
                             startActivity(Intent(this, ModelsActivity::class.java))
                         },
+                        onRecommendedPresetClick = {
+                            startActivity(
+                                Intent(this, ModelsActivity::class.java)
+                                    .putExtra(
+                                        ModelsActivity.EXTRA_APPLY_RECOMMENDED_PACK, true
+                                    )
+                            )
+                        },
+                        onStreamingDownloadClick = { startStreamingDownload() },
                         onPostProcessClick = {
                             startActivity(Intent(this, PostProcessSettingsActivity::class.java))
                         },
@@ -988,6 +1014,60 @@ class MainActivity : AppCompatActivity() {
         refreshFloatingModeControls()
         refreshMicModeControls()
         refreshModelRows()
+    }
+
+    /**
+     * The Settings preset row's label: this phone's recommended
+     * pack named with its total size, or empty when the pack does
+     * not resolve as installable here (the row then stays out).
+     * The recommendation is [ModelPacks]' own, never a second logic.
+     */
+    private fun recommendedPresetLabel(): String {
+        val tier = SettingsManager(this).deviceRamTier
+        val resolved = ModelPacks.resolve(ModelPacks.recommendedPackForTier(tier), tier)
+        if (!resolved.installable()) return ""
+        return getString(packTitleRes(resolved.def.id)) + " · " +
+            formatModelSize(resolved.totalBytes())
+    }
+
+    /**
+     * The streaming model's Settings label: its catalog name and
+     * size when the verified-size file is on the phone, null when
+     * the streaming surface still needs its model. Presence is
+     * judged by exact catalog size, the packs' conservative rule.
+     */
+    private fun streamingModelLabel(): String? {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON) ?: return null
+        val file = File(File(filesDir, "models"), entry.fileName)
+        if (!file.isFile || file.length() != entry.sizeBytes) return null
+        return entry.displayName + " · " + formatModelSize(entry.sizeBytes)
+    }
+
+    /**
+     * The subtitles group's streaming download: the Nemotron as a
+     * loose catalog download (no activation — it is the streaming
+     * surface's engine, and the surfaces pick it up by name), behind
+     * the same notification-permission step as the first-run
+     * downloads.
+     */
+    private fun startStreamingDownload() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingStreamingDownload = true
+            downloadNotificationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+            )
+            return
+        }
+        startStreamingDownloadNow()
+    }
+
+    private fun startStreamingDownloadNow() {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON) ?: return
+        ModelDownloadService.startDownload(this, entry.key, entry.displayName)
+        setModelStatus(R.string.debug_model_downloading)
     }
 
     /** One of the general card's existence markers: the switch state

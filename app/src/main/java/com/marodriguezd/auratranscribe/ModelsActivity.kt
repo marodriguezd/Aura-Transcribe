@@ -249,6 +249,31 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                         translateChecked = readConfig(MarkerStore.MODEL_TRANSLATE).isNotEmpty()
                     )
                     refreshList()
+                    applyRecommendedPackFromIntent()
+                }
+            }
+        }
+    }
+
+    /**
+     * The Settings preset's landing: when this screen was opened
+     * with [EXTRA_APPLY_RECOMMENDED_PACK], resolve this phone's
+     * recommended pack and hand it to the same tap path the pack
+     * cards use, so every guard (tier, unverified pieces, a busy
+     * download) applies unchanged. The extra is consumed first, so
+     * a configuration change never reapplies it.
+     */
+    private fun applyRecommendedPackFromIntent() {
+        if (!intent.getBooleanExtra(EXTRA_APPLY_RECOMMENDED_PACK, false)) return
+        intent.removeExtra(EXTRA_APPLY_RECOMMENDED_PACK)
+        llmIoExecutor.execute {
+            val packs = computePackStates()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val target = packs.states.firstOrNull {
+                        it.resolved.def.id == packs.recommendedId
+                    }
+                    if (target != null) onPackTapped(target)
                 }
             }
         }
@@ -1622,6 +1647,17 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
     companion object {
         private const val TAG = "ModelsActivity"
         private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
+
+        /**
+         * Intent extra (boolean): apply this phone's recommended
+         * pack on open — the Settings «recommended» preset (Miguel's
+         * design, 2026-12-25). The application goes through the
+         * same [onPackTapped] path as a tap on the pack's own card:
+         * an installed pack activates in place, a missing one
+         * downloads through the service, an unverified piece asks
+         * first.
+         */
+        const val EXTRA_APPLY_RECOMMENDED_PACK = "apply_recommended_pack"
 
         init {
             NativeLibraries.ensureAsrLoaded(TAG, true)

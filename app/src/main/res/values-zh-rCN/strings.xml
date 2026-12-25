@@ -162,6 +162,12 @@
     <string name="models_translate">译为英文</string>
     <string name="models_translate_desc">适用于支持的模型（如 Whisper）：任何语言的语音都会变成英文文本，包括实时字幕。其他模型会忽略此项。</string>
     <string name="btn_models">管理语音模型</string>
+    <string name="settings_preset_recommended">推荐预设</string>
+    <string name="settings_preset_recommended_desc">首次运行时为这部手机推荐的模型包，可随时重新应用</string>
+    <string name="settings_streaming_engine">流式引擎</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming 在语音键盘和实时字幕中边说边显示文字。</string>
+    <string name="settings_streaming_needs_model">这需要先下载一个模型</string>
+    <string name="settings_streaming_download">下载 Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">CPU 线程数</string>
     <string name="models_threads_desc">转写使用的线程数。“自动”根据本机 CPU 选择。如果转写慢，可以尝试不同数值；线程越多不一定越快。</string>
     <string name="models_threads_auto">自动</string>

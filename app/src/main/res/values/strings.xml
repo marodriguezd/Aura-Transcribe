@@ -165,6 +165,12 @@
     <string name="models_translate">Translate to English</string>
     <string name="models_translate_desc">For models that support it (e.g. Whisper): speech in any language becomes English text, including in live subtitles. Ignored by other models.</string>
     <string name="btn_models">Manage speech models</string>
+    <string name="settings_preset_recommended">Recommended preset</string>
+    <string name="settings_preset_recommended_desc">The pack the first run recommended for this phone, reappliable any time</string>
+    <string name="settings_streaming_engine">Streaming engine</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming shows your words as you speak on the voice keyboard and in live subtitles.</string>
+    <string name="settings_streaming_needs_model">A model is needed for this</string>
+    <string name="settings_streaming_download">Download Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">CPU threads</string>
     <string name="models_threads_desc">Threads used for transcription. “Automatic” picks a value based on this device\'s CPU. If transcription is slow, try different values; more threads is not always faster.</string>
     <string name="models_threads_auto">Automatic</string>

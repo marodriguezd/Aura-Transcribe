@@ -161,6 +161,12 @@
     <string name="models_translate">Ins Englische übersetzen</string>
     <string name="models_translate_desc">Für Modelle, die es unterstützen (z. B. Whisper): Gesprochenes in beliebiger Sprache wird zu englischem Text, auch bei Live-Untertiteln. Andere Modelle ignorieren dies.</string>
     <string name="btn_models">Sprachmodelle verwalten</string>
+    <string name="settings_preset_recommended">Empfohlene Voreinstellung</string>
+    <string name="settings_preset_recommended_desc">Das Paket, das der erste Start für dieses Gerät empfohlen hat, jederzeit erneut anwendbar</string>
+    <string name="settings_streaming_engine">Streaming-Engine</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming zeigt Ihre Wörter beim Sprechen auf der Sprachtastatur und in Live-Untertiteln.</string>
+    <string name="settings_streaming_needs_model">Dafür wird ein Modell benötigt</string>
+    <string name="settings_streaming_download">Nemotron 3.5 Streaming herunterladen</string>
     <string name="models_threads_section">CPU-Threads</string>
     <string name="models_threads_desc">Threads für die Transkription. „Automatisch“ wählt einen Wert passend zur CPU dieses Geräts. Ist die Transkription langsam, probiere andere Werte; mehr Threads sind nicht immer schneller.</string>
     <string name="models_threads_auto">Automatisch</string>

@@ -161,6 +161,12 @@
     <string name="models_translate">Traduire en anglais</string>
     <string name="models_translate_desc">Pour les modèles qui le prennent en charge (p. ex. Whisper) : la parole dans n\'importe quelle langue devient du texte anglais, y compris dans les sous-titres en direct. Ignoré par les autres modèles.</string>
     <string name="btn_models">Gérer les modèles vocaux</string>
+    <string name="settings_preset_recommended">Préréglage recommandé</string>
+    <string name="settings_preset_recommended_desc">Le pack recommandé au premier démarrage pour ce téléphone, réapplicable à tout moment</string>
+    <string name="settings_streaming_engine">Moteur de streaming</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming affiche vos mots pendant que vous parlez sur le clavier vocal et dans les sous-titres en direct.</string>
+    <string name="settings_streaming_needs_model">Un modèle est nécessaire pour cela</string>
+    <string name="settings_streaming_download">Télécharger Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">Fils d\'exécution CPU</string>
     <string name="models_threads_desc">Fils d\'exécution utilisés pour la transcription. « Automatique » choisit une valeur adaptée au processeur de cet appareil. Si la transcription est lente, essayez d\'autres valeurs ; plus de fils d\'exécution n\'est pas toujours plus rapide.</string>
     <string name="models_threads_auto">Automatique</string>
