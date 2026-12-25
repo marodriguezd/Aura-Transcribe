@@ -3,7 +3,6 @@ package com.marodriguezd.auratranscribe.ui.theme
 import android.content.Context
 import android.os.Build
 import android.view.Window
-import android.view.WindowManager
 
 /**
  * Applies the [GlassBlurPolicy] DIALOG verdict to a dialog's
@@ -31,21 +30,11 @@ object DialogGlassFrost {
         val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
             GlassWindowKind.DIALOG,
             Build.VERSION.SDK_INT,
-            isCrossWindowBlurAvailable(context),
+            GlassWindowBlur.isCrossWindowBlurAvailable(context),
             context.resources.displayMetrics.density,
         )
         val attrs = win.attributes
         GlassWindowBlur.apply(attrs, radiusPx)
         win.setAttributes(attrs)
-    }
-
-    private fun isCrossWindowBlurAvailable(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        val wm = context.getSystemService(WindowManager::class.java) ?: return false
-        return try {
-            wm.isCrossWindowBlurEnabled
-        } catch (t: Throwable) {
-            false
-        }
     }
 }

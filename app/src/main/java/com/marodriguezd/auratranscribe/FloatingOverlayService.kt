@@ -1015,7 +1015,7 @@ class FloatingOverlayService : Service() {
             GlassBlurPolicy.blurBehindRadiusPx(
                 GlassWindowKind.OVERLAY,
                 Build.VERSION.SDK_INT,
-                isCrossWindowBlurAvailable(),
+                GlassWindowBlur.isCrossWindowBlurAvailable(this),
                 resources.displayMetrics.density,
             )
         } else {
@@ -1023,15 +1023,6 @@ class FloatingOverlayService : Service() {
         }
         GlassWindowBlur.apply(params, radiusPx)
         applyCardSurfaceAlpha(OverlayTheming.cardSurfaceAlpha(expanded, radiusPx > 0))
-    }
-
-    private fun isCrossWindowBlurAvailable(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mWindowManager == null) return false
-        try {
-            return mWindowManager!!.isCrossWindowBlurEnabled
-        } catch (t: Throwable) {
-            return false
-        }
     }
 
     private fun applyCardSurfaceAlpha(alpha: Int) {

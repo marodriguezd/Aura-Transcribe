@@ -418,19 +418,10 @@ class LiveSubtitleService : Service() {
         val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
             GlassWindowKind.OVERLAY,
             Build.VERSION.SDK_INT,
-            isCrossWindowBlurAvailable(),
+            GlassWindowBlur.isCrossWindowBlurAvailable(this),
             resources.displayMetrics.density,
         )
         GlassWindowBlur.apply(params, radiusPx)
-    }
-
-    private fun isCrossWindowBlurAvailable(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mWindowManager == null) return false
-        try {
-            return mWindowManager!!.isCrossWindowBlurEnabled
-        } catch (t: Throwable) {
-            return false
-        }
     }
 
     private fun removeOverlay() {

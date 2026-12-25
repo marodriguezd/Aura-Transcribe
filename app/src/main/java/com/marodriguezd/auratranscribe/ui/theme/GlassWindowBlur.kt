@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
+import android.content.Context
 import android.os.Build
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
@@ -19,7 +20,7 @@ import androidx.annotation.RequiresApi
  * Callers must pass a radius obtained from
  * [GlassBlurPolicy.blurBehindRadiusPx] for the same conditions
  * they read from the platform (`Build.VERSION.SDK_INT` and
- * `WindowManager.isCrossWindowBlurEnabled()`): a positive radius
+ * [isCrossWindowBlurAvailable]): a positive radius
  * only ever comes out of the policy when the API 31+ route exists
  * and the device has cross-window blur on, which is also the only
  * case where [WindowManager.LayoutParams.setBlurBehindRadius]
@@ -32,6 +33,23 @@ import androidx.annotation.RequiresApi
  * the policy's runtime check alone cannot show it.
  */
 object GlassWindowBlur {
+
+    /**
+     * The one reading of the device's cross-window-blur switch
+     * every glass window host shares (dialogs, the IME, both
+     * overlay services): API 31+ only, the window service looked
+     * up fresh and null-checked, and any platform failure reads
+     * as off.
+     */
+    fun isCrossWindowBlurAvailable(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val wm = context.getSystemService(WindowManager::class.java) ?: return false
+        return try {
+            wm.isCrossWindowBlurEnabled
+        } catch (t: Throwable) {
+            false
+        }
+    }
 
     fun apply(params: WindowManager.LayoutParams, blurBehindRadiusPx: Int) {
         if (blurBehindRadiusPx > 0) {
