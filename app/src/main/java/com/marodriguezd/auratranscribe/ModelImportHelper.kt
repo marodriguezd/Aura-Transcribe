@@ -21,6 +21,7 @@ object ModelImportHelper {
      *  The ASR model import checks it (the ASR engines serve GGUF
      *  files); it lived on the LLM store until M4 made the LLM
      *  stage `.litertlm`-only. */
+    @JvmStatic
     fun isValidGgufMagic(first4: ByteArray?): Boolean {
         return first4 != null && first4.size >= 4
             && first4[0].toInt() == 0x47 && first4[1].toInt() == 0x47
