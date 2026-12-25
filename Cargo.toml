@@ -2,7 +2,6 @@
 members = [
     ".",
     "crates/aura-core",
-    "crates/aura-llm",
 ]
 
 [package]
@@ -35,15 +34,3 @@ lto = "fat"
 codegen-units = 1
 panic = "unwind"
 strip = "symbols"
-
-# Vendored llama.cpp binding: the crates.io 0.1.161 llama-cpp-2 and
-# llama-cpp-sys-2 sources, with the sys crate's vendored llama.cpp tree
-# replaced by the upstream v1.2.0 release tree (commit
-# 7b923e60af99239b876f33c192b736623ab573cf, 2026-12-16) and the C-API
-# drift between llama.cpp 0.6.0 and 1.2.0 absorbed in the two copies.
-# Miguel's standing direction (2026-12-23): the LLM base is the latest
-# llama.cpp that exists, kept in-house so fixes and improvements land
-# on it directly. See the VENDORED.md in each vendored crate.
-[patch.crates-io]
-llama-cpp-2 = { path = "crates/vendor/llama-cpp-2" }
-llama-cpp-sys-2 = { path = "crates/vendor/llama-cpp-sys-2" }

@@ -28,7 +28,6 @@ FILES = [
     "ABOUT.md",
     "Cargo.toml",
     "crates/aura-core/Cargo.toml",
-    "crates/aura-llm/Cargo.toml",
     "THIRD_PARTY_NOTICES.md",
     "MODEL_LICENSE.md",
     "MODEL_NOTICE.md",
