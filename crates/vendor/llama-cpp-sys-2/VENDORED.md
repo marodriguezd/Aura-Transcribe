@@ -48,3 +48,34 @@ open, rather than in a fork nobody here controls.
   allowlists `aura_llama_.*` for bindgen; `wrapper.h` includes the
   header. The tokenize family is deliberately NOT wrapped: its
   negative-return size convention makes a silent conversion unsafe.
+  Teardown wrappers added 2026-12-25 (Vulkan root fix):
+  `aura_llama_free` / `aura_llama_model_free` guard the two frees,
+  whose backend synchronize/destroy submits and waits on the device
+  and therefore throws on the Vulkan path just like compute does;
+  the vendored llama-cpp-2 `Drop` impls call the guarded versions.
+
+- Vulkan backend boundary (Aura addition, 2026-12-25):
+  `ggml/src/ggml-vulkan/ggml-vulkan.cpp` wraps every
+  `ggml_backend_i` / `ggml_backend_buffer_i` implementation defined
+  in that TU (the originals are renamed to `<name>_impl`) in a
+  try/catch that converts an escaping C++ exception into the error
+  value the ggml C interface already carries — `GGML_STATUS_FAILED`
+  for `graph_compute` / `buffer_init_tensor`, `false` for the
+  `cpy_tensor` entries, a logged swallow for the void entries
+  (synchronize, free, tensor set/get), whose callers have no error
+  channel. Why: ggml-vulkan reports Vulkan failures by throwing
+  Vulkan-Hpp exceptions and deliberately rethrows
+  `vk::DeviceLostError` after printing its diagnostics (VK_CHECK,
+  the queue submit wrappers), expecting the embedder to catch it —
+  and nothing above the backend did, so on 2026-12-25 a device loss
+  mid-generation (`vk::Queue::submit: ErrorDeviceLost`) reached
+  `std::terminate` and killed the app despite the llama-level guard
+  above. Converting the whole backend to
+  `VULKAN_HPP_NO_EXCEPTIONS` was assessed and rejected: every
+  value-returning Vulkan-Hpp call changes its return type to
+  `vk::ResultValue<T>` (106 create/allocate call sites in this TU
+  alone), which is a rewrite of the vendored backend, not a patch.
+  The boundary conversion gives the same outward contract — errors
+  by code, never a throw across the backend interface — at patch
+  size. `get_base` is deliberately not wrapped: it returns a stored
+  pointer and makes no Vulkan call.

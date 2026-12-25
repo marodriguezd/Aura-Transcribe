@@ -40,3 +40,9 @@ Nothing else changes: the public Rust API is the 0.1.161 API, so
   exception message; aura-llm checks it after each sampling step
   and attaches it to decode errors. See the sys crate's
   `VENDORED.md` for the mechanism and the unwrapped remainder.
+  Teardown extension (2026-12-25, Vulkan root fix): the `Drop`
+  impls for `LlamaContext` (context.rs) and `LlamaModel`
+  (model.rs) call the guarded `aura_llama_free` /
+  `aura_llama_model_free`, because freeing synchronizes and
+  destroys the backend — on the Vulkan path that submits and
+  waits on the device and can throw after a device loss.

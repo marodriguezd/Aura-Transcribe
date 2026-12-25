@@ -40,6 +40,17 @@ llama_token aura_llama_sampler_sample(
         struct llama_context * ctx,
         int32_t idx);
 
+// Teardown wrappers (added 2026-12-25, Vulkan root fix): freeing a
+// context or model synchronizes and destroys the backend, and on the
+// Vulkan path that submits and waits on the device — after a device
+// loss those calls throw like the compute path does. The llama-level
+// guard did not cover them, so a throw during teardown crossed the
+// Rust Drop that called llama_free / llama_model_free and aborted
+// the process. These wrappers swallow the exception (recording it in
+// the same slot); teardown has no error channel and must never throw.
+void aura_llama_free(struct llama_context * ctx);
+void aura_llama_model_free(struct llama_model * model);
+
 // The last foreign exception caught by one of the wrappers above on
 // this thread, as "type: what()" (or "" when none). The pointer is
 // owned by the thread-local slot and stays valid until the next
