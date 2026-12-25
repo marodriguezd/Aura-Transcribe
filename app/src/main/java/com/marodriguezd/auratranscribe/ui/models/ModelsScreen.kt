@@ -162,7 +162,7 @@ data class ModelsState(
     // plain CPU text, which stays the truth for CPU-only builds.
     val backendVulkanAvailable: Boolean = false,
     // The engine's own measurements of its last completed generation
-    // (LocalLlmBridge.lastGenerationStats), preformatted for display;
+    // (LocalLlmRouter.lastGenerationStats), preformatted for display;
     // null until a generation has completed in this process.
     val lastGenerationText: String? = null,
     val cloudEngineIndex: Int = 0,

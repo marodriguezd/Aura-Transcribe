@@ -68,7 +68,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
                     sCachedMarkerEnabled = null
                     Log.e(TAG, "setPostProcessEnabledAsync: marker write not confirmed; cache invalidated")
                 }
-                if (!effective) LocalLlmBridge.unloadIfLoaded()
+                if (!effective) LocalLlmRouter.PRODUCTION.unloadIfLoaded()
                 true
             }, null, null
         )
@@ -981,7 +981,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         private fun unloadLocalLlmAsync() {
             CREDENTIAL_OPS.submit(
                 {
-                    LocalLlmBridge.unloadIfLoaded()
+                    LocalLlmRouter.PRODUCTION.unloadIfLoaded()
                     true
                 }, null, null
             )

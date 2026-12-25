@@ -552,7 +552,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
      * process. The numbers are the engine's measurements, not estimates.
      */
     private fun formatLastGenerationStats(): String? {
-        val raw = LocalLlmBridge.lastGenerationStats() ?: return null
+        val raw = LocalLlmRouter.PRODUCTION.lastGenerationStats() ?: return null
         val fields = raw.split(';').mapNotNull { part ->
             val kv = part.split('=', limit = 2)
             if (kv.size == 2) kv[0] to kv[1] else null

@@ -242,7 +242,7 @@ internal class LocalModelSettings(
                 host.ioExecutor().execute {
                     val store = settings.getLocalLlmModelStore()
                     val wasActive = fileName == store.activeModelName
-                    if (wasActive) LocalLlmBridge.unloadIfLoaded()
+                    if (wasActive) LocalLlmRouter.PRODUCTION.unloadIfLoaded()
                     store.deleteModel(fileName)
                     host.mainHandler().post {
                         if (!host.isGone()) {
