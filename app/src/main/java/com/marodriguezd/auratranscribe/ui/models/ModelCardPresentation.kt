@@ -14,7 +14,7 @@ package com.marodriguezd.auratranscribe.ui.models
  * function of the card's state and, while a download runs, of its
  * progress — [ModelRingPolicy.arcFraction] takes no size input at
  * all, and no code path may feed one in. The size lives only as
- * text: [ModelCardPresentation.centerLabel] returns the size label
+ * text: [ModelCardPresentation.sizeLabel] is the size label
  * in every state, and the ring badge renders it at the centre.
  */
 
@@ -132,12 +132,4 @@ data class ModelCardPresentation(
 
     /** The arc fraction for this card (see [ModelRingPolicy]). */
     fun arcFraction(): Float? = ModelRingPolicy.arcFraction(ringInput())
-
-    /**
-     * The number at the ring's centre: the size label, in every
-     * state — idle, downloading, verifying, installed, failed. The
-     * arc may change with the state; this text never changes its
-     * meaning.
-     */
-    fun centerLabel(): String = sizeLabel
 }

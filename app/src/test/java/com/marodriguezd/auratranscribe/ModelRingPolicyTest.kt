@@ -130,7 +130,7 @@ class ModelRingPolicyTest {
                 state = state, completeness = 0.5f, percent = 62,
                 sizeLabel = "496 MB",
             )
-            assertEquals("496 MB", card.centerLabel())
+            assertEquals("496 MB", card.sizeLabel)
         }
     }
 }
