@@ -70,8 +70,16 @@ pub struct Engine {
     lang_file: PathBuf,
 }
 
+/// The surface a transcription run belongs to. The batch path used
+/// to pass `Option<transcribe_cpp::Task>` for this — `None` for
+/// dictation, `Some(Task::Transcribe)` for subtitles — an optional
+/// with an implicit meaning that also admitted a
+/// `Some(Task::Translate)` no surface ever passes. The enum names
+/// the two real surfaces; the ASR task is derived from it where the
+/// run options need one (dictation runs the engine's configured
+/// task, which may be Translate; subtitles always transcribe).
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum StreamSurface {
+enum Surface {
     Dictation,
 
     Subtitle,
@@ -318,25 +326,30 @@ impl Engine {
     }
 
     pub fn transcribe(&mut self, samples: Vec<f32>) -> Result<String, String> {
-        self.transcribe_with_task(samples, None)
+        self.transcribe_with_surface(samples, Surface::Dictation)
     }
 
-    pub fn transcribe_with_task(
+    pub fn transcribe_with_surface(
         &mut self,
         samples: Vec<f32>,
-        task: Option<transcribe_cpp::Task>,
+        surface: Surface,
     ) -> Result<String, String> {
-        let mut guard = self.lang_guard(task);
-        transcribe_pieces(&samples, |piece| self.run_guarded(piece, task, &mut guard))
+        let mut guard = self.lang_guard(surface);
+        transcribe_pieces(&samples, |piece| {
+            self.run_guarded(piece, surface, &mut guard)
+        })
     }
 
     /// Re-run a whole buffer with one language forced, piece by piece:
     /// the streaming guard's retry. The output is accepted as it comes
     /// back — no second guard pass, exactly like the batch guard
-    /// accepts its forced re-run of a single piece. The task is the
-    /// engine's own, as in a dictation stream.
+    /// accepts its forced re-run of a single piece. The surface is
+    /// dictation, so the task is the engine's own, as in a dictation
+    /// stream.
     fn transcribe_forced(&mut self, samples: &[f32], tag: &str) -> Result<String, String> {
-        transcribe_pieces(samples, |piece| self.run_with_task_forced(piece, None, tag))
+        transcribe_pieces(samples, |piece| {
+            self.run_with_surface_forced(piece, Surface::Dictation, tag)
+        })
     }
 
     /// The script guard for one batch call. Translate runs are excluded:
@@ -344,16 +357,20 @@ impl Engine {
     /// fixed tag is the pinned model language when one is set, else —
     /// for subtitle runs — the subtitle source language; the device
     /// language rides along as the prior and the fallback force tag.
-    fn lang_guard(&self, task: Option<transcribe_cpp::Task>) -> LangGuard {
-        if task.unwrap_or(self.task) != transcribe_cpp::Task::Transcribe {
+    fn lang_guard(&self, surface: Surface) -> LangGuard {
+        // The guard keys on the task the surface will run: dictation
+        // runs the engine's configured task, subtitles always
+        // transcribe (the same derivation as `run_with_surface_hint`).
+        let task = match surface {
+            Surface::Dictation => self.task,
+            Surface::Subtitle => transcribe_cpp::Task::Transcribe,
+        };
+        if task != transcribe_cpp::Task::Transcribe {
             return LangGuard::inactive();
         }
-        let fixed = self.pinned_language().or_else(|| {
-            if task.is_some() {
-                self.subtitle_source_language()
-            } else {
-                None
-            }
+        let fixed = self.pinned_language().or_else(|| match surface {
+            Surface::Subtitle => self.subtitle_source_language(),
+            Surface::Dictation => None,
         });
         let device = self
             .device_lang
@@ -370,10 +387,10 @@ impl Engine {
     fn run_guarded(
         &mut self,
         samples: &[f32],
-        task: Option<transcribe_cpp::Task>,
+        surface: Surface,
         guard: &mut LangGuard,
     ) -> Result<String, String> {
-        let text = self.run_with_task(samples, task)?;
+        let text = self.run_with_surface(samples, surface)?;
         let text = match guard.check(&text) {
             GuardAction::NoRetry => text,
             GuardAction::RetryWith(tag) => {
@@ -381,7 +398,7 @@ impl Engine {
                     "asr language guard: piece script mismatches the expected \
                      language; re-running it once with '{tag}' forced"
                 );
-                match self.run_with_task_forced(samples, task, &tag) {
+                match self.run_with_surface_forced(samples, surface, &tag) {
                     Ok(retried) => retried,
                     Err(e) => {
                         log::warn!(
@@ -413,54 +430,49 @@ impl Engine {
     /// the guard must never make a session worse than no guard at all.
     fn guard_stream_final(
         &mut self,
-        surface: StreamSurface,
+        surface: Surface,
         text: String,
         session_audio: &[f32],
     ) -> String {
-        if surface != StreamSurface::Dictation || session_audio.is_empty() {
+        if surface != Surface::Dictation || session_audio.is_empty() {
             return text;
         }
-        let guard = self.lang_guard(None);
+        let guard = self.lang_guard(Surface::Dictation);
         guard_stream_text(&guard, text, |tag| {
             self.transcribe_forced(session_audio, tag)
         })
     }
 
-    fn run_with_task(
-        &mut self,
-        samples: &[f32],
-        task: Option<transcribe_cpp::Task>,
-    ) -> Result<String, String> {
-        self.run_with_task_hint(samples, task, None)
+    fn run_with_surface(&mut self, samples: &[f32], surface: Surface) -> Result<String, String> {
+        self.run_with_surface_hint(samples, surface, None)
     }
 
-    fn run_with_task_forced(
+    fn run_with_surface_forced(
         &mut self,
         samples: &[f32],
-        task: Option<transcribe_cpp::Task>,
+        surface: Surface,
         forced: &str,
     ) -> Result<String, String> {
-        self.run_with_task_hint(samples, task, Some(forced.to_string()))
+        self.run_with_surface_hint(samples, surface, Some(forced.to_string()))
     }
 
-    fn run_with_task_hint(
+    fn run_with_surface_hint(
         &mut self,
         samples: &[f32],
-        task: Option<transcribe_cpp::Task>,
+        surface: Surface,
         forced: Option<String>,
     ) -> Result<String, String> {
-        let is_subtitle = task == Some(transcribe_cpp::Task::Transcribe);
-        let task = task.unwrap_or(self.task);
+        let task = match surface {
+            Surface::Dictation => self.task,
+            Surface::Subtitle => transcribe_cpp::Task::Transcribe,
+        };
 
         let mut hint = match forced {
             Some(tag) => Some(tag),
-            None => {
-                if is_subtitle {
-                    self.subtitle_language()
-                } else {
-                    self.effective_language()
-                }
-            }
+            None => match surface {
+                Surface::Subtitle => self.subtitle_language(),
+                Surface::Dictation => self.effective_language(),
+            },
         };
         match &mut self.session {
             EngineSession::CrispAsr(session) => {
@@ -493,7 +505,7 @@ impl Engine {
 
     fn run_stream(
         &mut self,
-        surface: StreamSurface,
+        surface: Surface,
         rx: &crossbeam_channel::Receiver<StreamCmd>,
         drain: &mut dyn FnMut(&mut Vec<f32>),
         on_partial: &mut dyn FnMut(&str),
@@ -502,12 +514,12 @@ impl Engine {
             return Err("this model does not support streaming".to_string());
         }
         let task = match surface {
-            StreamSurface::Dictation => self.task,
-            StreamSurface::Subtitle => transcribe_cpp::Task::Transcribe,
+            Surface::Dictation => self.task,
+            Surface::Subtitle => transcribe_cpp::Task::Transcribe,
         };
         let mut hint = match surface {
-            StreamSurface::Dictation => self.effective_language(),
-            StreamSurface::Subtitle => self.subtitle_language(),
+            Surface::Dictation => self.effective_language(),
+            Surface::Subtitle => self.subtitle_language(),
         };
         let mut ctx_retried = false;
 
@@ -582,7 +594,7 @@ impl Engine {
         loop {
             chunk.clear();
             drain(&mut chunk);
-            if surface == StreamSurface::Dictation {
+            if surface == Surface::Dictation {
                 session_audio.extend_from_slice(&chunk);
             }
             if !chunk.is_empty() {
@@ -673,7 +685,7 @@ static STREAMING_CAPABLE: AtomicBool = AtomicBool::new(false);
 static ACTIVE_CLIENTS: AtomicUsize = AtomicUsize::new(0);
 
 /// The most recent transcription's text BEFORE any correction stage
-/// ran on it (migration piece M7a): `transcribe_shared_with_task`
+/// ran on it (migration piece M7a): `transcribe_shared_with_surface`
 /// stashes the raw ASR output here on its way into `correct_or_raw`,
 /// and the history layer pulls it through the AsrEngineBridge JNI
 /// pair when it records the entry, so an entry can carry both what
@@ -911,32 +923,27 @@ pub fn wait_engine(live: &dyn Fn() -> bool) -> Option<Arc<Mutex<Engine>>> {
 }
 
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, true)
+    transcribe_shared_with_surface(engine, samples, Surface::Dictation, true)
 }
 
 pub fn transcribe_file_shared(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
 ) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, false)
+    transcribe_shared_with_surface(engine, samples, Surface::Dictation, false)
 }
 
 pub fn transcribe_subtitle(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
 ) -> Result<String, String> {
-    transcribe_shared_with_task(
-        engine,
-        samples,
-        Some(transcribe_cpp::Task::Transcribe),
-        false,
-    )
+    transcribe_shared_with_surface(engine, samples, Surface::Subtitle, false)
 }
 
-fn transcribe_shared_with_task(
+fn transcribe_shared_with_surface(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
-    task: Option<transcribe_cpp::Task>,
+    surface: Surface,
     dictation: bool,
 ) -> Result<String, String> {
     let _busy = AsrBusyGuard::acquire();
@@ -946,7 +953,7 @@ fn transcribe_shared_with_task(
         engine
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .transcribe_with_task(samples, task)
+            .transcribe_with_surface(samples, surface)
     });
 
     let language = engine
@@ -971,7 +978,7 @@ pub fn transcribe_stream_shared(
     drain: &mut dyn FnMut(&mut Vec<f32>),
     on_partial: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
-    stream_shared(engine, StreamSurface::Dictation, rx, drain, on_partial)
+    stream_shared(engine, Surface::Dictation, rx, drain, on_partial)
 }
 
 pub fn transcribe_subtitle_stream_shared(
@@ -980,12 +987,12 @@ pub fn transcribe_subtitle_stream_shared(
     drain: &mut dyn FnMut(&mut Vec<f32>),
     on_partial: &mut dyn FnMut(&str),
 ) -> Result<String, String> {
-    stream_shared(engine, StreamSurface::Subtitle, rx, drain, on_partial)
+    stream_shared(engine, Surface::Subtitle, rx, drain, on_partial)
 }
 
 fn stream_shared(
     engine: &Arc<Mutex<Engine>>,
-    surface: StreamSurface,
+    surface: Surface,
     rx: &crossbeam_channel::Receiver<StreamCmd>,
     drain: &mut dyn FnMut(&mut Vec<f32>),
     on_partial: &mut dyn FnMut(&str),
@@ -1004,7 +1011,7 @@ fn stream_shared(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .effective_language();
-    result.map(|text| correct_or_raw(text, surface == StreamSurface::Dictation, language))
+    result.map(|text| correct_or_raw(text, surface == Surface::Dictation, language))
 }
 
 pub fn supports_streaming_shared(engine: &Arc<Mutex<Engine>>) -> bool {
