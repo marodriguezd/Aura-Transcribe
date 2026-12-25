@@ -1315,7 +1315,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             "com.whatsapp",
             "org.telegram.messenger",
             "com.google.android.gm",
-            "com.Slack",
+            "com.slack",
             "com.discord",
             "com.microsoft.teams",
             "md.obsidian",

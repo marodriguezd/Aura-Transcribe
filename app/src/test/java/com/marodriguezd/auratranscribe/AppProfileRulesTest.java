@@ -145,6 +145,17 @@ public class AppProfileRulesTest {
     }
 
     @Test
+    public void slackRuleResolvesUnderItsRealLowercasePackage() {
+        // The add-rule suggestions once offered "com.Slack"; a rule
+        // saved from that suggestion could never fire, because the
+        // system reports the package as com.slack and resolution is
+        // an exact lookup. The suggestion now carries the real id.
+        assertTrue(rules.putRule("com.slack", "Work"));
+        Set<String> available = Set.of("Casual", "Work");
+        assertEquals("Work", rules.resolveProfileId("com.slack", "Casual", available));
+    }
+
+    @Test
     public void pruningRemovesDanglingRulesAndKeepsValidOnes() {
         assertTrue(rules.putRule("com.whatsapp", "Casual"));
         assertTrue(rules.putRule("com.google.android.gm", "DeletedProfile"));
