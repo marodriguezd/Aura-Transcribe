@@ -584,7 +584,7 @@
     <string name="pp_local_models_import">导入 GGUF</string>
     <string name="pp_local_models_recommended">推荐模型</string>
     <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
-    <string name="pp_local_model_desc_qwen3_06b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 快速清理，小内存手机也能用正式/随意预设</string>
+    <string name="pp_local_model_desc_qwen35_08b">4 GB+ 内存默认推荐 · mixed48-Hadamard（int4/int8 混合，fp32 激活）（约 490 MB）— 通过 LiteRT-LM 引擎快速清理，小内存手机也能用正式/随意预设</string>
     <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · UD-IQ2_M（约 0.7 GB）— 标点、列表与自我纠正更好</string>
     <string name="pp_local_model_desc_qwen3_4b">8 GB+ 内存可选 · Q4_K_M（约 2.5 GB）— 更适合语音编辑和其他语言听写</string>
     <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>

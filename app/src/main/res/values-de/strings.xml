@@ -563,7 +563,7 @@
     <string name="pp_local_models_import">GGUF importieren</string>
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
-    <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Nachbearbeitung und die Formell/Locker-Presets auf kleinen Geräten</string>
+    <string name="pp_local_model_desc_qwen35_08b">Standard für 4 GB+ RAM · mixed48-Hadamard (gemischt int4/int8, fp32-Aktivierungen) (~490 MB) — schnelle Nachbearbeitung mit der LiteRT-LM-Engine und die Formell/Locker-Presets auf kleinen Geräten</string>
     <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · UD-IQ2_M (~0,7 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>

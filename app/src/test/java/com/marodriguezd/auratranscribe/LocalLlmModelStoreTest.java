@@ -84,6 +84,54 @@ public class LocalLlmModelStoreTest {
     }
 
     @Test
+    public void fileNameValidationAcceptsLiteRtLmNames() {
+        // The router's second format (piece M3): .litertlm names are
+        // storable under the same bare-name rules as .gguf ones.
+        assertTrue(LocalLlmModelStore.isValidFileName("Qwen3.5-0.8B_mixed48_h1024.litertlm"));
+        assertTrue(LocalLlmModelStore.isValidFileName("Model.LITERTLM"));
+        String[] rejected = {".litertlm", "../escape.litertlm", "sub/model.litertlm",
+                "model.litertlm.tmp", "model.gguf.litertlm.bak"};
+        for (String name : rejected) {
+            assertFalse(String.valueOf(name), LocalLlmModelStore.isValidFileName(name));
+        }
+    }
+
+    @Test
+    public void liteRtImportSkipsTheGgufMagicAndResolvesAsActive() throws IOException {
+        // A .litertlm payload does not start with the GGUF magic;
+        // the import accepts it on name and size alone, and the
+        // store then lists, activates and resolves it like a GGUF.
+        byte[] payload = new byte[64];
+        System.arraycopy("LITERTLM".getBytes(StandardCharsets.US_ASCII), 0, payload, 0, 8);
+        ModelImportHelper.ImportResult ok = store.importFromStream(
+                new ByteArrayInputStream(payload), "qwen3.5-0.8b.litertlm");
+        assertTrue(ok.success);
+        assertEquals(64L, ok.bytesCopied);
+        assertNoTempFiles(store.getModelsDir());
+
+        List<LocalLlmModelStore.ModelEntry> entries = store.listModels();
+        assertEquals(1, entries.size());
+        assertEquals("qwen3.5-0.8b.litertlm", entries.get(0).name);
+
+        File stored = new File(store.getModelsDir(), "qwen3.5-0.8b.litertlm");
+        assertTrue(LocalLlmModelStore.isValidModelFile(stored));
+        assertFalse(LocalLlmModelStore.isValidGgufHeader(stored));
+
+        assertTrue(store.setActiveModel("qwen3.5-0.8b.litertlm"));
+        assertTrue(store.hasValidActiveModel());
+        File resolved = store.resolveActiveModelFile();
+        assertNotNull(resolved);
+        assertEquals("qwen3.5-0.8b.litertlm", resolved.getName());
+
+        // A truncated .litertlm is still rejected by the size floor.
+        ModelImportHelper.ImportResult truncated = store.importFromStream(
+                new ByteArrayInputStream(new byte[]{1, 2, 3, 4, 5, 6, 7, 8}), "short.litertlm");
+        assertFalse(truncated.success);
+        assertFalse(new File(store.getModelsDir(), "short.litertlm").exists());
+        assertNoTempFiles(store.getModelsDir());
+    }
+
+    @Test
     public void importValidatesTheHeaderAndNeverLeavesTempFiles() throws IOException {
         ModelImportHelper.ImportResult badMagic = store.importFromStream(new ByteArrayInputStream(
                 "NOT_A_GGUF_HEADER_AT_ALL_123456".getBytes(StandardCharsets.US_ASCII)), "bad.gguf");

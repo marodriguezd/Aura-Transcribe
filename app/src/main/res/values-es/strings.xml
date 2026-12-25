@@ -563,7 +563,7 @@
     <string name="pp_local_models_import">Importar GGUF</string>
     <string name="pp_local_models_recommended">Recomendados</string>
     <string name="pp_local_models_recommended_title">Modelos LLM locales recomendados</string>
-    <string name="pp_local_model_desc_qwen3_06b">Predeterminado para 4 GB+ de RAM · Q4_K_M (~400 MB) — limpieza rápida y los estilos Formal/Informal en móviles pequeños</string>
+    <string name="pp_local_model_desc_qwen35_08b">Predeterminado para 4 GB+ de RAM · mixed48-Hadamard (int4/int8 mixto, activaciones fp32) (~490 MB) — limpieza rápida con el motor LiteRT-LM y los estilos Formal/Informal en móviles pequeños</string>
     <string name="pp_local_model_desc_qwen3_17b">Opcional para 6 GB+ de RAM · UD-IQ2_M (~0,7 GB) — mejor puntuación, listas y autocorrecciones</string>
     <string name="pp_local_model_desc_qwen3_4b">Opcional para 8 GB+ de RAM · Q4_K_M (~2,5 GB) — ideal para edición por voz y dictado en otros idiomas</string>
     <string name="pp_local_model_fit_tight">RAM ajustada — puede ir más lento o descargarse antes</string>

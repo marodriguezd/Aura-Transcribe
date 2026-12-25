@@ -18,10 +18,19 @@ package com.marodriguezd.auratranscribe
  * match is discarded, never installed. All four models are Apache-2.0.
  * Pure data and lookups only, so the table itself is unit-tested
  * (`LlmDownloadCatalogTest`).
+ *
+ * The first entry is the house companion of the LiteRT-LM migration
+ * (Miguel's decision, 2026-12-25): a `.litertlm` artifact, served by
+ * the LiteRT-LM runtime behind the router's extension dispatch, where
+ * the retired Qwen3-0.6B GGUF used to sit. Its quantisation class is
+ * **mixed48-Hadamard (mixed int4/int8, fp32 activations)** — there is
+ * no pure-int4 artifact of this model, and nothing in the app may
+ * call it one. The remaining three entries are GGUF companions on the
+ * legacy llama.cpp path until M4 retires it.
  */
 object LlmDownloadCatalog {
 
-    const val QWEN3_06B = "qwen3-0.6b"
+    const val QWEN35_08B = "qwen3.5-0.8b"
     const val QWEN3_17B = "qwen3-1.7b"
     const val QWEN3_4B = "qwen3-4b"
     const val SMOLLM3_3B = "smollm3-3b"
@@ -37,12 +46,12 @@ object LlmDownloadCatalog {
 
     private val ENTRIES = arrayOf(
         Entry(
-            QWEN3_06B,
-            "Qwen3 0.6B",
-            "Qwen3-0.6B-Q4_K_M.gguf",
-            "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf",
-            "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
-            396_705_472L,
+            QWEN35_08B,
+            "Qwen3.5 0.8B",
+            "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+            "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/425f6cc475e0144a0aff276beb00f46a5b0218a8/Qwen3.5-0.8B_mixed48_h1024.litertlm",
+            "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+            486_539_264L,
         ),
         Entry(
             QWEN3_17B,

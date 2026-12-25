@@ -62,7 +62,7 @@ object RefinementActivation {
         val usable = ArrayList<LocalLlmModelStore.ModelEntry>()
         for (entry in store.listModels()) {
             val file = File(store.getModelsDir(), entry.name)
-            if (LocalLlmModelStore.isValidGgufHeader(file)) usable.add(entry)
+            if (LocalLlmModelStore.isValidModelFile(file)) usable.add(entry)
         }
         return chooseModel(
             usable, store.activeModelName,
