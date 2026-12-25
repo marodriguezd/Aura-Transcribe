@@ -59,6 +59,7 @@ import com.marodriguezd.auratranscribe.ui.settings.SettingsState
 import com.marodriguezd.auratranscribe.ui.style.StyleProfileItem
 import com.marodriguezd.auratranscribe.ui.style.StyleScreen
 import com.marodriguezd.auratranscribe.ui.style.StyleState
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
 import com.marodriguezd.auratranscribe.ui.theme.glassBackdropSource
@@ -552,15 +553,17 @@ class MainActivity : AppCompatActivity() {
         val styleView = contentRoot.findViewById<ComposeView>(R.id.scroll_style)
         styleView.setContent {
             AuraTheme {
-                StyleScreen(
-                    state = style,
-                    onSelectContext = { selectStyleContext(it) },
-                    onUseClick = { toggleActiveStyleContext() },
-                    onAutoClick = { toggleStyleAuto() },
-                    onSelectProfile = { applyStyleCardToContext(it) },
-                    onEditProfile = { openPromptEditor(it) },
-                    onNewProfile = { openPromptEditorForNew() }
-                )
+                AuraAuroraShell {
+                    StyleScreen(
+                        state = style,
+                        onSelectContext = { selectStyleContext(it) },
+                        onUseClick = { toggleActiveStyleContext() },
+                        onAutoClick = { toggleStyleAuto() },
+                        onSelectProfile = { applyStyleCardToContext(it) },
+                        onEditProfile = { openPromptEditor(it) },
+                        onNewProfile = { openPromptEditorForNew() }
+                    )
+                }
             }
         }
     }
@@ -885,99 +888,101 @@ class MainActivity : AppCompatActivity() {
         val settingsView = contentRoot.findViewById<ComposeView>(R.id.scroll_settings)
         settingsView.setContent {
             AuraTheme {
-                SettingsScreen(
-                    state = settings,
-                    micLevel = micLevel,
-                    onThemeChange = { setThemeMode(it) },
-                    onLanguageChange = { setLanguageTag(it) },
-                    onVoiceGrantClick = { checkAndRequestPermissions() },
-                    onVoiceTryClick = { launchVoiceTest() },
-                    onVoiceHelpClick = { showHelpDialog() },
-                    onFloatingChange = { onFloatingModeChange(it) },
-                    onOverlayPermissionClick = {
-                        if (!RestrictedSettingsGuide.showIfNeeded(
-                                this,
-                                RestrictedSettingsGuide.Target.OVERLAY,
-                                this::openOverlayPermissionSettings, null
-                            )
-                        ) {
-                            openOverlayPermissionSettings()
+                AuraAuroraShell {
+                    SettingsScreen(
+                        state = settings,
+                        micLevel = micLevel,
+                        onThemeChange = { setThemeMode(it) },
+                        onLanguageChange = { setLanguageTag(it) },
+                        onVoiceGrantClick = { checkAndRequestPermissions() },
+                        onVoiceTryClick = { launchVoiceTest() },
+                        onVoiceHelpClick = { showHelpDialog() },
+                        onFloatingChange = { onFloatingModeChange(it) },
+                        onOverlayPermissionClick = {
+                            if (!RestrictedSettingsGuide.showIfNeeded(
+                                    this,
+                                    RestrictedSettingsGuide.Target.OVERLAY,
+                                    this::openOverlayPermissionSettings, null
+                                )
+                            ) {
+                                openOverlayPermissionSettings()
+                            }
+                        },
+                        onAccessibilityPermissionClick = {
+                            try {
+                                startActivity(
+                                    Intent(this, AccessibilityDisclosureActivity::class.java)
+                                )
+                            } catch (t: RuntimeException) {
+                                Log.e(TAG, "Error opening the accessibility disclosure", t)
+                            }
+                        },
+                        onFieldScopeChange = { onFieldScopeChange(it) },
+                        onMicModeChange = { onMicModeChange(it) },
+                        onMicTestClick = {
+                            if (isMicTesting) stopMicTest() else startMicTest()
+                        },
+                        onSubsStartClick = {
+                            startActivity(Intent(this, LiveSubtitleActivity::class.java))
+                        },
+                        onModelsClick = {
+                            startActivity(Intent(this, ModelsActivity::class.java))
+                        },
+                        onPostProcessClick = {
+                            startActivity(Intent(this, PostProcessSettingsActivity::class.java))
+                        },
+                        onIdleUnloadChange = { preference ->
+                            SettingsManager(this).setIdleUnloadPreference(preference)
+                            settings = settings.copy(idleUnload = preference)
+                        },
+                        onImeSettingsClick = {
+                            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                        },
+                        onAutoRecordChange = {
+                            onMarkerSwitch(MarkerStore.AUTO_RECORD, false, it)
+                        },
+                        onPauseAudioChange = {
+                            onMarkerSwitch(MarkerStore.PAUSE_AUDIO, false, it)
+                        },
+                        onSelectTranscriptionChange = {
+                            onMarkerSwitch(MarkerStore.SELECT_TRANSCRIPTION, false, it)
+                        },
+                        onRecordBackgroundChange = {
+                            onMarkerSwitch(MarkerStore.STOP_ON_HIDE, true, it)
+                        },
+                        onAutoStopChange = {
+                            onMarkerSwitch(MarkerStore.AUTO_STOP, false, it)
+                        },
+                        onCleanupChange = { checked ->
+                            // A flag marker (absent = on), not an existence
+                            // marker: it writes through SettingsManager, as
+                            // its old bind did. The Rust engine reads the
+                            // same marker on every final dictation.
+                            SettingsManager(this).setDictationCleanupEnabled(checked)
+                            settings = settings.copy(dictationCleanup = checked)
+                        },
+                        onSubtitleLinesChange = { lines ->
+                            SubtitlePrefs.setMaxLines(this, lines)
+                            settings = settings.copy(subtitleLines = lines)
+                        },
+                        onBackupExportClick = {
+                            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            intent.addCategory(Intent.CATEGORY_OPENABLE)
+                            intent.type = "application/json"
+                            intent.putExtra(Intent.EXTRA_TITLE, "aura-backup.json")
+                            backupExportLauncher.launch(intent)
+                        },
+                        onBackupImportClick = {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            intent.addCategory(Intent.CATEGORY_OPENABLE)
+                            intent.type = "application/json"
+                            backupImportLauncher.launch(intent)
+                        },
+                        onAboutClick = {
+                            startActivity(Intent(this@MainActivity, AboutActivity::class.java))
                         }
-                    },
-                    onAccessibilityPermissionClick = {
-                        try {
-                            startActivity(
-                                Intent(this, AccessibilityDisclosureActivity::class.java)
-                            )
-                        } catch (t: RuntimeException) {
-                            Log.e(TAG, "Error opening the accessibility disclosure", t)
-                        }
-                    },
-                    onFieldScopeChange = { onFieldScopeChange(it) },
-                    onMicModeChange = { onMicModeChange(it) },
-                    onMicTestClick = {
-                        if (isMicTesting) stopMicTest() else startMicTest()
-                    },
-                    onSubsStartClick = {
-                        startActivity(Intent(this, LiveSubtitleActivity::class.java))
-                    },
-                    onModelsClick = {
-                        startActivity(Intent(this, ModelsActivity::class.java))
-                    },
-                    onPostProcessClick = {
-                        startActivity(Intent(this, PostProcessSettingsActivity::class.java))
-                    },
-                    onIdleUnloadChange = { preference ->
-                        SettingsManager(this).setIdleUnloadPreference(preference)
-                        settings = settings.copy(idleUnload = preference)
-                    },
-                    onImeSettingsClick = {
-                        startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                    },
-                    onAutoRecordChange = {
-                        onMarkerSwitch(MarkerStore.AUTO_RECORD, false, it)
-                    },
-                    onPauseAudioChange = {
-                        onMarkerSwitch(MarkerStore.PAUSE_AUDIO, false, it)
-                    },
-                    onSelectTranscriptionChange = {
-                        onMarkerSwitch(MarkerStore.SELECT_TRANSCRIPTION, false, it)
-                    },
-                    onRecordBackgroundChange = {
-                        onMarkerSwitch(MarkerStore.STOP_ON_HIDE, true, it)
-                    },
-                    onAutoStopChange = {
-                        onMarkerSwitch(MarkerStore.AUTO_STOP, false, it)
-                    },
-                    onCleanupChange = { checked ->
-                        // A flag marker (absent = on), not an existence
-                        // marker: it writes through SettingsManager, as
-                        // its old bind did. The Rust engine reads the
-                        // same marker on every final dictation.
-                        SettingsManager(this).setDictationCleanupEnabled(checked)
-                        settings = settings.copy(dictationCleanup = checked)
-                    },
-                    onSubtitleLinesChange = { lines ->
-                        SubtitlePrefs.setMaxLines(this, lines)
-                        settings = settings.copy(subtitleLines = lines)
-                    },
-                    onBackupExportClick = {
-                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        intent.addCategory(Intent.CATEGORY_OPENABLE)
-                        intent.type = "application/json"
-                        intent.putExtra(Intent.EXTRA_TITLE, "aura-backup.json")
-                        backupExportLauncher.launch(intent)
-                    },
-                    onBackupImportClick = {
-                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        intent.addCategory(Intent.CATEGORY_OPENABLE)
-                        intent.type = "application/json"
-                        backupImportLauncher.launch(intent)
-                    },
-                    onAboutClick = {
-                        startActivity(Intent(this@MainActivity, AboutActivity::class.java))
-                    }
-                )
+                    )
+                }
             }
         }
         refreshFloatingModeControls()
@@ -1377,59 +1382,61 @@ class MainActivity : AppCompatActivity() {
         val homeView = contentRoot.findViewById<ComposeView>(R.id.scroll_home)
         homeView.setContent {
             AuraTheme {
-                HomeScreen(
-                    setup = homeSetup,
-                    pipeline = homePipeline,
-                    entries = historyEntries,
-                    historyDayLabel = { historyDayLabel(it, System.currentTimeMillis()) },
-                    onModelStepClick = {
-                        if (!ModelAvailability.isModelReady(filesDir)) {
+                AuraAuroraShell {
+                    HomeScreen(
+                        setup = homeSetup,
+                        pipeline = homePipeline,
+                        entries = historyEntries,
+                        historyDayLabel = { historyDayLabel(it, System.currentTimeMillis()) },
+                        onModelStepClick = {
+                            if (!ModelAvailability.isModelReady(filesDir)) {
+                                startActivity(Intent(this, ModelsActivity::class.java))
+                            }
+                        },
+                        onOverlayStepClick = {
+                            if (!Settings.canDrawOverlays(this)) {
+                                if (!RestrictedSettingsGuide.showIfNeeded(
+                                        this,
+                                        RestrictedSettingsGuide.Target.OVERLAY,
+                                        this::openOverlayPermissionSettings, null
+                                    )
+                                ) {
+                                    openOverlayPermissionSettings()
+                                }
+                            }
+                        },
+                        onAccessibilityStepClick = {
+                            if (!FloatingDictationAccessibilityService.isEnabled()) {
+                                try {
+                                    startActivity(
+                                        Intent(this, AccessibilityDisclosureActivity::class.java)
+                                    )
+                                } catch (t: RuntimeException) {
+                                    Log.e(TAG, "Error opening the accessibility disclosure", t)
+                                }
+                            }
+                        },
+                        onStatsClick = {
+                            startActivity(Intent(this, InsightsActivity::class.java))
+                        },
+                        onModelsClick = {
                             startActivity(Intent(this, ModelsActivity::class.java))
-                        }
-                    },
-                    onOverlayStepClick = {
-                        if (!Settings.canDrawOverlays(this)) {
-                            if (!RestrictedSettingsGuide.showIfNeeded(
-                                    this,
-                                    RestrictedSettingsGuide.Target.OVERLAY,
-                                    this::openOverlayPermissionSettings, null
-                                )
-                            ) {
-                                openOverlayPermissionSettings()
-                            }
-                        }
-                    },
-                    onAccessibilityStepClick = {
-                        if (!FloatingDictationAccessibilityService.isEnabled()) {
-                            try {
-                                startActivity(
-                                    Intent(this, AccessibilityDisclosureActivity::class.java)
-                                )
-                            } catch (t: RuntimeException) {
-                                Log.e(TAG, "Error opening the accessibility disclosure", t)
-                            }
-                        }
-                    },
-                    onStatsClick = {
-                        startActivity(Intent(this, InsightsActivity::class.java))
-                    },
-                    onModelsClick = {
-                        startActivity(Intent(this, ModelsActivity::class.java))
-                    },
-                    onPipelineFixClick = { homePipelineFixAction?.invoke() },
-                    onNotesClick = {
-                        startActivity(Intent(this, NotesActivity::class.java))
-                    },
-                    onDictateClick = { launchHomeDictation() },
-                    bubbleEnabled = homeBubbleEnabled,
-                    onBubbleToggle = { checked ->
-                        onFloatingModeChange(checked)
-                        homeBubbleEnabled = settings.floatingEnabled
-                    },
-                    onCopyEntry = { copyDictation(it.text) },
-                    onDeleteEntry = { deleteHistoryEntry(it) },
-                    onClearHistory = { clearHistory() }
-                )
+                        },
+                        onPipelineFixClick = { homePipelineFixAction?.invoke() },
+                        onNotesClick = {
+                            startActivity(Intent(this, NotesActivity::class.java))
+                        },
+                        onDictateClick = { launchHomeDictation() },
+                        bubbleEnabled = homeBubbleEnabled,
+                        onBubbleToggle = { checked ->
+                            onFloatingModeChange(checked)
+                            homeBubbleEnabled = settings.floatingEnabled
+                        },
+                        onCopyEntry = { copyDictation(it.text) },
+                        onDeleteEntry = { deleteHistoryEntry(it) },
+                        onClearHistory = { clearHistory() }
+                    )
+                }
             }
         }
 
@@ -1454,19 +1461,21 @@ class MainActivity : AppCompatActivity() {
         val dictView = contentRoot.findViewById<ComposeView>(R.id.scroll_dictionary)
         dictView.setContent {
             AuraTheme {
-                DictionaryScreen(
-                    state = dictionary,
-                    onAutoLearnChange = { setAutoLearn(it) },
-                    onSaveWord = { existing, typed -> saveWord(existing, typed) },
-                    onDeleteWord = { deleteWord(it) },
-                    onSaveTerm = { existing, typed -> saveTerm(existing, typed) },
-                    onDeleteTerm = { deleteTerm(it) },
-                    onAcceptCandidate = { acceptCandidate(it) },
-                    onDiscardCandidate = { discardCandidate(it) },
-                    onSnippetsClick = {
-                        startActivity(Intent(this, SnippetsActivity::class.java))
-                    }
-                )
+                AuraAuroraShell {
+                    DictionaryScreen(
+                        state = dictionary,
+                        onAutoLearnChange = { setAutoLearn(it) },
+                        onSaveWord = { existing, typed -> saveWord(existing, typed) },
+                        onDeleteWord = { deleteWord(it) },
+                        onSaveTerm = { existing, typed -> saveTerm(existing, typed) },
+                        onDeleteTerm = { deleteTerm(it) },
+                        onAcceptCandidate = { acceptCandidate(it) },
+                        onDiscardCandidate = { discardCandidate(it) },
+                        onSnippetsClick = {
+                            startActivity(Intent(this, SnippetsActivity::class.java))
+                        }
+                    )
+                }
             }
         }
         refreshDictionary()
