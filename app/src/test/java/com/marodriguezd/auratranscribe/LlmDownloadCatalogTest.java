@@ -20,7 +20,7 @@ public class LlmDownloadCatalogTest {
         for (LlmDownloadCatalog.Entry entry : entries) {
             assertTrue("duplicate key " + entry.key, keys.add(entry.key));
         }
-        assertTrue(keys.contains(LlmDownloadCatalog.QWEN3_06B));
+        assertTrue(keys.contains(LlmDownloadCatalog.QWEN35_08B));
         assertTrue(keys.contains(LlmDownloadCatalog.QWEN3_17B));
         assertTrue(keys.contains(LlmDownloadCatalog.QWEN3_4B));
         assertTrue(keys.contains(LlmDownloadCatalog.SMOLLM3_3B));
@@ -30,7 +30,8 @@ public class LlmDownloadCatalogTest {
     public void everyEntryCarriesAWellFormedPin() {
         Set<String> fileNames = new HashSet<>();
         for (LlmDownloadCatalog.Entry entry : LlmDownloadCatalog.entries()) {
-            assertTrue("file name " + entry.fileName, entry.fileName.endsWith(".gguf"));
+            assertTrue("file name " + entry.fileName,
+                    entry.fileName.endsWith(".gguf") || entry.fileName.endsWith(".litertlm"));
             assertTrue("duplicate file " + entry.fileName, fileNames.add(entry.fileName));
             assertTrue("sha of " + entry.key, entry.sha256.matches("[0-9a-f]{64}"));
             assertTrue("size of " + entry.key, entry.sizeBytes > 0);
@@ -48,9 +49,13 @@ public class LlmDownloadCatalogTest {
         // recorded in MODEL_LICENSE.md; the catalog must never drift.
         // The Qwen3 1.7B pin was re-verified on 2026-12-13, when the
         // entry moved to the UD-IQ2_M quant at the same revision.
-        assertPin(LlmDownloadCatalog.QWEN3_06B, "Qwen3-0.6B-Q4_K_M.gguf",
-                "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
-                396_705_472L);
+        // The Qwen3.5 0.8B pin is the LiteRT-LM migration's house
+        // companion (verified 2026-12-25, M1 file): a .litertlm
+        // artifact in the mixed48-Hadamard class (mixed int4/int8,
+        // fp32 activations) — never a pure-int4 file.
+        assertPin(LlmDownloadCatalog.QWEN35_08B, "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+                "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+                486_539_264L);
         assertPin(LlmDownloadCatalog.QWEN3_17B, "Qwen3-1.7B-UD-IQ2_M.gguf",
                 "0616ab2f6543a28e119bf3e7a24c5c7686b86b16fae69bea81b457c30506d358",
                 708_715_072L);

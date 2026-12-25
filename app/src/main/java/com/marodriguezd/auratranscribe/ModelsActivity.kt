@@ -249,6 +249,31 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                         translateChecked = readConfig(MarkerStore.MODEL_TRANSLATE).isNotEmpty()
                     )
                     refreshList()
+                    applyRecommendedPackFromIntent()
+                }
+            }
+        }
+    }
+
+    /**
+     * The Settings preset's landing: when this screen was opened
+     * with [EXTRA_APPLY_RECOMMENDED_PACK], resolve this phone's
+     * recommended pack and hand it to the same tap path the pack
+     * cards use, so every guard (tier, unverified pieces, a busy
+     * download) applies unchanged. The extra is consumed first, so
+     * a configuration change never reapplies it.
+     */
+    private fun applyRecommendedPackFromIntent() {
+        if (!intent.getBooleanExtra(EXTRA_APPLY_RECOMMENDED_PACK, false)) return
+        intent.removeExtra(EXTRA_APPLY_RECOMMENDED_PACK)
+        llmIoExecutor.execute {
+            val packs = computePackStates()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val target = packs.states.firstOrNull {
+                        it.resolved.def.id == packs.recommendedId
+                    }
+                    if (target != null) onPackTapped(target)
                 }
             }
         }
@@ -534,6 +559,13 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             ),
             backendIndex = if (stored.equals("vulkan", ignoreCase = true)) 1 else 0,
             backendVulkanAvailable = BuildConfig.AURA_LLM_VULKAN,
+            // The CPU/Vulkan choice belongs to the legacy GGUF
+            // engine alone: when the active companion is a
+            // .litertlm model, the section speaks LiteRT-LM and
+            // offers nothing to switch (piece M3).
+            backendLiteRt = LiteRtLlmBridge.isLiteRtModel(
+                LocalLlmModelStore(filesDir).activeModelName
+            ),
             lastGenerationText = formatLastGenerationStats(),
         )
     }
@@ -560,10 +592,19 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         val tps = fields["tps"] ?: return null
         val gpuLayers = fields["gpu_layers"]?.toIntOrNull() ?: 0
         val modelBytes = fields["model_bytes"]?.toLongOrNull() ?: 0L
-        val backend = if (gpuLayers > 0) {
-            getString(R.string.models_backend_vulkan)
-        } else {
-            getString(R.string.models_backend_cpu_short)
+        // The router's two stats dialects: the LiteRT-LM engine
+        // names its backend outright (`backend=litert-cpu|litert-gpu`,
+        // LiteRtGenerationStats), the legacy engine reports Vulkan
+        // layer offload instead. Both ends of the LiteRT dialect
+        // moved together in M3; the legacy reading is untouched.
+        val backend = when (fields["backend"]) {
+            "litert-gpu" -> getString(R.string.models_backend_litert_gpu)
+            "litert-cpu" -> getString(R.string.models_backend_litert_cpu)
+            else -> if (gpuLayers > 0) {
+                getString(R.string.models_backend_vulkan)
+            } else {
+                getString(R.string.models_backend_cpu_short)
+            }
         }
         val sizeMb = modelBytes / (1024.0 * 1024.0)
         return getString(R.string.models_backend_last_run, tps, backend, "%.0f".format(sizeMb))
@@ -1623,6 +1664,17 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         private const val TAG = "ModelsActivity"
         private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
 
+        /**
+         * Intent extra (boolean): apply this phone's recommended
+         * pack on open — the Settings «recommended» preset (Miguel's
+         * design, 2026-12-25). The application goes through the
+         * same [onPackTapped] path as a tap on the pack's own card:
+         * an installed pack activates in place, a missing one
+         * downloads through the service, an unverified piece asks
+         * first.
+         */
+        const val EXTRA_APPLY_RECOMMENDED_PACK = "apply_recommended_pack"
+
         init {
             NativeLibraries.ensureAsrLoaded(TAG, true)
         }
@@ -1720,7 +1772,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_why_superlite
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_why_standard
-                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_why_ime
             }
         }
 
@@ -1728,7 +1779,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
-                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
             }
         }
 

@@ -71,15 +71,13 @@
     <string name="models_recommended_models">Empfohlene Modelle</string>
     <string name="modelpack_dialog_title">Modellpakete</string>
     <string name="modelpack_superlite_title">Lite-Paket</string>
-    <string name="modelpack_ime_title">Streaming- &amp; Untertitel-Paket</string>
     <string name="modelpack_pieces_solo">%1$s für Diktate · kein lokales Nachbearbeitungsmodell</string>
     <string name="modelpack_why_superlite">Warum dieses Paket: der kleinste Download, der noch gut diktiert — ein einziges leichtes Sprachmodell und sonst nichts, für die knappsten Telefone.</string>
-    <string name="modelpack_why_ime">Warum dieses Paket: das Streaming-Sprachmodell zeigt Ihre Wörter beim Sprechen auf der Tastatur und untertitelt Live-Audio, mit lokaler Nachbearbeitung für die Tastatur.</string>
     <string name="modelpack_superlite_coverage_note">Sein Sprachmodell deckt kein Italienisch und kein Chinesisch ab.</string>
     <string name="modelpack_standard_title">Standard-Paket</string>
     <string name="modelpack_pieces">%1$s für Diktate · %2$s für die lokale Nachbearbeitung</string>
     <string name="modelpack_pieces_dual">%1$s live auf der Tastatur · %2$s für fertige Sätze in der Blase · %3$s für die lokale Nachbearbeitung</string>
-    <string name="modelpack_why_standard">Warum dieses Paket: der Nano für präzises Diktat fertiger Sätze, mit dem 0,6B-Nachbearbeitungsmodell, das jeden Satz lokal verfeinert.</string>
+    <string name="modelpack_why_standard">Warum dieses Paket: der Nano für präzises Diktat fertiger Sätze, mit dem Qwen3.5-0.8B-Nachbearbeitungsmodell, das jeden Satz lokal verfeinert.</string>
     <string name="modelpack_degraded_note">Auf diesem Handy ist das Nachbearbeitungsmodell %1$s — das volle braucht mehr RAM.</string>
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>
     <string name="modelpack_active_line">Aktives Paket: %1$s</string>
@@ -163,6 +161,12 @@
     <string name="models_translate">Ins Englische übersetzen</string>
     <string name="models_translate_desc">Für Modelle, die es unterstützen (z. B. Whisper): Gesprochenes in beliebiger Sprache wird zu englischem Text, auch bei Live-Untertiteln. Andere Modelle ignorieren dies.</string>
     <string name="btn_models">Sprachmodelle verwalten</string>
+    <string name="settings_preset_recommended">Empfohlene Voreinstellung</string>
+    <string name="settings_preset_recommended_desc">Das Paket, das der erste Start für dieses Gerät empfohlen hat, jederzeit erneut anwendbar</string>
+    <string name="settings_streaming_engine">Streaming-Engine</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming zeigt Ihre Wörter beim Sprechen auf der Sprachtastatur und in Live-Untertiteln.</string>
+    <string name="settings_streaming_needs_model">Dafür wird ein Modell benötigt</string>
+    <string name="settings_streaming_download">Nemotron 3.5 Streaming herunterladen</string>
     <string name="models_threads_section">CPU-Threads</string>
     <string name="models_threads_desc">Threads für die Transkription. „Automatisch“ wählt einen Wert passend zur CPU dieses Geräts. Ist die Transkription langsam, probiere andere Werte; mehr Threads sind nicht immer schneller.</string>
     <string name="models_threads_auto">Automatisch</string>
@@ -177,6 +181,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Letzte lokale Generierung: %1$s Tok/s · %2$s · Modell mit %3$s MB</string>
+    <string name="models_backend_desc_litert">LiteRT-LM-Modelle laufen mit Googles LiteRT-LM-Runtime auf dem Gerät. Die Runtime wählt ihr Backend selbst — auf aktuellen Geräten ist das die CPU —, hier gibt es also nichts umzustellen; der Bericht der letzten Generierung unten nennt das verwendete Backend.</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Systemstandard</string>
@@ -368,12 +375,14 @@
     <string name="model_choice_title">Sprachmodell wählen</string>
     <string name="model_choice_body">Kein Modell ist enthalten. Wähle ein Sprachmodell nach deiner Diktierweise — oder das empfohlene Paket für Sprache und KI-Nachbearbeitung in einem.</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · leichtes Diktat · nur Sprache, kein Nachbearbeitungsmodell</string>
     <string name="model_choice_for_bubble">Für die schwebende Blase</string>
     <string name="model_choice_for_keyboard">Für die Tastatur und das Live-Diktat</string>
+    <string name="model_choice_lite_badge">Lite · für die kleinsten Geräte</string>
     <string name="model_choice_pack_header">Oder beides zusammen</string>
     <string name="model_choice_pack_badge">Empfohlen für dein Telefon</string>
     <string name="model_choice_pack_desc">Sprachmodell + Nachbearbeitungsmodell · dein Diktat kommt bereinigt heraus</string>
+    <string name="model_choice_pack_desc_solo">Nur das Sprachmodell · der leichteste Weg, mit dem Diktieren zu beginnen</string>
     <string name="model_grade_for">Note für %1$s: %2$s</string>
     <string name="model_grade_unsupported">In %1$s nicht unterstützt</string>
     <string name="model_badge_recommended">Empfohlen</string>
@@ -561,7 +570,7 @@
     <string name="pp_local_models_import">GGUF importieren</string>
     <string name="pp_local_models_recommended">Empfohlen</string>
     <string name="pp_local_models_recommended_title">Empfohlene lokale LLM-Modelle</string>
-    <string name="pp_local_model_desc_qwen3_06b">Standard für 4 GB+ RAM · Q4_K_M (~400 MB) — schnelle Nachbearbeitung und die Formell/Locker-Presets auf kleinen Geräten</string>
+    <string name="pp_local_model_desc_qwen35_08b">Standard für 4 GB+ RAM · mixed48-Hadamard (gemischt int4/int8, fp32-Aktivierungen) (~490 MB) — schnelle Nachbearbeitung mit der LiteRT-LM-Engine und die Formell/Locker-Presets auf kleinen Geräten</string>
     <string name="pp_local_model_desc_qwen3_17b">Optional für 6 GB+ RAM · UD-IQ2_M (~0,7 GB) — bessere Zeichensetzung, Listen und Selbstkorrekturen</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional für 8 GB+ RAM · Q4_K_M (~2,5 GB) — am besten für Sprachbearbeitung und Diktate in anderen Sprachen</string>
     <string name="pp_local_model_fit_tight">Knapper RAM — läuft evtl. langsamer oder wird früher entladen</string>

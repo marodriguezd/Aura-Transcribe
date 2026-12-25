@@ -85,15 +85,13 @@
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
     <string name="modelpack_superlite_title">轻量包</string>
-    <string name="modelpack_ime_title">流媒体与字幕包</string>
     <string name="modelpack_pieces_solo">%1$s 用于听写 · 无本地清理模型</string>
     <string name="modelpack_why_superlite">为什么选这个包：体积最小、仍能出色听写的组合——只有一个轻量语音模型，别无其他，适合配置最紧的手机。</string>
-    <string name="modelpack_why_ime">为什么选这个包：流式语音模型在键盘上边说边显示文字，并为实时音频生成字幕，键盘还有本地清理。</string>
     <string name="modelpack_superlite_coverage_note">其语音模型不支持意大利语和中文。</string>
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>
     <string name="modelpack_pieces_dual">%1$s 在键盘上实时听写 · %2$s 在气泡中转写完整句子 · %3$s 用于本地清理</string>
-    <string name="modelpack_why_standard">为什么选这个包：Nano 负责精准的完整句子听写，0.6B 清理模型在本地润色每一句。</string>
+    <string name="modelpack_why_standard">为什么选这个包：Nano 负责精准的完整句子听写，Qwen3.5 0.8B 清理模型在本地润色每一句。</string>
     <string name="modelpack_degraded_note">在这部手机上，清理模型为 %1$s：完整版需要更多内存。</string>
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
     <string name="modelpack_active_line">当前模型包：%1$s</string>
@@ -164,6 +162,12 @@
     <string name="models_translate">译为英文</string>
     <string name="models_translate_desc">适用于支持的模型（如 Whisper）：任何语言的语音都会变成英文文本，包括实时字幕。其他模型会忽略此项。</string>
     <string name="btn_models">管理语音模型</string>
+    <string name="settings_preset_recommended">推荐预设</string>
+    <string name="settings_preset_recommended_desc">首次运行时为这部手机推荐的模型包，可随时重新应用</string>
+    <string name="settings_streaming_engine">流式引擎</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming 在语音键盘和实时字幕中边说边显示文字。</string>
+    <string name="settings_streaming_needs_model">这需要先下载一个模型</string>
+    <string name="settings_streaming_download">下载 Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">CPU 线程数</string>
     <string name="models_threads_desc">转写使用的线程数。“自动”根据本机 CPU 选择。如果转写慢，可以尝试不同数值；线程越多不一定越快。</string>
     <string name="models_threads_auto">自动</string>
@@ -178,6 +182,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">上次本地生成：%1$s tok/s · %2$s · 模型 %3$s MB</string>
+    <string name="models_backend_desc_litert">LiteRT-LM 模型使用 Google 的 LiteRT-LM 运行时在本机运行。运行时自行选择后端——目前的手机上是 CPU——因此这里没有可切换的选项；下方上一次生成的报告会注明它实际使用的后端。</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU（ARM NEON + 点积 + fp16）</string>
 
     <string name="theme_system">跟随系统</string>
@@ -371,12 +378,14 @@
     <string name="model_choice_title">选择语音模型</string>
     <string name="model_choice_body">未包含任何模型。根据你的听写方式选择语音模型，或选择推荐模型包，一次获得语音与 AI 清理。</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · 无实时流式识别 · 最适合悬浮气泡</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · 实时流式识别 · 最适合语音键盘（IME）和实时听写</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · 轻量听写 · 仅语音，无清理模型</string>
     <string name="model_choice_for_bubble">用于悬浮气泡</string>
     <string name="model_choice_for_keyboard">用于键盘和实时听写</string>
+    <string name="model_choice_lite_badge">Lite · 适合配置最低的手机</string>
     <string name="model_choice_pack_header">或一次获取两者</string>
     <string name="model_choice_pack_badge">为你的手机推荐</string>
     <string name="model_choice_pack_desc">语音模型 + 清理模型 · 口述内容会经过清理</string>
+    <string name="model_choice_pack_desc_solo">只有语音模型 · 开始听写最轻量的方式</string>
     <string name="model_grade_for">%1$s评分：%2$s</string>
     <string name="model_grade_unsupported">不支持%1$s</string>
     <string name="model_badge_recommended">推荐</string>
@@ -582,7 +591,7 @@
     <string name="pp_local_models_import">导入 GGUF</string>
     <string name="pp_local_models_recommended">推荐模型</string>
     <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
-    <string name="pp_local_model_desc_qwen3_06b">4 GB+ 内存默认推荐 · Q4_K_M（约 400 MB）— 快速清理，小内存手机也能用正式/随意预设</string>
+    <string name="pp_local_model_desc_qwen35_08b">4 GB+ 内存默认推荐 · mixed48-Hadamard（int4/int8 混合，fp32 激活）（约 490 MB）— 通过 LiteRT-LM 引擎快速清理，小内存手机也能用正式/随意预设</string>
     <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · UD-IQ2_M（约 0.7 GB）— 标点、列表与自我纠正更好</string>
     <string name="pp_local_model_desc_qwen3_4b">8 GB+ 内存可选 · Q4_K_M（约 2.5 GB）— 更适合语音编辑和其他语言听写</string>
     <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>

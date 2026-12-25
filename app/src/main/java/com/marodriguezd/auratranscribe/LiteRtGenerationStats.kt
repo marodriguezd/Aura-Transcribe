@@ -22,9 +22,9 @@ import java.util.Locale
  *
  * `gpu_layers` is a llama.cpp concept (layers offloaded to Vulkan)
  * with no LiteRT-LM counterpart; in its place the string carries
- * `backend=litert-cpu|litert-gpu`. The stats line's backend wording
- * is still llama-shaped — its rethink belongs to M3, with the rest
- * of the Models engine section.
+ * `backend=litert-cpu|litert-gpu`, and the Models stats line reads
+ * that key with its own LiteRT-LM wording (M3, which also retired
+ * the CPU/Vulkan selector for this path in the engine section).
  */
 data class LiteRtGenerationStats(
     val generatedTokens: Int,

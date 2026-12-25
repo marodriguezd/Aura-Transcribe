@@ -161,6 +161,11 @@ data class ModelsState(
     // selector is offered only then; otherwise the section keeps its
     // plain CPU text, which stays the truth for CPU-only builds.
     val backendVulkanAvailable: Boolean = false,
+    // True when the active companion is a .litertlm model: the
+    // backend section then speaks LiteRT-LM (its backend is the
+    // runtime's own choice, today CPU) and the legacy CPU/Vulkan
+    // selector — a llama.cpp control — is not offered (piece M3).
+    val backendLiteRt: Boolean = false,
     // The engine's own measurements of its last completed generation
     // (LocalLlmRouter.lastGenerationStats), preformatted for display;
     // null until a generation has completed in this process.
@@ -601,12 +606,23 @@ fun ModelsScreen(
                             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                         )
                         Text(
-                            text = stringResource(R.string.models_backend_desc),
+                            text = stringResource(
+                                if (state.backendLiteRt) {
+                                    R.string.models_backend_desc_litert
+                                } else {
+                                    R.string.models_backend_desc
+                                }
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        if (state.backendVulkanAvailable) {
+                        if (state.backendLiteRt) {
+                            Text(
+                                text = stringResource(R.string.models_backend_litert_cpu),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        } else if (state.backendVulkanAvailable) {
                             PickerRow(
                                 label = null,
                                 value = state.backendLabels.getOrNull(state.backendIndex) ?: "",
@@ -1261,7 +1277,7 @@ private fun ModelsScreenPreviewContent() {
                 ModelRowState("canary-180m-flash-Q4_K_M.gguf", "139 MB", null, false),
             ),
             activePackLine = "Active pack: Standard",
-            llmSummary = "Qwen3 0.6B",
+            llmSummary = "Qwen3.5 0.8B",
             languageLabels = listOf("Automatic", "English (en-US)", "Español (es-ES)"),
             latencyLabels = listOf("Balanced", "Fast", "Faster", "Lowest"),
             threadsLabels = listOf("Automatic", "2", "4"),

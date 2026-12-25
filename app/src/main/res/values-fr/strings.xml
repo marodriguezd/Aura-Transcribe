@@ -71,15 +71,13 @@
     <string name="models_recommended_models">Modèles recommandés</string>
     <string name="modelpack_dialog_title">Packs de modèles</string>
     <string name="modelpack_superlite_title">Pack Lite</string>
-    <string name="modelpack_ime_title">Pack Streaming et sous-titres</string>
     <string name="modelpack_pieces_solo">%1$s pour la dictée · aucun modèle de nettoyage local</string>
     <string name="modelpack_why_superlite">Pourquoi ce pack : le plus petit téléchargement qui dicte encore bien — un seul modèle vocal léger et rien d’autre, pour les téléphones les plus justes.</string>
-    <string name="modelpack_why_ime">Pourquoi ce pack : le modèle vocal en streaming affiche vos mots pendant que vous parlez sur le clavier et sous-titre l’audio en direct, avec le nettoyage local pour le clavier.</string>
     <string name="modelpack_superlite_coverage_note">Son modèle vocal ne couvre ni l’italien ni le chinois.</string>
     <string name="modelpack_standard_title">Pack Standard</string>
     <string name="modelpack_pieces">%1$s pour la dictée · %2$s pour le nettoyage local</string>
     <string name="modelpack_pieces_dual">%1$s en direct sur le clavier · %2$s pour les phrases terminées dans la bulle · %3$s pour le nettoyage local</string>
-    <string name="modelpack_why_standard">Pourquoi ce pack : le Nano pour une dictée précise des phrases terminées, avec le modèle de nettoyage de 0,6B qui polit chaque phrase en local.</string>
+    <string name="modelpack_why_standard">Pourquoi ce pack : le Nano pour une dictée précise des phrases terminées, avec le modèle de nettoyage Qwen3.5 0,8B qui polit chaque phrase en local.</string>
     <string name="modelpack_degraded_note">Sur ce téléphone, le modèle de nettoyage est %1$s : le modèle complet demande plus de RAM.</string>
     <string name="modelpack_recommended_line">Recommandé pour votre téléphone · %1$s</string>
     <string name="modelpack_active_line">Pack actif : %1$s</string>
@@ -163,6 +161,12 @@
     <string name="models_translate">Traduire en anglais</string>
     <string name="models_translate_desc">Pour les modèles qui le prennent en charge (p. ex. Whisper) : la parole dans n\'importe quelle langue devient du texte anglais, y compris dans les sous-titres en direct. Ignoré par les autres modèles.</string>
     <string name="btn_models">Gérer les modèles vocaux</string>
+    <string name="settings_preset_recommended">Préréglage recommandé</string>
+    <string name="settings_preset_recommended_desc">Le pack recommandé au premier démarrage pour ce téléphone, réapplicable à tout moment</string>
+    <string name="settings_streaming_engine">Moteur de streaming</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming affiche vos mots pendant que vous parlez sur le clavier vocal et dans les sous-titres en direct.</string>
+    <string name="settings_streaming_needs_model">Un modèle est nécessaire pour cela</string>
+    <string name="settings_streaming_download">Télécharger Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">Fils d\'exécution CPU</string>
     <string name="models_threads_desc">Fils d\'exécution utilisés pour la transcription. « Automatique » choisit une valeur adaptée au processeur de cet appareil. Si la transcription est lente, essayez d\'autres valeurs ; plus de fils d\'exécution n\'est pas toujours plus rapide.</string>
     <string name="models_threads_auto">Automatique</string>
@@ -177,6 +181,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Dernière génération locale : %1$s tok/s · %2$s · modèle de %3$s Mo</string>
+    <string name="models_backend_desc_litert">Les modèles LiteRT-LM tournent avec le runtime LiteRT-LM de Google, sur l’appareil. Le runtime choisit lui-même son backend — sur les téléphones actuels, le CPU —, il n’y a donc rien à changer ici ; le rapport de la dernière génération, ci-dessous, nomme le backend utilisé.</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Valeur système</string>
@@ -368,12 +375,14 @@
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
     <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming en direct · idéal pour l\'IME et la dictée en direct</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dictée légère · voix seule, sans modèle de nettoyage</string>
     <string name="model_choice_for_bubble">Pour la bulle flottante</string>
     <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>
+    <string name="model_choice_lite_badge">Lite · pour les téléphones les plus modestes</string>
     <string name="model_choice_pack_header">Ou les deux ensemble</string>
     <string name="model_choice_pack_badge">Recommandé pour ton téléphone</string>
     <string name="model_choice_pack_desc">Modèle vocal + modèle de nettoyage · ta dictée sort nettoyée</string>
+    <string name="model_choice_pack_desc_solo">Le modèle vocal seul · la façon la plus légère de commencer à dicter</string>
     <string name="model_grade_for">Note pour %1$s : %2$s</string>
     <string name="model_grade_unsupported">Non pris en charge en %1$s</string>
     <string name="model_badge_recommended">Recommandé</string>
@@ -561,7 +570,7 @@
     <string name="pp_local_models_import">Importer GGUF</string>
     <string name="pp_local_models_recommended">Recommandés</string>
     <string name="pp_local_models_recommended_title">Modèles LLM locaux recommandés</string>
-    <string name="pp_local_model_desc_qwen3_06b">Par défaut pour 4 Go+ RAM · Q4_K_M (~400 Mo) — nettoyage rapide et les styles prédéfinis Formel/Décontracté sur les petits téléphones</string>
+    <string name="pp_local_model_desc_qwen35_08b">Par défaut pour 4 Go+ RAM · mixed48-Hadamard (int4/int8 mixte, activations fp32) (~490 Mo) — nettoyage rapide avec le moteur LiteRT-LM et les styles prédéfinis Formel/Décontracté sur les petits téléphones</string>
     <string name="pp_local_model_desc_qwen3_17b">Optionnel pour 6 Go+ RAM · UD-IQ2_M (~0,7 Go) — meilleure ponctuation, listes et autocorrections</string>
     <string name="pp_local_model_desc_qwen3_4b">Optionnel pour 8 Go+ RAM · Q4_K_M (~2,5 Go) — idéal pour l\'édition vocale et la dictée en d\'autres langues</string>
     <string name="pp_local_model_fit_tight">RAM limitée — peut être plus lent ou déchargé plus tôt</string>

@@ -65,6 +65,7 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
 import com.marodriguezd.auratranscribe.ui.theme.glassBackdropSource
 import com.marodriguezd.auratranscribe.ui.theme.rememberGlassBackdropState
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -143,6 +144,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingFloatingStart = false
     private var pendingFirstRunDownload = false
 
+    /** Settings streaming-model download waiting on the notification
+     *  permission answer. */
+    private var pendingStreamingDownload = false
+
     /** Catalog key chosen in the first-run chooser, or null. */
     private var selectedModelKey: String? = null
 
@@ -204,6 +209,17 @@ class MainActivity : AppCompatActivity() {
                     snackbar(getString(R.string.debug_model_notification_denied))
                 }
                 startFirstRunDownload()
+            } else if (pendingStreamingDownload) {
+                pendingStreamingDownload = false
+                val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    result[Manifest.permission.POST_NOTIFICATIONS]
+                } else {
+                    null
+                }
+                if (granted == false) {
+                    snackbar(getString(R.string.debug_model_notification_denied))
+                }
+                startStreamingDownloadNow()
             }
         }
 
@@ -875,6 +891,8 @@ class MainActivity : AppCompatActivity() {
                 AudioDeviceManager.getActiveInputDeviceName(this)
             ),
             modelStatus = getString(R.string.status_checking),
+            recommendedPresetLabel = recommendedPresetLabel(),
+            streamingModelLabel = streamingModelLabel(),
             idleUnload = settingsManager.idleUnloadPreference,
             autoRecord = MarkerFileHelper.exists(this, MarkerStore.AUTO_RECORD),
             pauseAudio = MarkerFileHelper.exists(this, MarkerStore.PAUSE_AUDIO),
@@ -928,6 +946,15 @@ class MainActivity : AppCompatActivity() {
                         onModelsClick = {
                             startActivity(Intent(this, ModelsActivity::class.java))
                         },
+                        onRecommendedPresetClick = {
+                            startActivity(
+                                Intent(this, ModelsActivity::class.java)
+                                    .putExtra(
+                                        ModelsActivity.EXTRA_APPLY_RECOMMENDED_PACK, true
+                                    )
+                            )
+                        },
+                        onStreamingDownloadClick = { startStreamingDownload() },
                         onPostProcessClick = {
                             startActivity(Intent(this, PostProcessSettingsActivity::class.java))
                         },
@@ -988,6 +1015,60 @@ class MainActivity : AppCompatActivity() {
         refreshFloatingModeControls()
         refreshMicModeControls()
         refreshModelRows()
+    }
+
+    /**
+     * The Settings preset row's label: this phone's recommended
+     * pack named with its total size, or empty when the pack does
+     * not resolve as installable here (the row then stays out).
+     * The recommendation is [ModelPacks]' own, never a second logic.
+     */
+    private fun recommendedPresetLabel(): String {
+        val tier = SettingsManager(this).deviceRamTier
+        val resolved = ModelPacks.resolve(ModelPacks.recommendedPackForTier(tier), tier)
+        if (!resolved.installable()) return ""
+        return getString(packTitleRes(resolved.def.id)) + " · " +
+            formatModelSize(resolved.totalBytes())
+    }
+
+    /**
+     * The streaming model's Settings label: its catalog name and
+     * size when the verified-size file is on the phone, null when
+     * the streaming surface still needs its model. Presence is
+     * judged by exact catalog size, the packs' conservative rule.
+     */
+    private fun streamingModelLabel(): String? {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON) ?: return null
+        val file = File(File(filesDir, "models"), entry.fileName)
+        if (!file.isFile || file.length() != entry.sizeBytes) return null
+        return entry.displayName + " · " + formatModelSize(entry.sizeBytes)
+    }
+
+    /**
+     * The subtitles group's streaming download: the Nemotron as a
+     * loose catalog download (no activation — it is the streaming
+     * surface's engine, and the surfaces pick it up by name), behind
+     * the same notification-permission step as the first-run
+     * downloads.
+     */
+    private fun startStreamingDownload() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingStreamingDownload = true
+            downloadNotificationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+            )
+            return
+        }
+        startStreamingDownloadNow()
+    }
+
+    private fun startStreamingDownloadNow() {
+        val entry = ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON) ?: return
+        ModelDownloadService.startDownload(this, entry.key, entry.displayName)
+        setModelStatus(R.string.debug_model_downloading)
     }
 
     /** One of the general card's existence markers: the switch state
@@ -1966,21 +2047,27 @@ class MainActivity : AppCompatActivity() {
         var body = getString(R.string.model_choice_body)
         if (!error.isNullOrEmpty()) body = error + "\n\n" + body
         val content = layoutInflater.inflate(R.layout.dialog_model_choice, null)
-        val optionIds = intArrayOf(R.id.model_option_nano, R.id.model_option_nemotron)
+        // The window's three options (Miguel's design, 2026-12-25):
+        // Lite is the Canary alone, Standard is the Cohere alone,
+        // and below the divider the recommended pack (Cohere with
+        // its Qwen companion on phones that fit it). The Nemotron
+        // is not here: it is the streaming surface's engine and
+        // lives in Settings, downloadable there.
+        val optionIds = intArrayOf(R.id.model_option_canary, R.id.model_option_nano)
         val labelIds = intArrayOf(
-            R.id.model_option_nano_label, R.id.model_option_nemotron_label
+            R.id.model_option_canary_label, R.id.model_option_nano_label
         )
         val badgeIds = intArrayOf(
-            R.id.model_option_nano_badge, R.id.model_option_nemotron_badge
+            R.id.model_option_canary_badge, R.id.model_option_nano_badge
         )
         val gradeIds = intArrayOf(
-            R.id.model_option_nano_grade, R.id.model_option_nemotron_grade
+            R.id.model_option_canary_grade, R.id.model_option_nano_grade
         )
         val labelRes = intArrayOf(
-            R.string.model_choice_nano, R.string.model_choice_nemotron
+            R.string.model_choice_canary, R.string.model_choice_nano
         )
         val modelKeys = arrayOf(
-            ModelLanguageGrades.COHERE, ModelLanguageGrades.NEMOTRON
+            ModelLanguageGrades.CANARY_180M, ModelLanguageGrades.COHERE
         )
         val recommended = ModelRecommendation.recommendForDevice(this)
         val languageTag = Locale.getDefault().toLanguageTag()
@@ -2009,10 +2096,14 @@ class MainActivity : AppCompatActivity() {
             // (pass null as recommendedKey there).
             val surface = ModelSurfaceRecommendation.surfaceForKey(modelKey)
             var badgeText = getString(
-                if (surface == ModelSurfaceRecommendation.Surface.BUBBLE) {
-                    R.string.model_choice_for_bubble
-                } else {
-                    R.string.model_choice_for_keyboard
+                when (surface) {
+                    ModelSurfaceRecommendation.Surface.BUBBLE ->
+                        R.string.model_choice_for_bubble
+                    ModelSurfaceRecommendation.Surface.KEYBOARD ->
+                        R.string.model_choice_for_keyboard
+                    // No surface claims the Canary: it is the Lite
+                    // option, the lightest download for any phone.
+                    null -> R.string.model_choice_lite_badge
                 }
             )
             if (modelKey == ModelRecommendation.modelKeyFor(recommended)) {
@@ -2075,7 +2166,13 @@ class MainActivity : AppCompatActivity() {
         val packBadge = content.findViewById<TextView>(R.id.model_option_pack_badge)
         packBadge.setText(R.string.model_choice_pack_badge)
         packBadge.visibility = View.VISIBLE
-        var desc = getString(R.string.model_choice_pack_desc)
+        var desc = getString(
+            if (llm == null) {
+                R.string.model_choice_pack_desc_solo
+            } else {
+                R.string.model_choice_pack_desc
+            }
+        )
         if (llm != null && resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName)
         }
@@ -2199,7 +2296,6 @@ class MainActivity : AppCompatActivity() {
         return when (id) {
             ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
             ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
-            ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
         }
     }
 

@@ -435,9 +435,12 @@ where a surface has no test (the file surface's engine choice is §11.4).
   110M, Canary 180M Flash, SenseVoice Small, Whisper Small, Nemotron 3.5
   ASR Streaming 0.6B, Parakeet TDT 0.6B v3,
   Qwen3-ASR 0.6B, Cohere Transcribe. **LLM catalogue**
-  (`LlmDownloadCatalog`, 4 models): Qwen3 0.6B / 1.7B / 4B, SmolLM3 3B
-  (SmolLM3 lacks German). Every entry pins its Hugging Face revision,
-  SHA-256 and exact byte size; `resolve/main` URLs are forbidden.
+  (`LlmDownloadCatalog`, 4 models): Qwen3.5 0.8B (the LiteRT-LM
+  migration's house companion: a `.litertlm` artifact, mixed48-Hadamard
+  — mixed int4/int8, fp32 activations; never call it pure int4),
+  Qwen3 1.7B / 4B, SmolLM3 3B (SmolLM3 lacks German). Every entry pins
+  its Hugging Face revision, SHA-256 and exact byte size;
+  `resolve/main` URLs are forbidden.
   Per-language grades (A–F) live in `ModelLanguageGrades`; Nemotron covers
   40 language-locales with streaming auto-detection.
 - **Downloads** (`ModelDownloadService`): one job at a time (a pack is a
@@ -460,28 +463,35 @@ where a surface has no test (the file surface's engine choice is §11.4).
   flag, unknown, or ≤ 4 GiB + 512 MiB), MID (≤ 6 GiB + 512 MiB), HIGH
   (above). The tier drives the first-run model recommendation (which also
   weighs performance cores) and which local LLMs are allowed.
-- **Packs** (`ModelPacks`): the table Miguel closed on 2026-12-24,
-  simplifying the M10 ladder (2026-12-20) to three packs over four
-  models — one speech model per pack, the Qwen3-0.6B companion or
-  none. Lite = Canary 180M Flash solo (Q4_K_M, ≈139 MB, BASELINE;
-  its card states the Canary covers no Italian or Chinese),
-  Estándar = Cohere Nano (q4_k) + Qwen3-0.6B (≈681 MB, MID; tight
-  on BASELINE), IME/Subtitulado = Nemotron 3.5 + Qwen3-0.6B
-  (≈893 MB, MID). The M10 rungs Básico (Nano solo) and Máximo
-  (Whisper Large v3 Turbo + Qwen3-0.6B) are gone, and the Turbo
-  left the downloadable catalogue with its pack (the ≤0.8–0.9B
-  catalogue filter excludes it; its `ModelLanguageGrades` key
-  stays for hand-imported files and the language grades). A
-  speech-only pack is complete with its speech model alone (its
-  companion state is INSTALLED by vacuity) and is only "active"
-  with no local companion selected. No pack id is persisted: the
-  active pack is derived from the installed file names, so a
-  configuration that was a folded pack reads as a manual assembly
-  and its models stay installed as loose models. The dual-ASR
-  machinery (`extraAsrKey`, `resolveVariant`) remains but no pack
-  uses it; SmolLM3 3B left the packs and stays a loose catalogue
-  LLM. `recommendedPackForTier`: BASELINE → Lite (the Estándar
-  pair is a tight fit there), MID → Estándar, HIGH → Estándar.
+- **Packs** (`ModelPacks`): the table Miguel closed on 2026-12-25,
+  narrowing the 2026-12-24 table to two packs — one speech model
+  per pack, the Qwen3.5-0.8B companion or none. Lite = Canary 180M
+  Flash solo (Q4_K_M, ≈139 MB, BASELINE; its card states the Canary
+  covers no Italian or Chinese), Estándar (the recommended pack) =
+  Cohere Nano (q4_k) + Qwen3.5 0.8B (.litertlm, ≈770 MB, MID; tight
+  on BASELINE). The Nemotron is **not a pack**: it is the streaming
+  surface's engine (IME and live subtitles), offered in Settings /
+  the subtitling area — greyed with the «hace falta un modelo para
+  esto» notice while missing, downloadable there — and never in
+  the first-run window, whose three options are Lite = Canary,
+  Estándar = Cohere and the recommended pack; the same
+  recommendation is reappliable from Settings as the «recomendado»
+  preset (`ModelsActivity.EXTRA_APPLY_RECOMMENDED_PACK`). The M10
+  rungs Básico (Nano solo) and Máximo (Whisper Large v3 Turbo +
+  Qwen3-0.6B) are gone, and the Turbo left the downloadable
+  catalogue with its pack (the ≤0.8–0.9B catalogue filter excludes
+  it; its `ModelLanguageGrades` key stays for hand-imported files
+  and the language grades). A speech-only pack is complete with
+  its speech model alone (its companion state is INSTALLED by
+  vacuity) and is only "active" with no local companion selected.
+  No pack id is persisted: the active pack is derived from the
+  installed file names, so a configuration that was a folded pack
+  reads as a manual assembly and its models stay installed as
+  loose models. The dual-ASR machinery (`extraAsrKey`,
+  `resolveVariant`) remains but no pack uses it; SmolLM3 3B left
+  the packs and stays a loose catalogue LLM.
+  `recommendedPackForTier`: BASELINE → Lite (the Estándar pair is
+  a tight fit there), MID → Estándar, HIGH → Estándar.
   Piece state is judged by exact catalogue size: INSTALLED /
   PRESENT_UNVERIFIED / MISSING.
 - **Status line.** `ModelsActivity` never prints the raw engine status:

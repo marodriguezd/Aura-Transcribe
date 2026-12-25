@@ -5,7 +5,7 @@ import java.util.Locale
 /**
  * Refinement prompts localised by dictation language, for the on-device
  * LLM path. The small local models (the Standard pack now pairs
- * Qwen3-0.6B) follow a short prompt written in the language they are
+ * Qwen3.5-0.8B) follow a short prompt written in the language they are
  * cleaning — with worked examples in that language — far more reliably
  * than the single English prompt they got before, so the local stage
  * swaps an unmodified built-in prompt for the variant in the language

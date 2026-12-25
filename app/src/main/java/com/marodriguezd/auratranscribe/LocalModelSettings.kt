@@ -528,8 +528,8 @@ internal class LocalModelSettings(
         }
 
         private fun descResFor(key: String): Int {
-            if (key == LlmDownloadCatalog.QWEN3_06B) {
-                return R.string.pp_local_model_desc_qwen3_06b
+            if (key == LlmDownloadCatalog.QWEN35_08B) {
+                return R.string.pp_local_model_desc_qwen35_08b
             }
             if (key == LlmDownloadCatalog.QWEN3_17B) {
                 return R.string.pp_local_model_desc_qwen3_17b

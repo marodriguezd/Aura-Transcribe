@@ -88,15 +88,13 @@
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
     <string name="modelpack_superlite_title">Lite pack</string>
-    <string name="modelpack_ime_title">Streaming &amp; subtitles pack</string>
     <string name="modelpack_pieces_solo">%1$s for dictation · no local cleanup model</string>
     <string name="modelpack_why_superlite">Why this pack: the smallest download that still dictates well — one light speech model and nothing else, for the tightest phones.</string>
-    <string name="modelpack_why_ime">Why this pack: the streaming speech model shows your words as you speak on the keyboard and captions live audio, with local cleanup for the keyboard.</string>
     <string name="modelpack_superlite_coverage_note">Its speech model does not cover Italian or Chinese.</string>
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
     <string name="modelpack_pieces_dual">%1$s live on the keyboard · %2$s for finished phrases in the bubble · %3$s for local cleanup</string>
-    <string name="modelpack_why_standard">Why this pack: the Nano for precise finished-phrase dictation, with the 0.6B cleanup model polishing every phrase locally.</string>
+    <string name="modelpack_why_standard">Why this pack: the Nano for precise finished-phrase dictation, with the Qwen3.5 0.8B cleanup model polishing every phrase locally.</string>
     <string name="modelpack_degraded_note">On this phone the cleanup model is %1$s — the full one needs more RAM.</string>
     <string name="modelpack_recommended_line">Recommended for your phone · %1$s</string>
     <string name="modelpack_active_line">Active pack: %1$s</string>
@@ -167,6 +165,12 @@
     <string name="models_translate">Translate to English</string>
     <string name="models_translate_desc">For models that support it (e.g. Whisper): speech in any language becomes English text, including in live subtitles. Ignored by other models.</string>
     <string name="btn_models">Manage speech models</string>
+    <string name="settings_preset_recommended">Recommended preset</string>
+    <string name="settings_preset_recommended_desc">The pack the first run recommended for this phone, reappliable any time</string>
+    <string name="settings_streaming_engine">Streaming engine</string>
+    <string name="settings_streaming_desc">Nemotron 3.5 Streaming shows your words as you speak on the voice keyboard and in live subtitles.</string>
+    <string name="settings_streaming_needs_model">A model is needed for this</string>
+    <string name="settings_streaming_download">Download Nemotron 3.5 Streaming</string>
     <string name="models_threads_section">CPU threads</string>
     <string name="models_threads_desc">Threads used for transcription. “Automatic” picks a value based on this device\'s CPU. If transcription is slow, try different values; more threads is not always faster.</string>
     <string name="models_threads_auto">Automatic</string>
@@ -181,6 +185,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Last local generation: %1$s tok/s · %2$s · %3$s MB model</string>
+    <string name="models_backend_desc_litert">LiteRT-LM models run on Google\'s on-device LiteRT-LM runtime. The runtime picks its backend itself — on current phones that is the CPU — so there is nothing to switch here; the last generation\'s own report below names the backend it used.</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">System default</string>
@@ -385,12 +392,14 @@
     <string name="model_choice_title">Choose your speech model</string>
     <string name="model_choice_body">No model is included. Pick a speech model for how you dictate, or the recommended pack to get speech and AI cleanup together.</string>
     <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · no live streaming · best for the floating bubble</string>
-    <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · live streaming · best for the IME and live dictation</string>
+    <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · light dictation · speech only, no cleanup model</string>
     <string name="model_choice_for_bubble">For the floating bubble</string>
     <string name="model_choice_for_keyboard">For the keyboard and live dictation</string>
+    <string name="model_choice_lite_badge">Lite · for the tightest phones</string>
     <string name="model_choice_pack_header">Or get both together</string>
     <string name="model_choice_pack_badge">Recommended for your phone</string>
     <string name="model_choice_pack_desc">Speech model + cleanup model · your dictation comes out cleaned up</string>
+    <string name="model_choice_pack_desc_solo">Just the speech model · the lightest way to start dictating</string>
     <string name="model_grade_for">Grade for %1$s: %2$s</string>
     <string name="model_grade_unsupported">Not supported in %1$s</string>
     <string name="model_badge_recommended">Recommended</string>
@@ -596,7 +605,7 @@
     <string name="pp_local_models_import">Import GGUF</string>
     <string name="pp_local_models_recommended">Recommended</string>
     <string name="pp_local_models_recommended_title">Recommended local LLM models</string>
-    <string name="pp_local_model_desc_qwen3_06b">Default for 4 GB+ RAM · Q4_K_M (~400 MB) — fast cleanup, and the Formal/Casual presets on small phones</string>
+    <string name="pp_local_model_desc_qwen35_08b">Default for 4 GB+ RAM · mixed48-Hadamard (mixed int4/int8, fp32 activations) (~490 MB) — fast cleanup on the LiteRT-LM engine, and the Formal/Casual presets on small phones</string>
     <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · UD-IQ2_M (~0.7 GB) — better punctuation, lists and self-corrections</string>
     <string name="pp_local_model_desc_qwen3_4b">Optional for 8 GB+ RAM · Q4_K_M (~2.5 GB) — best for voice edits and non-English dictation</string>
     <string name="pp_local_model_fit_tight">Tight RAM — may run slowly or unload sooner</string>

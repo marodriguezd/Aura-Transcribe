@@ -23,17 +23,16 @@ public class ModelPacksTest {
     // Verified catalog sizes (bytes) used across the cases below.
     private static final long CANARY_BYTES = 139_223_744L;
     private static final long NANO_BYTES = 283_641_920L;
-    private static final long NEMOTRON_BYTES = 495_831_520L;
-    private static final long QWEN06_BYTES = 396_705_472L;
+    private static final long QWEN35_BYTES = 486_539_264L;
 
     @Test
-    public void theThreePacksHaveTheirClosedComposition() {
-        // The table Miguel closed on 2026-12-24, simplifying the
-        // M10 ladder to three packs over four models: one speech
-        // model per pack, the 0.6B companion or none. Basic (the
-        // Nano alone) and Maximum (the Turbo pair) are folded
-        // away, and the Turbo left the catalog with its pack.
-        assertEquals(3, ModelPacks.defs().length);
+    public void theTwoPacksHaveTheirClosedComposition() {
+        // The table Miguel closed on 2026-12-25, narrowing the
+        // 2026-12-24 table to two packs: one speech model per
+        // pack, the Qwen3.5 0.8B LiteRT-LM companion or none. The
+        // IME/Subtitles pack is gone with its table: the Nemotron
+        // is the streaming surface's engine, not a pack.
+        assertEquals(2, ModelPacks.defs().length);
 
         ModelPacks.PackDef superLite = ModelPacks.def(ModelPacks.PackId.SUPER_LITE);
         assertNotNull(superLite);
@@ -48,16 +47,9 @@ public class ModelPacksTest {
         assertEquals(ModelLanguageGrades.COHERE, standard.asrKey);
         assertNull(standard.extraAsrKey);
         assertEquals(1, standard.asrKeys().length);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, standard.llmKey);
+        assertEquals(LlmDownloadCatalog.QWEN35_08B, standard.llmKey);
         assertNull(standard.degradedLlmKey);
         assertEquals(MID, standard.minTier);
-
-        ModelPacks.PackDef ime = ModelPacks.def(ModelPacks.PackId.IME_SUBTITLES);
-        assertNotNull(ime);
-        assertEquals(ModelLanguageGrades.NEMOTRON, ime.asrKey);
-        assertNull(ime.extraAsrKey);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, ime.llmKey);
-        assertEquals(MID, ime.minTier);
     }
 
     @Test
@@ -65,13 +57,12 @@ public class ModelPacksTest {
         assertEquals(CANARY_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, BASELINE).totalBytes());
         // The decided Standard total: the Nano's q4_k artifact
-        // plus the 0.6B companion is the 681 MB of the decision.
-        assertEquals(NANO_BYTES + QWEN06_BYTES,
+        // plus the Qwen3.5 0.8B .litertlm companion is the 770 MB
+        // of the decision.
+        assertEquals(NANO_BYTES + QWEN35_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
-        assertEquals(NEMOTRON_BYTES + QWEN06_BYTES,
-                ModelPacks.resolve(ModelPacks.PackId.IME_SUBTITLES, MID).totalBytes());
         // No pack degrades its companion, so totals are tier-stable.
-        assertEquals(NANO_BYTES + QWEN06_BYTES,
+        assertEquals(NANO_BYTES + QWEN35_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE).totalBytes());
     }
 
@@ -97,7 +88,7 @@ public class ModelPacksTest {
         ModelPacks.ResolvedPack mid = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
         assertEquals(ModelPacks.Availability.AVAILABLE, mid.availability);
         assertEquals(DeviceMemoryPolicy.ModelFit.FITS, mid.pairFit);
-        assertEquals(LlmDownloadCatalog.QWEN3_06B, mid.llmKey);
+        assertEquals(LlmDownloadCatalog.QWEN35_08B, mid.llmKey);
     }
 
     // The Maximum pack's tier-gate test went with its pack
@@ -161,19 +152,16 @@ public class ModelPacksTest {
                 asrFile(ModelLanguageGrades.CANARY_180M), "", BASELINE));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.COHERE),
-                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
-        assertEquals(ModelPacks.PackId.IME_SUBTITLES, ModelPacks.activePack(
-                asrFile(ModelLanguageGrades.NEMOTRON),
-                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+                llmFile(LlmDownloadCatalog.QWEN35_08B), MID));
     }
 
     @Test
     public void activePackRejectsManualPairsAndMissingPieces() {
-        // The pre-redesign Light pair (Canary + the 0.6B companion)
+        // The pre-redesign Light pair (Canary + the companion)
         // is a manual pairing now: Super Lite carries no companion.
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.CANARY_180M),
-                llmFile(LlmDownloadCatalog.QWEN3_06B), BASELINE));
+                llmFile(LlmDownloadCatalog.QWEN35_08B), BASELINE));
         // The Nano alone is a manual assembly since the Basic
         // pack folded away (2026-12-24): no pack claims it, and a
         // phone still running it loses nothing — it stays a loose
@@ -187,10 +175,16 @@ public class ModelPacksTest {
                 llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON), "", MID));
-        assertNull(ModelPacks.activePack("", llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+        // The folded IME/Subtitles pairing (the Nemotron with the
+        // companion) reads as a manual assembly since 2026-12-25:
+        // the streaming model is an engine, not a pack.
+        assertNull(ModelPacks.activePack(
+                asrFile(ModelLanguageGrades.NEMOTRON),
+                llmFile(LlmDownloadCatalog.QWEN35_08B), MID));
+        assertNull(ModelPacks.activePack("", llmFile(LlmDownloadCatalog.QWEN35_08B), MID));
         assertNull(ModelPacks.activePack(null, null, MID));
         assertNull(ModelPacks.activePack("imported.gguf",
-                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+                llmFile(LlmDownloadCatalog.QWEN35_08B), MID));
     }
 
     @Test
@@ -201,7 +195,7 @@ public class ModelPacksTest {
         // installs is the data piece's job (M4), not a pack definition.
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.PARAKEET_V3),
-                llmFile(LlmDownloadCatalog.QWEN3_06B), MID));
+                llmFile(LlmDownloadCatalog.QWEN35_08B), MID));
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.PARAKEET_V3), "", MID));
     }
@@ -227,7 +221,7 @@ public class ModelPacksTest {
     public void evaluateCountsUnverifiedPiecesAsMissingBytes() {
         ModelDownloadCatalog.Entry nano =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
-        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        LlmDownloadCatalog.Entry qwen35 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN35_08B);
         ModelPacks.ResolvedPack standard = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
 
         Map<String, Long> asrFiles = new HashMap<>();
@@ -240,17 +234,17 @@ public class ModelPacksTest {
         ModelPacks.PackState asrOnly = ModelPacks.evaluate(standard, asrFiles, llmFiles);
         assertEquals(ModelPacks.PieceState.INSTALLED, asrOnly.asrState);
         assertEquals(ModelPacks.PieceState.MISSING, asrOnly.llmState);
-        assertEquals(qwen06.sizeBytes, asrOnly.missingBytes);
+        assertEquals(qwen35.sizeBytes, asrOnly.missingBytes);
 
         // Same name, wrong size: present but unverified — it counts as
         // missing so the pack re-downloads and verifies it.
-        llmFiles.put(qwen06.fileName, qwen06.sizeBytes - 1);
+        llmFiles.put(qwen35.fileName, qwen35.sizeBytes - 1);
         ModelPacks.PackState unverified = ModelPacks.evaluate(standard, asrFiles, llmFiles);
         assertEquals(ModelPacks.PieceState.PRESENT_UNVERIFIED, unverified.llmState);
-        assertEquals(qwen06.sizeBytes, unverified.missingBytes);
+        assertEquals(qwen35.sizeBytes, unverified.missingBytes);
         assertFalse(unverified.allInstalled());
 
-        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+        llmFiles.put(qwen35.fileName, qwen35.sizeBytes);
         ModelPacks.PackState full = ModelPacks.evaluate(standard, asrFiles, llmFiles);
         assertTrue(full.allInstalled());
         assertEquals(0L, full.missingBytes);
@@ -305,13 +299,13 @@ public class ModelPacksTest {
     public void evaluateWithMarksCountsUnmarkedPiecesAsMissing() {
         ModelDownloadCatalog.Entry nano =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
-        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        LlmDownloadCatalog.Entry qwen35 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN35_08B);
         ModelPacks.ResolvedPack standard = ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID);
 
         Map<String, Long> asrFiles = new HashMap<>();
         Map<String, Long> llmFiles = new HashMap<>();
         asrFiles.put(nano.fileName, nano.sizeBytes);
-        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+        llmFiles.put(qwen35.fileName, qwen35.sizeBytes);
 
         // Both pieces present with the exact catalog sizes but no
         // verified-install marks: the pack is not installed, and both
@@ -326,7 +320,7 @@ public class ModelPacksTest {
         java.util.Set<String> asrVerified = new java.util.HashSet<>();
         asrVerified.add(nano.fileName);
         java.util.Set<String> llmVerified = new java.util.HashSet<>();
-        llmVerified.add(qwen06.fileName);
+        llmVerified.add(qwen35.fileName);
         ModelPacks.PackState marked = ModelPacks.evaluate(
                 standard, asrFiles, llmFiles, asrVerified, llmVerified);
         assertTrue(marked.allInstalled());
@@ -340,7 +334,7 @@ public class ModelPacksTest {
         ModelPacks.ResolvedPack variant = ModelPacks.resolveVariant(
                 ModelPacks.PackId.STANDARD, MID, ModelLanguageGrades.COHERE);
         assertNotNull(variant);
-        assertEquals(NANO_BYTES + QWEN06_BYTES, variant.totalBytes());
+        assertEquals(NANO_BYTES + QWEN35_BYTES, variant.totalBytes());
         assertEquals(1, variant.asrKeys.length);
     }
 
@@ -348,9 +342,9 @@ public class ModelPacksTest {
     public void evaluateOnStandardLooksForTheSmallCompanion() {
         ModelPacks.ResolvedPack standard =
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, BASELINE);
-        LlmDownloadCatalog.Entry qwen06 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN3_06B);
+        LlmDownloadCatalog.Entry qwen35 = LlmDownloadCatalog.forKey(LlmDownloadCatalog.QWEN35_08B);
         Map<String, Long> llmFiles = new HashMap<>();
-        llmFiles.put(qwen06.fileName, qwen06.sizeBytes);
+        llmFiles.put(qwen35.fileName, qwen35.sizeBytes);
         ModelPacks.PackState state = ModelPacks.evaluate(
                 standard, new HashMap<>(), llmFiles);
         assertEquals(ModelPacks.PieceState.INSTALLED, state.llmState);
