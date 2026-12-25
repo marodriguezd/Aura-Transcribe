@@ -1720,7 +1720,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_why_superlite
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_why_standard
-                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_why_ime
             }
         }
 
@@ -1728,7 +1727,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             return when (id) {
                 ModelPacks.PackId.SUPER_LITE -> R.string.modelpack_superlite_title
                 ModelPacks.PackId.STANDARD -> R.string.modelpack_standard_title
-                ModelPacks.PackId.IME_SUBTITLES -> R.string.modelpack_ime_title
             }
         }
 

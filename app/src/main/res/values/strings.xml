@@ -88,15 +88,13 @@
     <string name="models_recommended_models">Recommended models</string>
     <string name="modelpack_dialog_title">Model packs</string>
     <string name="modelpack_superlite_title">Lite pack</string>
-    <string name="modelpack_ime_title">Streaming &amp; subtitles pack</string>
     <string name="modelpack_pieces_solo">%1$s for dictation · no local cleanup model</string>
     <string name="modelpack_why_superlite">Why this pack: the smallest download that still dictates well — one light speech model and nothing else, for the tightest phones.</string>
-    <string name="modelpack_why_ime">Why this pack: the streaming speech model shows your words as you speak on the keyboard and captions live audio, with local cleanup for the keyboard.</string>
     <string name="modelpack_superlite_coverage_note">Its speech model does not cover Italian or Chinese.</string>
     <string name="modelpack_standard_title">Standard pack</string>
     <string name="modelpack_pieces">%1$s for dictation · %2$s for local cleanup</string>
     <string name="modelpack_pieces_dual">%1$s live on the keyboard · %2$s for finished phrases in the bubble · %3$s for local cleanup</string>
-    <string name="modelpack_why_standard">Why this pack: the Nano for precise finished-phrase dictation, with the 0.6B cleanup model polishing every phrase locally.</string>
+    <string name="modelpack_why_standard">Why this pack: the Nano for precise finished-phrase dictation, with the Qwen3.5 0.8B cleanup model polishing every phrase locally.</string>
     <string name="modelpack_degraded_note">On this phone the cleanup model is %1$s — the full one needs more RAM.</string>
     <string name="modelpack_recommended_line">Recommended for your phone · %1$s</string>
     <string name="modelpack_active_line">Active pack: %1$s</string>

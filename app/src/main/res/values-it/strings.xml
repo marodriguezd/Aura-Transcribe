@@ -71,15 +71,13 @@
     <string name="models_recommended_models">Modelli consigliati</string>
     <string name="modelpack_dialog_title">Pacchetti di modelli</string>
     <string name="modelpack_superlite_title">Pacchetto Lite</string>
-    <string name="modelpack_ime_title">Pacchetto Streaming e sottotitoli</string>
     <string name="modelpack_pieces_solo">%1$s per la dettatura · nessun modello di pulizia locale</string>
     <string name="modelpack_why_superlite">Perché questo pacchetto: il download più piccolo che detta ancora bene — un solo modello vocale leggero e nient’altro, per i telefoni più limitati.</string>
-    <string name="modelpack_why_ime">Perché questo pacchetto: il modello vocale in streaming mostra le tue parole mentre parli sulla tastiera e sottotitola l’audio in diretta, con la pulizia locale per la tastiera.</string>
     <string name="modelpack_superlite_coverage_note">Il suo modello vocale non copre l’italiano né il cinese.</string>
     <string name="modelpack_standard_title">Pacchetto Standard</string>
     <string name="modelpack_pieces">%1$s per la dettatura · %2$s per la pulizia locale</string>
     <string name="modelpack_pieces_dual">%1$s in tempo reale sulla tastiera · %2$s per le frasi complete nella bolla · %3$s per la pulizia locale</string>
-    <string name="modelpack_why_standard">Perché questo pacchetto: il Nano per una dettatura precisa delle frasi complete, con il modello di pulizia da 0,6B che rifinisce ogni frase in locale.</string>
+    <string name="modelpack_why_standard">Perché questo pacchetto: il Nano per una dettatura precisa delle frasi complete, con il modello di pulizia Qwen3.5 0.8B che rifinisce ogni frase in locale.</string>
     <string name="modelpack_degraded_note">Su questo telefono il modello di pulizia è %1$s: quello completo richiede più RAM.</string>
     <string name="modelpack_recommended_line">Consigliato per il tuo telefono · %1$s</string>
     <string name="modelpack_active_line">Pacchetto attivo: %1$s</string>

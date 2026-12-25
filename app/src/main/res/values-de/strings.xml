@@ -71,15 +71,13 @@
     <string name="models_recommended_models">Empfohlene Modelle</string>
     <string name="modelpack_dialog_title">Modellpakete</string>
     <string name="modelpack_superlite_title">Lite-Paket</string>
-    <string name="modelpack_ime_title">Streaming- &amp; Untertitel-Paket</string>
     <string name="modelpack_pieces_solo">%1$s für Diktate · kein lokales Nachbearbeitungsmodell</string>
     <string name="modelpack_why_superlite">Warum dieses Paket: der kleinste Download, der noch gut diktiert — ein einziges leichtes Sprachmodell und sonst nichts, für die knappsten Telefone.</string>
-    <string name="modelpack_why_ime">Warum dieses Paket: das Streaming-Sprachmodell zeigt Ihre Wörter beim Sprechen auf der Tastatur und untertitelt Live-Audio, mit lokaler Nachbearbeitung für die Tastatur.</string>
     <string name="modelpack_superlite_coverage_note">Sein Sprachmodell deckt kein Italienisch und kein Chinesisch ab.</string>
     <string name="modelpack_standard_title">Standard-Paket</string>
     <string name="modelpack_pieces">%1$s für Diktate · %2$s für die lokale Nachbearbeitung</string>
     <string name="modelpack_pieces_dual">%1$s live auf der Tastatur · %2$s für fertige Sätze in der Blase · %3$s für die lokale Nachbearbeitung</string>
-    <string name="modelpack_why_standard">Warum dieses Paket: der Nano für präzises Diktat fertiger Sätze, mit dem 0,6B-Nachbearbeitungsmodell, das jeden Satz lokal verfeinert.</string>
+    <string name="modelpack_why_standard">Warum dieses Paket: der Nano für präzises Diktat fertiger Sätze, mit dem Qwen3.5-0.8B-Nachbearbeitungsmodell, das jeden Satz lokal verfeinert.</string>
     <string name="modelpack_degraded_note">Auf diesem Handy ist das Nachbearbeitungsmodell %1$s — das volle braucht mehr RAM.</string>
     <string name="modelpack_recommended_line">Für dein Handy empfohlen · %1$s</string>
     <string name="modelpack_active_line">Aktives Paket: %1$s</string>

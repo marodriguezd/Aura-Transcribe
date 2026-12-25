@@ -85,15 +85,13 @@
     <string name="models_recommended_models">推荐模型</string>
     <string name="modelpack_dialog_title">模型包</string>
     <string name="modelpack_superlite_title">轻量包</string>
-    <string name="modelpack_ime_title">流媒体与字幕包</string>
     <string name="modelpack_pieces_solo">%1$s 用于听写 · 无本地清理模型</string>
     <string name="modelpack_why_superlite">为什么选这个包：体积最小、仍能出色听写的组合——只有一个轻量语音模型，别无其他，适合配置最紧的手机。</string>
-    <string name="modelpack_why_ime">为什么选这个包：流式语音模型在键盘上边说边显示文字，并为实时音频生成字幕，键盘还有本地清理。</string>
     <string name="modelpack_superlite_coverage_note">其语音模型不支持意大利语和中文。</string>
     <string name="modelpack_standard_title">标准包</string>
     <string name="modelpack_pieces">%1$s 用于听写 · %2$s 用于本地清理</string>
     <string name="modelpack_pieces_dual">%1$s 在键盘上实时听写 · %2$s 在气泡中转写完整句子 · %3$s 用于本地清理</string>
-    <string name="modelpack_why_standard">为什么选这个包：Nano 负责精准的完整句子听写，0.6B 清理模型在本地润色每一句。</string>
+    <string name="modelpack_why_standard">为什么选这个包：Nano 负责精准的完整句子听写，Qwen3.5 0.8B 清理模型在本地润色每一句。</string>
     <string name="modelpack_degraded_note">在这部手机上，清理模型为 %1$s：完整版需要更多内存。</string>
     <string name="modelpack_recommended_line">为您的手机推荐 · %1$s</string>
     <string name="modelpack_active_line">当前模型包：%1$s</string>

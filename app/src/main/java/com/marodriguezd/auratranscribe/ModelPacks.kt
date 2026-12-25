@@ -11,25 +11,28 @@ package com.marodriguezd.auratranscribe
  * fit rule below); a pair that fits in no form is marked as needing a
  * higher tier instead of being offered.
  *
- * The table is the one Miguel closed on 2026-12-24, simplifying
- * the M10 ladder (2026-12-20) to three packs over four models:
+ * The table is the one Miguel closed on 2026-12-25, narrowing
+ * the 2026-12-24 table (three packs) to two:
  *
  * - **Lite** — Canary 180M Flash, no companion: the under-0.2B
  *   pack for the tightest phones. Its card states the Canary's
  *   coverage limit (no Italian or Chinese in the measured table).
- * - **Standard** — Cohere Transcribe 2 Nano + Qwen3 0.6B: the
- *   daily pair, precise finished-phrase dictation with fast
- *   local cleanup (681 MB with the Nano's q4_k artifact).
- * - **IME / Subtitles** — Nemotron 3.5 Streaming + Qwen3 0.6B: the
- *   streaming speech model for the keyboard and live subtitling,
- *   with the same companion for the keyboard's refinement (live
- *   subtitling itself runs ASR + ML Kit translation, no LLM — §11.2
- *   of AGENTS.md, a pipeline rule, not a pack property).
+ * - **Standard** — Cohere Transcribe 2 Nano + Qwen3.5 0.8B: the
+ *   recommended daily pair, precise finished-phrase dictation with
+ *   fast local cleanup on the LiteRT-LM engine (770 MB with the
+ *   Nano's q4_k artifact and the companion's mixed48-Hadamard
+ *   `.litertlm` artifact).
  *
- * The two rungs the simplification folded away — Basic (the Nano
- * alone) and Maximum (Whisper Large v3 Turbo + Qwen3 0.6B) — are
- * gone, and the Turbo left the downloadable catalog with its
- * pack. No pack id is persisted anywhere: the active pack is
+ * The third pack of the 2026-12-24 table — IME / Subtitles
+ * (Nemotron 3.5 Streaming + the companion) — is gone: the
+ * Nemotron is not a pack but the streaming surface's engine (the
+ * IME and live subtitles), downloadable on its own from Settings
+ * and presented there in that role, while the main Wispr-style
+ * dictation flow runs the Canary or the Cohere + Qwen pair. The
+ * two rungs the earlier simplification folded away — Basic (the
+ * Nano alone) and Maximum (Whisper Large v3 Turbo + Qwen3 0.6B) —
+ * stay gone, and the Turbo remains out of the downloadable
+ * catalog. No pack id is persisted anywhere: the active pack is
  * derived from the installed file names (see [activePack]), so a
  * phone whose configuration was one of the folded packs simply
  * reads as a manual assembly now — its models stay installed
@@ -68,7 +71,7 @@ package com.marodriguezd.auratranscribe
  */
 object ModelPacks {
 
-    enum class PackId { SUPER_LITE, STANDARD, IME_SUBTITLES }
+    enum class PackId { SUPER_LITE, STANDARD }
 
     /** Whether one pack piece is on the phone in its verified form. */
     enum class PieceState { INSTALLED, MISSING, PRESENT_UNVERIFIED }
@@ -225,15 +228,7 @@ object ModelPacks {
             PackId.STANDARD,
             ModelLanguageGrades.COHERE,
             null,
-            LlmDownloadCatalog.QWEN3_06B,
-            null,
-            DeviceMemoryPolicy.RamTier.MID_6GB,
-        ),
-        PackDef(
-            PackId.IME_SUBTITLES,
-            ModelLanguageGrades.NEMOTRON,
-            null,
-            LlmDownloadCatalog.QWEN3_06B,
+            LlmDownloadCatalog.QWEN35_08B,
             null,
             DeviceMemoryPolicy.RamTier.MID_6GB,
         ),
@@ -395,7 +390,7 @@ object ModelPacks {
 
     /**
      * The pack a phone should be steered to: Lite on BASELINE —
-     * the Standard pair (681 MB with the Nano's q4_k artifact) is
+     * the Standard pair (770 MB with the Nano's q4_k artifact) is
      * a TIGHT_WARNING fit there under the [DeviceMemoryPolicy]
      * scale, so the pack that FITS is the recommendation and
      * Standard stays an installable option carrying its warning —
