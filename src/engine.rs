@@ -24,8 +24,6 @@ const MODEL_THREADS_FILE: &str = "model_threads";
 
 const STREAM_CONTEXT_RIGHT_FILE: &str = "stream_context_right";
 
-const HARDWARE_BACKEND_FILE: &str = "hardware_backend";
-
 const MAX_RUN_SAMPLES: usize = 60 * 16_000;
 
 const SPLIT_SEARCH_SAMPLES: usize = 10 * 16_000;
@@ -63,8 +61,6 @@ pub struct Engine {
 
     supports_streaming: bool,
 
-    supports_vocabulary: bool,
-
     native_lang_detect: bool,
 
     stream_ctx_right: Option<i32>,
@@ -91,13 +87,11 @@ struct EngineLoadParams<'a> {
     threads: i32,
     stream_ctx_right: Option<i32>,
     lang_file: &'a Path,
-    backend_marker: &'a str,
 }
 
-/// The inputs to [`Engine::load_crisp`] — `EngineLoadParams` minus the
-/// hardware backend marker, which names a transcribe-cpp device and
-/// has no meaning on the CrispASR path (its CPU backend is the only
-/// one this build compiles).
+/// The inputs to [`Engine::load_crisp`] — the same shape as
+/// `EngineLoadParams`; the CrispASR path takes no backend choice
+/// (its CPU backend is the only one this build compiles).
 struct CrispLoadParams<'a> {
     model_path: &'a Path,
     language: Option<String>,
@@ -133,7 +127,6 @@ impl Engine {
             threads,
             stream_ctx_right,
             lang_file,
-            backend_marker,
         } = params;
         if !model_path.is_file() {
             return Err(format!("model file not found: {}", model_path.display()));
@@ -171,17 +164,7 @@ impl Engine {
             }
         }
         let model_path = &effective_path;
-        // The hardware_backend marker is a request, not a promise: the
-        // backend module degrades an unhonorable Vulkan request to CPU
-        // (one-way, for the process) and reports what actually bound.
-        let requested = crate::backend::AsrBackend::parse(Some(backend_marker));
-        let loaded = crate::backend::load_model(model_path, requested)?;
-        log::info!(
-            "engine: hardware backend: requested={} effective={}",
-            requested.name(),
-            loaded.effective.name()
-        );
-        let model = loaded.model;
+        let model = crate::backend::load_model(model_path)?;
         let caps = model.capabilities().map_err(|e| e.to_string())?;
 
         let task = if translate && caps.supports_translate {
@@ -216,7 +199,6 @@ impl Engine {
         };
 
         let supports_streaming = caps.supports_streaming;
-        let supports_vocabulary = model.supports(transcribe_cpp::Feature::Vocabulary);
         let native_lang_detect = caps.supports_language_detect;
         let stream_ext = if supports_streaming
             && model.accepts_ext(
@@ -233,12 +215,11 @@ impl Engine {
         };
 
         log::info!(
-            "engine: {} threads, task {:?}, single-pass decode: {}, streaming: {}, vocabulary: {}",
+            "engine: {} threads, task {:?}, single-pass decode: {}, streaming: {}",
             threads,
             task,
             run_ext.is_some(),
-            supports_streaming,
-            supports_vocabulary
+            supports_streaming
         );
         let options = transcribe_cpp::SessionOptions {
             n_threads: threads,
@@ -253,7 +234,6 @@ impl Engine {
             run_ext,
             stream_ext,
             supports_streaming,
-            supports_vocabulary,
             native_lang_detect,
             stream_ctx_right,
             ready_status,
@@ -264,10 +244,10 @@ impl Engine {
     /// Load a CrispASR-routed model (the Cohere Transcribe v2 family).
     /// The capability answers are the family's own, not probes: it is
     /// a batch model (finals only, no streaming, like Parakeet), it
-    /// auto-detects language natively, it has no decode-time
-    /// vocabulary bias and it does not translate — a translate request
-    /// degrades to transcription with the same ready status the
-    /// transcribe-cpp path reports for a model without the capability.
+    /// auto-detects language natively and it does not translate — a
+    /// translate request degrades to transcription with the same
+    /// ready status the transcribe-cpp path reports for a model
+    /// without the capability.
     fn load_crisp(params: CrispLoadParams<'_>) -> Result<Engine, String> {
         if params.translate {
             log::info!(
@@ -293,7 +273,6 @@ impl Engine {
             run_ext: None,
             stream_ext: None,
             supports_streaming: false,
-            supports_vocabulary: false,
             native_lang_detect: true,
             stream_ctx_right: params.stream_ctx_right,
             ready_status,
@@ -336,24 +315,6 @@ impl Engine {
 
     pub fn supports_streaming(&self) -> bool {
         self.supports_streaming
-    }
-
-    /// SPIKE (P7): the vocabulary-bias terms for one run — the user's
-    /// dictionary spellings when the spike marker is on
-    /// (`vocab_bias::bias_terms`) and this model declares
-    /// `Feature::Vocabulary`; empty otherwise. The C dispatcher would
-    /// strip the field for unsupported models anyway, but pre-checking
-    /// keeps the per-run cost and the warning off them. An empty list
-    /// is bit-exact with the pre-spike decode.
-    fn bias_vocabulary(&self) -> Vec<String> {
-        if !self.supports_vocabulary {
-            return Vec::new();
-        }
-        let terms = crate::vocab_bias::bias_terms();
-        if !terms.is_empty() {
-            log::debug!("vocab bias: {} term(s) applied", terms.len());
-        }
-        terms
     }
 
     pub fn transcribe(&mut self, samples: Vec<f32>) -> Result<String, String> {
@@ -501,10 +462,6 @@ impl Engine {
                 }
             }
         };
-        // Hoisted out of the retry loop: the terms cannot change
-        // mid-run, and computing them here keeps the session borrow
-        // below free of other `self` access.
-        let vocabulary = self.bias_vocabulary();
         match &mut self.session {
             EngineSession::CrispAsr(session) => {
                 // The session API has no Unsupported-language channel
@@ -521,7 +478,6 @@ impl Engine {
                     language: hint.clone(),
                     task,
                     family: self.run_ext.clone(),
-                    vocabulary: vocabulary.clone(),
                     ..Default::default()
                 };
                 match session.run(samples, &opts) {
@@ -561,11 +517,6 @@ impl Engine {
                 language: hint.clone(),
                 task,
                 family: self.run_ext.clone(),
-                // Accepted by the streaming entry point; the 0.6.0
-                // streaming implementations ignore the field today
-                // (Parakeet logs it once), so this is inert until the
-                // library applies it — and free when it does.
-                vocabulary: self.bias_vocabulary(),
                 ..Default::default()
             };
             let stream_opts = transcribe_cpp::StreamOptions {
@@ -1487,10 +1438,6 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
         None => Some(13),
     };
 
-    let hardware_backend =
-        read_config(&files_dir.join(HARDWARE_BACKEND_FILE)).unwrap_or_else(|| "cpu".to_string());
-    log::info!("engine: configured hardware backend: {}", hardware_backend);
-
     crate::corrector::set_files_dir(&files_dir);
 
     if let Some(name) = read_config(&files_dir.join(ACTIVE_MODEL_FILE)) {
@@ -1504,7 +1451,6 @@ fn do_load(env: &mut JNIEnv, context: &JObject) -> Result<(), String> {
             threads,
             stream_ctx_right,
             lang_file: &files_dir.join(MODEL_LANGUAGE_FILE),
-            backend_marker: &hardware_backend,
         }) {
             Ok(engine) => {
                 notify_status(env, context, install_engine(engine));

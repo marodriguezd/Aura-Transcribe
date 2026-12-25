@@ -87,8 +87,7 @@ pub fn route_for_model(path: &Path) -> Runtime {
 /// One-way latch: set when a CrispASR session fails twice in a row.
 /// The engine consults it at load time and falls back to the
 /// installed Parakeet model rather than re-entering CrispASR —
-/// one-way for the process, like the Vulkan degradation latch in
-/// `backend.rs`.
+/// one-way for the process.
 static DEGRADED: AtomicBool = AtomicBool::new(false);
 
 /// Whether CrispASR has degraded in this process (see [`DEGRADED`]).
