@@ -1,7 +1,6 @@
 package com.marodriguezd.auratranscribe
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,7 +34,7 @@ class PromptBudgetTest {
         assertEquals(1045L, PromptBudget.worstCaseTokens("").toLong())
         assertEquals(1045.0 / 3576.0, PromptBudget.fraction(""), 1e-9)
         assertEquals(PromptBudget.Band.CALM, PromptBudget.band(""))
-        assertTrue(PromptBudget.fits(""))
+        assertTrue(PromptBudget.worstCaseTokens("") <= PromptBudget.CAP_TOKENS)
     }
 
     @Test
@@ -45,7 +44,10 @@ class PromptBudgetTest {
             PromptBudget.Band.CALM,
             PromptBudget.band("Rewrite the transcript."),
         )
-        assertTrue(PromptBudget.fits("Rewrite the transcript."))
+        assertTrue(
+            PromptBudget.worstCaseTokens("Rewrite the transcript.") <=
+                PromptBudget.CAP_TOKENS
+        )
     }
 
     @Test
@@ -56,7 +58,7 @@ class PromptBudgetTest {
         assertEquals(2098L, PromptBudget.worstCaseTokens("\${output}").toLong())
         assertEquals(2098.0 / 3576.0, PromptBudget.fraction("\${output}"), 1e-9)
         assertEquals(PromptBudget.Band.CALM, PromptBudget.band("\${output}"))
-        assertTrue(PromptBudget.fits("\${output}"))
+        assertTrue(PromptBudget.worstCaseTokens("\${output}") <= PromptBudget.CAP_TOKENS)
     }
 
     @Test
@@ -67,14 +69,14 @@ class PromptBudgetTest {
         assertEquals(3576L, PromptBudget.worstCaseTokens(body).toLong())
         assertEquals(1.0, PromptBudget.fraction(body), 1e-9)
         assertEquals(PromptBudget.Band.WARM, PromptBudget.band(body))
-        assertTrue(PromptBudget.fits(body))
+        assertTrue(PromptBudget.worstCaseTokens(body) <= PromptBudget.CAP_TOKENS)
     }
 
     @Test
     fun aLongPlainBodyWarmsBeforeTheCap() {
         val body = repeat('a', 4500)
         assertEquals(PromptBudget.Band.WARM, PromptBudget.band(body))
-        assertTrue(PromptBudget.fits(body))
+        assertTrue(PromptBudget.worstCaseTokens(body) <= PromptBudget.CAP_TOKENS)
     }
 
     @Test
@@ -86,6 +88,6 @@ class PromptBudgetTest {
         assertEquals(3695L, PromptBudget.worstCaseTokens(body).toLong())
         assertEquals(1.0, PromptBudget.fraction(body), 1e-9)
         assertEquals(PromptBudget.Band.OVER, PromptBudget.band(body))
-        assertFalse(PromptBudget.fits(body))
+        assertTrue(PromptBudget.worstCaseTokens(body) > PromptBudget.CAP_TOKENS)
     }
 }

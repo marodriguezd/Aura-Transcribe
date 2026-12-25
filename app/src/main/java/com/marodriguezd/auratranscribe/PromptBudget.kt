@@ -27,11 +27,6 @@ object PromptBudget {
     fun worstCaseTokens(body: String?): Int =
         NeuroSymbolicHarness.worstCaseAssembledPromptTokens(body)
 
-    /** Whether [body] would survive the store's bound as-is. */
-    @JvmStatic
-    fun fits(body: String?): Boolean =
-        NeuroSymbolicHarness.promptBodyFitsLocalContext(body)
-
     /** The filled fraction of the cap, clamped to [0, 1] for the bar. */
     @JvmStatic
     fun fraction(body: String?): Double {
