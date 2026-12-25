@@ -998,6 +998,9 @@ standing practice, continuously:
 - LiteRT-LM work (the LLM stage): `litert-lm`, Google's official
   skill for the runtime — Engine/Conversation lifecycle, .litertlm
   models, backends and the manifest entries.
+- Rust work (the ASR glue and aura-core): `rust-skills`, the
+  rule set for the project's pinned toolchain (Rust 1.100,
+  2024 edition) — idioms, error handling, ownership, perf.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
