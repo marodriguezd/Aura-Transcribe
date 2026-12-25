@@ -95,7 +95,9 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  *    material and nothing about dispatch.
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
  *    [WaveformEnvelope] math, frame rules and bar geometry as
- *    `WaveformView.onDraw`, fed by the same level values.
+ *    the original `WaveformView.onDraw` (the View-era original,
+ *    removed in the escoba — its last version lives in git
+ *    history), fed by the same level values.
  *
  * Colours come from [MaterialTheme] (the Verdigrís scheme) where the
  * XML drawables resolved `?attr/colorSurfaceInverse` /
@@ -411,7 +413,9 @@ private fun ActionTile(
 }
 
 /**
- * The live waveform, ported — not approximated — from `WaveformView`:
+ * The live waveform, ported — not approximated — from the original
+ * `WaveformView` (removed in the escoba; this port is now the only
+ * copy, and the original lives in git history):
  * same [WaveformEnvelope] targets, same one-pole advance, same 0.4 s
  * level timeout, same 50 ms idle cadence, same bar geometry
  * (unit = w / (count + (count − 1) · 0.65), min height 1.15 · bar
@@ -457,7 +461,7 @@ internal fun BubbleWaveform(
                         else seenLevel
                     val timeSeconds = (now - startedNanos) / 1_000_000_000f
                     val idle = effectiveLevel <= 0f
-                    // WaveformView re-arms its idle redraw at 50 ms, not
+                    // The original WaveformView re-armed its idle redraw at 50 ms, not
                     // per frame; keep that cadence (and its cost) here.
                     if (idle && lastDrawNanos != 0L &&
                         now - lastDrawNanos < IDLE_FRAME_NANOS
@@ -479,7 +483,7 @@ internal fun BubbleWaveform(
             }
         }
     } else {
-        // Static envelope, as WaveformView draws it without animation:
+        // Static envelope, as the original WaveformView drew it without animation:
         // bars sit on their targets and only a new level repaints.
         val timeSeconds = 0f
         for (i in barLevels.indices) {
@@ -528,7 +532,7 @@ internal fun BubbleWaveform(
     }
 }
 
-/** `WaveformView.animationsAllowed`, unchanged: system animators off
+/** The original `WaveformView.animationsAllowed`, unchanged: system animators off
  * or TalkBack touch exploration on means a static envelope. */
 internal fun waveformAnimationsAllowed(context: Context): Boolean {
     if (!ValueAnimator.areAnimatorsEnabled()) return false
