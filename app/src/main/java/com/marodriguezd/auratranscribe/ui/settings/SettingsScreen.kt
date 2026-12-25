@@ -358,7 +358,7 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.btn_subs_start))
                 }
-                AuraBlockDivider()
+                AuraBlockDivider(Modifier.padding(vertical = 16.dp))
                 Text(
                     text = stringResource(R.string.settings_streaming_engine),
                     style = MaterialTheme.typography.titleSmall,
