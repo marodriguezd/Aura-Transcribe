@@ -46,7 +46,11 @@ class VisualFoundationContractTest {
     fun glassTokensCarryTheBoardNumbers() {
         val source = mainSource("ui/theme/Glass.kt")
         assertTrue(source.contains("val CornerRadius: Dp = 26.dp"))
-        assertTrue(source.contains("Standard(0.84f)"))
+        // The Standard strength is the frosted-glass reference's
+        // card seat (spike 2, 2026-12-25), re-pinned from the
+        // board's 0.84f — the value that made the shipped glass
+        // read as opaque.
+        assertTrue(source.contains("Standard(0.40f)"))
         assertTrue(source.contains("const val BLUR_BEHIND_RADIUS_DP: Float = 24f"))
     }
 
