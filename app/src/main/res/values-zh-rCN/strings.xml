@@ -182,6 +182,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">上次本地生成：%1$s tok/s · %2$s · 模型 %3$s MB</string>
+    <string name="models_backend_desc_litert">LiteRT-LM 模型使用 Google 的 LiteRT-LM 运行时在本机运行。运行时自行选择后端——目前的手机上是 CPU——因此这里没有可切换的选项；下方上一次生成的报告会注明它实际使用的后端。</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU（ARM NEON + 点积 + fp16）</string>
 
     <string name="theme_system">跟随系统</string>

@@ -181,6 +181,9 @@
     <string name="models_backend_vulkan">Vulkan (GPU)</string>
     <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Letzte lokale Generierung: %1$s Tok/s · %2$s · Modell mit %3$s MB</string>
+    <string name="models_backend_desc_litert">LiteRT-LM-Modelle laufen mit Googles LiteRT-LM-Runtime auf dem Gerät. Die Runtime wählt ihr Backend selbst — auf aktuellen Geräten ist das die CPU —, hier gibt es also nichts umzustellen; der Bericht der letzten Generierung unten nennt das verwendete Backend.</string>
+    <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
+    <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
     <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Systemstandard</string>
