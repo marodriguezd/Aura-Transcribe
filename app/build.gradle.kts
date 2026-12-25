@@ -22,13 +22,6 @@ licenseReport {
     )
 }
 
-// Opt-in switch for compiling ggml's Vulkan backend into the local
-// LLM library: -PauraLlmVulkan=true. Read once here; the defaultConfig
-// BuildConfig field and the cargoNdkBuildLlm task both consume this
-// one value so the UI can never claim a backend the binary lacks.
-val auraLlmVulkanEnabled =
-    project.findProperty("auraLlmVulkan")?.toString()?.toBooleanStrictOrNull() ?: false
-
 android {
     namespace = "com.marodriguezd.auratranscribe"
     // Compose Preview Screenshot Testing (piece R1, route A): opt this
@@ -57,14 +50,6 @@ android {
 
     defaultConfig {
         applicationId = "com.marodriguezd.auratranscribe"
-        // Whether this build compiles ggml's Vulkan backend into the
-        // local LLM library (aura-llm's `vulkan` Cargo feature). Driven
-        // by the -PauraLlmVulkan Gradle property so the shipped default
-        // stays CPU-only until the device measurement earns the GPU
-        // backend a place in the release; the Models screen reads this
-        // field to offer the backend selector only when the backend is
-        // actually in the binary. See crates/aura-llm/Cargo.toml.
-        buildConfigField("boolean", "AURA_LLM_VULKAN", auraLlmVulkanEnabled.toString())
         minSdk = 26
         targetSdk = 37
         // JUnit4 instrumentation tests (currently the AndroidKeyStore seam of
@@ -745,12 +730,11 @@ dependencies {
     // unauthenticated 401 requests.
     implementation(libs.androidx.security.crypto)
 
-    // On-device LLM, second engine (piece M2): the LiteRT-LM Kotlin
-    // runtime for .litertlm models, driven by LiteRtLlmBridge behind
-    // the LocalLlmRunner seam. The llama.cpp engine (libaura_llm.so)
-    // keeps serving GGUF models; the two coexist until M4 retires
-    // the old path. Apache-2.0; the adoption and vulnerability check
-    // are recorded in THIRD_PARTY_NOTICES.md §4.
+    // On-device LLM (pieces M2–M4): the LiteRT-LM Kotlin runtime for
+    // .litertlm models, driven by LiteRtLlmBridge behind the
+    // LocalLlmRunner seam — the local LLM's only engine since M4
+    // retired the llama.cpp path. Apache-2.0; the adoption and
+    // vulnerability check are recorded in THIRD_PARTY_NOTICES.md §4.
     implementation(libs.litertlm.android)
 
     // Unit test harness
@@ -830,80 +814,6 @@ fun androidSdkDir(): String {
     return ""
 }
 
-val cargoNdkBuildLlm = tasks.register<Exec>("cargoNdkBuildLlm") {
-    description = "Build isolated on-device LLM native library (libaura_llm.so) via cargo-ndk"
-    group = "build"
-
-    workingDir = rootProject.projectDir
-
-    val ndkDir = project.findProperty("ndk.dir")?.toString()
-        ?: System.getenv("ANDROID_NDK_HOME")
-        ?: System.getenv("ANDROID_NDK")
-        ?: androidSdkDir().takeIf { it.isNotEmpty() }?.let { "$it/ndk/${android.ndkVersion}" }
-        ?: ""
-    val jniLibsDir = project.file("src/main/jniLibs")
-    val llmSoFile = File(jniLibsDir, "arm64-v8a/libaura_llm.so")
-    val llmSources = rootProject.fileTree(rootProject.projectDir) {
-        include("crates/aura-llm/src/**/*.rs")
-        include("crates/aura-llm/Cargo.toml")
-        include("crates/aura-llm/build.rs")
-        include("crates/aura-llm/exports.map")
-        include("Cargo.toml")
-        include("Cargo.lock")
-        include(".cargo/config.toml")
-    }
-
-    inputs.files(llmSources)
-        .withPropertyName("llmRustSources")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
-
-    inputs.property("androidAbi", "arm64-v8a")
-    inputs.property("targetPlatform", "26")
-    inputs.property("rustFlags", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
-    inputs.property("ggmlArmArch", "armv8.2-a+dotprod+fp16")
-    inputs.property("ndkVersion", android.ndkVersion)
-    inputs.property("auraLlmVulkan", auraLlmVulkanEnabled)
-
-    outputs.file(llmSoFile).withPropertyName("llmNativeLibrary")
-
-    if (ndkDir.isNotEmpty()) {
-        environment("ANDROID_NDK_HOME", ndkDir)
-        environment("ANDROID_NDK_ROOT", ndkDir)
-        environment("ANDROID_NDK", ndkDir)
-        environment("CMAKE_ANDROID_NDK", ndkDir)
-        environment("NDK_HOME", ndkDir)
-        environment("CMAKE_TOOLCHAIN_FILE", "$ndkDir/build/cmake/android.toolchain.cmake")
-        environment("CMAKE_TOOLCHAIN_FILE_aarch64_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
-        environment("CMAKE_TOOLCHAIN_FILE_aarch64_unknown_linux_android", "$ndkDir/build/cmake/android.toolchain.cmake")
-        environment("CARGO_NDK_PLATFORM", "26")
-        environment("GGML_CPU_ARM_ARCH", "armv8.2-a+dotprod+fp16")
-        environment("RUSTFLAGS", "-C target-feature=+neon,+fp16,+dotprod -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lc++_shared")
-    }
-
-    if (auraLlmVulkanEnabled) {
-        // The vendored sys crate's build.rs cross-compiles ggml's
-        // Vulkan backend for Android only with these inputs present
-        // (Vulkan-Hpp headers, SPIRV-Headers and a glslc to compile
-        // the shaders); they come from the build environment, the
-        // same places CI provisions them from.
-        listOf("VULKAN_INCLUDE_DIR", "SPIRV_HEADERS_DIR", "VULKAN_GLSLC").forEach { name ->
-            System.getenv(name)?.let { environment(name, it) }
-            (project.findProperty(name.lowercase())?.toString())?.let { environment(name, it) }
-        }
-    }
-
-    val llmCargoArgs = mutableListOf(
-        "cargo", "ndk",
-        "-t", "arm64-v8a",
-        "-o", jniLibsDir.absolutePath,
-        "build", "--release", "-p", "aura-llm"
-    )
-    if (auraLlmVulkanEnabled) {
-        llmCargoArgs += listOf("--features", "vulkan")
-    }
-    commandLine(llmCargoArgs)
-}
-
 // CrispASR (M1): the second ASR runtime's libraries, compiled from the
 // pinned source by scripts/build_crispasr.sh — the official prebuilt
 // libraries are 4 KB-aligned and fail the 16 KB gate below, so they are
@@ -948,7 +858,6 @@ val buildCrispASR = tasks.register<Exec>("buildCrispASR") {
 val cargoNdkBuild = tasks.register<Exec>("cargoNdkBuild") {
     description = "Build Rust native code via cargo-ndk"
     group = "build"
-    dependsOn(cargoNdkBuildLlm)
     dependsOn(buildCrispASR)
 
     workingDir = rootProject.projectDir   // Cargo.toml lives at project root
@@ -1084,7 +993,7 @@ val verifyNativeBuildDecision = tasks.register("verifyNativeBuildDecision") {
 // .so files exist only in AGP's merged output and are never a substitute.
 val REQUIRED_PROJECT_NATIVE_LIBS =
     listOf(
-        "libandroid_transcribe_app.so", "libaura_llm.so", "libc++_shared.so",
+        "libandroid_transcribe_app.so", "libc++_shared.so",
         // CrispASR (M1): the second ASR runtime and its ggml/OpenMP
         // dependencies, compiled by buildCrispASR. The engine library
         // links libcrispasr, so an APK/AAB missing any of these fails

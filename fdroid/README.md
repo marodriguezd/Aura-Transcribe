@@ -99,8 +99,8 @@ What the official docs and production build logs establish:
 - **Timeout** is a per-recipe field (`timeout:`, default 7200 s);
   the draft sets 10800 s. Calibration: Delta Chat (heavy Rust core, one
   ABI) built in ~28.5 min of wall clock on the production buildserver
-  in Nov 2025. Aura compiles two native libraries (transcribe.cpp/GGML
-  and llama.cpp) for arm64-v8a only — heavier, but the same order.
+  in Nov 2025. Aura compiles its native libraries (transcribe.cpp/GGML
+  and CrispASR) for arm64-v8a only — heavier, but the same order.
 - **Rust** is a trodden path: recipes use the shared **rustup srclib**
   and the app's pinned toolchain; crates.io is reachable during builds
   (production logs show the index and crates being fetched), so
@@ -117,8 +117,9 @@ What the official docs and production build logs establish:
   production logs).
 - **cmake/ninja/libclang** come from the recipe's `sudo:` apt step
   (Debian base image), the same mechanism Delta Chat uses for cmake.
-  llama.cpp's bindgen may additionally need `LIBCLANG_PATH` — a
-  standard recipe iteration, flagged here in advance.
+  The native build's bindgen steps may additionally need
+  `LIBCLANG_PATH` — a standard recipe iteration, flagged here in
+  advance.
 - **Signing**: without a keystore in the tree, Aura's release build is
   unsigned — exactly what F-Droid expects; F-Droid signs with its own
   key. Consequence (expected and permanent, absent reproducible
