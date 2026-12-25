@@ -221,26 +221,12 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         )
     }
 
-    fun setLocalThreads(threads: Int) {
-        writeMarker(
-            MarkerStore.PP_LOCAL_THREADS,
-            LocalLlmBridge.clampThreads(threads).toString()
-        )
-    }
-
     override fun getLocalContextSize(): Int {
         return LocalLlmBridge.clampContextSize(
             readIntMarker(
                 MarkerStore.PP_LOCAL_CTX,
                 DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
             )
-        )
-    }
-
-    fun setLocalContextSize(contextSize: Int) {
-        writeMarker(
-            MarkerStore.PP_LOCAL_CTX,
-            LocalLlmBridge.clampContextSize(contextSize).toString()
         )
     }
 
@@ -323,10 +309,6 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         return CLOUD_ASR_ENGINE_CLOUD == readMarker(MarkerStore.CLOUD_ASR_ENGINE)
     }
 
-    fun setCloudAsrEngine(cloud: Boolean) {
-        writeMarker(MarkerStore.CLOUD_ASR_ENGINE, if (cloud) CLOUD_ASR_ENGINE_CLOUD else "")
-    }
-
     fun getCloudAsrProviderId(): String {
         val value = readMarker(MarkerStore.CLOUD_ASR_PROVIDER)
         return if (value == null || value.isEmpty()) {
@@ -336,30 +318,9 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         }
     }
 
-    fun setCloudAsrProviderId(id: String?) {
-        writeMarker(
-            MarkerStore.CLOUD_ASR_PROVIDER,
-            if (id == null || id.isEmpty()) CloudAsrProviders.PROVIDER_OPENAI else id
-        )
-    }
-
     fun getCloudAsrApiUrl(): String {
         val value = readMarker(MarkerStore.CLOUD_ASR_API_URL)
         return value ?: ""
-    }
-
-    fun setCloudAsrApiUrl(url: String?) {
-        writeMarker(MarkerStore.CLOUD_ASR_API_URL, url?.trim { it <= ' ' } ?: "")
-    }
-
-    /** The stored cloud model name, or the provider's default. */
-    fun getCloudAsrModelName(): String {
-        val provider = CloudAsrProviders.providerById(getCloudAsrProviderId())
-        return CloudAsrConfig.resolveModel(provider, readMarker(MarkerStore.CLOUD_ASR_MODEL))
-    }
-
-    fun setCloudAsrModelName(model: String?) {
-        writeMarker(MarkerStore.CLOUD_ASR_MODEL, model?.trim { it <= ' ' } ?: "")
     }
 
     /**
@@ -570,11 +531,6 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     /** The dictation context whose style applies, or null when none is active. */
     fun getActiveStyleContext(): String? {
         return getStyleContexts().activeContext
-    }
-
-    /** Makes `context` the active dictation context; null clears it. */
-    fun setActiveStyleContext(context: String?): Boolean {
-        return getStyleContexts().setActiveContext(context)
     }
 
     /** Whether the Style screen's Automatic (per-app) context mode is on. */
