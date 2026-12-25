@@ -1,5 +1,4 @@
 use aura_core::bigram::{bigram_cosine, compute_bigrams, cosine_similarity_precomputed};
-use aura_core::corrector::{best_term, parse_dict};
 
 #[test]
 fn test_bigram_empty_and_single_char_invariants() {
@@ -159,35 +158,6 @@ fn test_multibyte_utf8_char_boundaries_safety() {
 }
 
 #[test]
-fn test_bigram_orthographic_tiebreaking_in_corrector() {
-    let dict_content = r#"
-casa
-caza
-"#;
-    let dict = parse_dict(dict_content);
-
-    let chosen_caza = best_term("caza", &dict.single);
-    assert_eq!(chosen_caza, Some("caza".to_string()));
-
-    let chosen_casa = best_term("casa", &dict.single);
-    assert_eq!(chosen_casa, Some("casa".to_string()));
-
-    let dict_content_yeismo = r#"
-pollo
-poyo
-"#;
-    let dict_yeismo = parse_dict(dict_content_yeismo);
-    assert_eq!(
-        best_term("pollo", &dict_yeismo.single),
-        Some("pollo".to_string())
-    );
-    assert_eq!(
-        best_term("poyo", &dict_yeismo.single),
-        Some("poyo".to_string())
-    );
-}
-
-#[test]
 fn test_large_repetitive_fuzz_stress() {
     let huge_a = "abcdefghijklmnopqrstuvwxyz".repeat(400);
 
@@ -201,55 +171,5 @@ fn test_large_repetitive_fuzz_stress() {
         (sim - 1.0).abs() < 1e-4,
         "Identical distributions must have cosine ~ 1.0, got {}",
         sim
-    );
-}
-
-#[test]
-fn test_tokenize_and_diacritics_preservation() {
-    use aura_core::corrector::{Segment, correct, tokenize};
-
-    let sample = "¡Hola, señor! ¿Cómo estás hoy en el año 2026? Pingüino y cigüeña.";
-    let tokens = tokenize(sample);
-    let reconstructed: String = tokens
-        .into_iter()
-        .map(|seg| match seg {
-            Segment::Word(w) => w,
-            Segment::Sep(s) => s,
-        })
-        .collect();
-    assert_eq!(reconstructed, sample);
-
-    let dict = parse_dict("Madrid\nBarcelona");
-    assert_eq!(correct("", &dict), "");
-    assert_eq!(correct("   \t\n  ", &dict), "   \t\n  ");
-}
-
-#[test]
-fn test_ephemeral_pipeline_unicode_punctuation_and_priority() {
-    use aura_core::context::{DEFAULT_MAX_EPHEMERAL_TERMS, extract_ephemeral_terms};
-    use aura_core::corrector::{correct_with_ephemeral, parse_dict};
-
-    let screen_context = "¡Hola! En Málaga trabajamos con (Nemotron3), «Peña», \
-                          [PostProcessor], snake_case y GGUF. Buenos días.";
-    let ephemeral = extract_ephemeral_terms(screen_context, DEFAULT_MAX_EPHEMERAL_TERMS);
-
-    assert!(ephemeral.contains(&"Málaga".to_string()));
-    assert!(ephemeral.contains(&"Nemotron3".to_string()));
-    assert!(ephemeral.contains(&"Peña".to_string()));
-    assert!(ephemeral.contains(&"PostProcessor".to_string()));
-    assert!(ephemeral.contains(&"snake_case".to_string()));
-    assert!(ephemeral.contains(&"GGUF".to_string()));
-    assert!(!ephemeral.iter().any(|t| t.eq_ignore_ascii_case("hola")));
-    assert!(!ephemeral.iter().any(|t| t.eq_ignore_ascii_case("buenos")));
-
-    let persistent = parse_dict("CustomGGUF");
-    let corrected = correct_with_ephemeral(
-        "ayer en malaga probamos gguf y customgguf con postprocessor",
-        &persistent,
-        &ephemeral,
-    );
-    assert_eq!(
-        corrected,
-        "ayer en Málaga probamos GGUF y CustomGGUF con PostProcessor"
     );
 }

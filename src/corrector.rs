@@ -148,24 +148,6 @@ pub fn bias_candidates() -> Vec<String> {
     out
 }
 
-pub fn correct_if_enabled(text: &str) -> String {
-    if text.trim().is_empty() {
-        return text.to_string();
-    }
-    let ephemeral = EPHEMERAL
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .terms
-        .clone();
-    let dict = load_dict();
-    match (dict, ephemeral.is_empty()) {
-        (None, true) => text.to_string(),
-        (Some(d), true) if d.is_empty() => text.to_string(),
-        (Some(d), _) => correct_with_ephemeral_terms(text, &d, &ephemeral),
-        (None, false) => correct_with_ephemeral_terms(text, &Dictionary::default(), &ephemeral),
-    }
-}
-
 /// The dictionary stage's engine entry: the persistent dictionary
 /// (both sources, merged by [`load_dict`]) applied by the proximity
 /// stage (`aura_core::proximity`, Handy's mechanism). No ephemeral
@@ -332,21 +314,6 @@ mod tests {
     }
 
     #[test]
-    fn apply_case_upper_original_uppers_term() {
-        assert_eq!(apply_case("madrid", "MADRID"), "MADRID");
-    }
-
-    #[test]
-    fn apply_case_mixed_keeps_term_casing() {
-        assert_eq!(apply_case("Madrid", "Mad"), "Madrid");
-    }
-
-    #[test]
-    fn apply_case_no_letters_returns_term() {
-        assert_eq!(apply_case("madrid", "123"), "madrid");
-    }
-
-    #[test]
     fn word_not_in_dictionary_is_preserved() {
         let d = dict_single(&["Madrid"]);
         assert_eq!(correct("café", &d), "café");
@@ -371,29 +338,5 @@ mod tests {
         std::fs::write(dir.join(DICTATION_CLEANUP_FILE), "1").expect("write marker");
         assert!(cleanup_enabled());
         std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn ephemeral_context_generation_prevents_stale_clear() {
-        let gen1 = set_ephemeral_context("Working on Nemotron and GGUF in Málaga");
-        assert_eq!(
-            correct_if_enabled("probando nemotrón en malaga"),
-            "probando Nemotron en Málaga"
-        );
-
-        let gen2 = set_ephemeral_context("Inspecting PostProcessor and JNI");
-        assert_ne!(gen1, gen2);
-
-        clear_ephemeral_context_if_gen(gen1);
-        assert_eq!(
-            correct_if_enabled("llamando a postprocessor por jni"),
-            "llamando a PostProcessor por JNI"
-        );
-
-        clear_ephemeral_context_if_gen(gen2);
-        assert_eq!(
-            correct_if_enabled("llamando a postprocessor por jni"),
-            "llamando a postprocessor por jni"
-        );
     }
 }

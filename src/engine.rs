@@ -875,12 +875,7 @@ fn guard_stream_text(
     }
 }
 
-fn correct_or_raw(
-    text: String,
-    use_ephemeral: bool,
-    dictation: bool,
-    language: Option<String>,
-) -> String {
+fn correct_or_raw(text: String, dictation: bool, language: Option<String>) -> String {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if dictation {
             // Dictation: the deterministic cleanup runs first
@@ -917,11 +912,7 @@ fn correct_or_raw(
             // keep the corrector here: nothing runs after it there — no
             // cleanup, no refinement stage — so it is already their last
             // text transform, and their behaviour is unchanged.
-            if use_ephemeral {
-                crate::corrector::correct_if_enabled(&text)
-            } else {
-                crate::corrector::correct_persistent_only(&text)
-            }
+            crate::corrector::correct_persistent_only(&text)
         }
     }))
     .unwrap_or_else(|_| {
@@ -969,14 +960,14 @@ pub fn wait_engine(live: &dyn Fn() -> bool) -> Option<Arc<Mutex<Engine>>> {
 }
 
 pub fn transcribe_shared(engine: &Arc<Mutex<Engine>>, samples: Vec<f32>) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, true, true)
+    transcribe_shared_with_task(engine, samples, None, true)
 }
 
 pub fn transcribe_file_shared(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
 ) -> Result<String, String> {
-    transcribe_shared_with_task(engine, samples, None, false, false)
+    transcribe_shared_with_task(engine, samples, None, false)
 }
 
 pub fn transcribe_subtitle(
@@ -988,7 +979,6 @@ pub fn transcribe_subtitle(
         samples,
         Some(transcribe_cpp::Task::Transcribe),
         false,
-        false,
     )
 }
 
@@ -996,7 +986,6 @@ fn transcribe_shared_with_task(
     engine: &Arc<Mutex<Engine>>,
     samples: Vec<f32>,
     task: Option<transcribe_cpp::Task>,
-    use_ephemeral: bool,
     dictation: bool,
 ) -> Result<String, String> {
     let _busy = AsrBusyGuard::acquire();
@@ -1015,7 +1004,7 @@ fn transcribe_shared_with_task(
         .effective_language();
     let result = result.map(|text| {
         stash_last_original(&text);
-        correct_or_raw(text, use_ephemeral, dictation, language)
+        correct_or_raw(text, dictation, language)
     });
     log::info!(
         "transcribed {:.1}s audio in {:.2}s",
@@ -1064,14 +1053,7 @@ fn stream_shared(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .effective_language();
-    result.map(|text| {
-        correct_or_raw(
-            text,
-            surface != StreamSurface::Subtitle,
-            surface == StreamSurface::Dictation,
-            language,
-        )
-    })
+    result.map(|text| correct_or_raw(text, surface == StreamSurface::Dictation, language))
 }
 
 pub fn supports_streaming_shared(engine: &Arc<Mutex<Engine>>) -> bool {

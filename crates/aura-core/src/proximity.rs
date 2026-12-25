@@ -10,9 +10,8 @@
 //! 30 %, and the 0.18 acceptance threshold as a calibrated constant —
 //! never a user setting. It replaces Aura's ES+EN phonetic-key
 //! corrector as the dictionary stage's mechanism; that matcher
-//! survives only inside the ephemeral context aid
-//! (`corrector::correct_with_ephemeral_terms`), a separate stage the
-//! contract keeps apart from this one.
+//! survived for a while inside the ephemeral context aid, retired
+//! with the aid itself (piece D1).
 //!
 //! The port is literal, including the limits Handy accepts: a custom
 //! word only participates when its match key is pure ASCII
