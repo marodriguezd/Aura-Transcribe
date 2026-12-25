@@ -1003,6 +1003,8 @@ standing practice, continuously:
   2024 edition) — idioms, error handling, ownership, perf.
 - Architecture and SOLID review: `clean-code-principles` —
   the design-principles check for refactors and new structure.
+- Dead-code sweeps: `sweep-code` — reachability-proven removal,
+  never deletion by guess.
 - Every change: `simplify-changes`, the playbook of the house rule
   — fewest lines, no unnecessary comments, no slop.
 
