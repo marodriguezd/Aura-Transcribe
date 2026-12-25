@@ -146,6 +146,7 @@ impl SubtitleVad {
         }
     }
 
+    #[cfg(test)]
     pub fn noise_floor(&self) -> f32 {
         self.noise_floor_rms
     }

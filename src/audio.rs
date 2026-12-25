@@ -273,10 +273,12 @@ impl EndpointVad {
         }
     }
 
+    #[cfg(test)]
     pub fn samples_run(&self) -> usize {
         self.speech_run_samples.load(Ordering::SeqCst)
     }
 
+    #[cfg(test)]
     pub fn noise_floor(&self) -> f32 {
         f32::from_bits(self.noise_floor_bits.load(Ordering::Relaxed))
     }
