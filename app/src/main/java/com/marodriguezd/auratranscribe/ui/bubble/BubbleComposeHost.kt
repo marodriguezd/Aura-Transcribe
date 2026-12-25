@@ -56,8 +56,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * State flows live here, not in the composable: the service pushes a
  * new [BubblePillState] wherever it called `updatePillGlyph()` in the
- * View era, the live audio level wherever it called
- * `WaveformView.setLevel` (`onAudioLevel`, already posted to the main
+ * View era, the live audio level wherever it called the View-era
+ * `setLevel` (`onAudioLevel`, already posted to the main
  * handler), and the card's [BubbleCardState] wherever it repainted the
  * card's chrome. The composition only reads.
  */

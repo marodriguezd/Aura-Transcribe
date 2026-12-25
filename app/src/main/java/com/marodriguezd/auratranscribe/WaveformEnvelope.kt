@@ -1,7 +1,10 @@
 package com.marodriguezd.auratranscribe
 
 /**
- * Pure shaping math behind [WaveformView].
+ * Pure shaping math behind the bubble's live waveform: written for
+ * the original `WaveformView` (removed in the escoba; its last
+ * version lives in git history), now driving the Compose port in
+ * `BubblePill`.
  *
  * The engine reports a linear level (`clamp(rms * 6, 0, 1)`, one
  * callback every ~50 ms). Normal speech lands low in that range, so the level
