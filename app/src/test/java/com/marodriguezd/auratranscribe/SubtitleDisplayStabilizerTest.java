@@ -72,11 +72,11 @@ public class SubtitleDisplayStabilizerTest {
     @Test
     public void theScrollWindowOnlyMovesForward() {
         SubtitleDisplayStabilizer stabilizer = new SubtitleDisplayStabilizer();
-        stabilizer.advanceFirstVisibleSegmentIndex(5);
-        stabilizer.advanceFirstVisibleSegmentIndex(3);
-        assertEquals(5, stabilizer.getFirstVisibleSegmentIndex());
-        stabilizer.advanceFirstVisibleSegmentIndex(7);
-        assertEquals(7, stabilizer.getFirstVisibleSegmentIndex());
+        stabilizer.advanceFirstVisibleSegment(5L);
+        stabilizer.advanceFirstVisibleSegment(3L);
+        assertEquals(5L, stabilizer.getFirstVisibleSegmentId());
+        stabilizer.advanceFirstVisibleSegment(7L);
+        assertEquals(7L, stabilizer.getFirstVisibleSegmentId());
 
         stabilizer.advanceFirstVisibleCharOffset(10);
         stabilizer.advanceFirstVisibleCharOffset(4);
@@ -90,7 +90,7 @@ public class SubtitleDisplayStabilizerTest {
     @Test
     public void scrolledOffSegmentsAreRememberedUntilTheWindowResets() {
         SubtitleDisplayStabilizer stabilizer = new SubtitleDisplayStabilizer();
-        stabilizer.markScrolledOff(3L);
+        stabilizer.getScrolledOffSegments().add(3L);
         assertTrue(stabilizer.isScrolledOff(3L));
         assertFalse(stabilizer.isScrolledOff(4L));
         stabilizer.resetWindow();

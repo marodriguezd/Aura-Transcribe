@@ -76,10 +76,6 @@ class SubtitleDisplayStabilizer {
         return maxSegmentId
     }
 
-    fun advanceFirstVisibleSegmentIndex(candidate: Int) {
-        advanceFirstVisibleSegment(candidate.toLong())
-    }
-
     fun advanceFirstVisibleSegment(candidate: Long) {
         if (candidate > firstVisibleSegmentId) firstVisibleSegmentId = candidate
     }
@@ -89,10 +85,6 @@ class SubtitleDisplayStabilizer {
     }
 
     fun getFirstVisibleSegmentIndex(): Int = firstVisibleSegmentId.toInt()
-
-    fun markScrolledOff(segmentId: Long) {
-        scrolledOffSegments.add(segmentId)
-    }
 
     fun isScrolledOff(segmentId: Long): Boolean = scrolledOffSegments.contains(segmentId)
 

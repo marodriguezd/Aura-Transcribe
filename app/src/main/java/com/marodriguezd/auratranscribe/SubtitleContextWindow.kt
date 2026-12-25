@@ -101,8 +101,6 @@ class SubtitleContextWindow {
         cache.clear()
     }
 
-    fun cacheSize(): Int = cache.size
-
     companion object {
         const val MAX_PREVIOUS_SOURCE_CHARS = 60
         const val CONTEXT_EXPIRY_MS = 6_000L
