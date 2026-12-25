@@ -637,6 +637,6 @@ where
 
 impl Drop for LlamaModel {
     fn drop(&mut self) {
-        unsafe { llama_cpp_sys_2::llama_model_free(self.model.as_mut_ptr()) }
+        unsafe { llama_cpp_sys_2::aura_llama_model_free(self.model.as_mut_ptr()) }
     }
 }

@@ -101,6 +101,26 @@ llama_token aura_llama_sampler_sample(
     }
 }
 
+void aura_llama_free(struct llama_context * ctx) {
+    try {
+        llama_free(ctx);
+    } catch (const std::exception & e) {
+        aura_record_error(e);
+    } catch (...) {
+        aura_record_unknown_error();
+    }
+}
+
+void aura_llama_model_free(struct llama_model * model) {
+    try {
+        llama_model_free(model);
+    } catch (const std::exception & e) {
+        aura_record_error(e);
+    } catch (...) {
+        aura_record_unknown_error();
+    }
+}
+
 const char * aura_llama_last_error(void) {
     return g_aura_last_error.c_str();
 }

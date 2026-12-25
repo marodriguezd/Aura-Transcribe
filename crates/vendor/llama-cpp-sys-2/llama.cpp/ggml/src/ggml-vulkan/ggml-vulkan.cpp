@@ -15780,7 +15780,7 @@ bool ggml_backend_buffer_is_vk(ggml_backend_buffer_t buffer) {
     return buffer->buft->iface.get_name == ggml_backend_vk_buffer_type_name;
 }
 
-void ggml_backend_vk_buffer_free_buffer(ggml_backend_buffer_t buffer) {
+void ggml_backend_vk_buffer_free_buffer_impl(ggml_backend_buffer_t buffer){
     VK_LOG_MEMORY("ggml_backend_vk_buffer_free_buffer()");
     ggml_backend_vk_buffer_context * ctx = (ggml_backend_vk_buffer_context *)buffer->context;
     ggml_vk_destroy_buffer(ctx->dev_buffer);
@@ -15793,7 +15793,7 @@ void * ggml_backend_vk_buffer_get_base(ggml_backend_buffer_t buffer) {
     UNUSED(buffer);
 }
 
-enum ggml_status ggml_backend_vk_buffer_init_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor) {
+enum ggml_status ggml_backend_vk_buffer_init_tensor_impl(ggml_backend_buffer_t buffer, ggml_tensor * tensor){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_init_tensor(" << buffer << " (" << buffer->context << "), " << tensor << ")");
     if (tensor->view_src != nullptr) {
         GGML_ASSERT(tensor->view_src->buffer->buft == buffer->buft);
@@ -15801,7 +15801,7 @@ enum ggml_status ggml_backend_vk_buffer_init_tensor(ggml_backend_buffer_t buffer
     return GGML_STATUS_SUCCESS;
 }
 
-void ggml_backend_vk_buffer_memset_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, uint8_t value, size_t offset, size_t size) {
+void ggml_backend_vk_buffer_memset_tensor_impl(ggml_backend_buffer_t buffer, ggml_tensor * tensor, uint8_t value, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_memset_tensor(" << buffer << ", " << tensor << ", " << value << ", " << offset << ", " << size << ")");
     ggml_backend_vk_buffer_context * buf_ctx = (ggml_backend_vk_buffer_context *)buffer->context;
     vk_buffer buf = buf_ctx->dev_buffer;
@@ -15814,7 +15814,7 @@ void ggml_backend_vk_buffer_memset_tensor(ggml_backend_buffer_t buffer, ggml_ten
     ggml_vk_buffer_memset(buf, vk_tensor_offset(tensor) + tensor->view_offs + offset, val32, size);
 }
 
-void ggml_backend_vk_buffer_set_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset, size_t size) {
+void ggml_backend_vk_buffer_set_tensor_impl(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_set_tensor(" << buffer << ", " << tensor << ", " << data << ", " << offset << ", " << size << ")");
     ggml_backend_vk_buffer_context * buf_ctx = (ggml_backend_vk_buffer_context *)buffer->context;
     vk_buffer buf = buf_ctx->dev_buffer;
@@ -15826,8 +15826,8 @@ void ggml_backend_vk_buffer_set_tensor(ggml_backend_buffer_t buffer, ggml_tensor
     ggml_vk_buffer_write(buf, vk_tensor_offset(tensor) + tensor->view_offs + offset, data, size);
 }
 
-void ggml_backend_vk_buffer_set_tensor_2d(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset,
-                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+void ggml_backend_vk_buffer_set_tensor_2d_impl(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset,
+                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_set_tensor_2d(" << buffer << ", " << tensor << ", " << data << ", " << offset << ", " << size << ", " <<
                  n_copies << ", " << stride_tensor << ", " << stride_data << ")");
     ggml_backend_vk_buffer_context * buf_ctx = (ggml_backend_vk_buffer_context *)buffer->context;
@@ -15840,7 +15840,7 @@ void ggml_backend_vk_buffer_set_tensor_2d(ggml_backend_buffer_t buffer, ggml_ten
     ggml_vk_buffer_write_2d(buf, vk_tensor_offset(tensor) + tensor->view_offs + offset, data, stride_data, stride_tensor, size, n_copies);
 }
 
-void ggml_backend_vk_buffer_get_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
+void ggml_backend_vk_buffer_get_tensor_impl(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_get_tensor(" << buffer << ", " << tensor << ", " << data << ", " << offset << ", " << size << ")");
     ggml_backend_vk_buffer_context * buf_ctx = (ggml_backend_vk_buffer_context *)buffer->context;
 
@@ -15853,8 +15853,8 @@ void ggml_backend_vk_buffer_get_tensor(ggml_backend_buffer_t buffer, const ggml_
     ggml_vk_buffer_read(buf, vk_tensor_offset(tensor) + tensor->view_offs + offset, data, size);
 }
 
-void ggml_backend_vk_buffer_get_tensor_2d(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset,
-                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+void ggml_backend_vk_buffer_get_tensor_2d_impl(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset,
+                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_get_tensor_2d(" << buffer << ", " << tensor << ", " << data << ", " << offset << ", " << size << ", " <<
                  n_copies << ", " << stride_tensor << ", " << stride_data << ")");
     ggml_backend_vk_buffer_context * buf_ctx = (ggml_backend_vk_buffer_context *)buffer->context;
@@ -15868,7 +15868,7 @@ void ggml_backend_vk_buffer_get_tensor_2d(ggml_backend_buffer_t buffer, const gg
     ggml_vk_buffer_read_2d(buf, vk_tensor_offset(tensor) + tensor->view_offs + offset, data, stride_tensor, stride_data, size, n_copies);
 }
 
-bool ggml_backend_vk_buffer_cpy_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * src, ggml_tensor * dst) {
+bool ggml_backend_vk_buffer_cpy_tensor_impl(ggml_backend_buffer_t buffer, const ggml_tensor * src, ggml_tensor * dst){
     if (ggml_nbytes(src) == 0) {
         return true;
     }
@@ -15894,8 +15894,8 @@ static vk_buffer & ggml_vk_tensor_dev_buffer(const ggml_tensor * tensor) {
     return ((ggml_backend_vk_buffer_context *) buffer->context)->dev_buffer;
 }
 
-void ggml_backend_vk_buffer_set_tensor_n(ggml_backend_buffer_t buffer, ggml_tensor * const * tensors, const void * const * data,
-                                         const size_t * offsets, const size_t * sizes, size_t n_tensors) {
+void ggml_backend_vk_buffer_set_tensor_n_impl(ggml_backend_buffer_t buffer, ggml_tensor * const * tensors, const void * const * data,
+                                         const size_t * offsets, const size_t * sizes, size_t n_tensors){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_set_tensor_n(" << buffer << ", " << n_tensors << ")");
     std::vector<vk_buffer_region> regions(n_tensors);
     for (size_t i = 0; i < n_tensors; i++) {
@@ -15906,8 +15906,8 @@ void ggml_backend_vk_buffer_set_tensor_n(ggml_backend_buffer_t buffer, ggml_tens
     UNUSED(buffer);
 }
 
-void ggml_backend_vk_buffer_get_tensor_n(ggml_backend_buffer_t buffer, const ggml_tensor * const * tensors, void * const * data,
-                                         const size_t * offsets, const size_t * sizes, size_t n_tensors) {
+void ggml_backend_vk_buffer_get_tensor_n_impl(ggml_backend_buffer_t buffer, const ggml_tensor * const * tensors, void * const * data,
+                                         const size_t * offsets, const size_t * sizes, size_t n_tensors){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_get_tensor_n(" << buffer << ", " << n_tensors << ")");
     std::vector<vk_buffer_region> regions(n_tensors);
     for (size_t i = 0; i < n_tensors; i++) {
@@ -15918,7 +15918,7 @@ void ggml_backend_vk_buffer_get_tensor_n(ggml_backend_buffer_t buffer, const ggm
     UNUSED(buffer);
 }
 
-bool ggml_backend_vk_buffer_cpy_tensor_n(ggml_backend_buffer_t buffer, const ggml_tensor * const * srcs, ggml_tensor * const * dsts, size_t n_tensors) {
+bool ggml_backend_vk_buffer_cpy_tensor_n_impl(ggml_backend_buffer_t buffer, const ggml_tensor * const * srcs, ggml_tensor * const * dsts, size_t n_tensors){
     VK_LOG_DEBUG("ggml_backend_vk_buffer_cpy_tensor_n(" << buffer << ", " << n_tensors << ")");
     for (size_t i = 0; i < n_tensors; i++) {
         if (!ggml_backend_buffer_is_vk(srcs[i]->view_src ? srcs[i]->view_src->buffer : srcs[i]->buffer)) {
@@ -15937,7 +15937,7 @@ bool ggml_backend_vk_buffer_cpy_tensor_n(ggml_backend_buffer_t buffer, const ggm
     UNUSED(buffer);
 }
 
-void ggml_backend_vk_buffer_clear(ggml_backend_buffer_t buffer, uint8_t value) {
+void ggml_backend_vk_buffer_clear_impl(ggml_backend_buffer_t buffer, uint8_t value){
     ggml_backend_vk_buffer_context * ctx = (ggml_backend_vk_buffer_context *)buffer->context;
 
     // set all bytes of a u32 to the same 1 byte value
@@ -16065,7 +16065,7 @@ static const char * ggml_backend_vk_name(ggml_backend_t backend) {
     return ctx->name.c_str();
 }
 
-void ggml_backend_vk_free(ggml_backend_t backend) {
+void ggml_backend_vk_free_impl(ggml_backend_t backend){
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
     VK_LOG_DEBUG("ggml_backend_vk_free(" << ctx->name << ")");
 
@@ -16081,8 +16081,8 @@ static ggml_backend_buffer_type_t ggml_backend_vk_get_default_buffer_type(ggml_b
     return &ctx->device->buffer_type;
 }
 
-static void ggml_backend_vk_set_tensor_2d_async(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset,
-                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+static void ggml_backend_vk_set_tensor_2d_async_impl(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset,
+                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data){
     VK_LOG_DEBUG("ggml_backend_vk_set_tensor_2d_async(" << size << ", " << n_copies << ")");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
     GGML_ASSERT((tensor->buffer->buft == ggml_backend_vk_get_default_buffer_type(backend) || tensor->buffer->buft == ggml_backend_vk_host_buffer_type()) && "unsupported buffer type");
@@ -16139,13 +16139,13 @@ static void ggml_backend_vk_set_tensor_2d_async(ggml_backend_t backend, ggml_ten
     }
 }
 
-static void ggml_backend_vk_set_tensor_async(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset, size_t size) {
+static void ggml_backend_vk_set_tensor_async_impl(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_set_tensor_async(" << size << ")");
     ggml_backend_vk_set_tensor_2d_async(backend, tensor, data, offset, size, 1, size, size);
 }
 
-static void ggml_backend_vk_get_tensor_2d_async(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset,
-                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+static void ggml_backend_vk_get_tensor_2d_async_impl(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset,
+                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data){
     VK_LOG_DEBUG("ggml_backend_vk_get_tensor_2d_async(" << size << ", " << n_copies << ")");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
     GGML_ASSERT((tensor->buffer->buft == ggml_backend_vk_get_default_buffer_type(backend) || tensor->buffer->buft == ggml_backend_vk_host_buffer_type()) && "unsupported buffer type");
@@ -16195,12 +16195,12 @@ static void ggml_backend_vk_get_tensor_2d_async(ggml_backend_t backend, const gg
     }
 }
 
-static void ggml_backend_vk_get_tensor_async(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
+static void ggml_backend_vk_get_tensor_async_impl(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset, size_t size){
     VK_LOG_DEBUG("ggml_backend_vk_get_tensor_async(" << size << ")");
     ggml_backend_vk_get_tensor_2d_async(backend, tensor, data, offset, size, 1, size, size);
 }
 
-static bool ggml_backend_vk_cpy_tensor_async(ggml_backend_t backend_src, ggml_backend_t backend_dst, const ggml_tensor * src, ggml_tensor * dst) {
+static bool ggml_backend_vk_cpy_tensor_async_impl(ggml_backend_t backend_src, ggml_backend_t backend_dst, const ggml_tensor * src, ggml_tensor * dst){
     VK_LOG_DEBUG("ggml_backend_vk_cpy_tensor_async(" << src << " -> " << dst << ", size=" << ggml_nbytes(src) << ")");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend_dst->context;
 
@@ -16342,7 +16342,7 @@ void ggml_vk_synchronize(ggml_backend_vk_context * ctx) {
     }
 }
 
-static void ggml_backend_vk_synchronize(ggml_backend_t backend) {
+static void ggml_backend_vk_synchronize_impl(ggml_backend_t backend){
     VK_LOG_DEBUG("ggml_backend_vk_synchronize()");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
 
@@ -17177,7 +17177,7 @@ static int32_t find_first_set(uint32_t x) {
     return ret;
 }
 
-static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cgraph * cgraph) {
+static ggml_status ggml_backend_vk_graph_compute_impl(ggml_backend_t backend, ggml_cgraph * cgraph){
     VK_LOG_DEBUG("ggml_backend_vk_graph_compute(" << cgraph->n_nodes << " nodes)");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
 
@@ -17701,8 +17701,7 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
     UNUSED(backend);
 }
 
-void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph, struct ggml_backend_graph_optimize_params * params)
-{
+void ggml_vk_graph_optimize_impl(ggml_backend_t backend, struct ggml_cgraph * graph, struct ggml_backend_graph_optimize_params * params){
     VK_LOG_DEBUG("ggml_vk_graph_optimize(" << graph->n_nodes << " nodes)");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
 
@@ -18097,7 +18096,7 @@ void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph, 
     }
 }
 
-static void ggml_backend_vk_event_record(ggml_backend_t backend, ggml_backend_event_t event) {
+static void ggml_backend_vk_event_record_impl(ggml_backend_t backend, ggml_backend_event_t event){
     VK_LOG_DEBUG("ggml_backend_vk_event_record(backend=" << backend << ", event=" << event << ")");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
     vk_event *vkev = (vk_event *)event->context;
@@ -18135,7 +18134,7 @@ static void ggml_backend_vk_event_record(ggml_backend_t backend, ggml_backend_ev
     ctx->compute_ctx.reset();
 }
 
-static void ggml_backend_vk_event_wait(ggml_backend_t backend, ggml_backend_event_t event) {
+static void ggml_backend_vk_event_wait_impl(ggml_backend_t backend, ggml_backend_event_t event){
     VK_LOG_DEBUG("ggml_backend_vk_event_wait(backend=" << backend << ", event=" << event << ")");
     ggml_backend_vk_context * ctx = (ggml_backend_vk_context *)backend->context;
     vk_event *vkev = (vk_event *)event->context;
@@ -18150,6 +18149,270 @@ static void ggml_backend_vk_event_wait(ggml_backend_t backend, ggml_backend_even
             vk_context transfer_ctx = ggml_vk_get_transfer_ctx(ctx);
             transfer_ctx->s->wait_semaphores.push_back(vkev->tl_semaphore);
         }
+    }
+}
+
+
+// Aura addition (vendored patch, see VENDORED.md in llama-cpp-sys-2):
+// exception boundary at the ggml backend interface.
+//
+// ggml-vulkan reports Vulkan failures by throwing Vulkan-Hpp exceptions
+// and deliberately rethrows vk::DeviceLostError after printing its
+// diagnostics (see VK_CHECK and the queue submit wrappers), expecting
+// the embedder to catch it. Nothing above this backend catches: the
+// exception propagated out of the compute path and killed the process
+// (measured on device 2026-12-25: vk::DeviceLostError from
+// vk::Queue::submit reached std::terminate during generation). These
+// wrappers run every backend/buffer interface implementation inside a
+// try/catch and convert an escaping exception into the error value the
+// ggml C interface already carries (GGML_STATUS_FAILED / false), or
+// swallow it with a log line for the void entries, whose callers have
+// no error channel (synchronize, free, tensor copies). After a device
+// loss the device stays unusable, but every later call fails through
+// the same converted path instead of aborting the process.
+void ggml_backend_vk_free(ggml_backend_t backend) {
+    try {
+        ggml_backend_vk_free_impl(backend);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_free: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_free: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static void ggml_backend_vk_set_tensor_async(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset, size_t size) {
+    try {
+        ggml_backend_vk_set_tensor_async_impl(backend, tensor, data, offset, size);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_set_tensor_async: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_set_tensor_async: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static void ggml_backend_vk_get_tensor_async(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
+    try {
+        ggml_backend_vk_get_tensor_async_impl(backend, tensor, data, offset, size);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_get_tensor_async: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_get_tensor_async: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static void ggml_backend_vk_set_tensor_2d_async(ggml_backend_t backend, ggml_tensor * tensor, const void * data, size_t offset,
+                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+    try {
+        ggml_backend_vk_set_tensor_2d_async_impl(backend, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_set_tensor_2d_async: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_set_tensor_2d_async: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static void ggml_backend_vk_get_tensor_2d_async(ggml_backend_t backend, const ggml_tensor * tensor, void * data, size_t offset,
+                                                size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+    try {
+        ggml_backend_vk_get_tensor_2d_async_impl(backend, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_get_tensor_2d_async: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_get_tensor_2d_async: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static bool ggml_backend_vk_cpy_tensor_async(ggml_backend_t backend_src, ggml_backend_t backend_dst, const ggml_tensor * src, ggml_tensor * dst) {
+    try {
+        return ggml_backend_vk_cpy_tensor_async_impl(backend_src, backend_dst, src, dst);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_cpy_tensor_async: exception caught at the backend boundary: %s\n", e.what());
+        return false;
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_cpy_tensor_async: unknown exception caught at the backend boundary\n");
+        return false;
+    }
+}
+
+static void ggml_backend_vk_synchronize(ggml_backend_t backend) {
+    try {
+        ggml_backend_vk_synchronize_impl(backend);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_synchronize: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_synchronize: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cgraph * cgraph) {
+    try {
+        return ggml_backend_vk_graph_compute_impl(backend, cgraph);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_graph_compute: exception caught at the backend boundary: %s\n", e.what());
+        return GGML_STATUS_FAILED;
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_graph_compute: unknown exception caught at the backend boundary\n");
+        return GGML_STATUS_FAILED;
+    }
+}
+
+static void ggml_backend_vk_event_record(ggml_backend_t backend, ggml_backend_event_t event) {
+    try {
+        ggml_backend_vk_event_record_impl(backend, event);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_event_record: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_event_record: unknown exception caught at the backend boundary\n");
+    }
+}
+
+static void ggml_backend_vk_event_wait(ggml_backend_t backend, ggml_backend_event_t event) {
+    try {
+        ggml_backend_vk_event_wait_impl(backend, event);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_event_wait: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_event_wait: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_vk_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * graph, struct ggml_backend_graph_optimize_params * params) {
+    try {
+        ggml_vk_graph_optimize_impl(backend, graph, params);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_vk_graph_optimize: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_vk_graph_optimize: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_free_buffer(ggml_backend_buffer_t buffer) {
+    try {
+        ggml_backend_vk_buffer_free_buffer_impl(buffer);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_free_buffer: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_free_buffer: unknown exception caught at the backend boundary\n");
+    }
+}
+
+enum ggml_status ggml_backend_vk_buffer_init_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor) {
+    try {
+        return ggml_backend_vk_buffer_init_tensor_impl(buffer, tensor);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_init_tensor: exception caught at the backend boundary: %s\n", e.what());
+        return GGML_STATUS_FAILED;
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_init_tensor: unknown exception caught at the backend boundary\n");
+        return GGML_STATUS_FAILED;
+    }
+}
+
+void ggml_backend_vk_buffer_memset_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, uint8_t value, size_t offset, size_t size) {
+    try {
+        ggml_backend_vk_buffer_memset_tensor_impl(buffer, tensor, value, offset, size);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_memset_tensor: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_memset_tensor: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_set_tensor(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset, size_t size) {
+    try {
+        ggml_backend_vk_buffer_set_tensor_impl(buffer, tensor, data, offset, size);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_set_tensor_2d(ggml_backend_buffer_t buffer, ggml_tensor * tensor, const void * data, size_t offset,
+                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+    try {
+        ggml_backend_vk_buffer_set_tensor_2d_impl(buffer, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor_2d: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor_2d: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_get_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset, size_t size) {
+    try {
+        ggml_backend_vk_buffer_get_tensor_impl(buffer, tensor, data, offset, size);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_get_tensor_2d(ggml_backend_buffer_t buffer, const ggml_tensor * tensor, void * data, size_t offset,
+                                                 size_t size, size_t n_copies, size_t stride_tensor, size_t stride_data) {
+    try {
+        ggml_backend_vk_buffer_get_tensor_2d_impl(buffer, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor_2d: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor_2d: unknown exception caught at the backend boundary\n");
+    }
+}
+
+bool ggml_backend_vk_buffer_cpy_tensor(ggml_backend_buffer_t buffer, const ggml_tensor * src, ggml_tensor * dst) {
+    try {
+        return ggml_backend_vk_buffer_cpy_tensor_impl(buffer, src, dst);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_cpy_tensor: exception caught at the backend boundary: %s\n", e.what());
+        return false;
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_cpy_tensor: unknown exception caught at the backend boundary\n");
+        return false;
+    }
+}
+
+void ggml_backend_vk_buffer_set_tensor_n(ggml_backend_buffer_t buffer, ggml_tensor * const * tensors, const void * const * data,
+                                         const size_t * offsets, const size_t * sizes, size_t n_tensors) {
+    try {
+        ggml_backend_vk_buffer_set_tensor_n_impl(buffer, tensors, data, offsets, sizes, n_tensors);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor_n: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_set_tensor_n: unknown exception caught at the backend boundary\n");
+    }
+}
+
+void ggml_backend_vk_buffer_get_tensor_n(ggml_backend_buffer_t buffer, const ggml_tensor * const * tensors, void * const * data,
+                                         const size_t * offsets, const size_t * sizes, size_t n_tensors) {
+    try {
+        ggml_backend_vk_buffer_get_tensor_n_impl(buffer, tensors, data, offsets, sizes, n_tensors);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor_n: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_get_tensor_n: unknown exception caught at the backend boundary\n");
+    }
+}
+
+bool ggml_backend_vk_buffer_cpy_tensor_n(ggml_backend_buffer_t buffer, const ggml_tensor * const * srcs, ggml_tensor * const * dsts, size_t n_tensors) {
+    try {
+        return ggml_backend_vk_buffer_cpy_tensor_n_impl(buffer, srcs, dsts, n_tensors);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_cpy_tensor_n: exception caught at the backend boundary: %s\n", e.what());
+        return false;
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_cpy_tensor_n: unknown exception caught at the backend boundary\n");
+        return false;
+    }
+}
+
+void ggml_backend_vk_buffer_clear(ggml_backend_buffer_t buffer, uint8_t value) {
+    try {
+        ggml_backend_vk_buffer_clear_impl(buffer, value);
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_clear: exception caught at the backend boundary: %s\n", e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: ggml_backend_vk_buffer_clear: unknown exception caught at the backend boundary\n");
     }
 }
 
