@@ -24,7 +24,6 @@ const MODEL_THREADS_FILE: &str = "model_threads";
 
 const STREAM_CONTEXT_RIGHT_FILE: &str = "stream_context_right";
 
-
 const MAX_RUN_SAMPLES: usize = 60 * 16_000;
 
 const SPLIT_SEARCH_SAMPLES: usize = 10 * 16_000;
