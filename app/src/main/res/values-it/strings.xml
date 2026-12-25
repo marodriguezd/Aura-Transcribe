@@ -367,7 +367,7 @@
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
     <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · streaming in diretta · ideale per IME e dettatura in diretta</string>
     <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
     <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>

@@ -367,7 +367,7 @@
     <!-- Debug-Build: Modell wird beim ersten Start heruntergeladen, um das APK klein zu halten -->
     <string name="model_choice_title">Sprachmodell wählen</string>
     <string name="model_choice_body">Kein Modell ist enthalten. Wähle ein Sprachmodell nach deiner Diktierweise — oder das empfohlene Paket für Sprache und KI-Nachbearbeitung in einem.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · kein Live-Streaming · am besten für die schwebende Blase</string>
     <string name="model_choice_nemotron">Nemotron 3.5 Q4_K_M · %1$s · Live-Streaming · am besten für IME und Live-Diktat</string>
     <string name="model_choice_for_bubble">Für die schwebende Blase</string>
     <string name="model_choice_for_keyboard">Für die Tastatur und das Live-Diktat</string>

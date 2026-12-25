@@ -37,7 +37,7 @@ package com.marodriguezd.auratranscribe
  *
  * Model mapping (first-run chooser, `model_choice_nano` /
  * `model_choice_nemotron`): Nemotron 3.5 Q4_K_M streams live, Cohere
- * Transcribe 2 Nano Q8_0 does not. The mode never overrides that: only real
+ * Transcribe 2 Nano Q4_K does not. The mode never overrides that: only real
  * `onPartialText` callbacks render live text, so Nano sessions
  * show honest states (live waveform while recording, dimmed waveform plus
  * spinner while processing, final text in the card) and never faked
