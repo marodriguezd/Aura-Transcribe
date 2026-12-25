@@ -54,7 +54,6 @@ class BubbleCardCallbacks(
     val onMoreToggle: () -> Unit,
     val onTutorialDismiss: () -> Unit,
     val onPpChange: (Boolean) -> Unit,
-    val onModeClick: () -> Unit,
     val onCancelClick: () -> Unit,
     val onCloseClick: () -> Unit,
     val onRecordRowClick: () -> Unit,
@@ -290,22 +289,6 @@ private fun ActionStrip(state: BubbleCardState, callbacks: BubbleCardCallbacks) 
             modifier = Modifier.padding(end = 10.dp),
         )
         Spacer(Modifier.weight(1f))
-        TextButton(
-            onClick = callbacks.onModeClick,
-            modifier = Modifier.heightIn(min = 48.dp),
-            shape = AuraSquircleSmall,
-        ) {
-            Text(
-                text = stringResource(
-                    if (state.expandedMode) {
-                        R.string.floating_bubble_mode_compact
-                    } else {
-                        R.string.floating_bubble_mode_expanded
-                    }
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         if (state.cancelVisible) {
             TextButton(
                 onClick = callbacks.onCancelClick,

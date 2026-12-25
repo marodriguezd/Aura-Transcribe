@@ -474,8 +474,6 @@
     <string name="floating_tutorial_dismiss">Ho capito</string>
     <string name="floating_session_limit_warning">Resta 1 minuto di dettatura</string>
     <string name="floating_action_more">Altre azioni</string>
-    <string name="floating_bubble_mode_compact">Bolla compatta</string>
-    <string name="floating_bubble_mode_expanded">Scheda espansa</string>
     <string name="floating_overlay_permission_title">Autorizzazione di sovrapposizione richiesta</string>
     <string name="floating_overlay_permission_msg">Concedi l\'autorizzazione per la visualizzazione sopra altre app per usare la bolla fluttuante di dettatura.</string>
     <string name="restricted_guide_title">Un passaggio in più richiesto da Android</string>

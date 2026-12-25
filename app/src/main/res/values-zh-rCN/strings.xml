@@ -489,8 +489,6 @@
     <string name="floating_tutorial_dismiss">知道了</string>
     <string name="floating_session_limit_warning">本次听写还剩 1 分钟</string>
     <string name="floating_action_more">更多操作</string>
-    <string name="floating_bubble_mode_compact">紧凑气泡</string>
-    <string name="floating_bubble_mode_expanded">展开卡片</string>
     <string name="floating_overlay_permission_title">需要悬浮窗权限</string>
     <string name="floating_overlay_permission_msg">请授予“显示在其他应用上层”权限，以使用悬浮听写气泡。</string>
     <string name="restricted_guide_title">Android 需要多做一步</string>

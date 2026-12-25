@@ -29,9 +29,6 @@ data class BubbleCardState(
     val ppChecked: Boolean = false,
     /** The switch stays disabled until its stored value has been read. */
     val ppEnabled: Boolean = true,
-    /** The stored bubble mode is EXPANDED: the mode button offers the
-     * compact shape (its label names the mode it switches TO). */
-    val expandedMode: Boolean = false,
     /** The card's own cancel button (a session is active). */
     val cancelVisible: Boolean = false,
     /** A transcript is waiting for the manual Insert action. */
