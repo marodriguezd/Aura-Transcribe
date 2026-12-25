@@ -745,6 +745,14 @@ dependencies {
     // unauthenticated 401 requests.
     implementation(libs.androidx.security.crypto)
 
+    // On-device LLM, second engine (piece M2): the LiteRT-LM Kotlin
+    // runtime for .litertlm models, driven by LiteRtLlmBridge behind
+    // the LocalLlmRunner seam. The llama.cpp engine (libaura_llm.so)
+    // keeps serving GGUF models; the two coexist until M4 retires
+    // the old path. Apache-2.0; the adoption and vulnerability check
+    // are recorded in THIRD_PARTY_NOTICES.md §4.
+    implementation(libs.litertlm.android)
+
     // Unit test harness
     testImplementation(libs.junit)
     // Controlled HTTP server for the post-processing cancellation-isolation

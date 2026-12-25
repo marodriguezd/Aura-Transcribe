@@ -1190,20 +1190,10 @@ class PostProcessor(
                     if (path != null && !path.isEmpty()) File(path).length() else 0L
                 }
 
-        private val PRODUCTION_LOCAL_RUNNER: LocalLlmRunner = object : LocalLlmRunner {
-            override fun isAvailable(): Boolean {
-                return LocalLlmBridge.isNativeAvailable()
-            }
-            override fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean {
-                return LocalLlmBridge.loadModel(modelPath, threads, contextSize)
-            }
-            override fun generate(systemPrompt: String?, userPrompt: String?,
-                                  maxTokens: Int): String? {
-                return LocalLlmBridge.generate(systemPrompt, userPrompt, maxTokens)
-            }
-            override fun cancel() { LocalLlmBridge.cancel() }
-            override fun unloadIfLoaded() { LocalLlmBridge.unloadIfLoaded() }
-        }
+        // The production runner routes between the two coexisting
+        // engines (llama.cpp for GGUF, LiteRT-LM for .litertlm) by
+        // model file; see LocalLlmRouter (piece M2).
+        private val PRODUCTION_LOCAL_RUNNER: LocalLlmRunner = LocalLlmRouter.PRODUCTION
 
         private val LOCAL_REQUESTS: MutableMap<LocalRequestHandle, Any> =
                 ConcurrentHashMap()
@@ -1273,7 +1263,7 @@ class PostProcessor(
         fun unloadLocalIfIdle(): Boolean {
             synchronized(LOCAL_GATE) {
                 if (!LOCAL_REQUESTS.isEmpty()) return false
-                LocalLlmBridge.unloadIfLoaded()
+                PRODUCTION_LOCAL_RUNNER.unloadIfLoaded()
                 return true
             }
         }
