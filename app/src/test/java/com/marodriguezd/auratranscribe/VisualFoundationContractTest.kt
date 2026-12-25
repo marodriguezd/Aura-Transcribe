@@ -407,7 +407,10 @@ class VisualFoundationContractTest {
     fun glassBackdropTokensCarryTheHouseNumbers() {
         val source = mainSource("ui/theme/Glass.kt")
         assertTrue(source.contains("const val BACKDROP_MIN_SDK: Int = 31"))
-        assertTrue(source.contains("const val BACKDROP_NOISE_FACTOR: Float = 0.15f"))
+        // The grain is the frosted-glass reference's satin factor
+        // (spike 2, 2026-12-25: 3,4–3,8 %), re-pinned from the
+        // library default of 0,15 the kit originally inherited.
+        assertTrue(source.contains("const val BACKDROP_NOISE_FACTOR: Float = 0.036f"))
         assertTrue(source.contains("fun backdropRenders("))
     }
 
