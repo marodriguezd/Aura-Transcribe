@@ -358,11 +358,13 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.btn_subs_start))
                 }
-                AuraBlockDivider(Modifier.padding(vertical = 16.dp))
+                // A headed sub-part, like the subtitle-lines block
+                // in General: it takes no hairline (the visual
+                // contract's rule), its air is the title's padding.
                 Text(
                     text = stringResource(R.string.settings_streaming_engine),
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                 )
                 Text(
                     text = stringResource(R.string.settings_streaming_desc),
