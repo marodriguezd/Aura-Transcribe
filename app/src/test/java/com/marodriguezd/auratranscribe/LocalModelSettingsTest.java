@@ -33,9 +33,9 @@ public class LocalModelSettingsTest {
 
     @Test
     public void matchCanBeAnywhereInTheList() {
-        LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.entries()[1];
+        LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.entries()[0];
         assertTrue(LocalModelSettings.isPresentWithCatalogSize(entry, installed(
-                new LocalLlmModelStore.ModelEntry("other.gguf", 123L),
+                new LocalLlmModelStore.ModelEntry("other.litertlm", 123L),
                 new LocalLlmModelStore.ModelEntry(entry.fileName, entry.sizeBytes))));
     }
 
@@ -52,7 +52,7 @@ public class LocalModelSettingsTest {
     public void sameSizeWithDifferentNameDoesNotCount() {
         LlmDownloadCatalog.Entry entry = LlmDownloadCatalog.entries()[0];
         assertFalse(LocalModelSettings.isPresentWithCatalogSize(entry, installed(
-                new LocalLlmModelStore.ModelEntry("renamed.gguf", entry.sizeBytes))));
+                new LocalLlmModelStore.ModelEntry("renamed.litertlm", entry.sizeBytes))));
     }
 
     @Test
