@@ -14,6 +14,10 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Bench-only M5 probe (Residency front): the process-start
+        // residency reading, control point (a) of the design file.
+        ResidencyProbe.init(this)
+        ResidencyProbe.log("process_start")
         enableStrictModeInDebug()
         ThemePrefs.apply(this)
         LocalePrefs.apply(this)
@@ -52,10 +56,22 @@ class App : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
 
+        // Bench-only M5 probe (Residency front, design §2.3.1): the
+        // trim was silent on the Kotlin side; the pass needs the
+        // level received and the post-unload residency reading.
+        ResidencyProbe.log("trim_received", "level" to level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             MEMORY_TRIM_EXECUTOR.execute {
-                PostProcessor.unloadLocalIfIdle()
-                if (!RustInputMethodService.isWindowVisible()) AsrEngineBridge.unloadIfIdle()
+                val llmUnloaded = PostProcessor.unloadLocalIfIdle()
+                var asrUnloaded = false
+                if (!RustInputMethodService.isWindowVisible()) {
+                    asrUnloaded = AsrEngineBridge.unloadIfIdle()
+                }
+                ResidencyProbe.log(
+                    "after_trim_unload",
+                    "llmUnloaded" to llmUnloaded,
+                    "asrUnloaded" to asrUnloaded
+                )
             }
         }
     }

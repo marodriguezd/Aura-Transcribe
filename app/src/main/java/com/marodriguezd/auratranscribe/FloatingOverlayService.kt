@@ -1366,6 +1366,8 @@ class FloatingOverlayService : Service() {
         setHintText(getString(R.string.ime_tap_to_stop))
         setStatusText(getString(R.string.ime_listening))
         pushCardState { it.copy(cancelVisible = true) }
+        // Bench-only M5 probe (Residency front): a dictation starts.
+        ResidencyProbe.log("dictation_start", "surface" to "bubble")
         startRecording(File(filesDir, MarkerStore.AUTO_STOP).exists(), mSession.sessionId())
         scheduleSessionLimit()
         refreshChrome()

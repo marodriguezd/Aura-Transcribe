@@ -398,6 +398,8 @@ class RustInputMethodService : InputMethodService() {
             setEphemeralContext(sessionDictationContext.toEphemeralContextText())
         } catch (ignored: Throwable) {
         }
+        // Bench-only M5 probe (Residency front): a dictation starts.
+        ResidencyProbe.log("dictation_start", "surface" to "ime")
         startRecording(autoStop, ++currentSessionId)
         updateRecordButtonUI(true)
         return true
