@@ -240,6 +240,10 @@ cargo fmt --all -- --check                     # Rust formatting
 
 本分支自身的代码——以及组合后的整体作品——仅以 GNU 通用公共许可证 v3.0（GPL-3.0-only）分发。源自上游的部分仍适用 MIT 许可证，原文保存在 [licenses/UPSTREAM-MIT.txt](licenses/UPSTREAM-MIT.txt) 中。
 
+### 源自 Handy 的移植
+
+听写流程中有两个阶段移植自 [Handy](https://github.com/cjpais/Handy)（Handy Computer，MIT 许可证）：确定性的自定义词近似校正（`crates/aura-core/src/proximity.rs`，移植自 Handy 的 `apply_custom_words`，包括其 Soundex 权重），以及确定性的填充词/口吃清理（`crates/aura-core/src/cleanup.rs`，移植自 Handy 的 `audio_toolkit/text.rs`）。Handy 的 MIT 许可证文本随附于 [licenses/handy-MIT.txt](licenses/handy-MIT.txt)，并包含在每个 APK/AAB 的 `assets/licenses/handy-MIT.txt` 中。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 第 1 节。
+
 ### 第三方鸣谢
 
 - **语音模型架构：**NVIDIA 的 [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)，由 [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) 量化为 GGUF（Q4_K_M）（模型条款：OpenMDW-1.1；见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。目录还提供 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) 及另外七款可下载模型，每款都有各自的条款（见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。

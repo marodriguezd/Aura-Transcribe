@@ -281,6 +281,10 @@ Gli ampliamenti e le modifiche architetturali successivi in questo fork — tra 
 
 Il codice proprio di questo fork — e l'opera combinata — è distribuito esclusivamente sotto la GNU General Public License v3.0 (GPL-3.0-only). Le parti derivate dal progetto a monte restano sotto licenza MIT, conservata alla lettera in [licenses/UPSTREAM-MIT.txt](licenses/UPSTREAM-MIT.txt).
 
+### Adattamenti da Handy
+
+Due fasi della catena di dettatura sono adattamenti di [Handy](https://github.com/cjpais/Handy) (Handy Computer, licenza MIT): la correzione deterministica per prossimità delle parole personalizzate (`crates/aura-core/src/proximity.rs`, adattata da `apply_custom_words` di Handy, inclusa la sua ponderazione Soundex) e la pulizia deterministica di intercalari e ripetizioni (`crates/aura-core/src/cleanup.rs`, adattata da `audio_toolkit/text.rs` di Handy). Il testo della licenza MIT di Handy è incluso in [licenses/handy-MIT.txt](licenses/handy-MIT.txt) e in ogni APK/AAB in `assets/licenses/handy-MIT.txt`. Vedi il §1 di [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ### Crediti di terze parti
 
 - **Architettura del modello vocale:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) di NVIDIA, quantizzato in GGUF (Q4_K_M) da [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (termini del modello: OpenMDW-1.1; vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)). Il catalogo offre anche [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) e altri sette modelli scaricabili, ciascuno con i propri termini (vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)).
