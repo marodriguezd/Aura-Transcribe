@@ -6,8 +6,8 @@ import org.junit.Test
 
 /**
  * The knob mapping between the LocalLlmRunner seam and the
- * LiteRT-LM engine config (piece M2): the seam's clamps are the same
- * ones the GGUF path applies, the sampler carries the GGUF chain's
+ * LiteRT-LM engine config (piece M2): the seam's clamps are the
+ * router's own, the sampler carries the retired GGUF chain's
  * values with the top-k stage the runtime requires, and thinking
  * ships off with its budget parameterised, pending the Mountain⁴
  * limits-suite data (see LiteRtEngineSettings).
@@ -21,19 +21,19 @@ class LiteRtEngineSettingsTest {
         assertEquals(2048, settings.maxNumTokens)
 
         val clamped = LiteRtEngineSettings.forLoad(threads = 64, contextSize = 99_999)
-        assertEquals(LocalLlmBridge.clampThreads(64), clamped.threadCount)
-        assertEquals(LocalLlmBridge.clampContextSize(99_999), clamped.maxNumTokens)
+        assertEquals(LocalLlmRouter.clampThreads(64), clamped.threadCount)
+        assertEquals(LocalLlmRouter.clampContextSize(99_999), clamped.maxNumTokens)
 
         val floored = LiteRtEngineSettings.forLoad(threads = 0, contextSize = 1)
-        assertEquals(LocalLlmBridge.clampThreads(0), floored.threadCount)
-        assertEquals(LocalLlmBridge.clampContextSize(1), floored.maxNumTokens)
+        assertEquals(LocalLlmRouter.clampThreads(0), floored.threadCount)
+        assertEquals(LocalLlmRouter.clampContextSize(1), floored.maxNumTokens)
     }
 
     @Test
     fun defaultsAreTheShippedSeamDefaults() {
         val settings = LiteRtEngineSettings.DEFAULT
-        assertEquals(LocalLlmBridge.DEFAULT_THREADS, settings.threadCount)
-        assertEquals(LocalLlmBridge.DEFAULT_CONTEXT_SIZE, settings.maxNumTokens)
+        assertEquals(LocalLlmRouter.DEFAULT_THREADS, settings.threadCount)
+        assertEquals(LocalLlmRouter.DEFAULT_CONTEXT_SIZE, settings.maxNumTokens)
         assertEquals(
             LiteRtEngineSettings.BackendPreference.CPU,
             settings.backend
@@ -43,7 +43,7 @@ class LiteRtEngineSettingsTest {
     @Test
     fun samplerMirrorsTheGgufChainPlusTheRequiredTopK() {
         val settings = LiteRtEngineSettings.DEFAULT
-        // crates/aura-llm engine.rs: SAMPLER_TOP_P 0.9, SAMPLER_TEMP 0.2.
+        // The retired GGUF engine's chain: SAMPLER_TOP_P 0.9, SAMPLER_TEMP 0.2.
         assertEquals(0.9, settings.topP, 0.0)
         assertEquals(0.2, settings.temperature, 0.0)
         // The runtime's sampler requires topK > 0; 64 keeps top-p the

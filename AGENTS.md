@@ -83,15 +83,14 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Jetpack Compose | BOM 2026.12.00 (UI 1.13.1, Material3 1.5.0); compiler plugin at the Kotlin version; MainActivity's shell (Scaffold + bottom bar) and all four destinations (Home, Dictionary, Style, Settings) are Compose, and so are the Notes screen (`NotesActivity` + `NotesScreen`) and the Models screen (`ModelsActivity` + `ModelsScreen`) | `gradle/libs.versions.toml`, `app/build.gradle.kts` |
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | Haze | 2.2.0 — the glass kit's intra-window backdrop capture/blur (Apache-2.0; adopted 2026-12-19 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4); consumed only through the kit (`ui/theme/GlassBackdrop.kt`, `AuraGlassSurface`) | `gradle/libs.versions.toml` |
-| LiteRT-LM | 0.20.1 — the local LLM's second engine runtime (Apache-2.0; adopted 2026-12-25 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4), serving `.litertlm` models behind the `LocalLlmRunner` seam (`LiteRtLlmBridge`/`LocalLlmRouter`, piece M2) while llama.cpp keeps the GGUF path until M4; pinned deliberately — 0.20.1 is the version Project Mountain has proven on-device and 0.21.0 has a consumer-reported manifest-merge error (escoba M1 file) | `gradle/libs.versions.toml` |
+| LiteRT-LM | 0.20.1 — the local LLM's only engine runtime (Apache-2.0; adopted 2026-12-25 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4), serving `.litertlm` models behind the `LocalLlmRunner` seam (`LiteRtLlmBridge`/`LocalLlmRouter`, pieces M2/M4); pinned deliberately — 0.20.1 is the version Project Mountain has proven on-device and 0.21.0 has a consumer-reported manifest-merge error (escoba M1 file) | `gradle/libs.versions.toml` |
 | OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 2.5.0 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |
-| Rust | edition 2024, `rust-version` 1.100.1, `cdylib` workspace: root crate + `crates/aura-core` + `crates/aura-llm` | `Cargo.toml`, `crates/*/Cargo.toml` |
+| Rust | edition 2024, `rust-version` 1.100.1, `cdylib` workspace: root crate + `crates/aura-core` | `Cargo.toml`, `crates/*/Cargo.toml` |
 | transcribe-cpp | 0.6.0 | `Cargo.toml` |
 | CrispASR | 0.8.61 (tag `v0.8.61`, commit `1c8cfaab…`) — the second ASR runtime, serving the Cohere Transcribe v2 models behind the engine's per-model dispatch (M1); compiled from the pinned source by `scripts/build_crispasr.sh` (the official prebuilt libraries are 4 KB-aligned and fail §4's gate), session C ABI bound by hand in `src/crispasr.rs` | `app/build.gradle.kts` (`buildCrispASR`), `third_party/crispasr/` |
-| llama-cpp-2 / llama-cpp-sys-2 | exact pin `=0.1.161`, redirected by `[patch.crates-io]` to the vendored copies under `crates/vendor/` — the sys crate's llama.cpp tree is the upstream **v1.2.0** release (`7b923e60`, 2026-12-16), not the snapshot crates.io 0.1.161 shipped (0.6.0); provenance and C-API drift fixes in each vendored crate's `VENDORED.md` | `Cargo.toml`, `crates/aura-llm/Cargo.toml`, `crates/vendor/` |
 | cpal / jni | 0.15 / 0.21 | `Cargo.toml` |
 | Android NDK | 28.2.13676358 | `app/build.gradle.kts` (`ndkVersion`) |
 | cargo-ndk | 4.1.2 | CI workflows only |
@@ -106,16 +105,15 @@ workflows.
 
 ## 4. Native build wiring and packaging gates
 
-- `cargoNdkBuildLlm` builds the isolated `libaura_llm.so` first;
-  `cargoNdkBuild` depends on it and builds `libandroid_transcribe_app.so`.
-  Both resolve the NDK from `android.ndkVersion` and pass
+- `cargoNdkBuild` builds `libandroid_transcribe_app.so`. It resolves
+  the NDK from `android.ndkVersion` and passes
   `-Wl,-z,max-page-size=16384`, `-lc++_shared` and
   `+neon,+fp16,+dotprod` (also in `.cargo/config.toml`).
 - `preBuild` depends on `cargoNdkBuild` only when
   `needsNativeBuild(requestedTaskNames)` is true: pure
   `lint*`/`test*`/`check*`/`verify*` invocations skip the native build.
 - The packaged native set is exactly `REQUIRED_PROJECT_NATIVE_LIBS` =
-  `libandroid_transcribe_app.so`, `libaura_llm.so`, `libc++_shared.so`,
+  `libandroid_transcribe_app.so`, `libc++_shared.so`,
   plus the CrispASR chain `libcrispasr.so`, `libggml.so`,
   `libggml-base.so`, `libggml-cpu.so`, `libomp.so` (M1; compiled by the
   `buildCrispASR` Gradle task, which `cargoNdkBuild` depends on, and
@@ -157,19 +155,17 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 
 ## 6. JNI boundary
 
-- **Parity is 40/40 and is a test, not a hope.** Every Java `native`
+- **Parity is 35/35 and is a test, not a hope.** Every Java `native`
   declaration has exactly one matching Rust export
   `Java_com_marodriguezd_auratranscribe_<Class>_<method>` and vice versa
-  (35 in `src/*.rs`, 5 in `crates/aura-llm/src/lib.rs`). Never add, rename
+  (all 35 in `src/*.rs`; the local LLM has no JNI side since M4 — it
+  runs on the LiteRT-LM Kotlin runtime). Never add, rename
   or remove one side without the other; overloaded natives require the
   long-form export.
   **Enforced by:** `scripts/check_jni_parity.py` + `scripts/test_check_jni_parity.py`.
 - **Load order.** ASR surfaces load through
   `NativeLibraries.ensureAsrLoaded(tag, warn)`: `c++_shared` first, then
-  `android_transcribe_app`, inside `try/catch (Throwable)`. The LLM library
-  is loaded lazily and one-shot by `LocalLlmBridge.ensureLoaded()` and
-  stays unloaded until local post-processing is actually used; its
-  cancel/unload entry points are no-ops when not loaded.
+  `android_transcribe_app`, inside `try/catch (Throwable)`.
   **Discipline only** (the pattern is uniform in code; no test pins it).
 - **Callbacks Rust invokes by name — names and signatures are pinned:**
   `onStatusUpdate(String)` / `(String, int)`, `onTextTranscribed(String, int)`,
@@ -210,7 +206,6 @@ may be tracked) and `scripts/check_license_docs.py` (fails if
 | `transcribe_file.rs` | `TranscribeFileActivity` | chunked decode with `opId`; previous state's cancel flag set on re-init/cleanup |
 | `assets.rs`, `jni_util.rs`, `main_activity.rs` | internal / `MainActivity` | JNI string reads (`jni_get_string`) and `files_dir()` with deterministic exception clearing; no asset extraction of any kind remains |
 | `crates/aura-core` (`proximity.rs`, `corrector.rs`, `cleanup.rs`, `phonetic.rs`) | the Dictionary destination (`MainActivity` + `DictionaryScreen`), engine | the proximity dictionary stage (§8.3): Handy's literal matcher — normalized keys, n-grams of up to 3 words, normalized Levenshtein with a Soundex × 0.3 discount, threshold 0.18; the ES+EN phonetic key + bigram scan survives only inside the ephemeral context aid (§8.5); deterministic dictation cleanup (§8.2) |
-| `crates/aura-llm` | `LocalLlmBridge`, `LocalLlmModelStore` | isolated `libaura_llm.so`, lazily loaded; models in `filesDir()/llm_models/` |
 
 Rust code (`src/`, `crates/`) is out of scope for changes unless the
 maintainer expressly asks. `cargo fmt --all -- --check` and
@@ -336,8 +331,8 @@ different pipeline.
      local engine carries the `/no_think` directive — appended in
      `NeuroSymbolicHarness.buildLocalPrompt`, the only local prompt
      assembly point, for whichever model is loaded, never keyed to a
-     model family — and the engine's think-block stripping
-     (`crates/aura-llm` sanitize + Java `ReasoningOutput`) remains only
+     model family — and the think-block stripping
+     (Java `ReasoningOutput`) remains only
      as a safety net for models that leak the tags anyway.
    - Cloud calls drop the `Authorization` header on cross-host redirects;
      raw transcript text is logged only in `BuildConfig.DEBUG` builds.
@@ -435,10 +430,10 @@ where a surface has no test (the file surface's engine choice is §11.4).
   110M, Canary 180M Flash, SenseVoice Small, Whisper Small, Nemotron 3.5
   ASR Streaming 0.6B, Parakeet TDT 0.6B v3,
   Qwen3-ASR 0.6B, Cohere Transcribe. **LLM catalogue**
-  (`LlmDownloadCatalog`, 4 models): Qwen3.5 0.8B (the LiteRT-LM
+  (`LlmDownloadCatalog`, 1 model): Qwen3.5 0.8B (the LiteRT-LM
   migration's house companion: a `.litertlm` artifact, mixed48-Hadamard
-  — mixed int4/int8, fp32 activations; never call it pure int4),
-  Qwen3 1.7B / 4B, SmolLM3 3B (SmolLM3 lacks German). Every entry pins
+  — mixed int4/int8, fp32 activations; never call it pure int4).
+  Every entry pins
   its Hugging Face revision, SHA-256 and exact byte size;
   `resolve/main` URLs are forbidden.
   Per-language grades (A–F) live in `ModelLanguageGrades`; Nemotron covers
@@ -488,8 +483,7 @@ where a surface has no test (the file surface's engine choice is §11.4).
   installed file names, so a configuration that was a folded pack
   reads as a manual assembly and its models stay installed as
   loose models. The dual-ASR machinery (`extraAsrKey`,
-  `resolveVariant`) remains but no pack uses it; SmolLM3 3B left
-  the packs and stays a loose catalogue LLM.
+  `resolveVariant`) remains but no pack uses it.
   `recommendedPackForTier`: BASELINE → Lite (the Estándar pair is
   a tight fit there), MID → Estándar, HIGH → Estándar.
   Piece state is judged by exact catalogue size: INSTALLED /
@@ -852,7 +846,7 @@ rules themselves).
 ## 13. Legal and packaging verification
 
 - App source is **GPL-3.0-only** (root `LICENSE` carries the GPL-3.0
-  text; `license = "GPL-3.0-only"` in all three `Cargo.toml` files). The
+  text; `license = "GPL-3.0-only"` in both `Cargo.toml` files). The
   upstream-derived parts remain **MIT**: Copyright (c) 2025 Noah Mühl,
   preserved verbatim in `licenses/UPSTREAM-MIT.txt` (the notices' §5
   inventories the byte-identical files). One proprietary dependency is
@@ -867,7 +861,7 @@ rules themselves).
   relicensed:** Nemotron is OpenMDW-1.1; Parakeet
   TDT 0.6B v3, Parakeet TDT CTC 110M and Canary 180M are CC-BY-4.0;
   SenseVoice uses the FunASR model licence; Whisper Small, Qwen3-ASR and
-  Cohere are Apache-2.0; all four companion LLMs are Apache-2.0. The per-model record is
+  Cohere are Apache-2.0; the companion LLM is Apache-2.0. The per-model record is
   `MODEL_LICENSE.md`; never describe a model with another model's licence.
 - The legal texts are pinned: the OpenMDW and CC-BY licence texts and the
   upstream NOTICE block inside `MODEL_NOTICE.md` are SHA-256-pinned, and

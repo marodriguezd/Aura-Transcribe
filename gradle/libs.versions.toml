@@ -43,10 +43,10 @@ haze = "2.2.0"
 # recorded in THIRD_PARTY_NOTICES.md §4.
 screenshot = "0.0.1-alpha16"
 securityCrypto = "1.1.0-alpha06"
-# LiteRT-LM (Google AI Edge): the Kotlin runtime of the local LLM's
-# second engine (piece M2 of the LiteRT-LM migration), serving
-# .litertlm models behind the LocalLlmRunner seam while llama.cpp
-# keeps the GGUF path. 0.20.1 is pinned deliberately: it is the
+# LiteRT-LM (Google AI Edge): the Kotlin runtime of the local LLM
+# (pieces M2–M4 of the LiteRT-LM migration), serving .litertlm
+# models behind the LocalLlmRunner seam — the LLM's only engine
+# since M4 retired the llama.cpp path. 0.20.1 is pinned deliberately: it is the
 # version Project Mountain runs and has proven on-device, and a real
 # consumer reports a manifest-merge error on the later 0.21.0
 # (M1 file, escoba loop). Apache-2.0, adopted under the maintainer's

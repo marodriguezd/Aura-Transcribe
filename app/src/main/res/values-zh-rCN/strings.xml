@@ -123,7 +123,6 @@
     <string name="refine_activated_toast">AI 清理已开启</string>
     <string name="pack_install_failed">无法安装模型包 %1$s，未启用任何内容。</string>
     <string name="pack_activated">模型包已启用：%1$s</string>
-    <string name="pp_local_model_desc_smollm3_3b">可选，适用于 8 GB+ 内存 · Q4_K_M（约 1.9 GB）— 这里最强的清理（EN/FR/ES/IT/PT/ZH/AR/RU），但不支持德语</string>
     <string name="model_desc_parakeet110m">仅英文，小巧快速</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash 多语言 ASR——超快、轻量（139 MB）</string>
     <string name="model_desc_sensevoice">英文、中文、粤语、日文、韩文；快速</string>
@@ -178,14 +177,10 @@
     <string name="models_stream_latency_faster">更快（160 毫秒）</string>
     <string name="models_stream_latency_lowest">最低（80 毫秒）</string>
     <string name="models_backend_section">推理后端</string>
-    <string name="models_backend_desc">推理在 CPU 上运行（ARM NEON，带 dot-product 和 fp16 加速）。包含 GPU 后端的构建也可以通过 Vulkan 在 GPU 上运行本地 LLM；如果 GPU 加载失败，引擎会自动回退到 CPU。CPU 始终可用。</string>
-    <string name="models_backend_vulkan">Vulkan (GPU)</string>
-    <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">上次本地生成：%1$s tok/s · %2$s · 模型 %3$s MB</string>
     <string name="models_backend_desc_litert">LiteRT-LM 模型使用 Google 的 LiteRT-LM 运行时在本机运行。运行时自行选择后端——目前的手机上是 CPU——因此这里没有可切换的选项；下方上一次生成的报告会注明它实际使用的后端。</string>
     <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
     <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
-    <string name="models_backend_cpu">CPU（ARM NEON + 点积 + fp16）</string>
 
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
@@ -592,8 +587,6 @@
     <string name="pp_local_models_recommended">推荐模型</string>
     <string name="pp_local_models_recommended_title">推荐的本地 LLM 模型</string>
     <string name="pp_local_model_desc_qwen35_08b">4 GB+ 内存默认推荐 · mixed48-Hadamard（int4/int8 混合，fp32 激活）（约 490 MB）— 通过 LiteRT-LM 引擎快速清理，小内存手机也能用正式/随意预设</string>
-    <string name="pp_local_model_desc_qwen3_17b">6 GB+ 内存可选 · UD-IQ2_M（约 0.7 GB）— 标点、列表与自我纠正更好</string>
-    <string name="pp_local_model_desc_qwen3_4b">8 GB+ 内存可选 · Q4_K_M（约 2.5 GB）— 更适合语音编辑和其他语言听写</string>
     <string name="pp_local_model_fit_tight">内存较紧张 — 可能运行较慢或更早卸载</string>
     <string name="pp_local_model_fit_too_large">超出本设备内存上限 — 已跳过以防止崩溃</string>
     <string name="pp_local_model_too_large_error">所选 GGUF 模型超出本设备内存上限</string>

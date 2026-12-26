@@ -168,11 +168,11 @@ public class ModelPacksTest {
         // installed model.
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.COHERE), "", BASELINE));
-        // The Nano with the 3B companion (the old Quality pair) is
-        // manual too; so is a streaming model with no companion.
+        // The Nano with a manually imported companion is manual
+        // too; so is a streaming model with no companion.
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.COHERE),
-                llmFile(LlmDownloadCatalog.SMOLLM3_3B), HIGH));
+                "imported-companion.litertlm", HIGH));
         assertNull(ModelPacks.activePack(
                 asrFile(ModelLanguageGrades.NEMOTRON), "", MID));
         // The folded IME/Subtitles pairing (the Nemotron with the

@@ -94,7 +94,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
                 resolvePostProcessEnabled(
                     switchedOn, providerId, null,
                     getLocalLlmModelStore().hasValidActiveModel(),
-                    LocalLlmBridge.isNativeAvailable()
+                    LocalLlmRouter.PRODUCTION.isAvailable()
                 )
             }
         })
@@ -111,7 +111,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
                 resolvePostProcessConfigured(
                     providerId, null,
                     getLocalLlmModelStore().hasValidActiveModel(),
-                    LocalLlmBridge.isNativeAvailable()
+                    LocalLlmRouter.PRODUCTION.isAvailable()
                 )
             }
         })
@@ -213,7 +213,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     }
 
     override fun getLocalThreads(): Int {
-        return LocalLlmBridge.clampThreads(
+        return LocalLlmRouter.clampThreads(
             readIntMarker(
                 MarkerStore.PP_LOCAL_THREADS,
                 DeviceMemoryPolicy.BASELINE_THREADS
@@ -222,7 +222,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     }
 
     override fun getLocalContextSize(): Int {
-        return LocalLlmBridge.clampContextSize(
+        return LocalLlmRouter.clampContextSize(
             readIntMarker(
                 MarkerStore.PP_LOCAL_CTX,
                 DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE

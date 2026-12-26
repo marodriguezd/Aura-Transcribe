@@ -198,8 +198,6 @@ def check_application_license(root: Path) -> None:
         fail('Cargo.toml must declare license = "GPL-3.0-only"')
     if cargo_license(root, "crates/aura-core/Cargo.toml") != "GPL-3.0-only":
         fail('crates/aura-core/Cargo.toml must declare license = "GPL-3.0-only"')
-    if cargo_license(root, "crates/aura-llm/Cargo.toml") != "GPL-3.0-only":
-        fail('crates/aura-llm/Cargo.toml must declare license = "GPL-3.0-only"')
 
     about = read(root, "ABOUT.md")
     require_phrase("ABOUT.md", about, "GPL-3.0")

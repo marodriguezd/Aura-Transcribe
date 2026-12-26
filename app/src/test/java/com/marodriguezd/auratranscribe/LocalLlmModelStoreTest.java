@@ -35,8 +35,15 @@ public class LocalLlmModelStoreTest {
         deleteRecursively(root);
     }
 
+    /** A model payload of the given size: the store judges a
+     *  .litertlm file by name and size alone, so the content is
+     *  arbitrary past the truncation floor. */
+    private static byte[] payload(int totalBytes) {
+        return new byte[Math.max(totalBytes, LocalLlmModelStore.MIN_MODEL_BYTES)];
+    }
+
     private static byte[] gguf(int totalBytes) {
-        byte[] data = new byte[Math.max(totalBytes, LocalLlmModelStore.MIN_GGUF_BYTES)];
+        byte[] data = payload(totalBytes);
         data[0] = 'G';
         data[1] = 'G';
         data[2] = 'U';
@@ -63,44 +70,27 @@ public class LocalLlmModelStoreTest {
     }
 
     @Test
-    public void ggufMagicAcceptsOnlyTheRealHeader() {
-        assertTrue(LocalLlmModelStore.isValidGgufMagic(new byte[]{'G', 'G', 'U', 'F'}));
-        assertTrue(LocalLlmModelStore.isValidGgufMagic(new byte[]{'G', 'G', 'U', 'F', 3, 0}));
-        assertFalse(LocalLlmModelStore.isValidGgufMagic(null));
-        assertFalse(LocalLlmModelStore.isValidGgufMagic(new byte[]{'G', 'G', 'U'}));
-        assertFalse(LocalLlmModelStore.isValidGgufMagic("gguf".getBytes(StandardCharsets.US_ASCII)));
-        assertFalse(LocalLlmModelStore.isValidGgufMagic("PK\u0003\u0004".getBytes(StandardCharsets.ISO_8859_1)));
-    }
-
-    @Test
-    public void fileNameValidationRejectsTraversalAndNonGguf() {
-        assertTrue(LocalLlmModelStore.isValidFileName("qwen2.5-1.5b-q4_k_m.gguf"));
-        assertTrue(LocalLlmModelStore.isValidFileName("Model_V2.GGUF"));
-        String[] rejected = {null, "", "   ", ".gguf", "../escape.gguf", "sub/model.gguf",
-                "sub\\model.gguf", "model.bin", "model.gguf.tmp", " leading.gguf"};
-        for (String name : rejected) {
-            assertFalse(String.valueOf(name), LocalLlmModelStore.isValidFileName(name));
-        }
-    }
-
-    @Test
-    public void fileNameValidationAcceptsLiteRtLmNames() {
-        // The router's second format (piece M3): .litertlm names are
-        // storable under the same bare-name rules as .gguf ones.
+    public void fileNameValidationAcceptsOnlyLiteRtLmNames() {
         assertTrue(LocalLlmModelStore.isValidFileName("Qwen3.5-0.8B_mixed48_h1024.litertlm"));
         assertTrue(LocalLlmModelStore.isValidFileName("Model.LITERTLM"));
-        String[] rejected = {".litertlm", "../escape.litertlm", "sub/model.litertlm",
-                "model.litertlm.tmp", "model.gguf.litertlm.bak"};
+        // Since M4 the stage serves .litertlm only: a .gguf name is
+        // not a model name any more, under the same bare-name rules
+        // (no traversal, no separators, no padding, no temp suffix).
+        String[] rejected = {null, "", "   ", ".litertlm", ".gguf",
+                "qwen2.5-1.5b-q4_k_m.gguf", "Model_V2.GGUF",
+                "../escape.litertlm", "../escape.gguf", "sub/model.litertlm",
+                "sub\\model.litertlm", "model.bin", "model.litertlm.tmp",
+                "model.gguf.litertlm.bak", " leading.litertlm"};
         for (String name : rejected) {
             assertFalse(String.valueOf(name), LocalLlmModelStore.isValidFileName(name));
         }
     }
 
     @Test
-    public void liteRtImportSkipsTheGgufMagicAndResolvesAsActive() throws IOException {
-        // A .litertlm payload does not start with the GGUF magic;
+    public void importAcceptsLiteRtLmOnNameAndSizeAndResolvesAsActive() throws IOException {
+        // A .litertlm payload carries no magic the store can check;
         // the import accepts it on name and size alone, and the
-        // store then lists, activates and resolves it like a GGUF.
+        // store then lists, activates and resolves it.
         byte[] payload = new byte[64];
         System.arraycopy("LITERTLM".getBytes(StandardCharsets.US_ASCII), 0, payload, 0, 8);
         ModelImportHelper.ImportResult ok = store.importFromStream(
@@ -115,7 +105,6 @@ public class LocalLlmModelStoreTest {
 
         File stored = new File(store.getModelsDir(), "qwen3.5-0.8b.litertlm");
         assertTrue(LocalLlmModelStore.isValidModelFile(stored));
-        assertFalse(LocalLlmModelStore.isValidGgufHeader(stored));
 
         assertTrue(store.setActiveModel("qwen3.5-0.8b.litertlm"));
         assertTrue(store.hasValidActiveModel());
@@ -132,38 +121,36 @@ public class LocalLlmModelStoreTest {
     }
 
     @Test
-    public void importValidatesTheHeaderAndNeverLeavesTempFiles() throws IOException {
-        ModelImportHelper.ImportResult badMagic = store.importFromStream(new ByteArrayInputStream(
-                "NOT_A_GGUF_HEADER_AT_ALL_123456".getBytes(StandardCharsets.US_ASCII)), "bad.gguf");
-        assertFalse(badMagic.success);
+    public void importRejectsBadNamesTruncationAndFailingStreams() throws IOException {
+        // A .gguf name is rejected at the name gate since M4.
+        ModelImportHelper.ImportResult badName = store.importFromStream(new ByteArrayInputStream(
+                payload(64)), "bad.gguf");
+        assertFalse(badName.success);
         assertFalse(new File(store.getModelsDir(), "bad.gguf").exists());
 
         ModelImportHelper.ImportResult truncated = store.importFromStream(
-                new ByteArrayInputStream(new byte[]{'G', 'G', 'U', 'F', 3, 0, 0, 0}), "short.gguf");
+                new ByteArrayInputStream(new byte[]{1, 2, 3, 4, 5, 6, 7, 8}), "short.litertlm");
         assertFalse(truncated.success);
-        assertFalse(new File(store.getModelsDir(), "short.gguf").exists());
+        assertFalse(new File(store.getModelsDir(), "short.litertlm").exists());
         assertNoTempFiles(store.getModelsDir());
 
         InputStream failing = new InputStream() {
-            private final byte[] header = {'G', 'G', 'U', 'F'};
             private int count;
 
             @Override
             public int read() throws IOException {
-                if (count < header.length) return header[count++] & 0xFF;
+                if (count++ < 8) return 0x41;
                 throw new IOException("simulated disk/read failure");
             }
         };
-        assertFalse(store.importFromStream(failing, "broken.gguf").success);
-        assertFalse(new File(store.getModelsDir(), "broken.gguf").exists());
+        assertFalse(store.importFromStream(failing, "broken.litertlm").success);
+        assertFalse(new File(store.getModelsDir(), "broken.litertlm").exists());
         assertNoTempFiles(store.getModelsDir());
 
-        byte[] valid = gguf(64);
         ModelImportHelper.ImportResult ok = store.importFromStream(
-                new ByteArrayInputStream(valid), "qwen-1.5b.gguf");
+                new ByteArrayInputStream(payload(64)), "qwen3.5-0.8b.litertlm");
         assertTrue(ok.success);
         assertEquals(64L, ok.bytesCopied);
-        assertTrue(LocalLlmModelStore.isValidGgufHeader(new File(store.getModelsDir(), "qwen-1.5b.gguf")));
         assertNoTempFiles(store.getModelsDir());
     }
 
@@ -180,25 +167,43 @@ public class LocalLlmModelStoreTest {
         assertFalse(store.hasValidActiveModel());
         assertNull(store.resolveActiveModelFile());
 
-        assertTrue(store.importFromStream(new ByteArrayInputStream(gguf(48)), "b_model.gguf").success);
-        assertTrue(store.importFromStream(new ByteArrayInputStream(gguf(32)), "a_model.gguf").success);
+        assertTrue(store.importFromStream(new ByteArrayInputStream(payload(48)), "b_model.litertlm").success);
+        assertTrue(store.importFromStream(new ByteArrayInputStream(payload(32)), "a_model.litertlm").success);
 
         List<LocalLlmModelStore.ModelEntry> entries = store.listModels();
         assertEquals(2, entries.size());
-        assertEquals("a_model.gguf", entries.get(0).name);
+        assertEquals("a_model.litertlm", entries.get(0).name);
         assertEquals(32L, entries.get(0).sizeBytes);
-        assertEquals("b_model.gguf", entries.get(1).name);
+        assertEquals("b_model.litertlm", entries.get(1).name);
 
-        assertTrue(store.setActiveModel("a_model.gguf"));
+        assertTrue(store.setActiveModel("a_model.litertlm"));
         assertTrue(store.hasValidActiveModel());
         File resolved = store.resolveActiveModelFile();
         assertNotNull(resolved);
-        assertEquals("a_model.gguf", resolved.getName());
+        assertEquals("a_model.litertlm", resolved.getName());
 
-        assertTrue(store.deleteModel("a_model.gguf"));
+        assertTrue(store.deleteModel("a_model.litertlm"));
         assertFalse(store.hasValidActiveModel());
         assertEquals("", store.getActiveModelName());
         assertNull(store.resolveActiveModelFile());
         assertTrue(asrModel.exists());
+    }
+
+    @Test
+    public void aGgufLeftOnDiskIsInertAndNeverDeleted() throws Exception {
+        // M4's promise: a GGUF the user still has in the LLM models
+        // directory is not listed, cannot be activated and is left
+        // exactly where it was.
+        assertTrue(store.getModelsDir().mkdirs());
+        File legacy = new File(store.getModelsDir(), "legacy.gguf");
+        try (FileOutputStream fos = new FileOutputStream(legacy)) {
+            fos.write(gguf(64));
+        }
+
+        assertTrue(store.listModels().isEmpty());
+        assertFalse(store.setActiveModel("legacy.gguf"));
+        assertFalse(store.hasValidActiveModel());
+        assertNull(store.resolveActiveModelFile());
+        assertTrue(legacy.exists());
     }
 }

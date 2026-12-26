@@ -26,8 +26,9 @@ Builds:
   - versionName: 1.1.0
     versionCode: 62
     commit: v1.1.0
-    # Two GGML/llama.cpp-class native builds plus the Rust workspace;
-    # the default 7200s may be tight on a loaded buildserver.
+    # GGML-class native builds (transcribe.cpp, CrispASR) plus the
+    # Rust workspace; the default 7200s may be tight on a loaded
+    # buildserver.
     timeout: 10800
     sudo:
       - apt-get update

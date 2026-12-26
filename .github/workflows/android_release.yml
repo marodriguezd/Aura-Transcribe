@@ -383,7 +383,6 @@ jobs:
         mapfile -t APK_ENTRIES < <(unzip -Z1 "$APK")
         printf '%s\n' "${APK_ENTRIES[@]}" > apk-entries.txt
         for LIB in lib/arm64-v8a/libandroid_transcribe_app.so \
-                   lib/arm64-v8a/libaura_llm.so \
                    lib/arm64-v8a/libc++_shared.so; do
           if ! grep -Fqx "$LIB" apk-entries.txt; then
             echo "::error::$APK is missing $LIB"
@@ -470,7 +469,6 @@ jobs:
         mapfile -t AAB_ENTRIES < <(unzip -Z1 "$AAB")
         printf '%s\n' "${AAB_ENTRIES[@]}" > aab-entries.txt
         for LIB in base/lib/arm64-v8a/libandroid_transcribe_app.so \
-                   base/lib/arm64-v8a/libaura_llm.so \
                    base/lib/arm64-v8a/libc++_shared.so; do
           if ! grep -Fqx "$LIB" aab-entries.txt; then
             echo "::error::$AAB is missing $LIB"

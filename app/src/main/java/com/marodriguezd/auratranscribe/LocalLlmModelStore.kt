@@ -1,12 +1,9 @@
 package com.marodriguezd.auratranscribe
 
-import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.io.SequenceInputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -115,49 +112,26 @@ class LocalLlmModelStore(filesDir: File?) {
             return ModelImportHelper.ImportResult.error("Invalid model filename")
         }
         if (input == null) return ModelImportHelper.ImportResult.error("Input stream is null")
-        // The two formats the router serves: GGUF carries a magic the
-        // import can check up front; a .litertlm file has no such
-        // cheap magic, so its import is judged by name and size and
-        // the LiteRT-LM engine itself is the load-time validator,
-        // exactly as the router dispatches by extension alone.
-        val liteRt = LiteRtLlmBridge.isLiteRtModel(displayName)
-        val header = ByteArray(4)
-        var headerRead = 0
-        try {
-            while (headerRead < 4) {
-                val r = input.read(header, headerRead, 4 - headerRead)
-                if (r < 0) {
-                    return ModelImportHelper.ImportResult.error(
-                        "File is too small to be a valid model"
-                    )
-                }
-                headerRead += r
-            }
-        } catch (e: IOException) {
-            return ModelImportHelper.ImportResult.error("Failed to read model header: " + e.message)
-        }
-        if (!liteRt && !isValidGgufMagic(header)) {
-            return ModelImportHelper.ImportResult.error(
-                "File is not a valid GGUF model (missing GGUF magic)"
-            )
-        }
+        // A .litertlm file — the only format the stage serves since
+        // M4 — has no cheap magic the import can check up front, so
+        // its import is judged by name and size and the LiteRT-LM
+        // engine itself is the load-time validator.
         if (!modelsDir.exists() && !modelsDir.mkdirs()) {
             return ModelImportHelper.ImportResult.error("Could not create llm_models directory")
         }
         val destFile = File(modelsDir, displayName)
         val tempFile = File(modelsDir, displayName + "." + UUID.randomUUID() + ".tmp")
-        val full: InputStream = SequenceInputStream(ByteArrayInputStream(header), input)
-        // This store owns the composed stream (copyToTemp does
-        // not close its input, B19): closing the sequence closes
-        // the caller's stream with it.
-        val copied = full.use {
+        // This store owns the stream (copyToTemp does not close
+        // its input, B19): closing it here closes the caller's
+        // stream with it.
+        val copied = input.use {
             ModelImportHelper.copyToTemp(it, tempFile, declaredSize, maxSizeBytes, listener)
         }
         if (!copied.success) return copied
-        if (copied.bytesCopied < MIN_GGUF_BYTES) {
+        if (copied.bytesCopied < MIN_MODEL_BYTES) {
             tempFile.delete()
             return ModelImportHelper.ImportResult.error(
-                copied.bytesCopied, "File is truncated (smaller than a model header)"
+                copied.bytesCopied, "File is truncated (smaller than the minimum model size)"
             )
         }
         if (!promoteFile(tempFile, destFile)) {
@@ -205,17 +179,18 @@ class LocalLlmModelStore(filesDir: File?) {
         const val LLM_MODELS_DIR = "llm_models"
         const val ACTIVE_MODEL_MARKER = MarkerStore.PP_LOCAL_MODEL
 
-        /** The truncation floor for a stored model file: a GGUF
-         *  header is 24 bytes at minimum, and the same floor guards
+        /** The truncation floor for a stored model file: the
+         *  smallest size a model file can plausibly be, guarding
          *  `.litertlm` files against truncated copies. */
-        const val MIN_GGUF_BYTES = 24
+        const val MIN_MODEL_BYTES = 24
 
         /**
          * A storable model file name: a bare file name (no path
          * separators, no traversal, no control characters) ending in
-         * one of the two extensions the router serves — `.gguf` for
-         * the llama.cpp path, `.litertlm` for LiteRT-LM (the router's
-         * own dispatch rule, [LiteRtLlmBridge.isLiteRtModel]).
+         * `.litertlm` — the only extension the stage serves since
+         * M4 retired the llama.cpp path (a `.gguf` file the user
+         * still has on disk is simply not a model name any more: it
+         * is neither listed nor loaded, and never deleted).
          */
         @JvmStatic
         fun isValidFileName(filename: String?): Boolean {
@@ -227,58 +202,22 @@ class LocalLlmModelStore(filesDir: File?) {
                 if (t[i].code < 0x20 || t[i].code == 0x7F) return false
             }
             val lower = t.lowercase(Locale.ROOT)
-            val extension = when {
-                lower.endsWith(".gguf") -> ".gguf"
-                lower.endsWith(".litertlm") -> ".litertlm"
-                else -> return false
-            }
-            val stem = t.substring(0, t.length - extension.length)
+            if (!lower.endsWith(".litertlm")) return false
+            val stem = t.substring(0, t.length - ".litertlm".length)
             return stem.isNotEmpty() && stem != "."
         }
 
         /**
-         * Whether an on-disk model file is structurally usable, by
-         * the format its name declares: a GGUF must carry the GGUF
-         * magic past the truncation floor; a `.litertlm` file has no
-         * magic readable this cheaply, so presence past the same
-         * floor is the check and the LiteRT-LM engine validates the
-         * content when it loads the model.
+         * Whether an on-disk model file is structurally usable. A
+         * `.litertlm` file has no magic readable this cheaply, so
+         * presence past the truncation floor is the check and the
+         * LiteRT-LM engine validates the content when it loads the
+         * model.
          */
         @JvmStatic
         fun isValidModelFile(file: File?): Boolean {
             if (file == null || !isValidFileName(file.name)) return false
-            if (LiteRtLlmBridge.isLiteRtModel(file.name)) {
-                return file.isFile && file.canRead() && file.length() >= MIN_GGUF_BYTES
-            }
-            return isValidGgufHeader(file)
-        }
-
-        @JvmStatic
-        fun isValidGgufMagic(first4: ByteArray?): Boolean {
-            return first4 != null && first4.size >= 4
-                && first4[0].toInt() == 0x47 && first4[1].toInt() == 0x47
-                && first4[2].toInt() == 0x55 && first4[3].toInt() == 0x46
-        }
-
-        @JvmStatic
-        fun isValidGgufHeader(file: File?): Boolean {
-            if (file == null || !file.isFile || !file.canRead()
-                || file.length() < MIN_GGUF_BYTES
-            ) return false
-            val header = ByteArray(4)
-            try {
-                FileInputStream(file).use { fis ->
-                    var offset = 0
-                    while (offset < 4) {
-                        val read = fis.read(header, offset, 4 - offset)
-                        if (read < 0) return false
-                        offset += read
-                    }
-                }
-            } catch (e: IOException) {
-                return false
-            }
-            return isValidGgufMagic(header)
+            return file.isFile && file.canRead() && file.length() >= MIN_MODEL_BYTES
         }
 
         private fun promoteFile(source: File, destination: File): Boolean {

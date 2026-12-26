@@ -25,9 +25,9 @@ public class RefinementActivationTest {
     @Test
     public void nothingPresentChoosesNothing() {
         assertNull(RefinementActivation.chooseModel(
-                list(), "qwen3-0.6b.gguf", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
+                list(), "qwen3-0.6b.litertlm", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
         assertNull(RefinementActivation.chooseModel(
-                null, "qwen3-0.6b.gguf", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
+                null, "qwen3-0.6b.litertlm", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
     }
 
     @Test
@@ -35,10 +35,10 @@ public class RefinementActivationTest {
         // The model the user already selected stays the one activation
         // would use; a smaller file sitting next to it changes nothing.
         List<LocalLlmModelStore.ModelEntry> present = list(
-                entry("qwen3-0.6b.gguf", 400 * MIB),
-                entry("qwen3-1.7b.gguf", 900 * MIB));
-        assertEquals("qwen3-1.7b.gguf", RefinementActivation.chooseModel(
-                present, "qwen3-1.7b.gguf", DeviceMemoryPolicy.RamTier.MID_6GB));
+                entry("qwen3-0.6b.litertlm", 400 * MIB),
+                entry("qwen3-1.7b.litertlm", 900 * MIB));
+        assertEquals("qwen3-1.7b.litertlm", RefinementActivation.chooseModel(
+                present, "qwen3-1.7b.litertlm", DeviceMemoryPolicy.RamTier.MID_6GB));
     }
 
     @Test
@@ -46,16 +46,16 @@ public class RefinementActivationTest {
         // 1 900 MiB is TOO_LARGE on a baseline device (tight max 950 MiB):
         // the active pick must not be offered, the small one is.
         List<LocalLlmModelStore.ModelEntry> present = list(
-                entry("smollm3-3b.gguf", 1900 * MIB),
-                entry("qwen3-0.6b.gguf", 400 * MIB));
-        assertEquals("qwen3-0.6b.gguf", RefinementActivation.chooseModel(
-                present, "smollm3-3b.gguf", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
+                entry("smollm3-3b.litertlm", 1900 * MIB),
+                entry("qwen3-0.6b.litertlm", 400 * MIB));
+        assertEquals("qwen3-0.6b.litertlm", RefinementActivation.chooseModel(
+                present, "smollm3-3b.litertlm", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
     }
 
     @Test
     public void onlyTooLargeModelsChooseNothing() {
         List<LocalLlmModelStore.ModelEntry> present = list(
-                entry("smollm3-3b.gguf", 1900 * MIB));
+                entry("smollm3-3b.litertlm", 1900 * MIB));
         assertNull(RefinementActivation.chooseModel(
                 present, "", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
     }
@@ -63,9 +63,9 @@ public class RefinementActivationTest {
     @Test
     public void withoutActiveModelTheSmallestFittingWins() {
         List<LocalLlmModelStore.ModelEntry> present = list(
-                entry("qwen3-1.7b.gguf", 900 * MIB),
-                entry("qwen3-0.6b.gguf", 400 * MIB));
-        assertEquals("qwen3-0.6b.gguf", RefinementActivation.chooseModel(
+                entry("qwen3-1.7b.litertlm", 900 * MIB),
+                entry("qwen3-0.6b.litertlm", 400 * MIB));
+        assertEquals("qwen3-0.6b.litertlm", RefinementActivation.chooseModel(
                 present, "", DeviceMemoryPolicy.RamTier.MID_6GB));
     }
 
@@ -74,8 +74,8 @@ public class RefinementActivationTest {
         // 900 MiB on a baseline device is TIGHT_WARNING, not TOO_LARGE:
         // the local stage warns but runs, so the offer may use it.
         List<LocalLlmModelStore.ModelEntry> present = list(
-                entry("qwen3-1.7b.gguf", 900 * MIB));
-        assertEquals("qwen3-1.7b.gguf", RefinementActivation.chooseModel(
+                entry("qwen3-1.7b.litertlm", 900 * MIB));
+        assertEquals("qwen3-1.7b.litertlm", RefinementActivation.chooseModel(
                 present, "", DeviceMemoryPolicy.RamTier.BASELINE_4GB));
     }
 }

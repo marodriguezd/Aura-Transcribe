@@ -94,13 +94,7 @@ ALLOWED_KEYSTORES = frozenset({"keystore/debug.keystore"})
 # accidental blobs, models and build outputs out, not to amputate a
 # vendored dependency. Add to this list only with the same standard:
 # upstream source, exact path, provenance written down.
-ALLOWED_OVERSIZE_FILES = frozenset({
-    # miniaudio.h — single-header audio library (4.0 MB) vendored by
-    # llama.cpp itself under llama.cpp/vendor/; the vendored
-    # llama-cpp-sys-2 tree keeps the upstream vendor set intact
-    # (crates/vendor/llama-cpp-sys-2/VENDORED.md).
-    "crates/vendor/llama-cpp-sys-2/llama.cpp/vendor/miniaudio/miniaudio.h",
-})
+ALLOWED_OVERSIZE_FILES = frozenset()
 KEYSTORE_SUFFIXES = (".keystore", ".jks", ".p12", ".pem")
 
 SIZE_CAP_BYTES = 2 * 1024 * 1024

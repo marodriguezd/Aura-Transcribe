@@ -3,11 +3,9 @@ package com.marodriguezd.auratranscribe
 import java.util.Locale
 
 /**
- * One completed LiteRT-LM generation's measurements, rendered in the
- * same `key=value;…` shape the native engine reports
- * (`tokens=…;prompt=…;ms=…;tps=…;gpu_layers=…;model_bytes=…`,
- * crates/aura-llm/src/lib.rs), so the Models screen's stats line
- * parses both engines' output with its one existing parser. The
+ * One completed LiteRT-LM generation's measurements, rendered in
+ * the `key=value;…` shape the Models screen's stats line parses
+ * (`tokens=…;prompt=…;ms=…;tps=…;model_bytes=…;backend=…`). The
  * numbers are measurements, never estimates of convenience:
  *
  *  - [fromBenchmark] carries the runtime's own counters
@@ -20,11 +18,9 @@ import java.util.Locale
  *    the key is omitted (the parser defaults what it cannot read)
  *    rather than filled with a fabricated zero.
  *
- * `gpu_layers` is a llama.cpp concept (layers offloaded to Vulkan)
- * with no LiteRT-LM counterpart; in its place the string carries
- * `backend=litert-cpu|litert-gpu`, and the Models stats line reads
- * that key with its own LiteRT-LM wording (M3, which also retired
- * the CPU/Vulkan selector for this path in the engine section).
+ * The string carries `backend=litert-cpu|litert-gpu` for the
+ * backend that served the generation, and the Models stats line
+ * reads that key with its own LiteRT-LM wording.
  */
 data class LiteRtGenerationStats(
     val generatedTokens: Int,
@@ -35,8 +31,7 @@ data class LiteRtGenerationStats(
     val modelBytes: Long
 ) {
 
-    /** The stats string, in the native engine's format (tps with one
-     *  decimal, US locale, as Rust's `{:.1}` renders it). */
+    /** The stats string (tps with one decimal, US locale). */
     fun format(): String {
         val out = StringBuilder()
         out.append("tokens=").append(generatedTokens)

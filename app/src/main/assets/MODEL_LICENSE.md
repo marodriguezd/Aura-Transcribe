@@ -159,18 +159,17 @@ it for distribution; the link above is recorded here rather than reproduced.
 ## Downloadable companion LLMs for local post-processing
 
 Post-processing can also run fully on-device with a small local
-language model. The app offers four such companions (from the
+language model. The app offers one such companion (from the
 post-processing settings and as the second piece of the model packs),
 which it downloads in-app from the pinned Hugging Face revision below
 into `filesDir()/llm_models/` and verifies against the recorded SHA-256
 before installing; a manual import remains possible and is not
-hash-verified. The first companion is a LiteRT-LM artifact
-(`.litertlm`) served by the LiteRT-LM runtime; the other three are
-GGUF files served by the legacy llama.cpp engine. The revision,
+hash-verified. The companion is a LiteRT-LM artifact
+(`.litertlm`) served by the LiteRT-LM runtime. The revision,
 artifact SHA-256 and license below were verified against the Hugging
-Face API on 2026-12-10 (the Qwen3.5 0.8B pin on 2026-12-25). The same
+Face API on 2026-12-25. The same
 no-bundling and separately-licensed-data-asset scope described above
-applies to each of them: the weights are not MIT-licensed and are not
+applies to it: the weights are not MIT-licensed and are not
 relicensed by this repository.
 
 ### Qwen3.5 0.8B (Apache-2.0)
@@ -183,39 +182,6 @@ relicensed by this repository.
 **Model license:** Apache License 2.0 (Apache-2.0)
 **License text:** https://www.apache.org/licenses/LICENSE-2.0
 **Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
-
-### Qwen3 1.7B (Apache-2.0)
-
-**Artifact:** `Qwen3-1.7B-UD-IQ2_M.gguf` (708,715,072 bytes)
-**SHA-256:** `0616ab2f6543a28e119bf3e7a24c5c7686b86b16fae69bea81b457c30506d358`
-**Base model:** [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) by Alibaba Group
-**GGUF conversion:** [unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF), pinned at revision `d7f544eead698dbd1f15126ef60b45a1e1933222`
-**Model license:** Apache License 2.0 (Apache-2.0)
-**License text:** https://www.apache.org/licenses/LICENSE-2.0
-**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
-
-### Qwen3 4B (Apache-2.0)
-
-**Artifact:** `Qwen3-4B-Q4_K_M.gguf` (2,497,280,256 bytes)
-**SHA-256:** `7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5`
-**Base model:** [Qwen/Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) by Alibaba Group
-**GGUF conversion:** [Qwen/Qwen3-4B-GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF), pinned at revision `bc640142c66e1fdd12af0bd68f40445458f3869b`
-**Model license:** Apache License 2.0 (Apache-2.0)
-**License text:** https://www.apache.org/licenses/LICENSE-2.0
-**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
-
-### SmolLM3 3B (Apache-2.0)
-
-**Artifact:** `SmolLM3-Q4_K_M.gguf` (1,915,305,312 bytes)
-**SHA-256:** `8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e`
-**Base model:** [HuggingFaceTB/SmolLM3-3B](https://huggingface.co/HuggingFaceTB/SmolLM3-3B) by Hugging Face
-**GGUF conversion:** [ggml-org/SmolLM3-3B-GGUF](https://huggingface.co/ggml-org/SmolLM3-3B-GGUF), pinned at revision `4965cb60b150737b68a0408c36aeefb65078f894`
-**Model license:** Apache License 2.0 (Apache-2.0)
-**License text:** https://www.apache.org/licenses/LICENSE-2.0
-**Verbatim license:** [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
-
-Note: the model's card lists EN, FR, ES, IT, PT, ZH, AR and RU — it does
-not cover German, which the pack card states openly.
 
 ---
 

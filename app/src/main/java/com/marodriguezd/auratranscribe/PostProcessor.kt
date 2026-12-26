@@ -462,7 +462,7 @@ class PostProcessor(
             val maxTokens: Int
             val contextSize: Int
             val configuredContextSize =
-                    LocalLlmBridge.clampContextSize(settings.getLocalContextSize())
+                    LocalLlmRouter.clampContextSize(settings.getLocalContextSize())
             if (forceRequest) {
                 // The local diagnostic must exercise the real dictation path:
                 // the same harness prompt a dictation builds, with the
@@ -537,7 +537,7 @@ class PostProcessor(
                 maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
                         pre.cleanedText.length,
                         isVoiceEditMode,
-                        LocalLlmBridge.DEFAULT_MAX_TOKENS)
+                        LocalLlmRouter.DEFAULT_MAX_TOKENS)
                 val promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
                         systemPrompt, userPrompt)
                 // The fitted context is the whole strategy: the
@@ -1190,9 +1190,8 @@ class PostProcessor(
                     if (path != null && !path.isEmpty()) File(path).length() else 0L
                 }
 
-        // The production runner routes between the two coexisting
-        // engines (llama.cpp for GGUF, LiteRT-LM for .litertlm) by
-        // model file; see LocalLlmRouter (piece M2).
+        // The production runner: the seam's single bridge to the
+        // LiteRT-LM engine; see LocalLlmRouter (pieces M2/M4).
         private val PRODUCTION_LOCAL_RUNNER: LocalLlmRunner = LocalLlmRouter.PRODUCTION
 
         private val LOCAL_REQUESTS: MutableMap<LocalRequestHandle, Any> =

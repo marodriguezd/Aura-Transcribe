@@ -15,15 +15,15 @@ import java.io.File
  *    simply not applied.
  *  - **context size** → `EngineConfig.maxNumTokens`: the runtime's
  *    context window is the sum of input and output tokens, the same
- *    quantity the llama.cpp context size bounds.
+ *    quantity the seam's context size bounds.
  *  - **max tokens** (per call, not held here) →
  *    `ConversationConfig.maxOutputToken`, clamped by the caller with
- *    the same [LocalLlmBridge.clampMaxTokens] the GGUF path uses.
+ *    the seam's [LocalLlmRouter.clampMaxTokens].
  *
  * Both load-time values pass through the seam's own clamps
- * ([LocalLlmBridge.clampThreads] / [LocalLlmBridge.clampContextSize]),
- * so the two engines see the same effective values for the same
- * stored settings.
+ * ([LocalLlmRouter.clampThreads] / [LocalLlmRouter.clampContextSize]),
+ * so the engine sees the same effective values the stored settings
+ * always produced.
  */
 data class LiteRtEngineSettings(
     val threadCount: Int,
@@ -52,15 +52,15 @@ data class LiteRtEngineSettings(
         mapOf(EXTRA_CONTEXT_ENABLE_THINKING to thinkingEnabled)
 
     companion object {
-        // Sampler: the GGUF engine's chain is top-p then temperature
-        // with NO top-k stage (crates/aura-llm engine.rs:
-        // SAMPLER_TOP_P 0.9, SAMPLER_TEMP 0.2). LiteRT-LM's sampler is
-        // intrinsically top-k (its SamplerConfig requires topK > 0),
-        // so the missing stage has to be given a number: 64 sits far
-        // above the nucleus the top-p stage leaves at temperature
-        // 0.2, so top-p remains the binding cut, as before. The seed
-        // is not held here: SamplerConfig's own default (0, the
-        // engine's) applies, as the GGUF chain sets no seed either.
+        // Sampler: the retired GGUF engine's chain was top-p then
+        // temperature with NO top-k stage (its SAMPLER_TOP_P 0.9,
+        // SAMPLER_TEMP 0.2). LiteRT-LM's sampler is intrinsically
+        // top-k (its SamplerConfig requires topK > 0), so the
+        // missing stage has to be given a number: 64 sits far above
+        // the nucleus the top-p stage leaves at temperature 0.2, so
+        // top-p remains the binding cut, as before. The seed is not
+        // held here: SamplerConfig's own default (0, the engine's)
+        // applies, as the GGUF chain set no seed either.
         const val SAMPLER_TOP_K = 64
         const val SAMPLER_TOP_P = 0.9
         const val SAMPLER_TEMPERATURE = 0.2
@@ -88,8 +88,8 @@ data class LiteRtEngineSettings(
          *  to, and the GPU export's behaviour on the A059's Adreno
          *  is M5's measurement to make, not M2's assumption. */
         val DEFAULT: LiteRtEngineSettings = LiteRtEngineSettings(
-            threadCount = LocalLlmBridge.DEFAULT_THREADS,
-            maxNumTokens = LocalLlmBridge.DEFAULT_CONTEXT_SIZE,
+            threadCount = LocalLlmRouter.DEFAULT_THREADS,
+            maxNumTokens = LocalLlmRouter.DEFAULT_CONTEXT_SIZE,
             backend = BackendPreference.CPU,
             topK = SAMPLER_TOP_K,
             topP = SAMPLER_TOP_P,
@@ -99,11 +99,11 @@ data class LiteRtEngineSettings(
         )
 
         /** The settings for one load: the seam's threads and context
-         *  size, clamped exactly as the GGUF path clamps them. */
+         *  size, passed through the seam's own clamps. */
         fun forLoad(threads: Int, contextSize: Int): LiteRtEngineSettings =
             DEFAULT.copy(
-                threadCount = LocalLlmBridge.clampThreads(threads),
-                maxNumTokens = LocalLlmBridge.clampContextSize(contextSize)
+                threadCount = LocalLlmRouter.clampThreads(threads),
+                maxNumTokens = LocalLlmRouter.clampContextSize(contextSize)
             )
 
         /**

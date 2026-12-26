@@ -57,7 +57,7 @@ object RefinementActivation {
      */
     @JvmStatic
     fun probeActivatableModel(settings: SettingsManager): String? {
-        if (!LocalLlmBridge.isNativeAvailable()) return null
+        if (!LocalLlmRouter.PRODUCTION.isAvailable()) return null
         val store = settings.getLocalLlmModelStore()
         val usable = ArrayList<LocalLlmModelStore.ModelEntry>()
         for (entry in store.listModels()) {

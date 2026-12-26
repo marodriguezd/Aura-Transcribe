@@ -617,7 +617,7 @@ class JniParityGateTest(unittest.TestCase):
             },
             {"lib.rs": "pub mod engine;\n"},
         )
-        crate_src = root / "crates" / "aura-llm" / "src"
+        crate_src = root / "crates" / "aura-core" / "src"
         crate_src.mkdir(parents=True, exist_ok=True)
         (crate_src / "lib.rs").write_text(
             rust_export("Java_com_example_Bridge_ping"),

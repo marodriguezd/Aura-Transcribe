@@ -193,7 +193,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                         onTranslateChange = { checked -> onTranslateChange(checked) },
                         onLatencySelect = { index -> onLatencySelected(index) },
                         onThreadsSelect = { index -> onThreadsSelected(index) },
-                        onBackendSelect = { index -> onBackendSelected(index) },
                         onCloudEngineSelect = { index -> onCloudEngineSelected(index) },
                         onCloudProviderSelect = { index -> onCloudProviderSelected(index) },
                         onCloudUrlChange = { cloudUrl = it },
@@ -230,19 +229,12 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             for (key in CONFIG_KEYS) {
                 snapshot[key] = MarkerFileHelper.readString(this, key, "") ?: ""
             }
-            // The hardware_backend marker is user state with a safe
-            // default: both engines parse anything unrecognized as
-            // CPU, so nothing is normalized here anymore. The Models
-            // card offers the Vulkan choice only when this build
-            // actually carries the backend (BuildConfig.AURA_LLM_VULKAN);
-            // a Vulkan request the device or driver cannot honor
-            // degrades to CPU inside the engines, one-way per process.
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     configCache.putAll(snapshot)
                     setupLanguageControl()
                     setupThreadsControl()
-                    setupBackendControl()
+                    setupEngineSection()
                     setupLatencyControl()
                     setupCloudControls()
                     state = state.copy(
@@ -550,32 +542,14 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
         reloadAfterConfigChange()
     }
 
-    private fun setupBackendControl() {
-        val stored = readConfig(MarkerStore.HARDWARE_BACKEND)
+    /** The «Motor de inferencia» section's only dynamic content
+     *  since M4: the last generation's stats line. The engine is
+     *  LiteRT-LM and there is no backend left to choose — the
+     *  backend preference lives in the post-processing settings. */
+    private fun setupEngineSection() {
         state = state.copy(
-            backendLabels = listOf(
-                getString(R.string.models_backend_cpu),
-                getString(R.string.models_backend_vulkan),
-            ),
-            backendIndex = if (stored.equals("vulkan", ignoreCase = true)) 1 else 0,
-            backendVulkanAvailable = BuildConfig.AURA_LLM_VULKAN,
-            // The CPU/Vulkan choice belongs to the legacy GGUF
-            // engine alone: when the active companion is a
-            // .litertlm model, the section speaks LiteRT-LM and
-            // offers nothing to switch (piece M3).
-            backendLiteRt = LiteRtLlmBridge.isLiteRtModel(
-                LocalLlmModelStore(filesDir).activeModelName
-            ),
             lastGenerationText = formatLastGenerationStats(),
         )
-    }
-
-    private fun onBackendSelected(index: Int) {
-        state = state.copy(backendIndex = index)
-        val value = if (index == 1) "vulkan" else "cpu"
-        if (value == readConfig(MarkerStore.HARDWARE_BACKEND)) return
-        writeConfig(MarkerStore.HARDWARE_BACKEND, value)
-        reloadAfterConfigChange()
     }
 
     /**
@@ -590,21 +564,13 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             if (kv.size == 2) kv[0] to kv[1] else null
         }.toMap()
         val tps = fields["tps"] ?: return null
-        val gpuLayers = fields["gpu_layers"]?.toIntOrNull() ?: 0
         val modelBytes = fields["model_bytes"]?.toLongOrNull() ?: 0L
-        // The router's two stats dialects: the LiteRT-LM engine
-        // names its backend outright (`backend=litert-cpu|litert-gpu`,
-        // LiteRtGenerationStats), the legacy engine reports Vulkan
-        // layer offload instead. Both ends of the LiteRT dialect
-        // moved together in M3; the legacy reading is untouched.
+        // The engine names its backend outright
+        // (`backend=litert-cpu|litert-gpu`, LiteRtGenerationStats);
+        // an absent key reads as the default CPU backend.
         val backend = when (fields["backend"]) {
             "litert-gpu" -> getString(R.string.models_backend_litert_gpu)
-            "litert-cpu" -> getString(R.string.models_backend_litert_cpu)
-            else -> if (gpuLayers > 0) {
-                getString(R.string.models_backend_vulkan)
-            } else {
-                getString(R.string.models_backend_cpu_short)
-            }
+            else -> getString(R.string.models_backend_litert_cpu)
         }
         val sizeMb = modelBytes / (1024.0 * 1024.0)
         return getString(R.string.models_backend_last_run, tps, backend, "%.0f".format(sizeMb))
@@ -1505,7 +1471,7 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
                             if (read < 0) break
                             headerRead += read
                         }
-                        if (!LocalLlmModelStore.isValidGgufMagic(
+                        if (!ModelImportHelper.isValidGgufMagic(
                                 if (headerRead == header.size) header else null
                             )
                         ) {
@@ -1684,7 +1650,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             MarkerStore.MODEL_TRANSLATE,
             MarkerStore.STREAM_CONTEXT_RIGHT,
             MarkerStore.MODEL_THREADS,
-            MarkerStore.HARDWARE_BACKEND,
             MarkerStore.ACTIVE_MODEL,
             MarkerStore.CLOUD_ASR_ENGINE,
             MarkerStore.CLOUD_ASR_PROVIDER,

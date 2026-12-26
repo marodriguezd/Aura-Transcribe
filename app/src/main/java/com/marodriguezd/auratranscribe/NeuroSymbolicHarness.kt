@@ -423,16 +423,16 @@ object NeuroSymbolicHarness {
      */
     @JvmStatic
     fun contextSizeForFit(configuredContextSize: Int, promptTokens: Int, maxTokens: Int): Int {
-        val configured = LocalLlmBridge.clampContextSize(configuredContextSize)
+        val configured = LocalLlmRouter.clampContextSize(configuredContextSize)
         val needed = promptTokens + maxTokens + ENGINE_CONTEXT_HEADROOM_TOKENS
         if (needed <= configured) return configured
         val stepped = ((needed + 255) / 256) * 256
-        return LocalLlmBridge.clampContextSize(Math.max(configured, stepped))
+        return LocalLlmRouter.clampContextSize(Math.max(configured, stepped))
     }
 
     /** Largest assembled-prompt estimate that still fits the bridge
      *  context with the worst-case generation budget reserved:
-     *  {@code LocalLlmBridge.MAX_CONTEXT_SIZE} (4,096) −
+     *  {@code LocalLlmRouter.MAX_CONTEXT_SIZE} (4,096) −
      *  {@link DeviceMemoryPolicy#MAX_ADAPTIVE_TOKENS} (512) −
      *  {@link #ENGINE_CONTEXT_HEADROOM_TOKENS} (8) = 3,576. A stored
      *  prompt body whose {@link #worstCaseAssembledPromptTokens} stays
@@ -440,7 +440,7 @@ object NeuroSymbolicHarness {
      *  construction, so {@link #promptFitsContext} always holds for it
      *  and the local stage never has to split a dictation. */
     const val MAX_WORST_CASE_PROMPT_TOKENS: Int =
-        LocalLlmBridge.MAX_CONTEXT_SIZE - DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS -
+        LocalLlmRouter.MAX_CONTEXT_SIZE - DeviceMemoryPolicy.MAX_ADAPTIVE_TOKENS -
             ENGINE_CONTEXT_HEADROOM_TOKENS
 
     /** The placeholders {@link PromptTemplate} substitutes, counted

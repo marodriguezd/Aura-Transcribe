@@ -109,7 +109,6 @@
     <string name="refine_activated_toast">Limpieza con IA activada</string>
     <string name="pack_install_failed">No se pudo instalar el pack %1$s. No se activó nada.</string>
     <string name="pack_activated">Pack activado: %1$s</string>
-    <string name="pp_local_model_desc_smollm3_3b">Opcional para 8 GB+ de RAM · Q4_K_M (~1,9 GB) — la limpieza más potente aquí (EN/FR/ES/IT/PT/ZH/AR/RU), pero sin alemán</string>
     <string name="model_desc_parakeet110m">Solo inglés, pequeño y rápido</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash ASR multilingüe — ultrarrápido y ligero (139 MB)</string>
     <string name="model_desc_sensevoice">Inglés, chino, cantonés, japonés, coreano; rápido</string>
@@ -177,14 +176,10 @@
     <string name="models_stream_latency_faster">Más rápido (160 ms)</string>
     <string name="models_stream_latency_lowest">Mínima (80 ms)</string>
     <string name="models_backend_section">Motor de inferencia</string>
-    <string name="models_backend_desc">La inferencia se ejecuta en la CPU (ARM NEON con aceleración dot-product y fp16). Las compilaciones que incluyen el motor de GPU también pueden ejecutar el LLM local en la GPU mediante Vulkan; si una carga en GPU falla, el motor vuelve a la CPU por sí solo. La CPU siempre funciona.</string>
-    <string name="models_backend_vulkan">Vulkan (GPU)</string>
-    <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Última generación local: %1$s tok/s · %2$s · modelo de %3$s MB</string>
     <string name="models_backend_desc_litert">Los modelos LiteRT-LM corren con el runtime LiteRT-LM de Google en el propio dispositivo. El runtime elige su backend por sí mismo — en los móviles actuales es la CPU — así que aquí no hay nada que cambiar; el informe de la última generación, abajo, nombra el backend que usó.</string>
     <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
     <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
-    <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">Predeterminado del sistema</string>
     <string name="theme_light">Claro</string>
@@ -571,8 +566,6 @@
     <string name="pp_local_models_recommended">Recomendados</string>
     <string name="pp_local_models_recommended_title">Modelos LLM locales recomendados</string>
     <string name="pp_local_model_desc_qwen35_08b">Predeterminado para 4 GB+ de RAM · mixed48-Hadamard (int4/int8 mixto, activaciones fp32) (~490 MB) — limpieza rápida con el motor LiteRT-LM y los estilos Formal/Informal en móviles pequeños</string>
-    <string name="pp_local_model_desc_qwen3_17b">Opcional para 6 GB+ de RAM · UD-IQ2_M (~0,7 GB) — mejor puntuación, listas y autocorrecciones</string>
-    <string name="pp_local_model_desc_qwen3_4b">Opcional para 8 GB+ de RAM · Q4_K_M (~2,5 GB) — ideal para edición por voz y dictado en otros idiomas</string>
     <string name="pp_local_model_fit_tight">RAM ajustada — puede ir más lento o descargarse antes</string>
     <string name="pp_local_model_fit_too_large">Demasiado grande para la RAM de este dispositivo — omitido para evitar cierres</string>
     <string name="pp_local_model_too_large_error">El modelo GGUF seleccionado es demasiado grande para la RAM de este dispositivo</string>

@@ -126,7 +126,6 @@
     <string name="refine_activated_toast">AI cleanup is on</string>
     <string name="pack_install_failed">The pack %1$s could not be installed. Nothing was activated.</string>
     <string name="pack_activated">Pack activated: %1$s</string>
-    <string name="pp_local_model_desc_smollm3_3b">Optional for 8 GB+ RAM · Q4_K_M (~1.9 GB) — strongest cleanup here (EN/FR/ES/IT/PT/ZH/AR/RU), but no German</string>
     <string name="model_desc_parakeet110m">English only, small and fast</string>
     <string name="model_desc_canary_180m">NVIDIA Canary 180M Flash multilingual ASR — ultra-fast &amp; lightweight (139 MB)</string>
     <string name="model_desc_sensevoice">English, Chinese, Cantonese, Japanese, Korean; fast</string>
@@ -181,14 +180,10 @@
     <string name="models_stream_latency_faster">Faster (160 ms)</string>
     <string name="models_stream_latency_lowest">Lowest (80 ms)</string>
     <string name="models_backend_section">Inference backend</string>
-    <string name="models_backend_desc">Inference runs on the CPU (ARM NEON with dot-product and fp16 acceleration). Builds that include the GPU backend can also run the local LLM on the GPU through Vulkan; if a GPU load fails, the engine falls back to the CPU on its own. The CPU always works.</string>
-    <string name="models_backend_vulkan">Vulkan (GPU)</string>
-    <string name="models_backend_cpu_short">CPU</string>
     <string name="models_backend_last_run">Last local generation: %1$s tok/s · %2$s · %3$s MB model</string>
     <string name="models_backend_desc_litert">LiteRT-LM models run on Google\'s on-device LiteRT-LM runtime. The runtime picks its backend itself — on current phones that is the CPU — so there is nothing to switch here; the last generation\'s own report below names the backend it used.</string>
     <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
     <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
-    <string name="models_backend_cpu">CPU (ARM NEON + dotprod + fp16)</string>
 
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
@@ -606,8 +601,6 @@
     <string name="pp_local_models_recommended">Recommended</string>
     <string name="pp_local_models_recommended_title">Recommended local LLM models</string>
     <string name="pp_local_model_desc_qwen35_08b">Default for 4 GB+ RAM · mixed48-Hadamard (mixed int4/int8, fp32 activations) (~490 MB) — fast cleanup on the LiteRT-LM engine, and the Formal/Casual presets on small phones</string>
-    <string name="pp_local_model_desc_qwen3_17b">Optional for 6 GB+ RAM · UD-IQ2_M (~0.7 GB) — better punctuation, lists and self-corrections</string>
-    <string name="pp_local_model_desc_qwen3_4b">Optional for 8 GB+ RAM · Q4_K_M (~2.5 GB) — best for voice edits and non-English dictation</string>
     <string name="pp_local_model_fit_tight">Tight RAM — may run slowly or unload sooner</string>
     <string name="pp_local_model_fit_too_large">Too large for this device\'s RAM — skipped to prevent crashes</string>
     <string name="pp_local_model_too_large_error">Selected GGUF model is too large for this device\'s RAM</string>

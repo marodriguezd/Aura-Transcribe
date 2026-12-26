@@ -158,4 +158,16 @@ public class ModelImportHelperTest {
         assertTrue(child.exists());
         assertFalse(tempFile.exists());
     }
+
+    @Test
+    public void ggufMagicAcceptsOnlyTheRealHeader() {
+        // Moved from LocalLlmModelStoreTest with M4: the magic check
+        // serves the ASR import now and lives on the shared helper.
+        assertTrue(ModelImportHelper.isValidGgufMagic(new byte[]{'G', 'G', 'U', 'F'}));
+        assertTrue(ModelImportHelper.isValidGgufMagic(new byte[]{'G', 'G', 'U', 'F', 3, 0}));
+        assertFalse(ModelImportHelper.isValidGgufMagic(null));
+        assertFalse(ModelImportHelper.isValidGgufMagic(new byte[]{'G', 'G', 'U'}));
+        assertFalse(ModelImportHelper.isValidGgufMagic("gguf".getBytes(StandardCharsets.US_ASCII)));
+        assertFalse(ModelImportHelper.isValidGgufMagic("PK\u0003\u0004".getBytes(StandardCharsets.ISO_8859_1)));
+    }
 }
