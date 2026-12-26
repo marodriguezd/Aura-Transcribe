@@ -111,6 +111,33 @@ data class LiteRtEngineSettings(
                 maxNumTokens = LocalLlmRouter.clampContextSize(contextSize)
             )
 
+        // Bench-only M5 backend switch (Residency front, design
+        // §0.1/§3.5): the marker values of
+        // MarkerStore.LITERT_BACKEND. Only the GPU value moves a
+        // load off the shipped CPU preference; anything else —
+        // absent included — parses to CPU, so the published build's
+        // behaviour is the default everywhere this marker is not
+        // deliberately written (the bench spinner in
+        // PostProcessSettingsActivity).
+        const val BACKEND_MARKER_GPU = "gpu"
+        const val BACKEND_MARKER_CPU = "cpu"
+
+        /** Parses the bench backend marker; unknown or absent
+         *  values keep the shipped [BackendPreference.CPU]. */
+        fun parseBackendPreferenceMarker(raw: String?): BackendPreference =
+            if (raw != null && raw.trim() == BACKEND_MARKER_GPU) {
+                BackendPreference.GPU
+            } else {
+                BackendPreference.CPU
+            }
+
+        /** The marker value a preference is stored under. */
+        fun backendPreferenceMarkerValue(preference: BackendPreference): String =
+            when (preference) {
+                BackendPreference.GPU -> BACKEND_MARKER_GPU
+                BackendPreference.CPU -> BACKEND_MARKER_CPU
+            }
+
         /**
          * Where the runtime may keep its compiled-kernel cache for
          * this model: the model's own directory (app-private, the

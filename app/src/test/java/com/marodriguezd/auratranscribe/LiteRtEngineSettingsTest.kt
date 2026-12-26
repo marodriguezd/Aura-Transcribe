@@ -74,6 +74,48 @@ class LiteRtEngineSettingsTest {
     }
 
     @Test
+    fun benchBackendMarkerParsesGpuAndDefaultsEverythingElseToCpu() {
+        // Bench-only M5 switch: only the exact GPU value moves a
+        // load off the shipped preference.
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.GPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker("gpu")
+        )
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.GPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker(" gpu ")
+        )
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker("cpu")
+        )
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker(null)
+        )
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker("")
+        )
+        assertEquals(
+            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.parseBackendPreferenceMarker("vulkan")
+        )
+    }
+
+    @Test
+    fun benchBackendMarkerValueRoundTrips() {
+        for (preference in LiteRtEngineSettings.BackendPreference.values()) {
+            assertEquals(
+                preference,
+                LiteRtEngineSettings.parseBackendPreferenceMarker(
+                    LiteRtEngineSettings.backendPreferenceMarkerValue(preference)
+                )
+            )
+        }
+    }
+
+    @Test
     fun cacheDirIsTheModelsOwnDirectory() {
         assertEquals(
             "/data/user/0/com.marodriguezd.auratranscribe/files/llm_models",

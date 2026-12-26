@@ -591,6 +591,8 @@
     <string name="pp_idle_unload_2min">After 2 minutes</string>
     <string name="pp_idle_unload_5min">After 5 minutes</string>
     <string name="pp_idle_unload_never">Never unload when idle</string>
+    <string name="pp_litert_backend_label">LiteRT-LM backend</string>
+    <string name="pp_litert_backend_desc">Bench switch for the M5 measurement: which backend the LiteRT-LM engine prefers on the next load of a .litertlm model. CPU is the shipped default; GPU falls back to CPU on its own if it cannot initialise.</string>
     <string name="pp_long_texts_label">Long texts</string>
         <string name="pp_long_texts_value">Deterministic only</string>
     <string name="pp_local_model_required">Import and select an on-device GGUF model first</string>
