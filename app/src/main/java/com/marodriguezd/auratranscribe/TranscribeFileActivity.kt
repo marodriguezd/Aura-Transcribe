@@ -485,6 +485,9 @@ class TranscribeFileActivity : AppCompatActivity() {
 
         val opId = NEXT_OP.incrementAndGet()
         currentOpId = opId
+        // Bench-only M5 probe (Residency front): a file
+        // transcription starts.
+        ResidencyProbe.log("dictation_start", "surface" to "file")
         cancelRequested.set(false)
         chunkError.set(null)
         chunkTexts.clear()

@@ -998,6 +998,10 @@ class PostProcessor(
                     runner.unloadIfLoaded()
                 } catch (ignored: Exception) {
                 }
+                // Bench-only M5 probe (Residency front): control
+                // point (f), the residency reading after an
+                // idle-timer unload.
+                ResidencyProbe.log("after_idle_unload")
             }
         }
     }

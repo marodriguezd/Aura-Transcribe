@@ -242,6 +242,27 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         )
     }
 
+    /**
+     * Bench-only M5 backend switch (Residency front): which
+     * LiteRT-LM backend the next `.litertlm` load prefers. The
+     * shipped preference is CPU; only the bench spinner in
+     * PostProcessSettingsActivity writes this marker, and
+     * [LiteRtLlmBridge] reads it at load time.
+     */
+    val liteRtBackendPreference: LiteRtEngineSettings.BackendPreference
+        get() = LiteRtEngineSettings.parseBackendPreferenceMarker(
+            readMarker(MarkerStore.LITERT_BACKEND)
+        )
+
+    fun setLiteRtBackendPreference(
+        preference: LiteRtEngineSettings.BackendPreference
+    ) {
+        writeMarker(
+            MarkerStore.LITERT_BACKEND,
+            LiteRtEngineSettings.backendPreferenceMarkerValue(preference)
+        )
+    }
+
     override val deviceRamTier: DeviceMemoryPolicy.RamTier
         get() {
             try {

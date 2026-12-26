@@ -76,6 +76,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     private var txtLocalModelSummary: TextView? = null
     var btnManageLocalModels: Button? = null
     private var spinnerIdleUnload: Spinner? = null
+    private var spinnerLiteRtBackend: Spinner? = null
     private lateinit var editApiUrl: EditText
     private lateinit var editApiKey: EditText
     private lateinit var editModel: AutoCompleteTextView
@@ -214,6 +215,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         setupEnableSwitch()
         setupActions()
         setupIdleUnloadSpinner()
+        setupLiteRtBackendSpinner()
     }
 
     /**
@@ -256,6 +258,45 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         }
     }
 
+    /**
+     * Bench-only M5 backend switch (Residency front, design
+     * §0.1/§3.5): applies at once, like the idle-unload spinner
+     * above — the next `.litertlm` load reads the stored marker
+     * when it builds its engine settings. The shipped preference
+     * is CPU; GPU exists so the M5 pass can measure the path the
+     * shipped settings never request.
+     */
+    private fun setupLiteRtBackendSpinner() {
+        val spinner = spinnerLiteRtBackend ?: return
+        val labelRes = intArrayOf(
+            R.string.models_backend_litert_cpu,
+            R.string.models_backend_litert_gpu
+        )
+        val labels = ArrayList<String>(labelRes.size)
+        for (res in labelRes) labels.add(getString(res))
+        val adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_item, labels
+        )
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        spinner.setSelection(
+            liteRtBackendIndex(settings.liteRtBackendPreference), false
+        )
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?, view: View?, position: Int, id: Long
+            ) {
+                if (position < 0 || position >= LITERT_BACKEND_ORDER.size) return
+                val chosen = LITERT_BACKEND_ORDER[position]
+                if (chosen == settings.liteRtBackendPreference) return
+                settings.setLiteRtBackendPreference(chosen)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {
+            }
+        }
+    }
+
     private fun applyInsets() {
         SystemBars.pad(findViewById(R.id.post_process_root))
     }
@@ -285,6 +326,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         txtLocalModelSummary = findViewById(R.id.txt_local_model_summary)
         btnManageLocalModels = findViewById(R.id.btn_manage_local_models)
         spinnerIdleUnload = findViewById(R.id.spinner_idle_unload)
+        spinnerLiteRtBackend = findViewById(R.id.spinner_litert_backend)
         editApiUrl = findViewById(R.id.edit_api_url)
         editApiKey = findViewById(R.id.edit_api_key)
         editModel = findViewById(R.id.edit_model)
@@ -1339,6 +1381,22 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         ): Int {
             for (i in IDLE_UNLOAD_ORDER.indices) {
                 if (IDLE_UNLOAD_ORDER[i] == preference) return i
+            }
+            return 0
+        }
+
+        /** Spinner order for the bench-only LiteRT-LM backend
+         *  switch; index 0 is the shipped CPU preference. */
+        private val LITERT_BACKEND_ORDER = arrayOf(
+            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.BackendPreference.GPU
+        )
+
+        private fun liteRtBackendIndex(
+            preference: LiteRtEngineSettings.BackendPreference
+        ): Int {
+            for (i in LITERT_BACKEND_ORDER.indices) {
+                if (LITERT_BACKEND_ORDER[i] == preference) return i
             }
             return 0
         }

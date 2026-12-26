@@ -85,6 +85,8 @@ class RecognizeActivity : AppCompatActivity() {
             audioPauser.request(this)
             pauseAudioActive = true
         }
+        // Bench-only M5 probe (Residency front): a dictation starts.
+        ResidencyProbe.log("dictation_start", "surface" to "recognize")
         startRecording(isAutoStopEnabled(), ++currentSessionId)
     }
 

@@ -121,8 +121,42 @@ class LiteRtLlmBridge private constructor() {
         fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean {
             val path = modelPath?.trim()?.takeIf { it.isNotEmpty() } ?: return false
             if (!isLiteRtModel(path)) return false
-            val settings = LiteRtEngineSettings.forLoad(threads, contextSize)
+            val settings = benchBackendOverride(
+                path, LiteRtEngineSettings.forLoad(threads, contextSize)
+            )
             return submit(Callable { loadOnOwner(path, settings) }) ?: false
+        }
+
+        /**
+         * Bench-only M5 backend switch (Residency front, design
+         * §0.1/§3.5): the [MarkerStore.LITERT_BACKEND] marker in
+         * filesDir — two levels above the model file, which lives
+         * in `filesDir/llm_models` — may ask for the GPU backend on
+         * the next load, so M5-2 can measure the path the shipped
+         * settings never request. The bench spinner in
+         * PostProcessSettingsActivity writes it through
+         * SettingsManager. Absent, unreadable or any other value
+         * keeps the shipped preference exactly as
+         * [LiteRtEngineSettings.forLoad] fixed it.
+         */
+        private fun benchBackendOverride(
+            modelPath: String,
+            settings: LiteRtEngineSettings
+        ): LiteRtEngineSettings {
+            val filesDir = File(modelPath).parentFile?.parentFile ?: return settings
+            val raw = try {
+                File(filesDir, MarkerStore.LITERT_BACKEND).readText().trim()
+            } catch (ignored: Exception) {
+                return settings
+            }
+            val preference = LiteRtEngineSettings.parseBackendPreferenceMarker(raw)
+            if (preference == settings.backend) return settings
+            Log.i(
+                TAG,
+                "LiteRT-LM bench backend override: " + preference +
+                    " (marker " + MarkerStore.LITERT_BACKEND + ")"
+            )
+            return settings.copy(backend = preference)
         }
 
         /**
@@ -208,6 +242,7 @@ class LiteRtLlmBridge private constructor() {
                 LiteRtEngineSettings.BackendPreference.CPU ->
                     listOf(Backend.CPU(threadCount = requested.threadCount))
             }
+            val initStartNs = System.nanoTime()
             for (backend in candidates) {
                 try {
                     val created = Engine(
@@ -224,6 +259,19 @@ class LiteRtLlmBridge private constructor() {
                     loadedSettings = requested
                     loadedModelBytes = file.length()
                     gpuBacked = backend is Backend.GPU
+                    // Bench-only M5 probe (Residency front):
+                    // control point (c) — the engine is resident
+                    // from here, on the backend that actually
+                    // initialised.
+                    ResidencyProbe.log(
+                        "llm_resident",
+                        "backend" to if (gpuBacked) "litert-gpu" else "litert-cpu",
+                        "initMs" to
+                            java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+                                System.nanoTime() - initStartNs
+                            ),
+                        "modelBytes" to loadedModelBytes
+                    )
                     return true
                 } catch (t: Throwable) {
                     Log.w(TAG, "LiteRT-LM init failed on " + backend.name + ": " + t.message)
@@ -342,6 +390,11 @@ class LiteRtLlmBridge private constructor() {
                 } catch (t: Throwable) {
                     Log.w(TAG, "LiteRT-LM engine close failed: " + t.message)
                 }
+                // Bench-only M5 probe (Residency front): an engine
+                // was actually closed, on whichever unload path
+                // brought us here — the post-close residency
+                // reading.
+                ResidencyProbe.log("llm_unloaded")
             }
         }
 

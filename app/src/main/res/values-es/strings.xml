@@ -556,6 +556,8 @@
     <string name="pp_idle_unload_2min">Tras 2 minutos</string>
     <string name="pp_idle_unload_5min">Tras 5 minutos</string>
     <string name="pp_idle_unload_never">No descargar nunca por inactividad</string>
+    <string name="pp_litert_backend_label">Backend de LiteRT-LM</string>
+    <string name="pp_litert_backend_desc">Interruptor de banco para la medición M5: qué backend prefiere el motor LiteRT-LM en la próxima carga de un modelo .litertlm. CPU es el valor predeterminado; GPU vuelve a CPU por sí solo si no puede inicializarse.</string>
     <string name="pp_long_texts_label">Textos largos</string>
         <string name="pp_long_texts_value">Solo determinista</string>
     <string name="pp_local_model_required">Importa y selecciona primero un modelo GGUF local</string>

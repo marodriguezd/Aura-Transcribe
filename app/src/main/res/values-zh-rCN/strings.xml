@@ -577,6 +577,8 @@
     <string name="pp_idle_unload_2min">2 分钟后</string>
     <string name="pp_idle_unload_5min">5 分钟后</string>
     <string name="pp_idle_unload_never">空闲时从不卸载</string>
+    <string name="pp_litert_backend_label">LiteRT-LM 后端</string>
+    <string name="pp_litert_backend_desc">M5 测量用测试开关:LiteRT-LM 引擎在下次加载 .litertlm 模型时首选的后端。CPU 是出厂默认设置;如果 GPU 无法初始化,会自动回退到 CPU。</string>
     <string name="pp_long_texts_label">长文本</string>
         <string name="pp_long_texts_value">仅确定性处理</string>
     <string name="pp_local_model_required">请先导入并选择一个本地 GGUF 模型</string>

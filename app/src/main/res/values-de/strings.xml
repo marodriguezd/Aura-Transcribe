@@ -556,6 +556,8 @@
     <string name="pp_idle_unload_2min">Nach 2 Minuten</string>
     <string name="pp_idle_unload_5min">Nach 5 Minuten</string>
     <string name="pp_idle_unload_never">Bei Inaktivität nie entladen</string>
+    <string name="pp_litert_backend_label">LiteRT-LM-Backend</string>
+    <string name="pp_litert_backend_desc">Prüfstand-Schalter für die M5-Messung: welches Backend die LiteRT-LM-Engine beim nächsten Laden eines .litertlm-Modells bevorzugt. CPU ist die ausgelieferte Voreinstellung; GPU fällt selbst auf CPU zurück, wenn es nicht initialisieren kann.</string>
     <string name="pp_long_texts_label">Lange Texte</string>
         <string name="pp_long_texts_value">Nur deterministisch</string>
     <string name="pp_local_model_required">Importiere und wähle zuerst ein lokales GGUF-Modell aus</string>

@@ -27,6 +27,13 @@ object MarkerStore {
     // User's idle-unload window for the local refinement model
     // (DeviceMemoryPolicy.IdleUnloadPreference); absent = per-tier policy.
     const val PP_LOCAL_IDLE_UNLOAD = "pp_local_idle_unload"
+
+    // Bench-only M5 backend switch for the LiteRT-LM engine
+    // (Residency front): "gpu" asks the next .litertlm load for the
+    // GPU backend; absent or anything else keeps the shipped CPU
+    // preference. Written by the bench spinner in
+    // PostProcessSettingsActivity; read by LiteRtLlmBridge.
+    const val LITERT_BACKEND = "litert_backend"
     const val MIC_MODE = "mic_mode"
     const val AUTO_LEARN_WORDS = "auto_learn_words"
     const val FLOATING_FIELD_SCOPE = "floating_text_field_scope"
@@ -152,7 +159,8 @@ object MarkerStore {
         CLOUD_ASR_MODEL,
         CLOUD_ASR_API_KEY_ENC,
         DICTIONARY_TERMS,
-        PP_LOCAL_IDLE_UNLOAD
+        PP_LOCAL_IDLE_UNLOAD,
+        LITERT_BACKEND
     )
 
     @JvmStatic
