@@ -34,8 +34,11 @@ class LiteRtEngineSettingsTest {
         val settings = LiteRtEngineSettings.DEFAULT
         assertEquals(LocalLlmRouter.DEFAULT_THREADS, settings.threadCount)
         assertEquals(LocalLlmRouter.DEFAULT_CONTEXT_SIZE, settings.maxNumTokens)
+        // GPU first with automatic CPU fallback: Miguel's engine
+        // policy of 2026-12-26, mirroring Project Mountain's bridge
+        // (see LiteRtEngineSettings.DEFAULT).
         assertEquals(
-            LiteRtEngineSettings.BackendPreference.CPU,
+            LiteRtEngineSettings.BackendPreference.GPU,
             settings.backend
         )
     }

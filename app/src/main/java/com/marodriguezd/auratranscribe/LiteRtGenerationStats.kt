@@ -13,10 +13,13 @@ import java.util.Locale
  *    and the decode rate) when the runtime exposes them.
  *  - [fromOwnCounting] is the fallback when it does not: the wall
  *    time is this process's own clock and the token count is the
- *    number of streamed messages, which in this runtime is one
- *    emission per decode step. The prompt count is then unknown and
- *    the key is omitted (the parser defaults what it cannot read)
- *    rather than filled with a fabricated zero.
+ *    number of reply messages the generation produced. Generation
+ *    runs through the runtime's synchronous `sendMessage`, which
+ *    returns exactly one completed message, so that count is 1 —
+ *    a count of responses, not of decode steps. The prompt count
+ *    is then unknown and the key is omitted (the parser defaults
+ *    what it cannot read) rather than filled with a fabricated
+ *    zero.
  *
  * The string carries `backend=litert-cpu|litert-gpu` for the
  * backend that served the generation, and the Models stats line
@@ -74,8 +77,11 @@ data class LiteRtGenerationStats(
             )
         }
 
-        /** From this process's own clock and stream counting, when
-         *  the runtime exposes no counters for the generation. */
+        /** From this process's own clock and reply counting, when
+         *  the runtime exposes no counters for the generation. The
+         *  [streamedChunks] name is the M2 streaming era's: on the
+         *  synchronous path the caller passes the one completed
+         *  response it received. */
         fun fromOwnCounting(
             streamedChunks: Int,
             wallMs: Long,

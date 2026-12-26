@@ -37,9 +37,10 @@ data class LiteRtEngineSettings(
 ) {
 
     /** Which LiteRT-LM backend a load prefers. A GPU preference falls
-     *  back to CPU when initialisation fails (the A059's Adreno has
-     *  not yet proven the composite-op GPU export — M1 file §4); a CPU
-     *  preference never escalates. */
+     *  back to CPU when initialisation fails (the bridge's candidate
+     *  list in [LiteRtLlmBridge] carries both, in that order); a CPU
+     *  preference never escalates. GPU is the shipped preference —
+     *  see [DEFAULT]. */
     enum class BackendPreference { CPU, GPU }
 
     /**
@@ -84,13 +85,17 @@ data class LiteRtEngineSettings(
 
         /** The shipped settings; a load overrides only the two
          *  load-time knobs through [forLoad]. The backend preference
-         *  is CPU: it is the backend the seam has always defaulted
-         *  to, and the GPU export's behaviour on the A059's Adreno
-         *  is M5's measurement to make, not M2's assumption. */
+         *  is GPU first, with automatic fallback to CPU when GPU
+         *  initialisation fails (the bridge's candidate list): the
+         *  engine policy Miguel decided on 2026-12-26, mirroring
+         *  Project Mountain's bridge, whose bench measured the same
+         *  engine and model on this same A059 at 5.9 s on GPU
+         *  against 9.6 s on CPU. There is no user-facing backend
+         *  selector; ASR stays on its native CPU path, untouched. */
         val DEFAULT: LiteRtEngineSettings = LiteRtEngineSettings(
             threadCount = LocalLlmRouter.DEFAULT_THREADS,
             maxNumTokens = LocalLlmRouter.DEFAULT_CONTEXT_SIZE,
-            backend = BackendPreference.CPU,
+            backend = BackendPreference.GPU,
             topK = SAMPLER_TOP_K,
             topP = SAMPLER_TOP_P,
             temperature = SAMPLER_TEMPERATURE,
