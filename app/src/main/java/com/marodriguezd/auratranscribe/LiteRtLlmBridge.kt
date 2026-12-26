@@ -14,8 +14,6 @@ import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.runBlocking
 
 /**
  * The LiteRT-LM engine behind the local-LLM seam (piece M2), the
@@ -25,18 +23,30 @@ import kotlinx.coroutines.runBlocking
  *
  * Runtime facts this class is built on, verified against the pinned
  * 0.20.1 artifact itself (AAR + sources, M2): the class/member names
- * are the AAR's, not the web guide's — the Flow entry point is
- * `sendMessageAsync` (the guide's `sendMessageStream` does not exist
- * in 0.20.1); `Backend.CPU` takes the thread count as `threadCount`
- * (`numOfThreads` is deprecated); the sampler is intrinsically top-k;
- * thinking is a native [ThinkingConfig] (enabled flag + token
- * budget); and the runtime can report its own generation counters
- * through the experimental `Conversation.getBenchmarkInfo()`.
+ * are the AAR's, not the web guide's — the guide's streaming entry
+ * point `sendMessageStream` does not exist in 0.20.1; `Backend.CPU`
+ * takes the thread count as `threadCount` (`numOfThreads` is
+ * deprecated); the sampler is intrinsically top-k; thinking is a
+ * native [ThinkingConfig] (enabled flag + token budget); and the
+ * runtime can report its own generation counters through the
+ * experimental `Conversation.getBenchmarkInfo()`.
+ *
+ * Generation runs through the runtime's synchronous `sendMessage`,
+ * not the `sendMessageAsync` Flow this bridge collected in M2.
+ * Device evidence (pass M5-A, 2026-12-26, Nothing Phone 3a): on
+ * the Flow path the engine loaded and then total silence — not one
+ * refinement ever completed, and every dictation died at the
+ * caller's 30 s watchdog and delivered its raw text. The seam's
+ * contract is a synchronous (prompt) → reply and the reply text is
+ * consumed whole — no caller ever read streamed chunks — so the
+ * blocking call is the API that matches the contract, and it drops
+ * the callbackFlow/`runBlocking` layer that sat between the seam
+ * and the runtime.
  *
  * Threading follows the runtime's own mandate (and the vendored
  * litert-lm skill's): one single-thread executor owns the [Engine]
- * and every [Conversation] — creation, streaming, cancellation and
- * closing all run on it. The seam's calls are synchronous, so the
+ * and every [Conversation] — creation, generation, cancellation
+ * and closing all run on it. The seam's calls are synchronous, so the
  * caller's thread blocks on the owner task; that thread is always
  * one of PostProcessor's own executors, never the owner itself and
  * never the main thread. The one exception is [cancel], which the
@@ -246,25 +256,26 @@ class LiteRtLlmBridge private constructor() {
                 return null
             }
             activeConversation = conversation
+            Log.i(TAG, "LiteRT-LM conversation created")
+            Log.i(
+                TAG,
+                "LiteRT-LM generation started: maxTokens=" + maxTokens +
+                    ", thinking=" + settings.thinkingEnabled +
+                    ", backend=" + if (gpuBacked) "gpu" else "cpu"
+            )
             val startedNs = System.nanoTime()
-            val text = StringBuilder()
-            var chunks = 0
+            var reply: String? = null
             var failure: Throwable? = null
             try {
-                runBlocking {
-                    conversation.sendMessageAsync(
-                        userPrompt,
-                        extraContext = settings.thinkingExtraContext(),
-                        maxOutputToken = maxTokens,
-                        thinkingConfig = ThinkingConfig(
-                            enableThinking = settings.thinkingEnabled,
-                            thinkingTokenBudget = settings.thinkingBudgetTokens
-                        )
-                    ).collect { message ->
-                        text.append(message.toString())
-                        chunks++
-                    }
-                }
+                reply = conversation.sendMessage(
+                    userPrompt,
+                    extraContext = settings.thinkingExtraContext(),
+                    maxOutputToken = maxTokens,
+                    thinkingConfig = ThinkingConfig(
+                        enableThinking = settings.thinkingEnabled,
+                        thinkingTokenBudget = settings.thinkingBudgetTokens
+                    )
+                ).toString()
             } catch (t: Throwable) {
                 failure = t
             }
@@ -275,9 +286,15 @@ class LiteRtLlmBridge private constructor() {
                 closeQuietly(conversation)
                 return null
             }
-            recordStats(conversation, chunks, wallMs)
+            val text = reply ?: ""
+            Log.i(
+                TAG,
+                "LiteRT-LM generation returned: chars=" + text.length +
+                    ", wallMs=" + wallMs
+            )
+            recordStats(conversation, wallMs)
             closeQuietly(conversation)
-            return text.toString()
+            return text
         }
 
         /** Records the completed generation's stats BEFORE the
@@ -285,7 +302,7 @@ class LiteRtLlmBridge private constructor() {
          *  alive). The runtime's own counters win; the own-clock /
          *  own-counting fallback covers a runtime that does not
          *  expose them for this generation. */
-        private fun recordStats(conversation: Conversation, chunks: Int, wallMs: Long) {
+        private fun recordStats(conversation: Conversation, wallMs: Long) {
             val stats = try {
                 val info = conversation.getBenchmarkInfo()
                 LiteRtGenerationStats.fromBenchmark(
@@ -297,8 +314,11 @@ class LiteRtLlmBridge private constructor() {
                     modelBytes = loadedModelBytes
                 )
             } catch (t: Throwable) {
+                // The synchronous API streams nothing to count:
+                // the one completed response is the only count this
+                // process honestly has (see LiteRtGenerationStats).
                 LiteRtGenerationStats.fromOwnCounting(
-                    streamedChunks = chunks,
+                    streamedChunks = 1,
                     wallMs = wallMs,
                     gpuBacked = gpuBacked,
                     modelBytes = loadedModelBytes
