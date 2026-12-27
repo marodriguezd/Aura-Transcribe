@@ -217,6 +217,7 @@ private fun ChamberSurface(
     outerShape: Shape,
     wellRadius: Dp,
     wellGlow: Boolean,
+    border: List<Color> = AuraBubbleTokens.BorderOuter,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -233,7 +234,7 @@ private fun ChamberSurface(
             .border(
                 BorderStroke(
                     AuraBubbleTokens.BorderWidth,
-                    Brush.verticalGradient(AuraBubbleTokens.BorderOuter),
+                    Brush.verticalGradient(border),
                 ),
                 outerShape,
             )
@@ -303,6 +304,11 @@ private fun RestingSquare(state: BubblePillState) {
             AuraBubbleTokens.WellConfirmSurface
         } else {
             AuraBubbleTokens.WellSurface
+        },
+        border = if (confirm) {
+            AuraBubbleTokens.BorderConfirm
+        } else {
+            AuraBubbleTokens.BorderOuter
         },
         outerShape = AuraSquircleSmall,
         wellRadius = AuraBubbleTokens.RestingWellRadius,
