@@ -459,8 +459,18 @@ android {
         // the quantizations measured on-device that
         // day: the Nano in q4_k and the Canary in
         // Q4_K_M, in a ladder of three packs.
-        versionCode = 78
-        versionName = "1.3.12"
+        // versionCode 79 = v1.4.0 (2026-12-27): the
+        // engine release. Local refinement moves to
+        // the house standard — Qwen3.5-0.8B mixed48
+        // on LiteRT-LM, the stack Project Mountain
+        // runs — and the GGUF companion route the
+        // published 1.3.12 binary still carried is
+        // retired for good: the catalogue, the model
+        // store and the packs serve only the
+        // .litertlm artifact, GPU first with an
+        // automatic CPU fallback and no selector.
+        versionCode = 79
+        versionName = "1.4.0"
         ndk {
             // Android 17 requires 16 KB page-size alignment, which the native
             // build already produces (see RUSTFLAGS below). Only arm64-v8a is

@@ -1,9 +1,7 @@
-# Aura Transcribe v1.3.12
+# Aura Transcribe v1.4.0
 
-Aura Transcribe 1.3.12 is the robust release: the same on-device dictation, hardened where it was fragile and lighter where it was heavy.
+Aura Transcribe 1.4.0 changes the engine behind on-device AI refinement. The previous model — Qwen3-0.6B in GGUF format, served by the old llama.cpp bridge — is retired, and refinement moves to Qwen3.5-0.8B on LiteRT-LM, the same runtime Project Mountain already runs: a more capable model, under the house policy of GPU first with an automatic fallback to CPU, and no engine selector to babysit.
 
-The local AI refinement can no longer take the app down with it. A failure deep inside the native inference engine used to abort the whole process without a word; the boundary around that engine now catches those failures and returns them as ordinary errors, so a bad generation is a message on screen, not a vanished keyboard. The inference base underneath was also brought fully up to date.
+When you update, the Standard pack downloads the new model (486 MB) the first time the pack is completed; the speech models do not change. The old model's file (397 MB) is no longer used and no longer appears in the app. Aura never deletes a user's files, so if you want that space back, you can remove the .gguf file from the models folder by hand.
 
-The six surfaces take their final visual form: real frosted glass over the Verdigrís aurora, the exact squircle on everything you touch, the floating glass bar, and a dictation hero on Home whose call to dictate is back where your thumb expects it. Processing draws an organic glow instead of a generic spinner.
-
-Downloads shrink where measurement said they safely could. The standard speech model now arrives in a leaner quantization — the standard pack drops from over nine hundred megabytes to six hundred and eighty-one — and the light pack's model nearly halves, with transcription quality held inside the margin the on-device bench verified. The pack ladder is now three: Light, Standard, and Streaming & subtitles.
+Everything else — dictation, the floating bubble, live subtitles, your history — works exactly as before. What changes is what refines your words: a newer model, on the engine the rest of the house already trusts.
