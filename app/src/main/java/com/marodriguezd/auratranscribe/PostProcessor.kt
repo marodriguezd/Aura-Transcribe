@@ -461,6 +461,13 @@ class PostProcessor(
             val userPrompt: String
             val maxTokens: Int
             val contextSize: Int
+            // The resolved-prompt state the segmented echo retry below
+            // rebuilds each window's prompt from; assigned on the
+            // dictation path (the diagnostic path returns before the
+            // retry can run).
+            var effectivePrompt: String? = null
+            var isDefaultBuiltIn = false
+            var dictationLanguage: String? = null
             val configuredContextSize =
                     LocalLlmRouter.clampContextSize(settings.getLocalContextSize())
             if (forceRequest) {
@@ -481,9 +488,9 @@ class PostProcessor(
                         NeuroSymbolicHarness.estimatePromptTokens(systemPrompt, userPrompt),
                         maxTokens)
             } else {
-                var effectivePrompt = PromptTemplate.select(
+                effectivePrompt = PromptTemplate.select(
                         resolvedPrompt, context, settings.isVoiceEditEnabled(), voiceEditPrompt)
-                val isDefaultBuiltIn = !isVoiceEditMode
+                isDefaultBuiltIn = !isVoiceEditMode
                         && settings.isUsingDefaultBuiltInPromptForApp(appPackage)
                 // Localised prompts for the small on-device models:
                 // when the resolved prompt is an unmodified built-in
@@ -495,7 +502,7 @@ class PostProcessor(
                 // getBuiltInProfileIdForApp answers null for those —
                 // and an unknown language leaves every prompt as
                 // shipped. The cloud path never sees any of this.
-                val dictationLanguage = settings.getDictationLanguage()
+                dictationLanguage = settings.getDictationLanguage()
                 val builtInProfileId = if (!isVoiceEditMode && !isDefaultBuiltIn) {
                     settings.getBuiltInProfileIdForApp(appPackage)
                 } else {
@@ -619,7 +626,29 @@ class PostProcessor(
                     + ", verdict=" + verified.verdict()
                     + ", ctx=" + contextSize
                     + ", tier=" + ramTier)
-            finalDelivered = verified.finalText()
+            var deliveredText = verified.finalText()
+            if (!isVoiceEditMode
+                    && verified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
+                    && NeuroSymbolicHarness.isUnpunctuatedEcho(
+                            pre.cleanedText, deliveredText)) {
+                // An accepted generation can still be an unpunctuated
+                // echo of a long dictation: faithful, so postVerify
+                // took it, but the refinement never happened. One
+                // segmented retry at the scale that refines reliably;
+                // its floor is the deterministic text, so the worst
+                // case is today's behaviour.
+                infoLog("local_llm unpunctuated echo detected: segmented retry"
+                        + " (chars=" + pre.cleanedText.length + ")")
+                deliveredText = runSegmentedEchoRetry(
+                        handle, pre.cleanedText, fallbackText,
+                        effectivePrompt, isDefaultBuiltIn, dictationLanguage)
+                if (handle.cancelled.get()) {
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                            "Local post-processing cancelled or timed out")
+                    return
+                }
+            }
+            finalDelivered = deliveredText
             val switchedOn = settings.isPostProcessSwitchedOn()
             deliverLocalSuccess(handle, callback,
                     if (switchedOn) finalDelivered else fallbackText)
@@ -650,6 +679,60 @@ class PostProcessor(
                 }
             }
         }
+    }
+
+    /**
+     * The one segmented retry after an unpunctuated echo (see
+     * [NeuroSymbolicHarness.isUnpunctuatedEcho]): the cleaned text is
+     * re-refined in windows of the scale that refines reliably, each
+     * window with the same prompt and its own [NeuroSymbolicHarness.postVerify]
+     * — a rejected window contributes its deterministic text, exactly
+     * as a rejected whole contributes the global fallback. Returns the
+     * joined refinement, or [deterministicFallback] when the joined
+     * text is still an echo or the request was cancelled on the way:
+     * the worst case is the behaviour without the retry.
+     *
+     * Windows are verified standalone (empty context): the real
+     * context's cursor alignment belongs to the dictation's opening
+     * only and would lowercase every later window's first word.
+     */
+    private fun runSegmentedEchoRetry(
+        handle: LocalRequestHandle,
+        cleanedText: String,
+        deterministicFallback: String,
+        effectivePrompt: String?,
+        isDefaultBuiltIn: Boolean,
+        dictationLanguage: String?
+    ): String {
+        val segments = NeuroSymbolicHarness.splitIntoRetrySegments(cleanedText)
+        if (segments.size < 2) return deterministicFallback
+        val pieces = ArrayList<String>(segments.size)
+        for (segment in segments) {
+            if (handle.cancelled.get()) return deterministicFallback
+            val segPre = NeuroSymbolicHarness.preProcess(
+                    segment, DictationContext.EMPTY, false)
+            val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                    effectivePrompt, isDefaultBuiltIn, segPre.cleanedText,
+                    DictationContext.EMPTY, false, dictationLanguage)
+            val segMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                    segPre.cleanedText.length, false,
+                    LocalLlmRouter.DEFAULT_MAX_TOKENS)
+            val segGenerated = localRunner.generate(
+                    segPrompt.systemPrompt, segPrompt.userPrompt, segMaxTokens)
+            val segVerified = NeuroSymbolicHarness.postVerify(
+                    segGenerated, segPre, DictationContext.EMPTY, false)
+            pieces.add(
+                    if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED) {
+                        segVerified.finalText()
+                    } else {
+                        segPre.deterministicFallbackText
+                    })
+        }
+        val joined = pieces.joinToString(" ")
+        val rescued = !NeuroSymbolicHarness.isUnpunctuatedEcho(cleanedText, joined)
+        infoLog("local_llm segmented retry completed: segments=" + segments.size
+                + ", rescued=" + rescued)
+        return if (rescued) joined else deterministicFallback
     }
 
     /** Delivers a successful local result, claiming the request's single
