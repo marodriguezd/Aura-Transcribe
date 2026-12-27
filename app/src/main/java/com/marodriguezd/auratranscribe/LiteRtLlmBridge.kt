@@ -22,14 +22,18 @@ import java.util.concurrent.Executors
  * the only model format the stage serves.
  *
  * Runtime facts this class is built on, verified against the pinned
- * 0.20.1 artifact itself (AAR + sources, M2): the class/member names
- * are the AAR's, not the web guide's — the guide's streaming entry
- * point `sendMessageStream` does not exist in 0.20.1; `Backend.CPU`
- * takes the thread count as `threadCount` (`numOfThreads` is
- * deprecated); the sampler is intrinsically top-k; thinking is a
- * native [ThinkingConfig] (enabled flag + token budget); and the
- * runtime can report its own generation counters through the
- * experimental `Conversation.getBenchmarkInfo()`.
+ * artifact itself (AAR + sources, M2; re-verified against the 0.21.0
+ * AAR at the 2026-12-27 upgrade): the class/member names are the
+ * AAR's, not the web guide's; `Backend.CPU` takes the thread count
+ * as `threadCount` (`numOfThreads` is deprecated); the sampler is
+ * intrinsically top-k; thinking is a native [ThinkingConfig]
+ * (enabled flag + token budget); and the runtime can report its own
+ * generation counters through the experimental
+ * `Conversation.getBenchmarkInfo()`. One M2 fact has since flipped:
+ * the guide's streaming entry point `sendMessageStream` did not
+ * exist in 0.20.1 but does exist in 0.21.0 (callback-based) — this
+ * bridge still generates through the synchronous call, for the
+ * device-evidence reasons the next paragraph records.
  *
  * Generation runs through the runtime's synchronous `sendMessage`,
  * not the `sendMessageAsync` Flow this bridge collected in M2.
