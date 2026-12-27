@@ -389,6 +389,234 @@ public class NeuroSymbolicHarnessTest {
                 NeuroSymbolicHarness.NO_THINK_DIRECTIVE));
     }
 
+    // ------------------------------------------------------------------
+    // clip1 battery (2026-12-27): the 335-character Unamuno poem whose
+    // on-device refinement was discarded by a FALLBACK_* verdict in the
+    // production build while short dictations refined fine. The input
+    // is a single unpunctuated sentence with no digits, no negations
+    // and no URLs, so the NUMBERS / NEGATION / URL guards are inert on
+    // it and the ORDER guard — which needs two sentences on the input
+    // side — cannot fire either. These tests pin what each guard
+    // actually does with plausible small-model outputs at this size.
+    // ------------------------------------------------------------------
+
+    private static final String CLIP1 =
+            "Cuanto sobre mi frente y solas nubes brillando un punto al sol entre mis "
+                    + "sueños desfilaron como aves peregrinas de su canto al compás llevando "
+                    + "el vuelo y al querer enjaularlas yo en palabras del olvido a los montes "
+                    + "se me fueron por cada uno de estos pobres cantos hijos del alma que con "
+                    + "ella os dejo cuantos en el primer bajido endeble";
+
+    private static final String CLIP1_PUNCTUATED =
+            "Cuanto sobre mi frente y solas nubes brillando, un punto al sol, entre mis "
+                    + "sueños desfilaron como aves peregrinas, de su canto al compás llevando "
+                    + "el vuelo, y al querer enjaularlas yo en palabras del olvido, a los montes "
+                    + "se me fueron, por cada uno de estos pobres cantos, hijos del alma, que "
+                    + "con ella os dejo, cuantos en el primer bajido endeble.";
+
+    @Test
+    public void clip1FixtureSurvivesPreProcessVerbatim() {
+        NeuroSymbolicHarness.PreResult p = pre(CLIP1);
+        assertEquals(335, CLIP1.length());
+        assertEquals(CLIP1, p.cleanedText);
+        assertEquals(CLIP1, p.deterministicFallbackText);
+    }
+
+    @Test
+    public void clip1FaithfulPunctuatedParagraphIsAccepted() {
+        NeuroSymbolicHarness.VerificationResult res = post(CLIP1_PUNCTUATED, pre(CLIP1));
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+        assertEquals(CLIP1_PUNCTUATED, res.finalText());
+    }
+
+    @Test
+    public void clip1FaithfulVerseLayoutIsAccepted() {
+        String verses =
+                "Cuanto sobre mi frente\n"
+                        + "y solas nubes brillando\n"
+                        + "un punto al sol,\n"
+                        + "entre mis sueños desfilaron\n"
+                        + "como aves peregrinas,\n"
+                        + "de su canto al compás\n"
+                        + "llevando el vuelo,\n"
+                        + "y al querer enjaularlas yo\n"
+                        + "en palabras del olvido,\n"
+                        + "a los montes se me fueron,\n"
+                        + "por cada uno de estos pobres cantos,\n"
+                        + "hijos del alma,\n"
+                        + "que con ella os dejo,\n"
+                        + "cuantos en el primer bajido endeble.";
+        NeuroSymbolicHarness.VerificationResult res = post(verses, pre(CLIP1));
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+        assertEquals(verses, res.finalText());
+    }
+
+    @Test
+    public void clip1FaithfulSentenceSegmentationIsAccepted() {
+        String segmented =
+                "Cuanto sobre mi frente y solas nubes brillando un punto al sol. "
+                        + "Entre mis sueños desfilaron como aves peregrinas, de su canto al "
+                        + "compás llevando el vuelo. Y al querer enjaularlas yo en palabras "
+                        + "del olvido, a los montes se me fueron. Por cada uno de estos pobres "
+                        + "cantos, hijos del alma, que con ella os dejo, cuantos en el primer "
+                        + "bajido endeble.";
+        NeuroSymbolicHarness.VerificationResult res = post(segmented, pre(CLIP1));
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+        assertEquals(segmented, res.finalText());
+    }
+
+    @Test
+    public void clip1BorderlineVariantsAreAccepted() {
+        NeuroSymbolicHarness.PreResult p = pre(CLIP1);
+
+        // A clause moved inside the same single sentence: the order
+        // guard compares sentences, and the input has only one.
+        String clauseMoved =
+                "Cuanto sobre mi frente y solas nubes brillando, un punto al sol, entre "
+                        + "mis sueños, de su canto al compás llevando el vuelo, desfilaron "
+                        + "como aves peregrinas, y al querer enjaularlas yo en palabras del "
+                        + "olvido, a los montes se me fueron, por cada uno de estos pobres "
+                        + "cantos, hijos del alma, que con ella os dejo, cuantos en el primer "
+                        + "bajido endeble.";
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED,
+                post(clauseMoved, p).verdict());
+
+        // The opening verse echoed once at the end: inside the length
+        // band, and a single echo is not the loop guard's 3x pattern.
+        String echoed = CLIP1_PUNCTUATED
+                + " Cuanto sobre mi frente y solas nubes brillando un punto al sol.";
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED,
+                post(echoed, p).verdict());
+
+        // The faithful text wrapped in guillemets: stripped as a
+        // spurious wrapping, then accepted.
+        NeuroSymbolicHarness.VerificationResult quoted =
+                post("«" + CLIP1_PUNCTUATED + "»", p);
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, quoted.verdict());
+        assertEquals(CLIP1_PUNCTUATED, quoted.finalText());
+    }
+
+    @Test
+    public void clip1SummaryCollapseIsRejectedByLength() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_LENGTH, pre(CLIP1),
+                "El poeta ve pasar los cantos sobre su frente como aves peregrinas y, "
+                        + "al querer encerrarlos en palabras, se le escapan a los montes.");
+    }
+
+    @Test
+    public void clip1DoubledPoemIsRejectedByLength() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_LENGTH, pre(CLIP1),
+                CLIP1 + " " + CLIP1_PUNCTUATED);
+    }
+
+    @Test
+    public void clip1DegenerateVerseLoopIsRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_LOOP, pre(CLIP1),
+                "Cuanto sobre mi frente y solas nubes brillando, un punto al sol, entre "
+                        + "mis sueños desfilaron como aves peregrinas, de su canto al compás "
+                        + "llevando el vuelo, y al querer enjaularlas yo en palabras del "
+                        + "olvido, a los montes se me fueron, por cada uno de estos pobres "
+                        + "cantos, hijos del alma, que con ella os dejo, cuantos en el primer "
+                        + "bajido endeble, en el primer bajido endeble, en el primer bajido "
+                        + "endeble, en el primer bajido endeble.");
+    }
+
+    @Test
+    public void clip1AnswerTrappedInThinkBlockIsRejectedAsEmpty() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_EMPTY, pre(CLIP1),
+                "<think>" + CLIP1_PUNCTUATED + "</think>");
+    }
+
+    // ------------------------------------------------------------------
+    // Long faithful prose (~337 chars) carrying every invariant the
+    // poem lacks — digits, a negation, an email, five sentences — so
+    // each guard's rejection is exercised at clip1's size too.
+    // ------------------------------------------------------------------
+
+    private static final String LONG_PROSE =
+            "el tren sale mañana a las 9 y no podemos perderlo. la reunión con el "
+                    + "cliente es a las 11 en su oficina de valencia. el billete cuesta 48 "
+                    + "euros y la confirmación va a reservas@agencia.com antes de cerrar la "
+                    + "oficina. después comeremos "
+                    + "con el equipo en el restaurante de siempre. por la tarde revisaremos "
+                    + "el contrato con calma y cerraremos los flecos del presupuesto.";
+
+    private static final String LONG_PROSE_CLEAN =
+            "El tren sale mañana a las 9 y no podemos perderlo. La reunión con el "
+                    + "cliente es a las 11 en su oficina de Valencia. El billete cuesta 48 "
+                    + "euros y la confirmación va a reservas@agencia.com antes de cerrar la "
+                    + "oficina. Después comeremos "
+                    + "con el equipo en el restaurante de siempre. Por la tarde revisaremos "
+                    + "el contrato con calma y cerraremos los flecos del presupuesto.";
+
+    @Test
+    public void longProseFaithfulCleanupIsAccepted() {
+        NeuroSymbolicHarness.VerificationResult res = post(LONG_PROSE_CLEAN, pre(LONG_PROSE));
+        assertEquals(NeuroSymbolicHarness.Verdict.ACCEPTED, res.verdict());
+        assertEquals(LONG_PROSE_CLEAN, res.finalText());
+    }
+
+    @Test
+    public void longProsePermutedSentencesAreRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_ORDER, pre(LONG_PROSE),
+                "Por la tarde revisaremos el contrato con calma y cerraremos los flecos "
+                        + "del presupuesto. El tren sale mañana a las 9 y no podemos "
+                        + "perderlo. La reunión con el cliente es a las 11 en su oficina de "
+                        + "Valencia. El billete cuesta 48 euros y la confirmación va a "
+                        + "reservas@agencia.com antes de cerrar la oficina. Después "
+                        + "comeremos con el equipo en el restaurante de siempre.");
+    }
+
+    @Test
+    public void longProseCorruptedOrDroppedNumbersAreRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_NUMBERS, pre(LONG_PROSE),
+                LONG_PROSE_CLEAN.replace("48 euros", "50 euros"));
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_NUMBERS, pre(LONG_PROSE),
+                LONG_PROSE_CLEAN.replace("cuesta 48 euros", "cuesta mucho dinero"));
+    }
+
+    @Test
+    public void longProseDroppedNegationIsRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_NEGATION, pre(LONG_PROSE),
+                LONG_PROSE_CLEAN.replace("y no podemos perderlo", "y podemos perderlo"));
+    }
+
+    @Test
+    public void sentenceFinalEmailIsNotAnInvariantToken() {
+        // Characterization (2026-12-27): EMAIL_PATTERN's trailing
+        // lookahead refuses a match followed by '.', so an email that
+        // ends its sentence — a natural shape in punctuated dictation —
+        // never enters the invariant snapshot and the URL/email guard
+        // has nothing to protect. Mid-sentence it extracts as expected,
+        // which is why the prose fixture keeps its email mid-sentence.
+        assertTrue(NeuroSymbolicHarness.extractUrlsAndEmails(
+                "la confirmación va a reservas@agencia.com.").isEmpty());
+        assertTrue(NeuroSymbolicHarness.extractUrlsAndEmails(
+                "la confirmación va a reservas@agencia.com antes de cerrar")
+                .contains("reservas@agencia.com"));
+    }
+
+    @Test
+    public void longProseDroppedEmailIsRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_URL_EMAIL, pre(LONG_PROSE),
+                LONG_PROSE_CLEAN.replace("va a reservas@agencia.com",
+                        "va a la dirección de la agencia"));
+    }
+
+    @Test
+    public void longProseDegenerateLoopIsRejected() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_LOOP, pre(LONG_PROSE),
+                LONG_PROSE_CLEAN + " El tren sale mañana, el tren sale mañana, "
+                        + "el tren sale mañana.");
+    }
+
+    @Test
+    public void longProseSummaryCollapseIsRejectedByLength() {
+        assertFallback(NeuroSymbolicHarness.Verdict.FALLBACK_LENGTH, pre(LONG_PROSE),
+                "Mañana vamos en tren a Valencia para reunirnos con el cliente y "
+                        + "comer con el equipo.");
+    }
+
     @Test
     public void compactLocalPromptConvertsUnambiguousNumberWordsToDigits() {
         // The compact prompt must carry the same rule as the factory
