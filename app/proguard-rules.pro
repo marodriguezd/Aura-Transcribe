@@ -88,6 +88,24 @@
     <init>();
 }
 
+# LiteRT-LM's JNI layer resolves Java classes and methods by name at runtime:
+# liblitertlm_jni.so looks up the configuration getters (SamplerConfig's
+# getTopK/getTopP/getTemperature/…, the penalty/thinking configs), the
+# conversation callbacks (onMessage/onNext/onDone/onError) and the config and
+# message classes themselves (EngineConfig, ConversationConfig, Contents,
+# Message) with GetMethodID/FindClass string lookups. The AAR ships no
+# consumer ProGuard rules, so R8 renamed or removed exactly that surface:
+# in the shipped 1.4.0 dex, SamplerConfig kept its class name but its
+# members were renamed to a/b/c, and ConversationConfig & friends lost
+# even their class names. The first lookup at conversation creation
+# returned a null method ID and ART aborted the process
+# ("JNI DETECTED ERROR: mid == null in CallIntMethodV", from
+# LiteRtLmJni.nativeCreateConversation; verified on device and on the
+# shipped APK's dex). The JNI surface spans the whole package and is not
+# enumerable class by class without fragility, so — like ML Kit and Tink
+# above — the package is kept whole.
+-keep class com.google.ai.edge.litertlm.** { *; }
+
 # OkHttp: consumer rules ship with the AAR, but the optional platform add-ons it
 # probes at runtime are absent in this project.
 -dontwarn okhttp3.internal.platform.**
