@@ -9,13 +9,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,19 +37,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.OverlayPillPolicy
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.WaveformEnvelope
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 
@@ -54,64 +68,90 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  * Renders exactly the two surfaces `FloatingOverlayService` painted
  * in the View era from `overlay_floating_dictation.xml`:
  *
- *  - the resting square (56 dp, 16 dp corners, the Aura mark at 26 dp,
- *    corner badges for a waiting transcript and a missing accessibility
+ *  - the resting square (56 dp, the Aura mark at 26 dp, corner
+ *    badges for a waiting transcript and a missing accessibility
  *    service) — plus, only while the M8 copy window runs, the copy
  *    action tile at its left, in the capsule tiles' register, and
  *  - the active three-piece capsule ([X] tile · centre pill · [✓] /
- *    processing-glow tile, 48 dp pieces, 8 dp gaps, 8 dp shadow margin
- *    around the row — the window keeps the margin so the 6 dp
- *    elevation shadows are not clipped, exactly as the XML root's
- *    padding does). The pieces were circles in the XML era; the
- *    approved visual reference (2026-12-24) puts every touchable in
- *    the exact squircle, so the tiles wear [AuraSquircleSmall], and
- *    its processing state carries no generic spinner: the busy
- *    slot's paint is the pulsing glow ([ProcessingGlow]) while the
- *    policy still decides the slot itself. The reference's timer
- *    inside the centre pill stays out — this surface paints no
- *    text, by the parity rule below and §11.1.
+ *    busy tile, 48 dp pieces, 8 dp gaps, 8 dp shadow margin around
+ *    the row — the window keeps the margin so the elevation shadows
+ *    are not clipped, exactly as the XML root's padding does). The
+ *    pieces were circles in the XML era; the approved visual
+ *    reference (2026-12-24) puts every touchable in the exact
+ *    squircle, and its processing state carries no generic spinner
+ *    — under Ruta B the busy slot's paint is the dimmed check and
+ *    the glow lives inside the centre visor ([ChamberGlow]), while
+ *    the policy still decides the slot itself. The reference's
+ *    timer inside the centre pill stays out — this surface paints
+ *    no text, by the parity rule below and §11.1.
  *
  * Parity notes, by construction:
  *
- *  - NO transcript text: the only strings are the content descriptions
- *    (the same four `floating_bubble_*` resources
+ *  - NO transcript text: the only strings are the content
+ *    descriptions (the same four `floating_bubble_*` resources
  *    `updatePillDescription` picks between, chosen by the same
  *    glyph/announcement pair). No `Text` composable exists here.
  *  - NO gesture handling on the pill body: drag, tap and
- *    hold-to-talk stay in the service's `PillTouchListener`, attached
- *    to the host view exactly as it is attached to today's root view —
- *    it drives the window params, not the painted content. The only
- *    pointer consumers inside the composition are the two action
- *    tiles' `clickable`, mirroring today's clickable circle wrappers
- *    (they consume their own taps; the root listener never sees them).
- *    That fall-through only holds because the painted surfaces are
- *    [AuraGlassSurface] (the furniture) and [BubbleSurface] (the
- *    badges and the action circles), never Material3 `Surface`: a
+ *    hold-to-talk stay in the service's `PillTouchListener`,
+ *    attached to the host view exactly as it is attached to today's
+ *    root view — it drives the window params, not the painted
+ *    content. The only pointer consumers inside the composition are
+ *    the two action tiles' `clickable`, mirroring today's clickable
+ *    circle wrappers (they consume their own taps; the root
+ *    listener never sees them). That fall-through only holds
+ *    because the painted surfaces are [BubbleSurface] (the chamber,
+ *    the tiles and the badges), never Material3 `Surface`: a
  *    `Surface` installs a pointer-input node over its whole area,
  *    the host view then claims every touch as
  *    dispatched-to-composition, and the root listener starves
- *    (the 1.3.0 tap failure — see [BubbleSurface]). The glass paints
- *    with `BubbleSurface`'s exact chain, so the swap changes the
- *    material and nothing about dispatch.
+ *    (the 1.3.0 tap failure — see [BubbleSurface]).
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
- *    [WaveformEnvelope] math, frame rules and bar geometry as
- *    the original `WaveformView.onDraw` (the View-era original,
- *    removed in the escoba — its last version lives in git
- *    history), fed by the same level values.
+ *    [WaveformEnvelope] math, frame rules and bar geometry as the
+ *    original `WaveformView.onDraw` (the View-era original, removed
+ *    in the escoba — its last version lives in git history), fed by
+ *    the same level values.
  *
- * Colours come from [MaterialTheme] (the Verdigrís scheme) where the
- * XML drawables resolved `?attr/colorSurfaceInverse` /
- * `?attr/colorOnSurfaceInverse` / `?attr/colorPrimary` against the
- * service's themed context. Since V5 (B1 · Cápsula de cristal) the
- * two furniture surfaces — the resting square and the capsule's
- * centre pill — wear the visual phase's tinted glass instead of
- * the inverse surface: the glass tint (`surfaceContainerLow`) at
- * the recipe's standard strength, its content read as `onSurface`;
- * the waveform and the badges keep their roles (primary / error),
- * and the action circles keep theirs (surfaceVariant / primary).
+ * **The material since the maintainer's Ruta B verdict
+ * (2026-12-27).** The pill no longer wears the tinted glass: on
+ * device the translucent recipe washed the resting square out over
+ * light apps and its matte veil composed into the whitish inner
+ * patch behind the mark. Ruta B — the «cámara acústica
+ * concéntrica» of the Neon proposal the maintainer chose — makes
+ * that interior deliberate: the surfaces where Aura *listens* (the
+ * resting square, the active centre) are a chamber: an opaque
+ * matte bezel ([AuraBubbleTokens.BezelBase]) with a 1 dp light
+ * hairline, framing a sunken well ([AuraBubbleTokens.WellSurface])
+ * inset 4,5 dp, its carved bevel ring at 5,0 dp and a Verdigrís
+ * micro-glow confined to the well; the action tiles are flat
+ * single planes in the same family, the confirm tile a deeper
+ * green of it — never the saturated scheme primary that used to
+ * break the family. Every colour is a literal token
+ * ([AuraBubbleTokens]), invariant across schemes: an overlay does
+ * not know the luminance of the app beneath it. Shadows are the
+ * proposal's tinted 12 dp pair, where the old 6 dp default-black
+ * shadow all but vanished on light backgrounds. The card keeps
+ * the tinted glass for this piece (its layout and scheme-role
+ * texts are untouched), and the dismiss target keeps its scrim
+ * paint (its hover states are the View era's and the proposal
+ * specifies none).
+ *
+ * Transfers from the proposal that are NOT literal, by design:
+ * the proposal's per-piece Lamé exponents (3,1–3,8) are drawn with
+ * the house's single exponent-4 squircle — the curve family of
+ * the approved 2026-12-24 reference, pinned in `Shapes.kt` — at
+ * the proposal's radii; the proposal's wave drawing (11 bars of
+ * 3,0 dp) is its preview's rendering, while the shipped wave is
+ * the 9-bar [WaveformEnvelope] port whose geometry is parity with
+ * the original `WaveformView` — it keeps its real geometry,
+ * centred in the visor, in the token's primary; and the mark
+ * keeps the house vector `ic_aura_mark` (the A of five bars is
+ * the app-wide brand asset, drawn in Home, Dictionary and
+ * Settings too) at the proposal's 26 dp in the primary — the
+ * proposal's 3,1 dp stroke and midline bar heights are its own
+ * redrawing of that mark, and the contrast defect it measured is
+ * answered by the well beneath it, not by redrawing the brand.
  * Geometry, glyph precedence and badge logic are §11.1's and do
- * not move: the glass is the same material in the same two sizes
- * the pill already had.
+ * not move.
  */
 @Composable
 fun BubblePill(
@@ -160,65 +200,222 @@ fun BubblePill(
     }
 }
 
-/** The resting brand square: the Aura mark owns it, in the
- * primary voice the approved reference (2026-12-24) gives it;
- * state is badges. */
+/**
+ * One listening surface of the Ruta B chamber: shadow, outer
+ * hairline, opaque bezel, then the sunken well — solid
+ * [AuraBubbleTokens.WellSurface] with its confined radial glow —
+ * and the carved bevel ring on the well's own outline, with the
+ * caller's content over it all. The chain is [BubbleSurface]'s
+ * (graphicsLayer shadow with clip off, border, background) and
+ * installs no pointer-input node, so the pill's touch fall-through
+ * holds exactly as it did under the glass.
+ */
+@Composable
+private fun ChamberSurface(
+    bezel: Color,
+    well: Color,
+    outerShape: Shape,
+    wellRadius: Dp,
+    wellGlow: Boolean,
+    border: List<Color> = AuraBubbleTokens.BorderOuter,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shadowPx = with(LocalDensity.current) { AuraBubbleTokens.Elevation.toPx() }
+    Box(
+        modifier
+            .graphicsLayer {
+                this.shadowElevation = shadowPx
+                this.spotShadowColor = AuraBubbleTokens.SpotShadowColor
+                this.ambientShadowColor = AuraBubbleTokens.AmbientShadowColor
+                this.shape = outerShape
+                clip = false
+            }
+            .border(
+                BorderStroke(
+                    AuraBubbleTokens.BorderWidth,
+                    Brush.verticalGradient(border),
+                ),
+                outerShape,
+            )
+            .background(bezel, outerShape)
+    ) {
+        val wellShape = AuraSquircleShape(wellRadius)
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(AuraBubbleTokens.WellInset)
+                .background(well, wellShape)
+                .drawBehind {
+                    if (wellGlow) {
+                        // The micro-ambience, strictly confined to
+                        // the well: the primary at 9 % in the centre,
+                        // gone by 72 % of the well's short-side
+                        // radius — drawn with an explicit radius so
+                        // the falloff is the proposal's on any size.
+                        val radius = size.minDimension / 2f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0f to AuraBubbleTokens.WellGlowCenter,
+                                    0.72f to Color.Transparent,
+                                ),
+                                center = center,
+                                radius = radius,
+                            ),
+                            radius = radius,
+                            center = center,
+                        )
+                    }
+                }
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(AuraBubbleTokens.WellBevelInset)
+                .border(
+                    BorderStroke(
+                        AuraBubbleTokens.BorderWidth,
+                        Brush.verticalGradient(AuraBubbleTokens.BorderWellBevel),
+                    ),
+                    AuraSquircleShape(wellRadius - 0.5.dp),
+                )
+        )
+        content()
+    }
+}
+
+/** The resting brand square as a Ruta B chamber: the Aura mark
+ * owns the well, in the primary the proposal gives it; state is
+ * badges. While a delivery confirmation shows, the chamber wears
+ * the confirm family (deep bezel, greened well) and the mark
+ * gives way to the proposal's ringed check. */
 @Composable
 private fun RestingSquare(state: BubblePillState) {
-    AuraGlassSurface(
-        shape = AuraSquircleSmall,
-        shadowElevation = 6.dp,
+    val confirm = state.deliveryConfirm
+    val bezel = if (confirm) {
+        AuraBubbleTokens.SurfaceConfirm
+    } else {
+        AuraBubbleTokens.BezelBase
+    }
+    ChamberSurface(
+        bezel = bezel,
+        well = if (confirm) {
+            AuraBubbleTokens.WellConfirmSurface
+        } else {
+            AuraBubbleTokens.WellSurface
+        },
+        border = if (confirm) {
+            AuraBubbleTokens.BorderConfirm
+        } else {
+            AuraBubbleTokens.BorderOuter
+        },
+        outerShape = AuraSquircleSmall,
+        wellRadius = AuraBubbleTokens.RestingWellRadius,
+        wellGlow = true,
         modifier = Modifier.size(56.dp),
     ) {
-        Box(Modifier.size(56.dp)) {
+        if (confirm) {
+            DeliveryCheckGlyph(Modifier.align(Alignment.Center))
+        } else {
             Icon(
-                painter = painterResource(
-                    if (state.deliveryConfirm) R.drawable.ic_check_circle else R.drawable.ic_aura_mark
-                ),
+                painter = painterResource(R.drawable.ic_aura_mark),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = AuraBubbleTokens.BrandPrimary,
                 modifier = Modifier
                     .size(26.dp)
                     .align(Alignment.Center),
             )
-            if (state.restingBadge) {
-                // 10 dp error dot, 6 dp from the top-end corner.
-                BubbleSurface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .padding(top = 6.dp, end = 6.dp)
+        }
+        if (state.restingBadge) {
+            // The bevel/badge clash the proposal measured, resolved
+            // by mounting: the 10 dp error dot rides a 14 dp
+            // knockout ring in the bezel's own colour, straddling
+            // the top-end corner at the proposal's (-2, -2) offset.
+            // The badge's centre sits 5 dp inside the corner, over
+            // the corner pad where the bezel is diagonally deep —
+            // the well's arc passes ≈11,7 dp from the corner along
+            // the diagonal — and the ring, not the carved bevel, is
+            // the line its edge interrupts, so the 4,5 dp side band
+            // and the well's ring read continuous everywhere except
+            // directly under the badge, where the bezel colour
+            // itself takes over.
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(2.dp, (-2).dp)
+                    .size(14.dp)
+                    .background(bezel, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
                         .size(10.dp)
-                        .align(Alignment.TopEnd),
-                ) {}
+                        .background(AuraBubbleTokens.ErrorDot, CircleShape)
+                )
             }
-            if (state.pasteBadge) {
-                // 18 dp paste badge, 4 dp from the top-start corner.
-                BubbleSurface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 4.dp, start = 4.dp)
-                        .size(18.dp)
-                        .align(Alignment.TopStart),
-                ) {
-                    Box {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_content_paste),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier
-                                .size(10.dp)
-                                .align(Alignment.Center),
-                        )
-                    }
+        }
+        if (state.pasteBadge) {
+            // The 18 dp paste badge, mounted the same way at the
+            // proposal's (-4, -4) offset: its deep-green fill is
+            // ringed 1,5 dp in the bezel's colour, so where it
+            // crosses the well's corner arc (≈5 dp along the
+            // diagonal) the bezel line continues through its own
+            // ring instead of breaking.
+            BubbleSurface(
+                shape = CircleShape,
+                color = AuraBubbleTokens.PasteBadgeSurface,
+                border = BorderStroke(1.5.dp, bezel),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset((-4).dp, (-4).dp)
+                    .size(18.dp),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_content_paste),
+                        contentDescription = null,
+                        tint = AuraBubbleTokens.ConfirmGlyph,
+                        modifier = Modifier.size(9.dp),
+                    )
                 }
             }
         }
     }
 }
 
-/** The active capsule row: [X] · centre pill · [✓]/glow. */
+/** The delivery confirmation's glyph, drawn to the proposal: a
+ * 24 dp ring (1,6 dp, the primary at 38 %) around its check
+ * (2,3 dp, round caps and joins) — the vector the resting square
+ * used to swap in was the filled Material disc, whose solid face
+ * is not this glyph. The check's path is the proposal's tile
+ * check scaled from its 20 dp box to this 24 dp one. */
+@Composable
+private fun DeliveryCheckGlyph(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(24.dp)) {
+        drawCircle(
+            color = AuraBubbleTokens.BrandPrimary.copy(alpha = 0.38f),
+            radius = 9.6.dp.toPx(),
+            style = Stroke(width = 1.6.dp.toPx()),
+        )
+        val check = Path().apply {
+            moveTo(5.0.dp.toPx(), 12.5.dp.toPx())
+            lineTo(9.7.dp.toPx(), 17.2.dp.toPx())
+            lineTo(19.0.dp.toPx(), 7.4.dp.toPx())
+        }
+        drawPath(
+            path = check,
+            color = AuraBubbleTokens.ConfirmGlyph,
+            style = Stroke(
+                width = 2.3.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            ),
+        )
+    }
+}
+
+/** The active capsule row: [X] · centre chamber · [✓]/busy. */
 @Composable
 private fun ActiveCapsule(
     state: BubblePillState,
@@ -233,74 +430,159 @@ private fun ActiveCapsule(
     ) {
         if (state.showsCancel) {
             ActionTile(
-                background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                background = AuraBubbleTokens.SurfaceCancel,
+                border = BorderStroke(
+                    AuraBubbleTokens.BorderWidth,
+                    Brush.verticalGradient(AuraBubbleTokens.BorderCancel),
+                ),
                 onClick = onCancel,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_close),
                     contentDescription = stringResource(R.string.action_cancel),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    tint = AuraBubbleTokens.CancelGlyph,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(Modifier.width(8.dp))
         }
-        AuraGlassSurface(
-            shape = AuraSquircleShape(24.dp),
-            shadowElevation = 6.dp,
-            modifier = Modifier.height(48.dp),
+        ChamberSurface(
+            bezel = AuraBubbleTokens.BezelBase,
+            well = AuraBubbleTokens.WellSurface,
+            outerShape = AuraSquircleShape(24.dp),
+            wellRadius = AuraBubbleTokens.CentreWellRadius,
+            // While processing, the well carries no base glow:
+            // the light there is the processing glow itself.
+            wellGlow = state.glyph != OverlayPillPolicy.Glyph.BUSY,
+            modifier = Modifier
+                .width(AuraBubbleTokens.CentreWidth)
+                .height(48.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 14.dp),
-            ) {
-                val wave = state.glyph == OverlayPillPolicy.Glyph.MIC ||
-                    state.glyph == OverlayPillPolicy.Glyph.BUSY
-                if (wave) {
-                    BubbleWaveform(
-                        level = level,
-                        dimmed = state.glyph == OverlayPillPolicy.Glyph.BUSY,
-                        active = waveformActive,
-                        modifier = Modifier.size(width = 56.dp, height = 24.dp),
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(
-                            when (state.glyph) {
-                                OverlayPillPolicy.Glyph.PASTE -> R.drawable.ic_content_paste
-                                OverlayPillPolicy.Glyph.WARNING -> R.drawable.ic_error
-                                else -> R.drawable.ic_aura_mark
-                            }
-                        ),
-                        contentDescription = null,
-                        tint = if (state.glyph == OverlayPillPolicy.Glyph.WARNING) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
+            val wave = state.glyph == OverlayPillPolicy.Glyph.MIC ||
+                state.glyph == OverlayPillPolicy.Glyph.BUSY
+            if (wave) {
+                if (state.glyph == OverlayPillPolicy.Glyph.BUSY) {
+                    ChamberGlow(Modifier.align(Alignment.Center))
                 }
+                BubbleWaveform(
+                    level = level,
+                    dimmed = state.glyph == OverlayPillPolicy.Glyph.BUSY,
+                    active = waveformActive,
+                    barColor = AuraBubbleTokens.BrandPrimary,
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 24.dp)
+                        .align(Alignment.Center),
+                )
+            } else {
+                Icon(
+                    painter = painterResource(
+                        when (state.glyph) {
+                            OverlayPillPolicy.Glyph.PASTE -> R.drawable.ic_content_paste
+                            OverlayPillPolicy.Glyph.WARNING -> R.drawable.ic_error
+                            else -> R.drawable.ic_aura_mark
+                        }
+                    ),
+                    contentDescription = null,
+                    tint = if (state.glyph == OverlayPillPolicy.Glyph.WARNING) {
+                        AuraBubbleTokens.ErrorDot
+                    } else {
+                        AuraBubbleTokens.CentreGlyph
+                    },
+                    modifier = Modifier
+                        .size(18.dp)
+                        .align(Alignment.Center),
+                )
             }
         }
         if (state.rightCircle != OverlayPillPolicy.RightCircle.HIDDEN) {
             Spacer(Modifier.width(8.dp))
+            val busy = state.rightCircle == OverlayPillPolicy.RightCircle.SPINNER
             ActionTile(
-                background = MaterialTheme.colorScheme.primary,
+                background = if (busy) {
+                    AuraBubbleTokens.SurfaceConfirmBusy
+                } else {
+                    AuraBubbleTokens.SurfaceConfirm
+                },
+                border = BorderStroke(
+                    AuraBubbleTokens.BorderWidth,
+                    Brush.verticalGradient(
+                        if (busy) {
+                            AuraBubbleTokens.BorderConfirmBusy
+                        } else {
+                            AuraBubbleTokens.BorderConfirm
+                        }
+                    ),
+                ),
                 onClick = onConfirm,
             ) {
-                if (state.rightCircle == OverlayPillPolicy.RightCircle.SPINNER) {
-                    ProcessingGlow(color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_check),
-                        contentDescription = stringResource(R.string.action_stop),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                // The busy slot's paint is the proposal's dimmed
+                // check on the busy tone — the glow that used to
+                // live here moved into the centre visor, where the
+                // proposal confines it (see ChamberGlow). The slot
+                // itself, and the tap it still takes, are the
+                // policy's, exactly as when its paint was a spinner
+                // and then a glow.
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = stringResource(R.string.action_stop),
+                    tint = if (busy) {
+                        AuraBubbleTokens.ConfirmGlyphBusy
+                    } else {
+                        AuraBubbleTokens.ConfirmGlyph
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
+    }
+}
+
+/**
+ * The processing glow as the proposal confines it to the centre
+ * visor: the secondary gathered into a solid 10 dp core, a 20 dp
+ * halo at 30 % and a 34 dp halo of the primary at 14 % around it,
+ * breathing on the proposal's 1 800 ms cycle. It paints BEHIND the
+ * dimmed waveform — the wave stays the readout, the glow is its
+ * light. With animations off the glow rests at full strength, the
+ * waveform's own degradation rule.
+ */
+@Composable
+private fun ChamberGlow(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val animate = remember(context) { waveformAnimationsAllowed(context) }
+    val pulse = if (animate) {
+        val transition = rememberInfiniteTransition(label = "chamberGlow")
+        val value by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "chamberGlowPulse",
+        )
+        value
+    } else {
+        1f
+    }
+    Box(modifier.size(34.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .alpha(0.14f * pulse)
+                .background(AuraBubbleTokens.BrandPrimary, CircleShape)
+        )
+        Box(
+            Modifier
+                .size(20.dp)
+                .alpha(0.30f * pulse)
+                .background(AuraBubbleTokens.BrandSecondary, CircleShape)
+        )
+        Box(
+            Modifier
+                .size(10.dp)
+                .background(AuraBubbleTokens.BrandSecondary, CircleShape)
+        )
     }
 }
 
@@ -310,7 +592,9 @@ private fun ActiveCapsule(
  * into a glowing core, a halo breathing around a solid centre.
  * The slot itself (and the tap it still takes) is the policy's;
  * only the paint changed. With animations off the glow rests at
- * full strength, the waveform's own degradation rule.
+ * full strength, the waveform's own degradation rule. Its one
+ * remaining caller is the card's header; the pill's busy paint is
+ * [ChamberGlow] since Ruta B.
  */
 @Composable
 internal fun ProcessingGlow(
@@ -353,57 +637,67 @@ internal fun ProcessingGlow(
 }
 
 /** The M8 safety net's tile: the capsule's neutral-tile register
- * (48 dp, surfaceVariant) carrying the copy glyph in the resting
- * glyphs' tint, sitting to the LEFT of the resting square for the
- * post-delivery window — Wispr Flow's gesture: the copy affordance
- * where the finger already is, next to the record surface. Once the
- * copy lands, the glyph becomes the check in the primary colour
- * (#A5D48B) for the rest of the window; the square itself — mark,
- * badges — is untouched, and the tile is gone when the window
- * closes. Its tap is consumed by the same `clickable` pattern as the
- * capsule tiles, so the host view's listener never sees it. */
+ * (48 dp, the family's flat cancel tone) carrying the copy glyph
+ * in the secondary, sitting to the LEFT of the resting square for
+ * the post-delivery window — Wispr Flow's gesture: the copy
+ * affordance where the finger already is, next to the record
+ * surface. Once the copy lands, the glyph becomes the check in
+ * the primary colour (#A5D48B) for the rest of the window (§11.1),
+ * and the square itself — mark, badges — is untouched; the tile
+ * is gone when the window closes. Its tap is consumed by the same
+ * `clickable` pattern as the capsule tiles, so the host view's
+ * listener never sees it. */
 @Composable
 private fun CopyCircle(
     copied: Boolean,
     onClick: () -> Unit,
 ) {
     ActionTile(
-        background = MaterialTheme.colorScheme.surfaceVariant,
+        background = AuraBubbleTokens.SurfaceCopy,
+        border = BorderStroke(
+            AuraBubbleTokens.BorderWidth,
+            Brush.verticalGradient(AuraBubbleTokens.BorderCopy),
+        ),
         onClick = onClick,
     ) {
         if (copied) {
             Icon(
                 painter = painterResource(R.drawable.ic_check),
                 contentDescription = stringResource(R.string.a11y_copied_to_clipboard),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = AuraBubbleTokens.BrandPrimary,
                 modifier = Modifier.size(20.dp),
             )
         } else {
             Icon(
                 painter = painterResource(R.drawable.ic_content_copy),
                 contentDescription = stringResource(R.string.floating_bubble_copy_last),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp),
+                tint = AuraBubbleTokens.BrandSecondary,
+                modifier = Modifier.size(19.dp),
             )
         }
     }
 }
 
-/** One 48 dp action tile, in the exact squircle the approved
- * reference (2026-12-24) gives every touchable. `clickable` is the
+/** One 48 dp action tile, a flat single plane of the Ruta B
+ * family in the exact squircle at the proposal's 14 dp radius,
+ * under the family's tinted 12 dp shadow. `clickable` is the
  * Compose counterpart of today's clickable wrappers: the tap is
  * consumed here and never reaches the host view's touch listener,
  * as with the XML circles it replaces. */
 @Composable
 private fun ActionTile(
-    background: androidx.compose.ui.graphics.Color,
+    background: Color,
+    border: BorderStroke,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     BubbleSurface(
-        shape = AuraSquircleSmall,
+        shape = AuraSquircleShape(14.dp),
         color = background,
-        shadowElevation = 6.dp,
+        shadowElevation = AuraBubbleTokens.Elevation,
+        spotColor = AuraBubbleTokens.SpotShadowColor,
+        ambientColor = AuraBubbleTokens.AmbientShadowColor,
+        border = border,
         modifier = Modifier
             .size(48.dp)
             .clickable(onClick = onClick),
@@ -430,6 +724,7 @@ internal fun BubbleWaveform(
     active: Boolean = true,
     recording: Boolean = true,
     modifier: Modifier = Modifier,
+    barColor: Color? = null,
 ) {
     val context = LocalContext.current
     val animate = remember(context) { waveformAnimationsAllowed(context) }
@@ -495,7 +790,7 @@ internal fun BubbleWaveform(
         }
     }
 
-    val barColor = if (recording) {
+    val paint = barColor ?: if (recording) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -522,7 +817,7 @@ internal fun BubbleWaveform(
             val left = start + i * (barWidth + gap)
             val weight = WaveformEnvelope.weight(i, count)
             drawRoundRect(
-                color = barColor,
+                color = paint,
                 topLeft = Offset(left, centerY - height / 2f),
                 size = Size(barWidth, height),
                 cornerRadius = CornerRadius(radius, radius),

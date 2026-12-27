@@ -51,7 +51,11 @@ import androidx.compose.ui.unit.dp
  * same chain minus the pointer node. Tonal elevation is not
  * applied: every call site passes fully resolved colours and
  * Surface's default tonal elevation is 0 dp, where its overlay is
- * the identity.
+ * the identity. The shadow's colours ride the same graphicsLayer
+ * ([spotColor] / [ambientColor], `Color.Unspecified` = the
+ * platform default) — the Ruta B tiles (2026-12-27) are the first
+ * callers that tint theirs, per
+ * [com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens].
  *
  * Pinned by `BubbleTouchDispatchContractTest`: no file in this
  * window may compose a Material3 `Surface`, and this file may never
@@ -63,6 +67,8 @@ fun BubbleSurface(
     color: Color,
     modifier: Modifier = Modifier,
     shadowElevation: Dp = 0.dp,
+    spotColor: Color = Color.Unspecified,
+    ambientColor: Color = Color.Unspecified,
     border: BorderStroke? = null,
     content: @Composable () -> Unit,
 ) {
@@ -72,6 +78,8 @@ fun BubbleSurface(
             modifier
                 .graphicsLayer {
                     this.shadowElevation = shadowPx
+                    this.spotShadowColor = spotColor
+                    this.ambientShadowColor = ambientColor
                     this.shape = shape
                     clip = false
                 }
