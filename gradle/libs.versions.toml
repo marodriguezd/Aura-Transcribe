@@ -56,7 +56,7 @@ securityCrypto = "1.1.0-alpha06"
 # arm64-v8a + x86_64 native libraries (the app ships arm64-v8a).
 litertlm = "0.20.1"
 junit = "4.13.2"
-json = "20240303"
+json = "20261213"
 kotlin = "2.5.0"
 # Jetpack Compose BOM: pins every Compose library version (this BOM maps to
 # UI 1.13.1 and Material3 1.5.0), so the Compose libraries below carry no
