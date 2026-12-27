@@ -608,6 +608,95 @@ object NeuroSymbolicHarness {
         return VerificationResult(candidate, Verdict.ACCEPTED)
     }
 
+    /** Widest window the segmented echo retry asks the local model to
+     *  refine at once: the scale of the short dictations that refine
+     *  reliably (the ~110–160 character range), and the widest input
+     *  [isUnpunctuatedEcho] can act on — a text no wider than one
+     *  window cannot be segmented, so a retry would only repeat the
+     *  same generation at the same scale. */
+    const val ECHO_RETRY_SEGMENT_MAX_CHARS: Int = 160
+
+    /** Sentence punctuation in the shipped languages' scripts:
+     *  closing marks and commas, Latin and CJK forms. A text carrying
+     *  any of these is already structured; colons and semicolons do
+     *  not count (a clock time's colon is not sentence structure). */
+    private const val SENTENCE_PUNCTUATION: String = ".!?…,、。！？，"
+
+    /**
+     * The unpunctuated-echo detector: a quality gate of the local
+     * stage, deliberately OUTSIDE [postVerify] — an echo is faithful
+     * by definition, so the verifier accepts it, and the verifier's
+     * semantics stay untouched. Fires only when all of these hold:
+     *
+     * 1. the candidate's word sequence is identical to the input's
+     *    (the harness's word tokens, lowercased but with diacritics
+     *    intact: a capitalisation-only copy still counts as the same
+     *    words, while a candidate that restores accents or swaps a
+     *    word has different words and is not an echo by this measure);
+     * 2. the input is long enough to segment (wider than
+     *    [ECHO_RETRY_SEGMENT_MAX_CHARS]) and carries no sentence
+     *    punctuation at all — zero closing marks and zero commas, the
+     *    calibration the clip1 battery pins: at 335 characters the
+     *    measured echo had none, while any structured input (even one
+     *    comma the deterministic stage placed) makes an identical-word
+     *    answer plausibly the correct faithful output, so the
+     *    detector stays silent rather than downgrade a good
+     *    refinement to the deterministic text;
+     * 3. the candidate adds no sentence punctuation either.
+     *
+     * An already-punctuated input never fires: there the echo IS the
+     * correct answer. Voice-edit mode never reaches the detector —
+     * the local stage does not call it there.
+     */
+    @JvmStatic
+    fun isUnpunctuatedEcho(input: String?, candidate: String?): Boolean {
+        if (input == null || candidate == null) return false
+        if (input.length <= ECHO_RETRY_SEGMENT_MAX_CHARS) return false
+        if (containsSentencePunctuation(input)) return false
+        if (containsSentencePunctuation(candidate)) return false
+        val inputWords = extractLowerWords(input)
+        if (inputWords.isEmpty()) return false
+        return inputWords == extractLowerWords(candidate)
+    }
+
+    private fun containsSentencePunctuation(text: String): Boolean {
+        for (c in text) {
+            if (SENTENCE_PUNCTUATION.indexOf(c) >= 0) return true
+        }
+        return false
+    }
+
+    /**
+     * The echo retry's windows: [text] cut at word boundaries into
+     * segments of at most [ECHO_RETRY_SEGMENT_MAX_CHARS] characters,
+     * words joined by single spaces. A single word wider than the
+     * window forms its own segment (it cannot be cut). Joining the
+     * segments with single spaces reproduces a whitespace-normalised
+     * text exactly.
+     */
+    @JvmStatic
+    fun splitIntoRetrySegments(text: String?): List<String> {
+        if (text == null || text.isEmpty()) return Collections.emptyList()
+        val segments = ArrayList<String>()
+        val current = StringBuilder()
+        for (word in text.split(Regex("\\s+"))) {
+            if (word.isEmpty()) continue
+            if (current.isEmpty()) {
+                current.append(word)
+            } else if (current.length + 1 + word.length <=
+                ECHO_RETRY_SEGMENT_MAX_CHARS
+            ) {
+                current.append(' ').append(word)
+            } else {
+                segments.add(current.toString())
+                current.setLength(0)
+                current.append(word)
+            }
+        }
+        if (current.isNotEmpty()) segments.add(current.toString())
+        return segments
+    }
+
     /** Minimum bag-of-words Dice similarity for an output sentence to
      *  count as the same sentence as an input sentence in the order
      *  guard. Low enough that legitimate cleanup (fillers dropped,
