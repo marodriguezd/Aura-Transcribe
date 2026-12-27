@@ -1,7 +1,11 @@
 package com.marodriguezd.auratranscribe;
 
+import kotlin.jvm.functions.Function0;
+import kotlin.reflect.KClass;
+
 import okhttp3.Call;
 import okhttp3.Callback;
+import okhttp3.EventListener;
 import okhttp3.Request;
 import okhttp3.Response;
 import okio.Timeout;
@@ -53,6 +57,32 @@ public class CallRegistryTest {
         @Override
         public Timeout timeout() {
             return new Timeout();
+        }
+
+        // OkHttp 5 added these five members to the Call interface; the fake
+        // carries no tags and ignores event listeners.
+        @Override
+        public void addEventListener(EventListener eventListener) {
+        }
+
+        @Override
+        public <T> T tag(KClass<T> type) {
+            return null;
+        }
+
+        @Override
+        public <T> T tag(Class<? extends T> type) {
+            return null;
+        }
+
+        @Override
+        public <T> T tag(KClass<T> type, Function0<? extends T> computeIfAbsent) {
+            return computeIfAbsent.invoke();
+        }
+
+        @Override
+        public <T> T tag(Class<T> type, Function0<? extends T> computeIfAbsent) {
+            return computeIfAbsent.invoke();
         }
 
         @Override

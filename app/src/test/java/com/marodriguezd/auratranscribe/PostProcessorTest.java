@@ -18,9 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.Dns;
 import okhttp3.OkHttpClient;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -192,7 +192,7 @@ public class PostProcessorTest {
         // Never leak a test-scaled client into the next test: restore the
         // lazy production client regardless of which test ran.
         PostProcessor.resetSharedClientForTests();
-        server.shutdown();
+        server.close();
     }
 
     private static String completionJson(String content) {
@@ -247,8 +247,8 @@ public class PostProcessorTest {
 
         // A delayed response keeps the request observable in-flight; the
         // server-side recording lets us assert the exact payload.
-        server.enqueue(new MockResponse().setBodyDelay(1, TimeUnit.SECONDS)
-                .setBody(completionJson("texto refinado")));
+        server.enqueue(new MockResponse.Builder().bodyDelay(1, TimeUnit.SECONDS)
+                .body(completionJson("texto refinado")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -272,10 +272,10 @@ public class PostProcessorTest {
 
         RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(request);
-        assertEquals("/v1/chat/completions", request.getPath());
-        assertEquals("Bearer test-key", request.getHeader("Authorization"));
+        assertEquals("/v1/chat/completions", request.getTarget());
+        assertEquals("Bearer test-key", request.getHeaders().get("Authorization"));
 
-        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        JSONObject body = new JSONObject(request.getBody().utf8());
         assertFalse("stream must be explicitly false", body.getBoolean("stream"));
         assertEquals("test-model", body.getString("model"));
 
@@ -298,7 +298,7 @@ public class PostProcessorTest {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
         settings.prompt = "Just fix grammar.";
-        server.enqueue(new MockResponse().setBody(completionJson("fixed")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("fixed")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -310,7 +310,7 @@ public class PostProcessorTest {
 
         RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(request);
-        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        JSONObject body = new JSONObject(request.getBody().utf8());
         // One temperature standard on both refinement paths: the cloud
         // payload pins the same low value the local sampler uses,
         // instead of inheriting the provider's default.
@@ -327,7 +327,7 @@ public class PostProcessorTest {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
         settings.prompt = "Just fix grammar.";
-        server.enqueue(new MockResponse().setBody(completionJson("fixed")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("fixed")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -338,7 +338,7 @@ public class PostProcessorTest {
         assertEquals("ok:fixed", outcome.get());
 
         RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
-        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        JSONObject body = new JSONObject(request.getBody().utf8());
         JSONArray messages = body.getJSONArray("messages");
         assertEquals("raw text", messages.getJSONObject(messages.length() - 1).getString("content"));
     }
@@ -347,7 +347,7 @@ public class PostProcessorTest {
     public void emptyResultTextReportsError() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(completionJson("   ")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("   ")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -361,8 +361,8 @@ public class PostProcessorTest {
     public void nullContentReportsEmptyResponseInsteadOfParseFailure() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(
-                "{\"choices\":[{\"message\":{\"content\":null}}]}"));
+        server.enqueue(new MockResponse.Builder().body(
+                "{\"choices\":[{\"message\":{\"content\":null}}]}").build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -377,7 +377,7 @@ public class PostProcessorTest {
         FakeSettings settings = new FakeSettings();
         settings.enabled = false;
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(completionJson("POSTPROCESS_DIAGNOSTIC_OK")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("POSTPROCESS_DIAGNOSTIC_OK")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -388,7 +388,7 @@ public class PostProcessorTest {
         assertEquals("ok:POSTPROCESS_DIAGNOSTIC_OK", outcome.get());
         RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(request);
-        JSONObject body = new JSONObject(request.getBody().readUtf8());
+        JSONObject body = new JSONObject(request.getBody().utf8());
         assertFalse("diagnostic request must remain non-streaming", body.getBoolean("stream"));
         String payload = body.toString();
         assertTrue("diagnostic marker instruction must be sent",
@@ -401,8 +401,8 @@ public class PostProcessorTest {
     public void providerErrorMessageRedactsCredentialLikeValues() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setResponseCode(401).setBody(
-                "{\"error\":{\"message\":\"invalid Bearer sk-secret-token\"}}"));
+        server.enqueue(new MockResponse.Builder().code(401).body(
+                "{\"error\":{\"message\":\"invalid Bearer sk-secret-token\"}}").build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -450,8 +450,8 @@ public class PostProcessorTest {
         try {
             FakeSettings settings = new FakeSettings();
             settings.url = server.url("/").toString();
-            server.enqueue(new MockResponse().setHeadersDelay(5, TimeUnit.SECONDS)
-                    .setBody(completionJson("late")));
+            server.enqueue(new MockResponse.Builder().headersDelay(5, TimeUnit.SECONDS)
+                    .body(completionJson("late")).build());
 
             CountDownLatch done = new CountDownLatch(1);
             AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -546,8 +546,8 @@ public class PostProcessorTest {
     public void httpErrorReportsApiError() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setResponseCode(500).setBody(
-                "{\"error\":{\"message\":\"provider says model is unavailable\"}}"));
+        server.enqueue(new MockResponse.Builder().code(500).body(
+                "{\"error\":{\"message\":\"provider says model is unavailable\"}}").build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -562,7 +562,7 @@ public class PostProcessorTest {
     public void malformedJsonReportsParseError() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody("this is not json"));
+        server.enqueue(new MockResponse.Builder().body("this is not json").build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -577,8 +577,8 @@ public class PostProcessorTest {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
         // Slow response so we can flip the toggle while the request flies.
-        server.enqueue(new MockResponse().setBodyDelay(1, TimeUnit.SECONDS)
-                .setBody(completionJson("refined")));
+        server.enqueue(new MockResponse.Builder().bodyDelay(1, TimeUnit.SECONDS)
+                .body(completionJson("refined")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -595,7 +595,7 @@ public class PostProcessorTest {
     public void exactlyOneFinalDeliveryPerRequest() throws Exception {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(completionJson("once")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("once")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicInteger deliveries = new AtomicInteger(0);
@@ -773,7 +773,7 @@ public class PostProcessorTest {
         try {
             AsyncCredentialSettings settings = new AsyncCredentialSettings(credentialThread);
             settings.url = server.url("/").toString();
-            server.enqueue(new MockResponse().setBody(completionJson("refined")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("refined")).build());
 
             CountDownLatch done = new CountDownLatch(1);
             CountingCallback callback = new CountingCallback(done);
@@ -786,7 +786,7 @@ public class PostProcessorTest {
 
             RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull("the request is sent once the read answers", request);
-            assertEquals("Bearer test-key", request.getHeader("Authorization"));
+            assertEquals("Bearer test-key", request.getHeaders().get("Authorization"));
             assertEquals("no second request", null,
                     server.takeRequest(200, TimeUnit.MILLISECONDS));
         } finally {
@@ -827,7 +827,7 @@ public class PostProcessorTest {
 
             // A live surface afterwards is served normally: the dropped callback did
             // not poison the processor or the credential source.
-            server.enqueue(new MockResponse().setBody(completionJson("refined")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("refined")).build());
             settings.gate = null;
             settings.continuationRan = null;
             alive.set(true);
@@ -890,7 +890,7 @@ public class PostProcessorTest {
             AsyncCredentialSettings settings = new AsyncCredentialSettings(credentialThread);
             settings.url = server.url("/").toString();
             settings.gate = new CountDownLatch(1);
-            server.enqueue(new MockResponse().setBody(completionJson("refined")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("refined")).build());
 
             AtomicInteger currentOpId = new AtomicInteger(1);
             PostProcessor first = new PostProcessor(settings, null,
@@ -917,7 +917,7 @@ public class PostProcessorTest {
             RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull("exactly one request, for the newer transcript", request);
             assertTrue("the request must carry the newer transcript",
-                    request.getBody().readUtf8().contains("fresh"));
+                    request.getBody().utf8().contains("fresh"));
             assertEquals("no request for the superseded transcript", null,
                     server.takeRequest(200, TimeUnit.MILLISECONDS));
         } finally {
@@ -935,8 +935,8 @@ public class PostProcessorTest {
         try {
             AsyncCredentialSettings settings = new AsyncCredentialSettings(credentialThread);
             settings.url = server.url("/").toString();
-            server.enqueue(new MockResponse().setBodyDelay(500, TimeUnit.MILLISECONDS)
-                    .setBody(completionJson("refined")));
+            server.enqueue(new MockResponse.Builder().bodyDelay(500, TimeUnit.MILLISECONDS)
+                    .body(completionJson("refined")).build());
 
             AtomicInteger currentOpId = new AtomicInteger(1);
             final int opId = 1;
@@ -1002,7 +1002,7 @@ public class PostProcessorTest {
 
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(body.toString()));
+        server.enqueue(new MockResponse.Builder().body(body.toString()).build());
 
         CountDownLatch done = new CountDownLatch(1);
         CountingCallback callback = new CountingCallback(done);
@@ -1021,7 +1021,7 @@ public class PostProcessorTest {
         for (int i = 0; i < cap + 1; i++) body.append('a');
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
-        server.enqueue(new MockResponse().setBody(body.toString()));
+        server.enqueue(new MockResponse.Builder().body(body.toString()).build());
 
         CountDownLatch done = new CountDownLatch(1);
         CountingCallback callback = new CountingCallback(done);
@@ -1041,7 +1041,7 @@ public class PostProcessorTest {
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
         // Chunked transfer: no Content-Length header.
-        server.enqueue(new MockResponse().setChunkedBody(body.toString(), 4096));
+        server.enqueue(new MockResponse.Builder().chunkedBody(body.toString(), 4096).build());
 
         CountDownLatch done = new CountDownLatch(1);
         CountingCallback callback = new CountingCallback(done);
@@ -1078,11 +1078,11 @@ public class PostProcessorTest {
             // Same IP, different host name: OkHttp treats it as another origin.
             java.net.URL targetUrl = target.url("/")
                     .newBuilder().host(otherHost).build().url();
-            target.enqueue(new MockResponse()
-                    .setBody(completionJson("refined elsewhere")));
-            server.enqueue(new MockResponse()
-                    .setResponseCode(307)
-                    .setHeader("Location", targetUrl.toString()));
+            target.enqueue(new MockResponse.Builder()
+                    .body(completionJson("refined elsewhere")).build());
+            server.enqueue(new MockResponse.Builder()
+                    .code(307)
+                    .setHeader("Location", targetUrl.toString()).build());
 
             FakeSettings settings = new FakeSettings();
             settings.url = server.url("/").toString();
@@ -1098,14 +1098,14 @@ public class PostProcessorTest {
 
             RecordedRequest original = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull(original);
-            assertEquals("Bearer test-key", original.getHeader("Authorization"));
+            assertEquals("Bearer test-key", original.getHeaders().get("Authorization"));
 
             RecordedRequest followed = target.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull("the redirect must be followed", followed);
             assertNull("the credential must NOT cross the origin boundary",
-                    followed.getHeader("Authorization"));
+                    followed.getHeaders().get("Authorization"));
         } finally {
-            target.shutdown();
+            target.close();
             PostProcessor.resetSharedClientForTests();
         }
     }
@@ -1115,10 +1115,10 @@ public class PostProcessorTest {
         // Documents the deliberate policy: redirects within the SAME host keep
         // the credential (common behind provider gateways); only cross-host
         // redirects drop it. Both tests together pin the exact policy.
-        server.enqueue(new MockResponse()
-                .setResponseCode(307)
-                .setHeader("Location", server.url("/internal").toString()));
-        server.enqueue(new MockResponse().setBody(completionJson("same origin")));
+        server.enqueue(new MockResponse.Builder()
+                .code(307)
+                .setHeader("Location", server.url("/internal").toString()).build());
+        server.enqueue(new MockResponse.Builder().body(completionJson("same origin")).build());
 
         FakeSettings settings = new FakeSettings();
         settings.url = server.url("/").toString();
@@ -1135,7 +1135,7 @@ public class PostProcessorTest {
         assertNotNull(original);
         RecordedRequest followed = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(followed);
-        assertEquals("Bearer test-key", followed.getHeader("Authorization"));
+        assertEquals("Bearer test-key", followed.getHeaders().get("Authorization"));
     }
 
     // DictationContext placeholders & single-pass substitution
@@ -1150,7 +1150,7 @@ public class PostProcessorTest {
         DictationContext ctx = DictationContext.of(
                 "com.example.mail", "Hi team, ", "old draft");
 
-        server.enqueue(new MockResponse().setBody(completionJson("refined one")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("refined one")).build());
         CountDownLatch firstDone = new CountDownLatch(1);
         AtomicReference<String> firstOutcome = new AtomicReference<>("pending");
         newProcessor(settings, new Object()).process("hello world",
@@ -1158,9 +1158,9 @@ public class PostProcessorTest {
         assertTrue(firstDone.await(5, TimeUnit.SECONDS));
         RecordedRequest legacyReq = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(legacyReq);
-        String legacyBody = legacyReq.getBody().readUtf8();
+        String legacyBody = legacyReq.getBody().utf8();
 
-        server.enqueue(new MockResponse().setBody(completionJson("refined two")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("refined two")).build());
         CountDownLatch secondDone = new CountDownLatch(1);
         AtomicReference<String> secondOutcome = new AtomicReference<>("pending");
         newProcessor(settings, new Object()).process("hello world", ctx,
@@ -1168,7 +1168,7 @@ public class PostProcessorTest {
         assertTrue(secondDone.await(5, TimeUnit.SECONDS));
         RecordedRequest contextReq = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(contextReq);
-        String contextBody = contextReq.getBody().readUtf8();
+        String contextBody = contextReq.getBody().utf8();
 
         assertEquals("payload must be byte-for-byte identical when new placeholders are unused",
                 legacyBody, contextBody);
@@ -1182,7 +1182,7 @@ public class PostProcessorTest {
 
         DictationContext ctx = DictationContext.of(
                 "com.whatsapp", "See you at ", "noon");
-        server.enqueue(new MockResponse().setBody(completionJson("3pm")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("3pm")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -1194,7 +1194,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         JSONArray messages = body.getJSONArray("messages");
         assertEquals(2, messages.length());
         assertEquals("App: com.whatsapp\nBefore: See you at \nSelected: noon\nTranscript: three pm",
@@ -1211,7 +1211,7 @@ public class PostProcessorTest {
         settings.prompt = "App=${app_package} Before=${text_before} Selected=${selected_text}";
 
         DictationContext ctx = DictationContext.of("com.example.notes", "Intro: ", "old");
-        server.enqueue(new MockResponse().setBody(completionJson("new text")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("new text")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -1223,7 +1223,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         JSONArray messages = body.getJSONArray("messages");
         assertEquals(2, messages.length());
         assertEquals("App=com.example.notes Before=Intro:  Selected=old",
@@ -1242,7 +1242,7 @@ public class PostProcessorTest {
                 "literal ${output} and ${selected_text}",
                 "literal ${text_before} and ${app_package}");
         String transcript = "say ${text_before} and ${selected_text} and ${output}";
-        server.enqueue(new MockResponse().setBody(completionJson("ok")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("ok")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -1254,7 +1254,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals(
                 "Before=[literal ${output} and ${selected_text}] "
@@ -1274,7 +1274,7 @@ public class PostProcessorTest {
                 "Price is $100 \\ $0 \\1",
                 "C:\\Users\\$1\\file");
         String transcript = "Total $99.50 \\ $1 \\\\ end";
-        server.enqueue(new MockResponse().setBody(completionJson("cleaned")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("cleaned")).build());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
@@ -1286,7 +1286,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals(
                 "Pkg=com.example.app|Before=Price is $100 \\ $0 \\1|"
@@ -1303,7 +1303,7 @@ public class PostProcessorTest {
         settings.prompt = "Global prompt: ${output}";
         settings.appPrompts.put("com.google.android.gm", "Email prompt: ${output}");
 
-        server.enqueue(new MockResponse().setBody(completionJson("Dear team,")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("Dear team,")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         DictationContext ctx = DictationContext.of("com.google.android.gm", "", "");
@@ -1315,7 +1315,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         String system = body.getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Email prompt: dear team", system);
     }
@@ -1348,7 +1348,7 @@ public class PostProcessorTest {
             settings.prompt = "Global prompt: ${output}";
 
             // Case 1: unmapped package -> global fallback.
-            server.enqueue(new MockResponse().setBody(completionJson("one")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("one")).build());
             CountDownLatch done1 = new CountDownLatch(1);
             AtomicReference<String> out1 = new AtomicReference<>("pending");
             newProcessor(settings, new Object()).process("hello",
@@ -1358,11 +1358,11 @@ public class PostProcessorTest {
             RecordedRequest req1 = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull(req1);
             assertEquals("Global prompt: hello",
-                    new JSONObject(req1.getBody().readUtf8())
+                    new JSONObject(req1.getBody().utf8())
                             .getJSONArray("messages").getJSONObject(0).getString("content"));
 
             // Case 2: mapped profile deleted -> global fallback.
-            server.enqueue(new MockResponse().setBody(completionJson("two")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("two")).build());
             CountDownLatch done2 = new CountDownLatch(1);
             AtomicReference<String> out2 = new AtomicReference<>("pending");
             newProcessor(settings, new Object()).process("world",
@@ -1372,11 +1372,11 @@ public class PostProcessorTest {
             RecordedRequest req2 = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull(req2);
             assertEquals("Global prompt: world",
-                    new JSONObject(req2.getBody().readUtf8())
+                    new JSONObject(req2.getBody().utf8())
                             .getJSONArray("messages").getJSONObject(0).getString("content"));
 
             // Case 3: mapped profile exists -> mapped profile wins.
-            server.enqueue(new MockResponse().setBody(completionJson("three")));
+            server.enqueue(new MockResponse.Builder().body(completionJson("three")).build());
             CountDownLatch done3 = new CountDownLatch(1);
             AtomicReference<String> out3 = new AtomicReference<>("pending");
             newProcessor(settings, new Object()).process("status",
@@ -1386,7 +1386,7 @@ public class PostProcessorTest {
             RecordedRequest req3 = server.takeRequest(2, TimeUnit.SECONDS);
             assertNotNull(req3);
             assertEquals("Work prompt: status",
-                    new JSONObject(req3.getBody().readUtf8())
+                    new JSONObject(req3.getBody().utf8())
                             .getJSONArray("messages").getJSONObject(0).getString("content"));
         } finally {
             for (java.io.File f : tempDir.listFiles() != null ? tempDir.listFiles() : new java.io.File[0]) {
@@ -1409,7 +1409,7 @@ public class PostProcessorTest {
         settings.voiceEditEnabled = true;
         settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
 
-        server.enqueue(new MockResponse().setBody(completionJson("Hello world")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("Hello world")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         DictationContext ctx = DictationContext.of("com.example.notes", "", "Hola mundo");
@@ -1421,7 +1421,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        JSONObject body = new JSONObject(req.getBody().readUtf8());
+        JSONObject body = new JSONObject(req.getBody().utf8());
         JSONArray messages = body.getJSONArray("messages");
         assertEquals("VOICE_EDIT Selected=[Hola mundo] Command=[translate to English]",
                 messages.getJSONObject(0).getString("content"));
@@ -1438,7 +1438,7 @@ public class PostProcessorTest {
         settings.voiceEditEnabled = true;
         settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
 
-        server.enqueue(new MockResponse().setBody(completionJson("custom result")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("custom result")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         DictationContext ctx = DictationContext.of("com.example.notes", "", "original");
@@ -1450,7 +1450,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        String system = new JSONObject(req.getBody().readUtf8())
+        String system = new JSONObject(req.getBody().utf8())
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("CUSTOM_SEL Selected=[original] Out=[make shorter]", system);
     }
@@ -1463,7 +1463,7 @@ public class PostProcessorTest {
         settings.voiceEditEnabled = false;
         settings.voiceEditPrompt = "VOICE_EDIT Selected=[${selected_text}] Command=[${output}]";
 
-        server.enqueue(new MockResponse().setBody(completionJson("normal result")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("normal result")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         DictationContext ctx = DictationContext.of("com.example.notes", "", "selected words");
@@ -1475,7 +1475,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        String system = new JSONObject(req.getBody().readUtf8())
+        String system = new JSONObject(req.getBody().utf8())
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Normal prompt: dictated words", system);
     }
@@ -1487,7 +1487,7 @@ public class PostProcessorTest {
         settings.voiceEditEnabled = true;
         settings.voiceEditPrompt = "Sel=[${selected_text}] Cmd=[${output}]";
 
-        server.enqueue(new MockResponse().setBody(completionJson("safe")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("safe")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         DictationContext ctx = DictationContext.of(
@@ -1500,7 +1500,7 @@ public class PostProcessorTest {
 
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        String system = new JSONObject(req.getBody().readUtf8())
+        String system = new JSONObject(req.getBody().utf8())
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Sel=[literal ${output} token] Cmd=[keep ${selected_text} literal]",
                 system);
@@ -1519,7 +1519,7 @@ public class PostProcessorTest {
         // The no-context overload is what RecognizeActivity,
         // VoiceRecognitionService and TranscribeFileActivity call: the
         // active style context must still reach the provider.
-        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("refined")).build());
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>("pending");
         newProcessor(settings, new Object()).process("hello",
@@ -1528,7 +1528,7 @@ public class PostProcessorTest {
         assertEquals("ok:refined", outcome.get());
         RecordedRequest req = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req);
-        String system = new JSONObject(req.getBody().readUtf8())
+        String system = new JSONObject(req.getBody().utf8())
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Context prompt: hello", system);
 
@@ -1536,7 +1536,7 @@ public class PostProcessorTest {
         // back to the global profile, exactly as the resolution contract
         // promises.
         settings.appPrompts.remove("");
-        server.enqueue(new MockResponse().setBody(completionJson("refined")));
+        server.enqueue(new MockResponse.Builder().body(completionJson("refined")).build());
         CountDownLatch done2 = new CountDownLatch(1);
         AtomicReference<String> outcome2 = new AtomicReference<>("pending");
         newProcessor(settings, new Object()).process("hello",
@@ -1544,7 +1544,7 @@ public class PostProcessorTest {
         assertTrue(done2.await(5, TimeUnit.SECONDS));
         RecordedRequest req2 = server.takeRequest(2, TimeUnit.SECONDS);
         assertNotNull(req2);
-        String system2 = new JSONObject(req2.getBody().readUtf8())
+        String system2 = new JSONObject(req2.getBody().utf8())
                 .getJSONArray("messages").getJSONObject(0).getString("content");
         assertEquals("Global prompt: hello", system2);
     }

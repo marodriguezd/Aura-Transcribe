@@ -84,7 +84,7 @@ tests in `scripts/test_check_repo_hygiene.py`.
 | Material Components | 1.14.0 | `gradle/libs.versions.toml` |
 | Haze | 2.2.0 — the glass kit's intra-window backdrop capture/blur (Apache-2.0; adopted 2026-12-19 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4); consumed only through the kit (`ui/theme/GlassBackdrop.kt`, `AuraGlassSurface`) | `gradle/libs.versions.toml` |
 | LiteRT-LM | 0.20.1 — the local LLM's only engine runtime (Apache-2.0; adopted 2026-12-25 under the maintainer's library policy, vulnerability check recorded in THIRD_PARTY_NOTICES.md §4), serving `.litertlm` models behind the `LocalLlmRunner` seam (`LiteRtLlmBridge`/`LocalLlmRouter`, pieces M2/M4); pinned deliberately — 0.20.1 is the version Project Mountain has proven on-device and 0.21.0 has a consumer-reported manifest-merge error (escoba M1 file) | `gradle/libs.versions.toml` |
-| OkHttp | 4.12.0 | `gradle/libs.versions.toml` |
+| OkHttp | 5.5.1 | `gradle/libs.versions.toml` |
 | ML Kit Translate | 17.0.3 — **do not downgrade**: 17.0.2 ships a 4 KB-aligned `libtranslate_jni.so` | `gradle/libs.versions.toml` (comment) |
 | security-crypto | 1.1.0-alpha06 (legacy key migration reads only) | `gradle/libs.versions.toml` |
 | kotlin-stdlib constraint | 2.5.0 (aligns transitive stubs; the build fails on duplicate classes without it) | `app/build.gradle.kts` `constraints` |

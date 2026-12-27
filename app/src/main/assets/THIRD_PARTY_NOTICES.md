@@ -292,11 +292,13 @@ line; 0.0.1-alpha16 is the latest published and the version the
 official documentation pairs with AGP >= 8.5 — the pin is deliberate
 and moves only with the AGP line it serves.
 
-`okhttp` 4.12.0 also packages `okhttp3/internal/publicsuffix/publicsuffixes.gz`,
-compiled from **The Public Suffix List**, which is distributed under the
-**Mozilla Public License 2.0** (MPL-2.0). OkHttp's own `NOTICE` for it travels
-inside the APK/AAB at `okhttp3/internal/publicsuffix/NOTICE` and is reproduced
-verbatim as [`licenses/okhttp-NOTICE.txt`](licenses/okhttp-NOTICE.txt). The
+`okhttp` 5.5.1 also packages the Public Suffix List data (in the Android
+artifact, the asset `assets/PublicSuffixDatabase.list`), compiled from
+**The Public Suffix List**, which is distributed under the
+**Mozilla Public License 2.0** (MPL-2.0). The `NOTICE` OkHttp published for
+it in the 4.12.0 jar (`okhttp3/internal/publicsuffix/NOTICE`; the 5.x
+artifacts no longer carry that file) is reproduced verbatim as
+[`licenses/okhttp-NOTICE.txt`](licenses/okhttp-NOTICE.txt). The
 MPL-2.0 source form remains available at
 <https://publicsuffix.org/list/public_suffix_list.dat> and the license text at
 <https://mozilla.org/MPL/2.0/>. MPL-2.0's conditions attach to the PSL data
