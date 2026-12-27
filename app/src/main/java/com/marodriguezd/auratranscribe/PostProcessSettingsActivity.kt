@@ -544,7 +544,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 } else {
                     editApiKey.setText("")
                 }
-                settings.readPostProcessEnabled({ r -> mainHandler.post(r) }, { enabled ->
+                settings.readPostProcessSwitchState({ r -> mainHandler.post(r) }, { enabled ->
                     if (!isFinishing && !isDestroyed) {
                         suppressEnableChecks = true
                         try {
