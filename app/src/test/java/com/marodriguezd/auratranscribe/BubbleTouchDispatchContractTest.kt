@@ -96,12 +96,16 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
-    fun bubbleFurniturePaintsWithTheGlassSurface() {
-        // The B1 material itself, pinned: the pill's furniture and
-        // the card's root compose the tinted glass. Reverting one
-        // to the opaque surface (or to any other paint) breaks the
-        // one-material-two-sizes decision this piece implements.
-        assertTrue(bubbleFile("BubblePill.kt").contains("AuraGlassSurface("))
+    fun pillPaintsTheRutaBChamberWhileTheCardKeepsTheGlass() {
+        // The materials, pinned per the maintainer's Ruta B verdict
+        // (2026-12-27): the pill's listening surfaces compose the
+        // concentric acoustic chamber, NOT the tinted glass — on
+        // device the glass washed the resting square out over light
+        // apps. The card keeps the glass for this piece: its layout
+        // and scheme-role texts are a separate surface's decision.
+        val pill = bubbleFile("BubblePill.kt")
+        assertFalse(pill.contains("AuraGlassSurface("))
+        assertTrue(pill.contains("ChamberSurface("))
         assertTrue(bubbleFile("BubbleCard.kt").contains("AuraGlassSurface("))
     }
 
