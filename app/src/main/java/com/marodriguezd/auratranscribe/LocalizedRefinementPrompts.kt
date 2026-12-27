@@ -26,7 +26,9 @@ import java.util.Locale
  * shape {@code SettingsManager.builtInPromptBody} builds from
  * resources. The default profile's local path uses the compact family
  * ({@link #compactPrompt}): the same rules as the full base, compressed,
- * plus two short examples. English presets are deliberately NOT
+ * plus two short examples and one long one (a full unpunctuated
+ * dictation at the ~300-character scale, with its punctuated output —
+ * the scale where the small models otherwise echo the input back). English presets are deliberately NOT
  * duplicated here: {@link #presetBody} returns {@code null} for English
  * because the resolved resource body already is the English original,
  * examples included. A user-edited or custom prompt is never replaced —
@@ -82,8 +84,8 @@ object LocalizedRefinementPrompts {
 
     /**
      * The compact local system prompt (default profile) in
-     * {@code language}, with two worked examples in that language, or
-     * {@code null} for an unknown language.
+     * {@code language}, with two short worked examples and one long
+     * one in that language, or {@code null} for an unknown language.
      */
     @JvmStatic
     fun compactPrompt(language: String?): String? {
@@ -205,7 +207,7 @@ object LocalizedRefinementPrompts {
     }
 
     // Compact prompts (default profile): the harness compact rules plus
-    // two short examples in the language.
+    // two short examples and one long example in the language.
     private const val COMPACT_EN: String =
             "Clean the dictated transcript: fix punctuation, capitalization, grammar, " +
             "filler words, and spoken self-corrections. Turn quantities expressed " +
@@ -218,7 +220,17 @@ object LocalizedRefinementPrompts {
             "\nInput: \"I want to go on Tuesday, no, sorry, Thursday.\"" +
             "\nOutput: \"I want to go on Thursday.\"" +
             "\n\nInput: \"um I need uh Python comma SQL and Pandas new paragraph also Docker\"" +
-            "\nOutput:\nI need Python, SQL and Pandas.\n\nAlso Docker.";
+            "\nOutput:\nI need Python, SQL and Pandas.\n\nAlso Docker." +
+            "\n\nInput: \"hi mum i am calling because tomorrow morning i have to " +
+            "take the car to the garage for its service and then i want to stop " +
+            "by the market to buy fruit vegetables and some fish for friday " +
+            "dinner also i need you to confirm whether you are coming on sunday " +
+            "to have lunch at our place or if we leave it for next week\"" +
+            "\nOutput: \"Hi, Mum. I'm calling because tomorrow morning I have to " +
+            "take the car to the garage for its service, and then I want to stop " +
+            "by the market to buy fruit, vegetables and some fish for Friday " +
+            "dinner. Also, I need you to confirm whether you are coming on " +
+            "Sunday to have lunch at our place or if we leave it for next week.\"";
 
     private const val COMPACT_ES: String =
             "Limpia la transcripción dictada: corrige la puntuación, las mayúsculas, " +
@@ -233,7 +245,19 @@ object LocalizedRefinementPrompts {
             "\nEntrada: «quiero ir el martes no perdón el jueves»" +
             "\nSalida: «Quiero ir el jueves.»" +
             "\n\nEntrada: «eh necesito python coma sql y pandas punto y aparte también docker»" +
-            "\nSalida:\nNecesito Python, SQL y Pandas.\n\nTambién Docker.";
+            "\nSalida:\nNecesito Python, SQL y Pandas.\n\nTambién Docker." +
+            "\n\nEntrada: «hola mamá te llamo porque mañana por la mañana tengo " +
+            "que llevar el coche al taller para la revisión y luego quiero " +
+            "pasar por el mercado a comprar fruta verdura y algo de pescado " +
+            "para la cena del viernes además necesito que me confirmes si al " +
+            "final vienes el domingo a comer a casa o lo dejamos para la " +
+            "semana que viene»" +
+            "\nSalida: «Hola, mamá. Te llamo porque mañana por la mañana tengo " +
+            "que llevar el coche al taller para la revisión y luego quiero " +
+            "pasar por el mercado a comprar fruta, verdura y algo de pescado " +
+            "para la cena del viernes. Además, necesito que me confirmes si " +
+            "al final vienes el domingo a comer a casa o lo dejamos para la " +
+            "semana que viene.»";
 
     private const val COMPACT_DE: String =
             "Bereinige das diktierte Transkript: Korrigiere Zeichensetzung, " +
@@ -248,7 +272,19 @@ object LocalizedRefinementPrompts {
             "\nEingabe: „wir treffen uns am montag äh nein am dienstag punkt“" +
             "\nAusgabe: „Wir treffen uns am Dienstag.“" +
             "\n\nEingabe: „ich habe gestern einen brief an herrn müller geschrieben“" +
-            "\nAusgabe: „Ich habe gestern einen Brief an Herrn Müller geschrieben.“";
+            "\nAusgabe: „Ich habe gestern einen Brief an Herrn Müller geschrieben.“" +
+            "\n\nEingabe: „hallo mama ich rufe an weil ich morgen früh das auto " +
+            "zur inspektion in die werkstatt bringen muss und danach noch auf " +
+            "den markt will um obst gemüse und etwas fisch für das abendessen " +
+            "am freitag zu kaufen außerdem musst du mir noch sagen ob du am " +
+            "sonntag zum mittagessen zu uns kommst oder ob wir das auf nächste " +
+            "woche verschieben“" +
+            "\nAusgabe: „Hallo Mama, ich rufe an, weil ich morgen früh das Auto " +
+            "zur Inspektion in die Werkstatt bringen muss und danach noch auf " +
+            "den Markt will, um Obst, Gemüse und etwas Fisch für das " +
+            "Abendessen am Freitag zu kaufen. Außerdem musst du mir noch " +
+            "sagen, ob du am Sonntag zum Mittagessen zu uns kommst oder ob " +
+            "wir das auf nächste Woche verschieben.“";
 
     private const val COMPACT_FR: String =
             "Nettoie la transcription dictée : corrige la ponctuation, les " +
@@ -264,7 +300,19 @@ object LocalizedRefinementPrompts {
             "\nSortie : « On se voit mardi. »" +
             "\n\nEntrée : « je veux python virgule sql point nouveau paragraphe " +
             "aussi docker »" +
-            "\nSortie :\nJe veux Python, SQL.\n\nAussi Docker.";
+            "\nSortie :\nJe veux Python, SQL.\n\nAussi Docker." +
+            "\n\nEntrée : « bonjour maman je t appelle parce que demain matin " +
+            "je dois emmener la voiture au garage pour la révision et ensuite " +
+            "je veux passer au marché pour acheter des fruits des légumes et " +
+            "du poisson pour le dîner de vendredi il faut aussi que tu me " +
+            "confirmes si tu viens dimanche déjeuner à la maison ou si on " +
+            "remet ça à la semaine prochaine »" +
+            "\nSortie : « Bonjour Maman, je t'appelle parce que demain matin " +
+            "je dois emmener la voiture au garage pour la révision et ensuite " +
+            "je veux passer au marché pour acheter des fruits, des légumes " +
+            "et du poisson pour le dîner de vendredi. Il faut aussi que tu " +
+            "me confirmes si tu viens dimanche déjeuner à la maison ou si on " +
+            "remet ça à la semaine prochaine. »";
 
     private const val COMPACT_IT: String =
             "Pulisci la trascrizione dettata: correggi punteggiatura, maiuscole, " +
@@ -279,7 +327,19 @@ object LocalizedRefinementPrompts {
             "\nUscita: «Ci vediamo martedì.»" +
             "\n\nIngresso: «devo comprare latte pane e uova punto a capo anche il " +
             "caffe»" +
-            "\nUscita:\nDevo comprare latte, pane e uova.\n\nAnche il caffè.";
+            "\nUscita:\nDevo comprare latte, pane e uova.\n\nAnche il caffè." +
+            "\n\nIngresso: «ciao mamma ti chiamo perché domani mattina devo " +
+            "portare la macchina in officina per il tagliando e poi voglio " +
+            "passare al mercato a comprare frutta verdura e un po di pesce " +
+            "per la cena di venerdì devi anche confermarmi se domenica vieni " +
+            "a pranzo da noi o se rimandiamo tutto alla prossima settimana " +
+            "come avevamo detto»" +
+            "\nUscita: «Ciao mamma, ti chiamo perché domani mattina devo " +
+            "portare la macchina in officina per il tagliando e poi voglio " +
+            "passare al mercato a comprare frutta, verdura e un po' di pesce " +
+            "per la cena di venerdì. Devi anche confermarmi se domenica " +
+            "vieni a pranzo da noi o se rimandiamo tutto alla prossima " +
+            "settimana, come avevamo detto.»";
 
     private const val COMPACT_ZH: String =
             "整理口述转写文本：修正标点、语法、口头填充词和说错后的自我纠正。" +
@@ -290,7 +350,13 @@ object LocalizedRefinementPrompts {
             "\n输入：“我们明天见不对后天见”" +
             "\n输出：“我们后天见。”" +
             "\n\n输入：“嗯我想想这个呃方案应该可以”" +
-            "\n输出：“我想这个方案应该可以。”";
+            "\n输出：“我想这个方案应该可以。”" +
+            "\n\n输入：“妈妈你好我给你打电话是因为明天早上我得把车开到修理厂去保养" +
+            "然后我想顺路去市场买一些水果蔬菜还有鱼准备星期五的晚饭另外你得告诉我" +
+            "星期天你到底来不来我们家吃午饭还是把这件事推到下个星期等大家都有空的时候再说”" +
+            "\n输出：“妈妈，你好。我给你打电话，是因为明天早上我得把车开到修理厂去保养，" +
+            "然后我想顺路去市场买一些水果、蔬菜还有鱼，准备星期五的晚饭。另外，你得告诉我，" +
+            "星期天你到底来不来我们家吃午饭，还是把这件事推到下个星期，等大家都有空的时候再说。”";
 
     // Full bases (preset profiles): the shipped English base's rules,
     // localised, with two short examples in the language (the Chinese
