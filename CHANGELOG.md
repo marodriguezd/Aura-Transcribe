@@ -2,6 +2,22 @@
 
 Change log of **Aura Transcribe** (Next-Gen evolution of [notune/android_transcribe_app](https://github.com/notune/android_transcribe_app)).
 
+## [1.4.0] - 2026-12-27 (versionCode 79)
+
+### Changed
+- **Local refinement runs on the house engine
+  standard: LiteRT-LM with Qwen3.5-0.8B
+  mixed48.** The catalogue, the model store and
+  the packs serve only the `.litertlm` artifact;
+  the GGUF companion (Qwen3-0.6B-Q4_K_M) that
+  the previously published binary still carried
+  is no longer listed or loaded — and, by the
+  store's standing rule, never deleted by the
+  app. The engine policy is unchanged: GPU
+  first with an automatic CPU fallback, no
+  selector. First release built from the
+  post-migration main.
+
 ## [1.3.12] - 2026-12-24 (versionCode 78)
 
 ### Fixed
