@@ -90,6 +90,10 @@ object AuraBubbleTokens {
     val SurfaceConfirmBusy: Color = Color(0xFF1E2D27)
 
     // ── Borders (1 dp vertical gradients, top → mid → bottom) ─
+    /** The family's one border width: the outer hairline, the
+     * carved bevel ring and every tile border are all 1 dp. */
+    val BorderWidth: Dp = 1.dp
+
     /** The bezel's outer hairline. */
     val BorderOuter: List<Color> =
         listOf(Color(0x42D8EFE2), Color(0x1F85D7AE), Color(0x12E2F4EC))
