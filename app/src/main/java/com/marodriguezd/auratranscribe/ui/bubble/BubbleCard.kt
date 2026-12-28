@@ -202,8 +202,9 @@ private fun HeaderRow(
             if (state.progressVisible) {
                 // The approved reference's processing paint
                 // (2026-12-24): the gathering glow, not a generic
-                // spinner — the same core the pill's busy slot
-                // wears, in the primary voice.
+                // spinner — the card header keeps this core; the
+                // pill's busy paint moved into its centre visor
+                // with Ruta B (2026-12-27).
                 ProcessingGlow(
                     color = MaterialTheme.colorScheme.primary,
                     boxSize = 20.dp,

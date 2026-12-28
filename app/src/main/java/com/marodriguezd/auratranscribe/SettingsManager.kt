@@ -100,6 +100,29 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         })
     }
 
+    /**
+     * The settings screen's switch state: the persisted preference
+     * alone — the marker as [isPostProcessMarkerSet] reads it, gated
+     * only by provider availability — resolved on the credential
+     * lane like [readPostProcessEnabled] but WITHOUT that read's
+     * capability legs (credential, valid local model, native
+     * engine). Those legs answer "can refinement run right now" for
+     * status surfaces (Home line, IME toggle); the settings switch
+     * instead EDITS the preference, and its own save path persists
+     * from the switch, so binding the switch to the capability
+     * resolution showed a stored ON as OFF whenever a capability
+     * input read false at load time — and Save then wrote that OFF
+     * back over the stored ON.
+     */
+    fun readPostProcessSwitchState(
+        callbackExecutor: Executor?,
+        callback: Consumer<Boolean>?
+    ) {
+        submitResolved(callbackExecutor, callback, { providerId ->
+            resolveSwitchStateOnOpen(isPostProcessMarkerSet(), providerId)
+        })
+    }
+
     fun readPostProcessConfigured(
         callbackExecutor: Executor?,
         callback: Consumer<Boolean>?
@@ -882,6 +905,24 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         @JvmStatic
         fun resolveEnabledOnSave(providerId: String?, requested: Boolean): Boolean {
             return requested && isProviderAvailable(providerId)
+        }
+
+        /**
+         * What the settings screen's enable switch shows when the
+         * screen opens: the stored preference and nothing else. The
+         * capability legs of [resolvePostProcessEnabled] (credential,
+         * valid local model, native engine) deliberately do not
+         * enter — they describe whether refinement can run, not what
+         * the user stored, and the save path persists from this
+         * switch, so a capability-shaped OFF here would be saved
+         * back over a stored ON.
+         */
+        @JvmStatic
+        fun resolveSwitchStateOnOpen(
+            markerEnabled: Boolean,
+            providerId: String?
+        ): Boolean {
+            return markerEnabled && isProviderAvailable(providerId)
         }
 
         @JvmStatic

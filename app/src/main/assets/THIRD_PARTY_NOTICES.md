@@ -235,7 +235,7 @@ artifacts). The resolved inventory above was regenerated before this
 adoption; its counts are refreshed at the next `:app:generateLicenseReport`
 regeneration (§8).
 
-`com.google.ai.edge.litertlm:litertlm-android` **0.20.1**
+`com.google.ai.edge.litertlm:litertlm-android` **0.21.0**
 ([LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), Copyright The
 LiteRT-LM Authors) is **Apache-2.0**; the Apache-2.0 text ships as
 [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). LiteRT-LM is the
@@ -254,14 +254,29 @@ transitives the adoption resolves (`com.google.ai.edge.litert:litert`
 and `:litert-gpu` 2.4.1, `com.google.code.gson:gson` 2.14.0,
 `org.jetbrains.kotlin:kotlin-reflect` 2.4.0 and
 `org.jetbrains.kotlinx:kotlinx-coroutines-android` 1.11.0): **no known
-vulnerabilities were returned for any of them**. The version is pinned
-deliberately: 0.20.1 is the release Project Mountain runs and has
-proven on-device, and the later 0.21.0 has a consumer-reported
-manifest-merge error on file (escoba M1 fixing file). Its AAR declares
+vulnerabilities were returned for any of them**. The pin moved to
+0.21.0 on 2026-12-27, on the maintainer's order after his A059 bench
+measured it against 0.20.1 with the same house model (CPU prefill ×2,
+CPU time-to-first-token −49 %, decode +6–11 % on both backends, no
+GPU regression, +0.9 s CPU engine init). The upgrade check of
+2026-12-27 re-queried the OSV database for
+`com.google.ai.edge.litertlm:litertlm-android` at 0.21.0 and for the
+transitives the upgrade resolves (`com.google.ai.edge.litert:litert-gpu`
+and `:litert-api` at 2.5.0 and the new `:litert-ynnpack` 2.5.0 — the
+plain `:litert` artifact the 0.20.1 adoption resolved at 2.4.1 is
+excluded by the 0.21.0 POM and no longer resolves — plus
+`com.google.code.gson:gson` 2.14.0,
+`org.jetbrains.kotlin:kotlin-reflect` 2.4.0 and
+`org.jetbrains.kotlinx:kotlinx-coroutines-android` 1.11.0, unchanged):
+**no known vulnerabilities were returned for any of them**. The
+consumer-reported manifest-merge error on 0.21.0 (escoba M1 fixing
+file) did not reproduce in the bench vehicle (AGP 9.4.1); the final
+confirmation in this app's own build is the adoption change's CI run.
+Its AAR declares
 minSdk 24 (the app floor is 26) and ships arm64-v8a and x86_64 native
-libraries (the app ships arm64-v8a). The resolved inventory above was
-regenerated before this adoption; its counts are refreshed at the next
-`:app:generateLicenseReport` regeneration (§8).
+libraries (the app ships arm64-v8a). The resolved inventory above
+still reflects the 0.20.1 resolution; its counts are refreshed at the
+next `:app:generateLicenseReport` regeneration (§8).
 
 `com.android.compose.screenshot:screenshot-test-gradle-plugin` and
 `com.android.tools.screenshot:screenshot-validation-api` **0.0.1-alpha16**

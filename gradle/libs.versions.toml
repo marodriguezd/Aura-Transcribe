@@ -46,17 +46,24 @@ securityCrypto = "1.1.0-alpha06"
 # LiteRT-LM (Google AI Edge): the Kotlin runtime of the local LLM
 # (pieces M2–M4 of the LiteRT-LM migration), serving .litertlm
 # models behind the LocalLlmRunner seam — the LLM's only engine
-# since M4 retired the llama.cpp path. 0.20.1 is pinned deliberately: it is the
-# version Project Mountain runs and has proven on-device, and a real
-# consumer reports a manifest-merge error on the later 0.21.0
-# (M1 file, escoba loop). Apache-2.0, adopted under the maintainer's
+# since M4 retired the llama.cpp path. 0.21.0 is pinned deliberately:
+# the maintainer's A059 bench of 2026-12-27 measured it against the
+# previous pin 0.20.1 with the same house model — CPU prefill ×2,
+# CPU time-to-first-token −49 %, decode +6–11 % on both backends, no
+# GPU regression, at +0.9 s CPU engine init (the new ynnpack
+# backend) — and he ordered the upgrade the same day. The
+# consumer-reported manifest-merge error on 0.21.0 (M1 file, escoba
+# loop) did not reproduce in the bench vehicle (AGP 9.4.1); the
+# final confirmation in this app's own build is the CI run of the
+# adoption change itself. Apache-2.0, adopted under the maintainer's
 # library policy by his decision of 2026-12-25, after the
-# known-vulnerability check recorded in THIRD_PARTY_NOTICES.md §4.
+# known-vulnerability check recorded in THIRD_PARTY_NOTICES.md §4
+# (re-run for 0.21.0 on 2026-12-27).
 # Its AAR declares minSdk 24 (the app floor is 26) and ships
 # arm64-v8a + x86_64 native libraries (the app ships arm64-v8a).
-litertlm = "0.20.1"
+litertlm = "0.21.0"
 junit = "4.13.2"
-json = "20240303"
+json = "20261213"
 kotlin = "2.5.0"
 # Jetpack Compose BOM: pins every Compose library version (this BOM maps to
 # UI 1.13.1 and Material3 1.5.0), so the Compose libraries below carry no
