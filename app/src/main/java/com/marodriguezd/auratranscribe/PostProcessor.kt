@@ -645,7 +645,7 @@ class PostProcessor(
                 val segmentedText = runSegmentedRefinement(
                         handle, refinementSegments, fallbackText,
                         effectivePrompt, isDefaultBuiltIn, dictationLanguage,
-                        contextSize)
+                        contextSize, loadMs, ramTier)
                 if (handle.cancelled.get()) {
                     deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                             "Local post-processing cancelled or timed out")
@@ -847,10 +847,14 @@ class PostProcessor(
      * fallback, as a single-pass timeout does today. The route's own
      * log signature is the
      * `local_llm segmented` line (segments / refined / floored /
-     * genMs / ctx): there is no whole-text verdict to close the
-     * request with, and the counts are what distinguishes «refined
-     * segmented» from «delivered the floor» in a device pass — the
-     * ambiguity the echo retry's `rescued=` flag taught us to avoid.
+     * loadMs / genMs / ctx / tier): there is no whole-text verdict to
+     * close the request with, so the line carries the single-pass
+     * line's measurements instead — the load time and the RAM tier
+     * among them, which the window experiment (F2-P4) reads on
+     * exactly these long cases — and the counts are what
+     * distinguishes «refined segmented» from «delivered the floor»
+     * in a device pass — the ambiguity the echo retry's `rescued=`
+     * flag taught us to avoid.
      *
      * Windows are verified standalone (empty context), like the echo
      * retry's: the real context's cursor alignment belongs to the
@@ -864,7 +868,9 @@ class PostProcessor(
         effectivePrompt: String?,
         isDefaultBuiltIn: Boolean,
         dictationLanguage: String?,
-        contextSize: Int
+        contextSize: Int,
+        loadMs: Long,
+        ramTier: DeviceMemoryPolicy.RamTier
     ): String {
         val totalTimeoutMs = segmentedTotalTimeoutMs()
         val routeStartNs = System.nanoTime()
@@ -951,8 +957,10 @@ class PostProcessor(
         infoLog("local_llm segmented: segments=" + segments.size
                 + ", refined=" + refined
                 + ", floored=" + floored
+                + ", loadMs=" + loadMs
                 + ", genMs=" + genMs
-                + ", ctx=" + contextSize)
+                + ", ctx=" + contextSize
+                + ", tier=" + ramTier)
         return if (refined > 0) pieces.joinToString(" ") else deterministicFallback
     }
 
