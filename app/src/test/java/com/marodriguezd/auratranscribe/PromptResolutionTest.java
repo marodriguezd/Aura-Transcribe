@@ -20,7 +20,8 @@ public class PromptResolutionTest {
 
     private static final Set<String> AVAILABLE = new HashSet<>(Arrays.asList(
             PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID,
-            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID));
+            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID,
+            PromptProfiles.EXCITED_ID));
 
     private static String resolve(Map<String, String> appRules, Map<String, String> styleRules,
                                   String activeContext, String appPackage, String fallback) {
@@ -58,6 +59,23 @@ public class PromptResolutionTest {
         assertEquals(PromptProfiles.FORMAL_ID,
                 resolve(Collections.emptyMap(), styleRules,
                         StyleContexts.WORK, null, PromptProfiles.DEFAULT_ID));
+    }
+
+    @Test
+    public void excitedResolvesThroughTheChainLikeAnyPreset() {
+        Map<String, String> styleRules = new HashMap<>();
+        styleRules.put(StyleContexts.WORK, PromptProfiles.EXCITED_ID);
+        assertEquals(PromptProfiles.EXCITED_ID,
+                resolve(Collections.emptyMap(), styleRules,
+                        StyleContexts.WORK, "com.whatsapp", PromptProfiles.DEFAULT_ID));
+        Map<String, String> appRules = new HashMap<>();
+        appRules.put("com.whatsapp", PromptProfiles.EXCITED_ID);
+        assertEquals(PromptProfiles.EXCITED_ID,
+                resolve(appRules, Collections.emptyMap(),
+                        null, "com.whatsapp", PromptProfiles.DEFAULT_ID));
+        assertEquals(PromptProfiles.EXCITED_ID,
+                resolve(Collections.emptyMap(), Collections.emptyMap(),
+                        null, null, PromptProfiles.EXCITED_ID));
     }
 
     @Test

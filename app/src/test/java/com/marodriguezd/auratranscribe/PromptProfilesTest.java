@@ -162,6 +162,7 @@ public class PromptProfilesTest {
         assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.FORMAL_ID));
         assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.CASUAL_ID));
         assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.VERY_CASUAL_ID));
+        assertTrue(PromptProfiles.isBuiltInId(PromptProfiles.EXCITED_ID));
         assertFalse(PromptProfiles.isBuiltInId("Work"));
         assertFalse(PromptProfiles.isBuiltInId(null));
     }
@@ -170,6 +171,7 @@ public class PromptProfilesTest {
     public void aFileNamedAfterAPresetIsAnOverrideNotAUserPrompt() {
         assertTrue(PromptProfiles.write(filesDir, PromptProfiles.FORMAL_ID, "edited"));
         assertTrue(PromptProfiles.write(filesDir, PromptProfiles.VERY_CASUAL_ID, "edited"));
+        assertTrue(PromptProfiles.write(filesDir, PromptProfiles.EXCITED_ID, "edited"));
         assertEquals("edited", PromptProfiles.read(filesDir, PromptProfiles.FORMAL_ID));
         assertTrue(PromptProfiles.customIds(filesDir).isEmpty());
     }
@@ -177,7 +179,7 @@ public class PromptProfilesTest {
     @Test
     public void aUniqueIdNeverHandsOutAPresetId() {
         for (String preset : List.of(PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID,
-                PromptProfiles.VERY_CASUAL_ID)) {
+                PromptProfiles.VERY_CASUAL_ID, PromptProfiles.EXCITED_ID)) {
             String unique = PromptProfiles.uniqueId(filesDir, preset);
             assertNotNull(unique);
             assertFalse(unique.equals(preset));

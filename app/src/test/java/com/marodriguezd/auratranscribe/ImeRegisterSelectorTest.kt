@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * The IME register selector's derivation: the selected chip is the
  * active profile's own under the house preselection rule, a custom
- * profile selects none of the three, and the row only takes taps
+ * profile selects none of the four, and the row only takes taps
  * while AI Fix is on and synced.
  */
 class ImeRegisterSelectorTest {
@@ -28,6 +28,10 @@ class ImeRegisterSelectorTest {
         assertEquals(
             PromptProfiles.VERY_CASUAL_ID,
             ImeRegisterSelector.selectedChip(PromptProfiles.VERY_CASUAL_ID),
+        )
+        assertEquals(
+            PromptProfiles.EXCITED_ID,
+            ImeRegisterSelector.selectedChip(PromptProfiles.EXCITED_ID),
         )
     }
 
@@ -57,12 +61,13 @@ class ImeRegisterSelectorTest {
     }
 
     @Test
-    fun theRegistersAreTheThreePresetsInOrder() {
+    fun theRegistersAreTheFourPresetsInOrder() {
         assertEquals(
             listOf(
                 PromptProfiles.FORMAL_ID,
                 PromptProfiles.CASUAL_ID,
                 PromptProfiles.VERY_CASUAL_ID,
+                PromptProfiles.EXCITED_ID,
             ),
             ImeRegisterSelector.REGISTERS,
         )
