@@ -1413,6 +1413,7 @@ class FloatingOverlayService : Service() {
     /** Returns the card chrome to its idle state after a session ends or fails. */
     private fun resetTranscriptionState() {
         mSession.reset()
+        applyKeepScreenOn()
         mLastRawTranscript = null
         mLastPartial = null
         mSessionDictationContext = DictationContext.EMPTY
@@ -1952,6 +1953,22 @@ class FloatingOverlayService : Service() {
         return !isTouchExplorationEnabled() && ValueAnimator.areAnimatorsEnabled()
     }
 
+    /** Holds the overlay window's screen on exactly while a session
+     * is live — recording or a result in flight — and releases it as
+     * soon as the session settles, so the screen cannot sleep
+     * mid-processing and is never held at rest. Derived from the
+     * session machine ([OverlaySessionController.isActive]), never
+     * from [isSessionActive]: the scope predicate also counts a
+     * waiting transcript and the open panel, states with no time
+     * bound, where holding would never end. The flag is the window's
+     * own attribute, so the system releases it when the window is
+     * hidden or dies — nothing to acquire, persist or clean up.
+     * Called from the two funnels every session transition passes:
+     * [updatePillGlyph] and [resetTranscriptionState]. */
+    private fun applyKeepScreenOn() {
+        mHost?.view?.keepScreenOn = mSession.isActive()
+    }
+
     /** The one policy adapter: derives the pill snapshot from the
      * session state through the same [OverlayPillPolicy] calls, in the
      * same order, that the View era's method made while painting views.
@@ -1961,6 +1978,7 @@ class FloatingOverlayService : Service() {
     internal fun updatePillGlyph() {
         if (mIsDestroyed) return
         val host = mHost ?: return
+        applyKeepScreenOn()
 
         if (mPillConfirmShowing) return
         val cardOpen = isPanelVisible()
