@@ -719,24 +719,35 @@ on hardware is device-verified only.
 
 ### 11.4 File transcription and cloud ASR
 
-- On-device by default: bounded chunks of `CHUNK_SECONDS = 30`, files up
-  to 30 minutes, per-chunk wait of 10 minutes, a monotonic `opId`
-  guarding callbacks, fallback URI schemes restricted to `content` /
+- On-device by default: chunks planned per `CHUNK_SECONDS = 30` of new
+  material over the continuous 16 kHz stream, each cut fitted to the
+  quietest point of the last 5 s before the mark when that point is
+  trustworthy against the chunk's own noise floor (otherwise the exact
+  mark), and each chunk transcribed from 2 s before the previous cut so
+  consecutive transcripts overlap and splice (F2-P5); files up to 30
+  minutes, per-chunk wait of 10 minutes, a monotonic `opId` guarding
+  callbacks, fallback URI schemes restricted to `content` /
   `android.resource`.
 - **Cloud ASR is BYOK and belongs to this surface only** (engine choice
   lives on the Models screen; state in the `cloud_asr_*` markers):
   providers `openai` and `groq` (OpenAI-compatible
   `/audio/transcriptions`, ≤ 25 MB per request), `gemini`
   (`generateContent` inline audio, ≤ 14 MB) and custom endpoints, fed
-  through the same 30-second chunk pipeline.
+  through the same planned chunk pipeline (the overlap adds ~64 KB per
+  request).
 - **Fallback is total and visible:** any cloud failure — or cloud
   selected but incompletely configured — transcribes the **whole file**
   on-device and the result screen says so (`file_cloud_fallback`).
-- SRT export renders one cue per chunk from the **raw** per-chunk
-  transcript; post-processing never rewrites the timed version.
+- SRT export renders one cue per chunk from the chunk's kept transcript
+  span — the raw per-chunk transcript with its overlapped, duplicated
+  head spliced out (`FileAudioChunks.spliceOverlap`, transcript assembly
+  in the same category as `joinTranscripts`, not post-processing) —
+  spanning the kept slice from the previous cut to its own;
+  post-processing never rewrites the timed version.
 
 **Enforced by:** JVM tests `CloudAsrClientTest`, `CloudAsrProvidersTest`,
-`CloudAsrRequestsTest`, `FileAudioChunksTest`. The activity flow itself is
+`CloudAsrRequestsTest`, `FileAudioChunksTest`,
+`FileAudioChunksSilenceSpliceTest`. The activity flow itself is
 **discipline only** (device-verified).
 
 ### 11.5 IME — Compose, unfrozen by the maintainer's express order
