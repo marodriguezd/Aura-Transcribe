@@ -622,6 +622,23 @@ object NeuroSymbolicHarness {
      *  not count (a clock time's colon is not sentence structure). */
     private const val SENTENCE_PUNCTUATION: String = ".!?…,、。！？，"
 
+    /** Sentence-closing marks for the divider's boundary preference
+     *  and the seam stitch: the closing subset of
+     *  [SENTENCE_PUNCTUATION] — its commas are clause marks, not
+     *  closes. */
+    private const val SENTENCE_CLOSE_PUNCTUATION: String = ".!?…。！？"
+
+    /** Clause marks for the divider's boundary preference: a weaker
+     *  boundary than a sentence close, still a better cut than the
+     *  bare word count. The em dash is the marked pause. */
+    private const val CLAUSE_PUNCTUATION: String = ",;:，、—"
+
+    /** Characters that can trail a punctuation mark without hiding
+     *  it (closing quotes and brackets), skipped when a word's
+     *  boundary strength or a delivered piece's closing mark is
+     *  read. */
+    private const val TRAILING_CLOSERS: String = "\"'»)]”’」"
+
     /**
      * The unpunctuated-echo detector: a quality gate of the local
      * stage, deliberately OUTSIDE [postVerify] — an echo is faithful
@@ -696,34 +713,101 @@ object NeuroSymbolicHarness {
     }
 
     /**
-     * The echo retry's windows: [text] cut at word boundaries into
-     * segments of at most [ECHO_RETRY_SEGMENT_MAX_CHARS] characters,
-     * words joined by single spaces. A single word wider than the
-     * window forms its own segment (it cannot be cut). Joining the
-     * segments with single spaces reproduces a whitespace-normalised
-     * text exactly.
+     * The shared segment divider — the echo retry's windows and the
+     * segmented route's starting point: [text] cut at word
+     * boundaries into segments of at most
+     * [ECHO_RETRY_SEGMENT_MAX_CHARS] characters, words joined by
+     * single spaces. Within a window the cut prefers a natural
+     * boundary over the bare word count, in this order: the last
+     * sentence end (see [SENTENCE_CLOSE_PUNCTUATION]) that still
+     * leaves a segment of at least half the window; failing that,
+     * the last clause mark ([CLAUSE_PUNCTUATION]) that does; failing
+     * that, the word cut the count alone gives. A text with no
+     * qualifying boundary — the unpunctuated verse of the clip1
+     * battery — segments exactly as the count alone has always cut
+     * it. A single word wider than the window forms its own segment
+     * (it cannot be cut). Joining the segments with single spaces
+     * reproduces a whitespace-normalised text exactly: the cuts move
+     * where the word stream is divided, never what it says.
      */
     @JvmStatic
     fun splitIntoRetrySegments(text: String?): List<String> {
         if (text == null || text.isEmpty()) return Collections.emptyList()
+        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return Collections.emptyList()
         val segments = ArrayList<String>()
-        val current = StringBuilder()
-        for (word in text.split(Regex("\\s+"))) {
-            if (word.isEmpty()) continue
-            if (current.isEmpty()) {
-                current.append(word)
-            } else if (current.length + 1 + word.length <=
-                ECHO_RETRY_SEGMENT_MAX_CHARS
-            ) {
-                current.append(' ').append(word)
-            } else {
-                segments.add(current.toString())
-                current.setLength(0)
-                current.append(word)
+        var start = 0
+        while (start < words.size) {
+            // The greedy word fill, as the divider has always cut:
+            // whole words up to the window; a word wider than the
+            // window is consumed alone, over the limit, because it
+            // cannot be cut at a word boundary.
+            var end = start
+            var length = 0
+            while (end < words.size) {
+                val wordLength = words[end].length + if (end > start) 1 else 0
+                if (end > start &&
+                    length + wordLength > ECHO_RETRY_SEGMENT_MAX_CHARS
+                ) {
+                    break
+                }
+                length += wordLength
+                end++
+                if (length > ECHO_RETRY_SEGMENT_MAX_CHARS) break
+            }
+            var cut = end
+            if (end < words.size) {
+                // Not the last window: roll the cut back to the
+                // window's best natural boundary, when it has one.
+                val boundary = boundaryCut(words, start, end)
+                if (boundary > start) cut = boundary
+            }
+            segments.add(words.subList(start, cut).joinToString(" "))
+            start = cut
+        }
+        return segments
+    }
+
+    /** Where a filled window [start, end) should actually be cut:
+     *  one past the last word carrying a sentence end whose prefix —
+     *  the segment that cut would leave — is at least half the
+     *  window; one past the last word carrying a clause mark with
+     *  the same property when no sentence end qualifies; or [end]
+     *  itself (the bare word cut) when neither does. */
+    private fun boundaryCut(words: List<String>, start: Int, end: Int): Int {
+        val halfWindow = ECHO_RETRY_SEGMENT_MAX_CHARS / 2
+        var prefix = 0
+        var lastSentenceEnd = -1
+        var lastClause = -1
+        for (k in start until end) {
+            prefix += words[k].length + if (k > start) 1 else 0
+            if (prefix < halfWindow) continue
+            when (wordBoundaryStrength(words[k])) {
+                2 -> lastSentenceEnd = k
+                1 -> lastClause = k
             }
         }
-        if (current.isNotEmpty()) segments.add(current.toString())
-        return segments
+        return when {
+            lastSentenceEnd >= 0 -> lastSentenceEnd + 1
+            lastClause >= 0 -> lastClause + 1
+            else -> end
+        }
+    }
+
+    /** A word's boundary strength: 2 when its last meaningful
+     *  character is a sentence close, 1 when it is a clause mark, 0
+     *  otherwise. Trailing closing quotes and brackets are skipped:
+     *  they trail the mark, they do not hide it. */
+    private fun wordBoundaryStrength(word: String): Int {
+        var end = word.length
+        while (end > 0 && TRAILING_CLOSERS.indexOf(word[end - 1]) >= 0) end--
+        if (end == 0) return 0
+        val last = word[end - 1]
+        return when {
+            SENTENCE_CLOSE_PUNCTUATION.indexOf(last) >= 0 -> 2
+            CLAUSE_PUNCTUATION.indexOf(last) >= 0 -> 1
+            else -> 0
+        }
     }
 
     /**
