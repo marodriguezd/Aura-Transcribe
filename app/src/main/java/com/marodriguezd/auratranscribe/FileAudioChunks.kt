@@ -104,6 +104,107 @@ object FileAudioChunks {
         return nextText
     }
 
+    /**
+     * Streaming counterpart of [resample] with identical arithmetic:
+     * output sample `j` is the linear interpolation of the source at
+     * `j * fromRate/toRate`, over the whole stream. It exists for
+     * the file pump (F2-P5), which must accumulate the PCM already
+     * resampled to the engine's 16 kHz — the silence analysis and
+     * the overlap need the continuous signal at that rate — while
+     * the decoder hands over small buffers at the source rate;
+     * running the block [resample] per decoder buffer would reset
+     * the interpolation phase (and truncate a fractional output) at
+     * every buffer. Here the phase is global: an output is emitted
+     * only once both source samples it interpolates have arrived,
+     * and [flush] closes the stream with the same tail rule and the
+     * same total count `(received / ratio)` as the block version, so
+     * feeding a whole file through this class in any piece sizes
+     * yields exactly `resample(wholeFile)`. Source samples are
+     * dropped once no future output can read them, so the retained
+     * input stays a few buffers deep however long the stream runs.
+     */
+    class StreamResampler(fromRate: Int, toRate: Int) {
+        private val valid = fromRate > 0 && toRate > 0
+        private val ratio = if (valid) fromRate.toDouble() / toRate else 1.0
+
+        // Source samples not yet consumed, pending[0] being the
+        // sample with absolute stream index pendingBase.
+        private var pending = FloatArray(8192)
+        private var pendingBase = 0L
+        private var pendingLen = 0
+        private var received = 0L
+        private var nextOut = 0L
+
+        /** Appends `input[0, length)` and returns the outputs that
+         *  became decidable (possibly none). */
+        fun append(input: FloatArray, length: Int): FloatArray {
+            if (!valid) return FloatArray(0)
+            val usable = minOf(length, input.size)
+            if (usable <= 0) return FloatArray(0)
+            ensurePendingCapacity(pendingLen + usable)
+            System.arraycopy(input, 0, pending, pendingLen, usable)
+            pendingLen += usable
+            received += usable
+            return emit(endOfStream = false)
+        }
+
+        /** Closes the stream and returns the remaining outputs. */
+        fun flush(): FloatArray {
+            if (!valid) return FloatArray(0)
+            return emit(endOfStream = true)
+        }
+
+        private fun emit(endOfStream: Boolean): FloatArray {
+            var out = FloatArray(1024)
+            var outLen = 0
+            val totalOut = if (endOfStream) (received / ratio).toInt().toLong() else Long.MAX_VALUE
+            while (nextOut < totalOut) {
+                val srcIndex = nextOut * ratio
+                val idx = srcIndex.toInt()
+                // While the stream is open, an output whose second
+                // interpolation sample has not arrived yet must wait:
+                // at flush that same position takes the block
+                // version's hold-the-last-sample branch instead.
+                if (!endOfStream && idx + 1 >= received) break
+                val frac = srcIndex - idx
+                val first = sampleAt(idx)
+                val value = if (idx + 1 < received) {
+                    (first * (1.0 - frac) + sampleAt(idx + 1) * frac).toFloat()
+                } else {
+                    first
+                }
+                if (outLen == out.size) out = out.copyOf(out.size * 2)
+                out[outLen++] = value
+                nextOut++
+            }
+            dropConsumed()
+            return out.copyOf(outLen)
+        }
+
+        private fun sampleAt(absoluteIndex: Int): Float =
+            pending[(absoluteIndex - pendingBase).toInt()]
+
+        /** Drops source samples no future output can read: outputs
+         *  are non-decreasing in their source index, so everything
+         *  before the next output's floor is dead. */
+        private fun dropConsumed() {
+            val keepFrom = (nextOut * ratio).toInt().toLong()
+            val drop = keepFrom - pendingBase
+            if (drop <= 0) return
+            val n = minOf(drop, pendingLen.toLong()).toInt()
+            System.arraycopy(pending, n, pending, 0, pendingLen - n)
+            pendingLen -= n
+            pendingBase += n
+        }
+
+        private fun ensurePendingCapacity(needed: Int) {
+            if (needed <= pending.size) return
+            var size = pending.size
+            while (size < needed) size *= 2
+            pending = pending.copyOf(size)
+        }
+    }
+
     /** The shortest overlap worth splicing: a single shared word is
      *  as likely a coincidence (or a real repetition) as a duplicate. */
     private const val MIN_SPLICE_WORDS = 2

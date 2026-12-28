@@ -175,6 +175,69 @@ class FileAudioChunksSilenceSpliceTest {
         assertEquals("y lo repito es lo mismo", kept)
     }
 
+    // ---- StreamResampler: identical output to the block resample ----
+
+    private fun streamThrough(
+        input: FloatArray,
+        fromRate: Int,
+        pieceSizes: IntArray
+    ): FloatArray {
+        val resampler = FileAudioChunks.StreamResampler(fromRate, 16000)
+        val out = ArrayList<Float>()
+        var offset = 0
+        var piece = 0
+        while (offset < input.size) {
+            val n = minOf(pieceSizes[piece % pieceSizes.size], input.size - offset)
+            val slice = input.copyOfRange(offset, offset + n)
+            for (v in resampler.append(slice, slice.size)) out.add(v)
+            offset += n
+            piece++
+        }
+        for (v in resampler.flush()) out.add(v)
+        return FloatArray(out.size) { out[it] }
+    }
+
+    @Test
+    fun streamResamplerMatchesBlockResampleAtAnyPieceSize() {
+        val input = FloatArray(44100) { kotlin.math.sin(it * 0.05).toFloat() }
+        val expected = FileAudioChunks.resample(input, input.size, 44100, 16000)
+        val actual = streamThrough(input, 44100, intArrayOf(100, 7, 1000, 333, 8192))
+        org.junit.Assert.assertArrayEquals(expected, actual, 0.0f)
+    }
+
+    @Test
+    fun streamResamplerMatchesBlockResampleOverALongStream() {
+        // Long enough, in small enough pieces, to exercise the
+        // consumed-sample dropping inside the resampler.
+        val input = FloatArray(48000 * 3) { kotlin.math.sin(it * 0.01).toFloat() * 0.7f }
+        val expected = FileAudioChunks.resample(input, input.size, 48000, 16000)
+        val actual = streamThrough(input, 48000, intArrayOf(4800))
+        org.junit.Assert.assertArrayEquals(expected, actual, 0.0f)
+    }
+
+    @Test
+    fun streamResamplerUpsamplesLikeTheBlockVersion() {
+        val input = FloatArray(800) { 0.25f }
+        val expected = FileAudioChunks.resample(input, input.size, 8000, 16000)
+        val actual = streamThrough(input, 8000, intArrayOf(13, 400))
+        assertEquals(1600, actual.size)
+        org.junit.Assert.assertArrayEquals(expected, actual, 0.0f)
+    }
+
+    @Test
+    fun streamResamplerAtTheTargetRatePassesSamplesThrough() {
+        val input = FloatArray(5000) { (it % 97) / 97.0f }
+        val actual = streamThrough(input, 16000, intArrayOf(999, 1, 2500))
+        org.junit.Assert.assertArrayEquals(input, actual, 0.0f)
+    }
+
+    @Test
+    fun streamResamplerDegradesToEmptyOnNonsenseRates() {
+        val broken = FileAudioChunks.StreamResampler(0, 16000)
+        assertEquals(0, broken.append(FloatArray(100) { 1.0f }, 100).size)
+        assertEquals(0, broken.flush().size)
+    }
+
     @Test
     fun spliceJoinedOutputCarriesTheOverlapExactlyOnce() {
         // The end-to-end shape the pump relies on: previous kept
