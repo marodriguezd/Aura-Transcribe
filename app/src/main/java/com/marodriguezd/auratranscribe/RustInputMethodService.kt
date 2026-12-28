@@ -242,9 +242,10 @@ class RustInputMethodService : InputMethodService() {
     }
 
     /** Pushes the current snapshot to the host (which also applies
-     * `keepScreenOn` from the recording state — the View era set it
-     * on the input view inside `updateRecordButtonUI`). Called at
-     * every site that wrote a widget in the View era. */
+     * `keepScreenOn` from the work state — recording or a result
+     * pending — the View era set it on the input view inside
+     * `updateRecordButtonUI`). Called at every site that wrote a
+     * widget in the View era. */
     private fun pushImeState() {
         imeHost?.pushState(
             ImeUiState(

@@ -169,13 +169,16 @@ class ImeComposeHost(context: Context) :
     }
 
     /** Pushes a new snapshot and keeps the view's `keepScreenOn` in
-     * step with the recording state — the View era set it on the
-     * input view inside `updateRecordButtonUI`; the flag lives on
-     * the view, not in the composition, so it is applied here, at the
-     * single push point. */
+     * step with the work state — held while a dictation is live or a
+     * result is in flight ([ImeUiState.statePanelVisible]), so the
+     * screen cannot sleep during the processing stretch either; the
+     * View era set it on the input view inside
+     * `updateRecordButtonUI`; the flag lives on the view, not in
+     * the composition, so it is applied here, at the single push
+     * point. */
     fun pushState(state: ImeUiState) {
         uiState.value = state
-        view.keepScreenOn = state.recording
+        view.keepScreenOn = state.statePanelVisible
     }
 
     /** Terminal teardown: destroy the lifecycle, drop the composition
