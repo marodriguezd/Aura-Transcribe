@@ -288,6 +288,49 @@ class SegmentedRefinementTest {
     }
 
     @Test
+    fun segmentedRouteKeepsTheStoredBodyBoundAsAnUpperBound() {
+        // The plan's arithmetic, demonstrated rather than assumed:
+        // worstCaseAssembledPromptTokens caps a stored body by the
+        // WHOLE budget text standing in ${output}; on this route
+        // each assembly carries one window (≤160 chars), so the
+        // bound must stay an upper bound here too. The largest
+        // storable plain body — 5,062 alphabetic characters, whose
+        // worst case sits exactly at the bound, the same witness the
+        // single-pass guard tests in PostProcessorTest pin — drives
+        // an over-budget dictation through the segmented route: the
+        // route completes refined (no error delivery, no guard skip),
+        // and no prompt the engine receives estimates above the
+        // bound.
+        val body = "a".repeat(5062)
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(body))
+        val settings = FakeLocalSettings(promptBody = body)
+        val dictation = longUnpunctuatedDictation(30)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+
+        val runner = ScriptedRunner { _, userPrompt -> refineWindow(userPrompt!!) }
+        val outcome = runLocal(settings, runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("the model loads once for the whole route",
+            1, runner.loadCalls.get())
+        assertEquals("one generation per window, none with the whole text",
+            windows.size, runner.generateCalls.get())
+        assertTrue("the route refined, not the guard's deterministic skip",
+            delivered.contains(refineWindow(windows.first())))
+        for (i in 0 until runner.generateCalls.get()) {
+            val tokens = NeuroSymbolicHarness.estimatePromptTokens(
+                runner.systemPrompts[i], runner.userPrompts[i]
+            )
+            assertTrue(
+                "window $i's assembled prompt stays within the stored-body bound",
+                tokens <= NeuroSymbolicHarness.MAX_WORST_CASE_PROMPT_TOKENS
+            )
+        }
+    }
+
+    @Test
     fun overBudgetVoiceEditKeepsTheSinglePass() {
         // The voice-edit exemption is exact: an over-budget voice edit
         // still refines in ONE generation, as it did while the gate
@@ -380,6 +423,7 @@ class SegmentedRefinementTest {
     ) : PostProcessor.LocalLlmRunner {
         val generateCalls = AtomicInteger(0)
         val loadCalls = AtomicInteger(0)
+        val systemPrompts = CopyOnWriteArrayList<String?>()
         val userPrompts = CopyOnWriteArrayList<String?>()
 
         override fun isAvailable(): Boolean = true
@@ -394,6 +438,7 @@ class SegmentedRefinementTest {
             maxTokens: Int
         ): String? {
             generateCalls.incrementAndGet()
+            systemPrompts.add(systemPrompt)
             userPrompts.add(userPrompt)
             return behavior(systemPrompt, userPrompt)
         }
