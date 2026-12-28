@@ -4,16 +4,16 @@
 # 36.1 and fails with "Failed to find target with hash string 'android-37'"
 # because it installs the platform as android-37.0 but looks for android-37),
 # so the 9.x line is required for a genuine API 37 build.
-agp = "9.4.1"
-androidxCore = "1.19.1"
+agp = "9.5.3"
+androidxCore = "1.20.0"
 androidxAppcompat = "1.8.0"
-androidxActivity = "1.13.0"
+androidxActivity = "1.13.1"
 # Lifecycle and SavedState are the versions the Compose BOM / activity
 # stack already resolves transitively today (2.10.0 / 1.5.0); they are
 # pinned here only because the floating bubble's Compose host owns them
 # directly (P4), so the resolution must not move when a transitive
 # provider changes its mind.
-androidxLifecycle = "2.10.0"
+androidxLifecycle = "2.11.1"
 androidxSavedstate = "1.5.0"
 material = "1.14.0"
 okhttp = "4.12.0"
@@ -28,7 +28,7 @@ mlkitTranslate = "17.0.3"
 # known-vulnerability check recorded in THIRD_PARTY_NOTICES.md §4
 # (OSV: no known vulnerabilities for the artifacts or their resolved
 # transitives). 2.2.0 is the version the polish audit measured.
-haze = "2.2.0"
+haze = "2.3.0"
 # Compose Preview Screenshot Testing (Google / AOSP): the official
 # host-side render harness of piece R1, route A — @PreviewTest previews
 # in the screenshotTest source set rendered to reference PNGs, drift
@@ -42,7 +42,7 @@ haze = "2.2.0"
 # by his decision of 2026-12-20, after the known-vulnerability check
 # recorded in THIRD_PARTY_NOTICES.md §4.
 screenshot = "0.0.1-alpha16"
-securityCrypto = "1.1.0-alpha06"
+securityCrypto = "1.1.0"
 # LiteRT-LM (Google AI Edge): the Kotlin runtime of the local LLM
 # (pieces M2–M4 of the LiteRT-LM migration), serving .litertlm
 # models behind the LocalLlmRunner seam — the LLM's only engine
