@@ -355,18 +355,24 @@ class SegmentedRefinementTest {
     fun segmentedRouteTotalCeilingDeliversTheMix() {
         val dictation = longUnpunctuatedDictation(30)
         val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
-        // ~80 ms per generation against a 300 ms total ceiling: the
+        // 250 ms per generation against a 900 ms total ceiling: the
         // first windows refine, the ceiling then stops the attempts
         // and the remaining windows contribute their deterministic
         // text unattempted — the delivery is the mix, never empty,
-        // never corrupt, never the plain floor either.
-        PostProcessor.setSegmentedTotalTimeoutForTests(300L)
+        // never corrupt, never the plain floor either. The margins
+        // are deliberately wide (a generation may overrun its sleep
+        // twofold on a loaded runner and the ≥2-attempts assertion
+        // still holds); the earlier 80 ms / 300 ms pairing left less
+        // than one generation of jitter headroom and could blink.
+        PostProcessor.setSegmentedTotalTimeoutForTests(900L)
         try {
             val runner = ScriptedRunner { _, userPrompt ->
-                Thread.sleep(80)
+                Thread.sleep(250)
                 refineWindow(userPrompt!!)
             }
+            val startNs = System.nanoTime()
             val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
 
             assertTrue(outcome.startsWith("ok:"))
             val delivered = outcome.removePrefix("ok:")
@@ -374,6 +380,9 @@ class SegmentedRefinementTest {
                 runner.generateCalls.get() >= 2)
             assertTrue("the ceiling stopped the attempts before the last window",
                 runner.generateCalls.get() < windows.size)
+            assertTrue("the request completed near the ceiling, not after " +
+                    "every window's generation",
+                elapsedMs < 900L + 1_500L)
             assertTrue(delivered.contains(refineWindow(windows.first())))
             val lastFloor = NeuroSymbolicHarness.preProcess(
                 windows.last(), DictationContext.EMPTY, false
