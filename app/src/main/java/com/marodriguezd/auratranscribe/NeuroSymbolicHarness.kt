@@ -870,6 +870,83 @@ object NeuroSymbolicHarness {
         return pieces
     }
 
+    /**
+     * The segmented join: [pieces] — each window's delivered text,
+     * refined or floored — joined with single spaces, with the one
+     * symbolic seam rule the deterministic layer owns. When the
+     * previous piece, as delivered, ends with a sentence-closing
+     * sign ([SENTENCE_CLOSE_PUNCTUATION], past any trailing closing
+     * quotes or brackets) and the next piece begins with a lowercase
+     * letter, that initial is capitalised — unless the word it
+     * opens is a protected token, an all-caps acronym, a CamelCase
+     * or PascalCase brand, or the pronoun «I» in any of its written
+     * forms: the same guards [applyCursorContinuationAlignment]
+     * applies in mirror image. Capitalisation is formatting, not a
+     * lexical substitution (the pipeline contract), so the stitch
+     * is legal over floored and refined pieces alike.
+     *
+     * The rule is the measured failure of the 27 Dec device pass:
+     * clip2 delivered «…pobres. cantos míos…» — a close, then a
+     * lowercase initial across the seam. The pass adds and removes
+     * no punctuation, ever: where the previous piece carries no
+     * delivered close — the Muy casual style, which writes without
+     * closes — the rule simply never fires.
+     */
+    @JvmStatic
+    fun joinRefinedSegments(pieces: List<String>): String {
+        val delivered = pieces.filter { it.isNotEmpty() }
+        if (delivered.isEmpty()) return ""
+        val joined = StringBuilder(delivered[0])
+        for (i in 1 until delivered.size) {
+            joined.append(' ')
+            joined.append(stitchSeamInitial(delivered[i - 1], delivered[i]))
+        }
+        return joined.toString()
+    }
+
+    /** [next] with its initial capitalised when the seam rule fires
+     *  after [previous]; [next] unchanged otherwise. */
+    private fun stitchSeamInitial(previous: String, next: String): String {
+        if (!endsWithSentenceClose(previous)) return next
+        val first = next[0]
+        if (!Character.isLowerCase(first)) return next
+        val firstWord = extractLeadingWord(next)
+        if (firstWord == "I" || firstWord.startsWith("I'") ||
+            firstWord.startsWith("I’")
+        ) {
+            return next
+        }
+        if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) {
+            return next
+        }
+        val protectedTokens =
+            extractProtectedTokens(next, extractUrlsAndEmails(next))
+        for (prot in protectedTokens) {
+            if (prot.equals(firstWord, ignoreCase = true)) return next
+        }
+        // The leading-word walk stops at characters like «@», so an
+        // email at the seam reads as its local part alone; compare
+        // the whole first whitespace token too — that is the form
+        // the protected set holds URLs and emails in.
+        val firstToken =
+            stripOuterTokenPunctuation(next.split(Regex("\\s+"))[0])
+        if (firstToken != firstWord) {
+            for (prot in protectedTokens) {
+                if (prot.equals(firstToken, ignoreCase = true)) return next
+            }
+        }
+        return Character.toUpperCase(first) + next.substring(1)
+    }
+
+    /** Whether [piece], as delivered, ends with a sentence-closing
+     *  sign, past any trailing closing quotes or brackets. */
+    private fun endsWithSentenceClose(piece: String): Boolean {
+        var end = piece.length
+        while (end > 0 && TRAILING_CLOSERS.indexOf(piece[end - 1]) >= 0) end--
+        return end > 0 &&
+            SENTENCE_CLOSE_PUNCTUATION.indexOf(piece[end - 1]) >= 0
+    }
+
     /** Minimum bag-of-words Dice similarity for an output sentence to
      *  count as the same sentence as an input sentence in the order
      *  guard. Low enough that legitimate cleanup (fillers dropped,

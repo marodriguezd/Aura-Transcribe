@@ -95,6 +95,126 @@ class SegmentationQualityTest {
         )
     }
 
+    // The join: the seam stitch
+
+    @Test
+    fun seamCapitalisesTheInitialAfterADeliveredClose() {
+        // The literal clip2 seam from the 27 Dec device pass.
+        assertEquals(
+            "por cada uno de estos pobres. Cantos míos hijos del alma",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf(
+                    "por cada uno de estos pobres.",
+                    "cantos míos hijos del alma"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun seamStaysSilentWithoutADeliveredClose() {
+        // No close on the previous piece: nothing is touched — the
+        // pass never invents the punctuation that would license a
+        // capital.
+        assertEquals(
+            "por cada uno de estos pobres cantos míos",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("por cada uno de estos pobres", "cantos míos")
+            )
+        )
+        // A comma is a clause mark, not a close.
+        assertEquals(
+            "llegó tarde, como siempre",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("llegó tarde,", "como siempre")
+            )
+        )
+    }
+
+    @Test
+    fun seamFiresAfterQuestionExclamationAndCjkCloses() {
+        assertEquals(
+            "¿Vienes mañana? Trae el pan",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("¿Vienes mañana?", "trae el pan")
+            )
+        )
+        assertEquals(
+            "¡Qué bien! Lo celebramos",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("¡Qué bien!", "lo celebramos")
+            )
+        )
+        assertEquals(
+            "明日は晴れる。 Salimos temprano",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("明日は晴れる。", "salimos temprano")
+            )
+        )
+    }
+
+    @Test
+    fun seamNeverTouchesAProtectedInitial() {
+        // An email at the seam: capitalising it would corrupt the
+        // address.
+        assertEquals(
+            "Lo dejé escrito en el correo. migueadali@gmail.com es la dirección",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf(
+                    "Lo dejé escrito en el correo.",
+                    "migueadali@gmail.com es la dirección"
+                )
+            )
+        )
+        // A kebab-case identifier.
+        assertEquals(
+            "Se llama como el repo. aura-transcribe es la app",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("Se llama como el repo.", "aura-transcribe es la app")
+            )
+        )
+    }
+
+    @Test
+    fun seamNeverTouchesABrandInitial() {
+        assertEquals(
+            "Lo anunció ayer. iPhone es el dispositivo",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("Lo anunció ayer.", "iPhone es el dispositivo")
+            )
+        )
+    }
+
+    @Test
+    fun seamNeverFiresInTheCasualStyle() {
+        // Muy casual writes without closes: with no delivered close
+        // anywhere, the join is the plain concatenation.
+        assertEquals(
+            "hola qué tal todo bien nos vemos mañana en el parque",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf(
+                    "hola qué tal todo bien",
+                    "nos vemos mañana en el parque"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun joinSkipsEmptyPiecesAndHandlesDegenerateLists() {
+        assertEquals("", NeuroSymbolicHarness.joinRefinedSegments(emptyList()))
+        assertEquals(
+            "solo esto",
+            NeuroSymbolicHarness.joinRefinedSegments(listOf("solo esto"))
+        )
+        // An empty middle piece leaves no double space, and the
+        // seam still reads across it.
+        assertEquals(
+            "uno. Dos",
+            NeuroSymbolicHarness.joinRefinedSegments(listOf("uno.", "", "dos"))
+        )
+    }
+
     /** A sentence of exactly [totalChars] characters: «palabra»
      *  repeated, closed by a final short word carrying the period. */
     private fun sentenceOf(totalChars: Int): String {

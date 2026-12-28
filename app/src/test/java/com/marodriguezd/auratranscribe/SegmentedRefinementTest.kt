@@ -166,7 +166,15 @@ class SegmentedRefinementTest {
         val corruptedFloor = NeuroSymbolicHarness.preProcess(
             corrupted, DictationContext.EMPTY, false
         ).deterministicFallbackText
-        assertTrue(delivered.contains(corruptedFloor))
+        // F2-P3: the window before the corrupted one is delivered
+        // refined and closes with a period, so the seam stitch
+        // capitalises the floor's initial in the join — the floor
+        // lands stitched, not raw.
+        assertTrue(
+            delivered.contains(
+                corruptedFloor.replaceFirstChar { it.uppercaseChar() }
+            )
+        )
         assertFalse(delivered.contains(refineWindow(corrupted)))
         assertTrue("the delivery is a refinement, not the floor",
             delivered != dictation)
@@ -249,8 +257,13 @@ class SegmentedRefinementTest {
         val stalledFloor = NeuroSymbolicHarness.preProcess(
             windows[1], DictationContext.EMPTY, false
         ).deterministicFallbackText
+        // F2-P3: the first window is delivered refined and closes
+        // with a period, so the seam stitch capitalises the stalled
+        // floor's initial in the join — it lands stitched, not raw.
         assertTrue("the timed-out window lands as its deterministic text",
-            delivered.contains(stalledFloor))
+            delivered.contains(
+                stalledFloor.replaceFirstChar { it.uppercaseChar() }
+            ))
         assertFalse("the timed-out window was not refined",
             delivered.contains(refineWindow(windows[1])))
         assertTrue("the route continued past the timed-out window",

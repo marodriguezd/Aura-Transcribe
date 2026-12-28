@@ -791,7 +791,7 @@ class PostProcessor(
                         segPre.deterministicFallbackText
                     })
         }
-        val joined = pieces.joinToString(" ")
+        val joined = NeuroSymbolicHarness.joinRefinedSegments(pieces)
         val rescued = !NeuroSymbolicHarness.isUnpunctuatedEcho(cleanedText, joined)
         infoLog("local_llm segmented retry completed: segments=" + segments.size
                 + ", rescued=" + rescued)
@@ -961,7 +961,11 @@ class PostProcessor(
                 + ", genMs=" + genMs
                 + ", ctx=" + contextSize
                 + ", tier=" + ramTier)
-        return if (refined > 0) pieces.joinToString(" ") else deterministicFallback
+        return if (refined > 0) {
+            NeuroSymbolicHarness.joinRefinedSegments(pieces)
+        } else {
+            deterministicFallback
+        }
     }
 
     /** The segmented route's total ceiling in force: the named
