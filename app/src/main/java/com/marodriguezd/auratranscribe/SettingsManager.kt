@@ -454,7 +454,8 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         get() {
         val ids = ArrayList(
             listOf(
-                PROMPT_DEFAULT_ID, PROMPT_FORMAL_ID, PROMPT_CASUAL_ID, PROMPT_VERY_CASUAL_ID
+                PROMPT_DEFAULT_ID, PROMPT_FORMAL_ID, PROMPT_CASUAL_ID, PROMPT_VERY_CASUAL_ID,
+                PROMPT_EXCITED_ID
             )
         )
         ids.addAll(PromptProfiles.customIds(appContext.filesDir))
@@ -468,6 +469,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         if (PROMPT_VERY_CASUAL_ID == id) {
             return appContext.getString(R.string.pp_prompt_very_casual_name)
         }
+        if (PROMPT_EXCITED_ID == id) return appContext.getString(R.string.pp_prompt_excited_name)
         return id
     }
 
@@ -513,6 +515,8 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
             R.string.pp_style_casual
         } else if (PROMPT_VERY_CASUAL_ID == id) {
             R.string.pp_style_very_casual
+        } else if (PROMPT_EXCITED_ID == id) {
+            R.string.pp_style_excited
         } else {
             0
         }
@@ -868,6 +872,7 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
         const val PROMPT_FORMAL_ID = PromptProfiles.FORMAL_ID
         const val PROMPT_CASUAL_ID = PromptProfiles.CASUAL_ID
         const val PROMPT_VERY_CASUAL_ID = PromptProfiles.VERY_CASUAL_ID
+        const val PROMPT_EXCITED_ID = PromptProfiles.EXCITED_ID
 
         private val CREDENTIAL_OPS = CredentialOperations(
             Executors.newSingleThreadExecutor { runnable ->
