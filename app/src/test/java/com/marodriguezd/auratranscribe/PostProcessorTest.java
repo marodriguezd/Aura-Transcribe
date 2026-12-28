@@ -2272,31 +2272,47 @@ public class PostProcessorTest {
     }
 
     @Test
-    public void localLlmDeliversDeterministicTextAboveTheRefinementBudget()
+    public void localLlmRefinesAnOverBudgetDictationSegmentBySegment()
             throws Exception {
         FakeSettings settings = localSettings();
         // ~8,500 characters: beyond the refinement budget and beyond
-        // every context size — the conservative rule delivers the
-        // deterministic text without loading or generating anything.
-        // (This dictation used to be generated in chunks; the budget
-        // rule supersedes the chunk path for dictation.)
+        // every context size. This test REPLACES
+        // localLlmDeliversDeterministicTextAboveTheRefinementBudget,
+        // which pinned the budget gate's delivery of the deterministic
+        // text with no model call at all: the maintainer abolished
+        // that behaviour expressly (2026-12-28 — with the switch on,
+        // the LLM is always attempted), so the characterisation is
+        // substituted, not weakened. The new pin is stricter than the
+        // old one: where the old test demanded zero generations, this
+        // one demands a load and one generation per refinement
+        // window, none of them carrying the whole text.
         String dictation = longDictation(110);
         assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation));
+        int windows = NeuroSymbolicHarness
+                .splitIntoRefinementSegments(dictation).size();
+        assertTrue("the fixture must actually segment", windows > 1);
 
-        CountingLocalRunner runner = new CountingLocalRunner();
+        EchoLocalRunner runner = new EchoLocalRunner();
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> outcome = new AtomicReference<>();
         new PostProcessor(settings, null, null, new Object(), runner, 5_000L)
                 .process(dictation, DictationContext.EMPTY,
                         callback("ok:", "err:", outcome, done));
 
-        assertTrue(done.await(5, TimeUnit.SECONDS));
-        assertEquals("the full dictation is delivered, deterministically cleaned",
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertEquals("the full dictation is delivered, refined window by window",
                 "ok:" + dictation, outcome.get());
-        assertEquals("no model load above the refinement budget",
-                0, runner.loadCalls.get());
-        assertEquals("no generation above the refinement budget",
-                0, runner.generateCalls.get());
+        assertTrue("the model loaded for the segmented route",
+                runner.loadContextSize.get() > 0);
+        assertEquals("one generation per refinement window",
+                windows, runner.generatedUserPrompts.size());
+        for (String prompt : runner.generatedUserPrompts) {
+            assertTrue("no generation ever carries the whole text",
+                    prompt.length() < dictation.length());
+            assertTrue("each generation is one window at the retry scale",
+                    prompt.length()
+                            <= NeuroSymbolicHarness.ECHO_RETRY_SEGMENT_MAX_CHARS);
+        }
     }
 
     @Test

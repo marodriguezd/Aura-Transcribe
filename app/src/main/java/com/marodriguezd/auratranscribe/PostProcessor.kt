@@ -415,24 +415,21 @@ class PostProcessor(
                 deliverLocalSuccess(handle, callback, fallbackText)
                 return
             }
-            if (!forceRequest && !isVoiceEditMode
-                    && NeuroSymbolicHarness.exceedsLlmRefinementBudget(pre.cleanedText)) {
-                // Conservative refinement for long dictations: beyond
-                // the harness budget the generation cap forces the
-                // small local model to compress the dictation, the
-                // regime where it drops and moves whole sentences —
-                // so no LLM call at all, and the deterministic text
-                // (the same fallback every verification failure
-                // delivers) is the result. Voice-edit requests are
-                // exempt: their input is a selection, not a stream,
-                // and they bypass the faithfulness guards by design.
-                debugLog("Local LLM skipped: dictation above the refinement budget ("
-                        + pre.cleanedText.length + " chars, "
-                        + NeuroSymbolicHarness.estimateTokens(pre.cleanedText)
-                        + " tokens) — deterministic text delivered")
-                deliverLocalSuccess(handle, callback, fallbackText)
-                return
-            }
+            // The refinement budget is a routing trigger now, not a
+            // skip: above it the request takes the segmented route
+            // (runSegmentedRefinement) and the dictation is refined
+            // window by window, each window under the same faithfulness
+            // guards a single pass gets — the maintainer's rule
+            // (2026-12-28) is that with post-processing switched on the
+            // LLM is always attempted, never silently skipped for
+            // length. Voice-edit requests keep their exact exemption:
+            // their input is a selection, not a stream, they bypass
+            // the faithfulness guards by design, and an over-budget
+            // voice edit still refines in a single pass, exactly as it
+            // did while the gate stood (the exemption was always from
+            // the gate, never from refinement).
+            val segmentedRoute = !forceRequest && !isVoiceEditMode
+                    && NeuroSymbolicHarness.exceedsLlmRefinementBudget(pre.cleanedText)
             if (!localRunner.isAvailable()) {
                 deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
                         LOCAL_ENGINE_UNAVAILABLE_ERROR)
@@ -467,6 +464,11 @@ class PostProcessor(
             // retry can run).
             var effectivePrompt: String? = null
             var isDefaultBuiltIn = false
+            // The segmented route's windows over the cleaned text,
+            // split in the assembly branch below: the route decision
+            // is taken before assembly and load, so the model loads
+            // once with its context fitted from the largest window.
+            var refinementSegments: List<String> = emptyList()
             var dictationLanguage: String? = null
             val configuredContextSize =
                     LocalLlmRouter.clampContextSize(settings.getLocalContextSize())
@@ -519,9 +521,11 @@ class PostProcessor(
                     // existed (or edited by hand) can still overflow
                     // the local context with a short dictation: the
                     // ceiling measures the assembled prompt, not the
-                    // dictation. Like the over-budget rule above, the
-                    // local stage then delivers the deterministic text
-                    // instead of loading the model. The stored body is
+                    // dictation. The local stage then delivers the
+                    // deterministic text instead of loading the model —
+                    // on both routes: the bound caps the body's own
+                    // skeleton, which no window size can shrink. The
+                    // stored body is
                     // left untouched, and the cloud stage — which has
                     // no such ceiling — keeps using it verbatim.
                     infoLog("Local LLM skipped: stored prompt body exceeds the local "
@@ -531,32 +535,70 @@ class PostProcessor(
                     deliverLocalSuccess(handle, callback, fallbackText)
                     return
                 }
-                val localPrompt =
-                        NeuroSymbolicHarness.buildLocalPrompt(
-                                effectivePrompt,
-                                isDefaultBuiltIn,
-                                pre.cleanedText,
-                                context,
-                                isVoiceEditMode,
-                                dictationLanguage)
-                systemPrompt = localPrompt.systemPrompt
-                userPrompt = localPrompt.userPrompt
-                maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
-                        pre.cleanedText.length,
-                        isVoiceEditMode,
-                        LocalLlmRouter.DEFAULT_MAX_TOKENS)
-                val promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
-                        systemPrompt, userPrompt)
-                // The fitted context is the whole strategy: the
-                // dictation is budget-capped, the stored body is
-                // bound-capped and the shipped prompts are measured,
-                // so the assembled prompt always fits at the ceiling.
-                // Anything that still overflowed would be refused by
-                // the engine and reported as an empty answer, which
-                // the verification below turns into the deterministic
-                // fallback — there is no split path.
-                contextSize = NeuroSymbolicHarness.contextSizeForFit(
-                        configuredContextSize, promptTokens, maxTokens)
+                if (segmentedRoute) {
+                    // No whole-text assembly: the route never attempts
+                    // a generation of the full dictation (it would not
+                    // fit the engine — the fit clamp is 4,096 — and the
+                    // generation cap would force the compression the
+                    // guards exist to reject). The model loads once,
+                    // its context fitted from the largest window's
+                    // assembled prompt — system, one window and that
+                    // window's generation budget, through the same
+                    // contextSizeForFit — and every window is then
+                    // generated on that resident engine. The stored-body
+                    // bound above still holds for this route: it caps
+                    // the ${output} by the whole budget text, and a
+                    // window's ${output} is at most one window, so the
+                    // bound stays an upper bound here.
+                    refinementSegments =
+                            NeuroSymbolicHarness.splitIntoRefinementSegments(
+                                    pre.cleanedText)
+                    val largest = refinementSegments.maxByOrNull { it.length }
+                            ?: pre.cleanedText
+                    val largestPre = NeuroSymbolicHarness.preProcess(
+                            largest, DictationContext.EMPTY, false)
+                    val largestPrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                            effectivePrompt, isDefaultBuiltIn,
+                            largestPre.cleanedText, DictationContext.EMPTY,
+                            false, dictationLanguage)
+                    systemPrompt = largestPrompt.systemPrompt
+                    userPrompt = largestPrompt.userPrompt
+                    maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                            largestPre.cleanedText.length, false,
+                            LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                    contextSize = NeuroSymbolicHarness.contextSizeForFit(
+                            configuredContextSize,
+                            NeuroSymbolicHarness.estimatePromptTokens(
+                                    systemPrompt, userPrompt),
+                            maxTokens)
+                } else {
+                    val localPrompt =
+                            NeuroSymbolicHarness.buildLocalPrompt(
+                                    effectivePrompt,
+                                    isDefaultBuiltIn,
+                                    pre.cleanedText,
+                                    context,
+                                    isVoiceEditMode,
+                                    dictationLanguage)
+                    systemPrompt = localPrompt.systemPrompt
+                    userPrompt = localPrompt.userPrompt
+                    maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                            pre.cleanedText.length,
+                            isVoiceEditMode,
+                            LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                    val promptTokens = NeuroSymbolicHarness.estimatePromptTokens(
+                            systemPrompt, userPrompt)
+                    // The fitted context is the whole strategy: the
+                    // dictation is budget-capped, the stored body is
+                    // bound-capped and the shipped prompts are measured,
+                    // so the assembled prompt always fits at the ceiling.
+                    // Anything that still overflowed would be refused by
+                    // the engine and reported as an empty answer, which
+                    // the verification below turns into the deterministic
+                    // fallback — there is no split path.
+                    contextSize = NeuroSymbolicHarness.contextSizeForFit(
+                            configuredContextSize, promptTokens, maxTokens)
+                }
             }
 
             val threads = settings.getLocalThreads()
@@ -593,6 +635,27 @@ class PostProcessor(
             // generation that ignores the cancel flag is resolved by
             // the watchdog instead of wedging the queue.
             handle.enterGeneratingPhase()
+            if (segmentedRoute) {
+                // The segmented route runs its own per-window timer
+                // discipline (runSegmentedRefinement re-arms per
+                // window), so the single request-wide timer below is
+                // never armed for it. Its delivery mirrors the single
+                // pass's tail: the switch is re-read at delivery time,
+                // exactly as there.
+                val segmentedText = runSegmentedRefinement(
+                        handle, refinementSegments, fallbackText,
+                        effectivePrompt, isDefaultBuiltIn, dictationLanguage,
+                        contextSize, loadMs, ramTier)
+                if (handle.cancelled.get()) {
+                    deliverLocalFallbackOrError(handle, fallbackText, callback, forceRequest,
+                            "Local post-processing cancelled or timed out")
+                    return
+                }
+                val switchedOn = settings.isPostProcessSwitchedOn()
+                deliverLocalSuccess(handle, callback,
+                        if (switchedOn) segmentedText else fallbackText)
+                return
+            }
             timeoutFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
                     { handle.cancel() }, localTimeoutMs, TimeUnit.MILLISECONDS)
 
@@ -733,6 +796,179 @@ class PostProcessor(
         infoLog("local_llm segmented retry completed: segments=" + segments.size
                 + ", rescued=" + rescued)
         return if (rescued) joined else deterministicFallback
+    }
+
+    /**
+     * The segmented refinement route: an over-budget dictation refined
+     * window by window as the normal path — the refinement budget is a
+     * routing trigger now, not a skip (the maintainer's rule of
+     * 2026-12-28: with the switch on, the LLM is always attempted).
+     * The model is already loaded, its context fitted from the largest
+     * window; each window is generated on that resident engine with
+     * the same prompt and its own [NeuroSymbolicHarness.postVerify],
+     * and a window the verifier rejects — or whose accepted answer is
+     * an unpunctuated echo of the window itself, which the per-window
+     * quality gate ([NeuroSymbolicHarness.isUnpunctuatedSegmentEcho])
+     * catches and the whole-text detector structurally cannot —
+     * contributes its deterministic text, exactly as a rejected whole
+     * contributes the global fallback. If no window refines, the whole
+     * dictation's deterministic text is returned: the route's floor is
+     * the delivery the budget gate used to make directly.
+     *
+     * Time is budgeted per window, not per request: before each
+     * generation the inference timer is re-armed for a full
+     * [localTimeoutMs] and the watchdog's generating-phase deadline is
+     * re-fixed with it ([LocalRequestHandle.enterGeneratingPhase] —
+     * without the deadline move the watchdog would resolve the request
+     * at the first window's deadline however often the timer re-armed),
+     * so a route of N windows gets N generation budgets. One shared
+     * budget would kill the route at ~30 s and reproduce the gate's
+     * omission, slower — at the measured 6–8 s per window, a dictation
+     * at the budget is ~13 windows. A total ceiling
+     * ([SEGMENTED_REFINEMENT_TOTAL_TIMEOUT_MS]) bounds the whole route
+     * instead: when it expires, the windows not yet attempted
+     * contribute their deterministic text unattempted and the mix is
+     * delivered — never less than the floor, and the log line below
+     * says so (its floored count includes the unattempted windows).
+     *
+     * A window that outlives its own re-armed budget does not take
+     * the route down with it: its timer flags the window and cancels
+     * its generation cooperatively — the runner's cancel, without the
+     * request's cancelled flag — the aborted window contributes its
+     * deterministic text and the route moves on to the next window,
+     * which is the plan's clause for this route («on the total
+     * ceiling or on cancellation, deliver what there is»). A
+     * generation that ignores the cooperative cancel never returns
+     * for the flag to be seen: the watchdog resolves the request with
+     * the whole fallback, as before — that subcase is irrecoverable
+     * by construction. An owner cancel mid-route keeps the
+     * request-level contract instead: this returns the deterministic
+     * text at once and the caller delivers it as the cancellation
+     * fallback, as a single-pass timeout does today. The route's own
+     * log signature is the
+     * `local_llm segmented` line (segments / refined / floored /
+     * loadMs / genMs / ctx / tier): there is no whole-text verdict to
+     * close the request with, so the line carries the single-pass
+     * line's measurements instead — the load time and the RAM tier
+     * among them, which the window experiment (F2-P4) reads on
+     * exactly these long cases — and the counts are what
+     * distinguishes «refined segmented» from «delivered the floor»
+     * in a device pass — the ambiguity the echo retry's `rescued=`
+     * flag taught us to avoid.
+     *
+     * Windows are verified standalone (empty context), like the echo
+     * retry's: the real context's cursor alignment belongs to the
+     * dictation's opening only and would lowercase every later
+     * window's first word.
+     */
+    private fun runSegmentedRefinement(
+        handle: LocalRequestHandle,
+        segments: List<String>,
+        deterministicFallback: String,
+        effectivePrompt: String?,
+        isDefaultBuiltIn: Boolean,
+        dictationLanguage: String?,
+        contextSize: Int,
+        loadMs: Long,
+        ramTier: DeviceMemoryPolicy.RamTier
+    ): String {
+        val totalTimeoutMs = segmentedTotalTimeoutMs()
+        val routeStartNs = System.nanoTime()
+        val pieces = ArrayList<String>(segments.size)
+        var refined = 0
+        var floored = 0
+        var timerFuture: ScheduledFuture<*>? = null
+        // The current window's own budget expired: set by the
+        // per-window timer instead of cancelling the request, so the
+        // loop can floor that one window and continue. Cleared at
+        // every re-arm, read once per window right after its
+        // generation returns.
+        val windowTimedOut = AtomicBoolean(false)
+        try {
+            for (segment in segments) {
+                if (handle.cancelled.get()) return deterministicFallback
+                val segPre = NeuroSymbolicHarness.preProcess(
+                        segment, DictationContext.EMPTY, false)
+                if (TimeUnit.NANOSECONDS.toMillis(
+                                System.nanoTime() - routeStartNs) >= totalTimeoutMs) {
+                    // The total ceiling expired: this window and every
+                    // later one contribute their deterministic text
+                    // unattempted (the loop keeps walking them for
+                    // exactly that), and the delivery is the mix.
+                    pieces.add(segPre.deterministicFallbackText)
+                    floored++
+                    continue
+                }
+                // Re-arm per window: this generation gets a full
+                // inference budget of its own, and the watchdog's
+                // generating-phase deadline moves with the timer.
+                // The timer does NOT cancel the request: it flags
+                // this window and cancels its generation cooperatively
+                // (the runner's cancel is the same one handle.cancel()
+                // issues — what is withheld is the request's cancelled
+                // flag), so the loop below floors this window and the
+                // route continues. If the generation ignores the
+                // cooperative cancel, the watchdog's deadline — moved
+                // with the timer — resolves the whole request instead.
+                handle.enterGeneratingPhase()
+                timerFuture?.cancel(false)
+                windowTimedOut.set(false)
+                timerFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
+                        {
+                            windowTimedOut.set(true)
+                            localRunner.cancel()
+                        },
+                        localTimeoutMs, TimeUnit.MILLISECONDS)
+                val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                        effectivePrompt, isDefaultBuiltIn, segPre.cleanedText,
+                        DictationContext.EMPTY, false, dictationLanguage)
+                val segMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                        segPre.cleanedText.length, false,
+                        LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                val segGenerated = localRunner.generate(
+                        segPrompt.systemPrompt, segPrompt.userPrompt, segMaxTokens)
+                if (handle.cancelled.get()) return deterministicFallback
+                if (windowTimedOut.get()) {
+                    // The window outlived its own budget and its
+                    // generation was aborted cooperatively: whatever
+                    // it returned is unusable. The window contributes
+                    // its deterministic text — its floor — and the
+                    // route continues with the next window.
+                    pieces.add(segPre.deterministicFallbackText)
+                    floored++
+                    continue
+                }
+                val segVerified = NeuroSymbolicHarness.postVerify(
+                        segGenerated, segPre, DictationContext.EMPTY, false)
+                if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
+                        && !NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(
+                                segPre.cleanedText, segVerified.finalText())) {
+                    pieces.add(segVerified.finalText())
+                    refined++
+                } else {
+                    pieces.add(segPre.deterministicFallbackText)
+                    floored++
+                }
+            }
+        } finally {
+            timerFuture?.cancel(false)
+        }
+        val genMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - routeStartNs)
+        infoLog("local_llm segmented: segments=" + segments.size
+                + ", refined=" + refined
+                + ", floored=" + floored
+                + ", loadMs=" + loadMs
+                + ", genMs=" + genMs
+                + ", ctx=" + contextSize
+                + ", tier=" + ramTier)
+        return if (refined > 0) pieces.joinToString(" ") else deterministicFallback
+    }
+
+    /** The segmented route's total ceiling in force: the named
+     *  constant, or the test override while one is set. */
+    private fun segmentedTotalTimeoutMs(): Long {
+        val override = segmentedTotalTimeoutOverrideMs
+        return if (override >= 0L) override else SEGMENTED_REFINEMENT_TOTAL_TIMEOUT_MS
     }
 
     /** Delivers a successful local result, claiming the request's single
@@ -1255,6 +1491,34 @@ class PostProcessor(
          *  delivers the fallback) gets the first chance, and only a native
          *  call that ignores the flag outlives the grace. */
         private const val LOCAL_WATCHDOG_GRACE_MS = 2_000L
+
+        /** Total ceiling of the segmented refinement route: however
+         *  many windows a dictation splits into, the route never spends
+         *  longer than this generating — past it, the unattempted
+         *  windows deliver their deterministic text and the request
+         *  completes as a mix (see runSegmentedRefinement). Aligned
+         *  with the file flow's per-chunk result bound
+         *  (TranscribeFileActivity's CHUNK_RESULT_TIMEOUT_MS, the same
+         *  ten minutes): a dictation may wait as long for its
+         *  refinement as a file chunk may wait for its result. This is
+         *  the F2-P1 piece's proposed value, declared here and in its
+         *  PR — the device latency table of the piece's verification
+         *  pass is what the maintainer fixes the definitive value from
+         *  (decision D3), not a number buried in the route. */
+        const val SEGMENTED_REFINEMENT_TOTAL_TIMEOUT_MS = 600_000L
+
+        @Volatile
+        private var segmentedTotalTimeoutOverrideMs: Long = -1L
+
+        @JvmStatic
+        fun setSegmentedTotalTimeoutForTests(timeoutMs: Long) {
+            segmentedTotalTimeoutOverrideMs = timeoutMs
+        }
+
+        @JvmStatic
+        fun resetSegmentedTotalTimeoutForTests() {
+            segmentedTotalTimeoutOverrideMs = -1L
+        }
 
         private val LOCAL_WORK_QUEUE = LocalWorkQueue()
         private val LOCAL_LLM_TIMEOUT_SCHEDULER: ScheduledExecutorService =

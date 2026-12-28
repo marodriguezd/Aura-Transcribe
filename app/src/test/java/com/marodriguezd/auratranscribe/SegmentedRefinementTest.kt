@@ -1,0 +1,554 @@
+package com.marodriguezd.auratranscribe
+
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import java.util.function.Consumer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The F2-P1 battery (2026-12-28): the refinement budget as a routing
+ * trigger. Above the budget the local stage no longer delivers the
+ * deterministic text unattempted — it refines window by window, each
+ * window under its own postVerify, a per-window echo quality gate and
+ * a per-window re-armed inference timer, under one total ceiling.
+ * The maintainer's rule the piece implements: with the switch on, the
+ * LLM is always attempted; the deterministic text is the floor per
+ * window, never a silent skip of the whole dictation.
+ */
+class SegmentedRefinementTest {
+
+    @After
+    fun resetTestOverrides() {
+        PostProcessor.resetSegmentedTotalTimeoutForTests()
+    }
+
+    // The per-window quality gate (harness level)
+
+    @Test
+    fun segmentGateFiresOnAWindowScaleEcho() {
+        // One window of unpunctuated verse, echoed verbatim: the
+        // whole-text detector stays silent below its length floor —
+        // that blindness is exactly what the per-window gate exists
+        // to close.
+        val window = "cuanto sobre mi frente y solas nubes brillando un punto " +
+            "al sol entre mis sueños desfilaron como aves peregrinas"
+        assertTrue(
+            window.length <= NeuroSymbolicHarness.ECHO_RETRY_SEGMENT_MAX_CHARS
+        )
+        assertFalse(NeuroSymbolicHarness.isUnpunctuatedEcho(window, window))
+        assertTrue(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(window, window))
+    }
+
+    @Test
+    fun segmentGateStaysSilentWhenTheWindowIsAlreadyPunctuated() {
+        val window = "cuanto sobre mi frente, y solas nubes brillando"
+        assertFalse(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(window, window))
+    }
+
+    @Test
+    fun segmentGateStaysSilentWhenTheCandidateAddsPunctuation() {
+        val window = "cuanto sobre mi frente y solas nubes brillando"
+        assertFalse(
+            NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(
+                window, "Cuanto sobre mi frente, y solas nubes brillando."
+            )
+        )
+    }
+
+    @Test
+    fun segmentGateStaysSilentWhenAWordDiffers() {
+        val window = "cuanto sobre mi frente y solas nubes brillando"
+        assertFalse(
+            NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(
+                window, window.replace("nubes", "distinto")
+            )
+        )
+    }
+
+    @Test
+    fun segmentGateStaysSilentOnNullAndEmpty() {
+        val window = "cuanto sobre mi frente y solas nubes brillando"
+        assertFalse(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(null, window))
+        assertFalse(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(window, null))
+        assertFalse(NeuroSymbolicHarness.isUnpunctuatedSegmentEcho(window, ""))
+    }
+
+    // The refinement splitter (harness level)
+
+    @Test
+    fun refinementSplitterCutsSpacelessCjkIntoWindows() {
+        val text = "漢".repeat(1_100)
+        val pieces = NeuroSymbolicHarness.splitIntoRefinementSegments(text)
+        assertEquals(7, pieces.size)
+        for (piece in pieces) {
+            assertTrue(
+                piece.length <= NeuroSymbolicHarness.ECHO_RETRY_SEGMENT_MAX_CHARS
+            )
+        }
+        // Character cuts tile the span exactly: nothing lost, nothing
+        // invented — the route's space join is presentational only.
+        assertEquals(text, pieces.joinToString(""))
+    }
+
+    @Test
+    fun refinementSplitterPrefersTheCutAfterClausePunctuation() {
+        val text = "漢".repeat(130) + "。" + "漢".repeat(200)
+        val pieces = NeuroSymbolicHarness.splitIntoRefinementSegments(text)
+        // The 。 sits in the window's last third, so the first cut
+        // lands right after it instead of at the raw 160 limit.
+        assertEquals(131, pieces[0].length)
+        assertTrue(pieces[0].endsWith("。"))
+        for (piece in pieces) {
+            assertTrue(
+                piece.length <= NeuroSymbolicHarness.ECHO_RETRY_SEGMENT_MAX_CHARS
+            )
+        }
+        assertEquals(text, pieces.joinToString(""))
+    }
+
+    @Test
+    fun refinementSplitterMatchesTheRetrySplitterOnSpacedText() {
+        assertEquals(
+            NeuroSymbolicHarness.splitIntoRetrySegments(LONG_VERSE),
+            NeuroSymbolicHarness.splitIntoRefinementSegments(LONG_VERSE)
+        )
+    }
+
+    @Test
+    fun refinementSplitterCutsAnOversizedWordByCharacters() {
+        // The retry splitter's pinned behaviour (a single word wider
+        // than the window is its own segment) is untouched; only the
+        // refinement splitter cuts it, because a 200-char window
+        // cannot be generated at the window scale the route promises.
+        val word = "x".repeat(200)
+        assertEquals(
+            listOf(word),
+            NeuroSymbolicHarness.splitIntoRetrySegments(word)
+        )
+        val pieces = NeuroSymbolicHarness.splitIntoRefinementSegments(word)
+        assertEquals(listOf(160, 40), pieces.map { it.length })
+        assertEquals(word, pieces.joinToString(""))
+    }
+
+    // The segmented route, end to end through the local stage
+
+    @Test
+    fun overBudgetDictationRefinesWindowByWindowAndFloorsTheCorruptedOne() {
+        val dictation = longUnpunctuatedDictation(30)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue(windows.size > 1)
+        val corrupted = windows.first { it.contains("numero 7") }
+
+        val runner = ScriptedRunner { _, userPrompt ->
+            if (userPrompt!!.contains("numero 7")) "zzz zzz"
+            else refineWindow(userPrompt)
+        }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("the model loads once for the whole route",
+            1, runner.loadCalls.get())
+        assertEquals("one generation per window, none with the whole text",
+            windows.size, runner.generateCalls.get())
+        // A healthy window lands refined; the corrupted one lands as
+        // its own deterministic text and its neighbours survive.
+        assertTrue(delivered.contains(refineWindow(windows.first())))
+        val corruptedFloor = NeuroSymbolicHarness.preProcess(
+            corrupted, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertTrue(delivered.contains(corruptedFloor))
+        assertFalse(delivered.contains(refineWindow(corrupted)))
+        assertTrue("the delivery is a refinement, not the floor",
+            delivered != dictation)
+    }
+
+    @Test
+    fun overBudgetEchoWindowsDeliverTheDeterministicText() {
+        val dictation = longUnpunctuatedDictation(30)
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        // A capitalisation-only answer per window: postVerify accepts
+        // it (an echo is faithful), so only the per-window quality
+        // gate can floor it — without the gate the delivery would
+        // carry a capital at every window start.
+        val runner = ScriptedRunner { _, userPrompt ->
+            userPrompt!!.replaceFirstChar { it.uppercaseChar() }
+        }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertEquals("every window was attempted (the old gate attempted none)",
+            windows.size, runner.generateCalls.get())
+        val floor = NeuroSymbolicHarness.preProcess(
+            dictation, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertEquals("no window refined, so the floor is delivered whole",
+            "ok:$floor", outcome)
+    }
+
+    @Test
+    fun segmentedRouteRearmsTheInferenceTimerPerWindow() {
+        val dictation = longUnpunctuatedDictation(22)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue(windows.size >= 6)
+        // 250 ms per generation against a 1 s per-request budget:
+        // under the old request-wide timer the route would be
+        // cancelled during the fourth window and deliver the floor;
+        // with the per-window re-arm every window gets its own budget
+        // and the route completes refined.
+        val runner = ScriptedRunner { _, userPrompt ->
+            Thread.sleep(250)
+            refineWindow(userPrompt!!)
+        }
+        val outcome = runLocal(
+            FakeLocalSettings(), runner, dictation,
+            localTimeoutMs = 1_000L, awaitSeconds = 20
+        )
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals(windows.size, runner.generateCalls.get())
+        assertTrue(delivered.contains(refineWindow(windows.first())))
+        assertTrue("the refinement landed, not the unpunctuated floor",
+            delivered.contains('.'))
+    }
+
+    @Test
+    fun windowTimeoutFloorsOnlyThatWindowAndTheRouteContinues() {
+        val dictation = longUnpunctuatedDictation(30)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue(windows.size >= 3)
+        // The second window's generation only returns when the
+        // cooperative cancel wakes it — the native shape of a window
+        // outliving its own re-armed budget. Under the old
+        // request-wide cancel, the timer cancelled the whole request
+        // here and every refined window was discarded for the whole
+        // floor; now the timed-out window contributes its
+        // deterministic text and the route refines the rest.
+        val runner = CooperativeStallRunner(stallOnCall = 2)
+        val outcome = runLocal(
+            FakeLocalSettings(), runner, dictation,
+            localTimeoutMs = 400L, awaitSeconds = 30
+        )
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("every window was attempted",
+            windows.size, runner.generateCalls.get())
+        assertTrue(delivered.contains(refineWindow(windows.first())))
+        val stalledFloor = NeuroSymbolicHarness.preProcess(
+            windows[1], DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertTrue("the timed-out window lands as its deterministic text",
+            delivered.contains(stalledFloor))
+        assertFalse("the timed-out window was not refined",
+            delivered.contains(refineWindow(windows[1])))
+        assertTrue("the route continued past the timed-out window",
+            delivered.contains(refineWindow(windows[2])))
+        val wholeFloor = NeuroSymbolicHarness.preProcess(
+            dictation, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertTrue("the mix was delivered, not the cancellation fallback",
+            delivered != wholeFloor)
+    }
+
+    @Test
+    fun cjkOverBudgetDictationIsSegmentedAndAttempted() {
+        val dictation = (0 until 40).joinToString("") { i ->
+            "第${i}天他去山里采药路上遇到一位老朋友两人聊起多年不见的往事"
+        }
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue("a spaceless over-budget text must segment",
+            windows.size > 1)
+        for (window in windows) {
+            assertTrue(
+                window.length <= NeuroSymbolicHarness.ECHO_RETRY_SEGMENT_MAX_CHARS
+            )
+        }
+        val runner = ScriptedRunner { _, userPrompt -> userPrompt }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertEquals(windows.size, runner.generateCalls.get())
+        val floor = NeuroSymbolicHarness.preProcess(
+            dictation, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertEquals("echoed windows floor to the deterministic text",
+            "ok:$floor", outcome)
+    }
+
+    @Test
+    fun segmentedRouteKeepsTheStoredBodyBoundAsAnUpperBound() {
+        // The plan's arithmetic, demonstrated rather than assumed:
+        // worstCaseAssembledPromptTokens caps a stored body by the
+        // WHOLE budget text standing in ${output}; on this route
+        // each assembly carries one window (≤160 chars), so the
+        // bound must stay an upper bound here too. The largest
+        // storable plain body — 5,062 alphabetic characters, whose
+        // worst case sits exactly at the bound, the same witness the
+        // single-pass guard tests in PostProcessorTest pin — drives
+        // an over-budget dictation through the segmented route: the
+        // route completes refined (no error delivery, no guard skip),
+        // and no prompt the engine receives estimates above the
+        // bound.
+        val body = "a".repeat(5062)
+        assertTrue(NeuroSymbolicHarness.promptBodyFitsLocalContext(body))
+        val settings = FakeLocalSettings(promptBody = body)
+        val dictation = longUnpunctuatedDictation(30)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+
+        val runner = ScriptedRunner { _, userPrompt -> refineWindow(userPrompt!!) }
+        val outcome = runLocal(settings, runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("the model loads once for the whole route",
+            1, runner.loadCalls.get())
+        assertEquals("one generation per window, none with the whole text",
+            windows.size, runner.generateCalls.get())
+        assertTrue("the route refined, not the guard's deterministic skip",
+            delivered.contains(refineWindow(windows.first())))
+        for (i in 0 until runner.generateCalls.get()) {
+            val tokens = NeuroSymbolicHarness.estimatePromptTokens(
+                runner.systemPrompts[i], runner.userPrompts[i]
+            )
+            assertTrue(
+                "window $i's assembled prompt stays within the stored-body bound",
+                tokens <= NeuroSymbolicHarness.MAX_WORST_CASE_PROMPT_TOKENS
+            )
+        }
+    }
+
+    @Test
+    fun overBudgetVoiceEditKeepsTheSinglePass() {
+        // The voice-edit exemption is exact: an over-budget voice edit
+        // still refines in ONE generation, as it did while the gate
+        // stood — the segmented route is for dictation streams, and a
+        // selection edit is not one.
+        val base = "sube el volumen y repite la frase anterior dos veces y luego " +
+            "baja el volumen y sigue dictando desde donde lo dejamos antes " +
+            "de la pausa y avísame cuando termines de pasar el texto a limpio"
+        val command = List(12) { base }.joinToString(" ")
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(command))
+        val settings = FakeLocalSettings(voiceEditPromptText = "VOICE_EDIT Cmd=\${output}")
+        val runner = ScriptedRunner { _, _ -> command }
+        val ctx = DictationContext.of("com.example.app", "", "el texto elegido")
+        val outcome = runLocal(settings, runner, command, ctx)
+
+        assertEquals("ok:$command", outcome)
+        assertEquals("a voice edit is never segmented",
+            1, runner.generateCalls.get())
+    }
+
+    @Test
+    fun segmentedRouteTotalCeilingDeliversTheMix() {
+        val dictation = longUnpunctuatedDictation(30)
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        // 250 ms per generation against a 900 ms total ceiling: the
+        // first windows refine, the ceiling then stops the attempts
+        // and the remaining windows contribute their deterministic
+        // text unattempted — the delivery is the mix, never empty,
+        // never corrupt, never the plain floor either. The margins
+        // are deliberately wide (a generation may overrun its sleep
+        // twofold on a loaded runner and the ≥2-attempts assertion
+        // still holds); the earlier 80 ms / 300 ms pairing left less
+        // than one generation of jitter headroom and could blink.
+        PostProcessor.setSegmentedTotalTimeoutForTests(900L)
+        try {
+            val runner = ScriptedRunner { _, userPrompt ->
+                Thread.sleep(250)
+                refineWindow(userPrompt!!)
+            }
+            val startNs = System.nanoTime()
+            val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
+
+            assertTrue(outcome.startsWith("ok:"))
+            val delivered = outcome.removePrefix("ok:")
+            assertTrue("some windows were attempted",
+                runner.generateCalls.get() >= 2)
+            assertTrue("the ceiling stopped the attempts before the last window",
+                runner.generateCalls.get() < windows.size)
+            assertTrue("the request completed near the ceiling, not after " +
+                    "every window's generation",
+                elapsedMs < 900L + 1_500L)
+            assertTrue(delivered.contains(refineWindow(windows.first())))
+            val lastFloor = NeuroSymbolicHarness.preProcess(
+                windows.last(), DictationContext.EMPTY, false
+            ).deterministicFallbackText
+            assertTrue("the unattempted tail lands as deterministic text",
+                delivered.contains(lastFloor))
+            val wholeFloor = NeuroSymbolicHarness.preProcess(
+                dictation, DictationContext.EMPTY, false
+            ).deterministicFallbackText
+            assertTrue("a mix was delivered, not the whole floor",
+                delivered != wholeFloor)
+        } finally {
+            PostProcessor.resetSegmentedTotalTimeoutForTests()
+        }
+    }
+
+    // Fakes and helpers
+
+    private class FakeLocalSettings(
+        var promptBody: String = "factory default",
+        var defaultBody: String = "factory default",
+        var language: String? = "es",
+        var voiceEditPromptText: String = ""
+    ) : PostProcessor.PostProcessorSettings {
+        override fun isPostProcessSwitchedOn(): Boolean = true
+        override fun getEffectiveApiUrl(): String? = null
+        override fun readApiKey(
+            callbackExecutor: Executor?,
+            callback: Consumer<ApiKeyRead>?
+        ) {
+        }
+
+        override fun getModelName(): String? = "test-model"
+        override fun getActivePromptBody(): String? = promptBody
+        override fun isUsingDefaultBuiltInPromptForApp(appPackage: String?): Boolean =
+            promptBody.trim() == defaultBody.trim()
+
+        override fun isVoiceEditEnabled(): Boolean = true
+        override fun getVoiceEditPrompt(): String? = voiceEditPromptText
+        override val providerId: String? = SettingsManager.PROVIDER_LOCAL_LLM
+        override fun getLocalModelPath(): String? = "/data/llm_models/qwen.gguf"
+        override fun getDictationLanguage(): String? = language
+    }
+
+    private class ScriptedRunner(
+        private val behavior: (String?, String?) -> String?
+    ) : PostProcessor.LocalLlmRunner {
+        val generateCalls = AtomicInteger(0)
+        val loadCalls = AtomicInteger(0)
+        val systemPrompts = CopyOnWriteArrayList<String?>()
+        val userPrompts = CopyOnWriteArrayList<String?>()
+
+        override fun isAvailable(): Boolean = true
+        override fun loadModel(modelPath: String?, threads: Int, contextSize: Int): Boolean {
+            loadCalls.incrementAndGet()
+            return true
+        }
+
+        override fun generate(
+            systemPrompt: String?,
+            userPrompt: String?,
+            maxTokens: Int
+        ): String? {
+            generateCalls.incrementAndGet()
+            systemPrompts.add(systemPrompt)
+            userPrompts.add(userPrompt)
+            return behavior(systemPrompt, userPrompt)
+        }
+
+        override fun cancel() {}
+    }
+
+    /**
+     * A runner whose [stallOnCall]-th generation blocks until the
+     * cooperative cancel lands on the runner — the shape of the
+     * native generation when the in-task timer aborts it: it returns
+     * only once cancelled, and what it returns is unusable (null).
+     * Every other generation refines its window at once, with the
+     * same transformation [refineWindow] applies.
+     */
+    private class CooperativeStallRunner(
+        private val stallOnCall: Int
+    ) : PostProcessor.LocalLlmRunner {
+        val generateCalls = AtomicInteger(0)
+        val loadCalls = AtomicInteger(0)
+        private val stallRelease = CountDownLatch(1)
+
+        override fun isAvailable(): Boolean = true
+
+        override fun loadModel(
+            modelPath: String?,
+            threads: Int,
+            contextSize: Int
+        ): Boolean {
+            loadCalls.incrementAndGet()
+            return true
+        }
+
+        override fun generate(
+            systemPrompt: String?,
+            userPrompt: String?,
+            maxTokens: Int
+        ): String? {
+            val call = generateCalls.incrementAndGet()
+            if (call == stallOnCall) {
+                // Bounded so a route that never cancels cooperatively
+                // fails on the delivered text instead of hanging the
+                // suite; the request's watchdog resolves it first.
+                stallRelease.await(20, TimeUnit.SECONDS)
+                return null
+            }
+            return userPrompt!!.replaceFirstChar { it.uppercaseChar() } + "."
+        }
+
+        override fun cancel() {
+            stallRelease.countDown()
+        }
+    }
+
+    private fun runLocal(
+        settings: FakeLocalSettings,
+        runner: PostProcessor.LocalLlmRunner,
+        text: String,
+        ctx: DictationContext = DictationContext.EMPTY,
+        localTimeoutMs: Long = 5_000L,
+        awaitSeconds: Long = 10
+    ): String {
+        val done = CountDownLatch(1)
+        val outcome = AtomicReference<String>()
+        PostProcessor(settings, null, null, Any(), runner, localTimeoutMs)
+            .process(text, ctx, object : PostProcessor.PostProcessCallback {
+                override fun onSuccess(refinedText: String) {
+                    outcome.set("ok:$refinedText")
+                    done.countDown()
+                }
+
+                override fun onError(error: String) {
+                    outcome.set("err:$error")
+                    done.countDown()
+                }
+            })
+        assertTrue(done.await(awaitSeconds, TimeUnit.SECONDS))
+        return outcome.get()
+    }
+
+    /** A window refinement as the small model does it when it works:
+     *  capitalise the opening and close the sentence. */
+    private fun refineWindow(window: String): String =
+        window.replaceFirstChar { it.uppercaseChar() } + "."
+
+    /** [sentences] unpunctuated sentences of ~105 chars each: over
+     *  the refinement budget from ~20 up, with no sentence punctuation
+     *  anywhere, so the deterministic text and a refinement are always
+     *  distinguishable and the echo gate is always in play. */
+    private fun longUnpunctuatedDictation(sentences: Int): String =
+        (0 until sentences).joinToString(" ") { i ->
+            "la frase numero $i del dictado largo contiene palabras " +
+                "suficientes para sumar volumen sin ningun signo"
+        }
+
+    companion object {
+        private const val LONG_VERSE =
+            "Cuanto sobre mi frente y solas nubes brillando un punto al sol entre mis " +
+                "sueños desfilaron como aves peregrinas de su canto al compás llevando " +
+                "el vuelo y al querer enjaularlas yo en palabras del olvido a los montes " +
+                "se me fueron por cada uno de estos pobres cantos hijos del alma que con " +
+                "ella os dejo cuantos en el primer bajido endeble"
+    }
+}

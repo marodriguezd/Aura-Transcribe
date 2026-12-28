@@ -659,6 +659,35 @@ object NeuroSymbolicHarness {
         return inputWords == extractLowerWords(candidate)
     }
 
+    /**
+     * The per-window form of the echo gate, for the segmented
+     * refinement route: the detector's three conditions WITHOUT its
+     * length floor. A refinement window is at most
+     * [ECHO_RETRY_SEGMENT_MAX_CHARS] wide, so the whole-text detector
+     * can never fire on one — a window that comes back as an
+     * unpunctuated copy of itself is structurally invisible to it
+     * (measured on device, 2026-12-27: a retry window returning
+     * exactly its input's size, taken as refined). This gate is what
+     * the segmented route consults per window, with the detector's
+     * own calibration: an already-punctuated window never fires (there
+     * the identical answer is plausibly the faithful one), and a
+     * candidate that adds sentence punctuation never fires (that IS
+     * the refinement). Like the detector it is a quality gate outside
+     * [postVerify]: the verifier accepts an echo because an echo is
+     * faithful; this gate only decides that the window's refinement
+     * did not happen, so the window contributes its deterministic
+     * text instead.
+     */
+    @JvmStatic
+    fun isUnpunctuatedSegmentEcho(segmentInput: String?, candidate: String?): Boolean {
+        if (segmentInput == null || candidate == null) return false
+        if (containsSentencePunctuation(segmentInput)) return false
+        if (containsSentencePunctuation(candidate)) return false
+        val inputWords = extractLowerWords(segmentInput)
+        if (inputWords.isEmpty()) return false
+        return inputWords == extractLowerWords(candidate)
+    }
+
     private fun containsSentencePunctuation(text: String): Boolean {
         for (c in text) {
             if (SENTENCE_PUNCTUATION.indexOf(c) >= 0) return true
@@ -695,6 +724,66 @@ object NeuroSymbolicHarness {
         }
         if (current.isNotEmpty()) segments.add(current.toString())
         return segments
+    }
+
+    /**
+     * The segmented refinement route's windows: [splitIntoRetrySegments]
+     * as the initial divider, plus the one bounded addition that route
+     * needs. A spaceless span wider than the window — a CJK dictation
+     * has no word boundaries to cut at, so the word divider returns it
+     * whole — is cut by characters at the window limit, preferring a
+     * cut right after a clause punctuation mark
+     * ([SENTENCE_PUNCTUATION], the detector's set) when one falls in
+     * the window's last third. Without the cut, an over-budget CJK
+     * dictation would form a single window the size of the whole text
+     * and the segmented route could not run on it at all: the
+     * always-refine rule would fail in one of the six shipped
+     * languages.
+     *
+     * The retry keeps the word-only divider on purpose: its battery
+     * pins the oversized-single-word behaviour (one word, one
+     * segment), and a sub-budget text never needs this cut.
+     */
+    @JvmStatic
+    fun splitIntoRefinementSegments(text: String?): List<String> {
+        val segments = ArrayList<String>()
+        for (segment in splitIntoRetrySegments(text)) {
+            if (segment.length <= ECHO_RETRY_SEGMENT_MAX_CHARS) {
+                segments.add(segment)
+            } else {
+                // By construction of the word divider, an over-window
+                // segment is a single spaceless word.
+                segments.addAll(cutSpacelessSpan(segment))
+            }
+        }
+        return segments
+    }
+
+    /** Cuts one spaceless span into window-sized pieces by characters:
+     *  each cut lands at the window limit, or right after the last
+     *  clause punctuation mark in the window's last third when one is
+     *  there, so a cut prefers a clause boundary over mid-character
+     *  flow. The pieces tile the span exactly. */
+    private fun cutSpacelessSpan(span: String): List<String> {
+        val pieces = ArrayList<String>()
+        var rest = span
+        while (rest.length > ECHO_RETRY_SEGMENT_MAX_CHARS) {
+            val windowEnd = ECHO_RETRY_SEGMENT_MAX_CHARS
+            var cut = windowEnd
+            var i = windowEnd - 1
+            val lastThirdStart = windowEnd - ECHO_RETRY_SEGMENT_MAX_CHARS / 3
+            while (i >= lastThirdStart) {
+                if (SENTENCE_PUNCTUATION.indexOf(rest[i]) >= 0) {
+                    cut = i + 1
+                    break
+                }
+                i--
+            }
+            pieces.add(rest.substring(0, cut))
+            rest = rest.substring(cut)
+        }
+        if (rest.isNotEmpty()) pieces.add(rest)
+        return pieces
     }
 
     /** Minimum bag-of-words Dice similarity for an output sentence to
