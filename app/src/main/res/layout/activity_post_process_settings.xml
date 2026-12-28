@@ -275,6 +275,14 @@
                             android:text="@string/pp_prompt_very_casual_name"/>
 
                         <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_style_excited"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipMinHeight="@dimen/min_touch_target"
+                            android:text="@string/pp_prompt_excited_name"/>
+
+                        <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_custom"
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"

@@ -736,6 +736,9 @@ class MainActivity : AppCompatActivity() {
         if (SettingsManager.PROMPT_VERY_CASUAL_ID == profileId) {
             return R.string.pp_style_desc_very_casual
         }
+        if (SettingsManager.PROMPT_EXCITED_ID == profileId) {
+            return R.string.pp_style_desc_excited
+        }
         if (SettingsManager.PROMPT_DEFAULT_ID == profileId) {
             return R.string.pp_style_desc_default
         }
@@ -751,6 +754,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (SettingsManager.PROMPT_VERY_CASUAL_ID == profileId) {
             return R.string.pp_style_example_very_casual
+        }
+        if (SettingsManager.PROMPT_EXCITED_ID == profileId) {
+            return R.string.pp_style_example_excited
         }
         return R.string.pp_style_example_default
     }
@@ -2248,7 +2254,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * The first-run step that follows the pack choice: the same style
      * chip row as in Settings (Formal / Casual / Very casual /
-     * Custom), with Casual preselected. Continuing applies the checked
+     * Excited / Custom), with Casual preselected. Continuing applies the checked
      * style and starts the download; skipping leaves the shipped
      * default template as the implicit base. Either way the step costs
      * one tap and never blocks the download the user already chose.
@@ -2283,6 +2289,7 @@ class MainActivity : AppCompatActivity() {
         if (chipId == R.id.first_run_chip_formal) return PromptProfiles.FORMAL_ID
         if (chipId == R.id.first_run_chip_casual) return PromptProfiles.CASUAL_ID
         if (chipId == R.id.first_run_chip_very_casual) return PromptProfiles.VERY_CASUAL_ID
+        if (chipId == R.id.first_run_chip_excited) return PromptProfiles.EXCITED_ID
         if (chipId == R.id.first_run_chip_custom) return StyleChips.CUSTOM_TAG
         return null
     }

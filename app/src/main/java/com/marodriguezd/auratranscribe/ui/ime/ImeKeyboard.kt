@@ -329,6 +329,7 @@ private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
                     when (id) {
                         PromptProfiles.FORMAL_ID -> R.string.pp_prompt_formal_name
                         PromptProfiles.CASUAL_ID -> R.string.pp_prompt_casual_name
+                        PromptProfiles.EXCITED_ID -> R.string.pp_prompt_excited_name
                         else -> R.string.pp_prompt_very_casual_name
                     },
                 ),
