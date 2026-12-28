@@ -659,6 +659,35 @@ object NeuroSymbolicHarness {
         return inputWords == extractLowerWords(candidate)
     }
 
+    /**
+     * The per-window form of the echo gate, for the segmented
+     * refinement route: the detector's three conditions WITHOUT its
+     * length floor. A refinement window is at most
+     * [ECHO_RETRY_SEGMENT_MAX_CHARS] wide, so the whole-text detector
+     * can never fire on one — a window that comes back as an
+     * unpunctuated copy of itself is structurally invisible to it
+     * (measured on device, 2026-12-27: a retry window returning
+     * exactly its input's size, taken as refined). This gate is what
+     * the segmented route consults per window, with the detector's
+     * own calibration: an already-punctuated window never fires (there
+     * the identical answer is plausibly the faithful one), and a
+     * candidate that adds sentence punctuation never fires (that IS
+     * the refinement). Like the detector it is a quality gate outside
+     * [postVerify]: the verifier accepts an echo because an echo is
+     * faithful; this gate only decides that the window's refinement
+     * did not happen, so the window contributes its deterministic
+     * text instead.
+     */
+    @JvmStatic
+    fun isUnpunctuatedSegmentEcho(segmentInput: String?, candidate: String?): Boolean {
+        if (segmentInput == null || candidate == null) return false
+        if (containsSentencePunctuation(segmentInput)) return false
+        if (containsSentencePunctuation(candidate)) return false
+        val inputWords = extractLowerWords(segmentInput)
+        if (inputWords.isEmpty()) return false
+        return inputWords == extractLowerWords(candidate)
+    }
+
     private fun containsSentencePunctuation(text: String): Boolean {
         for (c in text) {
             if (SENTENCE_PUNCTUATION.indexOf(c) >= 0) return true
