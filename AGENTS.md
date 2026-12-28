@@ -595,6 +595,21 @@ exists in this project) — device verification covers it.
   hold. `DictationSessionLimit` caps one session at 5 minutes with a
   warning 1 minute before, and the cap submits through the normal stop
   path so text is never dropped.
+- **Screen held only while a session works:** the overlay view's
+  `keepScreenOn` follows the session machine
+  (`OverlaySessionController.isActive()` — recording or a result in
+  flight), re-derived at the two funnels every session transition
+  passes (`updatePillGlyph()`, before its confirm-hold early return,
+  and `resetTranscriptionState()`). It is never derived from the
+  scope predicate `isSessionActive()`, which also counts a waiting
+  transcript and the open panel — states with no time bound, where
+  holding would be the permanent wakelock the maintainer excluded.
+  No wakelock and no `WAKE_LOCK` permission: the flag is the
+  window's own attribute and the system releases it when the window
+  is hidden or dies, so a process death mid-processing leaves
+  nothing held. With the keyboard hidden mid-processing the flag is
+  inert (no visible surface); the work still delivers or parks.
+  **Discipline only** (service layer; device-verified).
 - **Snooze:** dragging the pill onto the 72 dp dismiss target snoozes it
   for exactly `SNOOZE_MS` = 10 minutes; the `floating_snoozed` marker
   holds the epoch-millisecond deadline, a restore keeps only the time
@@ -787,6 +802,15 @@ What holds the IME's behaviour now:
   a raw ENTER. The post-processing toggle keeps its asynchronous
   usable-check; switching it off mid-refinement cancels the
   refinement and re-delivers the raw transcript.
+- The input view's `keepScreenOn` follows the work state, not the
+  recording state alone: `ImeComposeHost.pushState` applies
+  `ImeUiState.statePanelVisible` (recording or a result pending),
+  so the screen cannot sleep during the final transcription and
+  refinement stretch either, and is released at rest. No wakelock:
+  the flag is the window's own attribute and dies with it.
+  **Enforced by:** `ImeWorkStateTest` for the predicate; the host
+  application itself is device-verified, like the rest of the input
+  view's behaviour below.
 - Partials paint in the dictation card (unlike the bubble, §11.1);
   the status line is always localised — the raw engine status goes
   to the log only (PR #115).
