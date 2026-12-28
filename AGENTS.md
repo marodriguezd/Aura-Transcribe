@@ -350,7 +350,13 @@ different pipeline.
      never swapped. No localised prompt may be longer than the English
      text it replaces (the local context budget is §8.4's context-fit
      arithmetic); the cloud stage always uses the resolved body as
-     before. **Enforced by:** `LocalizedRefinementPromptsTest`
+     before. The local stage's context window is fixed at 4,096
+     tokens (the maintainer's decision of 2026-12-28, on the F2-P4
+     device table: window size changed neither generation speed nor
+     quality on the A059, and a fixed window removes the engine
+     reload a growing fit used to pay mid-process). The
+     `pp_local_ctx` marker stays in the registry but is no longer
+     read as a setting. **Enforced by:** `LocalizedRefinementPromptsTest`
      (selection, language × profile coverage, placeholder and length
      budget against `strings.xml`).
 5. **Dictionary data and the learner (the stage itself is §8.3).**
