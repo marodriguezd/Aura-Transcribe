@@ -1588,16 +1588,17 @@ class PostProcessor(
          *  many windows a dictation splits into, the route never spends
          *  longer than this generating — past it, the unattempted
          *  windows deliver their deterministic text and the request
-         *  completes as a mix (see runSegmentedRefinement). Aligned
-         *  with the file flow's per-chunk result bound
-         *  (TranscribeFileActivity's CHUNK_RESULT_TIMEOUT_MS, the same
-         *  ten minutes): a dictation may wait as long for its
-         *  refinement as a file chunk may wait for its result. This is
-         *  the F2-P1 piece's proposed value, declared here and in its
-         *  PR — the device latency table of the piece's verification
-         *  pass is what the maintainer fixes the definitive value from
-         *  (decision D3), not a number buried in the route. */
-        const val SEGMENTED_REFINEMENT_TOTAL_TIMEOUT_MS = 600_000L
+         *  completes as a mix (see runSegmentedRefinement). The value
+         *  is the maintainer's decision D3, fixed on 2026-12-28 from
+         *  the F2-P1 device pass's latency table: a very large
+         *  dictation (over 90 s of speech) measures ~16 s of
+         *  processing end to end, so a 30 s total budget fits that
+         *  scale and leaves margin — local inference will stay slower
+         *  than a cloud service, and the goal is the most refinement
+         *  the budget buys, never an unbounded wait. (F2-P1 originally
+         *  declared a proposed 600 s here pending this decision; D3
+         *  replaced it before any release carried the route.) */
+        const val SEGMENTED_REFINEMENT_TOTAL_TIMEOUT_MS = 30_000L
 
         @Volatile
         private var segmentedTotalTimeoutOverrideMs: Long = -1L
