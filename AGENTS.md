@@ -311,7 +311,7 @@ different pipeline.
    kept in the log, not in the user's text.
    - The prompt the model receives is always the selected one: the shipped
      default, a built-in preset (`default`, `formal`, `casual`,
-     `very casual` — a preset is the default plus one style clause, so it
+     `very casual`, `excited` — a preset is the default plus one style clause, so it
      changes capitalisation, spacing and punctuation only, never wording),
      or a user profile in `filesDir()/pp_prompts/`. Built-in ids are
      reserved (`PromptProfiles.isBuiltInId`): a file under a built-in id is
@@ -780,8 +780,8 @@ What holds the IME's behaviour now:
   the status line is always localised — the raw engine status goes
   to the log only (PR #115).
 - The register selector (the maintainer's proposal of 2026-12-19,
-  built 2026-12-20): three house chips — Formal, Casual, Very
-  casual — centred in the panel under the status row, writing the
+  built 2026-12-20): four house chips — Formal, Casual, Very
+  casual, Excited — centred in the panel under the status row, writing the
   active prompt profile through `setActivePromptProfileId`, the
   Style screen's own write. The selected chip follows
   `StyleChips`' preselection rule (the implicit default base reads
@@ -827,7 +827,7 @@ cards), SETTINGS (everything else, grouped Appearance / Voice / Subtitles
   change.** FR/IT apostrophes are escaped (`\'`) — an unescaped one fails
   aapt in CI; a literal `%` in a string needs `formatted="false"`. The
   shipped prompt strings (`pp_default_prompt`, `pp_style_formal`,
-  `pp_style_casual`, `pp_style_very_casual`) must stay single XML lines
+  `pp_style_casual`, `pp_style_very_casual`, `pp_style_excited`) must stay single XML lines
   with `\n` escapes: AAPT2 collapses literal newlines.
 - No un-desugared JDK 11+ APIs (`List.of()`/`Set.of()` and friends) in
   Java app code. No **new** Java sources under `app/src/`: new code is

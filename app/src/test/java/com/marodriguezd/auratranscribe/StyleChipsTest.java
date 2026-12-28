@@ -12,7 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Pure tests for the refinement-style chip row ({@link StyleChips}):
- * the four Wispr-style tags, the Custom fold, the Casual preselection
+ * the five Wispr-style tags, the Custom fold, the Casual preselection
  * where no explicit choice exists yet, and the first-run outcomes.
  * The settings screen persists the held selection through the same
  * save path the profile dropdown always used, so the profile these
@@ -23,17 +23,19 @@ public class StyleChipsTest {
     private static final String CUSTOM_ID = "My style";
     private static final List<String> NO_CUSTOMS = Arrays.asList(
             PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID,
-            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID);
+            PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID,
+            PromptProfiles.EXCITED_ID);
     private static final List<String> WITH_CUSTOMS = Arrays.asList(
             PromptProfiles.DEFAULT_ID, PromptProfiles.FORMAL_ID,
             PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID,
-            CUSTOM_ID, "Work notes");
+            PromptProfiles.EXCITED_ID, CUSTOM_ID, "Work notes");
 
     @Test
-    public void theRowIsExactlyTheFourTagsInOrder() {
+    public void theRowIsExactlyTheFiveTagsInOrder() {
         assertEquals(Arrays.asList(
                 PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID,
-                PromptProfiles.VERY_CASUAL_ID, StyleChips.CUSTOM_TAG),
+                PromptProfiles.VERY_CASUAL_ID, PromptProfiles.EXCITED_ID,
+                StyleChips.CUSTOM_TAG),
                 StyleChips.TAGS);
     }
 
@@ -45,6 +47,8 @@ public class StyleChipsTest {
                 StyleChips.chipForProfile(PromptProfiles.CASUAL_ID));
         assertEquals(PromptProfiles.VERY_CASUAL_ID,
                 StyleChips.chipForProfile(PromptProfiles.VERY_CASUAL_ID));
+        assertEquals(PromptProfiles.EXCITED_ID,
+                StyleChips.chipForProfile(PromptProfiles.EXCITED_ID));
         assertEquals(StyleChips.CUSTOM_TAG, StyleChips.chipForProfile(CUSTOM_ID));
     }
 
@@ -68,9 +72,13 @@ public class StyleChipsTest {
                 StyleChips.preselectedChip(PromptProfiles.FORMAL_ID));
         assertEquals(PromptProfiles.VERY_CASUAL_ID,
                 StyleChips.preselectedChip(PromptProfiles.VERY_CASUAL_ID));
+        assertEquals(PromptProfiles.EXCITED_ID,
+                StyleChips.preselectedChip(PromptProfiles.EXCITED_ID));
         assertEquals(StyleChips.CUSTOM_TAG, StyleChips.preselectedChip(CUSTOM_ID));
         assertEquals(PromptProfiles.FORMAL_ID,
                 StyleChips.initialSelection(PromptProfiles.FORMAL_ID));
+        assertEquals(PromptProfiles.EXCITED_ID,
+                StyleChips.initialSelection(PromptProfiles.EXCITED_ID));
         assertEquals(CUSTOM_ID, StyleChips.initialSelection(CUSTOM_ID));
     }
 
@@ -80,6 +88,7 @@ public class StyleChipsTest {
         assertFalse(StyleChips.showsCustomManagement(PromptProfiles.FORMAL_ID));
         assertFalse(StyleChips.showsCustomManagement(PromptProfiles.CASUAL_ID));
         assertFalse(StyleChips.showsCustomManagement(PromptProfiles.VERY_CASUAL_ID));
+        assertFalse(StyleChips.showsCustomManagement(PromptProfiles.EXCITED_ID));
         assertFalse(StyleChips.showsCustomManagement(null));
     }
 
@@ -160,6 +169,8 @@ public class StyleChipsTest {
                 StyleChips.firstRunProfile(PromptProfiles.FORMAL_ID, false));
         assertEquals(PromptProfiles.VERY_CASUAL_ID,
                 StyleChips.firstRunProfile(PromptProfiles.VERY_CASUAL_ID, false));
+        assertEquals(PromptProfiles.EXCITED_ID,
+                StyleChips.firstRunProfile(PromptProfiles.EXCITED_ID, false));
     }
 
     @Test

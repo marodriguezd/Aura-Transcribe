@@ -27,7 +27,8 @@ public class LocalizedRefinementPromptsTest {
 
     private static final String[] LANGUAGES = {"en", "es", "de", "fr", "it", "zh"};
     private static final String[] PRESET_IDS = {
-            PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID};
+            PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID, PromptProfiles.VERY_CASUAL_ID,
+            PromptProfiles.EXCITED_ID};
 
     /** In/out example labels per language, as the few-shots print them. */
     private static final Map<String, String[]> EXAMPLE_LABELS = new LinkedHashMap<>();
@@ -187,6 +188,8 @@ public class LocalizedRefinementPromptsTest {
         englishDeltas.put(PromptProfiles.CASUAL_ID, resourceString("pp_style_casual").length());
         englishDeltas.put(PromptProfiles.VERY_CASUAL_ID,
                 resourceString("pp_style_very_casual").length());
+        englishDeltas.put(PromptProfiles.EXCITED_ID,
+                resourceString("pp_style_excited").length());
 
         for (String language : LANGUAGES) {
             String compact = LocalizedRefinementPrompts.compactPrompt(language);
@@ -249,6 +252,8 @@ public class LocalizedRefinementPromptsTest {
                 .contains("las gotas de Kiri"));
         assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.VERY_CASUAL_ID)
                 .contains("monster hunter"));
+        assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.EXCITED_ID)
+                .contains("250.000 euros"));
         for (String language : new String[]{"de", "fr", "it", "zh"}) {
             for (String presetId : PRESET_IDS) {
                 assertFalse(LocalizedRefinementPrompts.presetBody(language, presetId)
@@ -256,9 +261,27 @@ public class LocalizedRefinementPromptsTest {
             }
         }
         for (String name : new String[]{
-                "pp_style_formal", "pp_style_casual", "pp_style_very_casual"}) {
+                "pp_style_formal", "pp_style_casual", "pp_style_very_casual",
+                "pp_style_excited"}) {
             assertTrue(name + " lacks its example",
                     resourceString(name).contains("Example of the register:"));
+        }
+    }
+
+    // The assembled built-in bodies (default + style clause, the
+    // shape SettingsManager.builtInPromptBody builds) stay inside
+    // the local stage's context bound, Excited included: a preset
+    // whose body crossed it could never refine on device.
+
+    @Test
+    public void everyBuiltInPresetBodyFitsTheLocalContextBound() throws Exception {
+        String base = resourceString("pp_default_prompt");
+        for (String name : new String[]{
+                "pp_style_formal", "pp_style_casual", "pp_style_very_casual",
+                "pp_style_excited"}) {
+            assertTrue(name + " body over the local context bound",
+                    NeuroSymbolicHarness.promptBodyFitsLocalContext(
+                            base + "\n\n" + resourceString(name)));
         }
     }
 

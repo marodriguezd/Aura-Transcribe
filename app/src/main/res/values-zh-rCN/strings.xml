@@ -221,6 +221,7 @@
     <string name="pp_prompt_formal_name">正式</string>
     <string name="pp_prompt_casual_name">随意</string>
     <string name="pp_prompt_very_casual_name">非常随意</string>
+    <string name="pp_prompt_excited_name">兴奋</string>
     <string name="pp_style_chips_label">润色风格</string>
     <string name="pp_style_chip_custom">自定义</string>
     <string name="first_run_style_body">此套餐还会在本机为你的听写做清理。现在选择清理的语气——随时可在设置中更改。</string>
@@ -239,6 +240,7 @@
     <string name="pp_style_desc_formal">大写 + 标点</string>
     <string name="pp_style_desc_casual">轻标点</string>
     <string name="pp_style_desc_very_casual">聊天风格，不用大写</string>
+    <string name="pp_style_desc_excited">大写 + 感叹号</string>
     <string name="pp_style_desc_custom">您自己的提示词</string>
     <string name="pp_style_use_context">使用此风格</string>
     <string name="pp_style_stop_using_context">停止使用此风格</string>

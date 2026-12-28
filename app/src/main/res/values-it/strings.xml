@@ -218,6 +218,7 @@
     <string name="pp_prompt_formal_name">Formale</string>
     <string name="pp_prompt_casual_name">Informale</string>
     <string name="pp_prompt_very_casual_name">Molto informale</string>
+    <string name="pp_prompt_excited_name">Entusiasta</string>
     <string name="pp_style_chips_label">Stile di post-elaborazione</string>
     <string name="pp_style_chip_custom">Personalizzato</string>
     <string name="first_run_style_body">Il pacchetto ripulisce anche le tue dettature su questo telefono. Scegli ora il tono di questa pulizia: puoi cambiarlo quando vuoi nelle Impostazioni.</string>
@@ -236,6 +237,7 @@
     <string name="pp_style_desc_formal">Maiuscole + punteggiatura</string>
     <string name="pp_style_desc_casual">Punteggiatura leggera</string>
     <string name="pp_style_desc_very_casual">Stile chat, senza maiuscole</string>
+    <string name="pp_style_desc_excited">Maiuscole + esclamazioni</string>
     <string name="pp_style_desc_custom">Il tuo prompt</string>
     <string name="pp_style_use_context">Usa questo stile</string>
     <string name="pp_style_stop_using_context">Smetti di usare questo stile</string>

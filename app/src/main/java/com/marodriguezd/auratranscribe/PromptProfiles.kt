@@ -9,6 +9,7 @@ object PromptProfiles {
     const val FORMAL_ID = "formal"
     const val CASUAL_ID = "casual"
     const val VERY_CASUAL_ID = "very casual"
+    const val EXCITED_ID = "excited"
     const val MAX_NAME_LENGTH = 60
 
     @JvmStatic
@@ -19,7 +20,7 @@ object PromptProfiles {
     @JvmStatic
     fun isBuiltInId(id: String?): Boolean {
         return id != null && (id == DEFAULT_ID || id == FORMAL_ID
-            || id == CASUAL_ID || id == VERY_CASUAL_ID)
+            || id == CASUAL_ID || id == VERY_CASUAL_ID || id == EXCITED_ID)
     }
 
     @JvmStatic

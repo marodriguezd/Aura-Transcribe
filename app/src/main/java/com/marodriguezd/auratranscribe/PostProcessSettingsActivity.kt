@@ -1349,6 +1349,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             if (chipId == R.id.chip_style_very_casual) {
                 return PromptProfiles.VERY_CASUAL_ID
             }
+            if (chipId == R.id.chip_style_excited) return PromptProfiles.EXCITED_ID
             if (chipId == R.id.chip_style_custom) return StyleChips.CUSTOM_TAG
             return null
         }
@@ -1359,6 +1360,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             if (PromptProfiles.VERY_CASUAL_ID == tag) {
                 return R.id.chip_style_very_casual
             }
+            if (PromptProfiles.EXCITED_ID == tag) return R.id.chip_style_excited
             if (StyleChips.CUSTOM_TAG == tag) return R.id.chip_style_custom
             return -1
         }

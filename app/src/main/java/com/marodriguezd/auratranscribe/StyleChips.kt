@@ -4,7 +4,7 @@ import java.util.Collections
 
 /**
  * Pure decision logic for the refinement-style chip row — Formal,
- * Casual, Very casual, Custom — shared by the post-processing
+ * Casual, Very casual, Excited, Custom — shared by the post-processing
  * settings screen and the first-run style step that follows the pack
  * choice. The row is deliberately missing a chip for the shipped
  * default template: that template is the implicit base (it applies
@@ -27,7 +27,7 @@ object StyleChips {
     val TAGS: List<String> = Collections.unmodifiableList(
         listOf(
             PromptProfiles.FORMAL_ID, PromptProfiles.CASUAL_ID,
-            PromptProfiles.VERY_CASUAL_ID, CUSTOM_TAG,
+            PromptProfiles.VERY_CASUAL_ID, PromptProfiles.EXCITED_ID, CUSTOM_TAG,
         ),
     )
 
@@ -35,7 +35,7 @@ object StyleChips {
     fun isCustomTag(tag: String?): Boolean = CUSTOM_TAG == tag
 
     /**
-     * The chip representing a profile id: the id itself for the three
+     * The chip representing a profile id: the id itself for the four
      * style presets, [CUSTOM_TAG] for a user profile, and null for the
      * implicit default base, which has no chip.
      */
@@ -43,7 +43,8 @@ object StyleChips {
     fun chipForProfile(profileId: String?): String? {
         if (PromptProfiles.FORMAL_ID == profileId ||
             PromptProfiles.CASUAL_ID == profileId ||
-            PromptProfiles.VERY_CASUAL_ID == profileId
+            PromptProfiles.VERY_CASUAL_ID == profileId ||
+            PromptProfiles.EXCITED_ID == profileId
         ) {
             return profileId
         }

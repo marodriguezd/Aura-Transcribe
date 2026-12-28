@@ -218,6 +218,7 @@
     <string name="pp_prompt_formal_name">Formel</string>
     <string name="pp_prompt_casual_name">Décontracté</string>
     <string name="pp_prompt_very_casual_name">Très décontracté</string>
+    <string name="pp_prompt_excited_name">Enthousiaste</string>
     <string name="pp_style_chips_label">Style de post-traitement</string>
     <string name="pp_style_chip_custom">Personnalisé</string>
     <string name="first_run_style_body">Le pack nettoie aussi vos dictées sur ce téléphone. Choisissez maintenant le ton de ce nettoyage : vous pouvez le changer à tout moment dans les Réglages.</string>
@@ -236,6 +237,7 @@
     <string name="pp_style_desc_formal">Majuscules + ponctuation</string>
     <string name="pp_style_desc_casual">Ponctuation légère</string>
     <string name="pp_style_desc_very_casual">Style conversation, sans majuscules</string>
+    <string name="pp_style_desc_excited">Majuscules + points d\'exclamation</string>
     <string name="pp_style_desc_custom">Votre propre prompt</string>
     <string name="pp_style_use_context">Utiliser ce style</string>
     <string name="pp_style_stop_using_context">Ne plus utiliser ce style</string>

@@ -55,9 +55,10 @@ public class AuraTranscribeBrandingTest {
     @Test
     public void testPromptProfileIdentifiers() {
         // The catalogue is the built-in default, the Formal / Casual / Very
-        // casual presets and the prompts the user creates. Every shipped id is a
-        // reserved name shared by the settings layer and the on-disk store, so a
-        // file written under one is that prompt's override, never a profile.
+        // casual / Excited presets and the prompts the user creates. Every
+        // shipped id is a reserved name shared by the settings layer and the
+        // on-disk store, so a file written under one is that prompt's
+        // override, never a profile.
         assertEquals("default", SettingsManager.PROMPT_DEFAULT_ID);
         assertEquals(SettingsManager.PROMPT_DEFAULT_ID, PromptProfiles.DEFAULT_ID);
         assertEquals("formal", SettingsManager.PROMPT_FORMAL_ID);
@@ -66,6 +67,8 @@ public class AuraTranscribeBrandingTest {
         assertEquals(SettingsManager.PROMPT_CASUAL_ID, PromptProfiles.CASUAL_ID);
         assertEquals("very casual", SettingsManager.PROMPT_VERY_CASUAL_ID);
         assertEquals(SettingsManager.PROMPT_VERY_CASUAL_ID, PromptProfiles.VERY_CASUAL_ID);
+        assertEquals("excited", SettingsManager.PROMPT_EXCITED_ID);
+        assertEquals(SettingsManager.PROMPT_EXCITED_ID, PromptProfiles.EXCITED_ID);
         assertEquals("pp_prompts", PromptProfiles.DIR_NAME);
     }
 
