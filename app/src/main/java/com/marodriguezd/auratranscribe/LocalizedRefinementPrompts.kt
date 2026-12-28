@@ -164,8 +164,8 @@ object LocalizedRefinementPrompts {
             "O sea, es que ni con la armadura buena aguanto dos golpes " +
             "seguidos.»" +
             "\nSalida: «tío ayer me quedé hasta las 3 de la mañana con el " +
-            "monster hunter y el bicho de hielo me reventó como 4 veces. o sea " +
-            "que ni con la armadura buena aguanto 2 golpes seguidos»";
+            "Monster Hunter y el bicho de hielo me reventó como 4 veces" +
+            "\no sea que ni con la armadura buena aguanto 2 golpes seguidos»";
 
     private const val EXAMPLES_ES_EXCITED: String =
             "\n\n**Ejemplo del registro:**\n\n" +
@@ -577,42 +577,45 @@ object LocalizedRefinementPrompts {
 
     private const val STYLE_FORMAL_ES: String =
             "**Estilo - Formal:** Escribe con mayúscula la primera palabra de cada " +
-            "frase y de cada línea, y cierra cada frase con su punto, signo de " +
-            "interrogación o exclamación final, incluida la última del dictado y la " +
+            "frase y de cada línea, y cierra cada frase con su punto, interrogación " +
+            "(¿…?) o exclamación (¡…!) final, incluida la última del dictado y la " +
             "de un mensaje corto. Usa comas, puntos y comas y rayas solo donde hagan " +
-            "la frase inequívoca, escribe los nombres propios y las siglas como se " +
-            "escriben normalmente, y nunca omitas el punto de cierre antes de un " +
+            "la frase inequívoca, escribe los nombres propios y las siglas con su " +
+            "grafía normal, y nunca omitas el punto de cierre antes de un " +
             "salto de párrafo. Este estilo cambia solo las mayúsculas, los espacios " +
             "y la puntuación, nunca la redacción.";
 
     private const val STYLE_CASUAL_ES: String =
             "**Estilo - Informal:** Escribe con mayúscula la primera palabra de " +
-            "cada frase y cada nombre propio, pero mantén la puntuación ligera: una " +
-            "coma solo donde la frase se malinterpretaría sin ella, nada de punto y " +
-            "coma ni rayas de efecto, y sin punto final si todo el dictado es una " +
-            "afirmación de una o dos frases, como en un chat. Conserva interrogación " +
-            "y exclamación, y el punto final si el texto tiene tres o más frases o " +
-            "es claramente un documento, no un mensaje. Este estilo cambia solo las " +
+            "cada frase y cada nombre propio, pero puntuación ligera: coma solo " +
+            "donde la frase se malinterpretaría sin ella, sin punto y coma ni " +
+            "rayas de efecto, y sin punto final si todo el dictado es una " +
+            "afirmación de una o dos frases, como en un chat. Conserva " +
+            "interrogación y exclamación (¿…? e ¡…!), y el punto final si hay " +
+            "tres o más frases o es claramente un documento (un relato largo " +
+            "cuenta como documento), no un mensaje. Este estilo cambia solo las " +
             "mayúsculas, los espacios y la puntuación, nunca la redacción.";
 
     private const val STYLE_VERY_CASUAL_ES: String =
             "**Estilo - Muy informal:** Escríbelo como en un chat: sin mayúscula al " +
             "empezar ni tras un punto, sin punto final, y sin más puntuación que " +
-            "interrogación, exclamación o la única coma inevitable. Mantén nombres " +
-            "propios, productos y siglas como se escriben normalmente, y parte el " +
-            "texto en líneas de chat donde el hablante pause. Este estilo cambia " +
-            "solo las mayúsculas, los espacios y la puntuación, nunca la redacción.";
+            "interrogación, exclamación o la única coma inevitable, y sin signos " +
+            "de apertura: la pregunta lleva solo el signo de cierre ? y la " +
+            "exclamación solo el !. Mantén nombres propios, productos y siglas " +
+            "como se escriben normalmente, y parte el texto en líneas de chat " +
+            "donde el hablante pause. Este estilo cambia solo las mayúsculas, los " +
+            "espacios y la puntuación, nunca la redacción.";
 
     private const val STYLE_EXCITED_ES: String =
             "**Estilo - Entusiasta:** Escribe con mayúscula la primera palabra de " +
             "cada frase y cada nombre propio, y deja que el entusiasmo se note en " +
             "la puntuación: una frase que anuncia, celebra o exclama se cierra con " +
-            "una exclamación en vez de un punto, incluida la última de todo el " +
+            "una exclamación (¡…!) en vez de un punto, incluida la última de todo el " +
             "dictado, mientras que una afirmación tranquila conserva su punto y " +
-            "una pregunta su interrogación. Usa comas solo donde hagan la frase " +
-            "inequívoca, nunca amontones exclamaciones y nunca escribas palabras " +
-            "enteras en mayúsculas. Este estilo cambia solo las mayúsculas, los " +
-            "espacios y la puntuación, nunca la redacción.";
+            "una pregunta su interrogación (¿…?). Usa comas solo donde hagan la " +
+            "frase inequívoca, nunca amontones exclamaciones y nunca escribas " +
+            "palabras enteras en mayúsculas. Este estilo cambia solo las " +
+            "mayúsculas, los espacios y la puntuación, nunca la redacción.";
 
     private const val STYLE_FORMAL_DE: String =
             "**Stil - Förmlich:** Schreibe das erste Wort jedes Satzes und jeder " +
