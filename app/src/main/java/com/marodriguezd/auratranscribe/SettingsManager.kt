@@ -245,12 +245,12 @@ class SettingsManager(context: Context) : PostProcessor.PostProcessorSettings {
     }
 
     override fun getLocalContextSize(): Int {
-        return LocalLlmRouter.clampContextSize(
-            readIntMarker(
-                MarkerStore.PP_LOCAL_CTX,
-                DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
-            )
-        )
+        // Fixed at 4,096 tokens by the maintainer's decision of
+        // 2026-12-28 (the F2-P4 device table): the pp_local_ctx
+        // marker is no longer read as a setting, so a stored value
+        // — the A059 still carries the "1024" the F2-P4 pass
+        // restored — cannot resurrect the old adaptive default.
+        return LocalLlmRouter.FIXED_CONTEXT_SIZE
     }
 
     override val idleUnloadPreference: DeviceMemoryPolicy.IdleUnloadPreference
