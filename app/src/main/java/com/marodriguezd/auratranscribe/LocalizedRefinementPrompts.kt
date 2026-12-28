@@ -588,13 +588,13 @@ object LocalizedRefinementPrompts {
     private const val STYLE_CASUAL_ES: String =
             "**Estilo - Informal:** Escribe con mayúscula la primera palabra de " +
             "cada frase y cada nombre propio, pero puntuación ligera: coma solo " +
-            "donde la frase se malinterpretaría sin ella, nada de punto y coma ni " +
-            "rayas de efecto, y sin punto final si es una afirmación de una o dos " +
-            "frases, como en un chat. Conserva interrogación y exclamación con " +
-            "apertura (¿…? e ¡…!), y el punto final si hay tres o más " +
-            "frases o es claramente un documento (un relato largo cuenta como " +
-            "documento), no un mensaje. Este estilo cambia solo las mayúsculas, " +
-            "los espacios y la puntuación, nunca la redacción.";
+            "donde la frase se malinterpretaría sin ella, sin punto y coma ni " +
+            "rayas de efecto, y sin punto final si todo el dictado es una " +
+            "afirmación de una o dos frases, como en un chat. Conserva " +
+            "interrogación y exclamación (¿…? e ¡…!), y el punto final si hay " +
+            "tres o más frases o es claramente un documento (un relato largo " +
+            "cuenta como documento), no un mensaje. Este estilo cambia solo las " +
+            "mayúsculas, los espacios y la puntuación, nunca la redacción.";
 
     private const val STYLE_VERY_CASUAL_ES: String =
             "**Estilo - Muy informal:** Escríbelo como en un chat: sin mayúscula al " +

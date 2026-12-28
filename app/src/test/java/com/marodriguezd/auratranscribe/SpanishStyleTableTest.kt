@@ -142,7 +142,7 @@ class SpanishStyleTableTest {
         val delta = delta(PromptProfiles.CASUAL_ID)
         assertTrue(delta.contains("(¿…? e ¡…!)"))
         assertTrue(
-            delta.contains("sin punto final si es una afirmación de una o dos frases"))
+            delta.contains("sin punto final si todo el dictado es una afirmación de una o dos frases"))
         assertTrue(delta.contains("tres o más frases"))
         // Miguel's ruling on C4: a long narrative counts as a
         // document for the final point, even as a single sentence.
