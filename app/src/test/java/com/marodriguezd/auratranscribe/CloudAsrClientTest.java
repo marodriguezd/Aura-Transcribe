@@ -8,9 +8,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 
 /**
  * End-to-end shape of the cloud client against a local mock server:
@@ -29,7 +29,7 @@ public class CloudAsrClientTest {
 
     @After
     public void tearDown() throws Exception {
-        server.shutdown();
+        server.close();
     }
 
     private CloudAsrConfig config(String providerId) {
@@ -47,36 +47,36 @@ public class CloudAsrClientTest {
 
     @Test
     public void openAiRoundTrip() throws Exception {
-        server.enqueue(new MockResponse()
+        server.enqueue(new MockResponse.Builder()
                 .setHeader("Content-Type", "application/json")
-                .setBody("{\"text\":\"transcribed by the mock\"}"));
+                .body("{\"text\":\"transcribed by the mock\"}").build());
         String text = new CloudAsrClient(config(CloudAsrProviders.PROVIDER_OPENAI))
                 .transcribe(wav());
         assertEquals("transcribed by the mock", text);
         RecordedRequest request = server.takeRequest();
         assertEquals("POST", request.getMethod());
-        assertTrue(request.getPath(), request.getPath().endsWith("/audio/transcriptions"));
-        assertEquals("Bearer test-key-123", request.getHeader("Authorization"));
+        assertTrue(request.getTarget(), request.getTarget().endsWith("/audio/transcriptions"));
+        assertEquals("Bearer test-key-123", request.getHeaders().get("Authorization"));
     }
 
     @Test
     public void geminiRoundTrip() throws Exception {
-        server.enqueue(new MockResponse()
+        server.enqueue(new MockResponse.Builder()
                 .setHeader("Content-Type", "application/json")
-                .setBody("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"gemini text\"}]}}]}"));
+                .body("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"gemini text\"}]}}]}").build());
         String text = new CloudAsrClient(config(CloudAsrProviders.PROVIDER_GEMINI))
                 .transcribe(wav());
         assertEquals("gemini text", text);
         RecordedRequest request = server.takeRequest();
-        assertTrue(request.getPath(),
-                request.getPath().contains(":generateContent"));
-        assertEquals("test-key-123", request.getHeader("x-goog-api-key"));
+        assertTrue(request.getTarget(),
+                request.getTarget().contains(":generateContent"));
+        assertEquals("test-key-123", request.getHeaders().get("x-goog-api-key"));
     }
 
     @Test
     public void httpFailureSurfacesAsCloudAsrException() {
-        server.enqueue(new MockResponse().setResponseCode(401)
-                .setBody("{\"error\":{\"message\":\"bad key\"}}"));
+        server.enqueue(new MockResponse.Builder().code(401)
+                .body("{\"error\":{\"message\":\"bad key\"}}").build());
         try {
             new CloudAsrClient(config(CloudAsrProviders.PROVIDER_OPENAI)).transcribe(wav());
             fail("expected CloudAsrException");

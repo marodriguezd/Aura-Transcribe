@@ -66,7 +66,9 @@ UPSTREAM_NOTICE_SHA256 = "e6ffd58bf2373a13db1f59ed9d96399e49b6c97a3e88aca340c054
 #     richgel999/miniz 3.1.1 LICENSE (upstream uses CRLF line endings).
 #   * okhttp-NOTICE.txt       == okhttp3/internal/publicsuffix/NOTICE inside
 #     the okhttp 4.12.0 jar (MPL-2.0 attribution for the Public Suffix List
-#     data packaged in the same jar, and in the APK/AAB).
+#     data; okhttp 5.x no longer carries that NOTICE file, but the PSL data
+#     still ships in the Android artifact as assets/PublicSuffixDatabase.list,
+#     so the attribution text is retained verbatim).
 # A drift here would mean the app ships a rewritten third-party license.
 NATIVE_LICENSE_TEXTS = {
     "transcribe-cpp-MIT.txt": (
