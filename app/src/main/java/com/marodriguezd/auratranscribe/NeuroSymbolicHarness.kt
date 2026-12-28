@@ -942,6 +942,13 @@ object NeuroSymbolicHarness {
         ) {
             return next
         }
+        // A single letter closed by a period is the second half of
+        // a split abbreviation («p.» | «m.»), not a sentence start.
+        if (firstWord.length == 1 &&
+            next.length > 1 && next[1] == '.'
+        ) {
+            return next
+        }
         if (isAllCapsAcronym(firstWord) || isCamelOrPascalCase(firstWord)) {
             return next
         }

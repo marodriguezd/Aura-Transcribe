@@ -186,6 +186,19 @@ class SegmentationQualityTest {
     }
 
     @Test
+    fun seamNeverTouchesASplitAbbreviation() {
+        // An abbreviation split across the seam: the second half
+        // («m.») is a single letter closed by a period, not a
+        // sentence start — capitalising it would corrupt «p. m.».
+        assertEquals(
+            "Salimos a las 5 p. m. tomamos el tren",
+            NeuroSymbolicHarness.joinRefinedSegments(
+                listOf("Salimos a las 5 p.", "m. tomamos el tren")
+            )
+        )
+    }
+
+    @Test
     fun seamNeverFiresInTheCasualStyle() {
         // Muy casual writes without closes: with no delivered close
         // anywhere, the join is the plain concatenation.
