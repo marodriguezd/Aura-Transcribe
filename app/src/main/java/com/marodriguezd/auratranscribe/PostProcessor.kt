@@ -541,9 +541,10 @@ class PostProcessor(
                     // fit the engine — the fit clamp is 4,096 — and the
                     // generation cap would force the compression the
                     // guards exist to reject). The model loads once,
-                    // its context fitted from the largest window's
-                    // assembled prompt — system, one window and that
-                    // window's generation budget, through the same
+                    // its context fitted from the largest assembled
+                    // window prompt — system, one window, that
+                    // window's reading context and its generation
+                    // budget, through the same
                     // contextSizeForFit — and every window is then
                     // generated on that resident engine. The stored-body
                     // bound above still holds for this route: it caps
@@ -553,23 +554,66 @@ class PostProcessor(
                     refinementSegments =
                             NeuroSymbolicHarness.splitIntoRefinementSegments(
                                     pre.cleanedText)
-                    val largest = refinementSegments.maxByOrNull { it.length }
-                            ?: pre.cleanedText
-                    val largestPre = NeuroSymbolicHarness.preProcess(
-                            largest, DictationContext.EMPTY, false)
-                    val largestPrompt = NeuroSymbolicHarness.buildLocalPrompt(
-                            effectivePrompt, isDefaultBuiltIn,
-                            largestPre.cleanedText, DictationContext.EMPTY,
-                            false, dictationLanguage)
+                    // The fit measures the largest ASSEMBLED window
+                    // prompt: every window is assembled here with the
+                    // reading context the route will actually hand it
+                    // (the previous window's deterministic tail,
+                    // F2-P3), so the fit and the generations send the
+                    // same shape of prompt.
+                    var fitPrompt: NeuroSymbolicHarness.LocalPrompt? = null
+                    var fitPromptTokens = 0
+                    var fitMaxTokens = 0
+                    var previousFitSegmentText: String? = null
+                    for (segment in refinementSegments) {
+                        val segPre = NeuroSymbolicHarness.preProcess(
+                                segment, DictationContext.EMPTY, false)
+                        val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
+                                effectivePrompt, isDefaultBuiltIn,
+                                segPre.cleanedText,
+                                segmentReadingContext(previousFitSegmentText),
+                                false, dictationLanguage)
+                        val segTokens =
+                                NeuroSymbolicHarness.estimatePromptTokens(
+                                        segPrompt.systemPrompt,
+                                        segPrompt.userPrompt)
+                        if (fitPrompt == null || segTokens > fitPromptTokens) {
+                            fitPrompt = segPrompt
+                            fitPromptTokens = segTokens
+                        }
+                        val segMaxTokens =
+                                DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                                        segPre.cleanedText.length, false,
+                                        LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                        if (segMaxTokens > fitMaxTokens) {
+                            fitMaxTokens = segMaxTokens
+                        }
+                        previousFitSegmentText = segPre.cleanedText
+                    }
+                    // The split of a non-empty text never returns an
+                    // empty list; the fallback keeps the previous
+                    // whole-text fit if it ever did.
+                    val largestPrompt = fitPrompt
+                            ?: NeuroSymbolicHarness.buildLocalPrompt(
+                                    effectivePrompt, isDefaultBuiltIn,
+                                    pre.cleanedText, DictationContext.EMPTY,
+                                    false, dictationLanguage)
                     systemPrompt = largestPrompt.systemPrompt
                     userPrompt = largestPrompt.userPrompt
-                    maxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
-                            largestPre.cleanedText.length, false,
-                            LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                    maxTokens = if (fitPrompt != null) {
+                        fitMaxTokens
+                    } else {
+                        DeviceMemoryPolicy.computeAdaptiveMaxTokens(
+                                pre.cleanedText.length, false,
+                                LocalLlmRouter.DEFAULT_MAX_TOKENS)
+                    }
                     contextSize = NeuroSymbolicHarness.contextSizeForFit(
                             configuredContextSize,
-                            NeuroSymbolicHarness.estimatePromptTokens(
-                                    systemPrompt, userPrompt),
+                            if (fitPrompt != null) {
+                                fitPromptTokens
+                            } else {
+                                NeuroSymbolicHarness.estimatePromptTokens(
+                                        systemPrompt, userPrompt)
+                            },
                             maxTokens)
                 } else {
                     val localPrompt =
@@ -745,6 +789,30 @@ class PostProcessor(
     }
 
     /**
+     * The reading context a segmented window's prompt is assembled
+     * with (F2-P3): the first window gets the empty context; every
+     * later window gets the previous window's deterministic text as
+     * its text-before-cursor, whose tail (capped at assembly to
+     * ~160 chars) the prompt carries as read-only context — on the
+     * compact branch by its standing tail line, on the template
+     * branch by E1's append when the body has no ${text_before}
+     * slot of its own. It is NOT cursor alignment and it never
+     * reaches verification: every window is pre-processed and
+     * verified standalone, against its own text and its own
+     * invariants, with [DictationContext.EMPTY] — the real cursor
+     * belongs to the dictation's opening only, and verifying a
+     * window against its neighbour's text would pass or floor it on
+     * evidence that is not its own.
+     */
+    private fun segmentReadingContext(previousSegmentText: String?): DictationContext {
+        return if (previousSegmentText == null) {
+            DictationContext.EMPTY
+        } else {
+            DictationContext.of(null, previousSegmentText, null)
+        }
+    }
+
+    /**
      * The one segmented retry after an unpunctuated echo (see
      * [NeuroSymbolicHarness.isUnpunctuatedEcho]): the cleaned text is
      * re-refined in windows of the scale that refines reliably, each
@@ -758,6 +826,10 @@ class PostProcessor(
      * Windows are verified standalone (empty context): the real
      * context's cursor alignment belongs to the dictation's opening
      * only and would lowercase every later window's first word.
+     * Each window after the first is nevertheless ASSEMBLED with
+     * the previous window's tail as read-only reading context
+     * ([segmentReadingContext]): the prompt may read across the
+     * seam; the verdict never does.
      */
     private fun runSegmentedEchoRetry(
         handle: LocalRequestHandle,
@@ -770,13 +842,15 @@ class PostProcessor(
         val segments = NeuroSymbolicHarness.splitIntoRetrySegments(cleanedText)
         if (segments.size < 2) return deterministicFallback
         val pieces = ArrayList<String>(segments.size)
+        var previousSegmentText: String? = null
         for (segment in segments) {
             if (handle.cancelled.get()) return deterministicFallback
             val segPre = NeuroSymbolicHarness.preProcess(
                     segment, DictationContext.EMPTY, false)
             val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
                     effectivePrompt, isDefaultBuiltIn, segPre.cleanedText,
-                    DictationContext.EMPTY, false, dictationLanguage)
+                    segmentReadingContext(previousSegmentText),
+                    false, dictationLanguage)
             val segMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
                     segPre.cleanedText.length, false,
                     LocalLlmRouter.DEFAULT_MAX_TOKENS)
@@ -790,6 +864,7 @@ class PostProcessor(
                     } else {
                         segPre.deterministicFallbackText
                     })
+            previousSegmentText = segPre.cleanedText
         }
         val joined = NeuroSymbolicHarness.joinRefinedSegments(pieces)
         val rescued = !NeuroSymbolicHarness.isUnpunctuatedEcho(cleanedText, joined)
@@ -859,7 +934,10 @@ class PostProcessor(
      * Windows are verified standalone (empty context), like the echo
      * retry's: the real context's cursor alignment belongs to the
      * dictation's opening only and would lowercase every later
-     * window's first word.
+     * window's first word. Each window after the first is
+     * nevertheless ASSEMBLED with the previous window's tail as
+     * read-only reading context ([segmentReadingContext]): the
+     * prompt may read across the seam; the verdict never does.
      */
     private fun runSegmentedRefinement(
         handle: LocalRequestHandle,
@@ -877,6 +955,12 @@ class PostProcessor(
         val pieces = ArrayList<String>(segments.size)
         var refined = 0
         var floored = 0
+        // The previous window's deterministic text, carried into the
+        // next window's prompt assembly as reading context (F2-P3).
+        // Updated on every path that contributes a piece — refined,
+        // floored, timed out or unattempted — because the context is
+        // the previous SEGMENT's text, not its delivery's fate.
+        var previousSegmentText: String? = null
         var timerFuture: ScheduledFuture<*>? = null
         // The current window's own budget expired: set by the
         // per-window timer instead of cancelling the request, so the
@@ -897,6 +981,7 @@ class PostProcessor(
                     // exactly that), and the delivery is the mix.
                     pieces.add(segPre.deterministicFallbackText)
                     floored++
+                    previousSegmentText = segPre.cleanedText
                     continue
                 }
                 // Re-arm per window: this generation gets a full
@@ -921,7 +1006,8 @@ class PostProcessor(
                         localTimeoutMs, TimeUnit.MILLISECONDS)
                 val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
                         effectivePrompt, isDefaultBuiltIn, segPre.cleanedText,
-                        DictationContext.EMPTY, false, dictationLanguage)
+                        segmentReadingContext(previousSegmentText),
+                        false, dictationLanguage)
                 val segMaxTokens = DeviceMemoryPolicy.computeAdaptiveMaxTokens(
                         segPre.cleanedText.length, false,
                         LocalLlmRouter.DEFAULT_MAX_TOKENS)
@@ -936,6 +1022,7 @@ class PostProcessor(
                     // route continues with the next window.
                     pieces.add(segPre.deterministicFallbackText)
                     floored++
+                    previousSegmentText = segPre.cleanedText
                     continue
                 }
                 val segVerified = NeuroSymbolicHarness.postVerify(
@@ -949,6 +1036,7 @@ class PostProcessor(
                     pieces.add(segPre.deterministicFallbackText)
                     floored++
                 }
+                previousSegmentText = segPre.cleanedText
             }
         } finally {
             timerFuture?.cancel(false)

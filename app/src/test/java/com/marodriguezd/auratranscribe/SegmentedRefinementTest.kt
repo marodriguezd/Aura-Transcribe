@@ -412,6 +412,109 @@ class SegmentedRefinementTest {
         }
     }
 
+    // The shared reading context and the measured failures (F2-P3)
+
+    @Test
+    fun segmentedRouteCarriesThePreviousWindowAsReadingContext() {
+        val dictation = longUnpunctuatedDictation(30)
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        val runner = ScriptedRunner { _, userPrompt -> refineWindow(userPrompt!!) }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertTrue(outcome.startsWith("ok:"))
+        assertEquals(windows.size, runner.generateCalls.get())
+        assertEquals(windows.size, runner.systemPrompts.size)
+        // The first window is assembled with no reading context…
+        assertFalse(runner.systemPrompts[0]!!.contains("Text before cursor"))
+        assertEquals(windows[0], runner.userPrompts[0])
+        // …and every later window's system prompt carries the
+        // previous window's deterministic tail under that label,
+        // while its user prompt stays exactly its own window: the
+        // context is read-only, and the window is still verified
+        // against its own text alone.
+        for (i in 1 until windows.size) {
+            assertTrue(
+                "window $i carries window ${i - 1} as reading context",
+                runner.systemPrompts[i]!!.contains(
+                    "Text before cursor: " + windows[i - 1]
+                )
+            )
+            assertEquals(windows[i], runner.userPrompts[i])
+        }
+    }
+
+    @Test
+    fun segmentedRouteCarriesTheContextUnderAPresetBody() {
+        // The E1 route-level pin: this preset body carries no
+        // ${text_before} slot — the shape of every shipped preset —
+        // so without E1's append the reading context would never
+        // reach these prompts at all.
+        val dictation = longUnpunctuatedDictation(30)
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        val runner = ScriptedRunner { _, userPrompt -> refineWindow(userPrompt!!) }
+        val outcome = runLocal(
+            FakeLocalSettings(
+                promptBody = "Corrige el texto dictado con cuidado y respeto."
+            ),
+            runner, dictation
+        )
+
+        assertTrue(outcome.startsWith("ok:"))
+        assertEquals(windows.size, runner.generateCalls.get())
+        assertFalse(runner.systemPrompts[0]!!.contains("Text before cursor"))
+        for (i in 1 until windows.size) {
+            assertTrue(
+                "window $i carries window ${i - 1} as reading context",
+                runner.systemPrompts[i]!!.contains(
+                    "Text before cursor: " + windows[i - 1]
+                )
+            )
+            assertEquals(windows[i], runner.userPrompts[i])
+        }
+    }
+
+    @Test
+    fun theThreeMeasuredFailuresLandAsTheStitchedFloor() {
+        // The device pass's three window failures in one run: a
+        // window that collapses (its answer postVerify rejects), a
+        // window that echoes (accepted, then floored by the
+        // per-window gate), and the seam the stitch exists for — the
+        // first window closes with a period and the floored second
+        // window starts lowercase, so the delivery carries the
+        // capitalised stitch, never the raw failure.
+        val dictation = longUnpunctuatedDictation(30)
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue(windows.size > 3)
+        val runner = ScriptedRunner { _, userPrompt ->
+            when (userPrompt) {
+                windows[1] -> "zzz zzz"
+                windows[2] -> userPrompt
+                else -> refineWindow(userPrompt!!)
+            }
+        }
+        val outcome = runLocal(FakeLocalSettings(), runner, dictation)
+
+        assertEquals(1, runner.loadCalls.get())
+        assertEquals(windows.size, runner.generateCalls.get())
+        fun floorOf(window: String): String = NeuroSymbolicHarness.preProcess(
+            window, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        val expectedPieces = ArrayList<String>()
+        expectedPieces.add(refineWindow(windows[0]))
+        // Floored by rejection; stitched, because window 0 closed
+        // with a period.
+        expectedPieces.add(
+            floorOf(windows[1]).replaceFirstChar { it.uppercaseChar() }
+        )
+        // Floored by the echo gate; its predecessor delivered no
+        // close, so no stitch — the floor verbatim.
+        expectedPieces.add(floorOf(windows[2]))
+        for (i in 3 until windows.size) {
+            expectedPieces.add(refineWindow(windows[i]))
+        }
+        assertEquals("ok:" + expectedPieces.joinToString(" "), outcome)
+    }
+
     // Fakes and helpers
 
     private class FakeLocalSettings(
