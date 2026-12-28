@@ -133,6 +133,7 @@ object LocalizedRefinementPrompts {
             PromptProfiles.FORMAL_ID -> EXAMPLES_ES_FORMAL
             PromptProfiles.CASUAL_ID -> EXAMPLES_ES_CASUAL
             PromptProfiles.VERY_CASUAL_ID -> EXAMPLES_ES_VERY_CASUAL
+            PromptProfiles.EXCITED_ID -> EXAMPLES_ES_EXCITED
             else -> null
         }
     }
@@ -166,6 +167,14 @@ object LocalizedRefinementPrompts {
             "monster hunter y el bicho de hielo me reventó como 4 veces. o sea " +
             "que ni con la armadura buena aguanto 2 golpes seguidos»";
 
+    private const val EXAMPLES_ES_EXCITED: String =
+            "\n\n**Ejemplo del registro:**\n\n" +
+            "Entrada: «Hemos conseguido la subvención, la grande, doscientos " +
+            "mil euros, no, espera, doscientos cincuenta mil, y todo el equipo " +
+            "viene a celebrarlo el viernes.»" +
+            "\nSalida:\n¡Hemos conseguido la subvención! ¡La grande: 250.000 " +
+            "euros! ¡Y todo el equipo viene a celebrarlo el viernes!";
+
     /** The localised full base for {@code language}; English and
      *  unknown languages have no entry (see class doc). */
     @JvmStatic
@@ -190,18 +199,24 @@ object LocalizedRefinementPrompts {
         val formal = PromptProfiles.FORMAL_ID == profileId
         val casual = PromptProfiles.CASUAL_ID == profileId
         val veryCasual = PromptProfiles.VERY_CASUAL_ID == profileId
-        if (!formal && !casual && !veryCasual) return null
+        val excited = PromptProfiles.EXCITED_ID == profileId
+        if (!formal && !casual && !veryCasual && !excited) return null
         return when (language) {
             SPANISH ->
-                if (formal) STYLE_FORMAL_ES else if (casual) STYLE_CASUAL_ES else STYLE_VERY_CASUAL_ES
+                if (formal) STYLE_FORMAL_ES else if (casual) STYLE_CASUAL_ES
+                else if (veryCasual) STYLE_VERY_CASUAL_ES else STYLE_EXCITED_ES
             GERMAN ->
-                if (formal) STYLE_FORMAL_DE else if (casual) STYLE_CASUAL_DE else STYLE_VERY_CASUAL_DE
+                if (formal) STYLE_FORMAL_DE else if (casual) STYLE_CASUAL_DE
+                else if (veryCasual) STYLE_VERY_CASUAL_DE else STYLE_EXCITED_DE
             FRENCH ->
-                if (formal) STYLE_FORMAL_FR else if (casual) STYLE_CASUAL_FR else STYLE_VERY_CASUAL_FR
+                if (formal) STYLE_FORMAL_FR else if (casual) STYLE_CASUAL_FR
+                else if (veryCasual) STYLE_VERY_CASUAL_FR else STYLE_EXCITED_FR
             ITALIAN ->
-                if (formal) STYLE_FORMAL_IT else if (casual) STYLE_CASUAL_IT else STYLE_VERY_CASUAL_IT
+                if (formal) STYLE_FORMAL_IT else if (casual) STYLE_CASUAL_IT
+                else if (veryCasual) STYLE_VERY_CASUAL_IT else STYLE_EXCITED_IT
             CHINESE ->
-                if (formal) STYLE_FORMAL_ZH else if (casual) STYLE_CASUAL_ZH else STYLE_VERY_CASUAL_ZH
+                if (formal) STYLE_FORMAL_ZH else if (casual) STYLE_CASUAL_ZH
+                else if (veryCasual) STYLE_VERY_CASUAL_ZH else STYLE_EXCITED_ZH
             else -> null
         }
     }
@@ -588,6 +603,17 @@ object LocalizedRefinementPrompts {
             "texto en líneas de chat donde el hablante pause. Este estilo cambia " +
             "solo las mayúsculas, los espacios y la puntuación, nunca la redacción.";
 
+    private const val STYLE_EXCITED_ES: String =
+            "**Estilo - Entusiasta:** Escribe con mayúscula la primera palabra de " +
+            "cada frase y cada nombre propio, y deja que el entusiasmo se note en " +
+            "la puntuación: una frase que anuncia, celebra o exclama se cierra con " +
+            "una exclamación en vez de un punto, incluida la última de todo el " +
+            "dictado, mientras que una afirmación tranquila conserva su punto y " +
+            "una pregunta su interrogación. Usa comas solo donde hagan la frase " +
+            "inequívoca, nunca amontones exclamaciones y nunca escribas palabras " +
+            "enteras en mayúsculas. Este estilo cambia solo las mayúsculas, los " +
+            "espacios y la puntuación, nunca la redacción.";
+
     private const val STYLE_FORMAL_DE: String =
             "**Stil - Förmlich:** Schreibe das erste Wort jedes Satzes und jeder " +
             "Zeile groß und schließe jeden Satz mit seinem Schlusspunkt, " +
@@ -619,6 +645,17 @@ object LocalizedRefinementPrompts {
             "Text an den Sprechpausen in Zeilen von Chatlänge. Dieser Stil ändert " +
             "nur Großschreibung, Abstände und Zeichensetzung, nie den Wortlaut.";
 
+    private const val STYLE_EXCITED_DE: String =
+            "**Stil - Begeistert:** Schreibe das erste Wort jedes Satzes und jeden " +
+            "Eigennamen groß und lasse die Begeisterung in der Zeichensetzung " +
+            "sichtbar werden: Ein Satz, der ankündigt, feiert oder ausruft, " +
+            "schließt mit einem Ausrufezeichen statt einem Punkt, auch der letzte " +
+            "des ganzen Diktats, während eine ruhige Aussage ihren Punkt und eine " +
+            "Frage ihr Fragezeichen behält. Verwende Kommas nur, wo sie den Satz " +
+            "eindeutig machen, häufe niemals Ausrufezeichen an und schreibe nie " +
+            "ganze Wörter in Großbuchstaben. Dieser Stil ändert nur " +
+            "Großschreibung, Abstände und Zeichensetzung, nie den Wortlaut.";
+
     private const val STYLE_FORMAL_FR: String =
             "**Style - Formel :** Majuscule au premier mot de chaque phrase et de " +
             "chaque ligne ; chaque phrase se termine par son point, point " +
@@ -648,6 +685,17 @@ object LocalizedRefinementPrompts {
             "chat aux pauses du locuteur. Ce style ne change que majuscules, espaces " +
             "et ponctuation, jamais la formulation.";
 
+    private const val STYLE_EXCITED_FR: String =
+            "**Style - Enthousiaste :** Majuscule au premier mot de chaque phrase " +
+            "et aux noms propres, et laisse l’enthousiasme se voir dans la " +
+            "ponctuation : une phrase qui annonce, célèbre ou s’exclame se " +
+            "termine par un point d’exclamation au lieu d’un point, y compris la " +
+            "dernière de la dictée, tandis qu’une affirmation calme garde son " +
+            "point et une question son point d’interrogation. Virgules seulement " +
+            "là où elles lèvent l’ambiguïté ; jamais d’exclamations empilées et " +
+            "jamais de mots entiers en majuscules. Ce style ne change que les " +
+            "majuscules, les espaces et la ponctuation, jamais la formulation.";
+
     private const val STYLE_FORMAL_IT: String =
             "**Stile - Formale:** Maiuscola a inizio di ogni frase e di ogni riga; " +
             "chiudi ogni frase con punto finale, interrogativo o esclamativo, " +
@@ -676,6 +724,17 @@ object LocalizedRefinementPrompts {
             "fa delle pause. Questo stile cambia solo maiuscole, spazi e " +
             "punteggiatura, mai la formulazione.";
 
+    private const val STYLE_EXCITED_IT: String =
+            "**Stile - Entusiasta:** Scrivi con la maiuscola la prima parola di " +
+            "ogni frase e ogni nome proprio, e lascia che l’entusiasmo si veda " +
+            "nella punteggiatura: una frase che annuncia, festeggia o esclama si " +
+            "chiude con un punto esclamativo invece del punto, compresa l’ultima " +
+            "dell’intera dettatura, mentre un’affermazione tranquilla conserva il " +
+            "punto e una domanda l’interrogativo. Usa le virgole solo dove rendono " +
+            "la frase inequivocabile, non accumulare mai punti esclamativi e non " +
+            "scrivere mai parole intere in maiuscolo. Questo stile cambia solo " +
+            "maiuscole, spazi e punteggiatura, mai la formulazione.";
+
     private const val STYLE_FORMAL_ZH: String =
             "**风格 - 正式：** 每句话都用完整的中文标点收尾，包括整段口述的最后一句" +
             "和简短消息的唯一一句。逗号、顿号和分号只在能消除歧义时使用，" +
@@ -693,5 +752,11 @@ object LocalizedRefinementPrompts {
             "除了问号、叹号或句子离不开的那一个逗号，不用其他标点。" +
             "专有名词、产品名和缩写按规范写法保留，" +
             "在说话人停顿处把文本分成聊天长度的行。" +
+            "这种风格只改变标点和分段，绝不改动措辞。";
+
+    private const val STYLE_EXCITED_ZH: String =
+            "**风格 - 兴奋：** 让热情体现在标点上：宣布、庆祝或感叹的句子用叹号收尾，" +
+            "而不是句号，包括整段口述的最后一句；平静的陈述保留句号，疑问保留问号。" +
+            "逗号只在能消除歧义时使用，绝不连用叹号，专有名词和缩写按规范写法保留。" +
             "这种风格只改变标点和分段，绝不改动措辞。";
 }
