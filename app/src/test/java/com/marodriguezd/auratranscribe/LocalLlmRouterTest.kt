@@ -111,6 +111,19 @@ class LocalLlmRouterTest {
     }
 
     @Test
+    fun configuredContextSizeIsFixedAtTheWindowMaximum() {
+        // The maintainer's decision of 2026-12-28: the configured
+        // local context window is fixed at 4,096 tokens in every
+        // device tier, and the pp_local_ctx marker is no longer
+        // read as a setting, so no stored value can change this.
+        assertEquals(4096, LocalLlmRouter.FIXED_CONTEXT_SIZE)
+        assertEquals(
+            LocalLlmRouter.MAX_CONTEXT_SIZE,
+            LocalLlmRouter.FIXED_CONTEXT_SIZE
+        )
+    }
+
+    @Test
     fun parametersAreClampedToMobileGuardrails() {
         // The retired native bridge's clamp assertions, unchanged:
         // the guardrails moved to the router with the same ranges.

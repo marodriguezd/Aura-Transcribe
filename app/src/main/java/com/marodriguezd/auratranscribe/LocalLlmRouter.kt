@@ -53,6 +53,13 @@ class LocalLlmRouter(
         const val DEFAULT_CONTEXT_SIZE = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
         const val MIN_CONTEXT_SIZE = 512
         const val MAX_CONTEXT_SIZE = 4096
+
+        /** The configured local context size since the maintainer's
+         *  decision of 2026-12-28: fixed at the window maximum in
+         *  every device tier, no longer resolved from the
+         *  `pp_local_ctx` marker — a fixed window removes the engine
+         *  reload a growing fit used to pay mid-process. */
+        const val FIXED_CONTEXT_SIZE = 4096
         const val DEFAULT_MAX_TOKENS = 512
         const val MIN_MAX_TOKENS = 16
         const val MAX_MAX_TOKENS = 1024

@@ -1237,7 +1237,7 @@ class PostProcessor(
             get() = "custom"
         fun getLocalModelPath(): String? = ""
         fun getLocalThreads(): Int = DeviceMemoryPolicy.BASELINE_THREADS
-        fun getLocalContextSize(): Int = DeviceMemoryPolicy.BASELINE_CONTEXT_SIZE
+        fun getLocalContextSize(): Int = LocalLlmRouter.FIXED_CONTEXT_SIZE
         val deviceRamTier: DeviceMemoryPolicy.RamTier
             get() = DeviceMemoryPolicy.RamTier.BASELINE_4GB
         /**
