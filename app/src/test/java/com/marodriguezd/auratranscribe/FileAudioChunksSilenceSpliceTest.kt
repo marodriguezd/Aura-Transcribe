@@ -73,4 +73,117 @@ class FileAudioChunksSilenceSpliceTest {
         val split = FileAudioChunks.findQuietestSplit(samples, 0, samples.size)
         assertEquals((silenceStart + silenceEnd) / 2, split)
     }
+
+    // ---- spliceOverlap ----
+
+    @Test
+    fun spliceRemovesAnExactDuplicate() {
+        val kept = FileAudioChunks.spliceOverlap(
+            "el zorro marrón salta sobre el perro",
+            "salta sobre el perro y luego corre",
+            12
+        )
+        assertEquals("y luego corre", kept)
+    }
+
+    @Test
+    fun splicePrefersTheLongestMatch() {
+        // k=3 fails ([uno,dos,tres] vs [dos,tres,cuatro]); k=2 holds.
+        val kept = FileAudioChunks.spliceOverlap("uno dos tres", "dos tres cuatro", 12)
+        assertEquals("cuatro", kept)
+    }
+
+    @Test
+    fun spliceToleratesDifferentEdgePunctuationAndCase() {
+        // The same words, re-heard with a capital and a comma where
+        // the previous copy closed with a period: still one zone.
+        val kept = FileAudioChunks.spliceOverlap(
+            "quedamos de acuerdo.",
+            "De acuerdo, seguimos con el plan",
+            12
+        )
+        assertEquals("seguimos con el plan", kept)
+    }
+
+    @Test
+    fun spliceKeepsTheKeptTextByteForByte() {
+        // Only the duplicated prefix goes; what survives is next's
+        // original text, casing and punctuation included.
+        val kept = FileAudioChunks.spliceOverlap(
+            "mirando el mar",
+            "El mar, tranquilo y azul.",
+            12
+        )
+        assertEquals("tranquilo y azul.", kept)
+    }
+
+    @Test
+    fun spliceFailsOpenWithoutADuplicate() {
+        val next = "qué tal hoy"
+        assertEquals(next, FileAudioChunks.spliceOverlap("hola mundo", next, 12))
+    }
+
+    @Test
+    fun spliceIgnoresASingleSharedWord() {
+        // The floor is two words: one shared word ("casa") is as
+        // likely a fresh mention as a duplicate, so nothing is cut.
+        val next = "casa nueva en el barrio"
+        assertEquals(next, FileAudioChunks.spliceOverlap("vamos a casa", next, 12))
+    }
+
+    @Test
+    fun spliceRespectsTheWordCap() {
+        // The transcripts share three words, but a cap of two makes
+        // the only in-cap candidate ([b,c] vs [a,b]) fail: fail open.
+        val next = "a b c d"
+        assertEquals(next, FileAudioChunks.spliceOverlap("x a b c", next, 2))
+        assertEquals("d", FileAudioChunks.spliceOverlap("x a b c", next, 3))
+    }
+
+    @Test
+    fun spliceHandlesEmptyTexts() {
+        assertEquals("hola", FileAudioChunks.spliceOverlap("", "hola", 12))
+        assertEquals("hola", FileAudioChunks.spliceOverlap(null, "hola", 12))
+        assertEquals("", FileAudioChunks.spliceOverlap("hola", "", 12))
+        assertEquals("", FileAudioChunks.spliceOverlap("hola", null, 12))
+        assertEquals("", FileAudioChunks.spliceOverlap(null, null, 12))
+        assertEquals("", FileAudioChunks.spliceOverlap("", "", 12))
+    }
+
+    @Test
+    fun spliceOfAWhollyDuplicatedChunkIsEmpty() {
+        // The whole chunk re-heard the previous tail: it contributes
+        // nothing new, and the join drops the empty part.
+        assertEquals(
+            "",
+            FileAudioChunks.spliceOverlap("todo esto ya sonó", "esto ya sonó", 12)
+        )
+    }
+
+    @Test
+    fun spliceNeverTouchesARepetitionPastThePrefix() {
+        // R6's adversary, in its survivable form: the speaker really
+        // does say the phrase twice inside the new chunk. Only the
+        // prefix copy (the overlap duplicate) is spliced away; the
+        // later, genuinely repeated instance is not the splice's to
+        // touch and survives whole.
+        val kept = FileAudioChunks.spliceOverlap(
+            "y dijo es lo mismo",
+            "es lo mismo y lo repito es lo mismo",
+            12
+        )
+        assertEquals("y lo repito es lo mismo", kept)
+    }
+
+    @Test
+    fun spliceJoinedOutputCarriesTheOverlapExactlyOnce() {
+        // The end-to-end shape the pump relies on: previous kept
+        // whole, next spliced, joined with the one space of always.
+        val previous = "el informe quedó listo a las cinco"
+        val next = "listo a las cinco y se envió"
+        val joined = FileAudioChunks.joinTranscripts(
+            listOf(previous, FileAudioChunks.spliceOverlap(previous, next, 12))
+        )
+        assertEquals("el informe quedó listo a las cinco y se envió", joined)
+    }
 }

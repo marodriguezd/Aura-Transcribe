@@ -66,6 +66,84 @@ object FileAudioChunks {
         return total.toDouble()
     }
 
+    /**
+     * The overlap splice (F2-P5): the file pump transcribes chunks
+     * that overlap by a couple of seconds, so the head of `next`
+     * re-hears the tail of `previous`. This finds the largest
+     * suffix/prefix word match between the two transcripts — at most
+     * [maxOverlapWords] words, at least [MIN_SPLICE_WORDS] — and
+     * returns `next` without its duplicated prefix, so the joined
+     * text carries the overlapped zone exactly once. Words compare
+     * normalised (lowercased, edge punctuation stripped: the form
+     * the ASR's own output makes comparable), but the kept text is
+     * `next`'s original, byte for byte past the cut.
+     *
+     * The splice FAILS OPEN: with no match of at least two words it
+     * returns `next` intact and the caller joins with a space,
+     * exactly as [joinTranscripts] always did — splicing can drop a
+     * duplicated zone, never unique text. The declared limit (plan
+     * R6): a repetition the speaker really said twice, identical and
+     * exactly astride the boundary, is indistinguishable from an
+     * overlap duplicate even to a human reader; the short overlap
+     * and the two-word floor keep that corner narrow, and a
+     * repetition that lives past `next`'s prefix is never touched.
+     */
+    @JvmStatic
+    fun spliceOverlap(previous: String?, next: String?, maxOverlapWords: Int): String {
+        val nextText = next ?: return ""
+        if (previous.isNullOrEmpty() || maxOverlapWords < MIN_SPLICE_WORDS) return nextText
+        val prevWords = wordSpans(previous)
+        val nextWords = wordSpans(nextText)
+        if (prevWords.isEmpty() || nextWords.isEmpty()) return nextText
+        val maxK = minOf(maxOverlapWords, prevWords.size, nextWords.size)
+        for (k in maxK downTo MIN_SPLICE_WORDS) {
+            if (isSpliceMatch(prevWords, nextWords, k)) {
+                return nextText.substring(nextWords[k - 1].end).trimStart { it <= ' ' }
+            }
+        }
+        return nextText
+    }
+
+    /** The shortest overlap worth splicing: a single shared word is
+     *  as likely a coincidence (or a real repetition) as a duplicate. */
+    private const val MIN_SPLICE_WORDS = 2
+
+    /** One whitespace-delimited token of a transcript: the char
+     *  offset just past it in the raw text, and its normalised form. */
+    private class WordSpan(val end: Int, val normalized: String)
+
+    private fun wordSpans(text: String): List<WordSpan> {
+        val spans = ArrayList<WordSpan>()
+        var i = 0
+        while (i < text.length) {
+            while (i < text.length && text[i] <= ' ') i++
+            if (i >= text.length) break
+            var j = i
+            while (j < text.length && text[j] > ' ') j++
+            spans.add(WordSpan(j, normalizeWord(text.substring(i, j))))
+            i = j
+        }
+        return spans
+    }
+
+    /** Lowercased with edge punctuation stripped — a token made only
+     *  of punctuation normalises to empty and can never match. */
+    private fun normalizeWord(word: String): String =
+        word.trim { !it.isLetterOrDigit() }.lowercase(Locale.ROOT)
+
+    private fun isSpliceMatch(
+        prevWords: List<WordSpan>,
+        nextWords: List<WordSpan>,
+        k: Int
+    ): Boolean {
+        val offset = prevWords.size - k
+        for (j in 0 until k) {
+            val expected = prevWords[offset + j].normalized
+            if (expected.isEmpty() || expected != nextWords[j].normalized) return false
+        }
+        return true
+    }
+
     @JvmStatic
     fun resample(input: FloatArray?, length: Int, fromRate: Int, toRate: Int): FloatArray {
         if (input == null || length <= 0 || fromRate <= 0 || toRate <= 0) return FloatArray(0)
