@@ -223,6 +223,46 @@ class SegmentedRefinementTest {
     }
 
     @Test
+    fun windowTimeoutFloorsOnlyThatWindowAndTheRouteContinues() {
+        val dictation = longUnpunctuatedDictation(30)
+        assertTrue(NeuroSymbolicHarness.exceedsLlmRefinementBudget(dictation))
+        val windows = NeuroSymbolicHarness.splitIntoRefinementSegments(dictation)
+        assertTrue(windows.size >= 3)
+        // The second window's generation only returns when the
+        // cooperative cancel wakes it — the native shape of a window
+        // outliving its own re-armed budget. Under the old
+        // request-wide cancel, the timer cancelled the whole request
+        // here and every refined window was discarded for the whole
+        // floor; now the timed-out window contributes its
+        // deterministic text and the route refines the rest.
+        val runner = CooperativeStallRunner(stallOnCall = 2)
+        val outcome = runLocal(
+            FakeLocalSettings(), runner, dictation,
+            localTimeoutMs = 400L, awaitSeconds = 30
+        )
+
+        assertTrue(outcome.startsWith("ok:"))
+        val delivered = outcome.removePrefix("ok:")
+        assertEquals("every window was attempted",
+            windows.size, runner.generateCalls.get())
+        assertTrue(delivered.contains(refineWindow(windows.first())))
+        val stalledFloor = NeuroSymbolicHarness.preProcess(
+            windows[1], DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertTrue("the timed-out window lands as its deterministic text",
+            delivered.contains(stalledFloor))
+        assertFalse("the timed-out window was not refined",
+            delivered.contains(refineWindow(windows[1])))
+        assertTrue("the route continued past the timed-out window",
+            delivered.contains(refineWindow(windows[2])))
+        val wholeFloor = NeuroSymbolicHarness.preProcess(
+            dictation, DictationContext.EMPTY, false
+        ).deterministicFallbackText
+        assertTrue("the mix was delivered, not the cancellation fallback",
+            delivered != wholeFloor)
+    }
+
+    @Test
     fun cjkOverBudgetDictationIsSegmentedAndAttempted() {
         val dictation = (0 until 40).joinToString("") { i ->
             "第${i}天他去山里采药路上遇到一位老朋友两人聊起多年不见的往事"
@@ -361,9 +401,56 @@ class SegmentedRefinementTest {
         override fun cancel() {}
     }
 
+    /**
+     * A runner whose [stallOnCall]-th generation blocks until the
+     * cooperative cancel lands on the runner — the shape of the
+     * native generation when the in-task timer aborts it: it returns
+     * only once cancelled, and what it returns is unusable (null).
+     * Every other generation refines its window at once, with the
+     * same transformation [refineWindow] applies.
+     */
+    private class CooperativeStallRunner(
+        private val stallOnCall: Int
+    ) : PostProcessor.LocalLlmRunner {
+        val generateCalls = AtomicInteger(0)
+        val loadCalls = AtomicInteger(0)
+        private val stallRelease = CountDownLatch(1)
+
+        override fun isAvailable(): Boolean = true
+
+        override fun loadModel(
+            modelPath: String?,
+            threads: Int,
+            contextSize: Int
+        ): Boolean {
+            loadCalls.incrementAndGet()
+            return true
+        }
+
+        override fun generate(
+            systemPrompt: String?,
+            userPrompt: String?,
+            maxTokens: Int
+        ): String? {
+            val call = generateCalls.incrementAndGet()
+            if (call == stallOnCall) {
+                // Bounded so a route that never cancels cooperatively
+                // fails on the delivered text instead of hanging the
+                // suite; the request's watchdog resolves it first.
+                stallRelease.await(20, TimeUnit.SECONDS)
+                return null
+            }
+            return userPrompt!!.replaceFirstChar { it.uppercaseChar() } + "."
+        }
+
+        override fun cancel() {
+            stallRelease.countDown()
+        }
+    }
+
     private fun runLocal(
         settings: FakeLocalSettings,
-        runner: ScriptedRunner,
+        runner: PostProcessor.LocalLlmRunner,
         text: String,
         ctx: DictationContext = DictationContext.EMPTY,
         localTimeoutMs: Long = 5_000L,

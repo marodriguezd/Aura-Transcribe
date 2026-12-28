@@ -831,11 +831,21 @@ class PostProcessor(
      * delivered — never less than the floor, and the log line below
      * says so (its floored count includes the unattempted windows).
      *
-     * A cancelled request — owner cancel, or a window outliving its
-     * own re-armed budget — keeps the request-level contract instead:
-     * this returns the deterministic text at once and the caller
-     * delivers it as the cancellation fallback, as a single-pass
-     * timeout does today. The route's own log signature is the
+     * A window that outlives its own re-armed budget does not take
+     * the route down with it: its timer flags the window and cancels
+     * its generation cooperatively — the runner's cancel, without the
+     * request's cancelled flag — the aborted window contributes its
+     * deterministic text and the route moves on to the next window,
+     * which is the plan's clause for this route («on the total
+     * ceiling or on cancellation, deliver what there is»). A
+     * generation that ignores the cooperative cancel never returns
+     * for the flag to be seen: the watchdog resolves the request with
+     * the whole fallback, as before — that subcase is irrecoverable
+     * by construction. An owner cancel mid-route keeps the
+     * request-level contract instead: this returns the deterministic
+     * text at once and the caller delivers it as the cancellation
+     * fallback, as a single-pass timeout does today. The route's own
+     * log signature is the
      * `local_llm segmented` line (segments / refined / floored /
      * genMs / ctx): there is no whole-text verdict to close the
      * request with, and the counts are what distinguishes «refined
@@ -862,6 +872,12 @@ class PostProcessor(
         var refined = 0
         var floored = 0
         var timerFuture: ScheduledFuture<*>? = null
+        // The current window's own budget expired: set by the
+        // per-window timer instead of cancelling the request, so the
+        // loop can floor that one window and continue. Cleared at
+        // every re-arm, read once per window right after its
+        // generation returns.
+        val windowTimedOut = AtomicBoolean(false)
         try {
             for (segment in segments) {
                 if (handle.cancelled.get()) return deterministicFallback
@@ -880,10 +896,23 @@ class PostProcessor(
                 // Re-arm per window: this generation gets a full
                 // inference budget of its own, and the watchdog's
                 // generating-phase deadline moves with the timer.
+                // The timer does NOT cancel the request: it flags
+                // this window and cancels its generation cooperatively
+                // (the runner's cancel is the same one handle.cancel()
+                // issues — what is withheld is the request's cancelled
+                // flag), so the loop below floors this window and the
+                // route continues. If the generation ignores the
+                // cooperative cancel, the watchdog's deadline — moved
+                // with the timer — resolves the whole request instead.
                 handle.enterGeneratingPhase()
                 timerFuture?.cancel(false)
+                windowTimedOut.set(false)
                 timerFuture = LOCAL_LLM_TIMEOUT_SCHEDULER.schedule(
-                        { handle.cancel() }, localTimeoutMs, TimeUnit.MILLISECONDS)
+                        {
+                            windowTimedOut.set(true)
+                            localRunner.cancel()
+                        },
+                        localTimeoutMs, TimeUnit.MILLISECONDS)
                 val segPrompt = NeuroSymbolicHarness.buildLocalPrompt(
                         effectivePrompt, isDefaultBuiltIn, segPre.cleanedText,
                         DictationContext.EMPTY, false, dictationLanguage)
@@ -893,6 +922,16 @@ class PostProcessor(
                 val segGenerated = localRunner.generate(
                         segPrompt.systemPrompt, segPrompt.userPrompt, segMaxTokens)
                 if (handle.cancelled.get()) return deterministicFallback
+                if (windowTimedOut.get()) {
+                    // The window outlived its own budget and its
+                    // generation was aborted cooperatively: whatever
+                    // it returned is unusable. The window contributes
+                    // its deterministic text — its floor — and the
+                    // route continues with the next window.
+                    pieces.add(segPre.deterministicFallbackText)
+                    floored++
+                    continue
+                }
                 val segVerified = NeuroSymbolicHarness.postVerify(
                         segGenerated, segPre, DictationContext.EMPTY, false)
                 if (segVerified.verdict() == NeuroSymbolicHarness.Verdict.ACCEPTED
