@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -296,18 +297,28 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
 
 /**
  * The register selector (Miguel's proposal of 19 Dec 2026, built
- * 20 Dec): the three refinement registers as house chips, centred
+ * 20 Dec): the four refinement registers as house chips, centred
  * in the panel under the status row — between the cancel's row and
  * the record surface — writing the active prompt profile through
  * the service, the Style screen's own write. A register only
- * shapes the refinement, so the row follows the AI Fix switch:
+ * shapes the refinement, so the rows follow the AI Fix switch:
  * while it is off the chips render dimmed and take no taps
  * ([ImeRegisterSelector.isEnabled]).
  *
+ * The fourth register (Excited, piece F2-P2) outgrew the single
+ * centred row: four natural-size chips plus their gaps measure
+ * ~437 dp against the panel's ~370 dp, and the regenerated
+ * screenshot golden showed the fourth chip squeezed into the
+ * leftover ~64 dp with its label wrapped over three lines. The
+ * seat is therefore two centred rows of two chips (a [FlowRow]
+ * capped at two per row): every chip keeps its natural size in
+ * every shipped language — the localised names run longer than
+ * the English ones — at the cost of one chip height of panel.
+ *
  * Finesse D2 verification (2026-12-23): the native segmented row
  * was weighed for this seat and the maintainer's spec stands —
- * this is a centred chip row by his 19 Dec design, and the seat
- * already rides the native FilterChip through AuraChip; a
+ * these are centred natural-size chips by his 19 Dec design, and
+ * the seat already rides the native FilterChip through AuraChip; a
  * full-width connected segmented control would be a different
  * component than the one he specified. Ratified as deliberate.
  */
@@ -315,13 +326,15 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
 private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
     val enabled = ImeRegisterSelector.isEnabled(state.ppChecked, state.ppEnabled)
     val description = stringResource(R.string.ime_register_selector)
-    Row(
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .alpha(if (enabled) 1f else 0.38f)
             .semantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2,
     ) {
         for (id in ImeRegisterSelector.REGISTERS) {
             AuraChip(
