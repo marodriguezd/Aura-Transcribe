@@ -12,6 +12,12 @@ import java.util.regex.Pattern
 object NeuroSymbolicHarness {
     const val LOCAL_TEXT_BEFORE_MAX_CHARS: Int = 160
 
+    /** The label both local prompt branches deliver the cursor tail
+     *  under: the compact route has always appended it, and the
+     *  template branch appends the same line when the body carries
+     *  no ${text_before} slot of its own (E1, 2026-12-28). */
+    private const val TEXT_BEFORE_LABEL: String = "\nText before cursor: "
+
     const val COMPACT_LOCAL_SYSTEM_PROMPT: String =
         "Clean the dictated transcript: fix punctuation, capitalization, grammar, " +
             "filler words, and spoken self-corrections. Turn quantities expressed " +
@@ -287,7 +293,7 @@ object NeuroSymbolicHarness {
             val system = if (cappedBefore.isEmpty()) {
                 compactBase
             } else {
-                compactBase + "\nText before cursor: " + cappedBefore
+                compactBase + TEXT_BEFORE_LABEL + cappedBefore
             }
             return LocalPrompt(withNoThinkDirective(system), safePrepared)
         }
@@ -296,7 +302,27 @@ object NeuroSymbolicHarness {
         val renderedSystem = PromptTemplate.render(
             resolvedPrompt, safePrepared, localCtx
         )
-        val cleanSystem = renderedSystem?.trim() ?: ""
+        var cleanSystem = renderedSystem?.trim() ?: ""
+        // E1: the cursor tail must reach the model on this branch
+        // too. A body with its own ${text_before} slot already
+        // carries the tail where its author placed it; a body
+        // without one — every shipped preset today — would silently
+        // drop it, so the compact route's tail line is appended to
+        // the rendered system: same label, same capped tail, no
+        // shipped body and no template-engine behaviour touched. The
+        // slot check reads the source body, never the rendered text:
+        // rendering substitutes a known slot away, so the rendered
+        // system can no longer show whether the slot was there, and
+        // checking it would deliver the tail twice to slotted
+        // bodies. The tail is reading context only — verification
+        // never sees it; every text is still verified against its
+        // own preProcess, its own invariants.
+        if (cleanSystem.isNotEmpty() && cappedBefore.isNotEmpty() &&
+            (resolvedPrompt == null ||
+                !resolvedPrompt.contains("\${text_before}"))
+        ) {
+            cleanSystem += TEXT_BEFORE_LABEL + cappedBefore
+        }
         val userPrompt = if (injected) {
             INJECTED_USER_INSTRUCTION
         } else {

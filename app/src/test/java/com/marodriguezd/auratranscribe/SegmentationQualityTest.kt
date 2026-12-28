@@ -215,6 +215,85 @@ class SegmentationQualityTest {
         )
     }
 
+    // The prompt assembly: the cursor tail on both branches (E1)
+
+    @Test
+    fun templateBranchDeliversTheTailWhenTheBodyHasNoSlot() {
+        // A preset-style body: it carries ${output} but no
+        // ${text_before} — the shape of every shipped preset. Before
+        // E1 the tail silently never reached this prompt.
+        val prompt = NeuroSymbolicHarness.buildLocalPrompt(
+            "Corrige el texto: \${output}", false, "hola mundo",
+            DictationContext.of(null, "el usuario ya escribió esto", null),
+            false
+        )
+        assertTrue(
+            prompt.systemPrompt.contains(
+                "Text before cursor: el usuario ya escribió esto"
+            )
+        )
+        assertEquals(
+            1, occurrences(prompt.systemPrompt, "el usuario ya escribió esto")
+        )
+        // The transcript still travels as the fixed instruction.
+        assertEquals(
+            NeuroSymbolicHarness.INJECTED_USER_INSTRUCTION, prompt.userPrompt
+        )
+    }
+
+    @Test
+    fun templateBranchWithASlotDeliversTheTailExactlyOnce() {
+        // A body that places the tail itself: E1 must not append a
+        // second copy under the label.
+        val prompt = NeuroSymbolicHarness.buildLocalPrompt(
+            "Contexto previo: \${text_before}\nTexto: \${output}",
+            false, "hola mundo",
+            DictationContext.of(null, "el usuario ya escribió esto", null),
+            false
+        )
+        assertEquals(
+            1, occurrences(prompt.systemPrompt, "el usuario ya escribió esto")
+        )
+        assertFalse(prompt.systemPrompt.contains("Text before cursor:"))
+    }
+
+    @Test
+    fun templateBranchWithoutTailContextAppendsNothing() {
+        val prompt = NeuroSymbolicHarness.buildLocalPrompt(
+            "Corrige el texto: \${output}", false, "hola mundo",
+            DictationContext.EMPTY, false
+        )
+        assertFalse(prompt.systemPrompt.contains("Text before cursor"))
+    }
+
+    @Test
+    fun compactBranchDeliversTheTailUnderTheSameLabel() {
+        // The route the tail has always travelled, pinned so the
+        // two branches cannot drift apart in format.
+        val prompt = NeuroSymbolicHarness.buildLocalPrompt(
+            null, true, "hola mundo",
+            DictationContext.of(null, "el usuario ya escribió esto", null),
+            false
+        )
+        assertTrue(
+            prompt.systemPrompt.contains(
+                "Text before cursor: el usuario ya escribió esto"
+            )
+        )
+        assertEquals("hola mundo", prompt.userPrompt)
+    }
+
+    private fun occurrences(haystack: String, needle: String): Int {
+        var count = 0
+        var from = 0
+        while (true) {
+            val at = haystack.indexOf(needle, from)
+            if (at < 0) return count
+            count++
+            from = at + needle.length
+        }
+    }
+
     /** A sentence of exactly [totalChars] characters: «palabra»
      *  repeated, closed by a final short word carrying the period. */
     private fun sentenceOf(totalChars: Int): String {
