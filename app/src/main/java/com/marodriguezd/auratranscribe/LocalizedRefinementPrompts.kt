@@ -35,9 +35,9 @@ import java.util.Locale
  * the swap happens only for an unmodified built-in, which the caller
  * checks.
  *
- * <p>Token budget is a hard invariant: the local context is 1024
- * tokens and the assembled prompt must fit it whole, so no localised
- * prompt may exceed the English text it replaces — every compact
+ * <p>Token budget is a hard invariant: the local context window is
+ * fixed at 4,096 tokens and the assembled prompt must fit it whole,
+ * so no localised prompt may exceed the English text it replaces — every compact
  * stays under the shipped English full base, and every base-plus-clause
  * combination
  * stays under its English counterpart. {@code LocalizedRefinementPromptsTest}
