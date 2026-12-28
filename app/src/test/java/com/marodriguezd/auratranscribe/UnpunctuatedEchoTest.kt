@@ -166,9 +166,16 @@ class UnpunctuatedEchoTest {
         assertTrue(outcome.startsWith("ok:"))
         val delivered = outcome.removePrefix("ok:")
         assertEquals(1 + segments.size, runner.generateCalls.get())
-        // The rejected window lands verbatim (its deterministic text),
-        // its neighbours land refined.
-        assertTrue(delivered.contains(segments[1]))
+        // The rejected window lands as its deterministic text, its
+        // neighbours land refined. F2-P3: the first window is
+        // delivered refined and closes with a period, so the seam
+        // stitch capitalises the rejected window's initial in the
+        // join — it lands stitched, not raw.
+        assertTrue(
+            delivered.contains(
+                segments[1].replaceFirstChar { it.uppercaseChar() }
+            )
+        )
         assertTrue(delivered.contains(refineWindow(segments[0])))
         assertTrue(delivered.contains(refineWindow(segments[2])))
     }
