@@ -101,4 +101,19 @@ class ImeWorkStateTest {
         assertTrue(state(resultPending = true).statePanelVisible)
         assertFalse(state().statePanelVisible)
     }
+
+    @Test
+    fun theScreenIsHeldWhileWorkingAndReleasedAtRest() {
+        // The input view's keepScreenOn consumes this same
+        // predicate (ImeComposeHost.pushState), so this table is
+        // the keep-screen rule: the screen is held while a
+        // dictation is live or a result is in flight — the
+        // processing stretch the recording-only rule used to leave
+        // uncovered, free to sleep mid-refinement — and released
+        // at rest, whether the rest wears a problem line or not.
+        assertTrue(state(recording = true).statePanelVisible)
+        assertTrue(state(resultPending = true).statePanelVisible)
+        assertFalse(state().statePanelVisible)
+        assertFalse(state(recordEnabled = false).statePanelVisible)
+    }
 }
