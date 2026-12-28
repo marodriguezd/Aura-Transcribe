@@ -251,7 +251,7 @@ public class LocalizedRefinementPromptsTest {
         assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.CASUAL_ID)
                 .contains("las gotas de Kiri"));
         assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.VERY_CASUAL_ID)
-                .contains("monster hunter"));
+                .contains("Monster Hunter"));
         assertTrue(LocalizedRefinementPrompts.presetBody("es", PromptProfiles.EXCITED_ID)
                 .contains("250.000 euros"));
         for (String language : new String[]{"de", "fr", "it", "zh"}) {
