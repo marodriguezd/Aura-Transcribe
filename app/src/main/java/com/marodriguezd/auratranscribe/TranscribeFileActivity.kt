@@ -107,11 +107,13 @@ class TranscribeFileActivity : AppCompatActivity() {
     private var pendingChunk: CountDownLatch? = null
 
     // SRT export state. Cue granularity is the decode chunk: the pipeline
-    // transcribes bounded 30 s chunks and the native callback carries no
-    // finer per-segment timing, so each chunk's text becomes one cue spanning
-    // that chunk's slice of the audio (the last chunk spans only its real
-    // length). Chunk boundaries are tracked on the decode thread in
-    // transcribeChunk; the cue for a chunk is recorded when its text arrives.
+    // transcribes bounded ~30 s chunks and the native callback carries no
+    // finer per-segment timing, so each chunk's text becomes one cue. Since
+    // F2-P5 a cue spans the chunk's KEPT span — from the previous cut to
+    // its own — not the longer span it was transcribed from (a chunk's
+    // audio starts a couple of seconds before its kept span: the overlap
+    // the splice trims out of its text). The cue for a chunk is recorded
+    // when its text arrives, in recordChunkResult.
     private val srtCues: MutableList<SrtFormatter.Cue> =
         Collections.synchronizedList(ArrayList())
 
@@ -121,8 +123,55 @@ class TranscribeFileActivity : AppCompatActivity() {
     @Volatile
     private var pendingCueDurationMs = 0L
 
+    // Whether the in-flight chunk was transcribed from audio that
+    // overlaps the previous chunk, so its text needs the splice when
+    // it lands. Set at dispatch alongside the cue span; chunks are
+    // dispatched strictly one at a time (the pump waits on the
+    // chunk's latch), so one pending set is enough.
     @Volatile
-    private var nextChunkStartMs = 0L
+    private var pendingChunkSplice = false
+
+    // Chunk planning over the 16 kHz stream (F2-P5, the maintainer's
+    // pipeline sequence of 2026-12-28: silences over the raw signal
+    // before the ASR; each chunk's cut fitted by silence at the ~30 s
+    // mark; overlapped chunks; the splice over the transcribed text).
+    // The pump accumulates the PCM already resampled to the engine's
+    // rate in a bounded rolling buffer — never the whole file (the
+    // cap is 30 min): it retains at most the chunk in course plus the
+    // previous chunk's overlap tail, ~40 s ≈ 2.6 MB of float. All
+    // positions are absolute sample indices into that 16 kHz stream,
+    // so SRT times stay continuous across decoder format changes.
+    //
+    // This planner can only exist on this surface: the file flow
+    // owns its PCM in Java before any ASR runs. Live dictation is
+    // out by architecture, not by omission — its audio is owned by
+    // the Rust session and no PCM route to Java exists (AGENTS.md
+    // §1), and the engine already fits its own internal cuts to the
+    // quietest point (transcribe_pieces over find_quietest_split).
+    private var pcmBuffer = FloatArray(PCM_BUFFER_CAPACITY_SAMPLES)
+
+    // Absolute index of pcmBuffer[0]; the valid samples are
+    // pcmBuffer[0, pcmBufferLen), i.e. the stream span
+    // [pcmBufferStartAbs, pcmBufferStartAbs + pcmBufferLen).
+    private var pcmBufferStartAbs = 0L
+    private var pcmBufferLen = 0
+
+    // Start of the current continuous segment (a decoder format
+    // change starts a new one), of the current chunk's KEPT span
+    // (the previous cut), and of the current chunk's transcribed
+    // audio (the kept start minus the overlap, once past the first
+    // chunk of a segment).
+    private var segmentStartAbs = 0L
+    private var keptStartAbs = 0L
+    private var txStartAbs = 0L
+
+    // The previous chunk's raw transcript, the splice's comparison
+    // side; null at a segment start, where there is no overlap.
+    private var prevChunkRawText: String? = null
+
+    // The pump's resampler for the current source rate; null when
+    // the source already is 16 kHz (the PCM then flows through).
+    private var resampler: FileAudioChunks.StreamResampler? = null
 
     @Volatile
     private var resultSrt: String? = null
@@ -421,18 +470,57 @@ class TranscribeFileActivity : AppCompatActivity() {
         // advances to the next chunk after the latch below counts down.
         val cueStartMs = pendingCueStartMs
         val cueEndMs = cueStartMs + pendingCueDurationMs
+        val spliceWithPrevious = pendingChunkSplice
         runOnUiThread {
             if (opId != currentOpId) return@runOnUiThread
-            if (text != null && text.trim { it <= ' ' }.isNotEmpty() &&
-                !isFinishing() && !isDestroyed()
-            ) {
-                chunkTexts.add(text.trim { it <= ' ' })
-                srtCues.add(SrtFormatter.Cue(cueStartMs, cueEndMs, text.trim { it <= ' ' }))
+            if (text != null && !isFinishing() && !isDestroyed()) {
+                recordChunkResult(text, cueStartMs, cueEndMs, spliceWithPrevious)
             }
 
             val latch = pendingChunk
             latch?.countDown()
         }
+    }
+
+    /**
+     * Records one chunk's raw transcript: the single funnel every
+     * chunk result walks (the cloud branch calls it on the decode
+     * thread, the on-device callback through [onTextTranscribed]).
+     * The chunk's kept text — what joins the transcript and what its
+     * SRT cue renders — is the raw text spliced against the previous
+     * chunk's raw text when this chunk overlapped it
+     * ([FileAudioChunks.spliceOverlap]: the duplicated head is
+     * dropped; without a reliable match the text is kept whole, the
+     * fail-open join of always). The splice is transcript ASSEMBLY —
+     * the same deterministic, pre-post-processing category as
+     * [FileAudioChunks.joinTranscripts] — so the contract holds: the
+     * timed version is still rendered from the raw per-chunk text
+     * and post-processing never rewrites it, and the history's raw
+     * side (§8.6) is this same assembled text: the discarded
+     * duplicate zones are not lost text, they are the same text
+     * twice. Empty results record nothing but still become the
+     * splice's comparison side (their audio tail is what the next
+     * chunk overlaps).
+     */
+    @Synchronized
+    private fun recordChunkResult(
+        rawText: String?,
+        cueStartMs: Long,
+        cueEndMs: Long,
+        spliceWithPrevious: Boolean
+    ) {
+        val trimmed = rawText?.trim { it <= ' ' } ?: ""
+        val previous = prevChunkRawText
+        prevChunkRawText = trimmed
+        if (trimmed.isEmpty()) return
+        val kept = if (spliceWithPrevious && previous != null) {
+            FileAudioChunks.spliceOverlap(previous, trimmed, MAX_OVERLAP_WORDS)
+        } else {
+            trimmed
+        }
+        if (kept.isEmpty()) return
+        chunkTexts.add(kept)
+        srtCues.add(SrtFormatter.Cue(cueStartMs, cueEndMs, kept))
     }
 
     private fun showResult(text: String) {
@@ -489,9 +577,9 @@ class TranscribeFileActivity : AppCompatActivity() {
         chunkError.set(null)
         chunkTexts.clear()
         srtCues.clear()
-        nextChunkStartMs = 0
         pendingCueStartMs = 0
         pendingCueDurationMs = 0
+        pendingChunkSplice = false
         resultSrt = null
 
         Thread(decodeBody@{
@@ -699,9 +787,10 @@ class TranscribeFileActivity : AppCompatActivity() {
         val timeoutUs = 10000L
         var sampleRate = initialRate
         var channelCount = initialChannels
-        var chunk = FloatArray(CHUNK_SECONDS * sampleRate)
-        var filled = 0
         var totalSourceFrames = 0L
+        var mono = FloatArray(0)
+
+        beginSegment(0L, sampleRate)
 
         while (!outputDone) {
             if (cancelRequested.get()) throw CancellationException()
@@ -715,12 +804,16 @@ class TranscribeFileActivity : AppCompatActivity() {
                 val outRate = intOr(outFormat, MediaFormat.KEY_SAMPLE_RATE, sampleRate)
                 val outChannels = intOr(outFormat, MediaFormat.KEY_CHANNEL_COUNT, channelCount)
                 if (outRate > 0 && outRate != sampleRate) {
-                    if (filled > 0) {
-                        transcribeChunk(chunk, filled, sampleRate, opId)
-                        filled = 0
-                    }
+                    // A format change is a hard segment boundary, as
+                    // the old per-chunk flush was: whatever new
+                    // material the old rate produced is transcribed
+                    // as the segment's last chunk, and planning
+                    // restarts at the new rate with no overlap across
+                    // the seam (the fail-open equivalent of the old
+                    // behaviour — the two texts simply join).
+                    flushChunkRemainder(opId)
                     sampleRate = outRate
-                    chunk = FloatArray(CHUNK_SECONDS * sampleRate)
+                    beginSegment(pcmBufferEndAbs(), sampleRate)
                     Log.i(TAG, "Decoder output sample rate changed to " + sampleRate)
                 }
                 if (outChannels > 0) channelCount = outChannels
@@ -747,63 +840,227 @@ class TranscribeFileActivity : AppCompatActivity() {
                 ) {
                     throw UserVisibleDecodeException(getString(R.string.file_error_too_long))
                 }
+                if (mono.size < frameCount) mono = FloatArray(frameCount)
                 for (i in 0 until frameCount) {
                     if (channelCount == 1) {
-                        chunk[filled++] = shortBuf.get() / 32768.0f
+                        mono[i] = shortBuf.get() / 32768.0f
                     } else {
                         var sum = 0f
                         for (c in 0 until channelCount) {
                             sum += shortBuf.get() / 32768.0f
                         }
-                        chunk[filled++] = sum / channelCount
-                    }
-                    if (filled == chunk.size) {
-                        transcribeChunk(chunk, filled, sampleRate, opId)
-                        filled = 0
+                        mono[i] = sum / channelCount
                     }
                 }
+                acceptDecodedSamples(mono, frameCount, opId)
             }
 
             codec.releaseOutputBuffer(outputBufferIndex, false)
         }
 
-        if (filled > 0) transcribeChunk(chunk, filled, sampleRate, opId)
+        flushChunkRemainder(opId)
     }
 
-    @Throws(IOException::class)
-    private fun transcribeChunk(source: FloatArray, length: Int, sampleRate: Int, opId: Int) {
-        val pcm = if (sampleRate == TARGET_SAMPLE_RATE) {
-            source.copyOf(length)
+    /** Starts a fresh chunk-planning segment at the given absolute
+     *  16 kHz position: buffer emptied, no previous chunk to splice
+     *  against, and a resampler for the segment's source rate (none
+     *  when the source already is the engine's rate). */
+    private fun beginSegment(startAbs: Long, sourceRate: Int) {
+        pcmBufferStartAbs = startAbs
+        pcmBufferLen = 0
+        segmentStartAbs = startAbs
+        keptStartAbs = startAbs
+        txStartAbs = startAbs
+        prevChunkRawText = null
+        resampler = if (sourceRate == TARGET_SAMPLE_RATE) {
+            null
         } else {
-            FileAudioChunks.resample(source, length, sampleRate, TARGET_SAMPLE_RATE)
+            FileAudioChunks.StreamResampler(sourceRate, TARGET_SAMPLE_RATE)
         }
+    }
+
+    private fun pcmBufferEndAbs(): Long = pcmBufferStartAbs + pcmBufferLen
+
+    /** Feeds one decoder buffer's worth of mono source-rate samples
+     *  into the 16 kHz stream (through the resampler, unless the
+     *  source already is 16 kHz) and into chunk planning. */
+    @Throws(IOException::class)
+    private fun acceptDecodedSamples(mono: FloatArray, count: Int, opId: Int) {
+        val stream = resampler
+        if (stream == null) {
+            appendPcm(mono, count, opId)
+        } else {
+            val out = stream.append(mono, count)
+            if (out.isNotEmpty()) appendPcm(out, out.size, opId)
+        }
+    }
+
+    /** Appends 16 kHz PCM to the rolling buffer and dispatches a
+     *  planned chunk whenever a full ~30 s of NEW material (since
+     *  the kept start) has accumulated. Dispatching blocks on the
+     *  chunk's result, exactly as the old fixed-cadence call did, so
+     *  the decoder simply waits. */
+    @Throws(IOException::class)
+    private fun appendPcm(samples: FloatArray, count: Int, opId: Int) {
+        ensureBufferCapacity(pcmBufferLen + count)
+        System.arraycopy(samples, 0, pcmBuffer, pcmBufferLen, count)
+        pcmBufferLen += count
+        while (pcmBufferEndAbs() - keptStartAbs >= CHUNK_SAMPLES) {
+            dispatchPlannedChunk(opId)
+        }
+    }
+
+    /** Cuts one planned chunk at the ~30 s mark and transcribes it.
+     *  Its kept span is [keptStartAbs, cut); its audio starts
+     *  OVERLAP_SECONDS earlier (kept in the buffer as the next
+     *  chunk's head), except for a segment's first chunk. */
+    @Throws(IOException::class)
+    private fun dispatchPlannedChunk(opId: Int) {
+        val mark = keptStartAbs + CHUNK_SAMPLES
+        val cut = chooseCutAbs(mark)
+        dispatchChunk(txStartAbs, cut, opId)
+        keptStartAbs = cut
+        txStartAbs = maxOf(segmentStartAbs, cut - OVERLAP_SAMPLES)
+        dropBufferBefore(txStartAbs)
+    }
+
+    /**
+     * Fits the cut to silence: the quietest point of the last
+     * [SPLIT_SEARCH_SECONDS] before the mark, over the raw 16 kHz
+     * signal (the maintainer's sequence: silences are computed
+     * before any ASR runs). The heuristic declares its limit, as the
+     * spec demands — a mid-phrase hesitation is also silence, which
+     * is what the overlap insures against — and when the search
+     * range holds no trustworthy silence the cut falls on the exact
+     * mark: trustworthy means the quietest window there is close to
+     * the chunk's own noise floor (the quietest window of the whole
+     * chunk span); a candidate still carrying [SPLIT_ENERGY_RATIO]×
+     * the floor's energy is speech, not a pause.
+     */
+    private fun chooseCutAbs(mark: Long): Long {
+        val split = FileAudioChunks.findQuietestSplit(
+            pcmBuffer, relIndex(mark - SPLIT_SEARCH_SAMPLES), relIndex(mark)
+        )
+        val floorCenter = FileAudioChunks.findQuietestSplit(
+            pcmBuffer, relIndex(keptStartAbs), relIndex(mark)
+        )
+        val splitEnergy = windowEnergy(split)
+        val floorEnergy = windowEnergy(floorCenter)
+        return if (splitEnergy <= floorEnergy * SPLIT_ENERGY_RATIO) {
+            pcmBufferStartAbs + split
+        } else {
+            mark
+        }
+    }
+
+    /** Energy (sum of squares) of the 100 ms window centred at the
+     *  given buffer-relative index — the same window
+     *  [FileAudioChunks.findQuietestSplit] scores. */
+    private fun windowEnergy(centerRel: Int): Double {
+        val half = FileAudioChunks.QUIETEST_WINDOW_SAMPLES / 2
+        var total = 0.0
+        for (j in centerRel - half until centerRel + half) {
+            val s = pcmBuffer[j]
+            total += s * s
+        }
+        return total
+    }
+
+    /** Transcribes the buffer span [fromAbs, toAbs) as one chunk
+     *  whose KEPT span is [keptStartAbs, toAbs): the SRT cue and the
+     *  splice are booked on the kept span, not on the (longer,
+     *  overlapped) transcribed span. */
+    @Throws(IOException::class)
+    private fun dispatchChunk(fromAbs: Long, toAbs: Long, opId: Int) {
+        val pcm = pcmBuffer.copyOfRange(relIndex(fromAbs), relIndex(toAbs))
+        val cueStartMs = samplesToMs(keptStartAbs)
+        val cueDurationMs = samplesToMs(toAbs) - cueStartMs
+        transcribePreparedChunk(
+            pcm, cueStartMs, cueDurationMs, fromAbs < keptStartAbs, opId
+        )
+    }
+
+    /** End of a segment (end of stream, or a decoder format
+     *  change): closes the resampler and transcribes whatever new
+     *  material remains as the segment's last chunk. A remainder
+     *  holding only the overlap tail — no new material — is not
+     *  transcribed: it would re-hear the previous chunk for nothing.
+     *  A file that never reaches the ~30 s mark is exactly this one
+     *  remainder, so a short file takes the identical route (and,
+     *  the resampler being sample-identical to the block resample,
+     *  produces the identical transcript) as before F2-P5. */
+    @Throws(IOException::class)
+    private fun flushChunkRemainder(opId: Int) {
+        val tail = resampler?.flush()
+        if (tail != null && tail.isNotEmpty()) appendPcm(tail, tail.size, opId)
+        if (pcmBufferEndAbs() > keptStartAbs) {
+            val end = pcmBufferEndAbs()
+            dispatchChunk(txStartAbs, end, opId)
+            keptStartAbs = end
+            txStartAbs = end
+        }
+    }
+
+    private fun relIndex(abs: Long): Int = (abs - pcmBufferStartAbs).toInt()
+
+    private fun samplesToMs(abs: Long): Long =
+        Math.round(abs * 1000.0 / TARGET_SAMPLE_RATE)
+
+    private fun dropBufferBefore(abs: Long) {
+        val rel = relIndex(abs)
+        if (rel <= 0) return
+        System.arraycopy(pcmBuffer, rel, pcmBuffer, 0, pcmBufferLen - rel)
+        pcmBufferLen -= rel
+        pcmBufferStartAbs = abs
+    }
+
+    private fun ensureBufferCapacity(needed: Int) {
+        if (needed <= pcmBuffer.size) return
+        // Defensive only: the cut cadence bounds the retained span
+        // to the chunk in course plus the overlap tail (~33 s), well
+        // under the allocated 40 s; growing beats failing a user's
+        // file if that bound is ever misjudged.
+        var size = pcmBuffer.size
+        while (size < needed) size *= 2
+        pcmBuffer = pcmBuffer.copyOf(size)
+    }
+
+    /**
+     * Transcribes one prepared chunk: 16 kHz PCM, already cut by the
+     * chunk planner, with its KEPT span (the SRT cue's slice, and the
+     * span its text is booked on) computed by the caller. The pending
+     * cue/splice set is recorded before the cloud branch so a
+     * cloud-transcribed chunk gets its cue too (its text never
+     * reaches onTextTranscribed).
+     */
+    @Throws(IOException::class)
+    private fun transcribePreparedChunk(
+        pcm: FloatArray,
+        cueStartMs: Long,
+        cueDurationMs: Long,
+        spliceWithPrevious: Boolean,
+        opId: Int
+    ) {
         if (pcm.isEmpty()) return
 
-        // This chunk's slice of the source audio, for its SRT cue,
-        // recorded before the cloud branch so a cloud-transcribed chunk
-        // gets its cue too (its text never reaches onTextTranscribed). The chunk
-        // array is filled at the source rate, so length frames are
-        // length/sampleRate seconds regardless of the resampling above.
-        pendingCueStartMs = nextChunkStartMs
-        pendingCueDurationMs = Math.round(length * 1000.0 / sampleRate)
-        nextChunkStartMs += pendingCueDurationMs
+        pendingCueStartMs = cueStartMs
+        pendingCueDurationMs = cueDurationMs
+        pendingChunkSplice = spliceWithPrevious
 
         if (cloudActive) {
-            // The existing 30-second chunk cadence doubles as the cloud
+            // The ~30-second chunk cadence doubles as the cloud
             // request size: one 16 kHz mono WAV chunk is ~1 MB, far
             // under every provider's per-request limit (enforced again
-            // in CloudAsrRequests.build). Any failure flips the rest of
-            // the file — starting with this chunk — back to the
-            // on-device engine, and the result screen says so.
+            // in CloudAsrRequests.build); the overlap adds ~64 KB to
+            // a request, irrelevant against the 25 MB limit. Any
+            // failure flips the rest of the file — starting with this
+            // chunk — back to the on-device engine, and the result
+            // screen says so.
             try {
                 val text = cloudClient?.transcribe(WavEncoder.encode(pcm, TARGET_SAMPLE_RATE))
-                if (text != null && text.trim { it <= ' ' }.isNotEmpty()) {
-                    chunkTexts.add(text.trim { it <= ' ' })
-                    srtCues.add(
-                        SrtFormatter.Cue(
-                            pendingCueStartMs,
-                            pendingCueStartMs + pendingCueDurationMs, text.trim { it <= ' ' }
-                        )
+                if (text != null) {
+                    recordChunkResult(
+                        text, cueStartMs, cueStartMs + cueDurationMs, spliceWithPrevious
                     )
                 }
                 return
@@ -946,6 +1203,34 @@ class TranscribeFileActivity : AppCompatActivity() {
         private const val CHUNK_SECONDS = 30
         private const val MAX_DURATION_SECONDS = 30 * 60
         private const val CHUNK_RESULT_TIMEOUT_MS = 10 * 60 * 1000L
+
+        // The chunk planner's parameters (F2-P5), in 16 kHz samples.
+        // A chunk is planned per CHUNK_SECONDS of NEW material; its
+        // cut is searched in the last SPLIT_SEARCH_SECONDS before the
+        // mark (half the engine's own 10 s search at its 60 s cap —
+        // the same relative scale); the next chunk's audio starts
+        // OVERLAP_SECONDS before the cut (at dictation pace ~5–7
+        // words live in 2 s: enough for the splice to align on, at
+        // ~+7 % ASR cost per chunk), and the splice may align at
+        // most MAX_OVERLAP_WORDS words (headroom over the overlap's
+        // word count, bounded so the plan's R6 corner stays narrow).
+        private const val CHUNK_SAMPLES = CHUNK_SECONDS * TARGET_SAMPLE_RATE
+        private const val SPLIT_SEARCH_SECONDS = 5
+        private const val SPLIT_SEARCH_SAMPLES = SPLIT_SEARCH_SECONDS * TARGET_SAMPLE_RATE
+        private const val OVERLAP_SECONDS = 2
+        private const val OVERLAP_SAMPLES = OVERLAP_SECONDS * TARGET_SAMPLE_RATE
+        private const val MAX_OVERLAP_WORDS = 12
+
+        // The silence-fit's trust bound: a candidate cut whose
+        // window still carries more than this multiple of the chunk's
+        // own noise-floor energy is speech, not a pause, and the cut
+        // falls on the exact mark instead.
+        private const val SPLIT_ENERGY_RATIO = 16.0
+
+        // Rolling-buffer capacity: the chunk in course (~30 s) plus
+        // the overlap tail and a decoder batch of slack — 40 s of
+        // 16 kHz float ≈ 2.6 MB, never the whole file.
+        private const val PCM_BUFFER_CAPACITY_SAMPLES = 40 * TARGET_SAMPLE_RATE
 
         private const val CLOUD_NOTICE_NONE = 0
         private const val CLOUD_NOTICE_FELL_BACK = 1
