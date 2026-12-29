@@ -19,7 +19,11 @@ import java.util.Locale
  *    a count of responses, not of decode steps. The prompt count
  *    is then unknown and the key is omitted (the parser defaults
  *    what it cannot read) rather than filled with a fabricated
- *    zero.
+ *    zero; and no decode rate exists on this path either —
+ *    dividing a response count by the wall time would fabricate
+ *    a tokens-per-second figure (the 0.1 tok/s the Models screen
+ *    used to show), so the `tps` key is omitted the same way and
+ *    [tokensPerSecond] is null.
  *
  * The string carries `backend=litert-cpu|litert-gpu` for the
  * backend that served the generation, and the Models stats line
@@ -29,12 +33,13 @@ data class LiteRtGenerationStats(
     val generatedTokens: Int,
     val promptTokens: Int?,
     val elapsedMs: Long,
-    val tokensPerSecond: Double,
+    val tokensPerSecond: Double?,
     val gpuBacked: Boolean,
     val modelBytes: Long
 ) {
 
-    /** The stats string (tps with one decimal, US locale). */
+    /** The stats string (tps with one decimal, US locale, and
+     *  omitted entirely when the generation carries no rate). */
     fun format(): String {
         val out = StringBuilder()
         out.append("tokens=").append(generatedTokens)
@@ -42,7 +47,9 @@ data class LiteRtGenerationStats(
             out.append(";prompt=").append(promptTokens)
         }
         out.append(";ms=").append(elapsedMs)
-        out.append(";tps=").append(String.format(Locale.US, "%.1f", tokensPerSecond))
+        if (tokensPerSecond != null) {
+            out.append(";tps=").append(String.format(Locale.US, "%.1f", tokensPerSecond))
+        }
         out.append(";model_bytes=").append(modelBytes)
         out.append(";backend=").append(if (gpuBacked) "litert-gpu" else "litert-cpu")
         return out.toString()
@@ -81,7 +88,8 @@ data class LiteRtGenerationStats(
          *  the runtime exposes no counters for the generation. The
          *  [streamedChunks] name is the M2 streaming era's: on the
          *  synchronous path the caller passes the one completed
-         *  response it received. */
+         *  response it received. A reply count over a wall time is
+         *  not a decode rate, so the rate stays null. */
         fun fromOwnCounting(
             streamedChunks: Int,
             wallMs: Long,
@@ -92,7 +100,7 @@ data class LiteRtGenerationStats(
                 generatedTokens = streamedChunks,
                 promptTokens = null,
                 elapsedMs = wallMs,
-                tokensPerSecond = rate(streamedChunks, wallMs),
+                tokensPerSecond = null,
                 gpuBacked = gpuBacked,
                 modelBytes = modelBytes
             )
