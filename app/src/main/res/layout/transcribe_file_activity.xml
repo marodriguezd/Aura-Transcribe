@@ -99,12 +99,16 @@
                 android:textIsSelectable="true" />
         </ScrollView>
 
+        <!-- Stacked vertically: the three labels (Copy / Save SRT / Share SRT)
+             sum far beyond a phone's width in every shipped locale, so a
+             horizontal row starved the last button into a ~20 px sliver
+             whose wrapped text stretched the row down the screen (D-27). -->
         <LinearLayout
             android:id="@+id/result_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:visibility="gone">
 
             <com.google.android.material.button.MaterialButton
@@ -119,7 +123,7 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/file_save_srt" />
 
             <com.google.android.material.button.MaterialButton
@@ -127,7 +131,7 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/file_share_srt" />
         </LinearLayout>
 
