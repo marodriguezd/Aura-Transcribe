@@ -116,7 +116,7 @@
     <string name="model_desc_nemotron">40 langues dont chinois, japonais, coréen, arabe, hindi ; avec ponctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 langues européennes, haute précision</string>
     <string name="model_desc_qwen3_asr">L\'option la plus précise : 30 langues avec détection automatique (meilleur en anglais et en espagnol). Pas de résultats partiels : le texte apparaît quand vous vous arrêtez.</string>
-    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~284 Mo, sans résultats partiels.</string>
+    <string name="model_desc_cohere_transcribe">La meilleure précision locale en 14 langues (espagnol inclus). La langue se choisit dans les Paramètres, ~504 Mo, sans résultats partiels.</string>
     <string name="model_desc_browse">Parcourir tous les modèles transcribe.cpp</string>
     <string name="pack_bubble_desc">Recommandé pour la bulle flottante. Pas de streaming en direct : chaque phrase terminée est transcrite d\'un coup, pour une bulle rapide et légère.</string>
     <string name="pack_keyboard_desc">Recommandé pour le clavier vocal (IME) et la dictée en direct. Le streaming en direct affiche vos mots pendant que vous parlez.</string>
@@ -371,7 +371,7 @@
     <!-- Version de débogage : le modèle est téléchargé au premier lancement pour garder l'APK petit -->
     <string name="model_choice_title">Choisissez votre modèle vocal</string>
     <string name="model_choice_body">Aucun modèle n\'est inclus. Choisis un modèle vocal selon ta façon de dicter, ou le pack recommandé pour la voix et le nettoyage par IA réunis.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · pas de streaming en direct · idéal pour la bulle flottante</string>
     <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dictée légère · voix seule, sans modèle de nettoyage</string>
     <string name="model_choice_for_bubble">Pour la bulle flottante</string>
     <string name="model_choice_for_keyboard">Pour le clavier et la dictée en direct</string>

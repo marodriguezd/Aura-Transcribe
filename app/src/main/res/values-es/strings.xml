@@ -116,7 +116,7 @@
     <string name="model_desc_nemotron">40 idiomas incl. chino, japonés, coreano, árabe, hindi; con puntuación</string>
     <string name="model_desc_parakeet_v3_q8">25 idiomas europeos, alta precisión</string>
     <string name="model_desc_qwen3_asr">La opción más precisa: 30 idiomas con detección automática (mejor en inglés y español). Sin parciales en vivo: el texto aparece al parar.</string>
-    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~284 MB y no da parciales en vivo.</string>
+    <string name="model_desc_cohere_transcribe">La mayor precisión local en 14 idiomas (con español). Hay que fijar el idioma en Ajustes, ocupa ~504 MB y no da parciales en vivo.</string>
     <string name="model_desc_browse">Explorar todos los modelos de transcribe.cpp</string>
     <string name="pack_bubble_desc">Recomendado para la burbuja flotante. Sin streaming en vivo: cada frase terminada se transcribe de una vez, y la burbuja se mantiene rápida y ligera.</string>
     <string name="pack_keyboard_desc">Recomendado para el teclado de voz (IME) y el dictado en vivo. El streaming en vivo muestra tus palabras mientras hablas.</string>
@@ -371,7 +371,7 @@
     <!-- Compilación de depuración: el modelo se descarga en el primer arranque para mantener el APK pequeño -->
     <string name="model_choice_title">Elige tu modelo de voz</string>
     <string name="model_choice_body">No se incluye ningún modelo. Elige un modelo de voz según cómo dictes, o el pack recomendado para tener voz y limpieza con IA juntos.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · sin streaming en vivo · mejor para la burbuja flotante</string>
     <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dictado ligero · solo voz, sin modelo de limpieza</string>
     <string name="model_choice_for_bubble">Para la burbuja flotante</string>
     <string name="model_choice_for_keyboard">Para el teclado y el dictado en vivo</string>

@@ -287,6 +287,6 @@ Due fasi della catena di dettatura sono adattamenti di [Handy](https://github.co
 
 ### Crediti di terze parti
 
-- **Architettura del modello vocale:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) di NVIDIA, quantizzato in GGUF (Q4_K_M) da [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (termini del modello: OpenMDW-1.1; vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)). Il catalogo offre anche [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) e altri sette modelli scaricabili, ciascuno con i propri termini (vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)).
+- **Architettura del modello vocale:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) di NVIDIA, quantizzato in GGUF (Q8_0) da [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (termini del modello: OpenMDW-1.1; vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)). Il catalogo offre anche [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) e altri sette modelli scaricabili, ciascuno con i propri termini (vedi [MODEL_LICENSE.md](MODEL_LICENSE.md)).
 - **Kernel di inferenza:** [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) e [ggml](https://github.com/ggerganov/ggml) di CJ Pais e Georgi Gerganov.
 - **Acquisizione audio:** [cpal](https://github.com/RustAudio/cpal) (Cross-Platform Audio Library).

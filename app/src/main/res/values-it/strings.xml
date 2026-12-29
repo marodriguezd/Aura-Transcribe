@@ -116,7 +116,7 @@
     <string name="model_desc_nemotron">40 lingue incl. cinese, giapponese, coreano, arabo, hindi; con punteggiatura</string>
     <string name="model_desc_parakeet_v3_q8">25 lingue europee, alta precisione</string>
     <string name="model_desc_qwen3_asr">L\'opzione più precisa: 30 lingue con rilevamento automatico (migliore in inglese e spagnolo). Nessun risultato parziale: il testo compare quando ti fermi.</string>
-    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~284 MB e nessun risultato parziale.</string>
+    <string name="model_desc_cohere_transcribe">La massima precisione locale in 14 lingue (spagnolo incluso). La lingua va scelta nelle impostazioni, ~504 MB e nessun risultato parziale.</string>
     <string name="model_desc_browse">Sfoglia tutti i modelli transcribe.cpp</string>
     <string name="pack_bubble_desc">Consigliato per la bolla flottante. Nessuno streaming in diretta: ogni frase conclusa viene trascritta in una volta sola, per una bolla veloce e leggera.</string>
     <string name="pack_keyboard_desc">Consigliato per la tastiera vocale (IME) e la dettatura in diretta. Lo streaming in diretta mostra le tue parole mentre parli.</string>
@@ -371,7 +371,7 @@
     <!-- Build di debug: il modello viene scaricato al primo avvio per tenere l'APK piccolo -->
     <string name="model_choice_title">Scegli il modello vocale</string>
     <string name="model_choice_body">Nessun modello è incluso. Scegli un modello vocale in base a come detti, oppure il pacchetto consigliato per avere voce e pulizia con IA insieme.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · nessuno streaming in diretta · ideale per la bolla flottante</string>
     <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · dettatura leggera · solo voce, senza modello di pulizia</string>
     <string name="model_choice_for_bubble">Per la bolla fluttuante</string>
     <string name="model_choice_for_keyboard">Per la tastiera e la dettatura in tempo reale</string>
