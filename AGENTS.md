@@ -469,7 +469,7 @@ where a surface has no test (the file surface's engine choice is §11.4).
   per pack, the Qwen3.5-0.8B companion or none. Lite = Canary 180M
   Flash solo (Q4_K_M, ≈139 MB, BASELINE; its card states the Canary
   covers no Italian or Chinese), Estándar (the recommended pack) =
-  Cohere Nano (q4_k) + Qwen3.5 0.8B (.litertlm, ≈770 MB, MID; tight
+  Cohere Nano (q8_0) + Qwen3.5 0.8B (.litertlm, ≈990 MB, MID; tight
   on BASELINE). The Nemotron is **not a pack**: it is the streaming
   surface's engine (IME and live subtitles), offered in Settings /
   the subtitling area — greyed with the «hace falta un modelo para

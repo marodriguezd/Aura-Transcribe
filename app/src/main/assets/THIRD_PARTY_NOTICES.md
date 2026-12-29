@@ -45,8 +45,8 @@ Aura Transcribe is an independent fork of [Offline Voice Input](https://github.c
   upstream repository as [`licenses/OpenMDW-1.1.txt`](licenses/OpenMDW-1.1.txt)
   (2,619 bytes, SHA-256 `2ab44b68…6a74df`); the model's notice of origin is
   reproduced in [`MODEL_NOTICE.md`](MODEL_NOTICE.md).
-- **Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf`,
-  SHA-256 `41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd`.
+- **Artifact:** `nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf`,
+  SHA-256 `b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c`.
 
 The model weights are a **separately licensed data asset**. They are not MIT
 and are not relicensed by this repository; conversely, MIT is not asserted over
