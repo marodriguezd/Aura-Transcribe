@@ -36,21 +36,22 @@ class SubtitleVisualContractTest {
     )
 
     @Test
-    fun theStripIsTintedGlassNotTheScrimCard() {
-        // DV-6.9: the caption strip is the house tinted glass, the
-        // same material as the bubble and the IME bar — the black
+    fun theStripIsTheHouseSurfaceNotTheScrimCard() {
+        // DV-6.9: the caption strip is the house surface, the
+        // same material as the bubble and the IME bar (tinted
+        // glass until wave 1) — the black
         // scrim card of the XML era is gone from this surface.
         val source = captionSource()
-        assertTrue(source.contains("AuraGlassSurface("))
+        assertTrue(source.contains("AuraSurface("))
         assertFalse(source.contains("ScrimColor"))
         assertFalse(source.contains("RoundedCornerShape(12.dp)"))
     }
 
     @Test
-    fun theGlassCarriesNoTouchBlocker() {
+    fun theSurfaceCarriesNoTouchBlocker() {
         // The window's touch story is unchanged: the close button
         // consumes its own taps, everything else reaches the
-        // service's root-view drag listener. The glass chain paints
+        // service's root-view drag listener. The surface chain paints
         // without claiming touches — no Material3 Surface and no
         // pointer-input node may appear in this surface (the #191
         // lesson, re-pinned for the caption window).

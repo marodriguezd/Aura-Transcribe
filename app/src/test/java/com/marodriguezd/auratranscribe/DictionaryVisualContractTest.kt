@@ -68,7 +68,7 @@ fun theScreenBreathesOnTheSharedRhythmWithoutTheLeadWall() {
 
     @Test
 fun termsAreQuietChipsWithTheHouseGlyph() {
-        // The terms family: kit glass on the quiet step that
+        // The terms family: the kit's monolith on the quiet step that
         // reads, squircle-shaped, carrying the Aura mark.
         // Redesign A (2026-12-21) supersedes the D1 tonal
         // register for this screen: the primaryContainer fill
@@ -81,14 +81,14 @@ fun termsAreQuietChipsWithTheHouseGlyph() {
         val source = screenSource()
         val chip = source.substringAfter("private fun TermChip")
             .substringBefore("private fun CorrectionRow")
-        assertTrue(chip.contains("AuraGlassSurface("))
-        assertTrue(chip.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
+        assertTrue(chip.contains("AuraSurface("))
+        assertTrue(chip.contains("containerColor = MaterialTheme.colorScheme.surfaceContainer"))
         assertFalse(chip.contains("primaryContainer"))
         assertTrue(chip.contains("shape = AuraSquircleChip"))
         assertFalse(chip.contains("CircleShape"))
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
         assertTrue(chip.contains("Icons.Filled.Close"))
-        assertFalse(chip.contains("flat = true"))
+        assertFalse(chip.contains("MonolithFlow"))
     }
 
     @Test
@@ -153,7 +153,7 @@ fun candidatesAreFilledCardsAheadOfTheFamilies() {
         assertTrue(source.contains("private fun CandidateCard"))
         val card = source.substringAfter("private fun CandidateCard")
             .substringBefore("private fun TermsFlow")
-        assertTrue(card.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(card.contains("containerColor = MaterialTheme.colorScheme.primaryContainer"))
         assertTrue(card.contains("R.string.cw_candidates_title"))
         assertTrue(card.contains("R.string.cw_candidate_card_line"))
         val candidatesAt = source.indexOf("itemsIndexed(state.candidates")

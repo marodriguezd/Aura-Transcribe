@@ -56,8 +56,6 @@ class HomeVisualContractTest {
         // the ring's measured constants and its interior brush
         // are gone, while the gradient itself stays — the IME
         // paints its rest surface with it.
-        val glass = mainSource("ui/theme/Glass.kt")
-        assertFalse(glass.contains("AuraPrimarySurface"))
         val colors = mainSource("ui/theme/Color.kt")
         assertFalse(colors.contains("HeroInteriorBrush"))
         assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
@@ -65,7 +63,7 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun readyBandIsTheGlassBandOfTheApprovedReference() {
+    fun readyBandIsTheMonolithBandOfTheApprovedReference() {
         // The ready state is one glass band (the approved
         // reference, 2026-12-24 — the filled secondary step of
         // redesign A is superseded): the model chip in its
@@ -77,8 +75,8 @@ class HomeVisualContractTest {
         val source = mainSource("ui/home/HomeScreen.kt")
         val band = source.substringAfter("private fun StatusBand")
             .substringBefore("private fun SetupRow")
-        assertTrue(band.contains("AuraGlassSurface("))
-        assertFalse(band.contains("flat = true"))
+        assertTrue(band.contains("AuraSurface("))
+        assertFalse(band.contains("MonolithFlow"))
         assertTrue(band.contains("R.drawable.ic_model"))
         assertTrue(band.contains("AuraSquircleChip"))
         assertTrue(band.contains(".clickable(onClick = onModelsClick)"))
@@ -116,7 +114,7 @@ class HomeVisualContractTest {
             .substringBefore("private fun SetupRow")
         assertTrue(band.contains("maxLines = 1"))
         assertTrue(band.contains("TextOverflow.Ellipsis"))
-        assertTrue(band.contains("AuraGlassSurface("))
+        assertTrue(band.contains("AuraSurface("))
     }
 
     @Test
@@ -137,24 +135,24 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun amberCardIsTheFlatTertiaryStep() {
-        // The failure card is the kit's flat register over the
+    fun amberCardIsTheFlowTertiaryStep() {
+        // The failure card is the kit's flow tier over the
         // tertiary container — the decided amber at full step,
-        // its signal undiluted by the glass strength — with both
+        // its signal undiluted — with both
         // problem cards (setup, pipeline) routed through it.
         val source = mainSource("ui/home/HomeScreen.kt")
         val card = source.substringAfter("private fun AmberCard")
             .substringBefore("private fun StatusBand")
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
-        assertTrue(card.contains("tint = MaterialTheme.colorScheme.tertiaryContainer"))
+        assertTrue(card.contains("AuraSurface("))
+        assertTrue(card.contains("tier = AuraSurfaceTier.MonolithFlow"))
+        assertTrue(card.contains("containerColor = MaterialTheme.colorScheme.tertiaryContainer"))
         assertFalse(card.contains("GlassStrength"))
         assertTrue(source.contains("AmberCard(Modifier.padding(bottom = 16.dp))"))
     }
 
     @Test
-    fun historyEntriesAreGlassCardsWithRealDurations() {
-        // Entries render as glass cards since the approved
+    fun historyEntriesAreMonolithCardsWithRealDurations() {
+        // Entries render as monolith cards since the approved
         // visual reference (2026-12-24) superseded the
         // similarity pass's flat step for this family; their
         // duration comes from the stored measurement via the
@@ -165,8 +163,8 @@ class HomeVisualContractTest {
         assertTrue(source.contains("private fun HistoryEntryCard"))
         val card = source.substringAfter("private fun HistoryEntryCard")
             .substringBefore("private fun NotesRow")
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertFalse(card.contains("flat = true"))
+        assertTrue(card.contains("AuraSurface("))
+        assertFalse(card.contains("MonolithFlow"))
         assertTrue(source.contains("visible.groupBy { historyDayLabel(it.timestampMillis) }"))
         assertTrue(source.contains("HomeHistoryFormat.durationText(entry.durationMs)"))
         assertTrue(source.contains("HomeHistoryFormat.glyphFor(surface)"))
@@ -201,49 +199,42 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun bottomBarIsTheFloatingGlassWithTheSquircleIndicator() {
-        // The bar floats on the kit's glass — on its own circular
-        // shape since SIM-3 — and selects with the kit's squircle
+    fun bottomBarIsTheFloatingMonolithWithTheSquircleIndicator() {
+        // The bar floats on the kit's monolith — on the Lamé bar
+        // squircle since wave 1 (the circular shape of SIM-3 is
+        // superseded by the closed design) — and selects with the
+        // kit's squircle
         // indicator; the stock NavigationBar and its items are
         // gone from the shell.
         val source = mainSource("ui/components/AuraBottomBar.kt")
-        assertTrue(source.contains("AuraGlassSurface("))
+        assertTrue(source.contains("AuraSurface("))
         assertTrue(source.contains("AuraSelectedIndicator(selected = isSelected)"))
-        assertTrue(source.contains("AuraBarShape"))
+        assertTrue(source.contains("AuraSquircleBar"))
         assertFalse(source.contains("NavigationBarItem"))
         val stockBarCall = Regex("(?<![A-Za-z])NavigationBar\\s*\\(")
         assertFalse(stockBarCall.containsMatchIn(source))
     }
 
     @Test
-    fun bottomBarFollowsMountainsGeometry() {
-        // The 2026-12-19 alignment pass against Mountain's real
-        // bar: the glass tints at surfaceContainerHigh (Mountain's
-        // frosted #24282B), and the selected block carries the
+    fun bottomBarFollowsTheDesignGeometry() {
+        // The bar's geometry on the closed design (§3.1): the
+        // floating monolith on the Lamé bar squircle (32 dp span,
+        // n = 3.8 — the circular AuraBarShape the similarity pass
+        // measured against Mountain is superseded; §6 admits no
+        // circular touchable), the selected block carrying the
         // 24 dp icon over the label inside it, in
         // onPrimaryContainer — the label no longer hangs below a
-        // marker in the primary voice. The similarity pass
-        // (SIM-3, same day) adds the measured corner and light:
-        // the bar's shape is the circular AuraBarShape (Mountain's
-        // corner fits a circle at ≈24 dp, not the house
-        // squircle), and the bar asks the kit for its own light
-        // through the BAR_* alphas — since the frosted-glass
-        // reference (spike 2, 2026-12-25) that light is the
-        // recipe's matte veil and gradient edge at the quiet end
-        // of the reference's bands, re-pinned here from the
-        // similarity pass's no-sheen / barely-present-edge values.
+        // marker in the primary voice.
         val source = mainSource("ui/components/AuraBottomBar.kt")
-        assertTrue(
-            source.contains("tint = MaterialTheme.colorScheme.surfaceContainerHigh")
-        )
-        assertTrue(source.contains("shape = AuraBarShape"))
-        assertTrue(source.contains("edgeAlpha = AuraGlass.BAR_EDGE_ALPHA"))
-        assertTrue(source.contains("sheenAlpha = AuraGlass.BAR_HIGHLIGHT_ALPHA"))
+        assertTrue(source.contains("tier = AuraSurfaceTier.MonolithFloating"))
+        assertTrue(source.contains("shape = AuraSquircleBar"))
+        assertFalse(source.contains("AuraGlass"))
         val shapes = mainSource("ui/theme/Shapes.kt")
-        assertTrue(shapes.contains("val AuraBarShape: Shape = RoundedCornerShape(24.dp)"))
-        val glass = mainSource("ui/theme/Glass.kt")
-        assertTrue(glass.contains("const val BAR_HIGHLIGHT_ALPHA: Float = 0.09f"))
-        assertTrue(glass.contains("const val BAR_EDGE_ALPHA: Float = 0.30f"))
+        assertTrue(
+            shapes.contains(
+                "val AuraSquircleBar: AuraSquircleShape = AuraSquircleShape(32.dp, 3.8f)"
+            )
+        )
         assertTrue(source.contains("Modifier.size(24.dp)"))
         val blockStart = source.indexOf("AuraSelectedIndicator(selected = isSelected)")
         assertTrue(blockStart >= 0)
@@ -257,20 +248,18 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun bottomBarUnselectedRegisterIsMountainsSampledLiteral() {
-        // Miguel's 2026-12-19 decision closing the parked D11
-        // delta of the alignment pass: the unselected
-        // destinations adopt Mountain's sampled #E2E1EC as a
-        // literal house value in the dark scheme — it falls
-        // between onSurface and onSurfaceVariant and is neither
-        // token, so the bar no longer snaps to the variant role.
-        // The light half is the DV-5 L2 derivation (the same
-        // midpoint over the light scheme's pair), not a second
-        // sample, and the bar picks its half through the theme's
-        // scheme flag.
+    fun bottomBarUnselectedRegisterIsTheDesignLiteral() {
+        // The unselected destinations wear the design's own row
+        // for the register (§2.1 barUnselectedContent): a sage
+        // grey-green literal in both schemes — it falls between
+        // onSurface and onSurfaceVariant and is neither token,
+        // so the bar does not snap to the variant role. The row
+        // supersedes the sampled #E2E1EC Miguel adopted on
+        // 2026-12-19 from Mountain's bar; the bar still picks
+        // its half through the theme's scheme flag.
         val colors = mainSource("ui/theme/Color.kt")
-        assertTrue(colors.contains("BarUnselectedContentDark = Color(0xFFE2E1EC)"))
-        assertTrue(colors.contains("BarUnselectedContentLight = Color(0xFF363D30)"))
+        assertTrue(colors.contains("BarUnselectedContentDark = Color(0xFFB8C8C1)"))
+        assertTrue(colors.contains("BarUnselectedContentLight = Color(0xFF3D4E47)"))
         val theme = mainSource("ui/theme/Theme.kt")
         assertTrue(theme.contains("val LocalAuraDarkTheme"))
         assertTrue(theme.contains("LocalAuraDarkTheme provides darkTheme"))
@@ -282,7 +271,7 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun historyDeletesAskFirstThroughTheFrostedDialog() {
+    fun historyDeletesAskFirstThroughTheHouseDialog() {
         // Miguel's 2026-12-19 order, after the 1.3.4 device
         // pass cost the phone its test history: both history
         // deletes fired on the tap — the entry's trash and
@@ -328,14 +317,15 @@ class HomeVisualContractTest {
         assertTrue(clearDialog.contains("onClearHistory()"))
         // The clear's way out only clears the state too.
         assertTrue(clearDialog.contains("onDismiss = { clearConfirmationShown = false }"))
-        // The dialog itself is the house's frosted
-        // confirmation: a Compose AlertDialog handing its
-        // window to the kit's DIALOG frost, the destructive
-        // verb as its confirm action, Cancel as its dismiss.
+        // The dialog itself is the house's confirmation: a
+        // Compose AlertDialog (its window frosted through the
+        // kit's DIALOG route until wave 1 retired the frost),
+        // the destructive verb as its confirm action, Cancel
+        // as its dismiss.
         val dialog = source.substringAfter("private fun HistoryDeleteConfirmationDialog")
             .substringBefore("private fun SetupCard")
         assertTrue(dialog.contains("AlertDialog("))
-        assertTrue(dialog.contains("FrostedDialogWindow()"))
+        assertFalse(dialog.contains("FrostedDialogWindow()"))
         assertTrue(dialog.contains("onDismissRequest = onDismiss"))
         assertTrue(dialog.contains("AuraTextButton(onClick = onConfirm)"))
         assertTrue(dialog.contains("AuraTextButton(onClick = onDismiss)"))

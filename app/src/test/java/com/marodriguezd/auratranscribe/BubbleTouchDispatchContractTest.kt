@@ -27,8 +27,10 @@ import org.junit.Test
  * [LiveSubtitleSessionLifecycleTest]: the bubble window's
  * compositions must paint with
  * [com.marodriguezd.auratranscribe.ui.bubble.BubbleSurface] or —
- * since V5 gave the pill and the card the visual phase's glass —
- * [com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface],
+ * since V5 gave the card the visual phase's glass, and wave 1
+ * of the Verdigrís Acústico language re-seated it as the opaque
+ * monolith —
+ * [com.marodriguezd.auratranscribe.ui.theme.AuraSurface],
  * which paints with `BubbleSurface`'s exact chain and likewise
  * installs no pointer-input node; the one deliberate pointer
  * consumer on the pill body stays the action circles' `clickable`,
@@ -77,18 +79,19 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
-    fun glassSurfaceInstallsNoPointerInput() {
-        // V5 paints the pill's furniture and the card with the
-        // visual phase's glass, so the contract extends to it: the
-        // glass must stay dispatch-transparent in exactly the same
-        // way (its paint chain is BubbleSurface's — see its doc).
+    fun monolithSurfaceInstallsNoPointerInput() {
+        // V5 painted the card with the visual phase's glass and
+        // wave 1 re-seats it as the kit's opaque monolith, so the
+        // contract extends to it: the surface must stay
+        // dispatch-transparent in exactly the same way (its paint
+        // chain is BubbleSurface's — see its doc).
         // VisualFoundationContractTest pins the same property from
         // the kit's side; here it is pinned as the bubble window's
         // own contract, so a kit change that broke dispatch would
         // fail the window's suite by name.
         val source = RepoSource.read(
             "app/src/main/java/com/marodriguezd/auratranscribe/" +
-                "ui/components/AuraGlassSurface.kt"
+                "ui/theme/AuraSurface.kt"
         )
         assertFalse(source.contains("pointerInput("))
         assertFalse(source.contains("androidx.compose.ui.input.pointer"))
@@ -96,17 +99,21 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
-    fun pillPaintsTheRutaBChamberWhileTheCardKeepsTheGlass() {
+    fun pillPaintsTheRutaBChamberWhileTheCardKeepsTheMonolith() {
         // The materials, pinned per the maintainer's Ruta B verdict
         // (2026-12-27): the pill's listening surfaces compose the
         // concentric acoustic chamber, NOT the tinted glass — on
         // device the glass washed the resting square out over light
-        // apps. The card keeps the glass for this piece: its layout
-        // and scheme-role texts are a separate surface's decision.
+        // apps. The card kept the glass until wave 1 of the
+        // Verdigrís Acústico language, which re-seats it as the
+        // opaque floating monolith; its own Ruta B integration
+        // (its chamber material) is wave 4's.
         val pill = bubbleFile("BubblePill.kt")
-        assertFalse(pill.contains("AuraGlassSurface("))
+        assertFalse(pill.contains("AuraSurface("))
         assertTrue(pill.contains("ChamberSurface("))
-        assertTrue(bubbleFile("BubbleCard.kt").contains("AuraGlassSurface("))
+        val card = bubbleFile("BubbleCard.kt")
+        assertTrue(card.contains("AuraSurface("))
+        assertTrue(card.contains("AuraSurfaceTier.MonolithFloating"))
     }
 
     @Test

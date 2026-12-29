@@ -34,12 +34,12 @@ class SettingsVisualContractTest {
     }
 
     @Test
-    fun theFiveGroupsAreGlassCardsThroughOneShape() {
+    fun theFiveGroupsAreMonolithCardsThroughOneShape() {
         // Every group renders through SettingsGroup, whose only
-        // surface is the kit's glass register since the approved
-        // visual reference (2026-12-24) superseded the similarity
-        // pass's flat step for the group cards; the bare heading
-        // items are gone.
+        // surface is the kit's monolith register — the glass of
+        // the approved visual reference (2026-12-24) until wave 1
+        // of the Verdigrís Acústico language made it opaque; the
+        // bare heading items are gone.
         val source = screenSource()
         assertEquals(
             5,
@@ -49,13 +49,13 @@ class SettingsVisualContractTest {
         // that heads the screen, which keeps its flat filled
         // register. The groups still share the one SettingsGroup
         // shape.
-        assertEquals(2, Regex("AuraGlassSurface\\(").findAll(source).count())
+        assertEquals(2, Regex("AuraSurface\\(").findAll(source).count())
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
-        assertTrue(helper.contains("AuraGlassSurface("))
-        assertFalse(helper.contains("flat = true"))
-        // The groups sit on the step that reads, as the glass tint.
-        assertTrue(helper.contains("tint = MaterialTheme.colorScheme.surfaceContainer"))
+        assertTrue(helper.contains("AuraSurface("))
+        assertFalse(helper.contains("MonolithFlow"))
+        // The groups sit on the step that reads, as the fill.
+        assertTrue(helper.contains("containerColor = MaterialTheme.colorScheme.surfaceContainer"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
@@ -246,7 +246,7 @@ class SettingsVisualContractTest {
                 "ui/components/AuraBottomBar.kt"
         )
         assertTrue(bar.contains("SETTINGS(R.string.nav_settings, Icons.Filled.Settings)"))
-        assertTrue(bar.contains("AuraGlassSurface("))
+        assertTrue(bar.contains("AuraSurface("))
         assertTrue(bar.contains("AuraSelectedIndicator(selected = isSelected)"))
     }
 }

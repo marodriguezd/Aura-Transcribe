@@ -44,14 +44,14 @@ class NotesVisualContractTest {
     }
 
     @Test
-    fun notesAreFlatReadingCards() {
-        // The kit's flat register (the similarity pass,
-        // 2026-12-19), the title/body reading coming from the
+    fun notesAreFlowReadingCards() {
+        // The kit's flow tier (the flat register of the
+        // similarity pass, 2026-12-19), the title/body reading coming from the
         // JVM-tested presentation model, the whole card still
         // copying on tap as the old row did.
         val card = cardSource()
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertTrue(card.contains("flat = true"))
+        assertTrue(card.contains("AuraSurface("))
+        assertTrue(card.contains("tier = AuraSurfaceTier.MonolithFlow"))
         assertTrue(card.contains("NoteCardPresentation.cardFor(note.text)"))
         assertTrue(card.contains(".clickable(onClick = onCopy)"))
         assertTrue(card.contains("card.title"))
