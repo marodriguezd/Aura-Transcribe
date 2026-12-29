@@ -3,56 +3,70 @@ package com.marodriguezd.auratranscribe.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val PrimaryLight = Color(0xFF3B6328)
+// The Verdigrís Acústico palette (LENGUAJE.md §2.1, the closed
+// design of 2026-12-27): Verdigrís Nocturno (dark) and Verdigrís
+// Mineral (light), one tonal family — sage, mint, deep green —
+// with the amber reserved for warnings. Every value below is the
+// §2.1 table verbatim; the wave-1 change replaces the whole
+// previous palette (including the light scheme's lavender tertiary
+// — the «bug violeta» the audit's D-census recorded). Roles the
+// table does not name (surfaceVariant, surfaceDim, surfaceBright)
+// take the nearest §2.1 step, noted where they are declared.
+
+val PrimaryLight = Color(0xFF26593C)
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFD3EDC2)
-val OnPrimaryContainerLight = Color(0xFF1E3315)
-val InversePrimaryLight = Color(0xFF92D59F)
-val SecondaryLight = Color(0xFF0B7668)
+val PrimaryContainerLight = Color(0xFFD7ECDF)
+val OnPrimaryContainerLight = Color(0xFF153827)
+val InversePrimaryLight = Color(0xFFA5D48B)
+val SecondaryLight = Color(0xFF146655)
 val OnSecondaryLight = Color(0xFFFFFFFF)
-val SecondaryContainerLight = Color(0xFFA3EADA)
-val OnSecondaryContainerLight = Color(0xFF00201C)
-val TertiaryLight = Color(0xFF4E50CF)
+val SecondaryContainerLight = Color(0xFFD3EFE4)
+val OnSecondaryContainerLight = Color(0xFF0C3C32)
+val TertiaryLight = Color(0xFF8F4D08)
 val OnTertiaryLight = Color(0xFFFFFFFF)
-val TertiaryContainerLight = Color(0xFFE0E0FF)
-val OnTertiaryContainerLight = Color(0xFF191A55)
-val ErrorLight = Color(0xFFBA1A1A)
+val TertiaryContainerLight = Color(0xFFF8E8D4)
+val OnTertiaryContainerLight = Color(0xFF452403)
+val ErrorLight = Color(0xFFAF302B)
 val OnErrorLight = Color(0xFFFFFFFF)
-val ErrorContainerLight = Color(0xFFFFDAD6)
-val OnErrorContainerLight = Color(0xFF93000A)
-val SurfaceLight = Color(0xFFF4F6F0)
-val OnSurfaceLight = Color(0xFF161A13)
-val SurfaceVariantLight = Color(0xFFE3E8DA)
-val OnSurfaceVariantLight = Color(0xFF55604C)
-val OutlineLight = Color(0xFFB9C2B0)
-val OutlineVariantLight = Color(0xFFD3D9C6)
-val SurfaceDimLight = Color(0xFFDDE1D2)
-val SurfaceBrightLight = Color(0xFFF4F6F0)
+val ErrorContainerLight = Color(0xFFFADEDC)
+val OnErrorContainerLight = Color(0xFF5C1512)
+val SurfaceLight = Color(0xFFF2F5F0)
+val OnSurfaceLight = Color(0xFF16201C)
+// §2.1 names no surfaceVariant row: the role takes the
+// surfaceContainerHigh step on both schemes.
+val SurfaceVariantLight = Color(0xFFE2EAE4)
+val OnSurfaceVariantLight = Color(0xFF465750)
+val OutlineLight = Color(0xFF687A72)
+val OutlineVariantLight = Color(0xFFC9D6CE)
+// surfaceDim / surfaceBright are likewise unnamed in §2.1: dim
+// takes the highest container step, bright the lowest.
+val SurfaceDimLight = Color(0xFFD7E1DA)
+val SurfaceBrightLight = Color(0xFFFFFFFF)
 val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFFBFCF7)
-val SurfaceContainerLight = Color(0xFFF0F2E9)
-val SurfaceContainerHighLight = Color(0xFFE7EBE0)
-val SurfaceContainerHighestLight = Color(0xFFDFE3D3)
-val InverseSurfaceLight = Color(0xFF2B2D33)
-val InverseOnSurfaceLight = Color(0xFFF0F1E9)
+val SurfaceContainerLowLight = Color(0xFFF9FBF8)
+val SurfaceContainerLight = Color(0xFFEBF1EC)
+val SurfaceContainerHighLight = Color(0xFFE2EAE4)
+val SurfaceContainerHighestLight = Color(0xFFD7E1DA)
+val InverseSurfaceLight = Color(0xFF1E262B)
+val InverseOnSurfaceLight = Color(0xFFEDF4EE)
 
 val PrimaryDark = Color(0xFFA5D48B)
 val OnPrimaryDark = Color(0xFF123802)
-val PrimaryContainerDark = Color(0xFF295017)
-val OnPrimaryContainerDark = Color(0xFFC0F0A5)
-val InversePrimaryDark = Color(0xFF3B6328)
+val PrimaryContainerDark = Color(0xFF224434)
+val OnPrimaryContainerDark = Color(0xFFC4EEB2)
+val InversePrimaryDark = Color(0xFF26593C)
 val SecondaryDark = Color(0xFF85D7AE)
-val OnSecondaryDark = Color(0xFF003730)
-val SecondaryContainerDark = Color(0xFF404E40)
-val OnSecondaryContainerDark = Color(0xFF92D59F)
+val OnSecondaryDark = Color(0xFF0B2E24)
+val SecondaryContainerDark = Color(0xFF1D3831)
+val OnSecondaryContainerDark = Color(0xFFB4EED1)
 val TertiaryDark = Color(0xFFFFB86A)
-val OnTertiaryDark = Color(0xFF2A2A63)
-val TertiaryContainerDark = Color(0xFF503227)
-val OnTertiaryContainerDark = Color(0xFFFFB86A)
-val ErrorDark = Color(0xFFFFB4AB)
-val OnErrorDark = Color(0xFF601410)
-val ErrorContainerDark = Color(0xFF560D16)
-val OnErrorContainerDark = Color(0xFFFFDAD6)
+val OnTertiaryDark = Color(0xFF3B2106)
+val TertiaryContainerDark = Color(0xFF33251B)
+val OnTertiaryContainerDark = Color(0xFFFFE0BC)
+val ErrorDark = Color(0xFFF2746B)
+val OnErrorDark = Color(0xFF3D0E0C)
+val ErrorContainerDark = Color(0xFF2E1E22)
+val OnErrorContainerDark = Color(0xFFF4948C)
 // The fondo: Project Mountain's background, sampled from its
 // rendered device captures (the Verdigrís table's fondo — its
 // inbox canvas measures exactly #11131A) and carried as this
@@ -65,38 +79,54 @@ val OnErrorContainerDark = Color(0xFFFFDAD6)
 // ?attr/colorSurface through the classic theme and measured a
 // neutral #131313 on the maintainer's device, the wallpaper
 // palette DynamicColors lays over that theme, while this canvas
-// already measured #11131A.
+// already measured #11131A. §2.1 keeps the value as the dark
+// canvas; the light canvas is SurfaceLight (#F2F5F0).
 val SurfaceDark = Color(0xFF11131A)
-val OnSurfaceDark = Color(0xFFFFFFFF)
-val SurfaceVariantDark = Color(0xFF26282E)
-val OnSurfaceVariantDark = Color(0xFFC4C5D6)
-val OutlineDark = Color(0xFF545560)
-val OutlineVariantDark = Color(0xFF2C2E36)
+val OnSurfaceDark = Color(0xFFEDF4EE)
+val SurfaceVariantDark = Color(0xFF242E33)
+val OnSurfaceVariantDark = Color(0xFFA8B8B2)
+val OutlineDark = Color(0xFF6E827B)
+val OutlineVariantDark = Color(0xFF2C363B)
 val SurfaceDimDark = Color(0xFF11131A)
-val SurfaceBrightDark = Color(0xFF373941)
-val SurfaceContainerLowestDark = Color(0xFF0A0C11)
+val SurfaceBrightDark = Color(0xFF273136)
+val SurfaceContainerLowestDark = Color(0xFF0D1016)
 val SurfaceContainerLowDark = Color(0xFF1A1B23)
-val SurfaceContainerDark = Color(0xFF1E2029)
-val SurfaceContainerHighDark = Color(0xFF24282B)
-val SurfaceContainerHighestDark = Color(0xFF33343C)
-val InverseSurfaceDark = Color(0xFFE6E7ED)
-val InverseOnSurfaceDark = Color(0xFF1B1C22)
+val SurfaceContainerDark = Color(0xFF1E262B)
+val SurfaceContainerHighDark = Color(0xFF242E33)
+val SurfaceContainerHighestDark = Color(0xFF273136)
+val InverseSurfaceDark = Color(0xFFE4EDE7)
+val InverseOnSurfaceDark = Color(0xFF13191D)
 
-// The bottom bar's unselected-destination register is a sampled
-// house literal, not a scheme role: Mountain's rendered bar paints
-// its unselected destinations in a lavender white whose sampled
-// core is #E2E1EC — between the dark scheme's onSurfaceVariant
-// (#C4C5D6) and onSurface (#FFFFFF) without being either — and
-// Miguel decided (2026-12-19) that Aura adopts the literal for
-// measured fidelity to Mountain's bar (sampled 2026-12-18). The
-// sample sits at the midpoint of the two roles it falls between
-// (their midpoint is #E2E2EB, within one step of the sample on
-// every channel), so the light half is the same midpoint taken
-// over the light scheme's pair (onSurfaceVariant #55604C,
-// onSurface #161A13) — the DV-5 L2 derivation, not a second
-// sample: Mountain has no sampled light render.
-val BarUnselectedContentDark = Color(0xFFE2E1EC)
-val BarUnselectedContentLight = Color(0xFF363D30)
+// The bottom bar's unselected-destination register, fixed by
+// §2.1 as its own row (barUnselectedContent): a sage grey-green
+// that falls between onSurfaceVariant and onSurface without
+// being either, so the bar picks its half through the theme's
+// scheme flag (LocalAuraDarkTheme), as it did with the sampled
+// literal this row supersedes.
+val BarUnselectedContentDark = Color(0xFFB8C8C1)
+val BarUnselectedContentLight = Color(0xFF3D4E47)
+
+// House literals of §2.1 that are not scheme roles: the priority
+// support text over the container steps, the text-field hint and
+// the error text line (the error role itself is for fills and
+// glyphs; running error text takes its own, lighter dark step),
+// and the status pill's surface. Each is a dark/light pair a
+// consumer picks between with LocalAuraDarkTheme, like the bar
+// register above. The acoustic well pair and the caption overlay
+// surface are scheme-invariant and live in AuraDesignTokens
+// (§2.8), where the design declares them.
+val OnSurfaceSubDark = Color(0xFFC4D2CB)
+val OnSurfaceSubLight = Color(0xFF2E3E37)
+val InputHintDark = Color(0xFF8C9E97)
+val InputHintLight = Color(0xFF53655E)
+val ErrorTextDark = Color(0xFFF4948C)
+val ErrorTextLight = Color(0xFFAF302B)
+val StatusPillSurfaceDark = Color(0xFF253330)
+val StatusPillSurfaceLight = Color(0xFFD3EFE4)
+// Sub-controls inside #242E33 pieces (the bubble card's utility
+// buttons, §2.1 surfaceSubControl).
+val SurfaceSubControlDark = Color(0xFF1B2327)
+val SurfaceSubControlLight = Color(0xFFEBF1EC)
 
 // The expressive gradient of the large primary surfaces — the
 // Home hero disc, and the IME's record surface at rest (its other
@@ -114,7 +144,8 @@ val BarUnselectedContentLight = Color(0xFF363D30)
 // literals are scheme-invariant: the gradient is a brand surface,
 // not a scheme role, and Mountain has no sampled light render
 // (the DV-5 L2 derivation governs the scheme roles, not this
-// pair).
+// pair). Its retirement is wave 5's (§5), when the listening
+// surfaces move to the acoustic chamber.
 val PrimaryGradientStart = Color(0xFFA3D58F)
 val PrimaryGradientMid = Color(0xFF95D69D)
 val PrimaryGradientEnd = Color(0xFF88D8AC)

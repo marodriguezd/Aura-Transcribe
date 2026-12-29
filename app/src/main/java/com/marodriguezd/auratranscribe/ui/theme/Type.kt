@@ -23,38 +23,51 @@ import com.marodriguezd.auratranscribe.R
  * and its settings code): exactly four registers wear it — the T3
  * [AuraT3Type.ScreenHeadline] (each screen's own title) and
  * [AuraT3Type.StateWord] (the IME/bubble state word), the scale's
- * display-small and headline-small
- * (the M3 dialog headline, and the Live Subtitles surface's title).
- * Section headers, card titles and every other register keep the
- * platform family, at the scales Mountain's equivalent surfaces use:
- * a section header is a small-caps label (see
- * [AuraT3Type.SectionHeader]), an in-card header is title-small and a
- * card title is title-medium. The Regular weight is not bundled: no
- * register consumes it.
+ * display-small and headline-small (the M3 dialog headline, and
+ * the Live Subtitles surface's title).
  */
 val AuraHeadlineFamily = FontFamily(
     Font(R.font.syne_bold, FontWeight.Bold),
     Font(R.font.syne_extrabold, FontWeight.ExtraBold),
 )
 
-// The M3 type scale (sizes, line heights and letter spacings are the M3
-// defaults). Two design deviations: the Figma frames render headings,
-// titles and large labels bold, so those styles carry Bold where stock
-// M3 uses Normal/Medium; and Syne is worn only by the two scale
-// registers with a main-title consumer — display-small and
-// headline-small (dialog headlines, the Live
-// Subtitles title) — while every other style keeps the platform
-// family (VC-3, 2026-12-19; see [AuraHeadlineFamily]).
+/**
+ * The house text face: Inter (SIL Open Font License 1.1; the
+ * official rsms/inter release 4.1, provenance and licence
+ * inventoried in THIRD_PARTY_NOTICES.md §4), bundled at the four
+ * static weights the registers consume — Regular, Medium,
+ * SemiBold, Bold. Since the Verdigrís Acústico language
+ * (LENGUAJE.md §2.4) every non-Syne register wears Inter: the
+ * platform family (`FontFamily.Default`) and its per-device drift
+ * are retired from the type scale, so a section header, a card
+ * title and a metadata line render in the same letterforms on
+ * every device. The classic view world reads the same family
+ * through `@font/inter` (res/font/inter.xml).
+ */
+val AuraTextFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+)
+
+// The M3 type scale on the §2.4 registers: Syne keeps its four
+// main-title registers (display-small, headline-small and the two
+// T3 protagonists below); every other style is Inter at the
+// weight, size, line height and tracking the design's table
+// fixes. Registers the table does not name (display-large/medium,
+// headline-large, title-large, label-small) keep their previous
+// metrics and take Inter at the neighbouring register's weight.
 val AuraTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 57.sp,
         lineHeight = 64.sp,
         letterSpacing = (-0.25).sp,
     ),
     displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
@@ -68,84 +81,85 @@ val AuraTypography = Typography(
         letterSpacing = 0.sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
         letterSpacing = 0.sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.2).sp,
+        fontFeatureSettings = "tnum",
     ),
     headlineSmall = TextStyle(
         fontFamily = AuraHeadlineFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.sp,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = 0.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
+        fontSize = 15.5.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.15.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.25.sp,
+        letterSpacing = 0.15.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.2.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
+        fontFamily = AuraTextFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.25.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
@@ -155,9 +169,10 @@ val AuraTypography = Typography(
 
 /**
  * The T3 registers of the visual phase (DV-3, decided 2026-12-18:
- * «Estados protagonistas»). The M3 scale above stays the working
- * scale of the unmigrated screens; these named styles are the
- * registers the migrated surfaces speak in:
+ * «Estados protagonistas»), on the Verdigrís Acústico metrics
+ * (LENGUAJE.md §2.4). The M3 scale above stays the working scale
+ * of the unmigrated screens; these named styles are the registers
+ * the migrated surfaces speak in:
  *
  * - **Rest is expressive.** A screen at rest has one big word —
  *   the destination's name on the app screens («Inicio» on board
@@ -186,9 +201,9 @@ object AuraT3Type {
     val ScreenHeadline: TextStyle = TextStyle(
         fontFamily = AuraHeadlineFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-        letterSpacing = 0.sp,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.3).sp,
     )
 
     /** The protagonist register: the working state's word, the
@@ -196,18 +211,18 @@ object AuraT3Type {
     val StateWord: TextStyle = TextStyle(
         fontFamily = AuraHeadlineFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 48.sp,
-        letterSpacing = 0.sp,
+        fontSize = 38.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.4).sp,
     )
 
     /** The section register: a small-caps label, not a headline.
      * Consumers render their text upper-cased in the primary tint
      * (the form Mountain's section headers take on its captures);
      * the style itself carries the face, weight, size and spacing.
-     * Platform family — a section header never wears Syne. */
+     * Inter Bold since §2.4 — a section header never wears Syne. */
     val SectionHeader: TextStyle = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 16.sp,
@@ -217,10 +232,22 @@ object AuraT3Type {
     /** The quiet line that accompanies the state word (elapsed
      * time, the localised hint): present, never competing. */
     val StateCaption: TextStyle = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = AuraTextFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.4.sp,
+    )
+
+    /** The licence and command register (§2.4): the expandable
+     * licence texts of Acerca de and the ADB commands of the
+     * subtitle surface, in the platform monospace — the one
+     * register that is neither Syne nor Inter. */
+    val MonoLicense: TextStyle = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
     )
 }

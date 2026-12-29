@@ -341,6 +341,26 @@ Mountain's rendered line is the house visual standard. The Regular weight is
 not bundled — no Aura register consumes it, as body text keeps the platform
 family.
 
+The **Inter** typeface (Copyright 2016 The Inter Project Authors,
+<https://github.com/rsms/inter>) is bundled as the font resources
+`app/src/main/res/font/inter_regular.ttf` (Regular, weight 400),
+`app/src/main/res/font/inter_medium.ttf` (Medium, weight 500),
+`app/src/main/res/font/inter_semibold.ttf` (SemiBold, weight 600) and
+`app/src/main/res/font/inter_bold.ttf` (Bold, weight 700) — the static
+TrueType files of the official Inter release **4.1**
+(`https://github.com/rsms/inter/releases/tag/v4.1`, asset
+`Inter-4.1.zip`, path `extras/ttf/` inside it), fetched on 2026-12-30.
+Inter is distributed under the **SIL Open Font License, Version 1.1**,
+whose text — with the family's copyright notice, the release's own
+`LICENSE.txt` — ships as
+[`licenses/Inter-OFL-1.1.txt`](licenses/Inter-OFL-1.1.txt). Inter carries
+every non-headline register of the Compose type scale and, through
+`app/src/main/res/font/inter.xml`, the classic view world: it is the text
+face of the Verdigrís Acústico language (LENGUAJE.md §2.4), adopted by
+the maintainer's wave order of 2026-12-30 to retire the platform family's
+per-device drift. No other weights are bundled — no Aura register
+consumes them.
+
 ## 5. Inherited visual assets
 
 A Git blob comparison against `notune/android_transcribe_app` identifies the

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Inter family for the classic view world (the XML bridge of
+  the Verdigrís Acústico language, LENGUAJE.md §2.4/§4.3): the same
+  four static weights the Compose half loads through
+  AuraTextFamily in ui/theme/Type.kt, addressable from layouts and
+  styles as @font/inter. Provenance and licence: THIRD_PARTY_NOTICES.md
+  §4 (Inter 4.1, SIL Open Font License 1.1, licenses/Inter-OFL-1.1.txt).
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:fontStyle="normal"
+        android:fontWeight="400"
+        android:font="@font/inter_regular" />
+    <font
+        android:fontStyle="normal"
+        android:fontWeight="500"
+        android:font="@font/inter_medium" />
+    <font
+        android:fontStyle="normal"
+        android:fontWeight="600"
+        android:font="@font/inter_semibold" />
+    <font
+        android:fontStyle="normal"
+        android:fontWeight="700"
+        android:font="@font/inter_bold" />
+</font-family>
