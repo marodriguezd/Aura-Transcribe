@@ -34,7 +34,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputLayout
-import com.marodriguezd.auratranscribe.ui.theme.DialogGlassFrost
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.function.Supplier
@@ -673,7 +672,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
             )
         )
 
-        val dialog = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pp_prompt_new_title)
             .setView(container)
             .setNegativeButton(android.R.string.cancel, null)
@@ -703,7 +702,6 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 }
             }
             .show()
-        DialogGlassFrost.apply(this, dialog.window)
     }
 
     private fun deleteOrResetSelectedPrompt() {
@@ -716,7 +714,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
     }
 
     private fun resetBuiltInPrompt(id: String?) {
-        val dialog = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pp_prompt_reset_title)
             .setMessage(getString(R.string.pp_prompt_reset_message, promptLabel(id)))
             .setNegativeButton(android.R.string.cancel, null)
@@ -732,11 +730,10 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 }
             }
             .show()
-        DialogGlassFrost.apply(this, dialog.window)
     }
 
     private fun deletePromptProfile(id: String?) {
-        val dialog = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pp_prompt_delete_title)
             .setMessage(getString(R.string.pp_prompt_delete_message, id))
             .setNegativeButton(android.R.string.cancel, null)
@@ -759,7 +756,6 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 }
             }
             .show()
-        DialogGlassFrost.apply(this, dialog.window)
     }
 
     private fun runPromptMutation(
@@ -831,15 +827,14 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                             }
                         }
                     }
-                    val dialog = builder.show()
-                    DialogGlassFrost.apply(this, dialog.window)
+                    builder.show()
                 }
             }
         }
     }
 
     private fun confirmDeleteAppRule(appPackage: String?) {
-        val dialog = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pp_app_rule_delete_title)
             .setMessage(getString(R.string.pp_app_rule_delete_message, appPackage))
             .setNegativeButton(android.R.string.cancel, null)
@@ -859,7 +854,6 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 }
             }
             .show()
-        DialogGlassFrost.apply(this, dialog.window)
     }
 
     private fun showAddAppRuleDialog() {
@@ -882,7 +876,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         spinnerLp.topMargin = gap
         container.addView(profileSpinner, spinnerLp)
 
-        val dialog = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pp_app_rule_add_title)
             .setView(container)
             .setNegativeButton(android.R.string.cancel, null)
@@ -890,7 +884,6 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
                 saveAppRule(pkgInput, profileSpinner, availableIds)
             }
             .show()
-        DialogGlassFrost.apply(this, dialog.window)
     }
 
     private fun newPackageInput(minTarget: Int): AutoCompleteTextView {

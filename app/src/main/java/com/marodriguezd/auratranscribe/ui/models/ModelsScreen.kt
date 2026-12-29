@@ -59,9 +59,9 @@ import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
-import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -322,7 +322,7 @@ fun ModelsScreen(
                     // the chevron at the trailing one, the whole
                     // bar the old button's tap — dimmed and deaf
                     // while an import runs, as the button was.
-                    AuraGlassSurface(
+                    AuraSurface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
@@ -365,7 +365,7 @@ fun ModelsScreen(
                 }
             }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
+                AuraSurface(Modifier.padding(bottom = 16.dp), tier = AuraSurfaceTier.MonolithFlow) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_llm_section),
@@ -396,7 +396,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_api, top = 0.dp) }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
+                AuraSurface(Modifier.padding(bottom = 16.dp), tier = AuraSurfaceTier.MonolithFlow) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_cloud_asr_section),
@@ -506,7 +506,7 @@ fun ModelsScreen(
             }
             item { SectionHeading(R.string.models_section_engine, top = 0.dp) }
             item {
-                AuraGlassSurface(Modifier.padding(bottom = 16.dp), flat = true) {
+                AuraSurface(Modifier.padding(bottom = 16.dp), tier = AuraSurfaceTier.MonolithFlow) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_language_section),
@@ -549,7 +549,7 @@ fun ModelsScreen(
                 }
             }
             item {
-                AuraGlassSurface(flat = true) {
+                AuraSurface(tier = AuraSurfaceTier.MonolithFlow) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.models_advanced_section),
@@ -677,7 +677,6 @@ fun ModelsScreen(
             onDismissRequest = onLinksDismiss,
             title = { Text(stringResource(R.string.models_links_title)) },
             text = {
-                FrostedDialogWindow()
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     links.forEachIndexed { index, row ->
                         if (row.showRing) {
@@ -717,7 +716,6 @@ fun ModelsScreen(
             onDismissRequest = onRecommendationsDismiss,
             title = { Text(stringResource(R.string.models_recommendations)) },
             text = {
-                FrostedDialogWindow()
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     DialogHeader(R.string.modelpack_dialog_title)
                     recommendations.packs.forEachIndexed { index, row ->
@@ -772,7 +770,6 @@ fun ModelsScreen(
             onDismissRequest = onEngineOptionsDismiss,
             title = { Text(stringResource(R.string.modelpack_choose_engine_title)) },
             text = {
-                FrostedDialogWindow()
                 Column {
                     engineOptions.forEachIndexed { index, label ->
                         Row(
@@ -800,7 +797,6 @@ fun ModelsScreen(
             onDismissRequest = onDeleteDismiss,
             title = { Text(stringResource(R.string.models_delete)) },
             text = {
-                FrostedDialogWindow()
                 Text(stringResource(R.string.models_delete_confirm, deleteTarget))
             },
             confirmButton = {
@@ -820,7 +816,6 @@ fun ModelsScreen(
             onDismissRequest = onImportBadDismiss,
             title = { Text(stringResource(R.string.models_import_bad_title)) },
             text = {
-                FrostedDialogWindow()
                 Text(stringResource(R.string.models_import_bad_body))
             },
             confirmButton = {
@@ -835,7 +830,6 @@ fun ModelsScreen(
             onDismissRequest = onUnverifiedDismiss,
             title = { Text(unverifiedPackTitle) },
             text = {
-                FrostedDialogWindow()
                 Text(stringResource(R.string.modelpack_unverified_confirm))
             },
             confirmButton = {
@@ -881,7 +875,7 @@ private fun InstalledModelCard(
     onSelect: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     ) {
         Row(
@@ -959,7 +953,7 @@ private fun DownloadCard(
                 ""
             },
     )
-    AuraGlassSurface(
+    AuraSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -1024,7 +1018,7 @@ private fun CatalogueCard(
     presentation: ModelCardPresentation,
     onClick: () -> Unit,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
         Row(
@@ -1173,7 +1167,6 @@ private fun PickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
-            FrostedDialogWindow()
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEachIndexed { index, label ->
                     Row(

@@ -63,9 +63,9 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
-import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
@@ -282,13 +282,14 @@ fun HomeScreen(
 }
 
 // The confirmation both history deletes now pass through: the
-// house's frosted dialog — a Compose AlertDialog whose window
-// takes the kit's DIALOG frost through FrostedDialogWindow,
-// the Models delete's shape — with the destructive verb as
-// its confirm action and Cancel as its way out. Dismissing
-// it, by the button, the scrim or the back key, deletes
-// nothing: the delete itself sits only in the confirm action
-// the caller hands in.
+// house's dialog — a Compose AlertDialog, the Models delete's
+// shape (its window frosted through the glass kit's DIALOG
+// route until wave 1 of the Verdigrís Acústico language
+// retired the frost; the opaque AuraDialog is wave 3's) — with
+// the destructive verb as its confirm action and Cancel as
+// its way out. Dismissing it, by the button, the scrim or the
+// back key, deletes nothing: the delete itself sits only in
+// the confirm action the caller hands in.
 @Composable
 private fun HistoryDeleteConfirmationDialog(
     title: String,
@@ -301,7 +302,6 @@ private fun HistoryDeleteConfirmationDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            FrostedDialogWindow()
             Text(body)
         },
         confirmButton = {
@@ -335,7 +335,6 @@ private fun HistoryFixTermDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_history_fix_title)) },
         text = {
-            FrostedDialogWindow()
             Column {
                 Text(
                     text = heard,
@@ -424,10 +423,10 @@ private fun SetupCard(
 // and this is how a state looks on Home.
 @Composable
 private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = modifier,
-        flat = true,
-        tint = MaterialTheme.colorScheme.tertiaryContainer,
+        tier = AuraSurfaceTier.MonolithFlow,
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface
@@ -493,7 +492,7 @@ private fun HomeHeader() {
 // never promise different outcomes.
 @Composable
 private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Unit) {
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+    AuraSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -582,7 +581,7 @@ private fun StatusBand(
         NumberFormat.getIntegerInstance().format(DictationHistory.totalWords(entries))
     }
     val statsDescription = stringResource(R.string.home_stats_open_insights)
-    AuraGlassSurface(
+    AuraSurface(
         Modifier.fillMaxWidth().padding(bottom = 16.dp),
     ) {
         Row(
@@ -676,7 +675,7 @@ private fun QuickCards(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AuraGlassSurface(Modifier.weight(1f)) {
+        AuraSurface(Modifier.weight(1f)) {
             Column(Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -728,7 +727,7 @@ private fun QuickCards(
             val time = remember(latest.timestampMillis) {
                 DateFormat.getTimeFormat(context).format(Date(latest.timestampMillis))
             }
-            AuraGlassSurface(Modifier.weight(1f)) {
+            AuraSurface(Modifier.weight(1f)) {
                 Column(
                     Modifier
                         .clickable { onCopyLatest(latest) }
@@ -860,7 +859,7 @@ private fun HistoryEntryCard(
 ) {
     var rawShown by rememberSaveable { mutableStateOf(false) }
     var originalShown by rememberSaveable { mutableStateOf(false) }
-    AuraGlassSurface(
+    AuraSurface(
         Modifier.fillMaxWidth().padding(bottom = 12.dp),
     ) {
         Row(

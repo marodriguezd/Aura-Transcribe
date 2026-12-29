@@ -90,8 +90,12 @@ enum class GlassMechanism {
  *   reached through its `DialogWindowProvider`, or a classic
  *   alert dialog's window once shown — and the app writes its
  *   attributes, so the blur-behind route is the overlay's, with
- *   the overlay's gates; the application lives in
- *   [DialogGlassFrost]. This is the modal case Mountain's sheets
+ *   the overlay's gates. (Route D's applier, `DialogGlassFrost`,
+ *   was retired with the glass kit in wave 1 of the Verdigrís
+ *   Acústico language: dialogs no longer frost, and this kind
+ *   stays in the matrix — unused — until the waves that own the
+ *   window services settle the policy's final shape.) This is
+ *   the modal case Mountain's sheets
  *   measure (the screen behind known but unreadable): on the
  *   platform side `SurfaceFlinger` blurs whatever sits behind the
  *   dialog window, the app's own activity included, and the blur
@@ -106,15 +110,24 @@ enum class GlassMechanism {
  *
  * This object is pure (no Android imports) so the matrix is a JVM
  * test, not a hope: `GlassBlurPolicyTest`. The window-side flag
- * application lives in [GlassWindowBlur]; the composable
- * (`AuraGlassSurface`) never touches it — blur is a window
- * property, not a paint property.
+ * application lives in [GlassWindowBlur]; no composable touches
+ * it — blur is a window property, not a paint property. The
+ * policy and its applier are the glass era's remainder in the
+ * window services (the bubble, the IME, the live subtitles),
+ * whose own waves (4 and 5 of the language) retire or re-seat
+ * them; the Compose half's blur is already gone.
  */
 object GlassBlurPolicy {
 
     /** `FLAG_BLUR_BEHIND`, `setBlurBehindRadius` and
      * `isCrossWindowBlurEnabled` all arrived in API 31. */
     const val CROSS_WINDOW_BLUR_MIN_SDK: Int = 31
+
+    /** The house blur-behind radius (dp) the selected mechanism
+     * applies, converted with the display density at the call
+     * site. It lived on the retired glass token object until
+     * wave 1; the policy is its remaining owner. */
+    const val BLUR_BEHIND_RADIUS_DP: Float = 24f
 
     fun mechanism(
         kind: GlassWindowKind,
@@ -153,7 +166,7 @@ object GlassBlurPolicy {
         density: Float,
     ): Int =
         if (mechanism(kind, sdkInt, crossWindowBlurEnabled) == GlassMechanism.BACKDROP_BLUR) {
-            max(1, (AuraGlass.BLUR_BEHIND_RADIUS_DP * density).roundToInt())
+            max(1, (BLUR_BEHIND_RADIUS_DP * density).roundToInt())
         } else {
             0
         }

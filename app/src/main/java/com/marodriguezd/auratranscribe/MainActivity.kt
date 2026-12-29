@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -61,9 +60,6 @@ import com.marodriguezd.auratranscribe.ui.style.StyleScreen
 import com.marodriguezd.auratranscribe.ui.style.StyleState
 import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.LocalGlassBackdrop
-import com.marodriguezd.auratranscribe.ui.theme.glassBackdropSource
-import com.marodriguezd.auratranscribe.ui.theme.rememberGlassBackdropState
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -458,53 +454,39 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             AuraTheme {
-                // The glass kit's backdrop wiring (polish pass
-                // P1) in its flagship seat (piece P4): the shell
-                // remembers the one backdrop state, provides it to
-                // the chrome that consumes it (the bottom bar's
-                // glass), and marks the destination content as the
-                // capture source. The bar no longer sits in the
-                // Scaffold's bottomBar slot: it floats over the
-                // content in this Box, so destination content
-                // scrolls behind its glass and the backdrop the
-                // bar opted into in P1 has something real to frost
-                // — Mountain's measured arrangement (polish audit
-                // delta B1). The Scaffold now insets the content
-                // by the system bars alone, and the destination
-                // lists carry the bar's end clearance themselves
+                // The shell: the bar no longer sits in the
+                // Scaffold's bottomBar slot — it floats over the
+                // content in this Box (the arrangement the polish
+                // pass measured against Mountain, delta B1), now
+                // as the opaque MonolithFloating of the Verdigrís
+                // Acústico language: destination content scrolls
+                // behind a solid monolith, and nothing is captured
+                // or blurred for it — the glass kit's backdrop
+                // wiring (polish pass P1) left with the glass in
+                // wave 1. The Scaffold insets the content by the
+                // system bars alone, and the destination lists
+                // carry the bar's end clearance themselves
                 // (AuraBarClearance), so their last items still
-                // rest clear of the glass. The destinations live
-                // in their own compositions inside contentRoot,
-                // under the one AndroidView the source modifier
-                // wraps; how far the capture reaches into that
-                // view-hosted tree is a rendering question for the
-                // device pass, and the worst case is the tint
-                // alone — the pre-P1 rendering, never worse.
-                val glassBackdropState = rememberGlassBackdropState()
-                CompositionLocalProvider(
-                    LocalGlassBackdrop provides glassBackdropState
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Scaffold(
-                            contentWindowInsets =
-                                WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                        ) { padding ->
-                            AndroidView(
-                                factory = { contentRoot },
-                                modifier = Modifier
-                                    .padding(padding)
-                                    .fillMaxSize()
-                                    .glassBackdropSource(glassBackdropState)
-                            )
-                        }
-                        AuraBottomBar(
-                            selected = barDestination,
-                            onSelect = { showDestination(it.toMainDestination()) },
+                // rest clear of the bar.
+                Box(Modifier.fillMaxSize()) {
+                    Scaffold(
+                        contentWindowInsets =
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                    ) { padding ->
+                        AndroidView(
+                            factory = { contentRoot },
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
+                                .padding(padding)
+                                .fillMaxSize()
                         )
                     }
+                    AuraBottomBar(
+                        selected = barDestination,
+                        onSelect = { showDestination(it.toMainDestination()) },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                    )
                 }
             }
         }

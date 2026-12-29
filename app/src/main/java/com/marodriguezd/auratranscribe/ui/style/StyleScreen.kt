@@ -36,7 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.StyleContexts
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleMedium
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
@@ -128,10 +129,10 @@ fun StyleScreen(
             val contextLabel = CONTEXT_LABELS
                 .firstOrNull { it.first == state.selectedContext }
                 ?.second?.let { stringResource(it) }
-            AuraGlassSurface(
+            AuraSurface(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                flat = true,
-                tint = MaterialTheme.colorScheme.primaryContainer,
+                tier = AuraSurfaceTier.MonolithFlow,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -304,9 +305,9 @@ private fun StylePresetCard(
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = modifier,
-        tint = if (profile.resolved) {
+        containerColor = if (profile.resolved) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainer
