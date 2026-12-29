@@ -290,7 +290,14 @@ class VisualFoundationContractTest {
                 "val AuraSquircleBar: AuraSquircleShape = AuraSquircleShape(32.dp, 3.8f)"
             )
         )
-        assertFalse(shapes.contains("RoundedCornerShape"))
+        // (The word survives once in Shapes' own doc, narrating
+        // the retired circular bar shape; the pin is on the
+        // import — the scale never uses the class.)
+        assertFalse(
+            shapes.contains(
+                "import androidx.compose.foundation.shape.RoundedCornerShape"
+            )
+        )
         assertFalse(shapes.contains("AuraGlass"))
         val type = mainSource("ui/theme/Type.kt")
         assertTrue(type.contains("object AuraT3Type"))
