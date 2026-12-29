@@ -13,6 +13,8 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class RecognizeActivity : AppCompatActivity() {
@@ -36,6 +38,29 @@ class RecognizeActivity : AppCompatActivity() {
      * `snippets` marker changes on disk, so the delivery path
      * never does file I/O. */
     private val mSnippetCache = SnippetCache()
+
+    /** True while this surface waits on the in-place mic prompt it
+     *  launched from onCreate; the prompt's answer either starts the
+     *  dictation or settles on the permission message. */
+    private var pendingPermissionStart = false
+
+    private val micPermissionLauncher: ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            if (pendingPermissionStart) {
+                pendingPermissionStart = false
+                if (result[android.Manifest.permission.RECORD_AUDIO] == true) {
+                    // Granted at the prompt: start the dictation this
+                    // surface was opened for.
+                    startDictation()
+                } else {
+                    // Denied: the message stays and the screen-on hold
+                    // is released — the old dead end's rest state, with
+                    // no re-ask loop from here.
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    status.setText(getString(R.string.rec_mic_permission_required))
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -65,11 +90,25 @@ class RecognizeActivity : AppCompatActivity() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            // Ask in place instead of dying on the message: the
+            // prompt's answer either starts the dictation (granted)
+            // or settles on this same message with the screen-on
+            // hold released (denied).
             status.setText(getString(R.string.rec_mic_permission_required))
+            pendingPermissionStart = true
+            micPermissionLauncher.launch(
+                arrayOf(android.Manifest.permission.RECORD_AUDIO)
+            )
             return
         }
 
+        startDictation()
+    }
+
+    /** Starts the dictation once the mic permission is known to be
+     *  held: straight from onCreate when it already was, or from the
+     *  in-place prompt's answer when it was just granted. */
+    private fun startDictation() {
         initNative(this)
         val sm = SettingsManager(this)
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode(), micRouteOwner)) {
