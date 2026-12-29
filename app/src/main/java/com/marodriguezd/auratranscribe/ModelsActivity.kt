@@ -563,7 +563,6 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             val kv = part.split('=', limit = 2)
             if (kv.size == 2) kv[0] to kv[1] else null
         }.toMap()
-        val tps = fields["tps"] ?: return null
         val modelBytes = fields["model_bytes"]?.toLongOrNull() ?: 0L
         // The engine names its backend outright
         // (`backend=litert-cpu|litert-gpu`, LiteRtGenerationStats);
@@ -573,7 +572,16 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             else -> getString(R.string.models_backend_litert_cpu)
         }
         val sizeMb = modelBytes / (1024.0 * 1024.0)
-        return getString(R.string.models_backend_last_run, tps, backend, "%.0f".format(sizeMb))
+        // The rate segment exists only when the runtime reported
+        // its own counters (LiteRtGenerationStats.fromBenchmark);
+        // the own-counting fallback carries no rate, and the line
+        // renders without the segment rather than not at all.
+        val tps = fields["tps"]
+        return if (tps != null) {
+            getString(R.string.models_backend_last_run, tps, backend, "%.0f".format(sizeMb))
+        } else {
+            getString(R.string.models_backend_last_run_no_rate, backend, "%.0f".format(sizeMb))
+        }
     }
 
     private fun onTranslateChange(checked: Boolean) {
