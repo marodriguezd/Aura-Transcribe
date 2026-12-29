@@ -177,6 +177,7 @@
     <string name="models_stream_latency_lowest">Minima (80 ms)</string>
     <string name="models_backend_section">Motore di inferenza</string>
     <string name="models_backend_last_run">Ultima generazione locale: %1$s tok/s · %2$s · modello da %3$s MB</string>
+    <string name="models_backend_last_run_no_rate">Ultima generazione locale: %1$s · modello da %2$s MB</string>
     <string name="models_backend_desc_litert">I modelli LiteRT-LM girano con il runtime LiteRT-LM di Google sul dispositivo. Il runtime sceglie da sé il proprio backend — sui telefoni attuali è la CPU — quindi qui non c’è nulla da cambiare; il rapporto dell’ultima generazione, qui sotto, nomina il backend usato.</string>
     <string name="models_backend_litert_cpu">LiteRT-LM · CPU</string>
     <string name="models_backend_litert_gpu">LiteRT-LM · GPU</string>
