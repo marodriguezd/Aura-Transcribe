@@ -17,7 +17,7 @@ import java.nio.file.Files
  * - `NEMOTRON` when the phone is above the baseline RAM tier
  *   (more than ~4.5 GB, or not a low-RAM device) *and* has at
  *   least 2 performance cores: live streaming needs sustained CPU,
- *   and the 496 MB streaming model plus its context are comfortable
+ *   and the 751 MB streaming model plus its context are comfortable
  *   there.
  * - `NANO` otherwise: the non-streaming Cohere Transcribe 2 Nano is
  *   lighter on CPU, best for the floating bubble, and the safe

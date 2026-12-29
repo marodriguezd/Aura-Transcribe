@@ -22,7 +22,7 @@ public class ModelPacksTest {
 
     // Verified catalog sizes (bytes) used across the cases below.
     private static final long CANARY_BYTES = 139_223_744L;
-    private static final long NANO_BYTES = 283_641_920L;
+    private static final long NANO_BYTES = 504_498_240L;
     private static final long QWEN35_BYTES = 486_539_264L;
 
     @Test
@@ -56,8 +56,8 @@ public class ModelPacksTest {
     public void packTotalsMatchTheVerifiedCatalogSizes() {
         assertEquals(CANARY_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.SUPER_LITE, BASELINE).totalBytes());
-        // The decided Standard total: the Nano's q4_k artifact
-        // plus the Qwen3.5 0.8B .litertlm companion is the 770 MB
+        // The decided Standard total: the Nano's q8_0 artifact
+        // plus the Qwen3.5 0.8B .litertlm companion is the 990 MB
         // of the decision.
         assertEquals(NANO_BYTES + QWEN35_BYTES,
                 ModelPacks.resolve(ModelPacks.PackId.STANDARD, MID).totalBytes());
@@ -131,7 +131,7 @@ public class ModelPacksTest {
     public void recommendedPackFollowsTheTier() {
         // BASELINE gets the pack that FITS there: the Standard
         // pair is a TIGHT_WARNING fit on that tier even with the
-        // Nano's q4_k artifact, so Lite is the recommendation and
+        // Nano's q8_0 artifact, so Lite is the recommendation and
         // Standard the installable option above it.
         assertEquals(ModelPacks.PackId.SUPER_LITE, ModelPacks.recommendedPackForTier(BASELINE));
         assertEquals(ModelPacks.PackId.STANDARD, ModelPacks.recommendedPackForTier(MID));

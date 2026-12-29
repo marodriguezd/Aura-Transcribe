@@ -35,11 +35,14 @@ import sys
 from pathlib import Path
 
 # Verified 2026-10-19 against the Hugging Face API: the repository head is this
-# commit and the Q4_K_M LFS object id equals MODEL_SHA256. Pinning the URL to a
+# commit and the pinned artifact's LFS object id equals MODEL_SHA256 (the
+# Q4_K_M file then; the Q8_0 file since the maintainer's 2026-12-28
+# quantization bench, whose download the bench verified against the same
+# revision's LFS object id). Pinning the URL to a
 # commit means a later upstream push cannot silently change what this build
 # downloads; the SHA-256 check then proves the bytes.
 PINNED_GGUF_REVISION = "53ce288f69326b415aeef030cfcb02a08a8096dd"
-MODEL_SHA256 = "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd"
+MODEL_SHA256 = "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c"
 MODEL_REPO = "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf"
 PARAKEET_REVISION = "d8d8c32cb2017c57e5307767343e97870f8a7f53"
 PARAKEET_SHA256 = "b68557be1e3c40207fd7c4bd9d63f1d3316b963f15325bfb0cc16a8bb0ffd181"

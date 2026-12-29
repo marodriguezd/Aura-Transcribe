@@ -1674,10 +1674,10 @@ class ModelsActivity : AppCompatActivity(), LocalModelSettings.Host {
             modelLink(ModelLanguageGrades.CANARY_180M, R.string.model_desc_canary_180m, "139 MB"),
             modelLink(ModelLanguageGrades.SENSEVOICE, R.string.model_desc_sensevoice, "241 MB"),
             modelLink(ModelLanguageGrades.WHISPER_SMALL, R.string.model_desc_whisper_small, "257 MB"),
-            modelLink(ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "496 MB"),
+            modelLink(ModelLanguageGrades.NEMOTRON, R.string.model_desc_nemotron, "751 MB"),
             modelLink(ModelLanguageGrades.PARAKEET_V3, R.string.model_desc_parakeet_v3_q8, "485 MB"),
             modelLink(ModelLanguageGrades.QWEN3_ASR, R.string.model_desc_qwen3_asr, "850 MB"),
-            modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "284 MB"),
+            modelLink(ModelLanguageGrades.COHERE, R.string.model_desc_cohere_transcribe, "504 MB"),
             ModelLink("huggingface.co/handy-computer", null, R.string.model_desc_browse, ""),
         )
 

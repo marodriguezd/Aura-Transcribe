@@ -1229,7 +1229,7 @@ private fun ModelsScreenPreviewContent() {
             models = listOf(
                 ModelRowState(
                     "nemotron-3.5-asr-streaming-0.6b-q8_0.gguf",
-                    "496 MB",
+                    "751 MB",
                     "Best for the floating bubble · Recommended",
                     true,
                 ),

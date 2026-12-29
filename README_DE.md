@@ -288,6 +288,6 @@ Zwei Stufen der Diktier-Pipeline sind Portierungen aus [Handy](https://github.co
 
 ### Credits von Dritten
 
-- **Architektur des Sprachmodells:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) von NVIDIA, quantisiert zu GGUF (Q4_K_M) von [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (Modellbedingungen: OpenMDW-1.1; siehe [MODEL_LICENSE.md](MODEL_LICENSE.md)). Der Katalog bietet außerdem [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) und sieben weitere herunterladbare Modelle, jedes unter eigenen Bedingungen (siehe [MODEL_LICENSE.md](MODEL_LICENSE.md)).
+- **Architektur des Sprachmodells:** [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) von NVIDIA, quantisiert zu GGUF (Q8_0) von [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) (Modellbedingungen: OpenMDW-1.1; siehe [MODEL_LICENSE.md](MODEL_LICENSE.md)). Der Katalog bietet außerdem [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) und sieben weitere herunterladbare Modelle, jedes unter eigenen Bedingungen (siehe [MODEL_LICENSE.md](MODEL_LICENSE.md)).
 - **Inferenzkerne:** [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) und [ggml](https://github.com/ggerganov/ggml) von CJ Pais und Georgi Gerganov.
 - **Audioaufnahme:** [cpal](https://github.com/RustAudio/cpal) (Cross-Platform Audio Library).

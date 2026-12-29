@@ -41,7 +41,7 @@ FILES = [
 DIRS = ["licenses", "app/src/main/assets/licenses"]
 PIN = "53ce288f69326b415aeef030cfcb02a08a8096dd"
 PARAKEET_PIN = "d8d8c32cb2017c57e5307767343e97870f8a7f53"
-MODEL_SHA = "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd"
+MODEL_SHA = "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c"
 
 
 def build_fixture(target: Path) -> Path:
@@ -313,7 +313,7 @@ class GateTest(unittest.TestCase):
             MODEL_SHA,
             "0" * 64,
         )
-        self.assert_rejected("ModelDownloadCatalog.kt is missing '41c99fa5")
+        self.assert_rejected("ModelDownloadCatalog.kt is missing 'b94545b3")
 
     def test_unpinned_parakeet_url_rejected(self) -> None:
         self.rewrite(

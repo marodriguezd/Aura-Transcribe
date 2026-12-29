@@ -133,7 +133,7 @@
     <string name="model_desc_nemotron">40 languages incl. Chinese, Japanese, Korean, Arabic, Hindi; with punctuation</string>
     <string name="model_desc_parakeet_v3_q8">25 European languages, high precision</string>
     <string name="model_desc_qwen3_asr">Most accurate option here: 30 languages with auto-detect (best in English and Spanish). No live partials: the text appears when you stop.</string>
-    <string name="model_desc_cohere_transcribe">Highest local accuracy in 14 languages (Spanish included). Needs the language picked in Settings, ~284 MB, and no live partials.</string>
+    <string name="model_desc_cohere_transcribe">Highest local accuracy in 14 languages (Spanish included). Needs the language picked in Settings, ~504 MB, and no live partials.</string>
     <string name="model_desc_browse">Browse all transcribe.cpp models</string>
     <string name="pack_bubble_desc">Recommended for the floating bubble. No live streaming: each finished phrase is transcribed at once, which keeps the bubble fast and light.</string>
     <string name="pack_keyboard_desc">Recommended for the voice keyboard (IME) and live dictation. Live streaming shows your words while you speak.</string>
@@ -390,7 +390,7 @@
     <!-- Debug build: model is downloaded on first run to keep APK small -->
     <string name="model_choice_title">Choose your speech model</string>
     <string name="model_choice_body">No model is included. Pick a speech model for how you dictate, or the recommended pack to get speech and AI cleanup together.</string>
-    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q4_K · %1$s · no live streaming · best for the floating bubble</string>
+    <string name="model_choice_nano">Cohere Transcribe 2 Nano Q8_0 · %1$s · no live streaming · best for the floating bubble</string>
     <string name="model_choice_canary">Canary 180M Flash Q4_K_M · %1$s · light dictation · speech only, no cleanup model</string>
     <string name="model_choice_for_bubble">For the floating bubble</string>
     <string name="model_choice_for_keyboard">For the keyboard and live dictation</string>

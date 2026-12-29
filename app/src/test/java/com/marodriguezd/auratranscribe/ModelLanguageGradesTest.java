@@ -137,7 +137,7 @@ public class ModelLanguageGradesTest {
         // where the old approximate table put them: German only has
         // Canary below Whisper Small, Japanese is SenseVoice's, and
         // Italian stays Whisper Small's (269,751,136 < Cohere's
-        // 283,641,920 — the old table had Cohere at 481 MB).
+        // 504,498,240 — the old table had Cohere at 481 MB).
         assertEquals(ModelLanguageGrades.CANARY_180M,
                 ModelLanguageGrades.fastestFor("de"));
         assertEquals(ModelLanguageGrades.SENSEVOICE,

@@ -246,6 +246,6 @@ cargo fmt --all -- --check                     # Rust formatting
 
 ### 第三方鸣谢
 
-- **语音模型架构：**NVIDIA 的 [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)，由 [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) 量化为 GGUF（Q4_K_M）（模型条款：OpenMDW-1.1；见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。目录还提供 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) 及另外七款可下载模型，每款都有各自的条款（见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。
+- **语音模型架构：**NVIDIA 的 [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)，由 [handy-computer](https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf) 量化为 GGUF（Q8_0）（模型条款：OpenMDW-1.1；见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。目录还提供 [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) 及另外七款可下载模型，每款都有各自的条款（见 [MODEL_LICENSE.md](MODEL_LICENSE.md)）。
 - **推理内核：**CJ Pais 与 Georgi Gerganov 的 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 与 [ggml](https://github.com/ggerganov/ggml)。
 - **音频采集：**[cpal](https://github.com/RustAudio/cpal)（Cross-Platform Audio Library）。
