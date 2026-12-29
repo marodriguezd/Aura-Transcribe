@@ -24,7 +24,7 @@ public class ModelStatusTextTest {
     public void loadingStatesAreLoading() {
         assertEquals(ModelStatusText.Kind.LOADING,
                 ModelStatusText.classify(
-                        "Loading model nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf..."));
+                        "Loading model nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf..."));
         assertEquals(ModelStatusText.Kind.LOADING,
                 ModelStatusText.classify("Waiting for model..."));
     }

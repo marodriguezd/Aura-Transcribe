@@ -80,23 +80,25 @@ public class ModelDownloadCatalogTest {
         ModelDownloadCatalog.Entry nemotron =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.NEMOTRON);
         assertNotNull(nemotron);
-        assertEquals("41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd",
+        assertEquals("b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c",
                 nemotron.sha256);
-        assertEquals(495_831_520L, nemotron.sizeBytes);
+        assertEquals(751_094_240L, nemotron.sizeBytes);
 
         // The Nano is the other first-run model since the 1.3.10
-        // migration. Since the 2026-12-24 quantization bench its
-        // catalog artifact is the cstr q4_k file: measured within
-        // the 95th-percentile quality margin of the old Q8_0 at
-        // 44% less weight, and chosen by the maintainer for the
-        // Standard pack. The hash is the bench-verified file's,
-        // at the same pinned revision that already carried it.
+        // migration. Since the 2026-12-28 quantization bench (16
+        // variants measured on the A059) its catalog artifact is
+        // the cstr q8_0 file: the same error as the model's F16
+        // reference on the measured corpus and the fastest Cohere
+        // variant with a fully measured long leg, chosen by the
+        // maintainer over the mixed q8_0-dec-q4_k and the previous
+        // q4_k. The hash is the bench-verified file's, at the
+        // same pinned revision that already carried it.
         ModelDownloadCatalog.Entry nano =
                 ModelDownloadCatalog.forKey(ModelLanguageGrades.COHERE);
         assertNotNull(nano);
-        assertEquals("8371a9b6f043166d2775094de78bf070f949959abb5739be247c5300b8deb3b6",
+        assertEquals("190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037",
                 nano.sha256);
-        assertEquals(283_641_920L, nano.sizeBytes);
+        assertEquals(504_498_240L, nano.sizeBytes);
 
         // Parakeet is no longer a first-run model, but its pin is a
         // legal one (MODEL_LICENSE.md and the license gate pin the
@@ -124,11 +126,11 @@ public class ModelDownloadCatalogTest {
 
     @Test
     public void onlyAnExactHashMatchMayInstall() {
-        String sha = "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fd";
+        String sha = "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c";
         assertTrue(ModelDownloadCatalog.hashMatches(sha, sha));
         assertTrue(ModelDownloadCatalog.hashMatches(sha, sha.toUpperCase(java.util.Locale.ROOT)));
         assertFalse(ModelDownloadCatalog.hashMatches(sha,
-                "41c99fa5fb6f3d35f68e79adc3e755eca2232a8d921178bd647b71194792b8fc"));
+                "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089d"));
         assertFalse(ModelDownloadCatalog.hashMatches(sha, null));
         assertFalse(ModelDownloadCatalog.hashMatches(null, sha));
         assertFalse(ModelDownloadCatalog.hashMatches(null, null));

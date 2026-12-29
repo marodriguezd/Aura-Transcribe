@@ -19,8 +19,8 @@ package com.marodriguezd.auratranscribe
  *   coverage limit (no Italian or Chinese in the measured table).
  * - **Standard** — Cohere Transcribe 2 Nano + Qwen3.5 0.8B: the
  *   recommended daily pair, precise finished-phrase dictation with
- *   fast local cleanup on the LiteRT-LM engine (770 MB with the
- *   Nano's q4_k artifact and the companion's mixed48-Hadamard
+ *   fast local cleanup on the LiteRT-LM engine (990 MB with the
+ *   Nano's q8_0 artifact and the companion's mixed48-Hadamard
  *   `.litertlm` artifact).
  *
  * The third pack of the 2026-12-24 table — IME / Subtitles
@@ -390,7 +390,7 @@ object ModelPacks {
 
     /**
      * The pack a phone should be steered to: Lite on BASELINE —
-     * the Standard pair (770 MB with the Nano's q4_k artifact) is
+     * the Standard pair (990 MB with the Nano's q8_0 artifact) is
      * a TIGHT_WARNING fit there under the [DeviceMemoryPolicy]
      * scale, so the pack that FITS is the recommendation and
      * Standard stays an installable option carrying its warning —

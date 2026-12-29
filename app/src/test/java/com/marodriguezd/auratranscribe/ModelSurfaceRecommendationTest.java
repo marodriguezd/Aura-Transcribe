@@ -60,7 +60,7 @@ public class ModelSurfaceRecommendationTest {
                         "cohere-transcribe-2-nano-q8_0.gguf"));
         assertEquals(ModelLanguageGrades.NEMOTRON,
                 ModelSurfaceRecommendation.keyForFileName(
-                        "nemotron-3.5-asr-streaming-0.6b-Q4_K_M.gguf"));
+                        "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"));
     }
 
     @Test
