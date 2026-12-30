@@ -410,7 +410,7 @@
     <string name="ime_cd_space">Espace</string>
     <string name="ime_cd_enter">Entrée</string>
     <string name="ime_cd_backspace">Retour arrière</string>
-    <string name="rec_mic_permission_required">Autorisation du micro requise.\nAccordez-la dans l\'app principale.</string>
+    <string name="rec_mic_permission_required">Autorisation du micro requise.\nAccordez-la dans les paramètres système pour cette app.</string>
     <string name="rec_listening_tap_stop">Écoute… (toucher pour arrêter)</string>
     <string name="rec_processing">Traitement…</string>
     <string name="rec_refining">Affinage…</string>

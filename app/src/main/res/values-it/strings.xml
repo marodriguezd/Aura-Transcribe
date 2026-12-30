@@ -410,7 +410,7 @@
     <string name="ime_cd_space">Spazio</string>
     <string name="ime_cd_enter">Invio</string>
     <string name="ime_cd_backspace">Cancella</string>
-    <string name="rec_mic_permission_required">Permesso microfono richiesto.\nConcedilo nell\'app principale.</string>
+    <string name="rec_mic_permission_required">Permesso microfono richiesto.\nPuoi concederlo nelle impostazioni di sistema per questa app.</string>
     <string name="rec_listening_tap_stop">In ascolto… (tocca per fermare)</string>
     <string name="rec_processing">Elaborazione…</string>
     <string name="rec_refining">Perfezionamento…</string>
