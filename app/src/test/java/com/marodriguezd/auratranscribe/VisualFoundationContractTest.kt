@@ -685,9 +685,9 @@ class VisualFoundationContractTest {
         // chips' selected state, asserted below at the seats
         // this pin can reach), and the bar's block additionally
         // wears the Affirmative hairline §3.1 fixes for it. The
-        // bubble card's one raw full-width Button still wears
-        // the old pair: its seat is re-fixed with wave 4, which
-        // owns the bubble.
+        // bubble card's Insert was the last raw full-width Button
+        // wearing the old pair; wave 4, which owns the bubble,
+        // re-seated it on the kit AuraButton (asserted below).
         val buttons = mainSource("ui/components/AuraButtons.kt")
         assertTrue(buttons.contains("AuraDesignTokens.Affirmative"))
         assertTrue(buttons.contains("affirmative.Container"))
@@ -707,12 +707,16 @@ class VisualFoundationContractTest {
         val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
         val insert = bubbleCard.substringAfter("if (state.insertVisible)")
             .substringBefore("private fun HeaderRow")
-        assertTrue(
+        // Wave 4: Insert is the kit AuraButton — the deep
+        // affirmative register above — and the bright pair is
+        // gone from the card entirely.
+        assertTrue(insert.contains("AuraButton("))
+        assertFalse(
             insert.contains(
                 "containerColor = MaterialTheme.colorScheme.primary,"
             )
         )
-        assertTrue(
+        assertFalse(
             insert.contains(
                 "contentColor = MaterialTheme.colorScheme.onPrimary,"
             )
@@ -753,13 +757,14 @@ class VisualFoundationContractTest {
         )
         assertTrue(chip.contains("colorScheme.primaryContainer"))
         assertTrue(chip.contains("colorScheme.onPrimaryContainer"))
-        // The inventory guard: those two files are the only raw
-        // filled Button( call sites in the whole Compose UI, so
-        // no filled button anywhere can fall back to an
-        // unregistered fill — every other button seat is an
-        // AuraButton, an AuraSecondaryButton, an AuraTextButton,
-        // an OutlinedButton or an IconButton, none of which
-        // paints a filled register of its own.
+        // The inventory guard: the kit file is the only raw
+        // filled Button( call site left in the whole Compose UI
+        // (wave 4 took the bubble card's, the guard's second
+        // entry until now), so no filled button anywhere can
+        // fall back to an unregistered fill — every other button
+        // seat is an AuraButton, an AuraSecondaryButton, an
+        // AuraTextButton, an OutlinedButton or an IconButton,
+        // none of which paints a filled register of its own.
         val uiDir = generateSequence(
             File(System.getProperty("user.dir")).absoluteFile
         ) { it.parentFile }
@@ -777,7 +782,7 @@ class VisualFoundationContractTest {
             .map { it.name }
             .toList()
         assertEquals(
-            listOf("AuraButtons.kt", "BubbleCard.kt").sorted(),
+            listOf("AuraButtons.kt"),
             offenders.sorted(),
         )
     }

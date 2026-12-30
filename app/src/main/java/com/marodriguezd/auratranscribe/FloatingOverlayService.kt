@@ -994,10 +994,10 @@ class FloatingOverlayService : Service() {
 
     // The bubble window carries no blur-behind since wave 4 of
     // the Verdigrís Acústico language (§3.21, seam 4): the Ruta B
-    // family is opaque, so the window never takes FLAG_BLUR_BEHIND
-    // and the card state carries no surface alpha. The blur policy
-    // and its applier remain for the subtitle strip and the IME
-    // until their own wave retires them there.
+    // family is opaque, so the window never takes the behind-blur
+    // window flag and the card state carries no surface alpha.
+    // The blur policy and its applier remain for the subtitle
+    // strip and the IME until their own wave retires them there.
 
     internal fun isTouchExplorationEnabled(): Boolean {
         try {
