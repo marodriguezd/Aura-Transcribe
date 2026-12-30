@@ -45,6 +45,12 @@ class AccessibilityDisclosureActivity : AppCompatActivity() {
         mContinueButton = findViewById(R.id.btn_disclosure_continue)
         mDeclineButton = findViewById(R.id.btn_disclosure_decline)
 
+        // §3.16 (Neon re-audit nº 2, R-11): the consent button
+        // wears the house Lamé corners, not Material's circular
+        // arc — the treatment rides its own shape drawable, so
+        // the affirmative fill and hairline are untouched.
+        mContinueButton?.let { AuraLameShapes.applyButton(it) }
+
         if (savedInstanceState != null) {
             mAwaitingReturn = savedInstanceState.getBoolean(STATE_AWAITING_RETURN, false)
             mVerifiedEnabled = savedInstanceState.getBoolean(STATE_VERIFIED_ENABLED, false)

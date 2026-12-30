@@ -35,8 +35,11 @@ import kotlin.math.sign
  * hairline, solid or a vertical gradient of the given stops,
  * inset so it paints inside the bounds. Widgets whose background
  * is a MaterialShapeDrawable by construction (buttons, cards,
- * dialogs, fields, chips) cannot wear this class — §4.3 gives
- * them the rounded approximation at the same spans, in styles.xml.
+ * the dialogs' panel, fields, chips) cannot wear this class:
+ * the buttons, cards and the FAB wear the same curve through
+ * `AuraLameCornerTreatment` on their shape models instead
+ * (AuraLameShapes.kt), and the rest keep §4.3's rounded
+ * approximation at the same spans, in styles.xml.
  */
 class AuraSquircleDrawable(
     private val spanXPx: Float,

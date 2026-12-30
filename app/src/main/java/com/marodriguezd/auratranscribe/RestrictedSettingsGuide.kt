@@ -80,10 +80,16 @@ object RestrictedSettingsGuide {
             .inflate(R.layout.dialog_restricted_settings_guide, null)
         // The step badges wear the Lamé squircle itself
         // (LENGUAJE.md §3.18): the badge token in primaryContainer.
-        val badge = AuraSquircleDrawable.guideStepBadge(activity)
-        content.findViewById<TextView>(R.id.txt_guide_badge1)?.background = badge
-        content.findViewById<TextView>(R.id.txt_guide_badge2)?.background = badge
-        content.findViewById<TextView>(R.id.txt_guide_badge3)?.background = badge
+        // One drawable instance per badge (§3.18, the wave-8
+        // prepared fix): a Drawable carries one bounds and one
+        // callback, so a shared instance leaves the three seats
+        // repainting whichever of them was laid out last.
+        content.findViewById<TextView>(R.id.txt_guide_badge1)?.background =
+            AuraSquircleDrawable.guideStepBadge(activity)
+        content.findViewById<TextView>(R.id.txt_guide_badge2)?.background =
+            AuraSquircleDrawable.guideStepBadge(activity)
+        content.findViewById<TextView>(R.id.txt_guide_badge3)?.background =
+            AuraSquircleDrawable.guideStepBadge(activity)
         val intro = content.findViewById<TextView>(R.id.txt_guide_intro)
         if (intro != null) intro.setText(R.string.restricted_guide_intro)
         val step1 = content.findViewById<TextView>(R.id.txt_guide_step1)
