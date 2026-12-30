@@ -135,22 +135,35 @@
          pressed and disabled read exactly as the Compose button's.
          Its seats wear the Lamé corner treatment at the small
          squircle's span (AuraLameShapes.applyButton, Neon
-         re-audit nº 2 R-11) over the rounded overlay below. -->
+         re-audit nº 2 R-11) over the rounded overlay below. The
+         Material3 parent insets the background drawable by
+         m3_btn_inset (4 dp) top and bottom, so the minHeight
+         floor alone left the painted shape at 40 dp and the
+         24 dp span folded on it (re-audit nº 4, R-11): the
+         insets are zeroed and the floor rides the style, so the
+         drawable stands at the full 48 dp the span fits. -->
     <style name="Widget.Aura.Button" parent="Widget.Material3.Button">
         <item name="backgroundTint">@color/aura_button_primary_background</item>
         <item name="android:textColor">@color/aura_button_primary_content</item>
         <item name="strokeColor">@color/aura_button_primary_stroke</item>
         <item name="strokeWidth">1dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">@dimen/min_touch_target</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.Button</item>
     </style>
 
     <!-- The secondary button (§4.3): the neutral elevated fill, the
-         priority support text and its hairline. -->
+         priority support text and its hairline. Same inset/floor
+         accounting as the primary seat (re-audit nº 4, R-11). -->
     <style name="Widget.Aura.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
         <item name="backgroundTint">@color/aura_button_secondary_background</item>
         <item name="android:textColor">@color/aura_on_surface_sub</item>
         <item name="strokeColor">@color/aura_button_secondary_stroke</item>
         <item name="strokeWidth">1dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minHeight">@dimen/min_touch_target</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.Button</item>
     </style>
 

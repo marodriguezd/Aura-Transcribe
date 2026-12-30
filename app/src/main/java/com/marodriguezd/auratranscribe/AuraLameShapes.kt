@@ -91,7 +91,17 @@ class AuraLameCornerTreatment(
  * fit as the snippets FAB: 28 dp span on the standard 56 dp
  * seat), and the PostProcess cards on applyCard stand at
  * least 80 dp tall against the 76 dp two-span threshold
- * of their 38 dp span.
+ * of their 38 dp span. Re-audit nº 4 (R-11) measured the
+ * floor alone was not sufficient on the buttons: the
+ * Material3 parent style insets the background drawable by
+ * m3_btn_inset (4 dp, Material 1.14) top and bottom, so the
+ * painted shape stood at 40 dp under the 48 dp view and
+ * folded exactly as the disclosure seat had. The two Aura
+ * button styles now zero those insets and carry the floor
+ * themselves (styles.xml), so the drawable stands at the
+ * full 48 dp the accounting above assumes — the disclosure
+ * CTA, whose layout already zeroed its insets, measured
+ * the full 48.21 dp clean on the same binary.
  */
 object AuraLameShapes {
 

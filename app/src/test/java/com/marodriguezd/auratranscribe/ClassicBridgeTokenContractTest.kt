@@ -682,4 +682,60 @@ class ClassicBridgeTokenContractTest {
             )
         }
     }
+
+    @Test
+    fun reaudit4ButtonDrawablesStandAtFullHeight() {
+        // Neon re-audit nº 4, R-11: the PostProcess buttons
+        // measured 40.5–41.0 dp of painted shape under a 48 dp
+        // view. The floor the test above pins sizes the view,
+        // but Widget.Material3.Button insets the background
+        // drawable by m3_btn_inset (4 dp in Material 1.14) top
+        // and bottom, and the Aura styles inherited that — so
+        // the 24 dp Lamé span met a 40 dp drawable and folded
+        // there. The two Aura button styles now zero the
+        // insets and carry the floor themselves, so every
+        // applyButton seat's drawable stands at the full
+        // 48 dp its span exactly fits (the disclosure CTA,
+        // whose layout already zeroed its insets, measured
+        // the full 48.21 dp clean on the same binary).
+        val styles = RepoSource.read("app/src/main/res/values/styles.xml")
+        for (style in listOf(
+            "<style name=\"Widget.Aura.Button\" parent=",
+            "<style name=\"Widget.Aura.Button.Secondary\" parent=",
+        )) {
+            val at = styles.indexOf(style)
+            assertTrue("styles.xml must carry $style", at >= 0)
+            val block = styles.substring(at, styles.indexOf("</style>", at))
+            for (pin in listOf(
+                "<item name=\"android:insetTop\">0dp</item>",
+                "<item name=\"android:insetBottom\">0dp</item>",
+                "<item name=\"android:minHeight\">" +
+                    "@dimen/min_touch_target</item>",
+            )) {
+                assertTrue("$style must carry: $pin", block.contains(pin))
+            }
+        }
+        // The drawable half of Neon's same correction: the
+        // one closed path caps each axis' span at half its
+        // rect — on the fill path (the bounds rect) and on
+        // the hairline path (the rect already inset by half
+        // the stroke width) — the rule that keeps the
+        // drawable's own seats (the disclosure CTA, the guide
+        // panel, the step badges) fold-free at any height.
+        val drawable = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "AuraSquircleDrawable.kt"
+        )
+        for (pin in listOf(
+            "val rx = min(spanX, rect.width() / 2f)",
+            "val ry = min(spanY, rect.height() / 2f)",
+            "fillPath = buildPath(RectF(bounds), spanXPx, spanYPx)",
+            "borderPath = buildPath(inset, spanXPx, spanYPx)",
+        )) {
+            assertTrue(
+                "AuraSquircleDrawable must carry: $pin",
+                drawable.contains(pin),
+            )
+        }
+    }
 }
