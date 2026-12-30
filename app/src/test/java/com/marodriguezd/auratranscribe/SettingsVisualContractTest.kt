@@ -255,6 +255,24 @@ class SettingsVisualContractTest {
     }
 
     @Test
+    fun theValueRowBoundsItsValueSeat() {
+        // R-07 (Neon re-audit nº 2): the value seat of a value
+        // row is proportionally bounded — a weighted share
+        // smaller than the label column's, two lines, end
+        // aligned. Unbounded, the residency row's long value
+        // was measured first and crushed the label and its
+        // description into 19 % of the row on device.
+        val source = screenSource()
+        val row = source.substringAfter("private fun ValueRow")
+            .substringBefore("private fun SwitchRow")
+        assertTrue(row.contains("Column(Modifier.weight(1f))"))
+        assertTrue(row.contains("Modifier.weight(0.9f).padding(start = 16.dp)"))
+        assertTrue(row.contains("maxLines = 2"))
+        assertTrue(row.contains("textAlign = TextAlign.End"))
+        assertFalse(row.contains("maxLines = 1"))
+    }
+
+    @Test
     fun theBottomBarSelectsSettingsWithTheKitIndicator() {
         // The floating bar is the shell's, shared by all four
         // destinations since V1: its Settings entry carries this

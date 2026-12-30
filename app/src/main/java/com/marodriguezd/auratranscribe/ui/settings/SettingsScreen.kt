@@ -34,6 +34,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -836,6 +837,15 @@ private fun BlockTitle(
 // One row of a group card: the label at the left (with its optional
 // supporting line), the current value and a chevron at the right when
 // the row acts. A null onClick makes it a plain information row.
+//
+// The value seat is proportionally bounded (R-07, Neon re-audit nº 2):
+// measured unbounded, a long single-line value took its whole
+// intrinsic width before the weighted label column saw a pixel —
+// the residency row's «Automático (según la memoria del dispositivo)»
+// measured 61 % of the row and crushed its label and description
+// into the remaining 19 % (19 lines). The value now holds a weighted
+// share smaller than the label's, wraps to two lines inside it and
+// ellipsizes there, end-aligned against the chevron as before.
 @Composable
 private fun ValueRow(
     label: String,
@@ -871,9 +881,10 @@ private fun ValueRow(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                textAlign = TextAlign.End,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 16.dp),
+                modifier = Modifier.weight(0.9f).padding(start = 16.dp),
             )
         }
         if (onClick != null) {
