@@ -89,6 +89,15 @@ fun termsAreQuietChipsWithTheHouseGlyph() {
         assertTrue(chip.contains("R.drawable.ic_aura_mark"))
         assertTrue(chip.contains("Icons.Filled.Close"))
         assertFalse(chip.contains("MonolithFlow"))
+        // Wave 6 (§3.3): the chip's hairline is the scheme's
+        // outlineVariant read solid, and the house mark rides
+        // in primary (the word keeps the plain tone).
+        assertTrue(
+            chip.contains(
+                "borderBrush = SolidColor(MaterialTheme.colorScheme.outlineVariant)"
+            )
+        )
+        assertTrue(chip.contains("tint = MaterialTheme.colorScheme.primary"))
     }
 
     @Test
@@ -146,6 +155,11 @@ fun candidatesAreFilledCardsAheadOfTheFamilies() {
         assertTrue(card.contains("containerColor = MaterialTheme.colorScheme.primaryContainer"))
         assertTrue(card.contains("R.string.cw_candidates_title"))
         assertTrue(card.contains("R.string.cw_candidate_card_line"))
+        // Wave 6 (§3.3): the affirmative hairline rings the
+        // card, and its accept button takes AuraButton's
+        // contrast variant so it never melts into the fill.
+        assertTrue(card.contains("borderBrush"))
+        assertTrue(card.contains("contrastVariant = true"))
         val candidatesAt = source.indexOf("itemsIndexed(state.candidates")
         val termsAt = source.indexOf("R.string.cw_terms_title")
         assertTrue(candidatesAt in 0 until termsAt)

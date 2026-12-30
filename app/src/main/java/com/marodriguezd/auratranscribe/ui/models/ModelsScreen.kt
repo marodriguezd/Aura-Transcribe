@@ -36,6 +36,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -59,11 +62,13 @@ import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
 import com.marodriguezd.auratranscribe.ui.components.AuraTextField
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 import java.util.Locale
 
 /** One installed-model row: the file name, its formatted size, the
@@ -239,13 +244,25 @@ fun ModelsScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         topBar = {
+            // §3.6 (wave 6): the bar is transparent over the
+            // canvas N0 the scaffold paints, and its title takes
+            // the Syne headline register (headlineSmall), not
+            // the stock bar's title style.
             TopAppBar(
-                title = { Text(stringResource(R.string.models_title)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.models_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(imageVector = Icons.Filled.Close, contentDescription = null)
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                ),
             )
         },
     ) { padding ->
@@ -316,8 +333,11 @@ fun ModelsScreen(
                     ) {
                         Text(stringResource(R.string.models_recommendations))
                     }
-                    // The import as the reference's glass bar
-                    // (2026-12-24): the label at the leading edge,
+                    // The import bar (§3.6, wave 6): the flow
+                    // tier's monolith with its hairline — the
+                    // reference drew it in glass (2026-12-24);
+                    // the language seats it on MonolithFlow —
+                    // the label at the leading edge,
                     // the chevron at the trailing one, the whole
                     // bar the old button's tap — dimmed and deaf
                     // while an import runs, as the button was.
@@ -326,6 +346,7 @@ fun ModelsScreen(
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                             .alpha(if (state.importEnabled) 1f else 0.5f),
+                        tier = AuraSurfaceTier.MonolithFlow,
                     ) {
                         Row(
                             modifier = Modifier
@@ -867,15 +888,41 @@ private fun SectionHeading(textRes: Int, top: androidx.compose.ui.unit.Dp) {
  *  the size as the number at its centre; the active model's arc
  *  is the primary green, the rest read in the house mint. The
  *  selection tap, the radio and the delete button are the old
- *  row's exact controls. */
+ *  row's exact controls. Since wave 6 (§3.6) the card is the
+ *  elevated tier, and the active model's card adds the seat's
+ *  own marks on top of the arc: the affirmative hairline at
+ *  1 dp and the slight tint of the Monolith tokens
+ *  (#1C2B26 / #EDF6F0), so the current model reads by frame
+ *  and fill as well as by the ring and the radio. */
 @Composable
 private fun InstalledModelCard(
     row: ModelRowState,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val dark = LocalAuraDarkTheme.current
     AuraSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        containerColor = if (row.active) {
+            if (dark) {
+                AuraDesignTokens.Monolith.ActiveTintDark
+            } else {
+                AuraDesignTokens.Monolith.ActiveTintLight
+            }
+        } else {
+            Color.Unspecified
+        },
+        borderBrush = if (row.active) {
+            Brush.verticalGradient(
+                if (dark) {
+                    AuraDesignTokens.Affirmative.Border
+                } else {
+                    AuraDesignTokens.Affirmative.BorderLight
+                }
+            )
+        } else {
+            null
+        },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()

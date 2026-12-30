@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.StyleContexts
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -43,6 +45,7 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleMedium
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /** One profile card as MainActivity renders it: a prompt profile
  *  with its label and the two pinned texts (the short description
@@ -91,12 +94,12 @@ private val CONTEXT_LABELS: List<Pair<String, Int>> = listOf(
 // tinted glass (its inventory and behaviour untouched), and one
 // glass card per profile — name in large type, the one-line
 // description, and the fixed before → after example strip at the
-// foot. The resolved profile's card is the protagonist: its glass
-// takes the house selection register — the primaryContainer fill,
-// the same register the bottom bar's selected block wears — with
-// no ring around the glass and no badge on top of the fill; in
-// Mountain's measured language selection is a container fill and
-// the fill speaks for itself. A custom
+// foot. The resolved profile's card is the protagonist: since
+// wave 6 (§3.4) its selection reads three ways — the house
+// selection register, the primaryContainer fill the bottom
+// bar's selected block wears, the affirmative hairline at
+// 1 dp, and the small check beside the name — where redesign A
+// let the fill speak alone. A custom
 // profile's card carries its Edit action, and the new-profile entry
 // sits quietly below the stack. The state and every action stay in
 // MainActivity; this is rendering only, and the lambdas run the old
@@ -112,6 +115,7 @@ fun StyleScreen(
     onNewProfile: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalAuraDarkTheme.current
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = AuraBarClearance),
@@ -129,10 +133,21 @@ fun StyleScreen(
             val contextLabel = CONTEXT_LABELS
                 .firstOrNull { it.first == state.selectedContext }
                 ?.second?.let { stringResource(it) }
+            // The active band (§3.4, wave 6): the selection
+            // fill with the affirmative hairline at 1 dp and
+            // the centred check — the state reads by frame as
+            // well as by fill.
             AuraSurface(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 tier = AuraSurfaceTier.MonolithFlow,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
+                borderBrush = Brush.verticalGradient(
+                    if (dark) {
+                        AuraDesignTokens.Affirmative.Border
+                    } else {
+                        AuraDesignTokens.Affirmative.BorderLight
+                    }
+                ),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -239,7 +254,8 @@ private fun ContextTabs(
     // slab of Surfaces. The connected native grammar — one outline,
     // divided segments — takes over the look; the house keeps its
     // selection register (the active segment fills primaryContainer
-    // with onPrimaryContainer, the bottom bar's block colours) and
+    // with onPrimaryContainer, the bottom bar's block colours; the
+    // inactive step is surfaceContainerLow, §3.4) and
     // its curve family (the row's outer shape is the medium
     // squircle, its inner corners squared by itemShape).
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -256,7 +272,7 @@ private fun ContextTabs(
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -285,19 +301,22 @@ private fun ContextTabs(
 // deliberate choice as in Inicio's history cards.
 //
 // The card the viewed context resolves to is the stack's
-// protagonist by fill, not by frame: its step is filled with
-// the scheme's primaryContainer — the house selection register,
-// the fill the bottom bar's selected block wears (#295017 on the
-// dark scheme) — painted through the kit's flat register in the
-// similarity pass (2026-12-19) and through its glass register
-// since the approved visual reference (2026-12-24) drew the
-// style tiles in glass, so the fill is the card's own tint and
-// its content colour resolves to onPrimaryContainer. There is
-// no ring around the card and no
-// badge on top of the fill: Mountain's measured selection is a
-// container fill, its selected surfaces carry no extra badge, and
-// the screen's own state line already names the active profile
-// in text.
+// protagonist. Redesign A (2026-12-21) seated it by fill alone
+// — the scheme's primaryContainer, the house selection
+// register, the fill the bottom bar's selected block wears
+// (#295017 on the dark scheme) — with no ring around the card
+// and no badge on top of the fill, in Mountain's measured
+// language that selection is a container fill. The closed
+// design (§3.4) supersedes that reading in wave 6: the card is
+// the elevated monolith — the unresolved cards ride the tier's
+// own fill, no role override — and the resolved one keeps the
+// primaryContainer fill and adds the affirmative hairline at
+// 1 dp and a small 18 dp check beside its name, so the state
+// never depends on colour alone (§2.6). Its content colour
+// resolves to onPrimaryContainer through the fill. The
+// example strip sinks into the well (§3.4: the acoustic well
+// on dark, the container step #EBF1EC on light) with its arrow
+// in primary, as before.
 @Composable
 private fun StylePresetCard(
     profile: StyleProfileItem,
@@ -305,12 +324,24 @@ private fun StylePresetCard(
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalAuraDarkTheme.current
     AuraSurface(
         modifier = modifier,
         containerColor = if (profile.resolved) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            Color.Unspecified
+        },
+        borderBrush = if (profile.resolved) {
+            Brush.verticalGradient(
+                if (dark) {
+                    AuraDesignTokens.Affirmative.Border
+                } else {
+                    AuraDesignTokens.Affirmative.BorderLight
+                }
+            )
+        } else {
+            null
         },
     ) {
         Column(
@@ -328,6 +359,14 @@ private fun StylePresetCard(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
+                if (profile.resolved) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 if (profile.custom) {
                     AuraTextButton(
                         onClick = onEditClick,
@@ -348,7 +387,11 @@ private fun StylePresetCard(
                     .fillMaxWidth()
                     .padding(top = 12.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (dark) {
+                            AuraDesignTokens.Acoustic.Well
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
                         shape = AuraSquircleSmall,
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),

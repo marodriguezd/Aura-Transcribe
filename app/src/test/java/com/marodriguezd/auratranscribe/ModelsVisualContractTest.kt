@@ -101,6 +101,25 @@ class ModelsVisualContractTest {
         assertTrue(card.contains(".clickable(onClick = onSelect)"))
         assertTrue(card.contains("RadioButton(selected = row.active"))
         assertTrue(card.contains("R.string.models_delete"))
+        // Wave 6 (§3.6): the active model's card adds the
+        // affirmative hairline and the Monolith tint pair on
+        // top of the arc — the current model reads by frame
+        // and fill as well.
+        assertTrue(card.contains("borderBrush"))
+        assertTrue(card.contains("AuraDesignTokens.Monolith.ActiveTintDark"))
+        assertTrue(card.contains("AuraDesignTokens.Monolith.ActiveTintLight"))
+    }
+
+    @Test
+    fun theTopAppBarIsTransparentWithTheSyneHeadline() {
+        // §3.6 (wave 6): the bar paints nothing of its own over
+        // the canvas N0, and the title takes the Syne
+        // headlineSmall register instead of the stock bar's
+        // title style.
+        val source = screenSource()
+        assertTrue(source.contains("TopAppBarDefaults.topAppBarColors"))
+        assertTrue(source.contains("containerColor = Color.Transparent"))
+        assertTrue(source.contains("MaterialTheme.typography.headlineSmall"))
     }
 
     @Test

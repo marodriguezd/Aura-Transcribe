@@ -106,6 +106,13 @@ object AuraDesignTokens {
         val FloatingBorderDark = listOf(Color(0x42D8EFE2), Color(0x1F85D7AE), Color(0x12E2F4EC))
         val FloatingBorderLight = listOf(Color(0xE6FFFFFF), Color(0xFFB9CBC0))
 
+        // The active model card's slight tint (§3.6, wave 6):
+        // the elevated step stepped toward the affirmative,
+        // worn with the affirmative hairline by the one
+        // installed card that is the engine's current model.
+        val ActiveTintDark = Color(0xFF1C2B26)
+        val ActiveTintLight = Color(0xFFEDF6F0)
+
         // The elevated tier's light-scheme shadow (§2.2: 2 dp,
         // its own ink pair — the dark scheme's elevated card
         // casts none).
