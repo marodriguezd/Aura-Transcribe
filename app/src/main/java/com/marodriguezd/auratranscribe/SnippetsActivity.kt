@@ -63,6 +63,12 @@ class SnippetsActivity : AppCompatActivity() {
         txtNoResults = findViewById(R.id.txt_no_results)
         val fabAdd = findViewById<FloatingActionButton>(R.id.fab_add_snippet)
 
+        // §3.14 (Neon re-audit nº 2, R-11): the FAB wears the
+        // house Lamé corners at the small span, not the circular
+        // approximation — applied before the stroke below so the
+        // stroke lands on the background that finally paints.
+        AuraLameShapes.applyFab(fabAdd)
+
         // §3.14 (wave 8, the wave-2 critic's prepared fix): the
         // FAB's Affirmative.Border stroke — 1 dp in the classic
         // primary stroke colour, the flat reading of the border

@@ -447,4 +447,69 @@ class ClassicBridgeTokenContractTest {
             )
         )
     }
+
+    @Test
+    fun reaudit2DialogTitleAndLameSeats() {
+        // Neon re-audit nº 2, R-10: the alert-dialog title
+        // style's own fontFamily items never reached the title —
+        // the Material3 parent delegates the typeface to its
+        // headline textAppearance (the M3 macro over the theme's
+        // Inter), which TextView applies after the style's own
+        // attributes and therefore shadows them. The house
+        // headline appearance has to ride the delegation itself.
+        val styles = RepoSource.read("app/src/main/res/values/styles.xml")
+        assertTrue(
+            styles.contains(
+                "<item name=\"android:textAppearance\">" +
+                    "@style/TextAppearance.Aura.Headline</item>"
+            )
+        )
+        // R-11: the Lamé corner treatment and its three seat
+        // models, at the §2.3 tokens' spans and exponents.
+        val lame = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/AuraLameShapes.kt"
+        )
+        for (pin in listOf(
+            "class AuraLameCornerTreatment",
+            "private const val BUTTON_SPAN_DP: Float = 24f",
+            "private const val BUTTON_EXPONENT: Float = 3.7f",
+            "private const val FAB_SPAN_DP: Float = 24f",
+            "private const val FAB_EXPONENT: Float = 3.8f",
+            "private const val CARD_SPAN_DP: Float = 38f",
+            "private const val CARD_EXPONENT: Float = 3.8f",
+            ".setAllCorners(AuraLameCornerTreatment(exponent))",
+        )) {
+            assertTrue("AuraLameShapes.kt must carry: $pin", lame.contains(pin))
+        }
+        // R-11's application sites: a seat that stops applying
+        // its model falls back to the circular overlay silently,
+        // so each host is pinned.
+        val disclosure = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "AccessibilityDisclosureActivity.kt"
+        )
+        assertTrue(disclosure.contains("AuraLameShapes.applyButton"))
+        val postProcess = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "PostProcessSettingsActivity.kt"
+        )
+        assertTrue(postProcess.contains("AuraLameShapes.applyButton"))
+        assertTrue(postProcess.contains("AuraLameShapes.applyCard"))
+        val snippets = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/SnippetsActivity.kt"
+        )
+        assertTrue(snippets.contains("AuraLameShapes.applyFab"))
+        // §3.18 (the wave-8 prepared fix, landed with R-10):
+        // one badge drawable per seat — a shared instance
+        // carries one bounds and one callback for three views.
+        val guide = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "RestrictedSettingsGuide.kt"
+        )
+        assertEquals(
+            3,
+            guide.split("AuraSquircleDrawable.guideStepBadge(activity)").size - 1,
+        )
+        assertFalse(guide.contains("val badge = AuraSquircleDrawable.guideStepBadge"))
+    }
 }

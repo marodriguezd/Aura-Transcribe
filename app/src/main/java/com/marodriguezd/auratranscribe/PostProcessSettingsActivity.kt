@@ -28,6 +28,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -207,6 +209,7 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
         mainHandler = Handler(Looper.getMainLooper())
 
         bindViews()
+        applyLameCorners()
         setupProviderDropdown()
         setupPromptDropdown()
         setupPromptBudget()
@@ -257,6 +260,37 @@ class PostProcessSettingsActivity : AppCompatActivity(), LocalModelSettings.Host
 
     private fun applyInsets() {
         SystemBars.pad(findViewById(R.id.post_process_root))
+    }
+
+    /**
+     * §3.15 (Neon re-audit nº 2, R-11): this screen's Aura
+     * buttons and cards wear the house Lamé corners, not
+     * Material's circular arcs — the treatments ride each
+     * widget's own shape drawable, so the state-list fills and
+     * hairlines the styles declare are untouched. The stock
+     * seats the audit did not name (the refresh icon button,
+     * the open-style text button) keep their stock shapes.
+     */
+    private fun applyLameCorners() {
+        for (id in intArrayOf(
+            R.id.btn_manage_local_models,
+            R.id.btn_prompt_new,
+            R.id.btn_prompt_delete,
+            R.id.btn_app_profile_rules,
+            R.id.btn_save,
+            R.id.btn_test_connection,
+        )) {
+            findViewById<MaterialButton>(id)?.let { AuraLameShapes.applyButton(it) }
+        }
+        applyLameCards(findViewById(R.id.post_process_root))
+    }
+
+    /** Every card on this screen wears @style/AuraCard. */
+    private fun applyLameCards(view: View?) {
+        if (view is MaterialCardView) AuraLameShapes.applyCard(view)
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) applyLameCards(view.getChildAt(i))
+        }
     }
 
     private fun bindViews() {

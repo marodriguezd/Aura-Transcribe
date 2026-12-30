@@ -106,9 +106,11 @@
          with a hairline outline and no shadow, so grouping comes from the
          surface tone and spacing instead of stacked drop shadows. The fill is
          the MonolithFlow step (§2.2) through the theme role; the corner is
-         the design's 26 dp card span (§3.13/§3.15) in the rounded
-         approximation §4.3 sanctions for widgets that cannot wear the
-         Lamé drawable — MaterialCardView paints its own background. -->
+         the design's 26 dp card span (§3.13/§3.15): the seats wear the
+         Lamé corner treatment at that span (AuraLameShapes.applyCard,
+         Neon re-audit nº 2 R-11) and cardCornerRadius remains the
+         rounded fallback underneath it — MaterialCardView paints
+         its own background. -->
     <style name="AuraCard">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -130,7 +132,10 @@
     <!-- The primary button of the classic world (§4.3): the deep
          affirmative container with its content and hairline, worn
          flat — the values are state lists over the §2.1 tokens, so
-         pressed and disabled read exactly as the Compose button's. -->
+         pressed and disabled read exactly as the Compose button's.
+         Its seats wear the Lamé corner treatment at the small
+         squircle's span (AuraLameShapes.applyButton, Neon
+         re-audit nº 2 R-11) over the rounded overlay below. -->
     <style name="Widget.Aura.Button" parent="Widget.Material3.Button">
         <item name="backgroundTint">@color/aura_button_primary_background</item>
         <item name="android:textColor">@color/aura_button_primary_content</item>
@@ -198,7 +203,15 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Aura.Dialog</item>
     </style>
 
+    <!-- The title's register (§2.4/§3.18): the Material3 parent
+         delegates the typeface to its headline textAppearance
+         (the M3 macro over the theme's Inter), which is applied
+         after — and therefore shadows — any fontFamily item set
+         here; the house headline appearance is what has to ride
+         the delegation for the title to speak Syne (Neon
+         re-audit nº 2, R-10). -->
     <style name="MaterialAlertDialog.Aura.Title.Text" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textAppearance">@style/TextAppearance.Aura.Headline</item>
         <item name="android:fontFamily">@font/syne_bold</item>
         <item name="fontFamily">@font/syne_bold</item>
     </style>
@@ -223,6 +236,8 @@
         <item name="cornerSize">12dp</item>
     </style>
 
+    <!-- The FAB's rounded fallback; its seat wears the Lamé
+         corner treatment (AuraLameShapes.applyFab, R-11). -->
     <style name="ShapeAppearanceOverlay.Aura.Fab" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">16dp</item>
