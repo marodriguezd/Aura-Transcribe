@@ -117,8 +117,10 @@
             android:textColor="?attr/colorOnSurface"
             android:visibility="gone" />
 
+        <!-- §3.16: the consent action is the house primary button. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_disclosure_continue"
+            style="@style/Widget.Aura.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
