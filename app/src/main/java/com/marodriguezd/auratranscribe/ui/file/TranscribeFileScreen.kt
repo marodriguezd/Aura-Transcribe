@@ -64,9 +64,10 @@ data class TranscribeFileUiState(
  * with its text-button link, the result in the MonolithElevated
  * card at the CardExp span with the outlineVariant hairline (the
  * seat the classic card's Lamé drawable painted), and the result
- * actions stacked vertically — Copy the affirmative action, Save
- * SRT and Share SRT the secondary ones (the D-27 stack: the three
- * labels never fit a horizontal row in any shipped locale).
+ * actions stacked vertically at full width (§2.5's action-block
+ * rhythm) — Copy the affirmative action, Save SRT and Share SRT
+ * the secondary ones (the D-27 stack: the three labels never fit
+ * a horizontal row in any shipped locale).
  *
  * The flow carries no percentage figure to render — progress is
  * the phase the status line names, as the classic indeterminate
@@ -183,14 +184,23 @@ fun TranscribeFileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    AuraButton(onClick = onCopy) {
+                    AuraButton(
+                        onClick = onCopy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(text = stringResource(R.string.file_copy_to_clipboard))
                     }
                     if (state.srtActionsVisible) {
-                        AuraSecondaryButton(onClick = onSaveSrt) {
+                        AuraSecondaryButton(
+                            onClick = onSaveSrt,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(text = stringResource(R.string.file_save_srt))
                         }
-                        AuraSecondaryButton(onClick = onShareSrt) {
+                        AuraSecondaryButton(
+                            onClick = onShareSrt,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(text = stringResource(R.string.file_share_srt))
                         }
                     }

@@ -206,6 +206,22 @@ class HomeVisualContractTest {
     }
 
     @Test
+    fun quickCardsShareOneHeight() {
+        // §2.5 / §3.2 (re-audit R-13): the twin quick cards
+        // share one height — the row sizes to the taller card
+        // and both cards fill it. The audit measured an 88 px
+        // step between them on device (287 vs 199 px).
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val quick = source.substringAfter("private fun QuickCards")
+            .substringBefore("private fun SetupRow")
+        assertTrue(quick.contains(".height(IntrinsicSize.Min)"))
+        assertEquals(
+            2,
+            Regex("Modifier\\.weight\\(1f\\)\\.fillMaxHeight\\(\\)").findAll(quick).count(),
+        )
+    }
+
+    @Test
     fun historyEntriesAreMonolithCardsWithRealDurations() {
         // Entries render as monolith cards since the approved
         // visual reference (2026-12-24) superseded the

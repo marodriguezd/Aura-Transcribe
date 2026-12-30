@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,14 +56,31 @@ class FileVisualContractTest {
         // Share SRT are the secondary seat — stacked vertically,
         // the D-27 order the horizontal row could never hold.
         val source = screenSource()
-        assertTrue(source.contains("AuraButton(onClick = onCopy)"))
+        assertTrue(source.contains("AuraButton("))
+        assertTrue(source.contains("onClick = onCopy"))
         assertTrue(source.contains("R.string.file_copy_to_clipboard"))
         assertTrue(source.contains("AuraSecondaryButton("))
         assertTrue(source.contains("onClick = onCancel"))
-        assertTrue(source.contains("AuraSecondaryButton(onClick = onSaveSrt)"))
-        assertTrue(source.contains("AuraSecondaryButton(onClick = onShareSrt)"))
+        assertTrue(source.contains("onClick = onSaveSrt"))
+        assertTrue(source.contains("onClick = onShareSrt"))
         assertTrue(source.contains("R.string.file_save_srt"))
         assertTrue(source.contains("R.string.file_share_srt"))
+    }
+
+    @Test
+    fun theResultActionsSpanTheFullWidth() {
+        // §2.5 (re-audit R-12): the stacked result actions take
+        // the container's full width uniformly — the content-
+        // sized, uneven widths the audit measured (35–40 % each)
+        // broke the action block's rhythm. Each of the three
+        // result buttons carries the fill; the progress seat's
+        // Cancel is not a result action and keeps its own size.
+        val source = screenSource()
+        val actions = source.substringAfter("state.resultVisible")
+        assertEquals(
+            3,
+            Regex("modifier = Modifier\\.fillMaxWidth\\(\\)").findAll(actions).count(),
+        )
     }
 
     @Test
