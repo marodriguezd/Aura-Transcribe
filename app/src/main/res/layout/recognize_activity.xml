@@ -7,14 +7,17 @@
     android:clickable="true"
     android:focusable="true">
 
+    <!-- The panel's background is the Lamé squircle itself
+         (AuraSquircleDrawable.voicePanel, applied by the activity):
+         an XML shape cannot draw the house curve. -->
     <LinearLayout
+        android:id="@+id/voice_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:layout_margin="16dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="@drawable/bg_voice_panel"
         android:elevation="@dimen/m3_elevation_level4"
         android:paddingStart="12dp"
         android:paddingEnd="4dp"
@@ -31,11 +34,14 @@
                 android:layout_height="64dp"
                 android:layout_gravity="center" />
 
+            <!-- The record well: AuraSquircleDrawable.recordWell,
+                 applied by the activity (the acoustic well is an
+                 invariant dark seat in both schemes, §1.2). -->
             <View
+                android:id="@+id/record_disc"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_record_circle" />
+                android:layout_gravity="center" />
 
             <ImageView
                 android:id="@+id/mic_icon"
@@ -44,7 +50,7 @@
                 android:layout_gravity="center"
                 android:src="@drawable/ic_mic"
                 android:contentDescription="@string/section_ime"
-                app:tint="?attr/colorOnPrimary" />
+                app:tint="@color/aura_mark" />
         </FrameLayout>
 
         <TextView
@@ -55,7 +61,7 @@
             android:layout_marginStart="12dp"
             android:layout_marginEnd="8dp"
             android:text="@string/rec_listening_tap_stop"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/aura_overlay_on_surface"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
 
         <ImageButton
@@ -65,7 +71,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/action_close"
             android:src="@drawable/ic_close"
-            app:tint="?attr/colorOnSurfaceVariant" />
+            app:tint="@color/aura_overlay_on_surface_variant" />
 
     </LinearLayout>
 

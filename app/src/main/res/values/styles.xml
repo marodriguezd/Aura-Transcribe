@@ -1,33 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Material 3 DayNight base theme.
+      The classic world's bridge to the Verdigrís Acústico language
+      (LENGUAJE.md §4, Fase A; wave 2). AppTheme overrides every
+      Material 3 colour role with the §2.1 palette, carried as the
+      @color/aura_* resources (values/ + values-night/), so a classic
+      screen resolves exactly the Compose scheme's values and no
+      wallpaper palette can reach it: DynamicColors is gone (App.kt
+      no longer calls it) and there is no baseline M3 role left to
+      leak through. The type register is the design's too: Inter for
+      text (the theme's fontFamily, in both its android: and Material
+      spellings — Material text appearances read the unprefixed one),
+      Syne for headlines (TextAppearance.Aura.Headline, the toolbar).
 
-      Almost no colour overrides: Material 3's own tonal scheme is
-      internally consistent across light and dark, and DynamicColors
-      (App.onCreate) replaces it with the user's wallpaper palette on
-      Android 12+. The previous theme overrode only colorPrimary/colorOnPrimary
-      with a brand blue, which left every derived role (container, on-container,
-      inverse, …) on the M3 baseline — a half-branded palette whose containers
-      did not match the primary. Using the scheme as designed is what "respect
-      Dynamic Color" actually means.
-
-      The one pin is the canvas: the window background is the house
-      fondo (@color/aura_canvas — Mountain's sampled #11131A at night),
-      the same value the Compose scheme paints as its background, so a
-      classic window never frames the app in the wallpaper palette's
-      neutral grey (measured #131313 on the maintainer's device). The
-      pin is a direct colour reference, not a theme attribute, so the
-      dynamic overlay — which rewrites attributes — does not move it.
-      Every other role still comes from the scheme as designed.
-
-      System-bar colour is likewise not set here: android:statusBarColor is a
-      no-op from API 35 (edge-to-edge is enforced), the bars are made transparent
-      by EdgeToEdge.enable() in every Activity, and the light/dark icon
-      appearance is provided by the Material 3 DayNight theme itself.
+      Geometry the platform can express in styles is set here as
+      well: the house widgets that cannot wear the Lamé drawable
+      (MaterialCardView, MaterialButton, TextInputLayout, Chip,
+      MaterialAlertDialog) take the §4.3-sanctioned rounded
+      approximation at the design's own spans (cards 26 dp, pack
+      cards 18 dp, buttons and fields 16 dp, chips 12 dp, dialogs
+      26 dp); the seats a plain Drawable can paint (voice panel,
+      result card, guide step badges) wear AuraSquircleDrawable
+      itself, applied by their hosts.
     -->
     <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/aura_canvas</item>
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="fontFamily">@font/inter_regular</item>
+        <item name="android:textColorHint">@color/aura_input_hint</item>
+
+        <item name="colorPrimary">@color/aura_primary</item>
+        <item name="colorOnPrimary">@color/aura_on_primary</item>
+        <item name="colorPrimaryContainer">@color/aura_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/aura_on_primary_container</item>
+        <item name="colorPrimaryInverse">@color/aura_primary_inverse</item>
+        <item name="colorSecondary">@color/aura_secondary</item>
+        <item name="colorOnSecondary">@color/aura_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/aura_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/aura_on_secondary_container</item>
+        <item name="colorTertiary">@color/aura_tertiary</item>
+        <item name="colorOnTertiary">@color/aura_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/aura_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/aura_on_tertiary_container</item>
+        <item name="colorError">@color/aura_error</item>
+        <item name="colorOnError">@color/aura_on_error</item>
+        <item name="colorErrorContainer">@color/aura_error_container</item>
+        <item name="colorOnErrorContainer">@color/aura_on_error_container</item>
+
+        <!-- §4.3 maps colorSurfaceDim onto the canvas itself; the
+             bright step is Color.kt's lowest-container derivation. -->
+        <item name="colorSurface">@color/aura_canvas</item>
+        <item name="colorSurfaceDim">@color/aura_canvas</item>
+        <item name="colorSurfaceBright">@color/aura_surface_bright</item>
+        <item name="colorOnSurface">@color/aura_on_surface</item>
+        <item name="colorSurfaceVariant">@color/aura_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/aura_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/aura_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/aura_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/aura_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/aura_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/aura_surface_container_highest</item>
+        <item name="colorSurfaceInverse">@color/aura_inverse_surface</item>
+        <item name="colorOnSurfaceInverse">@color/aura_inverse_on_surface</item>
+        <item name="colorOutline">@color/aura_outline</item>
+        <item name="colorOutlineVariant">@color/aura_outline_variant</item>
+
+        <item name="materialAlertDialogTheme">@style/AuraAlertDialogOverlay</item>
+        <item name="materialSwitchStyle">@style/Widget.Aura.Switch</item>
     </style>
 
     <!-- Voice-input popup (RecognizeActivity): a translucent window so the
@@ -41,28 +80,146 @@
         <item name="android:windowSoftInputMode">stateUnchanged</item>
     </style>
 
+    <!-- The headline register of the classic world (§4.3): Syne Bold
+         at the title-large size the toolbar already wore, so the
+         classic titles speak with the Compose headlines' face. -->
+    <style name="TextAppearance.Aura.Headline" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/syne_bold</item>
+        <item name="fontFamily">@font/syne_bold</item>
+    </style>
+
     <!-- Shared toolbar chrome: the flat fondo (a direct colour
          reference to @color/aura_canvas, not ?attr/colorSurface, so
-         the band paints the house background instead of the dynamic
-         palette's neutral grey), no elevation band, and a consistent
-         title scale across every screen. -->
+         the band paints the house background), no elevation band,
+         and the headline register for the title. -->
     <style name="AuraToolbar">
         <item name="android:background">@color/aura_canvas</item>
-        <item name="titleTextAppearance">?attr/textAppearanceTitleLarge</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Aura.Headline</item>
     </style>
 
     <!-- Shared card chrome: every settings card is a full-width MaterialCardView
          with a hairline outline and no shadow, so grouping comes from the
-         surface tone and spacing instead of stacked drop shadows. -->
+         surface tone and spacing instead of stacked drop shadows. The fill is
+         the MonolithFlow step (§2.2) through the theme role; the corner is
+         the design's 26 dp card span (§3.13/§3.15) in the rounded
+         approximation §4.3 sanctions for widgets that cannot wear the
+         Lamé drawable — MaterialCardView paints its own background. -->
     <style name="AuraCard">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginBottom">@dimen/section_spacing</item>
         <item name="contentPadding">@dimen/card_content_padding</item>
         <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
-        <item name="cardCornerRadius">@dimen/m3_shape_corner_large</item>
+        <item name="cardCornerRadius">26dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeWidth">1dp</item>
         <item name="strokeColor">?attr/colorOutlineVariant</item>
+    </style>
+
+    <!-- The first-run pack cards (§3.17, Fase A): the AuraCard chrome
+         at the pack cards' own 18 dp span. -->
+    <style name="AuraCard.Pack" parent="AuraCard">
+        <item name="cardCornerRadius">18dp</item>
+    </style>
+
+    <!-- The primary button of the classic world (§4.3): the deep
+         affirmative container with its content and hairline, worn
+         flat — the values are state lists over the §2.1 tokens, so
+         pressed and disabled read exactly as the Compose button's. -->
+    <style name="Widget.Aura.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/aura_button_primary_background</item>
+        <item name="android:textColor">@color/aura_button_primary_content</item>
+        <item name="strokeColor">@color/aura_button_primary_stroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.Button</item>
+    </style>
+
+    <!-- The secondary button (§4.3): the neutral elevated fill, the
+         priority support text and its hairline. -->
+    <style name="Widget.Aura.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="backgroundTint">@color/aura_button_secondary_background</item>
+        <item name="android:textColor">@color/aura_on_surface_sub</item>
+        <item name="strokeColor">@color/aura_button_secondary_stroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.Button</item>
+    </style>
+
+    <!-- Text fields (§4.3 widget row, §3.14/§3.15): the 16 dp rounded
+         approximation of the small squircle, the well/white fill and
+         the outline-to-primary stroke. -->
+    <style name="Widget.Aura.TextInputLayout.OutlinedBox" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.TextField</item>
+        <item name="boxBackgroundColor">@color/aura_field_fill</item>
+        <item name="boxStrokeColor">@color/aura_field_stroke</item>
+    </style>
+
+    <style name="Widget.Aura.TextInputLayout.OutlinedBox.ExposedDropdownMenu" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.TextField</item>
+        <item name="boxBackgroundColor">@color/aura_field_fill</item>
+        <item name="boxStrokeColor">@color/aura_field_stroke</item>
+    </style>
+
+    <!-- Filter chips (§3.15): the 12 dp chip span and the selection
+         register — primaryContainer when chosen, the container step
+         at rest, each with its own content colour. -->
+    <style name="Widget.Aura.Chip.Filter" parent="Widget.Material3.Chip.Filter">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Aura.Chip</item>
+        <item name="chipBackgroundColor">@color/aura_chip_background</item>
+        <item name="android:textColor">@color/aura_chip_label</item>
+        <item name="checkedIconTint">?attr/colorOnPrimaryContainer</item>
+    </style>
+
+    <!-- The switch (§3.15), installed as the theme's default
+         materialSwitchStyle: the deep affirmative track with the
+         affirmative content as thumb when on, the well/containerHigh
+         track when off. -->
+    <style name="Widget.Aura.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/aura_switch_thumb</item>
+        <item name="trackTint">@color/aura_switch_track</item>
+    </style>
+
+    <!-- The dialog panel (§3.17/§3.18, Fase A): MonolithFloating fill
+         at the 26 dp dialog span, Syne titles. The panel is a
+         MaterialShapeDrawable by construction, so it takes the
+         §4.3 rounded approximation like the other widgets; its
+         colours are the tier's exact values. -->
+    <style name="AuraAlertDialogOverlay" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="alertDialogStyle">@style/MaterialAlertDialog.Aura</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.Aura.Title.Text</item>
+    </style>
+
+    <style name="MaterialAlertDialog.Aura" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundTint">@color/aura_monolith_floating</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Aura.Dialog</item>
+    </style>
+
+    <style name="MaterialAlertDialog.Aura.Title.Text" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:fontFamily">@font/syne_bold</item>
+        <item name="fontFamily">@font/syne_bold</item>
+    </style>
+
+    <style name="ShapeAppearance.Aura.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">26dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Aura.Button" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Aura.TextField" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Aura.Chip" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Aura.Fab" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
     </style>
 </resources>

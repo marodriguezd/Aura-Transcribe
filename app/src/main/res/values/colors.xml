@@ -1,51 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      This file no longer carries the app's UI palette. Material 3 supplies a
-      coherent light/dark tonal scheme through the theme, DynamicColors
-      personalises it from the wallpaper on Android 12+, and every surface
-      references a `?attr/color*` role instead of a literal (see styles.xml).
+      The classic world's half of the Verdigrís Acústico token page
+      (LENGUAJE.md §2.1, bridge table §4.3): every role of the palette
+      as a colour resource, light values here and dark values in
+      values-night/colors.xml. AppTheme (styles.xml) maps the M3
+      theme attributes onto these resources, so the classic screens
+      resolve exactly the Compose scheme's values — one living token
+      system, pinned both ways by ClassicBridgeTokenContractTest
+      against ui/theme/Color.kt and ui/theme/AuraDesignTokens.kt.
 
-      What remains here are the two cases Material 3 genuinely has no role for.
+      Until wave 2 the file carried almost nothing and the classic
+      theme ran on Material 3's baseline scheme, recoloured per
+      device by DynamicColors; both are gone (App.kt no longer calls
+      DynamicColors, and AppTheme overrides every role below).
     -->
 
-    <!-- The app canvas (the fondo) for the classic view theme: the
-         toolbar band, the app bars and the activity window background
-         paint this colour directly instead of resolving
-         ?attr/colorSurface, so the classic chrome shares the Compose
-         scheme's background instead of drifting to the wallpaper
-         palette DynamicColors lays over the classic theme (measured
-         on the maintainer's device: a neutral #131313 band over the
-         Compose canvas). This light half is the scheme's light
-         background (#F4F6F0, the DV-5 L2 derivation — Mountain has
-         no sampled light render); the night half in values-night is
-         Mountain's sampled #11131A. -->
-    <color name="aura_canvas">#F4F6F0</color>
+    <!-- Canvas / surface (§2.1): the fondo. The night half is
+         Mountain's sampled #11131A; the light half is §2.1's
+         #F2F5F0 (wave 1 set the Compose SurfaceLight to it; the
+         older #F4F6F0 was the DV-5 derivation §2.1 supersedes). -->
+    <color name="aura_canvas">#F2F5F0</color>
+
+    <!-- The surface container scale (§2.1). -->
+    <color name="aura_surface_container_lowest">#FFFFFF</color>
+    <color name="aura_surface_container_low">#F9FBF8</color>
+    <color name="aura_surface_container">#EBF1EC</color>
+    <color name="aura_surface_container_high">#E2EAE4</color>
+    <color name="aura_surface_container_highest">#D7E1DA</color>
+    <!-- §2.1 names no surfaceVariant row: the role takes the
+         surfaceContainerHigh step on both schemes (Color.kt). -->
+    <color name="aura_surface_variant">#E2EAE4</color>
+    <!-- surfaceBright is likewise unnamed in §2.1: it takes the
+         lowest container step (Color.kt). colorSurfaceDim is not
+         carried here: §4.3 maps it onto the canvas itself. -->
+    <color name="aura_surface_bright">#FFFFFF</color>
+
+    <!-- Content on surfaces (§2.1). -->
+    <color name="aura_on_surface">#16201C</color>
+    <color name="aura_on_surface_sub">#2E3E37</color>
+    <color name="aura_on_surface_variant">#465750</color>
+    <color name="aura_bar_unselected_content">#3D4E47</color>
+    <color name="aura_input_hint">#53655E</color>
+
+    <!-- Primary family (§2.1). -->
+    <color name="aura_primary">#26593C</color>
+    <color name="aura_on_primary">#FFFFFF</color>
+    <color name="aura_primary_container">#D7ECDF</color>
+    <color name="aura_on_primary_container">#153827</color>
+    <color name="aura_primary_inverse">#A5D48B</color>
+
+    <!-- The deep affirmative action (§2.1): one container in both
+         schemes (the values-night file does not override it), its
+         pressed/disabled steps and contents are per-scheme pairs. -->
+    <color name="aura_action_affirmative">#224434</color>
+    <color name="aura_action_affirmative_pressed">#1A3629</color>
+    <color name="aura_action_affirmative_disabled">#D7E1DA</color>
+    <color name="aura_on_action_affirmative">#E6F8DE</color>
+    <color name="aura_on_action_affirmative_disabled">#60726A</color>
+    <!-- Widget.Aura.Button's stroke (§4.3): the affirmative
+         hairline's top stop (#A5D48B at 36 %) worn flat, identical
+         in both schemes. -->
+    <color name="aura_button_primary_stroke">#5CA5D48B</color>
+    <!-- Widget.Aura.Button.Secondary (§4.3): its fill is the
+         containerHigh step in light and the containerHighest step
+         in dark, so it is its own pair; the pressed step is §2.6's. -->
+    <color name="aura_button_secondary_fill">#E2EAE4</color>
+    <color name="aura_button_secondary_pressed">#D7E1DA</color>
+    <color name="aura_button_secondary_stroke">#C3D2C9</color>
+
+    <!-- Secondary family (§2.1). -->
+    <color name="aura_secondary">#146655</color>
+    <color name="aura_on_secondary">#FFFFFF</color>
+    <color name="aura_secondary_container">#D3EFE4</color>
+    <color name="aura_on_secondary_container">#0C3C32</color>
+    <color name="aura_status_pill">#D3EFE4</color>
+
+    <!-- Tertiary (amber) family (§2.1). -->
+    <color name="aura_tertiary">#8F4D08</color>
+    <color name="aura_on_tertiary">#FFFFFF</color>
+    <color name="aura_tertiary_container">#F8E8D4</color>
+    <color name="aura_on_tertiary_container">#452403</color>
+
+    <!-- Error family (§2.1). -->
+    <color name="aura_error">#AF302B</color>
+    <color name="aura_error_text">#AF302B</color>
+    <color name="aura_on_error">#FFFFFF</color>
+    <color name="aura_error_container">#FADEDC</color>
+    <color name="aura_on_error_container">#5C1512</color>
+
+    <!-- Outlines (§2.1). -->
+    <color name="aura_outline">#687A72</color>
+    <color name="aura_outline_variant">#C9D6CE</color>
+
+    <!-- Inverse surfaces (§2.1). -->
+    <color name="aura_inverse_surface">#1E262B</color>
+    <color name="aura_inverse_on_surface">#EDF4EE</color>
+
+    <!-- The monolith tiers of §2.2 as the classic seats consume
+         them (AuraCard paints the Flow fill through
+         ?attr/colorSurfaceContainerLow; these two serve the seats
+         a tier fill cannot be read off a single role in both
+         schemes: the file result card and the dialog panel). -->
+    <color name="aura_monolith_elevated">#FFFFFF</color>
+    <color name="aura_monolith_floating">#F9FBF8</color>
+
+    <!-- The acoustic chamber and overlay invariants (§2.1/§1.2):
+         the same value in both schemes, so values-night does not
+         override them. -->
+    <color name="aura_well_surface">#13191D</color>
+    <color name="aura_well_confirm">#162E22</color>
+    <color name="aura_sub_control">#EBF1EC</color>
+    <color name="aura_caption_surface">#182024</color>
+    <color name="aura_mark">#A5D48B</color>
+    <!-- MonolithFloating as overlay windows wear it (§2.2): the
+         dark register in both schemes — the voice panel's fill. -->
+    <color name="aura_floating_overlay">#242E33</color>
+    <!-- The voice panel's content register: the dark scheme's
+         on-surface steps, worn over aura_floating_overlay in both
+         schemes (§3.11, Fase A). -->
+    <color name="aura_overlay_on_surface">#EDF4EE</color>
+    <color name="aura_overlay_on_surface_variant">#A8B8B2</color>
+
+    <!-- Text-field fill (§3.14/§3.15): the well in dark, the
+         clean inset white in light. -->
+    <color name="aura_field_fill">#FFFFFF</color>
+
+    <!-- MaterialSwitch's off track (§3.15): the well in dark, the
+         containerHigh step in light. -->
+    <color name="aura_switch_track_off">#E2EAE4</color>
 
     <!-- Semantic "ready / granted" indicator. Material 3 ships error / primary /
          secondary / tertiary roles only — there is no success role — so a
          dedicated token is the correct model. Has a brighter night variant. -->
     <color name="status_ok">#2E7D32</color>
 
-    <!-- Live-subtitle caption card. It is drawn over ARBITRARY third-party
-         content (system audio from any app, including bright video), so it must
-         not follow the app's own light/dark surface — a fixed translucent scrim
-         with light foreground guarantees legibility either way. -->
+    <!-- Overlay tokens of the pre-language surfaces (the live-subtitle
+         caption card and the floating bubble's scrims). §3.21 retires
+         them for the design's opaque registers (aura_caption_surface,
+         errorContainer), but their consumers are the subtitle strip
+         and the bubble — waves 5 and 4 — so they stay until those
+         waves re-seat them. -->
     <color name="subs_scrim">#CC000000</color>
     <color name="subs_scrim_fg">#FFFFFFFF</color>
-
-    <!-- Floating drag-to-dismiss drop target. Floats over third-party apps, so
-         (like the caption card) it keeps its own scrim in both themes rather
-         than switching between a light and a dark surface. -->
     <color name="overlay_scrim">#CC1E1E24</color>
     <color name="overlay_scrim_hover">#E6B3261E</color>
     <color name="overlay_scrim_stroke">#40FFFFFF</color>
     <color name="overlay_scrim_fg">#FFFFFFFF</color>
-
-    <!-- Hairline for the floating capsule. The pill paints on the inverse
-         surface (dark in the light theme, light in the night theme), so the
-         separating stroke is translucent white here and translucent black in
-         values-night: it has to read against the app content underneath, not
-         against the pill itself. Shared by the pill and its neutral [X] chip. -->
     <color name="overlay_pill_hairline">#1FFFFFFF</color>
 </resources>

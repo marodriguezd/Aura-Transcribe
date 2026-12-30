@@ -9,7 +9,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/model_option_canary"
-        style="@style/AuraCard"
+        style="@style/AuraCard.Pack"
         android:layout_marginBottom="8dp"
         android:clickable="true"
         android:focusable="true"
@@ -49,7 +49,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/model_option_nano"
-        style="@style/AuraCard"
+        style="@style/AuraCard.Pack"
         android:layout_marginBottom="0dp"
         android:clickable="true"
         android:focusable="true"
@@ -108,7 +108,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/model_option_pack"
-        style="@style/AuraCard"
+        style="@style/AuraCard.Pack"
         android:layout_marginBottom="0dp"
         android:clickable="true"
         android:focusable="true"

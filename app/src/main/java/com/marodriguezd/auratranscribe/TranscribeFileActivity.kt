@@ -189,6 +189,11 @@ class TranscribeFileActivity : AppCompatActivity() {
         applyInsets(findViewById(R.id.root))
         bindViews()
 
+        // The result card wears the Lamé squircle itself
+        // (LENGUAJE.md §3.12): MonolithElevated with the
+        // outlineVariant hairline; the drawable's outline keeps
+        // the clip below on the same curve.
+        resultArea.background = AuraSquircleDrawable.resultCard(this)
         resultArea.setClipToOutline(true)
 
         findViewById<View>(R.id.btn_close).setOnClickListener { cancelAndClose() }

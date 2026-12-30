@@ -87,7 +87,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="12dp"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                        style="@style/Widget.Aura.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
 
                         <AutoCompleteTextView
                             android:id="@+id/dropdown_provider"
@@ -151,7 +151,7 @@
                         android:layout_height="wrap_content"
                         android:hint="@string/pp_api_url"
                         android:layout_marginBottom="12dp"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                        style="@style/Widget.Aura.TextInputLayout.OutlinedBox">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/edit_api_url"
@@ -167,7 +167,7 @@
                         android:hint="@string/pp_api_key"
                         app:endIconMode="password_toggle"
                         android:layout_marginBottom="12dp"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                        style="@style/Widget.Aura.TextInputLayout.OutlinedBox">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/edit_api_key"
@@ -188,7 +188,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                            style="@style/Widget.Aura.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
 
                             <AutoCompleteTextView
                                 android:id="@+id/edit_model"
@@ -252,7 +252,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_formal"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Aura.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipMinHeight="@dimen/min_touch_target"
@@ -260,7 +260,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_casual"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Aura.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipMinHeight="@dimen/min_touch_target"
@@ -268,7 +268,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_very_casual"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Aura.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipMinHeight="@dimen/min_touch_target"
@@ -276,7 +276,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_excited"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Aura.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipMinHeight="@dimen/min_touch_target"
@@ -284,7 +284,7 @@
 
                         <com.google.android.material.chip.Chip
                             android:id="@+id/chip_style_custom"
-                            style="@style/Widget.Material3.Chip.Filter"
+                            style="@style/Widget.Aura.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             app:chipMinHeight="@dimen/min_touch_target"
@@ -296,7 +296,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                        style="@style/Widget.Aura.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
 
                         <AutoCompleteTextView
                             android:id="@+id/dropdown_prompt_profile"
@@ -345,7 +345,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/pp_prompt"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
+                        style="@style/Widget.Aura.TextInputLayout.OutlinedBox">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/edit_prompt"

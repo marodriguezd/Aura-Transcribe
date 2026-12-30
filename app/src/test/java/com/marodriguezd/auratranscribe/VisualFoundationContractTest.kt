@@ -548,15 +548,15 @@ class VisualFoundationContractTest {
         // #11131A, as does Mountain's inbox). The classic view
         // theme carries it as the @color/aura_canvas pair — the
         // night half is the sampled literal, the light half is
-        // the scheme's light background (the DV-5 L2 derivation;
-        // Mountain has no sampled light render, so no second
-        // sample is invented).
+        // the Verdigrís canvas of LENGUAJE.md §2.1 (SurfaceLight
+        // #F2F5F0), which superseded the DV-5 L2 derivation when
+        // the classic bridge landed (wave 2).
         val colors = mainSource("ui/theme/Color.kt")
         assertTrue(colors.contains("val SurfaceDark = Color(0xFF11131A)"))
         val theme = mainSource("ui/theme/Theme.kt")
         assertTrue(theme.contains("background = SurfaceDark"))
         val light = RepoSource.read("app/src/main/res/values/colors.xml")
-        assertTrue(light.contains("<color name=\"aura_canvas\">#F4F6F0</color>"))
+        assertTrue(light.contains("<color name=\"aura_canvas\">#F2F5F0</color>"))
         val night = RepoSource.read("app/src/main/res/values-night/colors.xml")
         assertTrue(night.contains("<color name=\"aura_canvas\">#11131A</color>"))
     }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget.Aura.TextInputLayout's box stroke (§3.15): the subtle
+     outline at rest, the primary ring colour when focused — the
+     state-list form of Material's own mtrl_textinput_box_stroke. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/colorPrimary"
+        android:state_focused="true" />
+    <item android:color="?attr/colorPrimary"
+        android:state_hovered="true" />
+    <item android:color="?attr/colorOutlineVariant" />
+</selector>
