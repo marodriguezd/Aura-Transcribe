@@ -173,7 +173,7 @@
          materialSwitchStyle: the deep affirmative track with the
          affirmative content as thumb when on, the well/containerHigh
          track when off. -->
-    <style name="Widget.Aura.Switch" parent="Widget.Material3.MaterialSwitch">
+    <style name="Widget.Aura.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
         <item name="thumbTint">@color/aura_switch_thumb</item>
         <item name="trackTint">@color/aura_switch_track</item>
     </style>
