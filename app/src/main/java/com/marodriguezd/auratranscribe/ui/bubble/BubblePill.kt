@@ -150,16 +150,23 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
  * `Shapes.kt`; and the centre wave is drawn at the seed's
  * fixed geometry (11 bars of 3,0 dp, 4,0 dp gaps, heights
  * 7–24 dp, centred in the visor) over the [WaveformEnvelope]
- * shaping math. One transfer remains, by design: the mark
- * keeps the house vector `ic_aura_mark` (the A of five bars
- * is the app-wide brand asset, drawn in Home, Dictionary and
- * Settings too) at the proposal's 26 dp in the primary — the
- * proposal's 3,1 dp stroke and midline bar heights are its
- * own redrawing of that mark, and the contrast defect it
- * measured is answered by the well beneath it, not by
- * redrawing the brand. The card header's miniature wave is
- * not the seed's seat and keeps the envelope port's 9-bar
- * geometry, as does the IME strip.
+ * shaping math; and the resting mark renders at the seed's
+ * 3,1 dp stroke in its 26 dp box, through the bubble-weight
+ * cut of the brand asset (`ic_aura_mark_bubble` — the base
+ * asset's 2,4 stroke is the hero's own §2.6 weight at 56 dp
+ * and renders only 2,6 dp here). What remains a transfer,
+ * stated plainly: the mark's drawing itself. The house A of
+ * five bars with its crossbar split is the app-wide asset
+ * (§3.21 seam 5 fixes one mark geometry for every seat, its
+ * weights calibrated per size); the proposal's mark is a
+ * different drawing of the five bars — plain, midline-
+ * centred, heights [8,5, 16,5, 25, 16, 9,5] dp, gap 2,6 dp —
+ * and adopting it is a brand redraw, not a fidelity fix, so
+ * it stays for the maintainer to rule on. The card header's
+ * miniature wave is not the seed's seat and keeps the
+ * envelope port's 9-bar geometry, as does the IME strip;
+ * and the card's layout stays content-sized against the
+ * proposal's nominal 236 × 174 dp.
  * Geometry, glyph precedence and badge logic are §11.1's and
  * do not move.
  */
@@ -334,7 +341,11 @@ private fun RestingSquare(state: BubblePillState) {
             DeliveryCheckGlyph(Modifier.align(Alignment.Center))
         } else {
             Icon(
-                painter = painterResource(R.drawable.ic_aura_mark),
+                // The bubble-weight cut of the brand asset: its
+                // 2,86 stroke renders the seed's 3,1 dp at this
+                // 26 dp seat (the base asset's 2,4 is the hero's
+                // own calibrated weight — see the drawable).
+                painter = painterResource(R.drawable.ic_aura_mark_bubble),
                 contentDescription = null,
                 tint = AuraBubbleTokens.BrandPrimary,
                 modifier = Modifier
