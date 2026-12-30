@@ -3,9 +3,11 @@ package com.marodriguezd.auratranscribe
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.util.Log
 import android.view.WindowManager
@@ -20,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.marodriguezd.auratranscribe.ui.recognize.RecognizeLanguageTag
 import com.marodriguezd.auratranscribe.ui.recognize.RecognizePanel
+import com.marodriguezd.auratranscribe.ui.recognize.RecognizePermissionPolicy
+import com.marodriguezd.auratranscribe.ui.recognize.RecognizePermissionUiState
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.Locale
 
@@ -64,6 +68,18 @@ class RecognizeActivity : AppCompatActivity() {
      *  dictation or settles on the permission message. */
     private var pendingPermissionStart = false
 
+    /** The panel's permission presentation (§2.6's grammar, the
+     *  R-05 correction): NONE while the session owns the panel,
+     *  PROMPTING while the system prompt is open over it (the
+     *  panel waits in the neutral READY register), DENIED once
+     *  the answer was no (the panel settles on the ERROR
+     *  register). The session's status word never carries the
+     *  permission text any more — the panel renders that state
+     *  from this field. */
+    private var permissionState by mutableStateOf(
+        RecognizePermissionUiState.NONE
+    )
+
     private val micPermissionLauncher: ActivityResultLauncher<Array<String>> =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             if (pendingPermissionStart) {
@@ -71,13 +87,15 @@ class RecognizeActivity : AppCompatActivity() {
                 if (result[android.Manifest.permission.RECORD_AUDIO] == true) {
                     // Granted at the prompt: start the dictation this
                     // surface was opened for.
+                    permissionState = RecognizePermissionUiState.NONE
                     startDictation()
                 } else {
-                    // Denied: the message stays and the screen-on hold
-                    // is released — the old dead end's rest state, with
-                    // no re-ask loop from here.
+                    // Denied: the panel settles on its ERROR register
+                    // and the screen-on hold is released — the old
+                    // dead end's rest state, with no re-ask loop
+                    // from here.
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    statusText = getString(R.string.rec_mic_permission_required)
+                    permissionState = RecognizePermissionUiState.DENIED
                 }
             }
         }
@@ -116,6 +134,8 @@ class RecognizeActivity : AppCompatActivity() {
                     languageTag = languageTag,
                     onCancel = { cancelAndClose() },
                     onConfirm = { finishRecording() },
+                    permissionState = permissionState,
+                    onOpenSettings = { openAppSettings() },
                 )
             }
         }
@@ -123,11 +143,13 @@ class RecognizeActivity : AppCompatActivity() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            // Ask in place instead of dying on the message: the
-            // prompt's answer either starts the dictation (granted)
-            // or settles on this same message with the screen-on
+            // Ask in place instead of dying on the message: while
+            // the system prompt is open the panel waits in its
+            // neutral READY register, and the prompt's answer
+            // either starts the dictation (granted) or settles
+            // the panel on its ERROR register with the screen-on
             // hold released (denied).
-            statusText = getString(R.string.rec_mic_permission_required)
+            permissionState = RecognizePermissionUiState.PROMPTING
             pendingPermissionStart = true
             micPermissionLauncher.launch(
                 arrayOf(android.Manifest.permission.RECORD_AUDIO)
@@ -136,6 +158,43 @@ class RecognizeActivity : AppCompatActivity() {
         }
 
         startDictation()
+    }
+
+    /** The denied state's way out: the system settings for this
+     *  app, where the permission the panel's body names can be
+     *  granted. The return from that trip is [onResume]'s. */
+    private fun openAppSettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + packageName),
+                )
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open app settings", e)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        // The settings round trip, completed: the user left the
+        // denied panel for the system settings and granted the
+        // permission there — start the dictation this surface
+        // was opened for, under the same screen-on hold onCreate
+        // took. The policy keeps every other return (the prompt
+        // still open, a session already running) out of this.
+        if (RecognizePermissionPolicy.shouldStartOnResume(
+                permissionState,
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED,
+            )
+        ) {
+            permissionState = RecognizePermissionUiState.NONE
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            startDictation()
+        }
     }
 
     /** Starts the dictation once the mic permission is known to be

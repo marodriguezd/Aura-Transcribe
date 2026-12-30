@@ -411,6 +411,8 @@
     <string name="ime_cd_enter">Intro</string>
     <string name="ime_cd_backspace">Retroceso</string>
     <string name="rec_mic_permission_required">Se requiere permiso de micrófono.\nPuedes concederlo en los ajustes del sistema para esta app.</string>
+    <string name="rec_mic_permission_title">Permiso de micrófono necesario</string>
+    <string name="rec_mic_permission_settings">Ajustes</string>
     <string name="rec_listening_tap_stop">Escuchando… (toca para detener)</string>
     <string name="rec_processing">Procesando…</string>
     <string name="rec_refining">Refinando…</string>
