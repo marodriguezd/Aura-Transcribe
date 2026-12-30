@@ -24,9 +24,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.IntentCompat
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleCaptionState
 import com.marodriguezd.auratranscribe.ui.subtitles.SubtitleComposeHost
-import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -380,8 +377,10 @@ class LiveSubtitleService : Service() {
         mTranslationMode = SubtitleTranslationTargets.AUTO != mTranslationTarget
         mTranslator = if (mTranslationMode) OnDeviceSubtitleTranslator() else null
 
+        // The caption window carries no blur since wave 5: the
+        // strip is opaque by design (§3.10), and the blur policy
+        // that used to route this window retired with it.
         val params = SubtitleCaptionAdapter.windowParams(SubtitlePrefs.getOverlayY(this))
-        applyWindowBlur(params)
 
         try {
             windowManager.addView(host.view, params)
@@ -398,30 +397,6 @@ class LiveSubtitleService : Service() {
             },
         )
         return true
-    }
-
-    /**
-     * The caption window's blur-behind, decided by the visual
-     * phase's [GlassBlurPolicy] and applied by [GlassWindowBlur]
-     * (V7, the bubble's V5 route): an overlay window blurs what
-     * sits behind it when the platform offers cross-window blur
-     * (API 31+ and the device's blur setting on), at the kit's
-     * radius; otherwise the flag and the radius stay cleared and
-     * the glass tint stands alone — the tint paints identically
-     * under both mechanisms, so the switch is invisible. Unlike
-     * the bubble, whose blur belongs to its expanded card, the
-     * strip is the whole window, so the verdict is applied once
-     * at setup for the session's life; the same params object
-     * carries the flags through every drag update.
-     */
-    private fun applyWindowBlur(params: WindowManager.LayoutParams) {
-        val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
-            GlassWindowKind.OVERLAY,
-            Build.VERSION.SDK_INT,
-            GlassWindowBlur.isCrossWindowBlurAvailable(this),
-            resources.displayMetrics.density,
-        )
-        GlassWindowBlur.apply(params, radiusPx)
     }
 
     private fun removeOverlay() {

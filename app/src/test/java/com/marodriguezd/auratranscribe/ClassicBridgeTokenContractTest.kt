@@ -168,11 +168,12 @@ class ClassicBridgeTokenContractTest {
      * consumers: carried, not mapped. The bubble's five
      * (overlay_scrim and family, overlay_pill_hairline) retired
      * in wave 4 with the dismiss target's re-seat; the subtitle
-     * strip's pair retires in wave 5, and status_ok is a
-     * pre-existing token with no Compose counterpart. */
-    private val legacyAllowlist = setOf(
-        "status_ok", "subs_scrim", "subs_scrim_fg",
-    )
+     * strip's pair (subs_scrim, subs_scrim_fg) and the orphaned
+     * status_ok retired in wave 5, when the caption took its
+     * invariant Compose token (§3.10) and the pair's last
+     * consumer turned out to be already gone. The list is
+     * empty: every classic resource now carries a mapping. */
+    private val legacyAllowlist = emptySet<String>()
 
     @Test
     fun schemeResourcesCarryTheComposePaletteExactly() {

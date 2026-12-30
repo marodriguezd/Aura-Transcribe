@@ -52,6 +52,14 @@ import androidx.compose.ui.unit.dp
  * them. The shadow is the caller's: an embedded chamber casts
  * none (the bezel already cuts it out, §2.2); a floating one
  * passes the N3 elevation.
+ *
+ * The bezel is the invariant #242E33 by default; [bezelColor]
+ * exists for the one seat whose grammar recolours the bezel
+ * itself — the IME record tile while recording, whose delivered
+ * register (§2.6) pairs the confirmation well with the deep
+ * affirmative bezel (#224434), the same pairing the bubble's
+ * own chamber paints at delivery. Every other seat takes the
+ * default and is unchanged.
  */
 @Composable
 fun AuraAcousticChamber(
@@ -61,6 +69,7 @@ fun AuraAcousticChamber(
     wellShape: Shape = AuraSquircleBlock,
     glowEnabled: Boolean = true,
     confirmed: Boolean = false,
+    bezelColor: Color = AuraDesignTokens.Acoustic.Bezel,
     shadowElevation: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -74,7 +83,7 @@ fun AuraAcousticChamber(
                 ambientColor = AuraDesignTokens.Elevation.AmbientDark,
                 spotColor = AuraDesignTokens.Elevation.SpotDark,
             )
-            .background(color = acoustic.Bezel, shape = outerShape)
+            .background(color = bezelColor, shape = outerShape)
             .border(
                 BorderStroke(1.dp, Brush.verticalGradient(acoustic.BorderOuter)),
                 outerShape,

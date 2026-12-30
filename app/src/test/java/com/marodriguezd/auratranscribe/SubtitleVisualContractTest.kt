@@ -6,12 +6,13 @@ import org.junit.Test
 
 /**
  * Structural pins for the visual phase's V7 Subtítulos (DV-6.9 ·
- * T1 «Cinta de cristal»), in the [RepoSource] pattern of the
- * earlier visual pieces: the properties no JVM seam can exercise —
- * the glass strip, the mint partial register, the window blur
- * routing, the pushed theme — are pinned against the sources.
- * §11.2's machinery (the stabilizer, the windowing ports, the
- * measurer) keeps its own suites and is not touched by this pass.
+ * T1 «Cinta de cristal»), as re-seated by wave 5 (§3.10), in the
+ * [RepoSource] pattern of the earlier visual pieces: the
+ * properties no JVM seam can exercise — the invariant strip, the
+ * mint partial register, the window's freedom from blur, the
+ * pushed theme — are pinned against the sources. §11.2's
+ * machinery (the stabilizer, the windowing ports, the measurer)
+ * keeps its own suites and is not touched by this pass.
  */
 class SubtitleVisualContractTest {
 
@@ -41,8 +42,12 @@ class SubtitleVisualContractTest {
         // same material as the bubble and the IME bar (tinted
         // glass until wave 1) — the black
         // scrim card of the XML era is gone from this surface.
+        // Wave 5 (§3.10) pins the seat's invariant member: the
+        // caption overlay token on the capsule squircle.
         val source = captionSource()
         assertTrue(source.contains("AuraSurface("))
+        assertTrue(source.contains("AuraDesignTokens.Acoustic.CaptionOverlayBg"))
+        assertTrue(source.contains("AuraSquircleCapsule"))
         assertFalse(source.contains("ScrimColor"))
         assertFalse(source.contains("RoundedCornerShape(12.dp)"))
     }
@@ -64,12 +69,15 @@ class SubtitleVisualContractTest {
     @Test
     fun thePartialTailRendersInTheHouseMint() {
         // The tail is the snapshot's partial span, rendered in the
-        // scheme's secondary (#85D7AE on dark) — the colour
-        // register DV-6.9 decided, keyed to the same
-        // partialTailStart the pipeline already emits. The View
-        // era's dimming (191/255 of the base alpha) is gone.
+        // house mint — the colour register DV-6.9 decided, keyed
+        // to the same partialTailStart the pipeline already
+        // emits. The View era's dimming (191/255 of the base
+        // alpha) is gone. Since wave 5 the mint is the invariant
+        // token itself (§2.7's #85D7AE), not the pushed scheme's
+        // secondary: the strip no longer resolves through a
+        // scheme at all.
         val source = captionSource()
-        assertTrue(source.contains("val mint = MaterialTheme.colorScheme.secondary"))
+        assertTrue(source.contains("val mint = AuraDesignTokens.Acoustic.ProcessingGlow"))
         assertTrue(source.contains("SpanStyle(color = mint)"))
         assertTrue(source.contains("state.partialTailStart"))
         assertFalse(source.contains("PARTIAL_ALPHA"))
@@ -77,12 +85,16 @@ class SubtitleVisualContractTest {
     }
 
     @Test
-    fun finalsRenderInTheStandardTextColour() {
-        // Finals (and the close glyph) take the scheme's onSurface:
-        // the board's soft white on the dark glass, the derived
-        // dark on the light one — never a hard-coded caption colour.
+    fun finalsRenderInTheInvariantCaptionColour() {
+        // Finals take §2.7's invariant soft white #EDF4EE (the
+        // dark scheme's on-surface literal, named directly) —
+        // wave 5's seat is invariant, so the pushed scheme
+        // paints no part of the strip; the close glyph takes the
+        // muted variant of the same register on its subtle tile.
         val source = captionSource()
-        assertTrue(source.contains("colorScheme.onSurface"))
+        assertTrue(source.contains("color = OnSurfaceDark"))
+        assertTrue(source.contains("tint = OnSurfaceVariantDark"))
+        assertFalse(source.contains("colorScheme.onSurface"))
         assertFalse(source.contains("ScrimForeground"))
     }
 
@@ -98,25 +110,29 @@ class SubtitleVisualContractTest {
     }
 
     @Test
-    fun theWindowBlurRoutesThroughTheGlassPolicy() {
-        // An overlay window's blur is the V0 policy's verdict,
-        // applied by the kit's window-side applier from the
-        // service — the same route the bubble took in V5. The
-        // adapter's params stay value-for-value: no blur flag is
-        // baked into the factory.
+    fun theCaptionWindowCarriesNoBlur() {
+        // The strip's window was the policy's OVERLAY kind until
+        // wave 5 retired the policy whole (§3.10): the strip is
+        // opaque, the service asks for no radius and hands its
+        // params to no applier, and the adapter's params stay
+        // value-for-value — no blur flag is baked into the
+        // factory either.
         val service = serviceSource()
-        assertTrue(service.contains("GlassBlurPolicy.blurBehindRadiusPx("))
-        assertTrue(service.contains("GlassWindowKind.OVERLAY"))
-        assertTrue(service.contains("GlassWindowBlur.apply(params"))
+        assertFalse(service.contains("GlassBlurPolicy"))
+        assertFalse(service.contains("GlassWindowBlur"))
+        assertFalse(service.contains("GlassWindowKind.OVERLAY"))
+        assertFalse(service.contains("FLAG_BLUR_BEHIND"))
         assertFalse(adapterSource().contains("FLAG_BLUR_BEHIND"))
     }
 
     @Test
     fun theStripWearsThePushedHouseTheme() {
-        // The glass resolves its tint and text from the colour
-        // scheme, so the host carries the bubble's pushed-theme
-        // flow: the service sets it from ThemePrefs at setup and
-        // the composition wraps the caption in AuraTheme.
+        // The host still carries the bubble's pushed-theme flow:
+        // the service sets it from ThemePrefs at setup and the
+        // composition wraps the caption in AuraTheme. Since
+        // wave 5 the strip itself is invariant and reads no
+        // scheme colour; the wrap remains for the composition's
+        // surroundings and costs the seat nothing.
         assertTrue(hostSource().contains("val darkTheme = MutableStateFlow(false)"))
         assertTrue(serviceSource().contains("host.darkTheme.value = ThemePrefs.isNight(night)"))
         assertTrue(adapterSource().contains("AuraTheme(darkTheme = darkTheme)"))

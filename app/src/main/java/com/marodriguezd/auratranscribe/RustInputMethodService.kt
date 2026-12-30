@@ -25,9 +25,6 @@ import com.marodriguezd.auratranscribe.ui.ime.ImeComposeHost
 import com.marodriguezd.auratranscribe.ui.ime.ImeInputView
 import com.marodriguezd.auratranscribe.ui.ime.ImeKeyActions
 import com.marodriguezd.auratranscribe.ui.ime.ImeUiState
-import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
@@ -200,7 +197,6 @@ class RustInputMethodService : InputMethodService() {
             // the icon choice is the service-side read it made.
             headsetIcon = AudioDeviceManager.shouldShowHeadsetIcon(this)
             updateUiState()
-            applyImeWindowBlur()
             // The frame, not the bare ComposeView: the frame is
             // what installs the host's owners on the window anchor
             // at attach time (see ImeComposeHost / ImeInputAnchorFrame).
@@ -211,34 +207,6 @@ class RustInputMethodService : InputMethodService() {
             errorView.text = getString(R.string.ime_error_loading_keyboard, e.message)
             return errorView
         }
-    }
-
-    /**
-     * The IME window's frosted glass (V6R): the window is this
-     * service's own `SoftInputWindow` — a `Dialog` created in
-     * `InputMethodService` whose `LayoutParams` the framework
-     * itself writes through `Window.setAttributes`, and whose
-     * only reconfiguration callback (`onConfigureWindow`) adjusts
-     * the layout size — so the blur-behind knobs the visual kit's
-     * [GlassBlurPolicy] names for the IME kind are this service's
-     * to set, through the same [GlassWindowBlur] applier the
-     * bubble's overlay uses. Where the platform offers no
-     * cross-window blur the policy answers radius 0, which clears
-     * both knobs and leaves the V0–V6 tint standing alone.
-     * Applied at input-view creation and on every window show, so
-     * a runtime change of the device's blur state is followed.
-     */
-    private fun applyImeWindowBlur() {
-        val win = window?.window ?: return
-        val radiusPx = GlassBlurPolicy.blurBehindRadiusPx(
-            GlassWindowKind.IME,
-            Build.VERSION.SDK_INT,
-            GlassWindowBlur.isCrossWindowBlurAvailable(this),
-            resources.displayMetrics.density,
-        )
-        val attrs = win.attributes
-        GlassWindowBlur.apply(attrs, radiusPx)
-        win.setAttributes(attrs)
     }
 
     /** Pushes the current snapshot to the host (which also applies
@@ -410,10 +378,6 @@ class RustInputMethodService : InputMethodService() {
         windowVisible = true
         sWindowVisible = true
         imeHost?.windowVisible?.value = true
-        // Re-apply on every show: the device's cross-window-blur
-        // state can change while the service lives (battery saver),
-        // and the policy's answer follows it.
-        applyImeWindowBlur()
         val sm = SettingsManager(this)
         AudioDeviceManager.prewarmMicrophone(this, sm.getMicMode())
 

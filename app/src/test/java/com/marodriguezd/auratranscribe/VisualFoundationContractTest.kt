@@ -10,10 +10,10 @@ import org.junit.Test
  * Structural pins for the visual phase's foundation kit (V0), in
  * the [RepoSource] pattern of `BubbleTouchDispatchContractTest`:
  * the properties no JVM seam can exercise (a composable's paint
- * chain, a policy file's purity, a panel's absence of animation)
- * are pinned against the sources, and the runtime-testable parts
- * have their own suites (`GlassBlurPolicyTest`,
- * `AuraStateGrammarTest`).
+ * chain, a retired policy's absence, a panel's absence of
+ * animation) are pinned against the sources, and the
+ * runtime-testable parts have their own suites
+ * (`AuraStateGrammarTest`).
  */
 class VisualFoundationContractTest {
 
@@ -66,9 +66,7 @@ class VisualFoundationContractTest {
     fun designTokensCarryTheDesignNumbers() {
         // The §2.8 reference block, pinned at its values: the
         // chamber's invariants, the deep affirmative container
-        // and the well's radial glow. The window blur radius
-        // moved to the policy from the retired glass tokens —
-        // the policy owns it now.
+        // and the well's radial glow.
         val tokens = mainSource("ui/theme/AuraDesignTokens.kt")
         assertTrue(tokens.contains("val Bezel = Color(0xFF242E33)"))
         assertTrue(tokens.contains("val Well = Color(0xFF13191D)"))
@@ -76,53 +74,51 @@ class VisualFoundationContractTest {
         assertTrue(tokens.contains("val WellRadialGlow = Color(0x17A5D48B)"))
         assertTrue(tokens.contains("val Container = Color(0xFF224434)"))
         assertTrue(tokens.contains("val CaptionOverlayBg = Color(0xFF182024)"))
-        val policy = mainSource("ui/theme/GlassBlurPolicy.kt")
-        assertTrue(policy.contains("const val BLUR_BEHIND_RADIUS_DP: Float = 24f"))
     }
 
     @Test
-    fun blurPolicyStaysPureAndNamesItsVerdicts() {
-        // The policy is JVM-tested, which only works while it has
-        // no Android imports; the per-kind verdicts are pinned so
-        // a quiet edit cannot re-route a window kind.
-        val source = mainSource("ui/theme/GlassBlurPolicy.kt")
-        assertFalse(source.contains("import android"))
-        assertTrue(
-            source.contains(
-                "GlassWindowKind.ACTIVITY -> GlassMechanism.TINTED_TRANSLUCENCY"
-            )
+    fun theBlurPolicyIsRetiredWhole() {
+        // Wave 5 retires the window blur policy with its last
+        // two consumers (the subtitle strip and the IME, §3.10 /
+        // §3.19): the pure policy, its window-side applier and
+        // its window kinds — the unused DIALOG kind among them,
+        // which closes that wave-8 remainder — are deleted, and
+        // no file of the app may name the mechanism again: the
+        // §6 closing search, pinned. (Its own suite retired with
+        // it; this absence is what remains to pin.)
+        val root = generateSequence(
+            File(System.getProperty("user.dir")).absoluteFile
+        ) { it.parentFile }
+            .map {
+                File(
+                    it,
+                    "app/src/main/java/com/marodriguezd/auratranscribe"
+                )
+            }
+            .first { it.isDirectory }
+        val retired = listOf(
+            "GlassBlurPolicy",
+            "GlassWindowBlur",
+            "GlassWindowKind",
+            "FLAG_BLUR_BEHIND",
+            "setBlurBehindRadius",
         )
-        // V6R re-routed the IME through the shared platform gate
-        // (its window is the service's own SoftInputWindow); the
-        // pin names the new verdict so it cannot drift quietly
-        // either.
-        assertTrue(
-            source.contains(
-                "GlassWindowKind.IME -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)"
-            )
-        )
-        assertTrue(source.contains("GlassWindowKind.OVERLAY ->"))
-        // Route D (the polish pass) routes the dialog's own
-        // window through the same shared gate: a dialog is a
-        // separate platform window whose attributes the app
-        // writes once shown, like the overlay's params.
-        assertTrue(
-            source.contains(
-                "GlassWindowKind.DIALOG -> backdropBlurWhenOffered(sdkInt, crossWindowBlurEnabled)"
-            )
-        )
-        assertTrue(source.contains("CROSS_WINDOW_BLUR_MIN_SDK: Int = 31"))
+        val offenders = root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { file -> retired.any { file.readText().contains(it) } }
+            .map { it.name }
+            .toList()
+        assertEquals(emptyList<String>(), offenders)
     }
 
     @Test
     fun dialogsCarryNoFrostAnywhere() {
         // Wave 1 retires route D with the glass kit: the frost
         // applier and its Compose hand-off are deleted and no
-        // host or screen calls them. (The policy keeps its
-        // DIALOG kind — unused — until the window services'
-        // waves settle its final shape; its doc may still
-        // narrate the applier, which is why this pin names the
-        // call sites, not the word.)
+        // host or screen calls them. (The policy's DIALOG kind
+        // stayed unused beside this pin until wave 5 retired
+        // the policy whole — see theBlurPolicyIsRetiredWhole;
+        // this pin names the call sites, not the word.)
         val root = generateSequence(
             File(System.getProperty("user.dir")).absoluteFile
         ) { it.parentFile }
@@ -146,16 +142,17 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun imeWindowAppliesBlurThroughThePolicy() {
-        // V6R routes the IME window's blur-behind through the kit,
-        // exactly as V5 routed the bubble's: the service asks the
-        // pure policy for the IME radius and hands the window's
-        // attributes to the applier; it never touches the platform
-        // setter or the flag itself.
+    fun imeWindowCarriesNoBlur() {
+        // V6R routed the IME window's blur-behind through the
+        // kit's policy; wave 5 retires the route with the policy
+        // itself (§3.19): the service never asks for a radius,
+        // never hands its window's attributes to an applier and
+        // never touches the platform setter or the flag — the
+        // sheet's opacity is the whole invariant.
         val source = mainSource("RustInputMethodService.kt")
-        assertTrue(source.contains("GlassBlurPolicy.blurBehindRadiusPx("))
-        assertTrue(source.contains("GlassWindowKind.IME"))
-        assertTrue(source.contains("GlassWindowBlur.apply("))
+        assertFalse(source.contains("GlassBlurPolicy"))
+        assertFalse(source.contains("GlassWindowBlur"))
+        assertFalse(source.contains("GlassWindowKind.IME"))
         assertFalse(source.contains("setBlurBehindRadius"))
         assertFalse(source.contains("FLAG_BLUR_BEHIND"))
     }
@@ -167,9 +164,9 @@ class VisualFoundationContractTest {
         // the family is opaque, so the service never asks the
         // policy for the OVERLAY kind, never hands its params to
         // the applier and never touches the platform setter or
-        // the flag. (The policy and the applier themselves stay
-        // for the subtitle strip and the IME until wave 5 —
-        // their pins above are untouched.)
+        // the flag. (The policy and the applier themselves
+        // retired in wave 5 with their last two consumers — see
+        // theBlurPolicyIsRetiredWhole.)
         val source = mainSource("FloatingOverlayService.kt")
         assertFalse(source.contains("GlassBlurPolicy"))
         assertFalse(source.contains("GlassWindowBlur"))
