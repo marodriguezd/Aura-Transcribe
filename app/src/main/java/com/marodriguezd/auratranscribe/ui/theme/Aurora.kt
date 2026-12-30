@@ -2,8 +2,10 @@ package com.marodriguezd.auratranscribe.ui.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -55,11 +57,28 @@ fun AuraAuroraBackground(modifier: Modifier = Modifier) {
  * shell, the caller's content above it. The one-line wiring the
  * activity shells use, so no shell has to compose the layering
  * itself — and so the layering exists exactly once.
+ *
+ * The shell also establishes the ambient content colour for
+ * everything it hosts: the canvas is a pure `drawBehind` layer,
+ * not a `Surface`, so without this provision a bare `Text` or
+ * `Icon` under the shell inherits the composition local's
+ * default black — on the dark canvas that is black on near-black
+ * (reaudit N-01: the About screen's headline, version, section
+ * headings and notices body rendered #000000 on #15181D). The
+ * provision is the scheme's `onBackground`, the colour the
+ * language assigns to text resting on the canvas (§2.7); a
+ * screen's own `Surface`/`Scaffold` content colour and every
+ * component's own provision still override it locally, exactly
+ * as they did the default.
  */
 @Composable
 fun AuraAuroraShell(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         AuraAuroraBackground(Modifier.fillMaxSize())
-        content()
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+        ) {
+            content()
+        }
     }
 }

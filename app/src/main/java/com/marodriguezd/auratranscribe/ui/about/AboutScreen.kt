@@ -61,6 +61,16 @@ fun AboutScreen(
         // Transparent over the shell's canvas, like the Notes
         // screen's Scaffold (§3.8: the N0 canvas shows through).
         containerColor = Color.Transparent,
+        // A transparent container establishes no content colour
+        // of its own (contentColorFor finds no scheme match), so
+        // the scaffold names it: the scheme's onBackground, the
+        // canvas text colour (§2.7). Left unnamed, every bare
+        // Text/Icon below inherited black and the screen was
+        // illegible on the dark canvas — reaudit N-01. The
+        // shell provides the same colour ambiently; the screen
+        // states it at its own root as well, and the seats that
+        // reaudit measured carry explicit colours on top.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         // The activity draws edge to edge: the scaffold's
         // insets keep the header below the status bar and the
         // list's end above the gesture pill (R-04) — the same
@@ -76,16 +86,23 @@ fun AboutScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.about_back),
+                        // Explicit, like the Notes close glyph
+                        // (R-02): left to the ambient content
+                        // colour the arrow rendered black and
+                        // vanished on the dark canvas (N-01).
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(R.string.about_title),
                     style = AuraT3Type.ScreenHeadline,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Text(
                     text = stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME,
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 Text(
@@ -97,6 +114,7 @@ fun AboutScreen(
                 Text(
                     text = stringResource(R.string.about_notices_title),
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -105,11 +123,13 @@ fun AboutScreen(
                     is AboutNotices.Block.Header -> Text(
                         text = block.text,
                         style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                     )
                     is AboutNotices.Block.Body -> Text(
                         text = block.text,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
@@ -118,6 +138,7 @@ fun AboutScreen(
                 Text(
                     text = stringResource(R.string.about_licenses_title),
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                 )
             }
