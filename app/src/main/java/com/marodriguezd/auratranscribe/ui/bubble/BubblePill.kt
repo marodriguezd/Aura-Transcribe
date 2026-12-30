@@ -714,8 +714,13 @@ private fun CopyCircle(
 }
 
 /** One 48 dp action tile, a flat single plane of the Ruta B
- * family in the exact squircle at the proposal's 14 dp radius,
- * under the family's tinted 12 dp shadow. `clickable` is the
+ * family in the exact squircle at the seed's 24 dp quadrant
+ * semi-axis (the AuraSquircleSmall span, capped at h/2,
+ * n = 3,7; SEMILLA-BURBUJA §2) — the 14 dp this
+ * seat used to pass was the token's equivalent radius mistaken
+ * for the span, and the tiles rendered visibly squarer than the
+ * capsule beside them (re-audit R-01b) — under the family's
+ * tinted 12 dp shadow. `clickable` is the
  * Compose counterpart of today's clickable wrappers: the tap is
  * consumed here and never reaches the host view's touch listener,
  * as with the XML circles it replaces. The glyph box fills the
@@ -733,7 +738,7 @@ private fun ActionTile(
     content: @Composable () -> Unit,
 ) {
     BubbleSurface(
-        shape = AuraSquircleShape(14.dp, 3.7f),
+        shape = AuraSquircleShape(24.dp, 3.7f),
         color = background,
         shadowElevation = AuraBubbleTokens.Elevation,
         spotColor = AuraBubbleTokens.SpotShadowColor,
