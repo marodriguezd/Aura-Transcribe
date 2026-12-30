@@ -100,6 +100,61 @@ fun HomeReadyDarkScreenshotTest() {
     }
 }
 
+/**
+ * Wave 4's second Home golden: the setup state — the checklist
+ * incomplete and the pipeline's fix armed, so the status zone is
+ * the two amber protagonist cards (§3.2's amber register with
+ * its hairline and the squircle step numbers) under the header
+ * badge. The ready golden above cannot show this family: with
+ * setup complete the zone collapses to the slim band. Same
+ * determinism pins as the ready preview.
+ */
+@PreviewTest
+@Preview(
+    name = "Home setup, dark Verdigris",
+    showBackground = true,
+    widthDp = 393,
+    heightDp = 851,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+    locale = "en-rUS",
+)
+@Composable
+fun HomeSetupDarkScreenshotTest() {
+    Locale.setDefault(Locale.US)
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    AuraTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            HomeScreen(
+                setup = HomeSetupState(
+                    modelDone = false,
+                    overlayDone = false,
+                    accessibilityDone = false,
+                ),
+                pipeline = HomePipelineState(
+                    statusRes = R.string.home_pipeline_raw,
+                    cleaned = false,
+                    fixLabelRes = R.string.home_pipeline_turn_on,
+                ),
+                entries = emptyList(),
+                historyDayLabel = { "Hoy" },
+                onModelStepClick = {},
+                onOverlayStepClick = {},
+                onAccessibilityStepClick = {},
+                onStatsClick = {},
+                onModelsClick = {},
+                onPipelineFixClick = {},
+                onNotesClick = {},
+                onDictateClick = {},
+                bubbleEnabled = false,
+                onBubbleToggle = {},
+                onCopyEntry = {},
+                onDeleteEntry = {},
+                onClearHistory = {},
+            )
+        }
+    }
+}
+
 // 2025-12-19 09:41 and 08:17 UTC.
 private const val ENTRY_ONE_MS = 1_766_137_260_000L
 private const val ENTRY_TWO_MS = 1_766_132_220_000L
