@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget.Aura.Switch's thumb (§3.15): the affirmative content
+     when on; when off, Material 3's own unselected handle colour
+     (the outline step), which §3.15 leaves to the platform. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/aura_on_action_affirmative"
+        android:state_checked="true" />
+    <item android:color="?attr/colorOutline" />
+</selector>

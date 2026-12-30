@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget.Aura.Button's fill (§2.1/§2.6): the deep affirmative
+     container, its pressed step, and the occupied/disabled step —
+     the same register the Compose AuraButton paints. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/aura_action_affirmative_disabled"
+        android:state_enabled="false" />
+    <item android:color="@color/aura_action_affirmative_pressed"
+        android:state_pressed="true" />
+    <item android:color="@color/aura_action_affirmative" />
+</selector>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget.Aura.Button's content (§2.1): the affirmative content,
+     dimmed to its disabled step when the button is occupied. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/aura_on_action_affirmative_disabled"
+        android:state_enabled="false" />
+    <item android:color="@color/aura_on_action_affirmative" />
+</selector>
