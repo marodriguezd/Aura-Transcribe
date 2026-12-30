@@ -109,36 +109,26 @@ fun correctionsAreRowsWithTheArrowClosedByTheHairline() {
     }
 
     @Test
-    fun correctionsSearchIsTheFlatFilledField() {
-        // The corrections search wears the flat register like
-        // Home's: a filled field on the card step, no outline
-        // and no indicator. The dialogs' fields are modal
-        // furniture and keep their outline — the screen still
-        // names OutlinedTextField for them.
+    fun correctionsSearchIsTheKitField() {
+        // The corrections search is the kit's field since
+        // wave 3 (AuraTextField, §3.3), like Home's history
+        // search: the recessed well with its hairline ring.
+        // The flat filled field of the similarity pass
+        // (2026-12-19) that this pin used to fix is superseded,
+        // and the dialogs' fields ride the same kit field — no
+        // outlined field survives anywhere on the screen.
         val source = screenSource()
-        // The window spans the whole field construction: in
-        // the call's argument order the placeholder (the hint)
-        // precedes the colors block, so the container step
-        // and the transparent indicators sit past the anchor.
+        // The window spans the whole field construction around
+        // the hint anchor.
         val field = source.substringBefore("R.string.cw_search_hint")
             .takeLast(900) +
             source.substringAfter("R.string.cw_search_hint").take(900)
-        assertTrue(field.contains("TextField("))
+        assertTrue(field.contains("AuraTextField("))
         assertFalse(field.contains("OutlinedTextField"))
-        assertTrue(
-            field.contains(
-                "focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,"
-            )
-        )
-        assertFalse(field.contains("surfaceContainerLow"))
-        assertTrue(field.contains("Color.Transparent"))
-        // The outline is Home's field's 16 dp rounded corner,
-        // not the 50% capsule (the visual correction pass,
-        // 2026-12-19): the two sibling search fields are the
-        // same furniture.
-        assertTrue(field.contains("RoundedCornerShape(16.dp)"))
-        assertFalse(field.contains("RoundedCornerShape(50)"))
-        assertTrue(source.contains("OutlinedTextField"))
+        assertFalse(field.contains("TextFieldDefaults"))
+        assertFalse(field.contains("focusedContainerColor"))
+        assertFalse(field.contains("RoundedCornerShape(16.dp)"))
+        assertFalse(source.contains("OutlinedTextField"))
     }
 
     @Test

@@ -173,29 +173,26 @@ class HomeVisualContractTest {
     }
 
     @Test
-    fun historySearchIsTheFlatFilledField() {
-        // The search field Miguel named: in flow it wears the
-        // flat register — a filled field on the card step, no
-        // outline and no indicator — over the same query state
-        // and hint as the outlined field it replaces.
+    fun historySearchIsTheKitField() {
+        // The search field Miguel named: since wave 3 it is the
+        // kit's field (AuraTextField) — the recessed well of
+        // §3.2 with its hairline ring — over the same query state
+        // and hint. The flat filled field of the similarity pass
+        // (2026-12-19) that this pin used to fix is superseded by
+        // the closed design; no hand-rolled field colours and no
+        // outlined field survive anywhere on the screen.
         val source = mainSource("ui/home/HomeScreen.kt")
-        // The window spans the whole field construction: in
-        // the call's argument order the placeholder (the hint)
-        // precedes the colors block, so the container step
-        // and the transparent indicators sit past the anchor.
+        // The window spans the whole field construction around
+        // the hint anchor.
         val field = source.substringBefore("R.string.home_history_search_hint")
             .takeLast(900) +
             source.substringAfter("R.string.home_history_search_hint").take(900)
-        assertTrue(field.contains("TextField("))
+        assertTrue(field.contains("AuraTextField("))
         assertFalse(field.contains("OutlinedTextField"))
-        assertTrue(
-            field.contains(
-                "focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,"
-            )
-        )
-        assertFalse(field.contains("surfaceContainerLow"))
-        assertTrue(field.contains("Color.Transparent"))
+        assertFalse(field.contains("TextFieldDefaults"))
+        assertFalse(field.contains("focusedContainerColor"))
         assertFalse(source.contains("OutlinedTextField"))
+        assertFalse(source.contains("TextFieldDefaults"))
     }
 
     @Test
@@ -317,14 +314,16 @@ class HomeVisualContractTest {
         assertTrue(clearDialog.contains("onClearHistory()"))
         // The clear's way out only clears the state too.
         assertTrue(clearDialog.contains("onDismiss = { clearConfirmationShown = false }"))
-        // The dialog itself is the house's confirmation: a
-        // Compose AlertDialog (its window frosted through the
+        // The dialog itself is the house's confirmation: the
+        // kit's opaque AuraDialog since wave 3 (a Compose
+        // AlertDialog before, its window frosted through the
         // kit's DIALOG route until wave 1 retired the frost),
         // the destructive verb as its confirm action, Cancel
         // as its dismiss.
         val dialog = source.substringAfter("private fun HistoryDeleteConfirmationDialog")
             .substringBefore("private fun SetupCard")
-        assertTrue(dialog.contains("AlertDialog("))
+        assertTrue(dialog.contains("AuraDialog("))
+        assertFalse(dialog.contains("AlertDialog("))
         assertFalse(dialog.contains("FrostedDialogWindow()"))
         assertTrue(dialog.contains("onDismissRequest = onDismiss"))
         assertTrue(dialog.contains("AuraTextButton(onClick = onConfirm)"))
