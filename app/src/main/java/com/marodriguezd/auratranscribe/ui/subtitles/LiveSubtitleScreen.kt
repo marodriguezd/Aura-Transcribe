@@ -38,9 +38,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraCard
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 
 /**
  * The subtitle screen's render state: the two language pickers (tags
@@ -108,7 +109,10 @@ fun LiveSubtitleScreen(
                 )
             }
             item {
-                AuraCard(modifier = Modifier.fillMaxWidth()) {
+                AuraSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    tier = AuraSurfaceTier.MonolithFlow,
+                ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
                             text = stringResource(R.string.setting_subtitle_source_language),

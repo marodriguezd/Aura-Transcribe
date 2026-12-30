@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +48,8 @@ import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -233,7 +233,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(start = 12.dp).weight(1f),
                     )
-                    Switch(
+                    AuraSwitch(
                         checked = state.floatingEnabled,
                         onCheckedChange = onFloatingChange,
                     )
@@ -861,7 +861,7 @@ private fun SwitchRow(
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AuraSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -899,7 +899,7 @@ private fun PickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {

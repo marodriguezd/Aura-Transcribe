@@ -28,14 +28,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,6 +62,9 @@ import com.marodriguezd.auratranscribe.ui.components.AuraChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
+import com.marodriguezd.auratranscribe.ui.components.AuraTextField
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
@@ -170,27 +169,19 @@ fun HomeScreen(
             }
         }
         item {
-            // The search field in the flat register (the
-            // similarity pass, 2026-12-19): a filled field on
-            // the card step with no outline and no indicator —
-            // in flow, Mountain's surfaces carry no border, and
-            // the field is one of them. The search behaviour is
+            // The search field is the kit's field (AuraTextField,
+            // wave 3): the recessed well of SS3.2 with its
+            // hairline ring, over the same query state and hint
+            // as the flat filled field of the similarity pass
+            // (2026-12-19) it succeeds. The search behaviour is
             // the old field's exactly.
-            TextField(
+            AuraTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 placeholder = { Text(stringResource(R.string.home_history_search_hint)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }
@@ -298,7 +289,7 @@ private fun HistoryDeleteConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -318,7 +309,7 @@ private fun HistoryDeleteConfirmationDialog(
 }
 
 // The fix sheet of the original view (piece M7c): the same
-// frosted dialog as the delete confirmations, carrying the heard
+// kit dialog as the delete confirmations, carrying the heard
 // term the user tapped and one field for what it should have said,
 // prefilled with what the dictionary writes today. Saving hands
 // the pair to DictionaryPairs; the proximity stage applies it
@@ -331,7 +322,7 @@ private fun HistoryFixTermDialog(
     onDismiss: () -> Unit,
 ) {
     var value by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_history_fix_title)) },
         text = {
@@ -341,19 +332,11 @@ private fun HistoryFixTermDialog(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextField(
+                AuraTextField(
                     value = value,
                     onValueChange = { value = it },
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent,
-                    ),
                 )
             }
         },
@@ -698,7 +681,7 @@ private fun QuickCards(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    Switch(checked = bubbleEnabled, onCheckedChange = onBubbleToggle)
+                    AuraSwitch(checked = bubbleEnabled, onCheckedChange = onBubbleToggle)
                 }
                 Text(
                     text = stringResource(R.string.home_bubble_card_title),

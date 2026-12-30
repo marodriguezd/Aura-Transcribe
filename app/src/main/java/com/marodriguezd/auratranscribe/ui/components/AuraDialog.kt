@@ -36,8 +36,8 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 // floating monolith (MonolithFloating, the large squircle —
 // 26 dp, n = 3.8) at the dialog elevation of 16 dp, over the
 // clean scrim of §2.2 (55 % ink on the dark scheme, 40 % on the
-// light) — no frost, no blur, no FrostedDialogWindow anywhere
-// in its build: the window is a plain Dialog whose width the
+// light) — no frost and no blur anywhere in its build: the
+// window is a plain Dialog whose width the
 // component itself bounds, so the scrim can be the design's own
 // colour instead of the platform's dim. The furniture keeps the
 // stock dialog's grammar the screens already speak — an
