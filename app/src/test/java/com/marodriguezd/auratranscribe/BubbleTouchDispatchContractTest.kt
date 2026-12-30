@@ -27,15 +27,15 @@ import org.junit.Test
  * [LiveSubtitleSessionLifecycleTest]: the bubble window's
  * compositions must paint with
  * [com.marodriguezd.auratranscribe.ui.bubble.BubbleSurface] or —
- * since V5 gave the card the visual phase's glass, and wave 1
- * of the Verdigrís Acústico language re-seated it as the opaque
- * monolith —
+ * while the card wore the kit's surface (V5's glass, then
+ * wave 1's opaque monolith) —
  * [com.marodriguezd.auratranscribe.ui.theme.AuraSurface],
  * which paints with `BubbleSurface`'s exact chain and likewise
- * installs no pointer-input node; the one deliberate pointer
- * consumer on the pill body stays the action circles' `clickable`,
- * and the service must keep installing its listener on the host
- * view.
+ * installs no pointer-input node. Since wave 4 the card paints
+ * through `BubbleSurface` itself, in the Ruta B family; the one
+ * deliberate pointer consumer on the pill body stays the action
+ * circles' `clickable`, and the service must keep installing
+ * its listener on the host view.
  */
 class BubbleTouchDispatchContractTest {
 
@@ -99,21 +99,25 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
-    fun pillPaintsTheRutaBChamberWhileTheCardKeepsTheMonolith() {
+    fun pillAndCardPaintTheRutaBFamily() {
         // The materials, pinned per the maintainer's Ruta B verdict
         // (2026-12-27): the pill's listening surfaces compose the
         // concentric acoustic chamber, NOT the tinted glass — on
         // device the glass washed the resting square out over light
-        // apps. The card kept the glass until wave 1 of the
-        // Verdigrís Acústico language, which re-seats it as the
-        // opaque floating monolith; its own Ruta B integration
-        // (its chamber material) is wave 4's.
+        // apps. The card kept the glass until wave 1, wore the
+        // opaque floating monolith until wave 4, and since wave 4
+        // wears the family itself: the bezel body on the
+        // expanded-card squircle through BubbleSurface, with the
+        // acoustic well as its header band (audit D-33).
         val pill = bubbleFile("BubblePill.kt")
         assertFalse(pill.contains("AuraSurface("))
         assertTrue(pill.contains("ChamberSurface("))
         val card = bubbleFile("BubbleCard.kt")
-        assertTrue(card.contains("AuraSurface("))
-        assertTrue(card.contains("AuraSurfaceTier.MonolithFloating"))
+        assertTrue(card.contains("BubbleSurface("))
+        assertTrue(card.contains("AuraSquircleCardExp"))
+        assertTrue(card.contains("AuraBubbleTokens.BezelBase"))
+        assertFalse(card.contains("AuraSurface("))
+        assertFalse(card.contains("AuraSurfaceTier"))
     }
 
     @Test

@@ -161,16 +161,19 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun bubbleWindowAppliesBlurThroughThePolicy() {
-        // V5 routes the bubble window's blur-behind through the
-        // kit: the service asks the pure policy for the OVERLAY
-        // radius and hands the params to the applier, and never
-        // touches the platform setter itself (the one direct call
-        // the service used to make, with its own radius constant).
+    fun bubbleWindowCarriesNoBlur() {
+        // V5 routed the bubble window's blur-behind through the
+        // kit; wave 4 retires it with the card's Ruta B re-seat:
+        // the family is opaque, so the service never asks the
+        // policy for the OVERLAY kind, never hands its params to
+        // the applier and never touches the platform setter or
+        // the flag. (The policy and the applier themselves stay
+        // for the subtitle strip and the IME until wave 5 —
+        // their pins above are untouched.)
         val source = mainSource("FloatingOverlayService.kt")
-        assertTrue(source.contains("GlassBlurPolicy.blurBehindRadiusPx("))
-        assertTrue(source.contains("GlassWindowKind.OVERLAY"))
-        assertTrue(source.contains("GlassWindowBlur.apply("))
+        assertFalse(source.contains("GlassBlurPolicy"))
+        assertFalse(source.contains("GlassWindowBlur"))
+        assertFalse(source.contains("GlassWindowKind.OVERLAY"))
         assertFalse(source.contains("setBlurBehindRadius"))
         assertFalse(source.contains("FLAG_BLUR_BEHIND"))
     }
@@ -279,10 +282,13 @@ class VisualFoundationContractTest {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
         // The shipped exponent-4 curve stays the shape's default
-        // (the bubble pill's chamber shapes ride on it; their
-        // re-tokenising is wave 4's); the §2.3 tokens name their
-        // spans and exponents, the bar's included — no circular
-        // corner survives in the scale.
+        // (the bubble pill's chamber shapes ride on it, and they
+        // keep riding on it: wave 4 left the pill's geometry
+        // exactly as #341 shipped it, the maintainer's parity
+        // call — audit D-34 records the transfers as by design);
+        // the §2.3 tokens name their spans and exponents, the
+        // bar's included — no circular corner survives in the
+        // scale.
         assertTrue(shapes.contains("const val DEFAULT_EXPONENT: Float = 4f"))
         assertTrue(
             shapes.contains(
@@ -414,10 +420,11 @@ class VisualFoundationContractTest {
         // Wave 1's closing condition (§6.1, for the Compose
         // half): no file of the Compose UI names the retired
         // glass — its surface, its strengths, its frost
-        // hand-off, its veil token or the blur library. The one
-        // exception is the bubble's token file, frozen by the
-        // wave order (the bubble is wave 4's): its docs still
-        // narrate the glass it no longer wears.
+        // hand-off, its veil token or the blur library. Wave 1
+        // exempted the bubble's token file, frozen by the wave
+        // order; wave 4 unfroze it and rewrote its docs to the
+        // Ruta B reality, so the walk covers it like every
+        // other file — no exceptions remain.
         val uiDir = generateSequence(
             File(System.getProperty("user.dir")).absoluteFile
         ) { it.parentFile }
@@ -437,7 +444,6 @@ class VisualFoundationContractTest {
         )
         val offenders = uiDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .filter { it.name != "AuraBubbleTokens.kt" }
             .filter { file -> retired.any { file.readText().contains(it) } }
             .map { it.name }
             .toList()
@@ -449,9 +455,13 @@ class VisualFoundationContractTest {
         // The flat register's successor (§2.2): the kit's one
         // surface seats every finish by tier. The in-flow
         // screens take MonolithFlow at their flat seats of the
-        // similarity pass; the floating seats (bar, bubble card,
-        // subtitles, IME sheet) take MonolithFloating; and the
-        // old mode's name survives nowhere in the screens.
+        // similarity pass; the floating seats (bar, subtitles,
+        // IME sheet) take MonolithFloating — the bubble card
+        // left this list in wave 4, when it took the tier's
+        // invariant member (#242E33 in both schemes) through
+        // the window's own BubbleSurface instead, as
+        // AuraSurface's doc foresaw; and the old mode's name
+        // survives nowhere in the screens.
         for (screen in listOf(
             "ui/home/HomeScreen.kt",
             "ui/dictionary/DictionaryScreen.kt",
@@ -467,7 +477,6 @@ class VisualFoundationContractTest {
         }
         for (floating in listOf(
             "ui/components/AuraBottomBar.kt",
-            "ui/bubble/BubbleCard.kt",
             "ui/subtitles/SubtitleCaption.kt",
             "ui/ime/ImeKeyboard.kt",
         )) {
