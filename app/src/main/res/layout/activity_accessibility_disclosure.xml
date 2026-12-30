@@ -13,13 +13,17 @@
         android:layout_marginStart="@dimen/content_horizontal_margin"
         android:layout_marginEnd="@dimen/content_horizontal_margin">
 
+        <!-- §3.16 (Neon re-audit R-09): the bar carries only the
+             close affordance; the long consent question is the
+             body's headline below, where it wraps in full instead
+             of truncating against the toolbar's single line. -->
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             style="@style/AuraToolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             app:navigationIcon="@drawable/ic_close"
-            app:title="@string/a11y_disclosure_title" />
+            app:navigationIconTint="?attr/colorOnSurface" />
 
         <ScrollView
             android:id="@+id/disclosure_scroll"
@@ -33,6 +37,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/a11y_disclosure_title"
+                    android:textAppearance="@style/TextAppearance.Aura.Headline"
+                    android:textColor="?attr/colorOnSurface"
+                    android:layout_marginBottom="16dp" />
 
                 <TextView
                     android:layout_width="match_parent"

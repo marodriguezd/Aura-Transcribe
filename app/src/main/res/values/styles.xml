@@ -91,10 +91,15 @@
     <!-- Shared toolbar chrome: the flat fondo (a direct colour
          reference to @color/aura_canvas, not ?attr/colorSurface, so
          the band paints the house background), no elevation band,
-         and the headline register for the title. -->
+         the headline register for the title, and the navigation
+         icon tinted with the on-surface role so the solid close
+         glyph (@drawable/ic_close, white-filled by itself) reads
+         on the canvas in both schemes — an untinted seat painted
+         it white on light (Neon re-audit R-03/R-08). -->
     <style name="AuraToolbar">
         <item name="android:background">@color/aura_canvas</item>
         <item name="titleTextAppearance">@style/TextAppearance.Aura.Headline</item>
+        <item name="navigationIconTint">?attr/colorOnSurface</item>
     </style>
 
     <!-- Shared card chrome: every settings card is a full-width MaterialCardView

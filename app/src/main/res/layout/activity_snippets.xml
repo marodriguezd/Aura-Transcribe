@@ -20,7 +20,7 @@
                 style="@style/AuraToolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
-                app:navigationIcon="@android:drawable/ic_menu_close_clear_cancel"
+                app:navigationIcon="@drawable/ic_close"
                 app:title="@string/snip_title" />
         </com.google.android.material.appbar.AppBarLayout>
 
