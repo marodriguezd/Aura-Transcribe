@@ -168,11 +168,12 @@ class ClassicBridgeTokenContractTest {
      * consumers: carried, not mapped. The bubble's five
      * (overlay_scrim and family, overlay_pill_hairline) retired
      * in wave 4 with the dismiss target's re-seat; the subtitle
-     * strip's pair retires in wave 5, and status_ok is a
-     * pre-existing token with no Compose counterpart. */
-    private val legacyAllowlist = setOf(
-        "status_ok", "subs_scrim", "subs_scrim_fg",
-    )
+     * strip's pair (subs_scrim, subs_scrim_fg) and the orphaned
+     * status_ok retired in wave 5, when the caption took its
+     * invariant Compose token (§3.10) and the pair's last
+     * consumer turned out to be already gone. The list is
+     * empty: every classic resource now carries a mapping. */
+    private val legacyAllowlist = emptySet<String>()
 
     @Test
     fun schemeResourcesCarryTheComposePaletteExactly() {
@@ -329,11 +330,16 @@ class ClassicBridgeTokenContractTest {
 
     @Test
     fun lameSeatsWearTheDrawableNotTheXmlShapes() {
+        // The Recognize seat left this list in wave 5: its panel
+        // migrated to Compose (§4.2 Fase B), its layout is
+        // deleted with the migration and its two drawable
+        // factories (voicePanel, recordWell) retired with their
+        // only consumer. The two classic seats that remain keep
+        // the pin.
         val deleted = listOf(
             "bg_voice_panel", "bg_result", "bg_guide_step_number", "bg_record_circle",
         )
         for (layout in listOf(
-            "recognize_activity.xml",
             "transcribe_file_activity.xml",
             "dialog_restricted_settings_guide.xml",
         )) {
@@ -346,7 +352,6 @@ class ClassicBridgeTokenContractTest {
             }
         }
         for (host in listOf(
-            "RecognizeActivity.kt",
             "TranscribeFileActivity.kt",
             "RestrictedSettingsGuide.kt",
         )) {

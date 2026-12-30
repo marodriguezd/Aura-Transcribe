@@ -461,7 +461,7 @@ class MainActivity : AppCompatActivity() {
                 // as the opaque MonolithFloating of the Verdigrís
                 // Acústico language: destination content scrolls
                 // behind a solid monolith, and nothing is captured
-                // or blurred for it — the glass kit's backdrop
+                // or blurred for it — the glass kit's behind-window
                 // wiring (polish pass P1) left with the glass in
                 // wave 1. The Scaffold insets the content by the
                 // system bars alone, and the destination lists

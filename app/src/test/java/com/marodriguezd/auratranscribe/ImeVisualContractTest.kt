@@ -21,11 +21,15 @@ import org.junit.Test
  * waveform alone (the grammar's slots retired on this surface —
  * the check was the record tap itself, verified against the
  * service before removal), the cancel sits at the status row's
- * leading edge, the record button wears Mountain's measured
- * gradient at rest and the error red while recording, and the window's real
- * blur-behind is applied by the service through the kit's policy
- * (pinned in [VisualFoundationContractTest]), never from this
- * composition. The owner anchor of the 1.3.1 hotfix is pinned by
+ * leading edge, and the window behind is never blurred — wave 5
+ * retired the policy that once routed it (pinned in
+ * [VisualFoundationContractTest]), so neither the service nor
+ * this composition reaches for the mechanism. Wave 5's own
+ * seats are pinned where they landed below: the AI Fix switch
+ * is the kit's, the waveform sits in its acoustic well at
+ * §2.6's fixed geometry, and the record tile is the acoustic
+ * chamber — the gradient at rest and the error red while
+ * recording retired with it. The owner anchor of the 1.3.1 hotfix is pinned by
  * [ImeComposeOwnerAnchorTest], which stands unmodified — this
  * file only adds that V6/V6R never touch the plumbing: the
  * frame, the host and the service's hand-off are not in its diff.
@@ -67,23 +71,22 @@ class ImeVisualContractTest {
         assertTrue(row.contains("shape = AuraSquircleSmall"))
         assertFalse(row.contains("GlassStrength"))
         assertTrue(row.contains("state.statusText"))
-        // The record tile is the exact squircle the reference
-        // gives every touchable, at the size the surface has
-        // always measured.
+        // The record tile is the acoustic chamber since wave 5
+        // (§3.19), at the size the surface has always measured.
         val surface = source.substringAfter("private fun ImeRecordSurface")
             .substringBefore("private fun ImeMicHalo")
-        assertTrue(surface.contains(".clip(AuraSquircleShape(24.dp))"))
+        assertTrue(surface.contains("AuraAcousticChamber("))
         assertTrue(surface.contains(".size(84.dp)"))
     }
 
     @Test
     fun theKeyboardCompositionNeverAppliesWindowBlur() {
-        // Blur is a window property, not a paint property: since
-        // V6R the service applies the GlassBlurPolicy verdict to
-        // the IME window's own attributes (pinned in
-        // VisualFoundationContractTest); the composition itself
-        // still never reaches for a blur mechanism or a window
-        // flag.
+        // Blur is a window property, not a paint property — and
+        // since wave 5 no window of the app is blurred at all:
+        // the policy that routed the IME window's blur retired
+        // whole (pinned in VisualFoundationContractTest). The
+        // composition itself never reached for a blur mechanism
+        // or a window flag, and still does not.
         val source = keyboardSource()
         assertFalse(source.contains("GlassWindowBlur"))
         assertFalse(source.contains("BlurBehind"))
@@ -134,13 +137,18 @@ class ImeVisualContractTest {
             .substringBefore("private fun ImePartialCard")
         assertTrue(panel.contains("AuraStateGrammar.presentation(state.workState())"))
         assertTrue(panel.contains("Text(text = state.statusText"))
-        // V6R: no slots, no actions in the panel. The check is
-        // gone from the whole file (it was the record tap under
-        // another glyph — the parity audit is in the piece
-        // report), and the cancel no longer lives here.
+        // V6R: no slots, no actions in the panel. The check the
+        // panel once carried is gone from the panel (it was the
+        // record tap under another glyph — the parity audit is
+        // in the piece report), and the cancel no longer lives
+        // here. Since wave 5 a check does live in the file
+        // again — at the record tile, as the recording state's
+        // own glyph (§3.19), a different seat with a different
+        // meaning; the pin is therefore the panel's, not the
+        // file's.
         assertFalse(source.contains("AuraStatePanel("))
         assertFalse(panel.contains("IconButton"))
-        assertFalse(source.contains("R.drawable.ic_check"))
+        assertFalse(panel.contains("R.drawable.ic_check"))
         assertFalse(source.contains("R.string.action_stop"))
         // The signal is the ported live waveform, gated on the
         // window exactly as the halo is: a hidden IME window runs
@@ -190,53 +198,47 @@ class ImeVisualContractTest {
         val source = keyboardSource()
         val surface = source.substringAfter("private fun ImeRecordSurface")
             .substringBefore("private fun ImeMicHalo")
-        // Rest is Mountain's measured gradient (polish pass,
-        // audit §2 · E1), recording the flat error red, and the
-        // whole-surface tap is still the one record callback —
-        // the second tap is the stop-and-process the removed
-        // check used to spell out.
-        assertTrue(surface.contains("if (state.recording)"))
-        assertTrue(surface.contains("Modifier.background(MaterialTheme.colorScheme.error)"))
-        assertTrue(surface.contains("Modifier.background(PrimaryGradientBrush)"))
-        // No flat primary fill survives on the record surface:
-        // the gradient replaced V6R's vivid `primary` disc. (The
-        // level halo keeps reading `primary` — it sits below
-        // this span, in ImeMicHalo, and it is the signal's paint,
-        // not the button's.)
-        assertFalse(surface.contains("colorScheme.primary"))
-        assertTrue(surface.contains("else MaterialTheme.colorScheme.onPrimary"))
-        assertTrue(surface.contains("if (state.recording) MaterialTheme.colorScheme.onError"))
+        // Wave 5 (§3.19): the tile is the acoustic chamber of
+        // §2.3's record row — the mic in the mark green at rest,
+        // the confirm check on the confirmed chamber while
+        // recording — and the whole-surface tap is still the one
+        // record callback: the second tap is the stop-and-process
+        // the removed panel check used to spell out.
+        assertTrue(surface.contains("AuraAcousticChamber("))
+        assertTrue(surface.contains("AuraSquircleRecord"))
+        assertTrue(surface.contains("confirmed = state.recording"))
+        assertTrue(surface.contains("R.drawable.ic_check"))
+        assertTrue(surface.contains("AuraBubbleTokens.ConfirmGlyph"))
+        assertTrue(surface.contains("AuraBubbleTokens.BrandPrimary"))
         assertTrue(surface.contains("callbacks.onRecordTap()"))
+        // The paints the chamber replaces are gone from the
+        // surface: no scheme error, no scheme primary, no
+        // gradient. (The level halo sits below this span, in
+        // ImeMicHalo, and reads the mark token, not the scheme.)
+        assertFalse(surface.contains("colorScheme.error"))
+        assertFalse(surface.contains("colorScheme.primary"))
+        assertFalse(surface.contains("PrimaryGradientBrush"))
         // The muted container tint of the View era is gone from
         // the whole keyboard file.
         assertFalse(source.contains("primaryContainer"))
     }
 
     @Test
-    fun theRestGradientIsMountainsMeasuredOne() {
-        // The gradient's stops are the sampled literals, pinned
-        // in the theme layer with their provenance: Mountain's
-        // primary button measured left to right on its rendered
-        // device captures (polish audit §1.1). A drifted stop is
-        // a drifted surface on every consumer at once — the hero
-        // reads the same tokens.
+    fun theRetiredGradientStaysRetired() {
+        // Mountain's measured gradient (polish audit §1.1) was
+        // pinned here while the record tile wore it; wave 5
+        // (§3.19) moved the tile to the acoustic chamber and
+        // retired the tokens with their last consumer — the
+        // hero the provenance comment named had already left
+        // them in wave 4. The pin is now an absence: the
+        // gradient cannot drift back in unmeasured.
         val colors = RepoSource.read(
             "app/src/main/java/com/marodriguezd/auratranscribe/" +
                 "ui/theme/Color.kt"
         )
-        assertTrue(colors.contains("val PrimaryGradientStart = Color(0xFFA3D58F)"))
-        assertTrue(colors.contains("val PrimaryGradientMid = Color(0xFF95D69D)"))
-        assertTrue(colors.contains("val PrimaryGradientEnd = Color(0xFF88D8AC)"))
-        assertTrue(
-            colors.contains(
-                "val PrimaryGradientBrush: Brush = Brush.horizontalGradient("
-            )
-        )
-        assertTrue(
-            colors.contains(
-                "listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd)"
-            )
-        )
+        assertFalse(colors.contains("PrimaryGradientBrush"))
+        assertFalse(colors.contains("PrimaryGradientStart"))
+        assertFalse(colors.contains("PrimaryGradientEnd"))
     }
 
     @Test

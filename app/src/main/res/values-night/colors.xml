@@ -92,6 +92,4 @@
     <!-- MaterialSwitch's off track (§3.15): the well in dark. -->
     <color name="aura_switch_track_off">#13191D</color>
 
-    <!-- Brighter green so the "ready" state still reads against a dark surface. -->
-    <color name="status_ok">#81C784</color>
 </resources>

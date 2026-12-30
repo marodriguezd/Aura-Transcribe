@@ -130,17 +130,4 @@
          containerHigh step in light. -->
     <color name="aura_switch_track_off">#E2EAE4</color>
 
-    <!-- Semantic "ready / granted" indicator. Material 3 ships error / primary /
-         secondary / tertiary roles only — there is no success role — so a
-         dedicated token is the correct model. Has a brighter night variant. -->
-    <color name="status_ok">#2E7D32</color>
-
-    <!-- Overlay tokens of the pre-language surfaces. The bubble's
-         half (overlay_scrim and family, overlay_pill_hairline)
-         retired in wave 4 with the dismiss target's re-seat into
-         the design's opaque errorContainer register (§3.21); the
-         subtitle strip's pair stays until wave 5 re-seats the
-         caption card on aura_caption_surface. -->
-    <color name="subs_scrim">#CC000000</color>
-    <color name="subs_scrim_fg">#FFFFFFFF</color>
 </resources>

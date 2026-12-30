@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -64,17 +62,27 @@ import androidx.compose.ui.semantics.semantics
 import com.marodriguezd.auratranscribe.PromptProfiles
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
+import com.marodriguezd.auratranscribe.ui.theme.AuraAcousticChamber
+import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraStateAccent
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGeometry
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGrammar
 import com.marodriguezd.auratranscribe.ui.components.AuraStateWordRegister
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleRecord
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
+import com.marodriguezd.auratranscribe.ui.theme.SurfaceContainerDark
+import com.marodriguezd.auratranscribe.ui.theme.SurfaceContainerHighLight
+import com.marodriguezd.auratranscribe.ui.theme.SurfaceContainerHighestDark
+import com.marodriguezd.auratranscribe.ui.theme.SurfaceContainerLight
+import com.marodriguezd.auratranscribe.ui.theme.SurfaceContainerLowestLight
 import kotlinx.coroutines.withTimeoutOrNull
 
 // The repeat cadence of the View-era `installRepeatKey`
@@ -111,29 +119,28 @@ private const val REPEAT_INTERVAL_MS = 50L
  * padding, keys 48 dp tall (`min_touch_target`), the record tile
  * 84 dp — a squircle since the approved visual reference
  * (2026-12-24) put every touchable in the exact superellipse;
- * it was a circle before — on Mountain's measured gradient at
- * rest (error while recording; its earlier flat fills — the
- * View era's muted `colorPrimaryContainer`, then V6R's vivid
- * `primary` — are its history). The status row rides in its own
- * glass sheet since the same reference (its header bar). Since
- * the visual phase's V6 (DV-6.8 · K1) the material is the house's
- * one surface: the bar itself is an [AuraSurface] sheet (the
- * floating tier), the partial card the same surface, and the keys
- * squircle pieces of it at the elevated tier — one material at
- * two depths, read by the tiers' hairlines, never by a second
- * material. Until wave 1 that surface was the house's tinted
- * glass; the monolith keeps the seats and drops the tint, the
- * veil and the sheen. Since V6R the window behind can be real
- * frosted glass: the IME window
- * is the service's own `SoftInputWindow`, its `LayoutParams` are
- * the service's to set, and the service applies the
- * `GlassBlurPolicy` verdict for this window kind to them (blur
- * behind where the platform offers cross-window blur, the tint
- * alone where it does not — the recipe is the same paint, only
- * the mechanism behind it differs; the application lives in the
- * service, never in this composition). While a dictation works,
- * the bar grows the state panel: the service's localised status
- * word takes the protagonist register over the live waveform.
+ * it was a circle before. Since wave 5 (§3.19) the tile is the
+ * acoustic chamber itself: the mic in the mark green on the
+ * carved well at rest, the confirm check on the confirmation
+ * well with the affirmative bezel while recording — the
+ * gradient it wore at rest until then, and the flat error red
+ * it wore while recording, are its history, with the gradient's
+ * tokens retired from the theme in the same wave. The status
+ * row rides in its own sheet since the same reference (its
+ * header bar). Since the visual phase's V6 (DV-6.8 · K1) the
+ * material is the house's one surface: the bar itself is an
+ * [AuraSurface] sheet (the floating tier), the partial card the
+ * same surface, and the keys squircle pieces of it — one
+ * material at two depths, read by the tiers' hairlines, never
+ * by a second material. Until wave 1 that surface was the
+ * house's tinted glass; the monolith keeps the seats and drops
+ * the tint, the veil and the sheen. The window behind is never
+ * blurred: wave 5 retired the blur policy whole (§3.19 — the
+ * sheet's overlay invariant is the opaque monolith itself), so
+ * neither the service nor this composition reaches for a blur
+ * mechanism. While a dictation works, the bar grows the state
+ * panel: the service's localised status word takes the
+ * protagonist register over the live waveform.
  * Every behaviour (§11.5) is the P5 one's: same sections, same
  * callbacks, same repeat cadence, same funnel behind them.
  */
@@ -180,12 +187,12 @@ fun ImeKeyboard(
         WindowInsets.systemBars.getBottom(density),
         WindowInsets.displayCutout.getBottom(density),
     )
-    // The bar is one sheet of the house glass (DV-6.8 · K1): the
-    // sections below keep the layout's geometry — the same 12 dp
-    // padding, the same inset reading — inside the sheet, so the
-    // window's height behaviour is the P5 one's; only the paint
-    // under them changed, from the flat scheme surface to the
-    // tinted-glass recipe.
+    // The bar is one sheet of the house surface (DV-6.8 · K1):
+    // the sections below keep the layout's geometry — the same
+    // 12 dp padding, the same inset reading — inside the sheet,
+    // so the window's height behaviour is the P5 one's; only the
+    // paint under them changed, from the flat scheme surface to
+    // the monolith (the tinted glass until wave 1).
     AuraSurface(modifier = modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating) {
         Column(
             modifier = Modifier.padding(
@@ -211,17 +218,23 @@ fun ImeKeyboard(
 
 @Composable
 private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
-    // The row rides in its own glass sheet since the approved
-    // visual reference (2026-12-24): the header bar of its three
-    // IME previews — the state word with its dot at the leading
-    // edge, the AI Fix cluster at the trailing one. The bar is
-    // the keys' quieter glass at the key squircle, one more
-    // glass-on-glass piece of the same sheet. The reference's
-    // model name and timer capsule are not painted: the state
-    // carries neither (ImeUiState), and adding them is service
-    // state work, not paint.
+    // The row rides in its own sheet since the approved visual
+    // reference (2026-12-24): the header bar of its three IME
+    // previews — the state word with its dot at the leading
+    // edge, the AI Fix cluster at the trailing one. Wave 5
+    // (§3.19) seats the bar on the design's container step
+    // (#1E262B / #EBF1EC) at the key squircle — one step quieter
+    // than the sheet it rides on. The reference's model name
+    // and timer capsule are not painted: the state carries
+    // neither (ImeUiState), and adding them is service state
+    // work, not paint.
     AuraSurface(
         shape = AuraSquircleSmall,
+        containerColor = if (LocalAuraDarkTheme.current) {
+            SurfaceContainerDark
+        } else {
+            SurfaceContainerLight
+        },
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
@@ -278,16 +291,19 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // The layout's MaterialSwitch carries its label as the switch's
-            // own text; the Material3 Switch has no text slot, so the label
-            // rides beside it — same string, same styles.
+            // The label rides beside the switch — same string,
+            // same styles as it had beside the stock switch. The
+            // switch itself is the kit's since wave 5 (§3.19
+            // prescribes the seat's switch as AuraSwitch, the
+            // wave-3 remainder this row carried): same callback,
+            // same enabled rule.
             Text(
                 text = stringResource(R.string.ime_ai_fix_toggle),
                 modifier = Modifier.padding(end = 4.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
             )
-            Switch(
+            AuraSwitch(
                 checked = state.ppChecked,
                 onCheckedChange = callbacks.onPpToggle,
                 enabled = state.ppEnabled,
@@ -332,7 +348,9 @@ private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .alpha(if (enabled) 1f else 0.38f)
+            // §3.19's dimming for the off state: 0.45 (the rows
+            // rendered at 0.38 until wave 5).
+            .alpha(if (enabled) 1f else 0.45f)
             .semantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -386,6 +404,21 @@ private fun ImeRegisterRow(state: ImeUiState, callbacks: ImeCallbacks) {
  * was underneath. The cancel moved up to the status row's leading
  * edge (see [ImeStatusRow]). The record surface below keeps its
  * whole-surface tap, its halo and its hint exactly as before.
+ *
+ * Wave 5 (§3.19) seats the waveform in the horizontal acoustic
+ * well — and settles the strip's named reading: the bubble's
+ * seed does not cover this strip, but §2.6 describes ONE shared
+ * waveform for the bubble, Recognize, the IME and the mic test,
+ * at the fixed geometry the fidelity piece fixed for the
+ * centre visor (11 bars of 3 dp, 4 dp gaps, the 73 dp row,
+ * heights 7–24 dp). This strip takes that reading through
+ * [BubbleWaveform]'s own parameterisation — same component,
+ * same level envelope, the seed's measurements — in the mark
+ * green while recording and in the processing mint, dimmed,
+ * while a result is in flight (§2.6's processing register).
+ * The strip it replaces (the full-width derived 9-bar geometry
+ * at 36 dp) was this surface's local dialect of the same
+ * component, not a different component with a different job.
  */
 @Composable
 private fun ImeStatePanel(
@@ -413,15 +446,37 @@ private fun ImeStatePanel(
     ) {
         Text(text = state.statusText, style = wordStyle, color = wordColor)
         Spacer(Modifier.height(AuraStateGeometry.WordSignalSpacing))
-        BubbleWaveform(
-            level = audioLevel,
-            dimmed = !state.recording,
-            active = windowVisible && state.recording,
-            recording = state.recording,
+        // The waveform's acoustic well (§3.19): the carved strip
+        // at 44 dp, the wave centred in it at the seed's fixed
+        // geometry (see the panel's doc for the reading).
+        AuraAcousticChamber(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp),
-        )
+                .height(44.dp),
+            wellInset = 4.dp,
+            outerShape = AuraSquircleSmall,
+            wellShape = AuraSquircleShape(18.dp, 3.5f),
+        ) {
+            BubbleWaveform(
+                level = audioLevel,
+                dimmed = !state.recording,
+                active = windowVisible && state.recording,
+                recording = state.recording,
+                barColor = if (state.recording) {
+                    AuraBubbleTokens.BrandPrimary
+                } else {
+                    AuraDesignTokens.Acoustic.ProcessingGlow
+                },
+                barCount = AuraBubbleTokens.WaveBarCount,
+                barWidth = AuraBubbleTokens.WaveBarWidth,
+                barGap = AuraBubbleTokens.WaveBarGap,
+                minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
+                maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(AuraBubbleTokens.WaveWidth, AuraBubbleTokens.WaveHeight),
+            )
+        }
     }
 }
 
@@ -433,15 +488,24 @@ private fun ImePartialCard(partialText: String) {
     LaunchedEffect(partialText) {
         scrollState.scrollTo(scrollState.maxValue)
     }
-    // The dictation card in the bar's own glass (it was
-    // `bg_dictation_card`: a flat container fill at 28 dp with an
-    // outline hairline — the recipe's tint and edge are its V6
-    // spelling, at the furniture squircle).
+    // The dictation card (it was `bg_dictation_card`: a flat
+    // container fill at 28 dp with an outline hairline). Wave 5
+    // (§3.19) seats it on the surface well — the acoustic well
+    // colour in dark, the clean inset white in light — at the
+    // 16 dp squircle, with the elevated tier's hairline (whose
+    // dark gradient ends on the design's outline-variant colour,
+    // the border the seat names).
     AuraSurface(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
             .padding(bottom = 4.dp),
+        shape = AuraSquircleSmall,
+        containerColor = if (LocalAuraDarkTheme.current) {
+            AuraDesignTokens.Acoustic.Well
+        } else {
+            SurfaceContainerLowestLight
+        },
     ) {
         Box(
             Modifier
@@ -491,40 +555,51 @@ private fun ImeRecordSurface(
         contentAlignment = Alignment.Center,
     ) {
         ImeMicHalo(level = audioLevel, active = windowVisible && state.recording)
-        // The record button's state paint: since V6R it is the
-        // panel's only working action — green, tap, red, tap,
-        // green, and the second tap is the stop-and-process the
-        // panel's removed check used to spell out. At rest the
-        // polish pass (audit §2 · E1) gives it Mountain's measured
-        // primary surface — the left-to-right gradient sampled
-        // from its rendered captures, never a flat fill — with
-        // the dark `onPrimary` content Mountain puts on that
-        // gradient. While recording the flat error red and
-        // `onError` stand exactly as they were: state semantics,
-        // not skin, and Mountain has no counterpart to measure.
-        val iconColor =
-            if (state.recording) MaterialTheme.colorScheme.onError
-            else MaterialTheme.colorScheme.onPrimary
-        Box(
-            modifier = Modifier
-                .size(84.dp)
-                .clip(AuraSquircleShape(24.dp))
-                .then(
-                    if (state.recording) {
-                        Modifier.background(MaterialTheme.colorScheme.error)
-                    } else {
-                        Modifier.background(PrimaryGradientBrush)
-                    },
-                ),
-            contentAlignment = Alignment.Center,
+        // The record tile's state paint: since V6R it is the
+        // panel's only working action — tap, tap, and the second
+        // tap is the stop-and-process the panel's removed check
+        // used to spell out. Wave 5 (§3.19) makes the tile the
+        // acoustic chamber of §2.3's record row (84 dp, well
+        // inset 6 dp to the 72 dp well at exponent 3.5): at rest
+        // the mic (or the headset) at 38 dp in the mark green on
+        // the carved well; while recording the chamber takes the
+        // delivered register — confirmation well, the deep
+        // affirmative bezel — and the glyph becomes the confirm
+        // check in its pale green, the bubble's language for the
+        // same moment. The gradient the tile wore at rest and
+        // the flat error red it wore while recording retire
+        // with this seating.
+        AuraAcousticChamber(
+            modifier = Modifier.size(84.dp),
+            wellInset = 6.dp,
+            outerShape = AuraSquircleRecord,
+            wellShape = AuraSquircleShape(36.dp, 3.5f),
+            confirmed = state.recording,
+            bezelColor = if (state.recording) {
+                AuraDesignTokens.Affirmative.Container
+            } else {
+                AuraDesignTokens.Acoustic.Bezel
+            },
         ) {
             Icon(
                 painter = painterResource(
-                    if (state.headsetIcon) R.drawable.ic_headset else R.drawable.ic_mic,
+                    if (state.recording) {
+                        R.drawable.ic_check
+                    } else if (state.headsetIcon) {
+                        R.drawable.ic_headset
+                    } else {
+                        R.drawable.ic_mic
+                    },
                 ),
                 contentDescription = null,
-                modifier = Modifier.size(44.dp),
-                tint = iconColor,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(38.dp),
+                tint = if (state.recording) {
+                    AuraBubbleTokens.ConfirmGlyph
+                } else {
+                    AuraBubbleTokens.BrandPrimary
+                },
             )
         }
         Text(
@@ -541,15 +616,21 @@ private fun ImeRecordSurface(
 }
 
 /**
- * `MicLevelView` ported to a Canvas: two concentric discs around the
- * record circle, radii and alphas exactly the view's —
- * `r = min/2 · (0.42 + 0.28 · level)`, inner alpha `45 + 90 · level`,
- * outer disc at `1.25 r` with alpha `16 + 40 · level`, in the theme's
- * primary. The view eases toward the target over 60 ms with a
- * ValueAnimator; `animateFloatAsState(tween(60))` is the same ease.
- * When the window is hidden or no session is live the level is drawn
- * as-is with no animation in flight — a hidden IME window must not
- * keep a frame loop alive (host risk: hide does not detach).
+ * `MicLevelView` ported to a Canvas: two concentric discs around
+ * the record tile, radii exactly the view's —
+ * `r = min/2 · (0.42 + 0.28 · level)`, outer disc at `1.25 r` —
+ * in the invariant mark green. The view eases toward the target
+ * over 60 ms with a ValueAnimator; `animateFloatAsState(tween(60))`
+ * is the same ease. When the window is hidden or no session is
+ * live the level is drawn as-is with no animation in flight — a
+ * hidden IME window must not keep a frame loop alive (host risk:
+ * hide does not detach).
+ *
+ * The alphas are the view's ramps (inner `45 + 90 · level`,
+ * outer `16 + 40 · level`) until a session is live; while one
+ * is, §3.19 calibrates the halo to a steady glow — inner disc
+ * at 14 %, outer at 6 % of the mark green — and the radii alone
+ * keep the level's motion, the waveform being the readout.
  */
 @Composable
 private fun ImeMicHalo(level: Float, active: Boolean) {
@@ -559,7 +640,7 @@ private fun ImeMicHalo(level: Float, active: Boolean) {
         label = "imeMicLevel",
     )
     val shown = if (active) animated else level.coerceIn(0f, 1f)
-    val color = MaterialTheme.colorScheme.primary
+    val color = AuraBubbleTokens.BrandPrimary
     Canvas(modifier = Modifier.size(132.dp)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -569,13 +650,13 @@ private fun ImeMicHalo(level: Float, active: Boolean) {
             color = color,
             radius = r * 1.25f,
             center = Offset(cx, cy),
-            alpha = (16 + 40 * shown) / 255f,
+            alpha = if (active) 0.06f else (16 + 40 * shown) / 255f,
         )
         drawCircle(
             color = color,
             radius = r,
             center = Offset(cx, cy),
-            alpha = (45 + 90 * shown) / 255f,
+            alpha = if (active) 0.14f else (45 + 90 * shown) / 255f,
         )
     }
 }
@@ -624,13 +705,17 @@ private fun ImeKeyRow(callbacks: ImeCallbacks) {
 /**
  * One key of the bar: a squircle piece of the bar's own surface
  * (DV-6.8 · K1 — the one-material detail the piece had to
- * resolve). The key is an [AuraSurface] at the elevated tier
- * with the key squircle ([AuraSquircleSmall]): over the bar's
- * floating sheet the second layer steps the tone once, and the
- * piece is read by its tier's 1 dp hairline — never by a second
- * material or a foreign colour. The press feedback lives inside
- * the surface, so the ripple is clipped by the squircle like
- * the paint is. 48 dp tall, as the keys have always been
+ * resolve). The key is an [AuraSurface] with the key squircle
+ * ([AuraSquircleSmall]): over the bar's floating sheet the
+ * second layer steps the tone once, and the piece is read by
+ * its tier's 1 dp hairline — never by a second material or a
+ * foreign colour. Wave 5 (§3.19) names the keys' fill: the
+ * container-highest step in dark (#273136) and the
+ * container-high step in light (#E2EAE4) — the design's hexes;
+ * its role name and its light hex name different steps of the
+ * scale, and the hex is the design. The press feedback lives
+ * inside the surface, so the ripple is clipped by the squircle
+ * like the paint is. 48 dp tall, as the keys have always been
  * (`min_touch_target`).
  */
 @Composable
@@ -641,6 +726,11 @@ private fun ImeKeyGlass(
     AuraSurface(
         modifier = modifier.height(48.dp),
         shape = AuraSquircleSmall,
+        containerColor = if (LocalAuraDarkTheme.current) {
+            SurfaceContainerHighestDark
+        } else {
+            SurfaceContainerHighLight
+        },
         content = content,
     )
 }

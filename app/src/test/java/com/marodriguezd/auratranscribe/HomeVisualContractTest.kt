@@ -53,12 +53,14 @@ class HomeVisualContractTest {
         assertFalse(source.contains("R.string.home_start_steps"))
         // The DV hero's theme geometry stays out of the theme:
         // the ring's measured constants and its interior brush
-        // are gone, while the gradient itself stays — the IME
-        // paints its rest surface with it.
+        // are gone. The gradient the hero once shared with the
+        // IME's rest surface is gone too since wave 5: the IME
+        // tile — its last consumer — moved to the acoustic
+        // chamber (§3.19), and the tokens retired with it (the
+        // absence is pinned in ImeVisualContractTest).
         val colors = mainSource("ui/theme/Color.kt")
         assertFalse(colors.contains("HeroInteriorBrush"))
-        assertTrue(colors.contains("PrimaryGradientStart = Color(0xFFA3D58F)"))
-        assertTrue(colors.contains("PrimaryGradientBrush"))
+        assertFalse(colors.contains("PrimaryGradientBrush"))
     }
 
     @Test

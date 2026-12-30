@@ -1,6 +1,5 @@
 package com.marodriguezd.auratranscribe.ui.theme
 
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // The Verdigrís Acústico palette (LENGUAJE.md §2.1, the closed
@@ -128,30 +127,9 @@ val StatusPillSurfaceLight = Color(0xFFD3EFE4)
 val SurfaceSubControlDark = Color(0xFF1B2327)
 val SurfaceSubControlLight = Color(0xFFEBF1EC)
 
-// The expressive gradient of the large primary surfaces — the
-// Home hero disc, and the IME's record surface at rest (its other
-// consumer, in its own pass). Sampled from Project Mountain's
-// rendered device captures (the polish audit of 2026-12-19): its
-// large «Iniciar Sesión» button runs left to right #A3D58F →
-// #95D69D → #88D8AC, and its flat buttons are the scheme primary
-// with dark content over them. The pair is adopted because the
-// house scheme's own primary/secondary ends are iso-luminant
-// (both ≈ 190 measured on the maintainer's capture), so a
-// gradient built from them has no light step and reads flat; the
-// sampled ends step down in luminance and model the surface.
-// Content over the gradient is dark — Mountain's measured
-// #123802, the dark scheme's onPrimary — never white. The
-// literals are scheme-invariant: the gradient is a brand surface,
-// not a scheme role, and Mountain has no sampled light render
-// (the DV-5 L2 derivation governs the scheme roles, not this
-// pair). Its retirement is wave 5's (§5), when the listening
-// surfaces move to the acoustic chamber.
-val PrimaryGradientStart = Color(0xFFA3D58F)
-val PrimaryGradientMid = Color(0xFF95D69D)
-val PrimaryGradientEnd = Color(0xFF88D8AC)
-val PrimaryGradientContent = Color(0xFF123802)
-
-// The gradient as Mountain paints it: horizontal, left to right.
-val PrimaryGradientBrush: Brush = Brush.horizontalGradient(
-    listOf(PrimaryGradientStart, PrimaryGradientMid, PrimaryGradientEnd),
-)
+// Mountain's measured primary gradient (#A3D58F → #95D69D →
+// #88D8AC, the polish audit of 2026-12-19) lived here until
+// wave 5: its last consumer, the IME's record tile, moved to
+// the acoustic chamber (§3.19), and the tokens retired with
+// it, as this file's own note foresaw. The Home hero the
+// comment once named had already left it in wave 4.
