@@ -434,6 +434,8 @@
 
     <!-- Voice popup (RecognizeActivity) -->
     <string name="rec_mic_permission_required">Microphone permission required.\nYou can grant it in the system settings for this app.</string>
+    <string name="rec_mic_permission_title">Microphone permission needed</string>
+    <string name="rec_mic_permission_settings">Settings</string>
     <string name="rec_listening_tap_stop">Listening… (tap to stop)</string>
     <string name="rec_processing">Processing…</string>
     <string name="rec_refining">Refining…</string>

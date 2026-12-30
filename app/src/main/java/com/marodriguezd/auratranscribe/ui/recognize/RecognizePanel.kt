@@ -38,10 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
+import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraAcousticChamber
 import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraHeadlineFamily
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextDark
+import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubDark
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBadge
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBlock
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
@@ -102,6 +105,18 @@ private val RecognizeStateWord = TextStyle(
  * chamber's waveform is this surface's listening readout now, and
  * the route glyph keeps its seats on the IME record surface and
  * the Settings mic test.
+ *
+ * The permission presentations are the state grammar's too
+ * (§2.6, the R-05 correction — [RecognizePermissionUiState]):
+ * while the system prompt is open the panel waits in the quiet
+ * READY register, never anticipating the error; denied, it
+ * settles on the ERROR register — the brief permission header
+ * in Syne tinted with the error text colour over the
+ * explanatory body in Inter `bodyMedium` on the subdued
+ * on-surface step, the chamber and the confirm tile withdrawn
+ * (nothing here can be confirmed, and no live bars may pretend
+ * a session exists), leaving the close tile and the direct
+ * way out to the system settings the body names.
  */
 @Composable
 fun RecognizePanel(
@@ -113,6 +128,9 @@ fun RecognizePanel(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
+    permissionState: RecognizePermissionUiState =
+        RecognizePermissionUiState.NONE,
+    onOpenSettings: () -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -141,13 +159,30 @@ fun RecognizePanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = statusText,
+                        text = when (permissionState) {
+                            RecognizePermissionUiState.DENIED ->
+                                stringResource(
+                                    R.string.rec_mic_permission_title
+                                )
+                            RecognizePermissionUiState.PROMPTING ->
+                                stringResource(R.string.status_ready)
+                            RecognizePermissionUiState.NONE -> statusText
+                        },
                         modifier = Modifier.weight(1f),
                         style = RecognizeStateWord,
-                        color = when {
-                            recording -> MaterialTheme.colorScheme.primary
-                            processing -> MaterialTheme.colorScheme.secondary
-                            else -> MaterialTheme.colorScheme.onSurface
+                        color = when (permissionState) {
+                            RecognizePermissionUiState.DENIED ->
+                                ErrorTextDark
+                            RecognizePermissionUiState.PROMPTING ->
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            RecognizePermissionUiState.NONE -> when {
+                                recording ->
+                                    MaterialTheme.colorScheme.primary
+                                processing ->
+                                    MaterialTheme.colorScheme.secondary
+                                else ->
+                                    MaterialTheme.colorScheme.onSurface
+                            }
                         },
                     )
                     if (languageTag != null) {
@@ -166,73 +201,142 @@ fun RecognizePanel(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RecognizeActionTile(
-                        containerColor = AuraBubbleTokens.SurfaceCancel,
-                        borderColors = AuraBubbleTokens.BorderCancel,
-                        glyphRes = R.drawable.ic_close,
-                        glyphTint = AuraBubbleTokens.CancelGlyph,
-                        contentDescription = stringResource(R.string.action_close),
-                        onClick = onCancel,
+                if (permissionState == RecognizePermissionUiState.DENIED) {
+                    RecognizePermissionDeniedBody(
+                        onCancel = onCancel,
+                        onOpenSettings = onOpenSettings,
                     )
-                    Spacer(Modifier.width(12.dp))
-                    AuraAcousticChamber(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp),
-                        wellInset = 8.dp,
-                        outerShape = AuraSquircleBlock,
-                        wellShape = AuraSquircleShape(28.dp, 3.5f),
-                    ) {
-                        BubbleWaveform(
-                            level = level,
-                            dimmed = processing,
-                            active = recording,
-                            recording = recording,
-                            barColor = if (processing) {
-                                AuraDesignTokens.Acoustic.ProcessingGlow
-                            } else {
-                                AuraBubbleTokens.BrandPrimary
-                            },
-                            barCount = AuraBubbleTokens.WaveBarCount,
-                            barWidth = AuraBubbleTokens.WaveBarWidth,
-                            barGap = AuraBubbleTokens.WaveBarGap,
-                            minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
-                            maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(
-                                    AuraBubbleTokens.WaveWidth,
-                                    AuraBubbleTokens.WaveHeight,
-                                ),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    RecognizeActionTile(
-                        containerColor = if (processing) {
-                            AuraBubbleTokens.SurfaceConfirmBusy
-                        } else {
-                            AuraBubbleTokens.SurfaceConfirm
-                        },
-                        borderColors = if (processing) {
-                            AuraBubbleTokens.BorderConfirmBusy
-                        } else {
-                            AuraBubbleTokens.BorderConfirm
-                        },
-                        glyphRes = R.drawable.ic_check,
-                        glyphTint = if (processing) {
-                            AuraBubbleTokens.ConfirmGlyphBusy
-                        } else {
-                            AuraBubbleTokens.ConfirmGlyph
-                        },
-                        contentDescription = stringResource(R.string.action_stop),
-                        onClick = onConfirm,
+                } else {
+                    RecognizeAcousticRow(
+                        level = level,
+                        recording = recording,
+                        processing = processing,
+                        onCancel = onCancel,
+                        onConfirm = onConfirm,
                     )
                 }
             }
+        }
+    }
+}
+
+/** The panel's acoustic row (§3.11): the cancel tile, the
+ * concentric chamber with the shared waveform, and the confirm
+ * tile — the session's working face, shown in every state but
+ * the denied one. */
+@Composable
+private fun RecognizeAcousticRow(
+    level: Float,
+    recording: Boolean,
+    processing: Boolean,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RecognizeActionTile(
+            containerColor = AuraBubbleTokens.SurfaceCancel,
+            borderColors = AuraBubbleTokens.BorderCancel,
+            glyphRes = R.drawable.ic_close,
+            glyphTint = AuraBubbleTokens.CancelGlyph,
+            contentDescription = stringResource(R.string.action_close),
+            onClick = onCancel,
+        )
+        Spacer(Modifier.width(12.dp))
+        AuraAcousticChamber(
+            modifier = Modifier
+                .weight(1f)
+                .height(56.dp),
+            wellInset = 8.dp,
+            outerShape = AuraSquircleBlock,
+            wellShape = AuraSquircleShape(28.dp, 3.5f),
+        ) {
+            BubbleWaveform(
+                level = level,
+                dimmed = processing,
+                active = recording,
+                recording = recording,
+                barColor = if (processing) {
+                    AuraDesignTokens.Acoustic.ProcessingGlow
+                } else {
+                    AuraBubbleTokens.BrandPrimary
+                },
+                barCount = AuraBubbleTokens.WaveBarCount,
+                barWidth = AuraBubbleTokens.WaveBarWidth,
+                barGap = AuraBubbleTokens.WaveBarGap,
+                minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
+                maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(
+                        AuraBubbleTokens.WaveWidth,
+                        AuraBubbleTokens.WaveHeight,
+                    ),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        RecognizeActionTile(
+            containerColor = if (processing) {
+                AuraBubbleTokens.SurfaceConfirmBusy
+            } else {
+                AuraBubbleTokens.SurfaceConfirm
+            },
+            borderColors = if (processing) {
+                AuraBubbleTokens.BorderConfirmBusy
+            } else {
+                AuraBubbleTokens.BorderConfirm
+            },
+            glyphRes = R.drawable.ic_check,
+            glyphTint = if (processing) {
+                AuraBubbleTokens.ConfirmGlyphBusy
+            } else {
+                AuraBubbleTokens.ConfirmGlyph
+            },
+            contentDescription = stringResource(R.string.action_stop),
+            onClick = onConfirm,
+        )
+    }
+}
+
+/** The denied state's body (§2.6's ERROR register): the
+ * explanatory text in Inter `bodyMedium` on the subdued
+ * on-surface step under the header's error-tinted word, then
+ * the only two actions the state owns — the close tile at its
+ * seat and the direct way out to the system settings where
+ * the permission can be granted. No chamber, no confirm tile:
+ * there is no session to confirm. */
+@Composable
+private fun RecognizePermissionDeniedBody(
+    onCancel: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.rec_mic_permission_required),
+        style = MaterialTheme.typography.bodyMedium,
+        color = OnSurfaceSubDark,
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RecognizeActionTile(
+            containerColor = AuraBubbleTokens.SurfaceCancel,
+            borderColors = AuraBubbleTokens.BorderCancel,
+            glyphRes = R.drawable.ic_close,
+            glyphTint = AuraBubbleTokens.CancelGlyph,
+            contentDescription = stringResource(R.string.action_close),
+            onClick = onCancel,
+        )
+        Spacer(Modifier.weight(1f))
+        AuraSecondaryButton(onClick = onOpenSettings) {
+            Text(
+                text = stringResource(
+                    R.string.rec_mic_permission_settings
+                ),
+            )
         }
     }
 }
