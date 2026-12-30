@@ -56,4 +56,24 @@ class AboutVisualContractTest {
         assertTrue(screen.contains("AuraT3Type.MonoLicense"))
         assertTrue(screen.contains(".padding(12.dp)"))
     }
+
+    @Test
+    fun theScreenConsumesTheSystemBarInsets() {
+        // R-04 (reaudit 2): the activity draws edge to edge, so
+        // the screen wraps its list in the house Scaffold with
+        // the systemBars ∪ displayCutout insets — the union
+        // NotesScreen and LiveSubtitleScreen consume — and the
+        // list applies the scaffold's padding, keeping the back
+        // arrow's 48 dp target below the status bar and the
+        // last lines above the gesture pill.
+        val screen = screenSource()
+        assertTrue(screen.contains("Scaffold("))
+        assertTrue(
+            screen.contains(
+                "contentWindowInsets = " +
+                    "WindowInsets.systemBars.union(WindowInsets.displayCutout)"
+            )
+        )
+        assertTrue(screen.contains(".padding(padding)"))
+    }
 }
