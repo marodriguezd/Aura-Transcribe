@@ -2,19 +2,11 @@ package com.marodriguezd.auratranscribe
 
 /** Theme tokens the floating overlay picks for each session state. */
 object OverlayTheming {
-    /** With live cross-window blur the surface can stay light; the blur does the legibility work. */
-    const val CARD_ALPHA_WITH_BLUR: Int = 192
-
-    /**
-     * No blur means the card sits directly over arbitrary third-party content:
-     * keep it near-opaque so small dictated text never competes with what is behind.
-     */
-    const val CARD_ALPHA_SCRIM: Int = 240
-
-    @JvmStatic
-    fun cardSurfaceAlpha(expanded: Boolean, blur: Boolean): Int {
-        return if (expanded) (if (blur) CARD_ALPHA_WITH_BLUR else CARD_ALPHA_SCRIM) else 255
-    }
+    // The card's surface-alpha verdict (cardSurfaceAlpha and its
+    // two constants) retired in wave 4 of the Verdigrís Acústico
+    // language, with the bubble window's blur: the Ruta B card is
+    // opaque and its state carries no alpha. What remains here
+    // is the View-era attribute picks the service still consults.
 
     @JvmStatic
     fun bubbleIconRes(bluetooth: Boolean): Int {

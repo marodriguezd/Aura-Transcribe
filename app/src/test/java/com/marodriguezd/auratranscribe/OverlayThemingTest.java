@@ -6,19 +6,8 @@ import static org.junit.Assert.assertEquals;
 
 public class OverlayThemingTest {
 
-    @Test
-    public void anExpandedCardUsesTheBlurOrScrimAlpha() {
-        assertEquals(OverlayTheming.CARD_ALPHA_WITH_BLUR,
-                OverlayTheming.cardSurfaceAlpha(true, true));
-        assertEquals(OverlayTheming.CARD_ALPHA_SCRIM,
-                OverlayTheming.cardSurfaceAlpha(true, false));
-    }
-
-    @Test
-    public void aCollapsedPillIsFullyOpaque() {
-        assertEquals(255, OverlayTheming.cardSurfaceAlpha(false, true));
-        assertEquals(255, OverlayTheming.cardSurfaceAlpha(false, false));
-    }
+    // The cardSurfaceAlpha tests retired with the verdict itself
+    // in wave 4: the Ruta B card is opaque and carries no alpha.
 
     @Test
     public void bluetoothSwapsTheBubbleGlyph() {

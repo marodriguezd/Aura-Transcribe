@@ -35,9 +35,6 @@ import com.marodriguezd.auratranscribe.ui.bubble.BubbleCardState
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleComposeHost
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleOverlayRoot
 import com.marodriguezd.auratranscribe.ui.bubble.BubblePillState
-import com.marodriguezd.auratranscribe.ui.theme.GlassBlurPolicy
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowBlur
-import com.marodriguezd.auratranscribe.ui.theme.GlassWindowKind
 import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
@@ -989,45 +986,18 @@ class FloatingOverlayService : Service() {
                 params.y = mBubbleY
             }
 
-            applyWindowBlur(expanded)
             mWindowManager?.updateViewLayout(mOverlayView, params)
         } catch (t: Throwable) {
             Log.w(TAG, "resizeWindow failed", t)
         }
     }
 
-    /**
-     * The window's blur-behind, decided by the visual phase's
-     * [GlassBlurPolicy] and applied by [GlassWindowBlur] (V5): an
-     * overlay window blurs what sits behind it when the platform
-     * offers cross-window blur (API 31+ and the device's blur
-     * setting on), at the kit's radius; otherwise the flag and the
-     * radius stay cleared and the glass tint stands alone — the
-     * tint paints identically under both mechanisms, so the
-     * switch is invisible. Blur stays an expanded-card property,
-     * as in the View era: the resting pill's glass is the tint
-     * alone. The card's surface alpha follows the same verdict
-     * through [OverlayTheming.cardSurfaceAlpha], as before.
-     */
-    private fun applyWindowBlur(expanded: Boolean) {
-        val params = mParams ?: return
-        val radiusPx = if (expanded) {
-            GlassBlurPolicy.blurBehindRadiusPx(
-                GlassWindowKind.OVERLAY,
-                Build.VERSION.SDK_INT,
-                GlassWindowBlur.isCrossWindowBlurAvailable(this),
-                resources.displayMetrics.density,
-            )
-        } else {
-            0
-        }
-        GlassWindowBlur.apply(params, radiusPx)
-        applyCardSurfaceAlpha(OverlayTheming.cardSurfaceAlpha(expanded, radiusPx > 0))
-    }
-
-    private fun applyCardSurfaceAlpha(alpha: Int) {
-        pushCardState { it.copy(surfaceAlpha = alpha) }
-    }
+    // The bubble window carries no blur-behind since wave 4 of
+    // the Verdigrís Acústico language (§3.21, seam 4): the Ruta B
+    // family is opaque, so the window never takes FLAG_BLUR_BEHIND
+    // and the card state carries no surface alpha. The blur policy
+    // and its applier remain for the subtitle strip and the IME
+    // until their own wave retires them there.
 
     internal fun isTouchExplorationEnabled(): Boolean {
         try {
@@ -2095,12 +2065,11 @@ class FloatingOverlayService : Service() {
         mViewIsNight = ThemePrefs.isNight(night)
         // No re-inflation and no copyChrome: the chrome lives in the
         // host's state (status, switch, strip, mode, tutorial, insert),
-        // so a theme change is the darkTheme push (spike R2) plus the
-        // blur re-derivation. Alpha, position, resting and scope-hidden
-        // survive untouched because nothing is removed or re-added.
+        // so a theme change is the darkTheme push (spike R2) alone.
+        // Alpha, position, resting and scope-hidden survive untouched
+        // because nothing is removed or re-added.
         mHost?.darkTheme?.value = mViewIsNight
         refreshChrome()
-        applyWindowBlur(isPanelVisible())
 
         scheduleInactivityTimer()
     }
