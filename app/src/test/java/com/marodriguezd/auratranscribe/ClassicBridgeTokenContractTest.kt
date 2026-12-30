@@ -620,4 +620,66 @@ class ClassicBridgeTokenContractTest {
             guide.contains("AuraSquircleDrawable.dialogPanel(activity)")
         )
     }
+
+    @Test
+    fun reaudit3PostProcessButtonSeatsKeepTheFoldFloor() {
+        // Neon re-audit nº 3, R-11 — the latent remainder the
+        // fresh critique of this piece caught (HIGH-1): the
+        // fold is geometric. A button seat on applyButton
+        // wears the 24 dp span on both ends of its height, so
+        // below 48 dp of height Material's path provider gets
+        // negative-length vertical edges and folds the path —
+        // the disclosure CTA's near-circular arc and stroke
+        // spur, unmeasured on this screen because re-audit
+        // nº 3 did not recapture it. Every seat on the
+        // activity's applyButton list must therefore carry
+        // the 48 dp floor in the layout (the minHeight dimen,
+        // or an explicit layout_height at or above it); the
+        // list is read from the activity itself, so a seat
+        // added there without the floor fails here too.
+        val dimens = RepoSource.read("app/src/main/res/values/dimens.xml")
+        assertTrue(
+            dimens.contains(
+                "<dimen name=\"min_touch_target\">48dp</dimen>"
+            )
+        )
+        val activity = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "PostProcessSettingsActivity.kt"
+        )
+        val seatList = activity
+            .substringAfter("private fun applyLameCorners()")
+            .substringBefore("AuraLameShapes.applyButton(it)")
+        val seatIds = Regex("""R\.id\.(\w+)""")
+            .findAll(seatList)
+            .map { it.groupValues[1] }
+            .toList()
+        assertTrue(
+            "the applyButton seat list must not read empty",
+            seatIds.isNotEmpty(),
+        )
+        val layout = RepoSource.read(
+            "app/src/main/res/layout/activity_post_process_settings.xml"
+        )
+        val height = Regex("""android:layout_height="([0-9.]+)dp"""")
+        for (id in seatIds) {
+            val marker = "android:id=\"@+id/$id\""
+            val at = layout.indexOf(marker)
+            assertTrue("layout must carry the seat $id", at >= 0)
+            val block = layout.substring(
+                layout.lastIndexOf('<', at),
+                layout.indexOf("/>", at) + 2,
+            )
+            val explicit = height.find(block)
+                ?.groupValues?.get(1)?.toFloat()
+            assertTrue(
+                "applyButton seat $id must carry the 48 dp fold " +
+                    "floor (minHeight=@dimen/min_touch_target or " +
+                    "an explicit layout_height >= 48dp)",
+                block.contains(
+                    "android:minHeight=\"@dimen/min_touch_target\""
+                ) || (explicit != null && explicit >= 48f),
+            )
+        }
+    }
 }

@@ -83,8 +83,15 @@ class AuraLameCornerTreatment(
  * arc and a straight stroke spur at both vertical edges. That
  * seat wears AuraSquircleDrawable.primaryButtonBackground
  * instead, whose path caps each axis' span at half the seat.
- * The seats remaining here (PostProcess buttons and cards,
- * the snippets FAB) keep spans that fit their short axes.
+ * The seats remaining here are accounted for against that
+ * same threshold — a seat folds when its short axis falls
+ * below two spans: every PostProcess button on applyButton
+ * carries the 48 dp minHeight floor in its layout, exactly
+ * twice the 24 dp span (a zero-length edge, the same exact
+ * fit as the snippets FAB: 28 dp span on the standard 56 dp
+ * seat), and the PostProcess cards on applyCard stand at
+ * least 80 dp tall against the 76 dp two-span threshold
+ * of their 38 dp span.
  */
 object AuraLameShapes {
 

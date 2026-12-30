@@ -318,6 +318,7 @@
                             style="@style/Widget.Aura.Button.Secondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:minHeight="@dimen/min_touch_target"
                             android:layout_weight="1"
                             android:text="@string/pp_prompt_new"/>
 
@@ -326,6 +327,7 @@
                             style="@style/Widget.Aura.Button.Secondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:minHeight="@dimen/min_touch_target"
                             android:layout_weight="1"
                             android:layout_marginStart="8dp"
                             android:text="@string/pp_prompt_delete"/>
@@ -390,6 +392,7 @@
                 style="@style/Widget.Aura.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:minHeight="@dimen/min_touch_target"
                 android:text="@string/pp_save"/>
 
             <com.google.android.material.button.MaterialButton
@@ -397,6 +400,7 @@
                 style="@style/Widget.Aura.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:minHeight="@dimen/min_touch_target"
                 android:layout_marginTop="8dp"
                 android:text="@string/pp_test_connection"/>
         </LinearLayout>
