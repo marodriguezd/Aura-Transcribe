@@ -55,7 +55,8 @@ import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubLight
 // both schemes, and §2.8 fixes this component on it. Selection
 // keeps the container register still (the bar's block, the
 // chips' selected state), and the bubble card's own raw button
-// is re-seated with the bubble in wave 4.
+// was re-seated on this shared button with the bubble in
+// wave 4.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
