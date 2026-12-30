@@ -143,6 +143,31 @@ class SubtitleVisualContractTest {
         assertFalse(adapterSource().contains("FLAG_BLUR_BEHIND"))
     }
 
+    private fun screenSource(): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/" +
+            "ui/subtitles/LiveSubtitleScreen.kt"
+    )
+
+    @Test
+    fun theScreenWearsItsWave7Seats() {
+        // §3.9 (wave 7): the screen's headline is the T3 screen
+        // register, the save-SRT action is the house secondary
+        // button (the stock OutlinedButton is gone), the picker
+        // and advanced dialogs are the opaque house dialog, and
+        // the adb commands rest in their well blocks in the
+        // MonoLicense register. The selectors' card was already
+        // the flow monolith; it stays.
+        val screen = screenSource()
+        assertTrue(screen.contains("AuraT3Type.ScreenHeadline"))
+        assertTrue(screen.contains("AuraSecondaryButton("))
+        assertFalse(screen.contains("OutlinedButton"))
+        assertTrue(screen.contains("AuraDialog("))
+        assertFalse(screen.contains("AlertDialog("))
+        assertTrue(screen.contains("AuraT3Type.MonoLicense"))
+        assertTrue(screen.contains("AuraDesignTokens.Acoustic.Well"))
+        assertTrue(screen.contains("tier = AuraSurfaceTier.MonolithFlow"))
+    }
+
     @Test
     fun theStripWearsThePushedHouseTheme() {
         // The host still carries the bubble's pushed-theme flow:

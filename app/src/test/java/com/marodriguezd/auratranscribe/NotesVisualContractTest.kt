@@ -115,4 +115,18 @@ class NotesVisualContractTest {
         assertFalse(source.contains("private fun NoteRow"))
         assertFalse(source.contains("TopAppBar("))
     }
+
+    @Test
+    fun theScreenRestsOnTheN0Canvas() {
+        // §3.7 (wave 7): the background takes the N0 canvas with
+        // its zenithal breath — the activity roots the screen on
+        // the aurora shell and the screen's Scaffold paints
+        // transparent over it, the Models screen's own wiring.
+        val activity = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "NotesActivity.kt"
+        )
+        assertTrue(activity.contains("AuraAuroraShell {"))
+        assertTrue(screenSource().contains("containerColor = Color.Transparent"))
+    }
 }

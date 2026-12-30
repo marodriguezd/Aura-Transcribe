@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.marodriguezd.auratranscribe.ui.about.AboutNotices
 import com.marodriguezd.auratranscribe.ui.about.AboutScreen
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.concurrent.Executors
 
@@ -31,11 +32,13 @@ class AboutActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AuraTheme {
-                AboutScreen(
-                    noticeBlocks = noticeBlocks,
-                    licenses = licenses,
-                    onBack = { finish() },
-                )
+                AuraAuroraShell {
+                    AboutScreen(
+                        noticeBlocks = noticeBlocks,
+                        licenses = licenses,
+                        onBack = { finish() },
+                    )
+                }
             }
         }
         bgExecutor.execute {
