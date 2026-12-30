@@ -121,6 +121,21 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
+    fun actionTilesWearTheSeedsFullQuadrantSpan() {
+        // The capsule's action tiles (cancel, confirm/busy and the
+        // M8 copy tile, all through the one ActionTile) are 48 dp
+        // seats whose Lamé span is the seed's 24 dp quadrant
+        // semi-axis — AuraSquircleSmall capped at h/2, n = 3,7
+        // (SEMILLA-BURBUJA §2). The seat once passed 14 dp, the
+        // token's equivalent radius mistaken for the span, and the
+        // tiles rendered with half the mandated corner depth
+        // (re-audit R-01b, measured on device).
+        val pill = bubbleFile("BubblePill.kt")
+        assertTrue(pill.contains("AuraSquircleShape(24.dp, 3.7f)"))
+        assertFalse(pill.contains("AuraSquircleShape(14.dp"))
+    }
+
+    @Test
     fun pillBodyKeepsOnlyTheCirclesClickable() {
         // The View-era fall-through, restated: the pill body itself
         // installs no gesture handling; the two action circles are
