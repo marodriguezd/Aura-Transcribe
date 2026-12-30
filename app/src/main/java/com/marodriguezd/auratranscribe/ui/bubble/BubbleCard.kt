@@ -32,8 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -123,7 +125,12 @@ fun BubbleCard(
             // The acoustic header band: the well sunk into the
             // card's bezel — the well fill and its carved bevel
             // on the header squircle (§2.3's CardExp row), the
-            // header row inside at its standing 48 dp.
+            // well's radial micro-ambience over the fill (the
+            // same confined glow the pill's chamber and the
+            // house chamber paint in their wells: the primary
+            // at 9 % in the centre, gone by 72 % of the band's
+            // short-side radius), and the header row inside at
+            // its standing 48 dp.
             Box(
                 Modifier
                     .background(
@@ -139,7 +146,22 @@ fun BubbleCard(
                         ),
                         AuraSquircleCardWell,
                     )
-                    .clip(AuraSquircleCardWell),
+                    .clip(AuraSquircleCardWell)
+                    .drawBehind {
+                        val radius = size.minDimension / 2f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0f to AuraBubbleTokens.WellGlowCenter,
+                                    0.72f to Color.Transparent,
+                                ),
+                                center = center,
+                                radius = radius,
+                            ),
+                            radius = radius,
+                            center = center,
+                        )
+                    },
             ) {
                 HeaderRow(state, level, waveformActive, callbacks)
             }
