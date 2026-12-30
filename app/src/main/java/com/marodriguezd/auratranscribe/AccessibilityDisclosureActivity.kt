@@ -48,8 +48,8 @@ class AccessibilityDisclosureActivity : AppCompatActivity() {
         // §3.16 (Neon re-audit nº 3, R-11): the consent button
         // wears the house Lamé corners painted by the drawable
         // itself, not Material's shape drawable. The nº 2 piece
-        // rode the curve on the button's shape model
-        // (AuraLameShapes.applyButton), but at this seat the
+        // rode the curve on the button's shape model (the
+        // AuraLameShapes button seat), but at this seat the
         // 24 dp corner span overlaps the ~40 dp button height
         // inside Material's path provider: the render measured
         // a near-circular arc plus a straight stroke spur at
