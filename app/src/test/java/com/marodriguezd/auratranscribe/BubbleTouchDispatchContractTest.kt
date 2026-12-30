@@ -136,6 +136,35 @@ class BubbleTouchDispatchContractTest {
     }
 
     @Test
+    fun restingSeatReassertsFullAlpha() {
+        // The seed fixes the resting bubble opaque (SEMILLA-BURBUJA
+        // §4.1: bisel opaco, alpha = 1.0f; §4.2: la marca a 10,46:1;
+        // LENGUAJE §1.1: el único material 100 % opaco). No code in
+        // the window may attenuate the resting square: the tokens
+        // are full-alpha literals and the resting composable paints
+        // with no alpha of its own, so the only writers that can
+        // reach the square are the host view's transient fades —
+        // and the dock, the audited resting state, disowns their
+        // residue by re-asserting the full alpha, the touch-down
+        // reset's twin. The window params never take an alpha at
+        // all. Re-audit nº 3 (N-02) measured the docked square at
+        // alpha ≈ 0.30 on device (bezel, well and mark all at
+        // 0,28–0,31 × their tokens) beside a capsule at 100 %.
+        val service = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/FloatingOverlayService.kt"
+        )
+        val dock = service.substringAfter("private fun applyRestingAppearance")
+            .substringBefore("private fun applyPillAppearance")
+        assertTrue(dock.contains("mOverlayView?.alpha = 1.0f"))
+        assertFalse(service.contains("mParams?.alpha"))
+        val pill = bubbleFile("BubblePill.kt")
+        val resting = pill.substringAfter("private fun RestingSquare")
+            .substringBefore("private fun DeliveryCheckGlyph")
+        assertFalse(resting.contains(".alpha("))
+        assertFalse(resting.contains("graphicsLayer"))
+    }
+
+    @Test
     fun pillBodyKeepsOnlyTheCirclesClickable() {
         // The View-era fall-through, restated: the pill body itself
         // installs no gesture handling; the two action circles are

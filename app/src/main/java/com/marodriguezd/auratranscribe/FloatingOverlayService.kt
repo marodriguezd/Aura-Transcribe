@@ -2198,6 +2198,21 @@ class FloatingOverlayService : Service() {
     private fun applyRestingAppearance(isLeft: Boolean) {
         mIsResting = true
         mIsRestingLeft = isLeft
+        // The resting seat owns the window's alpha outright: the
+        // seed fixes the resting bubble at alpha = 1.0f
+        // (SEMILLA-BURBUJA §4.1), so docking re-asserts it here —
+        // the touch-down reset's twin — and no transient fade can
+        // leave a partial alpha standing on the docked square.
+        // The window's only alpha writers are the fades (the
+        // scope's show/hide, the root's enter fade, the delivery
+        // confirmation's), every one of them ends at 1f, and a
+        // fade cancelled mid-flight otherwise keeps its value
+        // until the next touch. Re-audit nº 3 (N-02) measured a
+        // docked resting capture at alpha ≈ 0.30 on device, with
+        // the capsule beside it at full opacity: the dock is the
+        // audited resting state, so this is where any residue is
+        // disowned.
+        mOverlayView?.alpha = 1.0f
         // The painters are gone: the resting surface is derived from
         // the pushed pill state, and the window wraps it.
         updatePillGlyph()
