@@ -35,7 +35,9 @@ class RecognizeActivity : AppCompatActivity() {
     private var statusText by mutableStateOf("")
 
     /** The level feed for the panel's waveform: the writes the
-     *  classic `MicLevelView.setLevel` took. */
+     *  classic `MicLevelView.setLevel` took — the view itself
+     *  was retired in wave 6, when its last consumer (the
+     *  Settings mic test) took the acoustic chamber. */
     private var audioLevel by mutableFloatStateOf(0f)
     private var isRecording by mutableStateOf(false)
     private var resultPending by mutableStateOf(false)

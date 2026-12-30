@@ -88,7 +88,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *
  * State flows live here, not in the composable: the service pushes an
  * [ImeUiState] wherever it wrote the views' fields in the View era,
- * the live audio level wherever it called `MicLevelView.setLevel`
+ * the live audio level wherever it called the classic level
+ * view's `setLevel` (the view was retired in wave 6)
  * (`onAudioLevel`, already posted to the main handler), and the
  * window visibility from its show/hide overrides. The composition
  * only reads. Everything is main-thread confined, exactly like the
