@@ -165,11 +165,13 @@ class ClassicBridgeTokenContractTest {
     )
 
     /** Legacy resources the later waves retire with their
-     * consumers (subtitle strip, bubble): carried, not mapped. */
+     * consumers: carried, not mapped. The bubble's five
+     * (overlay_scrim and family, overlay_pill_hairline) retired
+     * in wave 4 with the dismiss target's re-seat; the subtitle
+     * strip's pair retires in wave 5, and status_ok is a
+     * pre-existing token with no Compose counterpart. */
     private val legacyAllowlist = setOf(
-        "status_ok", "subs_scrim", "subs_scrim_fg", "overlay_scrim",
-        "overlay_scrim_hover", "overlay_scrim_stroke", "overlay_scrim_fg",
-        "overlay_pill_hairline",
+        "status_ok", "subs_scrim", "subs_scrim_fg",
     )
 
     @Test

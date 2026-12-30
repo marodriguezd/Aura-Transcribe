@@ -135,17 +135,12 @@
          dedicated token is the correct model. Has a brighter night variant. -->
     <color name="status_ok">#2E7D32</color>
 
-    <!-- Overlay tokens of the pre-language surfaces (the live-subtitle
-         caption card and the floating bubble's scrims). §3.21 retires
-         them for the design's opaque registers (aura_caption_surface,
-         errorContainer), but their consumers are the subtitle strip
-         and the bubble — waves 5 and 4 — so they stay until those
-         waves re-seat them. -->
+    <!-- Overlay tokens of the pre-language surfaces. The bubble's
+         half (overlay_scrim and family, overlay_pill_hairline)
+         retired in wave 4 with the dismiss target's re-seat into
+         the design's opaque errorContainer register (§3.21); the
+         subtitle strip's pair stays until wave 5 re-seats the
+         caption card on aura_caption_surface. -->
     <color name="subs_scrim">#CC000000</color>
     <color name="subs_scrim_fg">#FFFFFFFF</color>
-    <color name="overlay_scrim">#CC1E1E24</color>
-    <color name="overlay_scrim_hover">#E6B3261E</color>
-    <color name="overlay_scrim_stroke">#40FFFFFF</color>
-    <color name="overlay_scrim_fg">#FFFFFFFF</color>
-    <color name="overlay_pill_hairline">#1FFFFFFF</color>
 </resources>
