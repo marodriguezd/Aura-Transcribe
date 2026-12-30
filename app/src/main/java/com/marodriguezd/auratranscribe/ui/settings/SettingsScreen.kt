@@ -6,7 +6,6 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,24 +38,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.marodriguezd.auratranscribe.AudioDeviceManager
 import com.marodriguezd.auratranscribe.BuildConfig
 import com.marodriguezd.auratranscribe.DeviceMemoryPolicy
 import com.marodriguezd.auratranscribe.LocalePrefs
-import com.marodriguezd.auratranscribe.MicLevelView
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.SubtitlePrefs
+import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
+import com.marodriguezd.auratranscribe.ui.theme.AuraAcousticChamber
+import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleMedium
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /** The Settings destination as MainActivity renders it: every value
  *  the old cards showed, already resolved (the voice status line, the
@@ -138,8 +144,9 @@ private val SUBTITLE_LINE_OPTIONS: List<Pair<Int, Int>> = listOf(
 // right for the pickers and the navigation rows, switches inline.
 // Inside the groups, the old order stands: the voice status and its
 // three actions, the floating card's permission buttons and
-// field-scope switch, the microphone test with its live level view,
-// the six general switches, the backup pair. The state and every
+// field-scope switch, the microphone test with its live level in
+// the acoustic chamber (wave 6), the six general switches, the
+// backup pair. The state and every
 // action stay in MainActivity; this is rendering only, and the
 // lambdas run the old binds' exact writes and flows.
 @Composable
@@ -300,23 +307,40 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(bottom = 12.dp),
                 ) {
-                    Box(Modifier.size(56.dp)) {
-                        AndroidView(
-                            factory = { context -> MicLevelView(context) },
-                            update = { view -> view.setLevel(micLevel) },
-                            modifier = Modifier.size(56.dp),
-                        )
-                        Icon(
-                            painter = painterResource(
-                                if (state.micHeadset) {
-                                    R.drawable.ic_headset
-                                } else {
-                                    R.drawable.ic_mic
-                                }
-                            ),
-                            contentDescription = stringResource(R.string.mic_test_title),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp).align(Alignment.Center),
+                    // Listening seat #5 (§3.5, wave 6): the mic
+                    // test's level leaves the classic level view
+                    // — this seat was its last consumer in the
+                    // app, and the view is retired with it — for
+                    // the acoustic
+                    // chamber: the medium squircle (§2.3 names
+                    // the mic test its own token), the well at
+                    // the 5 dp inset with its n = 3.5 curve, and
+                    // inside it the one live wave of §2.6 at the
+                    // seed's bar geometry, in the mark green on
+                    // the well. The device text beside it still
+                    // names the active device, as it did beside
+                    // the old view.
+                    AuraAcousticChamber(
+                        modifier = Modifier.size(104.dp, 56.dp),
+                        wellInset = 5.dp,
+                        outerShape = AuraSquircleMedium,
+                        wellShape = AuraSquircleShape(18.dp, 3.5f),
+                    ) {
+                        BubbleWaveform(
+                            level = micLevel,
+                            dimmed = false,
+                            barColor = AuraDesignTokens.Acoustic.MarkAndWave,
+                            barCount = AuraBubbleTokens.WaveBarCount,
+                            barWidth = AuraBubbleTokens.WaveBarWidth,
+                            barGap = AuraBubbleTokens.WaveBarGap,
+                            minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
+                            maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(
+                                    AuraBubbleTokens.WaveWidth,
+                                    AuraBubbleTokens.WaveHeight,
+                                ),
                         )
                     }
                     Text(
@@ -534,6 +558,10 @@ fun SettingsScreen(
                                 RadioButton(
                                     selected = state.subtitleLines == lines,
                                     onClick = { onSubtitleLinesChange(lines) },
+                                    colors = RadioButtonDefaults.colors(
+                                        unselectedColor =
+                                            MaterialTheme.colorScheme.outline,
+                                    ),
                                 )
                                 Text(
                                     text = stringResource(labelRes),
@@ -630,7 +658,10 @@ private fun languageLabel(tag: String): String =
 // card (the kit's AuraSurface in its squircle, on the step that
 // reads — flat in the similarity pass, 2026-12-19, glass in the
 // approved visual reference, 2026-12-24, and the opaque monolith
-// since wave 1 of the Verdigrís Acústico language; the voice
+// since wave 1 of the Verdigrís Acústico language; since wave 6
+// the card is the flow tier itself, §3.5's MonolithFlow fill —
+// the surfaceContainer role fill the earlier waves rode on is
+// gone; the voice
 // banner above keeps the filled register redesign A gave it),
 // the controls inside keeping their list form with the card's
 // own inset. The five groups render through this one shape, in
@@ -642,7 +673,11 @@ private fun languageLabel(tag: String): String =
  *  the screen instead. Ready wears the secondary register (the
  *  live colour) with the state sentence as its title and the
  *  active model under it; not ready wears the tertiary
- *  container, the attention register. Its actions are text
+ *  container, the attention register. Since wave 6 the banner
+ *  also wears its state ring (§3.5): the mint hairline of §2.2
+ *  when ready, the amber gradient when incomplete — the one
+ *  seat in Settings the design rings in its state colour, as
+ *  Home's amber card does. Its actions are text
  *  buttons on the banner: Try when ready, Grant when the grant
  *  is missing, Help always. */
 @Composable
@@ -654,6 +689,7 @@ private fun VoiceBanner(
     modifier: Modifier = Modifier,
 ) {
     val ready = state.voiceReady
+    val dark = LocalAuraDarkTheme.current
     val content = if (ready) {
         MaterialTheme.colorScheme.onSecondaryContainer
     } else {
@@ -667,6 +703,21 @@ private fun VoiceBanner(
         } else {
             MaterialTheme.colorScheme.tertiaryContainer
         },
+        borderBrush = Brush.verticalGradient(
+            if (ready) {
+                if (dark) {
+                    AuraDesignTokens.Mint.BorderDark
+                } else {
+                    AuraDesignTokens.Mint.BorderLight
+                }
+            } else {
+                if (dark) {
+                    AuraDesignTokens.Amber.BorderDark
+                } else {
+                    AuraDesignTokens.Amber.BorderLight
+                }
+            }
+        ),
     ) {
         Column {
             Row(
@@ -736,7 +787,7 @@ private fun SettingsGroup(
         GroupHeading(headingRes, top = top)
         AuraSurface(
             modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tier = AuraSurfaceTier.MonolithFlow,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 content()
@@ -749,7 +800,7 @@ private fun SettingsGroup(
 private fun GroupHeading(@StringRes textRes: Int, top: Dp = 24.dp) {
     Text(
         text = stringResource(textRes).uppercase(),
-        style = MaterialTheme.typography.labelLarge,
+        style = AuraT3Type.SectionHeader,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = top, bottom = 8.dp),
     )
@@ -879,7 +930,13 @@ private fun RadioRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = onClick)
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                unselectedColor = MaterialTheme.colorScheme.outline,
+            ),
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
@@ -915,6 +972,9 @@ private fun PickerDialog(
                         RadioButton(
                             selected = index == selectedIndex,
                             onClick = { onSelect(index) },
+                            colors = RadioButtonDefaults.colors(
+                                unselectedColor = MaterialTheme.colorScheme.outline,
+                            ),
                         )
                         Text(
                             text = label,

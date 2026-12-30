@@ -35,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,6 +55,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
 import com.marodriguezd.auratranscribe.ui.components.AuraTextField
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -61,6 +64,7 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 import java.util.Locale
 
 /** The dictionary editor as MainActivity renders it: the load state
@@ -418,7 +422,12 @@ private fun DictionarySectionHeader(
  *  primaryContainer surface — the selection register spent on
  *  the thing asking for a decision — with the word as its title,
  *  its two actions at hand and a single line of explanation. The
- *  discard keeps its confirmation dialog, as decided. */
+ *  discard keeps its confirmation dialog, as decided. Since
+ *  wave 6 (§3.3) the card wears the affirmative hairline at
+ *  1 dp, and its «Añadir» button takes the button's contrast
+ *  variant: on the dark scheme the card's fill is the button's
+ *  own container, so the variant steps it to the confirmation
+ *  well with the mark-green ring instead of melting in. */
 @Composable
 private fun CandidateCard(
     candidate: String,
@@ -426,10 +435,18 @@ private fun CandidateCard(
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalAuraDarkTheme.current
     AuraSurface(
         modifier = modifier.fillMaxWidth(),
         tier = AuraSurfaceTier.MonolithFlow,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
+        borderBrush = Brush.verticalGradient(
+            if (dark) {
+                AuraDesignTokens.Affirmative.Border
+            } else {
+                AuraDesignTokens.Affirmative.BorderLight
+            }
+        ),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -448,7 +465,7 @@ private fun CandidateCard(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                AuraButton(onClick = onAccept) {
+                AuraButton(onClick = onAccept, contrastVariant = true) {
                     Text(stringResource(R.string.cw_add))
                 }
                 AuraTextButton(onClick = onDiscard) {
@@ -501,7 +518,10 @@ private fun TermsFlow(
  *  screen's one filled register on the candidate card, so the
  *  terms — content, not a decision — sit on surfaceContainer in
  *  the plain on-surface tone. This supersedes the D1 tonal
- *  register (2026-12-20) for this screen.
+ *  register (2026-12-20) for this screen. Wave 6 (§3.3) fixes
+ *  the chip's own edge and glyph: the hairline is the scheme's
+ *  outlineVariant, read solid, and the house mark rides in
+ *  primary — the word itself keeps the plain tone.
  */
 @Composable
 private fun TermChip(
@@ -513,6 +533,7 @@ private fun TermChip(
     AuraSurface(
         shape = AuraSquircleChip,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        borderBrush = SolidColor(MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -524,7 +545,7 @@ private fun TermChip(
                 Icon(
                     painter = painterResource(R.drawable.ic_aura_mark),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(16.dp),
                 )
                 Text(

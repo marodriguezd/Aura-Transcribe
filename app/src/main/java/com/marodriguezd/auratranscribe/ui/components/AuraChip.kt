@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
@@ -33,13 +34,21 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 // §2.1 assigns the inactive chips, with the outlineVariant
 // hairline. With an onClick it is a selectable FilterChip; with
 // a null onClick it is the static status chip of the frames
-// (e.g. "Activada"), wearing the same fills and rings.
+// (e.g. "Activada"), wearing the same fills and rings. A static
+// caller whose seat enumerates its own fills — the Models state
+// pills of §3.6 (installed / partial / available), which the
+// binary pair cannot express — may hand its pair in through
+// [containerColor] and [contentColor]; the defaults keep the
+// selected/unselected pair above, and the interactive
+// FilterChip route ignores both.
 @Composable
 fun AuraChip(
     label: String,
     selected: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
 ) {
     val dark = LocalAuraDarkTheme.current
     val selectedBorderColor = if (dark) {
@@ -74,12 +83,16 @@ fun AuraChip(
         Surface(
             modifier = modifier,
             shape = AuraSquircleChip,
-            color = if (selected) {
+            color = if (containerColor != Color.Unspecified) {
+                containerColor
+            } else if (selected) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
             },
-            contentColor = if (selected) {
+            contentColor = if (contentColor != Color.Unspecified) {
+                contentColor
+            } else if (selected) {
                 MaterialTheme.colorScheme.onPrimaryContainer
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant

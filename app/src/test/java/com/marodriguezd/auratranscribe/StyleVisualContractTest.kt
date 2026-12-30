@@ -47,30 +47,33 @@ class StyleVisualContractTest {
 
     @Test
     fun theResolvedCardIsTheProtagonist() {
-        // The resolved profile's card is the protagonist by fill:
-        // its step takes the house selection register — the
-        // primaryContainer fill the bottom bar's selected block
-        // wears — never a ring around the card, and no «Activo»
-        // badge on top of the fill (Mountain's measured selection
-        // is a container fill; its selected surfaces carry no
-        // badge, the fill speaks). The fill rides as the glass
-        // tint since the approved visual reference (2026-12-24);
-        // it was the flat step in the similarity pass
-        // (2026-12-19). The description rides as the card's own
-        // line for every profile, no longer folded into the pill.
+        // The resolved profile's card is the protagonist. In
+        // redesign A (2026-12-21) its selection was the fill
+        // alone — the primaryContainer register the bottom bar's
+        // selected block wears, no ring and no badge, Mountain's
+        // measured container-fill selection. The closed design
+        // (§3.4) supersedes that reading in wave 6: the card is
+        // the elevated monolith, the unresolved cards ride the
+        // tier's own fill with no role override, and the
+        // resolved card keeps the fill and adds the affirmative
+        // hairline and the small check beside its name, so the
+        // state never depends on colour alone. The description
+        // rides as the card's own line for every profile, no
+        // longer folded into the pill.
         val source = mainSource("ui/style/StyleScreen.kt")
         val card = source.substringAfter("private fun StylePresetCard")
             .substringBefore("@Preview")
         assertFalse(card.contains("MonolithFlow"))
         assertTrue(card.contains("profile.resolved"))
         assertTrue(card.contains("MaterialTheme.colorScheme.primaryContainer"))
-        // Redesign A: the unresolved cards sit on the step that
-        // reads (surfaceContainer), not the invisible first step.
-        assertTrue(card.contains("MaterialTheme.colorScheme.surfaceContainer"))
-        assertFalse(card.contains(".border("))
+        assertTrue(card.contains("Color.Unspecified"))
+        assertTrue(card.contains("borderBrush"))
+        assertTrue(card.contains("Icons.Filled.Check"))
         assertFalse(card.contains("R.string.pp_style_active_badge"))
         assertFalse(card.contains("AuraChip("))
         assertTrue(card.contains("stringResource(profile.descRes)"))
+        // The example strip sinks into the well (§3.4).
+        assertTrue(card.contains("AuraDesignTokens.Acoustic.Well"))
     }
 
     @Test

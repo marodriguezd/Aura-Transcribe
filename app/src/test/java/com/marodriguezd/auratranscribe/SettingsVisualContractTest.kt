@@ -53,13 +53,33 @@ class SettingsVisualContractTest {
         val helper = source.substringAfter("private fun SettingsGroup")
             .substringBefore("private fun GroupHeading")
         assertTrue(helper.contains("AuraSurface("))
-        assertFalse(helper.contains("MonolithFlow"))
-        // The groups sit on the step that reads, as the fill.
-        assertTrue(helper.contains("containerColor = MaterialTheme.colorScheme.surfaceContainer"))
+        // Wave 6 (§3.5): the group card is the flow tier itself —
+        // the MonolithFlow fill, its 26 dp squircle and its
+        // hairline — not the surfaceContainer role fill the
+        // earlier waves rode on as the step that reads.
+        assertTrue(helper.contains("tier = AuraSurfaceTier.MonolithFlow"))
+        assertFalse(helper.contains("containerColor"))
         assertTrue(helper.contains("GroupHeading(headingRes, top = top)"))
         assertFalse(source.contains("item { GroupHeading("))
         val stockSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
         assertFalse(stockSurfaceCall.containsMatchIn(source))
+    }
+
+    @Test
+    fun theMicTestSitsInTheAcousticChamber() {
+        // Wave 6 (§3.5, listening seat #5): the mic test's level
+        // rides the acoustic chamber — the medium squircle, the
+        // well at the 5 dp inset — with the one live wave of
+        // §2.6 inside it. The classic level view and its
+        // AndroidView seat are gone from the screen (the view
+        // itself is deleted with this seat, its last consumer).
+        val source = screenSource()
+        assertTrue(source.contains("AuraAcousticChamber("))
+        assertTrue(source.contains("wellInset = 5.dp"))
+        assertTrue(source.contains("outerShape = AuraSquircleMedium"))
+        assertTrue(source.contains("BubbleWaveform("))
+        assertFalse(source.contains("AndroidView"))
+        assertFalse(source.contains("MicLevelView"))
     }
 
     @Test

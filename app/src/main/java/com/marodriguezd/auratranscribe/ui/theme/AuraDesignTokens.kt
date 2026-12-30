@@ -54,6 +54,18 @@ object AuraDesignTokens {
         val BorderLight = listOf(Color(0x428F4D08), Color(0x1A8F4D08))  // #8F4D08 26 % -> 10 %
     }
 
+    // ── Menta de listo (§2.2) ────────────────────────────────────────
+    // The mint hairline of §2.2: the voice banner's ring when the
+    // voice is ready (§3.5) and the download card's frame (§3.6),
+    // both since wave 6: the scheme's secondary green
+    // #85D7AE at 26 % -> 8 % on dark; on light the deep mint ink
+    // #146655 at 26 % -> 10 %. Amber's sibling above, same stops
+    // grammar.
+    object Mint {
+        val BorderDark = listOf(Color(0x4285D7AE), Color(0x1485D7AE))   // #85D7AE 26 % -> 8 %
+        val BorderLight = listOf(Color(0x42146655), Color(0x1A146655))  // #146655 26 % -> 10 %
+    }
+
     // ── Elevación y sombras duales (0 % blur) ──────────────────────────
     object Elevation {
         val FloatingBar: Dp = 12.dp
@@ -94,6 +106,13 @@ object AuraDesignTokens {
         val FloatingFillLight = Color(0xFFF9FBF8)
         val FloatingBorderDark = listOf(Color(0x42D8EFE2), Color(0x1F85D7AE), Color(0x12E2F4EC))
         val FloatingBorderLight = listOf(Color(0xE6FFFFFF), Color(0xFFB9CBC0))
+
+        // The active model card's slight tint (§3.6, wave 6):
+        // the elevated step stepped toward the affirmative,
+        // worn with the affirmative hairline by the one
+        // installed card that is the engine's current model.
+        val ActiveTintDark = Color(0xFF1C2B26)
+        val ActiveTintLight = Color(0xFFEDF6F0)
 
         // The elevated tier's light-scheme shadow (§2.2: 2 dp,
         // its own ink pair — the dark scheme's elevated card

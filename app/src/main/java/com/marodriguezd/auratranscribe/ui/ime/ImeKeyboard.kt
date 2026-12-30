@@ -616,7 +616,9 @@ private fun ImeRecordSurface(
 }
 
 /**
- * `MicLevelView` ported to a Canvas: two concentric discs around
+ * The classic `MicLevelView` — retired in wave 6, when its last
+ * consumer (the Settings mic test) took the acoustic chamber —
+ * ported to a Canvas: two concentric discs around
  * the record tile, radii exactly the view's —
  * `r = min/2 · (0.42 + 0.28 · level)`, outer disc at `1.25 r` —
  * in the invariant mark green. The view eases toward the target

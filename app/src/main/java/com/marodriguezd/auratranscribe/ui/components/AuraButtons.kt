@@ -57,11 +57,21 @@ import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubLight
 // chips' selected state), and the bubble card's own raw button
 // was re-seated on this shared button with the bubble in
 // wave 4.
+//
+// The one variant the design names (§3.3, wave 6): a button
+// resting on the affirmative container itself — the dictionary
+// candidate card's «Añadir» on the dark scheme, whose fill is
+// the button's own #224434 — steps its container to the
+// confirmation well (#162E22) and its ring to the mark green
+// at 45 %, so the action never melts into its card. On the
+// light scheme the card is pale and the plain register already
+// contrasts, so the variant paints nothing there.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contrastVariant: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val dark = LocalAuraDarkTheme.current
@@ -74,6 +84,7 @@ fun AuraButton(
         } else {
             affirmative.ContainerDisabledLight
         }
+        contrastVariant && dark -> AuraDesignTokens.Acoustic.WellConfirm
         pressed -> if (dark) {
             affirmative.ContainerPressedDark
         } else {
@@ -106,7 +117,13 @@ fun AuraButton(
         ),
         border = BorderStroke(
             1.dp,
-            Brush.verticalGradient(affirmative.Border),
+            if (contrastVariant && dark) {
+                SolidColor(
+                    AuraDesignTokens.Acoustic.MarkAndWave.copy(alpha = 0.45f)
+                )
+            } else {
+                Brush.verticalGradient(affirmative.Border)
+            },
         ),
         content = content,
     )
