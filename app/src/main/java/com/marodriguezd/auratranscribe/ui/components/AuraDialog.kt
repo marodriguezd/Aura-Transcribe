@@ -45,9 +45,10 @@ import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 // (headlineSmall, §2.4), the body in bodyMedium over the quiet
 // content step, and the dismiss/confirm pair right-aligned at
 // the foot — so a screen adopts it by changing the call's name.
-// Content padding is the dialog measure of §2.5 (20 dp); a long
-// body takes the column's remaining height and scrolls inside
-// its own slot, as the stock dialog's did.
+// Content padding is the dialog measure of §2.5 (20 dp); the
+// body slot bounds a long body's height, but the component
+// adds no scroll of its own — a caller whose body can
+// overflow scrolls its own content.
 @Composable
 fun AuraDialog(
     onDismissRequest: () -> Unit,
