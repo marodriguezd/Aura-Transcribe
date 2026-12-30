@@ -46,7 +46,22 @@ class ImeVisualContractTest {
         val source = keyboardSource()
         // The root paints through the kit's glass, not the flat
         // scheme surface the P5 root used.
-        assertTrue(source.contains("AuraSurface(modifier = modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating)"))
+        assertTrue(source.contains("tier = AuraSurfaceTier.MonolithFloating"))
+        // The dark fill is the seat's own (§3.19; Neon re-audit
+        // nº 2, decision 2a): the sheet steps down to the canvas
+        // ink so the acoustic chamber's bezel reads against it,
+        // while the light scheme keeps the tier's floating fill.
+        // The token is pinned at its value in the tokens source,
+        // the way VisualFoundationContractTest pins
+        // CaptionOverlayBg.
+        assertTrue(source.contains("containerColor = if (LocalAuraDarkTheme.current) {"))
+        assertTrue(source.contains("AuraDesignTokens.Monolith.ImeSheetFillDark"))
+        assertTrue(source.contains("AuraDesignTokens.Monolith.FloatingFillLight"))
+        val tokens = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "ui/theme/AuraDesignTokens.kt"
+        )
+        assertTrue(tokens.contains("val ImeSheetFillDark = Color(0xFF1A1B23)"))
         assertFalse(source.contains(".background(MaterialTheme.colorScheme.surface)"))
         // No stock Material3 Surface anywhere in the file: the
         // glass component is the only surface paint.
