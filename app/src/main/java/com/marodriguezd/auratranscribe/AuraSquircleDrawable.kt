@@ -155,23 +155,6 @@ class AuraSquircleDrawable(
         private fun color(context: Context, res: Int): Int =
             ContextCompat.getColor(context, res)
 
-        /** The voice panel (§3.11, Fase A): AuraSquircleLarge
-         * (26 dp equivalent, n = 3.8) in the overlay register of
-         * MonolithFloating — the dark bezel in both schemes,
-         * because the panel floats over other apps. */
-        fun voicePanel(context: Context): AuraSquircleDrawable = AuraSquircleDrawable(
-            dp(context, 38f), dp(context, 38f), 3.8f,
-            color(context, R.color.aura_floating_overlay),
-        )
-
-        /** The record well inside the voice panel (§3.11, Fase A):
-         * AuraSquircleSmall (16 dp equivalent, n = 3.7) in the
-         * acoustic well's invariant. */
-        fun recordWell(context: Context): AuraSquircleDrawable = AuraSquircleDrawable(
-            dp(context, 24f), dp(context, 24f), 3.7f,
-            color(context, R.color.aura_well_surface),
-        )
-
         /** The file-transcription result card (§3.12):
          * AuraSquircleCardExp's span (22 dp equivalent, n = 3.8)
          * in MonolithElevated with the outlineVariant hairline. */

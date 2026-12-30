@@ -329,11 +329,16 @@ class ClassicBridgeTokenContractTest {
 
     @Test
     fun lameSeatsWearTheDrawableNotTheXmlShapes() {
+        // The Recognize seat left this list in wave 5: its panel
+        // migrated to Compose (§4.2 Fase B), its layout is
+        // deleted with the migration and its two drawable
+        // factories (voicePanel, recordWell) retired with their
+        // only consumer. The two classic seats that remain keep
+        // the pin.
         val deleted = listOf(
             "bg_voice_panel", "bg_result", "bg_guide_step_number", "bg_record_circle",
         )
         for (layout in listOf(
-            "recognize_activity.xml",
             "transcribe_file_activity.xml",
             "dialog_restricted_settings_guide.xml",
         )) {
@@ -346,7 +351,6 @@ class ClassicBridgeTokenContractTest {
             }
         }
         for (host in listOf(
-            "RecognizeActivity.kt",
             "TranscribeFileActivity.kt",
             "RestrictedSettingsGuide.kt",
         )) {

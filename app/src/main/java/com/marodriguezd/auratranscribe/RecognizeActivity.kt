@@ -8,28 +8,45 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.RecognizerIntent
 import android.util.Log
-import android.view.View
 import android.view.WindowManager
-import android.widget.ImageView
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.marodriguezd.auratranscribe.ui.recognize.RecognizeLanguageTag
+import com.marodriguezd.auratranscribe.ui.recognize.RecognizePanel
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import java.util.Locale
 
 class RecognizeActivity : AppCompatActivity() {
 
     /** This surface's microphone-route hold (tanda C M8). */
     private val micRouteOwner = Any()
 
-    private lateinit var status: TextView
-    private var isRecording = false
-    private var resultPending = false
+    /** The panel's state word (and, while listening, the live
+     *  partial that replaces it): the one text the classic
+     *  `txt_status` carried, now snapshot state the composed
+     *  panel reads. Every write the TextView took lands here. */
+    private var statusText by mutableStateOf("")
+
+    /** The level feed for the panel's waveform: the writes the
+     *  classic `MicLevelView.setLevel` took. */
+    private var audioLevel by mutableFloatStateOf(0f)
+    private var isRecording by mutableStateOf(false)
+    private var resultPending by mutableStateOf(false)
+
+    /** The header's language tag (§3.11), resolved once at
+     *  creation from the markers — the dictation's language
+     *  cannot change while the popup lives. */
+    private var languageTag: String? = null
 
     @Volatile
     private var currentSessionId = 0
-    private var micLevel: MicLevelView? = null
     private val audioPauser = AudioFocusRequester()
     private var pauseAudioActive = false
 
@@ -58,7 +75,7 @@ class RecognizeActivity : AppCompatActivity() {
                     // is released — the old dead end's rest state, with
                     // no re-ask loop from here.
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    status.setText(getString(R.string.rec_mic_permission_required))
+                    statusText = getString(R.string.rec_mic_permission_required)
                 }
             }
         }
@@ -66,39 +83,40 @@ class RecognizeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.recognize_activity)
-
-        SystemBars.pad(findViewById(R.id.root))
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         refreshSnippetsAsync()
 
-        // The panel and its record well wear the Lamé squircle
-        // itself (LENGUAJE.md §3.11, Fase A): the panel in the
-        // overlay register of MonolithFloating, the well in the
-        // acoustic invariant, and the level meter in the mark's
-        // green — the dark register in both schemes, because the
-        // panel floats over other apps.
-        findViewById<View>(R.id.voice_panel).background =
-            AuraSquircleDrawable.voicePanel(this)
-        findViewById<View>(R.id.record_disc).background =
-            AuraSquircleDrawable.recordWell(this)
-
-        micLevel = findViewById(R.id.mic_level)
-        micLevel?.setColor(ContextCompat.getColor(this, R.color.aura_mark))
-        status = findViewById(R.id.txt_status)
-
-        val micIcon = findViewById<ImageView>(R.id.mic_icon)
-        AudioDeviceManager.shouldShowHeadsetIconAsync(this) { isBt ->
-            if (micIcon != null && !isFinishing() && !isDestroyed()) {
-                micIcon.setImageResource(if (isBt) R.drawable.ic_headset else R.drawable.ic_mic)
+        // The panel is composed since wave 5 (§3.11, Fase B of
+        // the approved migration, §4.2): the classic layout and
+        // its Lamé drawable bridge (Fase A) are retired with it.
+        // The panel is the design's invariant member — the dark
+        // register in both schemes, because it floats over other
+        // apps — so the composition is dressed in the dark theme
+        // outright, as Fase A painted it. The state the views
+        // carried is snapshot state now (see the fields): the
+        // status word starts on the layout's own initial line,
+        // and the header's language tag is resolved once, here.
+        statusText = getString(R.string.rec_listening_tap_stop)
+        languageTag = RecognizeLanguageTag.label(
+            MarkerFileHelper.readString(this, MarkerStore.MODEL_LANGUAGE, "auto"),
+            MarkerFileHelper.readString(this, MarkerStore.DEVICE_LANGUAGE, "auto"),
+            Locale.getDefault().language,
+        )
+        setContent {
+            AuraTheme(darkTheme = true) {
+                RecognizePanel(
+                    statusText = statusText,
+                    level = audioLevel,
+                    recording = isRecording,
+                    processing = resultPending,
+                    languageTag = languageTag,
+                    onCancel = { cancelAndClose() },
+                    onConfirm = { finishRecording() },
+                )
             }
         }
-
-        findViewById<View>(R.id.btn_close).setOnClickListener { cancelAndClose() }
-
-        findViewById<View>(R.id.root).setOnClickListener { finishRecording() }
 
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -107,7 +125,7 @@ class RecognizeActivity : AppCompatActivity() {
             // prompt's answer either starts the dictation (granted)
             // or settles on this same message with the screen-on
             // hold released (denied).
-            status.setText(getString(R.string.rec_mic_permission_required))
+            statusText = getString(R.string.rec_mic_permission_required)
             pendingPermissionStart = true
             micPermissionLauncher.launch(
                 arrayOf(android.Manifest.permission.RECORD_AUDIO)
@@ -125,14 +143,14 @@ class RecognizeActivity : AppCompatActivity() {
         initNative(this)
         val sm = SettingsManager(this)
         if (!AudioDeviceManager.acquireMicrophone(this, sm.getMicMode(), micRouteOwner)) {
-            status.setText(getString(R.string.mic_bluetooth_unavailable))
+            statusText = getString(R.string.mic_bluetooth_unavailable)
             AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
             setResult(Activity.RESULT_CANCELED)
             finish()
             return
         }
         isRecording = true
-        status.setText(getString(R.string.rec_listening_tap_stop))
+        statusText = getString(R.string.rec_listening_tap_stop)
         if (isPauseAudioEnabled()) {
             audioPauser.request(this)
             pauseAudioActive = true
@@ -162,7 +180,7 @@ class RecognizeActivity : AppCompatActivity() {
         if (!isRecording) return
         isRecording = false
         resultPending = true
-        status.setText(getString(R.string.rec_processing))
+        statusText = getString(R.string.rec_processing)
         AudioDeviceManager.releaseMicrophone(this, micRouteOwner)
         stopRecording()
         if (pauseAudioActive) {
@@ -297,7 +315,7 @@ class RecognizeActivity : AppCompatActivity() {
                 shown = getString(R.string.models_status_problem)
             }
         }
-        status.setText(shown)
+        statusText = shown
     }
 
     fun onAudioLevel(level: Float, sessionId: Int) {
@@ -306,7 +324,7 @@ class RecognizeActivity : AppCompatActivity() {
             if (sessionId != currentSessionId || isFinishing() || isDestroyed()) {
                 return@runOnUiThread
             }
-            micLevel?.setLevel(level)
+            audioLevel = level
         }
     }
 
@@ -321,7 +339,7 @@ class RecognizeActivity : AppCompatActivity() {
                 return@runOnUiThread
             }
             if (isRecording && text != null && text.trim { it <= ' ' }.isNotEmpty()) {
-                status.setText(text)
+                statusText = text
             }
         }
     }
@@ -342,7 +360,7 @@ class RecognizeActivity : AppCompatActivity() {
             val settings = SettingsManager(this@RecognizeActivity)
 
             if (settings.isPostProcessSwitchedOn()) {
-                status.setText(getString(R.string.rec_refining))
+                statusText = getString(R.string.rec_refining)
 
                 if (BuildConfig.DEBUG) {
                     Log.i(
