@@ -58,6 +58,62 @@ class AboutVisualContractTest {
     }
 
     @Test
+    fun theScreenEstablishesItsContentColour() {
+        // N-01 (reaudit 3): the scaffold's container is
+        // transparent, which establishes no content colour, so
+        // the screen names the canvas text colour itself —
+        // onBackground (§2.7) — at its root. Without the line,
+        // every bare Text/Icon below inherits black and the
+        // screen is illegible on the dark canvas.
+        val screen = screenSource()
+        assertTrue(
+            screen.contains(
+                "contentColor = MaterialTheme.colorScheme.onBackground"
+            )
+        )
+    }
+
+    @Test
+    fun theShellEstablishesTheAmbientContentColour() {
+        // N-01, the root seat: the aurora shell paints its
+        // canvas with a drawBehind layer, not a Surface, so the
+        // shell itself provides the ambient content colour —
+        // onBackground — to everything it hosts. A screen's own
+        // provision still overrides it locally.
+        val shell = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "ui/theme/Aurora.kt"
+        )
+        assertTrue(
+            shell.contains(
+                "LocalContentColor provides " +
+                    "MaterialTheme.colorScheme.onBackground"
+            )
+        )
+    }
+
+    @Test
+    fun theMeasuredSeatsWearExplicitOnSurface() {
+        // N-01, the explicit defences Neon prescribed on top of
+        // the provision: the back arrow's tint and onSurface on
+        // the headline, the version line, the two section
+        // headings and the notices' headers and body — the six
+        // seats reaudit 3 measured in pure black. (The GPL line
+        // keeps onSurfaceVariant and the licence links primary;
+        // neither is counted here.)
+        val screen = screenSource()
+        assertTrue(
+            screen.contains("tint = MaterialTheme.colorScheme.onSurface")
+        )
+        assertTrue(
+            RepoSource.occurrences(
+                screen,
+                "color = MaterialTheme.colorScheme.onSurface,"
+            ) >= 6
+        )
+    }
+
+    @Test
     fun theScreenConsumesTheSystemBarInsets() {
         // R-04 (reaudit 2): the activity draws edge to edge, so
         // the screen wraps its list in the house Scaffold with
