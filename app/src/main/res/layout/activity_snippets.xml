@@ -98,7 +98,10 @@
 
     <!-- §3.14: the add FAB wears the affirmative action colours
          at the small squircle's rounded approximation (the FAB's
-         background is a MaterialShapeDrawable). -->
+         background is a MaterialShapeDrawable), the design's
+         12 dp shadow, and the Affirmative.Border stroke the
+         activity sets on that background (the wave-2 critic's
+         prepared fix, landed in wave 8). -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_add_snippet"
         android:layout_width="wrap_content"
@@ -107,6 +110,7 @@
         android:layout_margin="16dp"
         android:contentDescription="@string/snip_add_snippet"
         app:backgroundTint="@color/aura_action_affirmative"
+        app:elevation="12dp"
         app:tint="@color/aura_on_action_affirmative"
         app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Aura.Fab"
         app:srcCompat="@android:drawable/ic_input_add" />

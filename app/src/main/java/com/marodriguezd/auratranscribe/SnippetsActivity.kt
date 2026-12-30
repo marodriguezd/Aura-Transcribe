@@ -1,5 +1,6 @@
 package com.marodriguezd.auratranscribe
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -15,9 +16,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.textfield.TextInputEditText
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -59,6 +62,19 @@ class SnippetsActivity : AppCompatActivity() {
         txtEmpty = findViewById(R.id.txt_empty)
         txtNoResults = findViewById(R.id.txt_no_results)
         val fabAdd = findViewById<FloatingActionButton>(R.id.fab_add_snippet)
+
+        // §3.14 (wave 8, the wave-2 critic's prepared fix): the
+        // FAB's Affirmative.Border stroke — 1 dp in the classic
+        // primary stroke colour, the flat reading of the border
+        // gradient the primary button wears (§4.3) — set on the
+        // FAB's own MaterialShapeDrawable background; the 12 dp
+        // shadow is the layout's elevation.
+        (fabAdd.background as? MaterialShapeDrawable)?.setStroke(
+            resources.displayMetrics.density,
+            ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.aura_button_primary_stroke)
+            ),
+        )
 
         editSearch.isEnabled = false
         fabAdd.isEnabled = false

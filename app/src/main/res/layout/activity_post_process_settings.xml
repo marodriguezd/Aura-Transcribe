@@ -116,7 +116,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_manage_local_models"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Aura.Button.Secondary"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:minHeight="@dimen/min_touch_target"
@@ -315,7 +315,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_prompt_new"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Aura.Button.Secondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -323,7 +323,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_prompt_delete"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.Aura.Button.Secondary"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -333,7 +333,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_app_profile_rules"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.Aura.Button.Secondary"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="@dimen/min_touch_target"
@@ -387,13 +387,14 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_save"
+                style="@style/Widget.Aura.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/pp_save"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_test_connection"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Aura.Button.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"

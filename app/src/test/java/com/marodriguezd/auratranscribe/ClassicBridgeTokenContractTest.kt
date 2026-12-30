@@ -334,13 +334,15 @@ class ClassicBridgeTokenContractTest {
         // migrated to Compose (§4.2 Fase B), its layout is
         // deleted with the migration and its two drawable
         // factories (voicePanel, recordWell) retired with their
-        // only consumer. The two classic seats that remain keep
-        // the pin.
+        // only consumer. The file-transcription seat left in
+        // wave 8 the same way: its screen migrated to Compose,
+        // its layout is deleted with the migration and the
+        // resultCard factory retired with its only consumer.
+        // The one classic seat that remains keeps the pin.
         val deleted = listOf(
             "bg_voice_panel", "bg_result", "bg_guide_step_number", "bg_record_circle",
         )
         for (layout in listOf(
-            "transcribe_file_activity.xml",
             "dialog_restricted_settings_guide.xml",
         )) {
             val source = RepoSource.read("app/src/main/res/layout/$layout")
@@ -352,7 +354,6 @@ class ClassicBridgeTokenContractTest {
             }
         }
         for (host in listOf(
-            "TranscribeFileActivity.kt",
             "RestrictedSettingsGuide.kt",
         )) {
             val source = RepoSource.read(
@@ -363,5 +364,37 @@ class ClassicBridgeTokenContractTest {
                 source.contains("AuraSquircleDrawable"),
             )
         }
+    }
+
+    @Test
+    fun wave8ClassicAuditSeats() {
+        // Wave 8's audit of the three classics that stay on the
+        // bridge (§5): the seats the bridge had not given them,
+        // corrected in place — no migration (their Fase B is
+        // assigned by no wave).
+        // §3.14: the snippet row's separator and highlighted
+        // trigger; the FAB's 12 dp shadow.
+        val item = RepoSource.read("app/src/main/res/layout/item_snippet.xml")
+        assertTrue(item.contains("android:background=\"@color/aura_outline_variant\""))
+        assertTrue(item.contains("android:fontFamily=\"@font/inter_semibold\""))
+        assertTrue(item.contains("android:textColor=\"?attr/colorPrimary\""))
+        val snippets = RepoSource.read("app/src/main/res/layout/activity_snippets.xml")
+        assertTrue(snippets.contains("app:elevation=\"12dp\""))
+        // §3.15: the post-processing buttons wear the classic
+        // world's two button seats — Save the primary, the rest
+        // of the named actions the secondary; no stock
+        // Tonal/Outlined seat remains among them.
+        val pp = RepoSource.read(
+            "app/src/main/res/layout/activity_post_process_settings.xml"
+        )
+        assertTrue(pp.contains("style=\"@style/Widget.Aura.Button\""))
+        assertFalse(pp.contains("Widget.Material3.Button.TonalButton"))
+        assertFalse(pp.contains("Widget.Material3.Button.OutlinedButton"))
+        // §3.16: the disclosure's consent stays the house
+        // primary button.
+        val disclosure = RepoSource.read(
+            "app/src/main/res/layout/activity_accessibility_disclosure.xml"
+        )
+        assertTrue(disclosure.contains("style=\"@style/Widget.Aura.Button\""))
     }
 }
