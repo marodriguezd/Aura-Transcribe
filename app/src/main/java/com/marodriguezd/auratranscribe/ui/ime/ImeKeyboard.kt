@@ -64,7 +64,8 @@ import androidx.compose.ui.semantics.semantics
 import com.marodriguezd.auratranscribe.PromptProfiles
 import com.marodriguezd.auratranscribe.ui.bubble.BubbleWaveform
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraStateAccent
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGeometry
 import com.marodriguezd.auratranscribe.ui.components.AuraStateGrammar
@@ -73,7 +74,6 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
-import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 import com.marodriguezd.auratranscribe.ui.theme.PrimaryGradientBrush
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -117,11 +117,14 @@ private const val REPEAT_INTERVAL_MS = 50L
  * `primary` — are its history). The status row rides in its own
  * glass sheet since the same reference (its header bar). Since
  * the visual phase's V6 (DV-6.8 · K1) the material is the house's
- * one tinted glass: the bar itself is an [AuraGlassSurface] sheet,
- * the partial card the same glass, and the keys squircle pieces of
- * that same glass at its quieter strength — glass on glass, read
- * by the recipe's edge and sheen, never by a second material.
- * Since V6R the glass can be real frosted glass: the IME window
+ * one surface: the bar itself is an [AuraSurface] sheet (the
+ * floating tier), the partial card the same surface, and the keys
+ * squircle pieces of it at the elevated tier — one material at
+ * two depths, read by the tiers' hairlines, never by a second
+ * material. Until wave 1 that surface was the house's tinted
+ * glass; the monolith keeps the seats and drops the tint, the
+ * veil and the sheen. Since V6R the window behind can be real
+ * frosted glass: the IME window
  * is the service's own `SoftInputWindow`, its `LayoutParams` are
  * the service's to set, and the service applies the
  * `GlassBlurPolicy` verdict for this window kind to them (blur
@@ -183,7 +186,7 @@ fun ImeKeyboard(
     // window's height behaviour is the P5 one's; only the paint
     // under them changed, from the flat scheme surface to the
     // tinted-glass recipe.
-    AuraGlassSurface(modifier = modifier.fillMaxWidth()) {
+    AuraSurface(modifier = modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating) {
         Column(
             modifier = Modifier.padding(
                 start = 12.dp,
@@ -217,9 +220,8 @@ private fun ImeStatusRow(state: ImeUiState, callbacks: ImeCallbacks) {
     // model name and timer capsule are not painted: the state
     // carries neither (ImeUiState), and adding them is service
     // state work, not paint.
-    AuraGlassSurface(
+    AuraSurface(
         shape = AuraSquircleSmall,
-        strength = GlassStrength.Subtle,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp),
@@ -435,7 +437,7 @@ private fun ImePartialCard(partialText: String) {
     // `bg_dictation_card`: a flat container fill at 28 dp with an
     // outline hairline — the recipe's tint and edge are its V6
     // spelling, at the furniture squircle).
-    AuraGlassSurface(
+    AuraSurface(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
@@ -620,15 +622,14 @@ private fun ImeKeyRow(callbacks: ImeCallbacks) {
 }
 
 /**
- * One key of the bar: a squircle piece of the bar's own glass
- * (DV-6.8 · K1 — the glass-on-glass detail the piece had to
- * resolve). The key is an [AuraGlassSurface] at the recipe's
- * quieter strength with the key squircle ([AuraSquircleSmall]):
- * over the bar's sheet the second layer deepens the tint a step,
- * and the piece is read by the two things the recipe gives it —
- * its 1 dp edge and the sheen it catches at its top — never by a
- * second material or a foreign colour. The press feedback lives
- * inside the glass, so the ripple is clipped by the squircle like
+ * One key of the bar: a squircle piece of the bar's own surface
+ * (DV-6.8 · K1 — the one-material detail the piece had to
+ * resolve). The key is an [AuraSurface] at the elevated tier
+ * with the key squircle ([AuraSquircleSmall]): over the bar's
+ * floating sheet the second layer steps the tone once, and the
+ * piece is read by its tier's 1 dp hairline — never by a second
+ * material or a foreign colour. The press feedback lives inside
+ * the surface, so the ripple is clipped by the squircle like
  * the paint is. 48 dp tall, as the keys have always been
  * (`min_touch_target`).
  */
@@ -637,10 +638,9 @@ private fun ImeKeyGlass(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = modifier.height(48.dp),
         shape = AuraSquircleSmall,
-        strength = GlassStrength.Subtle,
         content = content,
     )
 }

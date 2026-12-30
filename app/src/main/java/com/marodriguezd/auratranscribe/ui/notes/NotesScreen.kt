@@ -50,7 +50,8 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.NotesStore
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -190,7 +191,7 @@ private fun NoteCard(
     onDelete: () -> Unit,
 ) {
     val card = NoteCardPresentation.cardFor(note.text)
-    AuraGlassSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp), flat = true) {
+    AuraSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp), tier = AuraSurfaceTier.MonolithFlow) {
         Column(
             Modifier.clickable(onClick = onCopy).padding(20.dp)
         ) {

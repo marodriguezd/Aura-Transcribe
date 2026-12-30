@@ -22,36 +22,62 @@ class VisualFoundationContractTest {
     )
 
     @Test
-    fun glassSurfaceInstallsNoPointerInputAndNoMaterialSurface() {
-        // The 1.3.0 tap failure's lesson, applied to the new kit:
-        // the glass paints like BubbleSurface — graphicsLayer,
-        // border, background, clip — and never claims touches.
-        val source = mainSource("ui/components/AuraGlassSurface.kt")
-        assertFalse(source.contains("pointerInput("))
-        assertFalse(source.contains("androidx.compose.ui.input.pointer"))
-        assertFalse(source.contains("import androidx.compose.material3.Surface"))
+    fun surfaceInstallsNoPointerInputAndNoMaterialSurface() {
+        // The 1.3.0 tap failure's lesson, applied to the kit:
+        // AuraSurface paints like BubbleSurface — shadow, border,
+        // background, clip — and never claims touches; the
+        // acoustic chamber, which the listening seats will wear,
+        // holds the same line.
         val plainSurfaceCall = Regex("(?<![A-Za-z])Surface\\s*\\(")
-        assertFalse(plainSurfaceCall.containsMatchIn(source))
+        for (kit in listOf(
+            "ui/theme/AuraSurface.kt",
+            "ui/theme/AuraAcousticChamber.kt",
+        )) {
+            val source = mainSource(kit)
+            assertFalse("$kit claims touches", source.contains("pointerInput("))
+            assertFalse(
+                "$kit imports pointer input",
+                source.contains("androidx.compose.ui.input.pointer"),
+            )
+            assertFalse(
+                "$kit imports the Material3 Surface",
+                source.contains("import androidx.compose.material3.Surface"),
+            )
+            assertFalse(
+                "$kit composes a Material3 Surface",
+                plainSurfaceCall.containsMatchIn(source),
+            )
+        }
     }
 
     @Test
-    fun glassSurfaceDefaultsAreTheDecidedRecipe() {
-        val source = mainSource("ui/components/AuraGlassSurface.kt")
+    fun surfaceDefaultsAreTheDecidedTiers() {
+        val source = mainSource("ui/theme/AuraSurface.kt")
         assertTrue(source.contains("shape: Shape = AuraSquircleLarge"))
-        assertTrue(source.contains("strength: GlassStrength = GlassStrength.Standard"))
-        assertTrue(source.contains("contentColorFor(tint)"))
+        assertTrue(
+            source.contains(
+                "tier: AuraSurfaceTier = AuraSurfaceTier.MonolithElevated"
+            )
+        )
+        assertTrue(source.contains("contentColorFor(fill)"))
     }
 
     @Test
-    fun glassTokensCarryTheBoardNumbers() {
-        val source = mainSource("ui/theme/Glass.kt")
-        assertTrue(source.contains("val CornerRadius: Dp = 26.dp"))
-        // The Standard strength is the frosted-glass reference's
-        // card seat (spike 2, 2026-12-25), re-pinned from the
-        // board's 0.84f — the value that made the shipped glass
-        // read as opaque.
-        assertTrue(source.contains("Standard(0.40f)"))
-        assertTrue(source.contains("const val BLUR_BEHIND_RADIUS_DP: Float = 24f"))
+    fun designTokensCarryTheDesignNumbers() {
+        // The §2.8 reference block, pinned at its values: the
+        // chamber's invariants, the deep affirmative container
+        // and the well's radial glow. The window blur radius
+        // moved to the policy from the retired glass tokens —
+        // the policy owns it now.
+        val tokens = mainSource("ui/theme/AuraDesignTokens.kt")
+        assertTrue(tokens.contains("val Bezel = Color(0xFF242E33)"))
+        assertTrue(tokens.contains("val Well = Color(0xFF13191D)"))
+        assertTrue(tokens.contains("val WellConfirm = Color(0xFF162E22)"))
+        assertTrue(tokens.contains("val WellRadialGlow = Color(0x17A5D48B)"))
+        assertTrue(tokens.contains("val Container = Color(0xFF224434)"))
+        assertTrue(tokens.contains("val CaptionOverlayBg = Color(0xFF182024)"))
+        val policy = mainSource("ui/theme/GlassBlurPolicy.kt")
+        assertTrue(policy.contains("const val BLUR_BEHIND_RADIUS_DP: Float = 24f"))
     }
 
     @Test
@@ -89,29 +115,34 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun dialogFrostAppliesBlurThroughThePolicy() {
-        // Route D's applier: the dialog host hands its window to
-        // DialogGlassFrost, which asks the pure policy for the
-        // DIALOG radius and pushes the window's attributes back
-        // through GlassWindowBlur — the IME's dance. The platform
-        // setter and the flag are touched only inside the kit's
-        // one Android-bound applier, never in the frost helper or
-        // the Compose hand-off.
-        val frost = mainSource("ui/theme/DialogGlassFrost.kt")
-        assertTrue(frost.contains("GlassBlurPolicy.blurBehindRadiusPx("))
-        assertTrue(frost.contains("GlassWindowKind.DIALOG"))
-        assertTrue(frost.contains("GlassWindowBlur.apply("))
-        assertTrue(frost.contains("win.setAttributes(attrs)"))
-        assertFalse(frost.contains("setBlurBehindRadius"))
-        assertFalse(frost.contains("FLAG_BLUR_BEHIND"))
-        // The Compose half only finds the dialog's window (via
-        // the DialogWindowProvider the Dialog installs) and hands
-        // it over; it applies nothing itself.
-        val helper = mainSource("ui/components/FrostedDialogWindow.kt")
-        assertTrue(helper.contains("DialogWindowProvider"))
-        assertTrue(helper.contains("DialogGlassFrost.apply("))
-        assertFalse(helper.contains("GlassWindowBlur"))
-        assertFalse(helper.contains("FLAG_BLUR_BEHIND"))
+    fun dialogsCarryNoFrostAnywhere() {
+        // Wave 1 retires route D with the glass kit: the frost
+        // applier and its Compose hand-off are deleted and no
+        // host or screen calls them. (The policy keeps its
+        // DIALOG kind — unused — until the window services'
+        // waves settle its final shape; its doc may still
+        // narrate the applier, which is why this pin names the
+        // call sites, not the word.)
+        val root = generateSequence(
+            File(System.getProperty("user.dir")).absoluteFile
+        ) { it.parentFile }
+            .map {
+                File(
+                    it,
+                    "app/src/main/java/com/marodriguezd/auratranscribe"
+                )
+            }
+            .first { it.isDirectory }
+        val offenders = root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter {
+                val text = it.readText()
+                text.contains("DialogGlassFrost.apply(") ||
+                    text.contains("FrostedDialogWindow()")
+            }
+            .map { it.name }
+            .toList()
+        assertEquals(emptyList<String>(), offenders)
     }
 
     @Test
@@ -145,17 +176,14 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun settingsAndModelsClassicDialogsAllFrostTheirWindows() {
-        // Route D, classic half: every dialog the Settings and
-        // Models classic hosts show through a builder — the
-        // post-processing screen's prompt and app-rule dialogs,
-        // the shared local-model dialogs and the refinement
-        // offer — is handed to DialogGlassFrost right after its
-        // show. The count of shows and the count of hand-offs
-        // agree file by file, so a dialog added without the
-        // hand-off (or a hand-off left behind by a removed
-        // dialog) fails here. The flag and the platform setter
-        // stay inside the kit's applier: no host touches them.
+    fun settingsAndModelsClassicDialogsShowWithoutFrost() {
+        // Route D's classic half is retired with it: the three
+        // classic hosts — the post-processing screen's prompt
+        // and app-rule dialogs, the shared local-model dialogs
+        // and the refinement offer — show their dialogs as
+        // authored, with no frost hand-off after any show. The
+        // flag and the platform setter stay inside the kit's
+        // applier: no host touches them.
         val hosts = listOf(
             "LocalModelSettings.kt",
             "PostProcessSettingsActivity.kt",
@@ -163,10 +191,9 @@ class VisualFoundationContractTest {
         )
         for (host in hosts) {
             val source = mainSource(host)
-            assertEquals(
-                "$host: every shown dialog must be handed to the frost",
-                Regex("\\.show\\(\\)").findAll(source).count(),
-                Regex("DialogGlassFrost\\.apply\\(").findAll(source).count(),
+            assertFalse(
+                "$host: no frost hand-off remains",
+                source.contains("DialogGlassFrost"),
             )
             assertFalse(source.contains("FLAG_BLUR_BEHIND"))
             assertFalse(source.contains("setBlurBehindRadius"))
@@ -174,25 +201,24 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun settingsAndModelsComposeDialogsAllFrostTheirWindows() {
-        // Route D, Compose half: every Material3 AlertDialog the
-        // Settings and Models screens compose — the two picker
-        // shells and Models' catalogue, engine-choice, delete,
-        // import and unverified dialogs — carries the
-        // FrostedDialogWindow hand-off inside its content, so its
-        // window goes through the DIALOG verdict. The counts of
-        // dialogs and hand-offs agree per file, as on the classic
-        // side.
+    fun settingsAndModelsComposeDialogsCarryNoFrost() {
+        // Route D's Compose half likewise: no composed dialog
+        // hands its window to a frost any more — the picker
+        // shells, Models' catalogue, engine-choice, delete,
+        // import and unverified dialogs and Home's two
+        // confirmations render as authored (the opaque
+        // AuraDialog is wave 3's). The flag and the setter stay
+        // out of the screens.
         val screens = listOf(
             "ui/settings/SettingsScreen.kt",
             "ui/models/ModelsScreen.kt",
+            "ui/home/HomeScreen.kt",
         )
         for (screen in screens) {
             val source = mainSource(screen)
-            assertEquals(
-                "$screen: every composed dialog must be handed to the frost",
-                Regex("(?<![A-Za-z])AlertDialog\\(").findAll(source).count(),
-                Regex("FrostedDialogWindow\\(\\)").findAll(source).count(),
+            assertFalse(
+                "$screen: no frost hand-off remains",
+                source.contains("FrostedDialogWindow"),
             )
             assertFalse(source.contains("FLAG_BLUR_BEHIND"))
             assertFalse(source.contains("setBlurBehindRadius"))
@@ -248,7 +274,31 @@ class VisualFoundationContractTest {
     fun squircleShapeAndT3RegistersExist() {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
-        assertTrue(shapes.contains("SUPERELLIPSE_EXPONENT: Float = 0.5f"))
+        // The shipped exponent-4 curve stays the shape's default
+        // (the bubble pill's chamber shapes ride on it; their
+        // re-tokenising is wave 4's); the §2.3 tokens name their
+        // spans and exponents, the bar's included — no circular
+        // corner survives in the scale.
+        assertTrue(shapes.contains("const val DEFAULT_EXPONENT: Float = 4f"))
+        assertTrue(
+            shapes.contains(
+                "val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(38.dp, 3.8f)"
+            )
+        )
+        assertTrue(
+            shapes.contains(
+                "val AuraSquircleBar: AuraSquircleShape = AuraSquircleShape(32.dp, 3.8f)"
+            )
+        )
+        // (The word survives once in Shapes' own doc, narrating
+        // the retired circular bar shape; the pin is on the
+        // import — the scale never uses the class.)
+        assertFalse(
+            shapes.contains(
+                "import androidx.compose.foundation.shape.RoundedCornerShape"
+            )
+        )
+        assertFalse(shapes.contains("AuraGlass"))
         val type = mainSource("ui/theme/Type.kt")
         assertTrue(type.contains("object AuraT3Type"))
         assertTrue(type.contains("val StateWord: TextStyle"))
@@ -258,7 +308,7 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun syneIsTheMainTitleFaceAndEverythingElseKeepsThePlatformFamily() {
+    fun syneIsTheMainTitleFaceAndEverythingElseWearsInter() {
         // Visual correction pass VC-3 (2026-12-19), measured
         // against Project Mountain: Syne is the main title's face
         // and nothing else's. Mountain's own scale sets its
@@ -284,11 +334,24 @@ class VisualFoundationContractTest {
             Regex("fontFamily = AuraHeadlineFamily").findAll(type).count(),
         )
         // The other fifteen styles (the rest of the scale, the T3
-        // caption and the T3 section header) keep the platform
-        // family.
+        // caption and the T3 section header) wear Inter (§2.4):
+        // the platform family is gone from the file, and the one
+        // register that is neither face is the monospace licence
+        // register.
+        assertTrue(type.contains("val AuraTextFamily = FontFamily("))
+        assertTrue(type.contains("Font(R.font.inter_regular, FontWeight.Normal)"))
+        assertTrue(type.contains("Font(R.font.inter_semibold, FontWeight.SemiBold)"))
         assertEquals(
             15,
+            Regex("fontFamily = AuraTextFamily").findAll(type).count(),
+        )
+        assertEquals(
+            0,
             Regex("fontFamily = FontFamily.Default").findAll(type).count(),
+        )
+        assertEquals(
+            1,
+            Regex("fontFamily = FontFamily.Monospace").findAll(type).count(),
         )
         // The section register exists and is a named T3 style, so
         // screens consume it by name instead of copying numbers.
@@ -341,40 +404,48 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun glassBackdropModeIsOptInGatedAndFallsBackToTheTintChain() {
-        // P1: the backdrop mode exists in the one glass surface,
-        // opt-in per surface, gated by the pure house gate, and
-        // the pre-P1 tint chain is still the fallback paint — so
-        // the #191 touch contract pinned above covers the new
-        // mode too (no pointer-input node in either chain).
-        val source = mainSource("ui/components/AuraGlassSurface.kt")
-        assertTrue(source.contains("backdrop: Boolean = false"))
-        assertTrue(source.contains("AuraGlass.backdropRenders("))
-        assertTrue(source.contains("LocalGlassBackdrop.current"))
-        assertTrue(source.contains("hazeBlur("))
-        assertTrue(source.contains("HazeInput.Sources("))
-        assertTrue(
-            source.contains(
-                ".background(color = tint.copy(alpha = strength.tintAlpha), shape = shape)"
-            )
+    fun noGlassRemainsInTheComposeHalf() {
+        // Wave 1's closing condition (§6.1, for the Compose
+        // half): no file of the Compose UI names the retired
+        // glass — its surface, its strengths, its frost
+        // hand-off, its veil token or the blur library. The one
+        // exception is the bubble's token file, frozen by the
+        // wave order (the bubble is wave 4's): its docs still
+        // narrate the glass it no longer wears.
+        val uiDir = generateSequence(
+            File(System.getProperty("user.dir")).absoluteFile
+        ) { it.parentFile }
+            .map {
+                File(
+                    it,
+                    "app/src/main/java/com/marodriguezd/auratranscribe/ui"
+                )
+            }
+            .first { it.isDirectory }
+        val retired = listOf(
+            "AuraGlassSurface",
+            "GlassStrength",
+            "FrostedDialogWindow",
+            "VEIL_COLOR",
+            "dev.chrisbanes.haze",
         )
-        assertTrue(source.contains("paint = paint.clip(shape)"))
+        val offenders = uiDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.name != "AuraBubbleTokens.kt" }
+            .filter { file -> retired.any { file.readText().contains(it) } }
+            .map { it.name }
+            .toList()
+        assertEquals(emptyList<String>(), offenders)
     }
 
     @Test
-    fun flatRegisterIsTheInFlowFinishAndGlassKeepsTheFloatingSeats() {
-        // The similarity pass (2026-12-19, deciding the polish
-        // audit's parked I4): the kit's one surface carries the
-        // flat register as a first-class mode — the tint at full
-        // opacity as an opaque tonal step — and flat never
-        // consumes the backdrop, because in-flow content is the
-        // capture's source, not its consumer. The in-flow screens
-        // opt in; the floating seats (bar, bubble, subtitles,
-        // IME) keep the glass chain and never name the flat mode.
-        val source = mainSource("ui/components/AuraGlassSurface.kt")
-        assertTrue(source.contains("flat: Boolean = false"))
-        assertTrue(source.contains(".background(color = tint, shape = shape)"))
-        assertTrue(source.contains("backdrop && !flat"))
+    fun monolithTiersSeatTheInFlowAndFloatingFinishes() {
+        // The flat register's successor (§2.2): the kit's one
+        // surface seats every finish by tier. The in-flow
+        // screens take MonolithFlow at their flat seats of the
+        // similarity pass; the floating seats (bar, bubble card,
+        // subtitles, IME sheet) take MonolithFloating; and the
+        // old mode's name survives nowhere in the screens.
         for (screen in listOf(
             "ui/home/HomeScreen.kt",
             "ui/dictionary/DictionaryScreen.kt",
@@ -383,50 +454,56 @@ class VisualFoundationContractTest {
             "ui/notes/NotesScreen.kt",
             "ui/models/ModelsScreen.kt",
         )) {
-            assertTrue(mainSource(screen).contains("flat = true"))
+            assertTrue(
+                "$screen seats a MonolithFlow",
+                mainSource(screen).contains("AuraSurfaceTier.MonolithFlow"),
+            )
         }
         for (floating in listOf(
             "ui/components/AuraBottomBar.kt",
-            "ui/bubble/BubblePill.kt",
             "ui/bubble/BubbleCard.kt",
             "ui/subtitles/SubtitleCaption.kt",
             "ui/ime/ImeKeyboard.kt",
         )) {
-            assertFalse(mainSource(floating).contains("flat = true"))
+            assertTrue(
+                "$floating seats a MonolithFloating",
+                mainSource(floating).contains("AuraSurfaceTier.MonolithFloating"),
+            )
+        }
+        for (screen in listOf(
+            "ui/home/HomeScreen.kt",
+            "ui/dictionary/DictionaryScreen.kt",
+            "ui/style/StyleScreen.kt",
+            "ui/settings/SettingsScreen.kt",
+            "ui/notes/NotesScreen.kt",
+            "ui/models/ModelsScreen.kt",
+            "ui/components/AuraBottomBar.kt",
+            "ui/bubble/BubbleCard.kt",
+            "ui/subtitles/SubtitleCaption.kt",
+            "ui/ime/ImeKeyboard.kt",
+        )) {
+            assertFalse(
+                "$screen names the retired flat mode",
+                mainSource(screen).contains("flat = true"),
+            )
         }
     }
 
     @Test
-    fun glassBackdropTokensCarryTheHouseNumbers() {
-        val source = mainSource("ui/theme/Glass.kt")
-        assertTrue(source.contains("const val BACKDROP_MIN_SDK: Int = 31"))
-        // The grain is the frosted-glass reference's satin factor
-        // (spike 2, 2026-12-25: 3,4–3,8 %), re-pinned from the
-        // library default of 0,15 the kit originally inherited.
-        assertTrue(source.contains("const val BACKDROP_NOISE_FACTOR: Float = 0.036f"))
-        assertTrue(source.contains("fun backdropRenders("))
-    }
-
-    @Test
-    fun hazeStaysInsideTheKitAndTheShellWiresTheSource() {
-        // The library boundary: Haze is named only by the kit's
-        // backdrop file and the glass surface itself; the shell
-        // wires the source through the kit's wrappers, and the
-        // bar — the first consumer — opts in without naming the
-        // library.
-        val backdrop = mainSource("ui/theme/GlassBackdrop.kt")
-        assertTrue(backdrop.contains("val LocalGlassBackdrop"))
-        assertTrue(backdrop.contains("rememberHazeState()"))
-        assertTrue(backdrop.contains("hazeSource(state)"))
+    fun theShellWiresNoBackdropAndTheBarIsTheMonolith() {
+        // The backdrop's retirement at its flagship seat: the
+        // shell provides no capture state and marks no source —
+        // the P1 wiring left with the glass — and the bar, its
+        // first consumer, composes the floating monolith on the
+        // Lamé bar shape without naming any blur library.
         val activity = mainSource("MainActivity.kt")
-        assertTrue(
-            activity.contains("LocalGlassBackdrop provides glassBackdropState")
-        )
-        assertTrue(activity.contains(".glassBackdropSource(glassBackdropState)"))
+        assertFalse(activity.contains("LocalGlassBackdrop"))
+        assertFalse(activity.contains("glassBackdropSource"))
+        assertFalse(activity.contains("rememberGlassBackdropState"))
         assertFalse(activity.contains("dev.chrisbanes.haze"))
-        assertFalse(activity.contains(".hazeSource("))
         val bar = mainSource("ui/components/AuraBottomBar.kt")
-        assertTrue(bar.contains("backdrop = true"))
+        assertTrue(bar.contains("tier = AuraSurfaceTier.MonolithFloating"))
+        assertTrue(bar.contains("shape = AuraSquircleBar"))
         assertFalse(bar.contains("dev.chrisbanes.haze"))
     }
 
@@ -435,8 +512,8 @@ class VisualFoundationContractTest {
         // P4 (polish audit delta B1): the bar leaves the
         // Scaffold's in-flow bottomBar slot and floats over the
         // content in the shell's Box, so destination content
-        // scrolls behind its glass and the P1 backdrop finally
-        // has something to frost. The destination lists carry
+        // scrolls behind it (behind glass until wave 1, behind
+        // the opaque monolith since). The destination lists carry
         // the bar's clearance as their bottom content padding —
         // the footprint (8 + 64 + 12) plus the lists' standing
         // 24 dp end gap — so a list scrolled to its end rests
@@ -581,8 +658,8 @@ class VisualFoundationContractTest {
         // register — solid primary with onPrimary content
         // (#A5D48B / #123802 on the dark scheme), the pair on
         // every action button in Mountain's captures — while
-        // SELECTION keeps the dark container register (#295017
-        // with #C0F0A5 content). The visual correction pass
+        // SELECTION keeps the dark container register (#224434
+        // with #C4EEB2 content, since §2.1). The visual correction pass
         // (VC-1, earlier the same day) had dressed the buttons
         // in that container, reading Mountain's bar block and
         // Pomodoro duration chip as its button treatment;
@@ -612,7 +689,7 @@ class VisualFoundationContractTest {
         assertFalse(buttons.contains("colorScheme.onPrimaryContainer"))
         val bubbleCard = mainSource("ui/bubble/BubbleCard.kt")
         val insert = bubbleCard.substringAfter("if (state.insertVisible)")
-            .substringBefore("private fun glassStrengthFor")
+            .substringBefore("private fun HeaderRow")
         assertTrue(
             insert.contains(
                 "containerColor = MaterialTheme.colorScheme.primary,"

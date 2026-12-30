@@ -25,7 +25,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.R
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 
 /**
  * The live-subtitle caption surface as a composable — the retired
@@ -33,10 +34,12 @@ import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
  * the visual phase's decided strip (DV-6.9 · T1 «Cinta de cristal»):
  *
  * - outer frame: 12 dp padding around the strip (the layout's root);
- * - strip: the house tinted glass ([AuraGlassSurface], Receta 2) in
- *   place of the old `@color/subs_scrim` card — the same material as
- *   the bubble and the IME bar, spanning the caption's full width,
- *   with a horizontal row inside, 12 dp padding, vertically centred;
+ * - strip: the house surface ([AuraSurface], the floating tier) in
+ *   place of the old `@color/subs_scrim` card and of the tinted glass
+ *   (Receta 2) it wore until wave 1 of the Verdigrís Acústico
+ *   language — the strip's own invariant caption material (#182024,
+ *   §3.10) is wave 5's — spanning the caption's full width, with a
+ *   horizontal row inside, 12 dp padding, vertically centred;
  * - caption text: weight 1, 18 sp in the house type (the theme's
  *   platform family, as everywhere in the app) in the scheme's
  *   `onSurface` — the board's soft white on the dark glass, the
@@ -56,7 +59,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
  *
  * The surface paints the [SubtitleCaptionState] snapshot and
  * nothing else: no windowing, no stabilization, no measurement
- * lives here. The glass paints through `BubbleSurface`'s chain and
+ * lives here. The surface paints through `BubbleSurface`'s chain and
  * carries **no pointer-input node**, so the window's touch story is
  * exactly the one it has always had: the close button consumes its
  * own taps and everything else reaches the service's root-view
@@ -81,7 +84,7 @@ fun SubtitleCaption(
     onTextWidthChanged: (Int) -> Unit = {},
 ) {
     Box(modifier = modifier.fillMaxWidth().padding(12.dp)) {
-        AuraGlassSurface(modifier = Modifier.fillMaxWidth()) {
+        AuraSurface(modifier = Modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

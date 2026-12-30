@@ -56,7 +56,8 @@ import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraSpacing
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
@@ -442,10 +443,10 @@ private fun CandidateCard(
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         modifier = modifier.fillMaxWidth(),
-        flat = true,
-        tint = MaterialTheme.colorScheme.primaryContainer,
+        tier = AuraSurfaceTier.MonolithFlow,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
@@ -526,9 +527,9 @@ private fun TermChip(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AuraGlassSurface(
+    AuraSurface(
         shape = AuraSquircleChip,
-        tint = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(

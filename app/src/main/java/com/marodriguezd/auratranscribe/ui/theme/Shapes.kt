@@ -2,7 +2,6 @@ package com.marodriguezd.auratranscribe.ui.theme
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -17,40 +16,47 @@ import kotlin.math.sign
 
 /**
  * The house squircle: a rounded rect whose corner arcs follow a
- * superellipse (exponent 4) instead of a circle — the corners are
- * fuller, the straights longer, which is the shape the visual
- * phase's boards specify for the glass furniture, the floating
- * bar's selected indicator and the IME keys («Squircle · 24–28 dp»
- * on board `dv2-2`; Miguel's standing note that the indicator must
- * be an exact squircle, not a pill).
+ * Lamé superellipse instead of a circle — the corners are fuller,
+ * the straights longer (LENGUAJE.md §1.4/§2.3: the one geometry
+ * of the Verdigrís Acústico language; Miguel's standing note that
+ * clickables are exact squircles, never pills or circles).
+ *
+ * The curve is the design's single formula: each corner quadrant
+ * is sampled at [ARC_SEGMENTS] points mapping the circle point
+ * through the power `2/n`, where `n` is the corner's Lamé
+ * exponent (§2.3 fixes `n` per token, in the 3.1–3.8 band). The
+ * corner span is clamped to half the short side, exactly like a
+ * rounded rect (§2.3's «capado a min/2»): a 48 dp-tall key with a
+ * 24 dp span is a true squircle at its limit, not a stadium.
  *
  * Implemented on the plain Compose `Path` API on purpose. The
  * finesse audit (2026-12-23, D4) weighed replacing it with
- * `androidx.graphics:graphics-shapes` — declarable in the version
- * catalogue since the 1.5.0 BOM — and the maintainer kept this
- * shape: the house invariant is the exact exponent-4 superellipse,
- * and graphics-shapes' corner smoothing is a different curve
- * family (the bar episode below proved curve families read
- * differently on screen). The corner arc is sampled at
- * [ARC_SEGMENTS] points,
- * which at UI sizes is indistinguishable from the true curve.
+ * `androidx.graphics:graphics-shapes` and the maintainer kept
+ * this shape: graphics-shapes' corner smoothing is a different
+ * curve family, and the bar episode of the similarity pass
+ * proved curve families read differently on screen.
  *
- * The radius is clamped to half the short side, exactly like a
- * rounded rect: a 64×32 indicator with a 16 dp radius is a true
- * squircle, not a stadium.
+ * The default exponent stays the shipped exponent 4: the seats
+ * that construct this shape ad hoc without a §2.3 token — above
+ * all the bubble pill's chamber shapes (Ruta B, shipped
+ * 2026-12-27; the bubble's own geometry is wave 4's) — keep
+ * their exact curve. Every named token below passes its §2.3
+ * exponent explicitly.
  */
 class AuraSquircleShape(
     topStart: CornerSize,
     topEnd: CornerSize,
     bottomEnd: CornerSize,
     bottomStart: CornerSize,
+    val exponent: Float = DEFAULT_EXPONENT,
 ) : CornerBasedShape(topStart, topEnd, bottomEnd, bottomStart) {
 
-    constructor(cornerRadius: Dp) : this(
+    constructor(cornerRadius: Dp, exponent: Float = DEFAULT_EXPONENT) : this(
         CornerSize(cornerRadius),
         CornerSize(cornerRadius),
         CornerSize(cornerRadius),
         CornerSize(cornerRadius),
+        exponent,
     )
 
     override fun copy(
@@ -58,7 +64,7 @@ class AuraSquircleShape(
         topEnd: CornerSize,
         bottomEnd: CornerSize,
         bottomStart: CornerSize,
-    ): CornerBasedShape = AuraSquircleShape(topStart, topEnd, bottomEnd, bottomStart)
+    ): CornerBasedShape = AuraSquircleShape(topStart, topEnd, bottomEnd, bottomStart, exponent)
 
     override fun createOutline(
         size: Size,
@@ -83,13 +89,14 @@ class AuraSquircleShape(
     override fun equals(other: Any?): Boolean =
         other is AuraSquircleShape &&
             topStart == other.topStart && topEnd == other.topEnd &&
-            bottomEnd == other.bottomEnd && bottomStart == other.bottomStart
+            bottomEnd == other.bottomEnd && bottomStart == other.bottomStart &&
+            exponent == other.exponent
 
     override fun hashCode(): Int =
-        listOf(topStart, topEnd, bottomEnd, bottomStart).hashCode()
+        listOf(topStart, topEnd, bottomEnd, bottomStart, exponent).hashCode()
 
     override fun toString(): String =
-        "AuraSquircleShape($topStart, $topEnd, $bottomEnd, $bottomStart)"
+        "AuraSquircleShape($topStart, $topEnd, $bottomEnd, $bottomStart, n=$exponent)"
 
     private fun squirclePath(
         size: Size,
@@ -117,78 +124,88 @@ class AuraSquircleShape(
     /**
      * Appends one corner arc starting at angle [fromDeg] (degrees,
      * screen coordinates: 0° = +x, 90° = +y) and sweeping 90°. Each
-     * sample maps the circle point through the superellipse power,
-     * which pulls the arc's midpoint outward along the diagonal —
-     * the visible difference from a circular corner.
+     * sample maps the circle point through the superellipse power
+     * `2/n`, which pulls the arc's midpoint outward along the
+     * diagonal — the visible difference from a circular corner.
      */
     private fun cornerArc(path: Path, centerX: Float, centerY: Float, fromDeg: Float, radius: Float) {
+        val power = 2f / exponent
         for (step in 1..ARC_SEGMENTS) {
             val theta = Math.toRadians((fromDeg + 90f * step / ARC_SEGMENTS).toDouble())
             val cos = Math.cos(theta).toFloat()
             val sin = Math.sin(theta).toFloat()
             path.lineTo(
-                centerX + radius * sign(cos) * abs(cos).pow(SUPERELLIPSE_EXPONENT),
-                centerY + radius * sign(sin) * abs(sin).pow(SUPERELLIPSE_EXPONENT),
+                centerX + radius * sign(cos) * abs(cos).pow(power),
+                centerY + radius * sign(sin) * abs(sin).pow(power),
             )
         }
     }
 
-    private companion object {
-        /** 2/n for the exponent-4 superellipse. */
-        const val SUPERELLIPSE_EXPONENT: Float = 0.5f
+    companion object {
+        /** The shipped curve's exponent (2/n = 0.5), kept as the
+         * default for the seats §2.3 assigns no token yet. */
+        const val DEFAULT_EXPONENT: Float = 4f
+
+        /** Samples per corner quadrant (§2.3: 12). */
         const val ARC_SEGMENTS: Int = 12
     }
 }
 
-/** The glass furniture's squircle (board range 24–28 dp). */
-val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(AuraGlass.CornerRadius)
+// The §2.3 token scale. Each token is declared with its quadrant
+// semi-axes (the corner span this shape consumes) and its Lamé
+// exponent; the design's «radio equivalente» is the visual radius
+// the pair produces and is noted per token. Spans cap at half the
+// short side in createOutline, per the table's own note.
+
+/** The Home hero chamber's outer squircle (28 dp equiv., §2.3). */
+val AuraSquircleHero: AuraSquircleShape = AuraSquircleShape(58.dp, 3.8f)
+
+/** Cards, dialogs, the Recognize panel, the IME sheet (26 dp). */
+val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(38.dp, 3.8f)
 
 /**
- * The floating bar's corner — the one place the bar leaves the
- * house squircle. Mountain's bar, measured on its closing captures
- * (2026-12-19, similarity pass SIM-3), rounds its corners as a true
- * circular arc: a least-squares fit over the corner profile lands
- * on R = 64 px ≈ 24,4 dp with a mean squared error of 2,8 px²,
- * where the exponent-4 superellipse fit is far off (62). The
- * squircle's fuller corner is also why Aura's 26 dp squircle read
- * *less* round than Mountain's smaller circle: its straights run
- * longer and the turn concentrates at the diagonal. The bar's
- * shape is therefore a circular [RoundedCornerShape] at the
- * measured radius; the rest of the furniture — and the bar's own
- * selected block, [AuraSquircleBlock] — keeps the squircle.
+ * The floating bar's corner (24 dp equiv.): since the Verdigrís
+ * Acústico language (§2.3, §3.1) the bar wears the house Lamé
+ * curve like every other touchable — the circular
+ * `RoundedCornerShape(24.dp)` the similarity pass (SIM-3,
+ * 2026-12-19) measured against Mountain is superseded by the
+ * closed design, whose §6 admits no circular touchable.
  */
-val AuraBarShape: Shape = RoundedCornerShape(24.dp)
+val AuraSquircleBar: AuraSquircleShape = AuraSquircleShape(32.dp, 3.8f)
 
-/** Cards and panels inside the glass line. */
-val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(18.dp)
+/** The IME record tile, 84 dp seat (22 dp equiv.). */
+val AuraSquircleRecord: AuraSquircleShape = AuraSquircleShape(42.dp, 3.6f)
 
-/**
- * The bottom bar's selected block: Mountain's bar, measured on
- * its real captures (2026-12-19), rounds its 57 dp-tall selected
- * block at ≈21 dp; the house squircle at 20 dp is that corner in
- * the house's own shape language (Miguel's standing note: the
- * selected marker is an exact squircle, never a pill).
- */
-val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(20.dp)
+/** The IME discard tile, 72 dp seat (22 dp equiv.). */
+val AuraSquircleRecordDiscard: AuraSquircleShape = AuraSquircleShape(36.dp, 3.5f)
 
-/** Buttons, chips, keys and small markers (the kit's buttons and
- * chips, the IME keys, the context selector's segment, the term
- * chips): half the short side of a 32 dp-tall key, so the shape
- * is a true squircle there. Since the visual correction pass
- * (2026-12-19) this is the shape every ordinary clickable wears
- * — the house has no capsule buttons. */
-val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(16.dp)
+/** The bubble's expanded card (22 dp equiv.; consumed in wave 4). */
+val AuraSquircleCardExp: AuraSquircleShape = AuraSquircleShape(34.dp, 3.8f)
 
-/**
- * The chips' own squircle (finesse pass, 2026-12-23, D5): at
- * 16 dp on a 32 dp-tall chip the radius sat exactly on the
- * capsule boundary — the superellipse kept its straights, but
- * the seat was the limit case, the same one Mountain's pass
- * corrected in its chips. Chips now wear 12 dp, clear of the
- * boundary; buttons and IME keys keep the small squircle (16)
- * on their taller seats.
- */
-val AuraSquircleChip: AuraSquircleShape = AuraSquircleShape(12.dp)
+/** The bar's selected block (20 dp equiv.). */
+val AuraSquircleBlock: AuraSquircleShape = AuraSquircleShape(28.dp, 3.7f)
+
+/** Inner cards, the segmented row, the mic test (18 dp equiv.). */
+val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(26.dp, 3.7f)
+
+/** The bubble at rest / delivered (16 dp equiv.; wave 4). */
+val AuraSquircleBubble: AuraSquircleShape = AuraSquircleShape(28.dp, 3.8f)
+
+/** The bubble's active capsule and the subtitle strip (24 dp). */
+val AuraSquircleCapsule: AuraSquircleShape = AuraSquircleShape(24.dp, 3.2f)
+
+/** Buttons, 48 dp tiles, search fields, text fields, IME keys
+ * (16 dp equiv.; 14 dp on the 48×48 seat, by the same span). */
+val AuraSquircleSmall: AuraSquircleShape = AuraSquircleShape(24.dp, 3.7f)
+
+/** The pressed-state morph of the buttons (12 dp equiv.). */
+val AuraSquirclePressed: AuraSquircleShape = AuraSquircleShape(18.dp, 3.6f)
+
+/** Chips, term chips, glyph chips, the switch track (12 dp). */
+val AuraSquircleChip: AuraSquircleShape = AuraSquircleShape(18.dp, 3.6f)
+
+/** The «local» badge, status pills, the switch thumb (10 dp). */
+val AuraSquircleBadge: AuraSquircleShape = AuraSquircleShape(15.dp, 3.6f)
 
 /**
  * The house shape scale, declared on the theme (finesse pass,
@@ -201,9 +218,9 @@ val AuraSquircleChip: AuraSquircleShape = AuraSquircleShape(12.dp)
  * squircle itself, the one buttons and chips wear.
  */
 val AuraShapes: androidx.compose.material3.Shapes = androidx.compose.material3.Shapes(
-    extraSmall = AuraSquircleShape(4.dp),
-    small = AuraSquircleShape(8.dp),
-    medium = AuraSquircleShape(12.dp),
+    extraSmall = AuraSquircleShape(4.dp, 3.6f),
+    small = AuraSquircleShape(8.dp, 3.6f),
+    medium = AuraSquircleShape(12.dp, 3.6f),
     large = AuraSquircleSmall,
-    extraLarge = AuraSquircleShape(28.dp),
+    extraLarge = AuraSquircleShape(28.dp, 3.8f),
 )

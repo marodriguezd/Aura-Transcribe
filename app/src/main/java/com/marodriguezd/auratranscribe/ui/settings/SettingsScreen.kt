@@ -50,8 +50,8 @@ import com.marodriguezd.auratranscribe.SubtitlePrefs
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
-import com.marodriguezd.auratranscribe.ui.components.FrostedDialogWindow
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
@@ -627,14 +627,15 @@ private fun languageLabel(tag: String): String =
     }
 
 // One group of the S1 grammar: the group's green heading over its
-// card (the kit's AuraGlassSurface in its squircle — flat in the
-// similarity pass, 2026-12-19, and in the glass register since
-// the approved visual reference, 2026-12-24, drew the Ajustes
-// cards in glass; the voice banner above keeps the flat filled
-// register redesign A gave it), the controls inside keeping
-// their list form with the card's own inset. The five groups
-// render through this one shape, in the pinned order the
-// contract test holds (SettingsVisualContractTest).
+// card (the kit's AuraSurface in its squircle, on the step that
+// reads — flat in the similarity pass, 2026-12-19, glass in the
+// approved visual reference, 2026-12-24, and the opaque monolith
+// since wave 1 of the Verdigrís Acústico language; the voice
+// banner above keeps the filled register redesign A gave it),
+// the controls inside keeping their list form with the card's
+// own inset. The five groups render through this one shape, in
+// the pinned order the contract test holds
+// (SettingsVisualContractTest).
 /** The voice state as a filled banner (redesign A, 2026-12-21):
  *  the most actionable fact in Settings — is the voice ready —
  *  stops whispering from a 28 dp icon inside a group and heads
@@ -658,10 +659,10 @@ private fun VoiceBanner(
     } else {
         MaterialTheme.colorScheme.onTertiaryContainer
     }
-    AuraGlassSurface(
+    AuraSurface(
         modifier = modifier.fillMaxWidth(),
-        flat = true,
-        tint = if (ready) {
+        tier = AuraSurfaceTier.MonolithFlow,
+        containerColor = if (ready) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             MaterialTheme.colorScheme.tertiaryContainer
@@ -733,9 +734,9 @@ private fun SettingsGroup(
 ) {
     Column {
         GroupHeading(headingRes, top = top)
-        AuraGlassSurface(
+        AuraSurface(
             modifier = Modifier.fillMaxWidth(),
-            tint = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 content()
@@ -902,7 +903,6 @@ private fun PickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
-            FrostedDialogWindow()
             Column {
                 options.forEachIndexed { index, label ->
                     Row(

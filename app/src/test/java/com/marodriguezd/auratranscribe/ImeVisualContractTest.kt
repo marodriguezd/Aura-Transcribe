@@ -38,11 +38,11 @@ class ImeVisualContractTest {
     )
 
     @Test
-    fun theBarIsOneSheetOfTheHouseGlass() {
+    fun theBarIsOneSheetOfTheHouseSurface() {
         val source = keyboardSource()
         // The root paints through the kit's glass, not the flat
         // scheme surface the P5 root used.
-        assertTrue(source.contains("AuraGlassSurface(modifier = modifier.fillMaxWidth())"))
+        assertTrue(source.contains("AuraSurface(modifier = modifier.fillMaxWidth(), tier = AuraSurfaceTier.MonolithFloating)"))
         assertFalse(source.contains(".background(MaterialTheme.colorScheme.surface)"))
         // No stock Material3 Surface anywhere in the file: the
         // glass component is the only surface paint.
@@ -51,7 +51,7 @@ class ImeVisualContractTest {
     }
 
     @Test
-    fun theStatusRowIsTheReferenceGlassHeaderBar() {
+    fun theStatusRowIsTheReferenceHeaderBar() {
         // The approved visual reference (2026-12-24): the status
         // row rides in its own glass sheet — the header bar of
         // the reference's IME previews — at the keys' quieter
@@ -63,9 +63,9 @@ class ImeVisualContractTest {
         val source = keyboardSource()
         val row = source.substringAfter("private fun ImeStatusRow")
             .substringBefore("private fun ImeRegisterRow")
-        assertTrue(row.contains("AuraGlassSurface("))
+        assertTrue(row.contains("AuraSurface("))
         assertTrue(row.contains("shape = AuraSquircleSmall"))
-        assertTrue(row.contains("strength = GlassStrength.Subtle"))
+        assertFalse(row.contains("GlassStrength"))
         assertTrue(row.contains("state.statusText"))
         // The record tile is the exact squircle the reference
         // gives every touchable, at the size the surface has
@@ -91,24 +91,24 @@ class ImeVisualContractTest {
     }
 
     @Test
-    fun thePartialCardWearsTheSameGlass() {
+    fun thePartialCardWearsTheSameSurface() {
         val source = keyboardSource()
         val card = source.substringAfter("private fun ImePartialCard")
             .substringBefore("private fun ImeRecordSurface")
-        assertTrue(card.contains("AuraGlassSurface("))
+        assertTrue(card.contains("AuraSurface("))
         // The flat card paint it replaces is gone from the file.
         assertFalse(source.contains("surfaceContainerHigh"))
         assertFalse(source.contains("outlineVariant"))
     }
 
     @Test
-    fun theKeysAreSquirclePiecesOfTheSameGlass() {
+    fun theKeysAreSquirclePiecesOfTheSameSurface() {
         val source = keyboardSource()
         val keyGlass = source.substringAfter("private fun ImeKeyGlass")
             .substringBefore("private fun ImeKey(")
-        assertTrue(keyGlass.contains("AuraGlassSurface("))
+        assertTrue(keyGlass.contains("AuraSurface("))
         assertTrue(keyGlass.contains("shape = AuraSquircleSmall"))
-        assertTrue(keyGlass.contains("strength = GlassStrength.Subtle"))
+        assertFalse(keyGlass.contains("GlassStrength"))
         assertTrue(keyGlass.contains(".height(48.dp)"))
         // The flat key paint of the View-era drawables is gone:
         // no tonal container, no 12 dp rounded rect.

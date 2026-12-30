@@ -212,29 +212,6 @@ One metadata inconsistency was reconciled manually: `org.jspecify:jspecify:1.0.0
 has a blank license-name field in its manifest while its POM declares
 Apache-2.0. The report records the blank field rather than silently filling it.
 
-`dev.chrisbanes.haze:haze` and `dev.chrisbanes.haze:haze-blur` **2.2.0**
-([Haze](https://github.com/chrisbanes/haze), Copyright Christopher Banes and
-the Haze project contributors) are **Apache-2.0**; the Apache-2.0 text ships
-as [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt). Haze is the backdrop
-capture and blur engine of the glass kit's backdrop mode — the in-window
-frosted glass of the visual-phase polish pass. The maintainer approved the
-adoption on 2026-12-19 under the house library policy: a library that
-contributes, eases and accelerates the work is used, on the single condition
-that it carries no known vulnerabilities, checked at adoption and recorded.
-The adoption check of 2026-12-19 queried the OSV database (which aggregates
-the GitHub Advisory Database and the Maven-ecosystem advisories) for
-`dev.chrisbanes.haze:haze`, `:haze-blur`, `:haze-android`,
-`:haze-blur-android` and `:haze-utils` at 2.2.0, for `haze` and `haze-blur`
-at any version, and for the new transitives the adoption resolves
-(`androidx.collection:collection` 1.7.0 and
-`org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose` 2.11.0):
-**no known vulnerabilities were returned for any of them**. Its remaining
-transitives are the Compose and Kotlin artifacts the build already pins (the
-JetBrains Compose multiplatform wrappers resolve onto the BOM's AndroidX
-artifacts). The resolved inventory above was regenerated before this
-adoption; its counts are refreshed at the next `:app:generateLicenseReport`
-regeneration (§8).
-
 `com.google.ai.edge.litertlm:litertlm-android` **0.21.0**
 ([LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), Copyright The
 LiteRT-LM Authors) is **Apache-2.0**; the Apache-2.0 text ships as
@@ -340,6 +317,26 @@ Mountain-similarity pass: Project Mountain's headlines are set in Syne and
 Mountain's rendered line is the house visual standard. The Regular weight is
 not bundled — no Aura register consumes it, as body text keeps the platform
 family.
+
+The **Inter** typeface (Copyright 2016 The Inter Project Authors,
+<https://github.com/rsms/inter>) is bundled as the font resources
+`app/src/main/res/font/inter_regular.ttf` (Regular, weight 400),
+`app/src/main/res/font/inter_medium.ttf` (Medium, weight 500),
+`app/src/main/res/font/inter_semibold.ttf` (SemiBold, weight 600) and
+`app/src/main/res/font/inter_bold.ttf` (Bold, weight 700) — the static
+TrueType files of the official Inter release **4.1**
+(`https://github.com/rsms/inter/releases/tag/v4.1`, asset
+`Inter-4.1.zip`, path `extras/ttf/` inside it), fetched on 2026-12-30.
+Inter is distributed under the **SIL Open Font License, Version 1.1**,
+whose text — with the family's copyright notice, the release's own
+`LICENSE.txt` — ships as
+[`licenses/Inter-OFL-1.1.txt`](licenses/Inter-OFL-1.1.txt). Inter carries
+every non-headline register of the Compose type scale and, through
+`app/src/main/res/font/inter.xml`, the classic view world: it is the text
+face of the Verdigrís Acústico language (LENGUAJE.md §2.4), adopted by
+the maintainer's wave order of 2026-12-30 to retire the platform family's
+per-device drift. No other weights are bundled — no Aura register
+consumes them.
 
 ## 5. Inherited visual assets
 

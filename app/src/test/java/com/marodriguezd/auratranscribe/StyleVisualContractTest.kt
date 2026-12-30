@@ -24,19 +24,19 @@ class StyleVisualContractTest {
     )
 
     @Test
-    fun profileCardsAreGlassAndTheOldCardIsGoneFromTheScreen() {
+    fun profileCardsAreMonolithAndTheOldCardIsGoneFromTheScreen() {
         // The profile cards wear the kit's glass register since
         // the approved visual reference (2026-12-24) superseded
         // the similarity pass's flat step for them; the context
         // summary card keeps the flat step, and the pre-visual
         // AuraCard renders nothing here any more.
         val source = mainSource("ui/style/StyleScreen.kt")
-        assertTrue(source.contains("AuraGlassSurface("))
-        assertTrue(source.contains("flat = true"))
+        assertTrue(source.contains("AuraSurface("))
+        assertTrue(source.contains("AuraSurfaceTier.MonolithFlow"))
         assertFalse(source.contains("AuraCard("))
         val card = source.substringAfter("private fun StylePresetCard")
             .substringBefore("@Preview")
-        assertFalse(card.contains("flat = true"))
+        assertFalse(card.contains("MonolithFlow"))
     }
 
     @Test
@@ -61,7 +61,7 @@ class StyleVisualContractTest {
         val source = mainSource("ui/style/StyleScreen.kt")
         val card = source.substringAfter("private fun StylePresetCard")
             .substringBefore("@Preview")
-        assertFalse(card.contains("flat = true"))
+        assertFalse(card.contains("MonolithFlow"))
         assertTrue(card.contains("profile.resolved"))
         assertTrue(card.contains("MaterialTheme.colorScheme.primaryContainer"))
         // Redesign A: the unresolved cards sit on the step that
@@ -97,7 +97,7 @@ fun theSummaryBarIsFilledAndItsTwoModesSitBeneathIt() {
         // buttons in a row beneath it; the automatic mode's
         // four-line treatise went with the card (audit D0).
         val source = mainSource("ui/style/StyleScreen.kt")
-        assertTrue(source.contains("tint = MaterialTheme.colorScheme.primaryContainer"))
+        assertTrue(source.contains("containerColor = MaterialTheme.colorScheme.primaryContainer"))
         assertTrue(source.contains("resolvedProfile"))
         assertFalse(source.contains("R.string.pp_style_auto_explains"))
         val bar = source.substringAfter("val resolvedProfile")

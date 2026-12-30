@@ -43,9 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
-import com.marodriguezd.auratranscribe.ui.components.AuraGlassSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
+import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
-import com.marodriguezd.auratranscribe.ui.theme.GlassStrength
 
 /** The card's way back into the service: one lambda per control, wired
  * by the service to the same handlers the View-era listeners called. */
@@ -68,16 +68,17 @@ class BubbleCardCallbacks(
  * (status dot · waveform · status text · stop/progress slot ·
  * chevron), the first-use tutorial block, the action strip
  * (post-processing switch · mode · cancel · close), the record row
- * and the Insert button. The surface itself is the visual phase's
- * tinted glass since V5 (B1 · Cápsula de cristal) — the same
- * material as the pill, grown: [AuraGlassSurface] with the
- * furniture squircle and the recipe's edge in place of
- * `bg_floating_card` (surfaceContainerHighest, 24 dp corners,
- * 1 dp outlineVariant hairline), at the same level-4 elevation.
- * The surface alpha the service pushes no longer multiplies the
- * paint; it selects the glass strength (see [glassStrengthFor]),
- * so the blur coupling `OverlayTheming` computes survives the
- * material change.
+ * and the Insert button. The surface itself was the visual phase's
+ * tinted glass from V5 (B1 · Cápsula de cristal) until wave 1 of
+ * the Verdigrís Acústico language re-seated it as the opaque
+ * MonolithFloating ([AuraSurface], the floating tier) with the
+ * furniture squircle, in place of `bg_floating_card`
+ * (surfaceContainerHighest, 24 dp corners, 1 dp outlineVariant
+ * hairline), at the same elevation. The surface alpha the service
+ * pushes (`BubbleCardState.surfaceAlpha`, `OverlayTheming`'s
+ * blur-coupled verdict) is no longer consumed here — the opaque
+ * monolith has no strength to select; the alpha's retirement and
+ * the card's full Ruta B integration are wave 4's.
  *
  * Behaviour parity (§11.1): the header stop is visible exactly while
  * [BubbleCardState.recording]; the status and hint lines are the
@@ -94,8 +95,8 @@ fun BubbleCard(
     callbacks: BubbleCardCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    AuraGlassSurface(
-        strength = glassStrengthFor(state.surfaceAlpha),
+    AuraSurface(
+        tier = AuraSurfaceTier.MonolithFloating,
         shadowElevation = 8.dp,
         modifier = modifier,
     ) {
@@ -138,21 +139,6 @@ fun BubbleCard(
         }
     }
 }
-
-/**
- * The card's glass strength, translated from the surface alpha the
- * service pushes ([BubbleCardState.surfaceAlpha] —
- * `OverlayTheming.cardSurfaceAlpha`'s blur-coupled verdict): with
- * cross-window blur live (192) the glass goes [GlassStrength.Subtle]
- * and lets the blur do the legibility work; against the bare scrim
- * (240, and the not-yet-expanded 255) it goes [GlassStrength.Strong].
- * The two strengths sit within a point of the alphas they replace
- * (192/255 ≈ 0.75 against Subtle's 0.74; 240/255 ≈ 0.94 against
- * Strong's 0.93), so the coupling the service computes — lighter
- * with blur, near-opaque without — survives the material change.
- */
-private fun glassStrengthFor(surfaceAlpha: Int): GlassStrength =
-    if (surfaceAlpha <= 200) GlassStrength.Subtle else GlassStrength.Strong
 
 @Composable
 private fun HeaderRow(

@@ -41,14 +41,14 @@ class ModelsVisualContractTest {
         .substringBefore("private fun PlainLinkRow")
 
     @Test
-    fun theSectionCardsAreFlatSteps() {
-        // DV-1's furniture in the flat register (the similarity
-        // pass, 2026-12-19): the kit's one surface in flat mode —
-        // and the old AuraCard containers stay gone from this
-        // screen.
+    fun theSectionCardsAreFlowSteps() {
+        // DV-1's furniture in the flow tier (the flat register
+        // of the similarity pass, 2026-12-19, in the language's
+        // terms): the kit's one surface at MonolithFlow — and
+        // the old AuraCard containers stay gone from this screen.
         val source = screenSource()
-        assertTrue(source.contains("AuraGlassSurface("))
-        assertTrue(source.contains("flat = true"))
+        assertTrue(source.contains("AuraSurface("))
+        assertTrue(source.contains("tier = AuraSurfaceTier.MonolithFlow"))
         assertFalse(source.contains("AuraCard("))
         assertFalse(source.contains("GlassStrength"))
     }
@@ -84,7 +84,7 @@ class ModelsVisualContractTest {
     }
 
     @Test
-    fun installedModelsAreGlassCardsWithTheRing() {
+    fun installedModelsAreMonolithCardsWithTheRing() {
         // One card per installed model: glass since the approved
         // visual reference (2026-12-24) superseded the similarity
         // pass's flat step for the model family, the ring fed by
@@ -93,8 +93,8 @@ class ModelsVisualContractTest {
         // model is active, and the delete button with its spoken
         // label.
         val card = installedCardSource()
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertFalse(card.contains("flat = true"))
+        assertTrue(card.contains("AuraSurface("))
+        assertFalse(card.contains("MonolithFlow"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("ModelCardState.INSTALLED"))
         assertTrue(card.contains("sizeLabel = row.sizeLabel"))
@@ -115,8 +115,8 @@ class ModelsVisualContractTest {
         // similarity pass, 2026-12-19; the reference supersedes
         // the flat step in turn for this family.)
         val card = downloadCardSource()
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertFalse(card.contains("flat = true"))
+        assertTrue(card.contains("AuraSurface("))
+        assertFalse(card.contains("MonolithFlow"))
         assertFalse(card.contains("GlassStrength"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("state.downloadTitle"))
@@ -138,8 +138,8 @@ class ModelsVisualContractTest {
         assertTrue(source.contains("CatalogueCard("))
         assertFalse(source.contains("private fun LinkRow"))
         val card = catalogueCardSource()
-        assertTrue(card.contains("AuraGlassSurface("))
-        assertFalse(card.contains("flat = true"))
+        assertTrue(card.contains("AuraSurface("))
+        assertFalse(card.contains("MonolithFlow"))
         assertTrue(card.contains("ModelRingBadge("))
         assertTrue(card.contains("AuraChip("))
         assertTrue(card.contains("R.string.modelpack_status_installed"))

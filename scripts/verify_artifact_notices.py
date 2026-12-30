@@ -51,6 +51,7 @@ LICENSE_TEXTS = (
     "OpenMDW-1.1.txt",
     "CC-BY-4.0.txt",
     "OFL-1.1.txt",
+    "Inter-OFL-1.1.txt",
 )
 
 APP_DOCUMENTS = ("LICENSE", "THIRD_PARTY_NOTICES.md")
