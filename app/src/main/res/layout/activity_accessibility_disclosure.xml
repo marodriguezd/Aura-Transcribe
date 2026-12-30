@@ -38,22 +38,27 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- The face rides a direct fontFamily, not the
-                     appearance alone (Neon re-audit nº 3, R-09):
-                     a layout TextView's main attribute array
-                     resolves android:fontFamily from the theme
-                     (AppTheme's Inter) and the constructor's
-                     appearance pass does not override a family
-                     already resolved there, so the headline
-                     rendered Inter despite the appearance's Syne.
-                     The explicit attribute outranks the theme
-                     fallback; the appearance keeps the register
-                     (size, line height). -->
+                <!-- The face rides fontFamily in BOTH namespaces
+                     (Neon re-audits nº 3–4, R-09): AppCompat's
+                     AppCompatTextHelper resolves its direct
+                     attribute array with the theme as fallback,
+                     so the unprefixed fontFamily index — unset on
+                     this view until now — arrived as AppTheme's
+                     Inter, and updateTypefaceAndStyle PREFERS that
+                     index over the explicit android:fontFamily
+                     whenever it holds any value (appcompat 1.8.0,
+                     verified in bytecode). The android: attribute
+                     alone (re-audit nº 3's fix) therefore changed
+                     nothing on the pixel; with app:fontFamily set
+                     on the view itself, the preferred index
+                     resolves to Syne. The appearance keeps the
+                     register (size, line height). -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/a11y_disclosure_title"
                     android:fontFamily="@font/syne_bold"
+                    app:fontFamily="@font/syne_bold"
                     android:textAppearance="@style/TextAppearance.Aura.Headline"
                     android:textColor="?attr/colorOnSurface"
                     android:layout_marginBottom="16dp" />

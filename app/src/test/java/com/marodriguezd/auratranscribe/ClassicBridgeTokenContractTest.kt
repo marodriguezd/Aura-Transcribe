@@ -441,10 +441,22 @@ class ClassicBridgeTokenContractTest {
         assertTrue(
             disclosure.contains("android:text=\"@string/a11y_disclosure_title\"")
         )
+        // Scoped to the headline's own element block, not loose
+        // file-level contains: R-09 survived two re-audits
+        // behind assertions that never looked at the same
+        // element the pixel was measuring (nº 4).
+        val headlineBlock = disclosure.substringAfter(
+            "android:text=\"@string/a11y_disclosure_title\""
+        ).substringBefore("/>")
         assertTrue(
-            disclosure.contains(
+            "headline must wear the house appearance: $headlineBlock",
+            headlineBlock.contains(
                 "android:textAppearance=\"@style/TextAppearance.Aura.Headline\""
             )
+        )
+        assertTrue(
+            "headline must pin Syne on app:fontFamily: $headlineBlock",
+            headlineBlock.contains("app:fontFamily=\"@font/syne_bold\"")
         )
     }
 
@@ -519,24 +531,46 @@ class ClassicBridgeTokenContractTest {
 
     @Test
     fun reaudit3DisclosureHeadlineCtaAndGuidePanel() {
-        // Neon re-audit nº 3, R-09: the disclosure headline
-        // rendered Inter despite wearing the house headline
-        // appearance — a layout TextView's main attribute array
-        // resolves android:fontFamily from the theme (AppTheme's
-        // Inter) and the constructor's appearance pass does not
-        // override a family already resolved there. The face now
-        // rides a direct layout attribute, which outranks the
-        // theme fallback; the appearance stays for the register.
+        // Neon re-audits nº 3–4, R-09: the disclosure headline
+        // rendered Inter despite the house headline appearance,
+        // and STILL rendered Inter after nº 3's fix put a direct
+        // android:fontFamily on the view. Root cause, verified
+        // against the appcompat 1.8.0 bytecode: the
+        // AppCompatTextHelper direct-attribute pass resolves the
+        // TextAppearance styleable with the theme as fallback, so
+        // the unprefixed fontFamily index — unset in the layout —
+        // took AppTheme's Inter, and updateTypefaceAndStyle
+        // prefers that index over android:fontFamily whenever it
+        // holds any value; the direct pass runs last, so its
+        // Inter overwrote the appearance pass's Syne. The face
+        // now rides BOTH namespaces on the headline itself, so
+        // the preferred index resolves to Syne; the appearance
+        // stays for the register. The pins are scoped to the
+        // headline's own element block — the loose file-level
+        // contains of the earlier rounds never looked at the
+        // element the pixel was measuring.
         val disclosureLayout = RepoSource.read(
             "app/src/main/res/layout/activity_accessibility_disclosure.xml"
         )
+        val headlineBlock = disclosureLayout.substringAfter(
+            "android:text=\"@string/a11y_disclosure_title\""
+        ).substringBefore("/>")
         assertTrue(
-            disclosureLayout.contains(
+            "headline must pin Syne on android:fontFamily: $headlineBlock",
+            headlineBlock.contains(
                 "android:fontFamily=\"@font/syne_bold\""
             )
         )
         assertTrue(
-            disclosureLayout.contains(
+            "headline must pin Syne on app:fontFamily, the index " +
+                "AppCompat prefers over the theme fallback: $headlineBlock",
+            headlineBlock.contains(
+                "app:fontFamily=\"@font/syne_bold\""
+            )
+        )
+        assertTrue(
+            "headline must wear the house appearance: $headlineBlock",
+            headlineBlock.contains(
                 "android:textAppearance=\"@style/TextAppearance.Aura.Headline\""
             )
         )
