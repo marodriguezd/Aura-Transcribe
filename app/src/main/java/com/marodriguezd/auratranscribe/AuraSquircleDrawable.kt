@@ -155,15 +155,10 @@ class AuraSquircleDrawable(
         private fun color(context: Context, res: Int): Int =
             ContextCompat.getColor(context, res)
 
-        /** The file-transcription result card (§3.12):
-         * AuraSquircleCardExp's span (22 dp equivalent, n = 3.8)
-         * in MonolithElevated with the outlineVariant hairline. */
-        fun resultCard(context: Context): AuraSquircleDrawable = AuraSquircleDrawable(
-            dp(context, 34f), dp(context, 34f), 3.8f,
-            color(context, R.color.aura_monolith_elevated),
-            listOf(color(context, R.color.aura_outline_variant)),
-            dp(context, 1f),
-        )
+        // The file-transcription result card's factory (§3.12)
+        // was retired in wave 8: the screen migrated to Compose
+        // (Fase B) and its card wears the Compose shape now, so
+        // the drawable keeps only the guide seat below.
 
         /** The restricted-settings guide's step badge (§3.18):
          * AuraSquircleBadge (10 dp equivalent, n = 3.6) in

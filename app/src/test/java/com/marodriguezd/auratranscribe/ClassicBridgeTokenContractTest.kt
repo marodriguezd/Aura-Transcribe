@@ -334,13 +334,15 @@ class ClassicBridgeTokenContractTest {
         // migrated to Compose (§4.2 Fase B), its layout is
         // deleted with the migration and its two drawable
         // factories (voicePanel, recordWell) retired with their
-        // only consumer. The two classic seats that remain keep
-        // the pin.
+        // only consumer. The file-transcription seat left in
+        // wave 8 the same way: its screen migrated to Compose,
+        // its layout is deleted with the migration and the
+        // resultCard factory retired with its only consumer.
+        // The one classic seat that remains keeps the pin.
         val deleted = listOf(
             "bg_voice_panel", "bg_result", "bg_guide_step_number", "bg_record_circle",
         )
         for (layout in listOf(
-            "transcribe_file_activity.xml",
             "dialog_restricted_settings_guide.xml",
         )) {
             val source = RepoSource.read("app/src/main/res/layout/$layout")
@@ -352,7 +354,6 @@ class ClassicBridgeTokenContractTest {
             }
         }
         for (host in listOf(
-            "TranscribeFileActivity.kt",
             "RestrictedSettingsGuide.kt",
         )) {
             val source = RepoSource.read(

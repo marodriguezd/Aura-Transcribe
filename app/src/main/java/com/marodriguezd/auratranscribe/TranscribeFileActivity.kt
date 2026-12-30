@@ -16,16 +16,19 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.view.View
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import com.marodriguezd.auratranscribe.ui.file.TranscribeFileScreen
+import com.marodriguezd.auratranscribe.ui.file.TranscribeFileUiState
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -42,14 +45,13 @@ import java.util.concurrent.atomic.AtomicReference
 
 class TranscribeFileActivity : AppCompatActivity() {
 
-    private lateinit var statusText: TextView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var progressArea: View
-    private lateinit var resultArea: ScrollView
-    private lateinit var resultText: TextView
-    private lateinit var copyButton: Button
-    private var engineNote: TextView? = null
-    private var engineSettingsButton: View? = null
+    /** The screen's render state: the writes the classic views
+     *  took — status line, progress spinner and area, result card
+     *  and actions, engine note — as snapshot state the composed
+     *  screen reads (wave 8, §3.12 Fase B). Every write below
+     *  lands here, on the main thread, exactly where the view
+     *  writes landed. */
+    private var uiState by mutableStateOf(TranscribeFileUiState())
 
     // Cloud ASR (opt-in BYOK) state for the current operation. Resolved
     // once per file on the decode thread; cloudActive flips off for the
@@ -85,9 +87,6 @@ class TranscribeFileActivity : AppCompatActivity() {
 
     @Volatile
     private var cloudNotice = CLOUD_NOTICE_NONE
-    private lateinit var resultActions: View
-    private lateinit var saveSrtButton: Button
-    private lateinit var shareSrtButton: Button
 
     @Volatile
     private var currentOpId = 0
@@ -184,23 +183,32 @@ class TranscribeFileActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.transcribe_file_activity)
 
-        applyInsets(findViewById(R.id.root))
-        bindViews()
-
-        // The result card wears the Lamé squircle itself
-        // (LENGUAJE.md §3.12): MonolithElevated with the
-        // outlineVariant hairline; the drawable's outline keeps
-        // the clip below on the same curve.
-        resultArea.background = AuraSquircleDrawable.resultCard(this)
-        resultArea.setClipToOutline(true)
-
-        findViewById<View>(R.id.btn_close).setOnClickListener { cancelAndClose() }
-        findViewById<View>(R.id.btn_cancel).setOnClickListener { cancelCurrentOperation() }
-        copyButton.setOnClickListener { copyResult() }
-        saveSrtButton.setOnClickListener { saveSrt() }
-        shareSrtButton.setOnClickListener { shareSrt() }
+        // The screen is composed since wave 8 (§3.12, Fase B of
+        // the approved migration, §4.2): the classic layout and
+        // its Lamé drawable seat (Fase A) are retired with it —
+        // the result card's squircle is the Compose shape now.
+        // The state the views carried is snapshot state (see
+        // [uiState]); the status line starts on the layout's own
+        // initial line, as the inflated TextView did.
+        uiState = TranscribeFileUiState(statusText = getString(R.string.file_preparing))
+        setContent {
+            AuraTheme {
+                AuraAuroraShell {
+                    TranscribeFileScreen(
+                        state = uiState,
+                        onClose = { cancelAndClose() },
+                        onCancel = { cancelCurrentOperation() },
+                        onCopy = { copyResult() },
+                        onSaveSrt = { saveSrt() },
+                        onShareSrt = { shareSrt() },
+                        onEngineSettings = {
+                            startActivity(Intent(this, ModelsActivity::class.java))
+                        },
+                    )
+                }
+            }
+        }
 
         val audioUri = getAudioUri()
         if (audioUri == null) {
@@ -227,7 +235,7 @@ class TranscribeFileActivity : AppCompatActivity() {
             }
         }
 
-        statusText.setText(getString(R.string.file_loading_model))
+        setStatus(getString(R.string.file_loading_model))
         initNative(this)
     }
 
@@ -237,45 +245,20 @@ class TranscribeFileActivity : AppCompatActivity() {
         if (audioUri != null) outState.putString(STATE_AUDIO_URI, audioUri.toString())
         // Only a finished result is saved; see onCreate for what a
         // recreation can and cannot restore.
-        if (resultArea.visibility == View.VISIBLE) {
-            outState.putString(STATE_RESULT_TEXT, resultText.text.toString())
+        if (uiState.resultVisible) {
+            outState.putString(STATE_RESULT_TEXT, uiState.resultText)
             if (resultSrt != null) outState.putString(STATE_RESULT_SRT, resultSrt)
         }
     }
 
-    private fun applyInsets(rootView: View) {
-        SystemBars.padKeepingBasePadding(rootView)
-    }
-
-    private fun bindViews() {
-        statusText = findViewById(R.id.txt_status)
-        progressBar = findViewById(R.id.progress_bar)
-        progressArea = findViewById(R.id.progress_area)
-        resultArea = findViewById(R.id.result_area)
-        resultText = findViewById(R.id.txt_result)
-        copyButton = findViewById(R.id.btn_copy)
-        engineNote = findViewById(R.id.txt_engine_note)
-        engineSettingsButton = findViewById(R.id.btn_engine_settings)
-        val settingsButton = engineSettingsButton
-        if (settingsButton != null) {
-            settingsButton.setOnClickListener {
-                startActivity(Intent(this, ModelsActivity::class.java))
-            }
-        }
-        resultActions = findViewById(R.id.result_actions)
-        saveSrtButton = findViewById(R.id.btn_save_srt)
-        shareSrtButton = findViewById(R.id.btn_share_srt)
-    }
-
-    /** The engine note and its "change engine" link live and hide together. */
-    private fun setEngineNoteVisible(visible: Boolean) {
-        val visibility = if (visible) View.VISIBLE else View.GONE
-        engineNote?.setVisibility(visibility)
-        engineSettingsButton?.setVisibility(visibility)
+    /** The one funnel for the status line's writes, as the
+     *  TextView was: a null line clears it. */
+    private fun setStatus(text: String?) {
+        uiState = uiState.copy(statusText = text ?: "")
     }
 
     private fun copyResult() {
-        val text = resultText.text.toString()
+        val text = uiState.resultText
         if (text.isEmpty()) return
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Transcription", text)
@@ -349,8 +332,10 @@ class TranscribeFileActivity : AppCompatActivity() {
     }
 
     private fun showMissingAudio() {
-        statusText.setText(getString(R.string.file_error_no_audio_received))
-        progressBar.setVisibility(View.GONE)
+        uiState = uiState.copy(
+            statusText = getString(R.string.file_error_no_audio_received),
+            progressVisible = false,
+        )
     }
 
     private fun invalidateCurrentOperation() {
@@ -367,13 +352,14 @@ class TranscribeFileActivity : AppCompatActivity() {
 
     private fun cancelCurrentOperation() {
         invalidateCurrentOperation()
-        progressArea.setVisibility(View.VISIBLE)
-        resultArea.setVisibility(View.GONE)
-        setEngineNoteVisible(false)
-        resultActions.setVisibility(View.GONE)
-        progressBar.setVisibility(View.GONE)
-        findViewById<View>(R.id.btn_cancel).setVisibility(View.GONE)
-        statusText.setText(getString(R.string.file_cancelled))
+        uiState = uiState.copy(
+            progressAreaVisible = true,
+            resultVisible = false,
+            engineNoteVisible = false,
+            progressVisible = false,
+            cancelVisible = false,
+            statusText = getString(R.string.file_cancelled),
+        )
     }
 
     private fun cancelAndClose() {
@@ -408,22 +394,24 @@ class TranscribeFileActivity : AppCompatActivity() {
         setIntent(intent)
         val audioUri = getAudioUri()
         if (audioUri == null) {
-            statusText.setText(getString(R.string.file_error_no_audio_received))
-            progressBar.setVisibility(View.GONE)
+            uiState = uiState.copy(
+                statusText = getString(R.string.file_error_no_audio_received),
+                progressVisible = false,
+            )
             return
         }
         invalidateCurrentOperation()
         val latch = pendingChunk
         latch?.countDown()
         decodeStarted = true
-        resultArea.setVisibility(View.GONE)
-        setEngineNoteVisible(false)
-        copyButton.setVisibility(View.GONE)
-        resultActions.setVisibility(View.GONE)
-        progressArea.setVisibility(View.VISIBLE)
-        progressBar.setVisibility(View.VISIBLE)
-        findViewById<View>(R.id.btn_cancel).setVisibility(View.VISIBLE)
-        statusText.setText(getString(R.string.file_decoding_audio))
+        uiState = uiState.copy(
+            resultVisible = false,
+            engineNoteVisible = false,
+            progressAreaVisible = true,
+            progressVisible = true,
+            cancelVisible = true,
+            statusText = getString(R.string.file_decoding_audio),
+        )
         startDecodeAndTranscribe()
     }
 
@@ -457,13 +445,13 @@ class TranscribeFileActivity : AppCompatActivity() {
             if (status != null && status.startsWith("Ready")) {
                 if (!decodeStarted) {
                     decodeStarted = true
-                    statusText.setText(getString(R.string.file_decoding_audio))
+                    setStatus(getString(R.string.file_decoding_audio))
                     startDecodeAndTranscribe()
                 }
             } else {
-                statusText.setText(localisedStatusLine(status))
+                setStatus(localisedStatusLine(status))
                 if (status != null && status.startsWith("Error")) {
-                    progressBar.setVisibility(View.GONE)
+                    uiState = uiState.copy(progressVisible = false)
                 }
             }
         }
@@ -529,24 +517,20 @@ class TranscribeFileActivity : AppCompatActivity() {
     }
 
     private fun showResult(text: String) {
-        progressArea.setVisibility(View.GONE)
-        resultArea.setVisibility(View.VISIBLE)
-        resultActions.setVisibility(View.VISIBLE)
         val hasSrt = resultSrt != null && resultSrt!!.isNotEmpty()
-        saveSrtButton.setVisibility(if (hasSrt) View.VISIBLE else View.GONE)
-        shareSrtButton.setVisibility(if (hasSrt) View.VISIBLE else View.GONE)
-        resultText.setText(text)
-        if (engineNote != null) {
-            if (cloudNotice == CLOUD_NOTICE_FELL_BACK) {
-                engineNote?.setText(getString(R.string.file_cloud_fallback))
-                setEngineNoteVisible(true)
-            } else if (cloudNotice == CLOUD_NOTICE_NOT_CONFIGURED) {
-                engineNote?.setText(getString(R.string.file_cloud_not_configured))
-                setEngineNoteVisible(true)
-            } else {
-                setEngineNoteVisible(false)
-            }
+        val noteText = when (cloudNotice) {
+            CLOUD_NOTICE_FELL_BACK -> getString(R.string.file_cloud_fallback)
+            CLOUD_NOTICE_NOT_CONFIGURED -> getString(R.string.file_cloud_not_configured)
+            else -> null
         }
+        uiState = uiState.copy(
+            progressAreaVisible = false,
+            resultVisible = true,
+            srtActionsVisible = hasSrt,
+            resultText = text,
+            engineNoteText = noteText ?: uiState.engineNoteText,
+            engineNoteVisible = noteText != null,
+        )
     }
 
     /**
@@ -572,7 +556,7 @@ class TranscribeFileActivity : AppCompatActivity() {
     private fun startDecodeAndTranscribe() {
         val audioUri = getAudioUri()
         if (audioUri == null) {
-            statusText.setText(getString(R.string.file_error_no_audio))
+            setStatus(getString(R.string.file_error_no_audio))
             return
         }
 
@@ -591,7 +575,7 @@ class TranscribeFileActivity : AppCompatActivity() {
             try {
                 resolveCloudForOperation(opId)
                 runOnUiThread {
-                    statusText.setText(
+                    setStatus(
                         getString(
                             if (cloudActive) {
                                 R.string.file_cloud_transcribing
@@ -679,8 +663,7 @@ class TranscribeFileActivity : AppCompatActivity() {
 
     private fun showError(message: String?) {
         runOnUiThread {
-            statusText.setText(message)
-            progressBar.setVisibility(View.GONE)
+            uiState = uiState.copy(statusText = message ?: "", progressVisible = false)
         }
     }
 
@@ -1139,7 +1122,7 @@ class TranscribeFileActivity : AppCompatActivity() {
         val settings = SettingsManager(this)
 
         if (settings.isPostProcessSwitchedOn()) {
-            statusText.setText(getString(R.string.file_refining))
+            setStatus(getString(R.string.file_refining))
             val ppOpId = opId
             PostProcessor(
                 settings, Handler(Looper.getMainLooper()),
@@ -1187,9 +1170,9 @@ class TranscribeFileActivity : AppCompatActivity() {
         }
         runOnUiThread {
             if (opId != currentOpId || isFinishing() || isDestroyed()) return@runOnUiThread
-            statusText.setText(localisedStatusLine(status))
+            setStatus(localisedStatusLine(status))
             if (status != null && status.startsWith("Error")) {
-                progressBar.setVisibility(View.GONE)
+                uiState = uiState.copy(progressVisible = false)
             }
         }
     }
