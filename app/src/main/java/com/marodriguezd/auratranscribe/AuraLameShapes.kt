@@ -69,15 +69,16 @@ class AuraLameCornerTreatment(
  * styles keep their rounded shape appearances as the XML
  * fallback, and these models replace the corner family on the
  * seats themselves — buttons at AuraSquircleSmall (16 dp
- * equivalent, span 24 dp, n = 3.7), the snippets FAB at the
- * same span with n = 3.8, cards at AuraSquircleLarge (26 dp
- * equivalent, span 38 dp, n = 3.8).
+ * equivalent, span 24 dp, n = 3.7), the snippets FAB at
+ * AuraSquircleBubble (16 dp equivalent, span 28 dp,
+ * n = 3.8), cards at AuraSquircleLarge (26 dp equivalent,
+ * span 38 dp, n = 3.8).
  */
 object AuraLameShapes {
 
     private const val BUTTON_SPAN_DP: Float = 24f
     private const val BUTTON_EXPONENT: Float = 3.7f
-    private const val FAB_SPAN_DP: Float = 24f
+    private const val FAB_SPAN_DP: Float = 28f
     private const val FAB_EXPONENT: Float = 3.8f
     private const val CARD_SPAN_DP: Float = 38f
     private const val CARD_EXPONENT: Float = 3.8f

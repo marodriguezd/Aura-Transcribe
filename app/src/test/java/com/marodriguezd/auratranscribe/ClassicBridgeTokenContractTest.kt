@@ -473,7 +473,7 @@ class ClassicBridgeTokenContractTest {
             "class AuraLameCornerTreatment",
             "private const val BUTTON_SPAN_DP: Float = 24f",
             "private const val BUTTON_EXPONENT: Float = 3.7f",
-            "private const val FAB_SPAN_DP: Float = 24f",
+            "private const val FAB_SPAN_DP: Float = 28f",
             "private const val FAB_EXPONENT: Float = 3.8f",
             "private const val CARD_SPAN_DP: Float = 38f",
             "private const val CARD_EXPONENT: Float = 3.8f",

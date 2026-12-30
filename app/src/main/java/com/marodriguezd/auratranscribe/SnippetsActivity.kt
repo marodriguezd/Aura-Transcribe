@@ -64,7 +64,8 @@ class SnippetsActivity : AppCompatActivity() {
         val fabAdd = findViewById<FloatingActionButton>(R.id.fab_add_snippet)
 
         // §3.14 (Neon re-audit nº 2, R-11): the FAB wears the
-        // house Lamé corners at the small span, not the circular
+        // house Lamé corners at the bubble span
+        // (AuraSquircleBubble, §3.14), not the circular
         // approximation — applied before the stroke below so the
         // stroke lands on the background that finally paints.
         AuraLameShapes.applyFab(fabAdd)
