@@ -7,11 +7,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -679,7 +682,10 @@ private fun StatusBand(
 // its own switch — the same change flow the Settings switch
 // runs, handed in by the activity — and the last dictation,
 // whose tap is the entry card's own copy. With no dictation
-// yet the bubble card takes the row alone. The bubble card's
+// yet the bubble card takes the row alone. The pair shares one
+// height (§2.5, re-audit R-13): the row takes the taller card's
+// height and both cards fill it, so the twin seats never step.
+// The bubble card's
 // tile is the Ruta B mini-bubble since wave 4 (§3.2): the
 // chamber at 40×40 dp with its 33×33 well and the mark at
 // 18 dp, speaking the floating bubble's own language in
@@ -693,10 +699,13 @@ private fun QuickCards(
 ) {
     val context = LocalContext.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AuraSurface(Modifier.weight(1f)) {
+        AuraSurface(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -747,7 +756,7 @@ private fun QuickCards(
             val time = remember(latest.timestampMillis) {
                 DateFormat.getTimeFormat(context).format(Date(latest.timestampMillis))
             }
-            AuraSurface(Modifier.weight(1f)) {
+            AuraSurface(Modifier.weight(1f).fillMaxHeight()) {
                 Column(
                     Modifier
                         .clickable { onCopyLatest(latest) }
