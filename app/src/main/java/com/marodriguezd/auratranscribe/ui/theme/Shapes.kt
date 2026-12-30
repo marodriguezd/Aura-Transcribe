@@ -160,6 +160,18 @@ class AuraSquircleShape(
 /** The Home hero chamber's outer squircle (28 dp equiv., §2.3). */
 val AuraSquircleHero: AuraSquircleShape = AuraSquircleShape(58.dp, 3.8f)
 
+/** The Home hero chamber's well (100×100 dp seat at the 8 dp
+ * inset, n = 3.6; the span caps at half the seat, §2.3). */
+val AuraSquircleHeroWell: AuraSquircleShape = AuraSquircleShape(58.dp, 3.6f)
+
+/** The expanded card's acoustic header well (220×48 dp seat,
+ * 22 dp equiv., n = 3.6; §2.3's CardExp row). */
+val AuraSquircleCardWell: AuraSquircleShape = AuraSquircleShape(22.dp, 3.6f)
+
+/** The mini-bubble's well (33×33 dp seat at the 3.5 dp inset,
+ * n = 3.5; the span caps at half the seat, §2.3's Chip row). */
+val AuraSquircleChipWell: AuraSquircleShape = AuraSquircleShape(18.dp, 3.5f)
+
 /** Cards, dialogs, the Recognize panel, the IME sheet (26 dp). */
 val AuraSquircleLarge: AuraSquircleShape = AuraSquircleShape(38.dp, 3.8f)
 

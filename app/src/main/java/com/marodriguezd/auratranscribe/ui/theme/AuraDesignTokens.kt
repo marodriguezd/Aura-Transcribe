@@ -48,6 +48,12 @@ object AuraDesignTokens {
         val BorderLight = listOf(Color(0x4726593C), Color(0x1F26593C))
     }
 
+    // ── Ámbar de atención (tarjetas de setup/pipeline, §2.2) ─────────
+    object Amber {
+        val BorderDark = listOf(Color(0x57FFB86A), Color(0x1AFFB86A))   // #FFB86A 34 % -> 10 %
+        val BorderLight = listOf(Color(0x428F4D08), Color(0x1A8F4D08))  // #8F4D08 26 % -> 10 %
+    }
+
     // ── Elevación y sombras duales (0 % blur) ──────────────────────────
     object Elevation {
         val FloatingBar: Dp = 12.dp

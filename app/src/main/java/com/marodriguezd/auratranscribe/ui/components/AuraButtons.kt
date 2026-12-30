@@ -55,7 +55,8 @@ import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubLight
 // both schemes, and §2.8 fixes this component on it. Selection
 // keeps the container register still (the bar's block, the
 // chips' selected state), and the bubble card's own raw button
-// is re-seated with the bubble in wave 4.
+// was re-seated on this shared button with the bubble in
+// wave 4.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
@@ -167,6 +168,38 @@ fun AuraSecondaryButton(
             disabledContentColor = contentColor,
         ),
         border = BorderStroke(1.dp, borderBrush),
+        content = content,
+    )
+}
+
+// The destructive register (§3.2): the contained coral — a
+// filled button on the scheme's errorContainer with its
+// onErrorContainer content (#2E1E22 / #F4948C dark, #FADEDC /
+// #5C1512 light, §2.7), wearing the same squircle and pressed
+// morph as the filled pair. It is the confirm action of the
+// delete confirmations: the one seat where the language spends
+// a filled destructive button, so the verb that destroys reads
+// as the family's contained error, never as the affirmative.
+@Composable
+fun AuraDestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shapes = ButtonDefaults.shapes(
+            shape = AuraSquircleSmall,
+            pressedShape = AuraSquirclePressed,
+        ),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = scheme.errorContainer,
+            contentColor = scheme.onErrorContainer,
+        ),
         content = content,
     )
 }

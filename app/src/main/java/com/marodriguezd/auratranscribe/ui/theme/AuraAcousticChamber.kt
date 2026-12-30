@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,13 +32,18 @@ import androidx.compose.ui.unit.dp
  *
  * The paint, outside in: the bezel at full opacity with the N3
  * dark hairline ([AuraDesignTokens.Acoustic.BorderOuter]); the
- * well inset by [wellInset], filled with the well colour — or
- * the confirmation green while [confirmed] (the delivery state,
- * 1.100 ms in the grammar) — ringed by the carved bevel gradient
+ * well inset by [wellInset] and filling the bezel's interior,
+ * filled with the well colour — or the confirmation green while
+ * [confirmed] (the delivery state, 1.100 ms in the grammar) —
+ * ringed by the carved bevel gradient
  * ([AuraDesignTokens.Acoustic.BorderWellBevel]: shadow at the
  * top, the Verdigrís reflection at the base); and, when
  * [glowEnabled], the well's radial breath of the mark green at
- * 9 %, gone by 72 % of the radius, under the content.
+ * 9 %, gone by 72 % of the radius, under the content. (The fill
+ * is load-bearing: a wrapping well collapses onto its content
+ * and strands it in the bezel's top-start — the defect wave 4's
+ * first golden caught, the chamber's first consumers being
+ * Home's hero and mini-bubble.)
  *
  * Like [AuraSurface], the chamber paints with no Material3
  * `Surface` and no pointer-input node: at the bubble seat the
@@ -78,6 +84,7 @@ fun AuraAcousticChamber(
     ) {
         Box(
             Modifier
+                .fillMaxSize()
                 .background(
                     color = if (confirmed) acoustic.WellConfirm else acoustic.Well,
                     shape = wellShape,

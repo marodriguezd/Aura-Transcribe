@@ -55,7 +55,10 @@ enum class AuraSurfaceTier {
  * tokens' doc). A caller whose seat §3 assigns a role fill (the
  * amber setup card on `tertiaryContainer`, the dictionary
  * candidate on `primaryContainer`) passes [containerColor]; the
- * hairline and shadow stay the tier's.
+ * hairline and shadow stay the tier's. The one seat §3 gives a
+ * hairline of its own — the amber setup/pipeline card, whose
+ * 1 dp ring is the amber gradient of §2.2 — passes [borderBrush]
+ * to override the tier's ring with it.
  *
  * **Painting is `BubbleSurface`'s chain**, as the glass's was: a
  * shadow with clip off, then the border, the background and a
@@ -82,6 +85,7 @@ fun AuraSurface(
     shape: Shape = AuraSquircleLarge,
     tier: AuraSurfaceTier = AuraSurfaceTier.MonolithElevated,
     containerColor: Color = Color.Unspecified,
+    borderBrush: Brush? = null,
     shadowElevation: Dp? = null,
     content: @Composable () -> Unit,
 ) {
@@ -107,11 +111,12 @@ fun AuraSurface(
         AuraSurfaceTier.MonolithFloating ->
             if (dark) monolith.FloatingBorderDark else monolith.FloatingBorderLight
     }
-    val borderBrush = if (borderStops.size == 1) {
+    val tierBorderBrush = if (borderStops.size == 1) {
         SolidColor(borderStops[0])
     } else {
         Brush.verticalGradient(borderStops)
     }
+    val resolvedBorderBrush = borderBrush ?: tierBorderBrush
     val elevation = shadowElevation ?: when (tier) {
         AuraSurfaceTier.MonolithFlow -> 0.dp
         AuraSurfaceTier.MonolithElevated ->
@@ -149,7 +154,7 @@ fun AuraSurface(
                     spotColor = spot,
                 )
                 .background(color = fill, shape = shape)
-                .border(BorderStroke(1.dp, borderBrush), shape)
+                .border(BorderStroke(1.dp, resolvedBorderBrush), shape)
                 .clip(shape)
         ) {
             content()

@@ -3,7 +3,6 @@ package com.marodriguezd.auratranscribe.ui.home
 import android.content.res.Configuration
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -42,7 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,29 +57,50 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraDestructiveButton
+import com.marodriguezd.auratranscribe.ui.theme.AuraAcousticChamber
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
 import com.marodriguezd.auratranscribe.ui.components.AuraDialog
 import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
 import com.marodriguezd.auratranscribe.ui.components.AuraTextField
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBadge
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChip
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleChipWell
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleHero
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleHeroWell
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextDark
+import com.marodriguezd.auratranscribe.ui.theme.ErrorTextLight
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
+import com.marodriguezd.auratranscribe.ui.theme.SecondaryContainerDark
+import com.marodriguezd.auratranscribe.ui.theme.SecondaryContainerLight
+import com.marodriguezd.auratranscribe.ui.theme.SecondaryDark
+import com.marodriguezd.auratranscribe.ui.theme.SecondaryLight
+import com.marodriguezd.auratranscribe.ui.theme.StatusPillSurfaceDark
+import com.marodriguezd.auratranscribe.ui.theme.StatusPillSurfaceLight
+import com.marodriguezd.auratranscribe.ui.theme.TertiaryContainerDark
+import com.marodriguezd.auratranscribe.ui.theme.TertiaryContainerLight
+import com.marodriguezd.auratranscribe.ui.theme.TertiaryDark
+import com.marodriguezd.auratranscribe.ui.theme.TertiaryLight
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 
 // The Home destination in the shape of the approved visual
 // reference (the AntiGravity spike previews, approved by the
-// maintainer 2026-12-24): the name with its tagline and the
-// local badge, the glass dictation hero in the ready state,
-// the model band, the two quick cards, and the history below.
-// The status zone keeps its presentation model: a problem
-// still grows the amber card (HomeStatusPresentation.kt). The
-// state and every action stay in MainActivity; this is
-// rendering only.
+// maintainer 2026-12-24), re-seated on the Verdigrís Acústico
+// language in wave 4 (§3.2): the name with its tagline and the
+// local badge on the status-pill surface, the dictation hero
+// whose centre tile is the acoustic chamber, the model band,
+// the two quick cards — the bubble's carrying its Ruta B
+// mini-bubble — and the history below. The status zone keeps
+// its presentation model: a problem still grows the amber card
+// (HomeStatusPresentation.kt). The state and every action stay
+// in MainActivity; this is rendering only.
 @Composable
 fun HomeScreen(
     setup: HomeSetupState,
@@ -273,14 +292,14 @@ fun HomeScreen(
 }
 
 // The confirmation both history deletes now pass through: the
-// house's dialog — a Compose AlertDialog, the Models delete's
-// shape (its window frosted through the glass kit's DIALOG
-// route until wave 1 of the Verdigrís Acústico language
-// retired the frost; the opaque AuraDialog is wave 3's) — with
-// the destructive verb as its confirm action and Cancel as
-// its way out. Dismissing it, by the button, the scrim or the
-// back key, deletes nothing: the delete itself sits only in
-// the confirm action the caller hands in.
+// house's dialog (the opaque AuraDialog of wave 3) with the
+// destructive verb as its confirm action — in the destructive
+// register since wave 4 (§3.2: the filled button on
+// errorContainer with onErrorContainer content, the kit's
+// AuraDestructiveButton) — and Cancel as its way out.
+// Dismissing it, by the button, the scrim or the back key,
+// deletes nothing: the delete itself sits only in the confirm
+// action the caller hands in.
 @Composable
 private fun HistoryDeleteConfirmationDialog(
     title: String,
@@ -296,7 +315,7 @@ private fun HistoryDeleteConfirmationDialog(
             Text(body)
         },
         confirmButton = {
-            AuraTextButton(onClick = onConfirm) {
+            AuraDestructiveButton(onClick = onConfirm) {
                 Text(confirmLabel)
             }
         },
@@ -402,14 +421,23 @@ private fun SetupCard(
 // held on the surface color so only the title carries the amber
 // voice. The card sits in flow, so it takes the flat finish
 // (the similarity pass, 2026-12-19); the amber itself is the
-// state signal and keeps its full voice. A problem is a state,
-// and this is how a state looks on Home.
+// state signal and keeps its full voice. Since wave 4 the card
+// also wears its own hairline (§3.2): the amber gradient of
+// §2.2 at 1 dp, passed as the surface's border override — the
+// one seat the design rings in its state colour instead of the
+// tier's neutral line. A problem is a state, and this is how a
+// state looks on Home.
 @Composable
 private fun AmberCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val dark = LocalAuraDarkTheme.current
+    val amber = AuraDesignTokens.Amber
     AuraSurface(
         modifier = modifier,
         tier = AuraSurfaceTier.MonolithFlow,
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        borderBrush = Brush.verticalGradient(
+            if (dark) amber.BorderDark else amber.BorderLight
+        ),
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface
@@ -441,11 +469,16 @@ private fun HomeHeader() {
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+        // The local badge (§3.2): the status-pill surface on
+        // the badge squircle, its icon and text in secondary —
+        // the capsule of the similarity pass is retired with
+        // the rest of the screen's circular outlines.
+        val dark = LocalAuraDarkTheme.current
         Row(
             modifier = Modifier
                 .background(
-                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                    RoundedCornerShape(50),
+                    if (dark) StatusPillSurfaceDark else StatusPillSurfaceLight,
+                    AuraSquircleBadge,
                 )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -453,13 +486,13 @@ private fun HomeHeader() {
             Icon(
                 imageVector = Icons.Filled.VerifiedUser,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(16.dp),
             )
             Text(
                 text = stringResource(R.string.home_local_badge),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
@@ -467,12 +500,14 @@ private fun HomeHeader() {
 }
 
 // The dictation hero of the approved reference (2026-12-24),
-// shown in the ready state: one glass card carrying the cleanup
-// capsule when the pipeline cleans, the wave mark on its dark
-// green squircle tile, and the call to dictate in the headline
-// face. Tap and long press both take the same door — the
-// activity's dictation surface — so the hint's two gestures
-// never promise different outcomes.
+// shown in the ready state: one elevated monolith carrying the
+// cleanup capsule when the pipeline cleans, the wave mark in
+// the acoustic chamber — Home is listening seat #2, so its
+// centre tile is the chamber of §3.2 (116×116 dp, the mark at
+// 56 dp in the mark green on the well) — and the call to
+// dictate in the headline face. Tap and long press both take
+// the same door — the activity's dictation surface — so the
+// hint's two gestures never promise different outcomes.
 @Composable
 private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Unit) {
     AuraSurface(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
@@ -490,8 +525,8 @@ private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Uni
                 Row(
                     modifier = Modifier
                         .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            CircleShape,
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            AuraSquircleBadge,
                         )
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -510,20 +545,19 @@ private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Uni
                 }
                 Spacer(Modifier.size(28.dp))
             }
-            Box(
-                modifier = Modifier
-                    .size(128.dp)
-                    .background(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        AuraSquircleShape(28.dp),
-                    ),
-                contentAlignment = Alignment.Center,
+            AuraAcousticChamber(
+                modifier = Modifier.size(116.dp),
+                wellInset = 8.dp,
+                outerShape = AuraSquircleHero,
+                wellShape = AuraSquircleHeroWell,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_aura_mark),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(64.dp),
+                    tint = AuraDesignTokens.Acoustic.MarkAndWave,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .align(Alignment.Center),
                 )
             }
             Text(
@@ -543,15 +577,15 @@ private fun DictationHero(pipeline: HomePipelineState, onDictateClick: () -> Uni
 
 // The ready state's band (the approved reference, 2026-12-24):
 // when setup is complete and the pipeline has nothing to fix,
-// the status zone is ONE glass band carrying the active model —
-// its name with the ready dot — over the state sentence, and
-// the lifetime stats as its quiet third line. The band itself
-// opens Models (the destination the three-click audit found
-// too far away); the stats line keeps its own tap and its own
-// description, so Insights stays one tap from Home exactly as
-// the old stats row left it. The amber cards above keep the
-// problem states: the tertiary is the attention register,
-// never decoration.
+// the status zone is ONE elevated monolith band carrying the
+// active model — its name with the ready dot — over the state
+// sentence, and the lifetime stats as its quiet third line. The
+// band itself opens Models (the destination the three-click
+// audit found too far away); the stats line keeps its own tap
+// and its own description, so Insights stays one tap from Home
+// exactly as the old stats row left it. The amber cards above
+// keep the problem states: the tertiary is the attention
+// register, never decoration.
 @Composable
 private fun StatusBand(
     pipeline: HomePipelineState,
@@ -645,7 +679,11 @@ private fun StatusBand(
 // its own switch — the same change flow the Settings switch
 // runs, handed in by the activity — and the last dictation,
 // whose tap is the entry card's own copy. With no dictation
-// yet the bubble card takes the row alone.
+// yet the bubble card takes the row alone. The bubble card's
+// tile is the Ruta B mini-bubble since wave 4 (§3.2): the
+// chamber at 40×40 dp with its 33×33 well and the mark at
+// 18 dp, speaking the floating bubble's own language in
+// miniature.
 @Composable
 private fun QuickCards(
     bubbleEnabled: Boolean,
@@ -664,20 +702,19 @@ private fun QuickCards(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                AuraSquircleChip,
-                            ),
-                        contentAlignment = Alignment.Center,
+                    AuraAcousticChamber(
+                        modifier = Modifier.size(40.dp),
+                        wellInset = 3.5.dp,
+                        outerShape = AuraSquircleChip,
+                        wellShape = AuraSquircleChipWell,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_aura_mark),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
+                            tint = AuraDesignTokens.Acoustic.MarkAndWave,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .align(Alignment.Center),
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -755,7 +792,10 @@ private fun SetupRow(number: String, done: Boolean, label: String, onClick: () -
         Box(
             modifier = Modifier
                 .size(28.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    AuraSquircleBadge,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -817,13 +857,14 @@ private fun PipelineCard(pipeline: HomePipelineState, onFixClick: () -> Unit) {
     }
 }
 
-// One history entry as a glass card (DV-6.1; the flat register
-// of the similarity pass, 2026-12-19, until the approved visual
-// reference, 2026-12-24, drew the history cards in glass and
-// superseded it for this family): the surface chip at the left,
-// the time in the title register with the measured duration
-// beside it when the surface recorded one — the day now heads
-// the group above the card — and the text as calm reading. The
+// One history entry as an elevated monolith card (DV-6.1; the
+// flat register of the similarity pass, 2026-12-19, until the
+// approved visual reference, 2026-12-24, redrew the history
+// cards as the family's raised step, which wave 4 confirms as
+// MonolithElevated): the surface chip at the left, the time in
+// the title register with the measured duration beside it when
+// the surface recorded one — the day now heads the group above
+// the card — and the text as calm reading. The
 // whole card keeps the row's copy tap; the delete button and
 // the raw-text expander keep their actions. Entries carrying
 // the pre-correction original (piece M7) switch the reading
@@ -895,7 +936,11 @@ private fun HistoryEntryCard(
                     Text(
                         text = stringResource(R.string.home_history_failed),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
+                        color = if (LocalAuraDarkTheme.current) {
+                            ErrorTextDark
+                        } else {
+                            ErrorTextLight
+                        },
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 } else if (originalShown && entry.hasOriginalText()) {
@@ -980,22 +1025,25 @@ private fun HistoryEntryCard(
 
 // The entry chip: a tonal squircle keyed to the producing
 // surface (the exact superellipse since the approved reference,
-// 2026-12-24; a circle before) — the waveform mark on the
-// primary container for the bubble, the note glyph on the
-// tertiary container for file transcriptions, the microphone
-// on the secondary container for the rest.
+// 2026-12-24; a circle before), wearing the literal pairs §3.2
+// fixes for the seat — the container step with the family's own
+// ink over it, not the scheme's on-container roles: the
+// waveform mark on the deep affirmative for the bubble, the
+// note glyph on the amber container for file transcriptions,
+// the microphone on the mint container for the rest.
 @Composable
 private fun EntryGlyphChip(surface: String?) {
     val glyph = HomeHistoryFormat.glyphFor(surface)
+    val dark = LocalAuraDarkTheme.current
     val container = when (glyph) {
-        HomeEntryGlyph.MARK -> MaterialTheme.colorScheme.primaryContainer
-        HomeEntryGlyph.NOTE -> MaterialTheme.colorScheme.tertiaryContainer
-        HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.secondaryContainer
+        HomeEntryGlyph.MARK -> AuraDesignTokens.Affirmative.Container
+        HomeEntryGlyph.NOTE -> if (dark) TertiaryContainerDark else TertiaryContainerLight
+        HomeEntryGlyph.MIC -> if (dark) SecondaryContainerDark else SecondaryContainerLight
     }
     val content = when (glyph) {
-        HomeEntryGlyph.MARK -> MaterialTheme.colorScheme.onPrimaryContainer
-        HomeEntryGlyph.NOTE -> MaterialTheme.colorScheme.onTertiaryContainer
-        HomeEntryGlyph.MIC -> MaterialTheme.colorScheme.onSecondaryContainer
+        HomeEntryGlyph.MARK -> AuraDesignTokens.Affirmative.ContentDark
+        HomeEntryGlyph.NOTE -> if (dark) TertiaryDark else TertiaryLight
+        HomeEntryGlyph.MIC -> if (dark) SecondaryDark else SecondaryLight
     }
     Box(
         modifier = Modifier.size(44.dp).background(container, AuraSquircleChip),

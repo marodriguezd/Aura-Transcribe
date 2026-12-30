@@ -11,14 +11,13 @@ import org.junit.Test
  * JVM seam can exercise are pinned against the sources. The
  * current Home contract is the approved visual reference
  * (2026-12-24, the maintainer's approval of the AntiGravity
- * spike previews as they are), which supersedes redesign A
- * (2026-12-21) on the ready state: the glass dictation hero and
- * the glass model band replace the filled band and the
- * no-hero rule. The pins the reference does not touch — the
- * amber problem card, the bottom bar, the delete confirmations,
- * the setup dividers — keep their original wording; the
- * runtime-testable presentation model has its own suite
- * (`HomeStatusPresentationTest`).
+ * spike previews as they are) as re-seated on the Verdigrís
+ * Acústico language by wave 4 (§3.2): the dictation hero with
+ * its acoustic chamber, the Ruta B mini-bubble, the amber ring
+ * and the destructive dialog register. The pins the design does
+ * not touch — the bottom bar, the setup dividers — keep their
+ * original wording; the runtime-testable presentation model has
+ * its own suite (`HomeStatusPresentationTest`).
  */
 class HomeVisualContractTest {
 
@@ -32,7 +31,7 @@ class HomeVisualContractTest {
         // redesign A's no-hero rule: the screen opens with its
         // name in the headline register over its tagline and
         // the local badge, and the ready state carries the
-        // glass dictation hero — the call to dictate in the
+        // dictation hero — the call to dictate in the
         // headline face, both gestures (tap and long press)
         // taking the one door the activity hands in. The
         // DV-era doors and sentences stay out: no start-steps
@@ -64,7 +63,7 @@ class HomeVisualContractTest {
 
     @Test
     fun readyBandIsTheMonolithBandOfTheApprovedReference() {
-        // The ready state is one glass band (the approved
+        // The ready state is one monolith band (the approved
         // reference, 2026-12-24 — the filled secondary step of
         // redesign A is superseded): the model chip in its
         // squircle, the model's name with the ready dot over
@@ -140,14 +139,68 @@ class HomeVisualContractTest {
         // tertiary container — the decided amber at full step,
         // its signal undiluted — with both
         // problem cards (setup, pipeline) routed through it.
+        // Since wave 4 it also wears its own hairline (§3.2):
+        // the §2.2 amber gradient, passed to the surface as its
+        // border override in place of the tier's neutral ring.
         val source = mainSource("ui/home/HomeScreen.kt")
         val card = source.substringAfter("private fun AmberCard")
             .substringBefore("private fun StatusBand")
         assertTrue(card.contains("AuraSurface("))
         assertTrue(card.contains("tier = AuraSurfaceTier.MonolithFlow"))
         assertTrue(card.contains("containerColor = MaterialTheme.colorScheme.tertiaryContainer"))
+        assertTrue(card.contains("borderBrush = Brush.verticalGradient("))
+        assertTrue(card.contains("AuraDesignTokens.Amber"))
         assertFalse(card.contains("GlassStrength"))
         assertTrue(source.contains("AmberCard(Modifier.padding(bottom = 16.dp))"))
+    }
+
+    @Test
+    fun waveFourSeatsTheBadgeTheChamberAndTheMiniBubble() {
+        // §3.2's wave-4 seats, pinned where the JVM cannot
+        // render: the local badge on the status-pill surface in
+        // the badge squircle with secondary content; the hero's
+        // centre tile as the acoustic chamber at the design's
+        // measures (116 dp seat, hero shapes, the mark at
+        // 56 dp in the mark green); the bubble quick card's
+        // mini-bubble chamber (40 dp, chip well, mark 18 dp);
+        // the setup steps' numbers in the badge squircle; the
+        // history chips in §3.2's literal pairs; and the failed
+        // entry's line in the errorText pair, not the error role.
+        val source = mainSource("ui/home/HomeScreen.kt")
+        val header = source.substringAfter("private fun HomeHeader")
+            .substringBefore("private fun DictationHero")
+        assertTrue(header.contains("StatusPillSurfaceDark"))
+        assertTrue(header.contains("StatusPillSurfaceLight"))
+        assertTrue(header.contains("AuraSquircleBadge"))
+        assertTrue(header.contains("MaterialTheme.colorScheme.secondary"))
+        assertFalse(header.contains("RoundedCornerShape"))
+        val hero = source.substringAfter("private fun DictationHero")
+            .substringBefore("private fun StatusBand")
+        assertTrue(hero.contains("AuraAcousticChamber("))
+        assertTrue(hero.contains("Modifier.size(116.dp)"))
+        assertTrue(hero.contains("outerShape = AuraSquircleHero"))
+        assertTrue(hero.contains("wellShape = AuraSquircleHeroWell"))
+        assertTrue(hero.contains("AuraDesignTokens.Acoustic.MarkAndWave"))
+        assertTrue(hero.contains(".size(56.dp)"))
+        val quick = source.substringAfter("private fun QuickCards")
+            .substringBefore("private fun SetupRow")
+        assertTrue(quick.contains("AuraAcousticChamber("))
+        assertTrue(quick.contains("Modifier.size(40.dp)"))
+        assertTrue(quick.contains("wellShape = AuraSquircleChipWell"))
+        assertTrue(quick.contains(".size(18.dp)"))
+        val setupRow = source.substringAfter("private fun SetupRow")
+            .substringBefore("private fun PipelineCard")
+        assertTrue(setupRow.contains("AuraSquircleBadge"))
+        assertFalse(setupRow.contains("CircleShape"))
+        val chip = source.substringAfter("private fun EntryGlyphChip")
+            .substringBefore("private fun NotesRow")
+        assertTrue(chip.contains("AuraDesignTokens.Affirmative.Container"))
+        assertTrue(chip.contains("TertiaryContainerDark"))
+        assertTrue(chip.contains("SecondaryContainerDark"))
+        val card = source.substringAfter("private fun HistoryEntryCard")
+            .substringBefore("private fun EntryGlyphChip")
+        assertTrue(card.contains("ErrorTextDark"))
+        assertTrue(card.contains("ErrorTextLight"))
     }
 
     @Test
@@ -275,8 +328,8 @@ class HomeVisualContractTest {
         // the clear action deleted instantly, no confirmation
         // and no undo. The affordances now only raise the
         // confirmation state; the delete callbacks live behind
-        // the frosted dialog's confirm action alone, and
-        // dismissing the dialog deletes nothing.
+        // the dialog's confirm action alone, and dismissing
+        // the dialog deletes nothing.
         val source = mainSource("ui/home/HomeScreen.kt")
         assertTrue(
             source.contains(
@@ -318,15 +371,17 @@ class HomeVisualContractTest {
         // kit's opaque AuraDialog since wave 3 (a Compose
         // AlertDialog before, its window frosted through the
         // kit's DIALOG route until wave 1 retired the frost),
-        // the destructive verb as its confirm action, Cancel
-        // as its dismiss.
+        // the destructive verb as its confirm action — in the
+        // destructive register since wave 4 (§3.2: the kit's
+        // filled button on errorContainer/onErrorContainer) —
+        // and Cancel as its dismiss.
         val dialog = source.substringAfter("private fun HistoryDeleteConfirmationDialog")
             .substringBefore("private fun SetupCard")
         assertTrue(dialog.contains("AuraDialog("))
         assertFalse(dialog.contains("AlertDialog("))
         assertFalse(dialog.contains("FrostedDialogWindow()"))
         assertTrue(dialog.contains("onDismissRequest = onDismiss"))
-        assertTrue(dialog.contains("AuraTextButton(onClick = onConfirm)"))
+        assertTrue(dialog.contains("AuraDestructiveButton(onClick = onConfirm)"))
         assertTrue(dialog.contains("AuraTextButton(onClick = onDismiss)"))
         assertTrue(dialog.contains("android.R.string.cancel"))
     }

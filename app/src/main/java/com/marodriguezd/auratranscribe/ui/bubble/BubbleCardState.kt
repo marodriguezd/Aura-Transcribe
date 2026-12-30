@@ -48,7 +48,4 @@ data class BubbleCardState(
     val recordRowVisible: Boolean = true,
     /** The record-row mic wears the headset icon (Bluetooth route). */
     val headsetIcon: Boolean = false,
-    /** Card surface opacity from `OverlayTheming.cardSurfaceAlpha`
-     * (255 unless the cross-window blur lets it go translucent). */
-    val surfaceAlpha: Int = 255,
 )
