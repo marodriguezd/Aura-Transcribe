@@ -112,8 +112,11 @@ fun AuraButton(
 }
 
 // The quiet filled action (§2.8, kit item 4): the secondary
-// tile step (surfaceContainerHighest — #273136 dark / #E2EAE4
-// light) with the priority support content (onSurfaceSub,
+// tile step — surfaceContainerHighest on dark (#273136),
+// surfaceContainerHigh on light (#E2EAE4: §2.8 names the pair
+// by hex, and §2.1 seats the light rest on the High step, the
+// Highest step being the dark rest and the neutral pressed
+// step) — with the priority support content (onSurfaceSub,
 // #C4D2CB / #2E3E37 — 8.50:1 / 9.20:1 AAA, §2.7), ringed by the
 // neutral hairline of §2.2 (the pale gradient on dark, the solid
 // #C3D2C9 on light) and wearing the same squircle and pressed
@@ -136,7 +139,7 @@ fun AuraSecondaryButton(
     val containerColor = when {
         !enabled -> scheme.surfaceContainer
         pressed -> if (dark) Color(0xFF2F3B41) else Color(0xFFD7E1DA)
-        else -> scheme.surfaceContainerHighest
+        else -> if (dark) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
     }
     val contentColor = if (enabled) {
         if (dark) OnSurfaceSubDark else OnSurfaceSubLight
