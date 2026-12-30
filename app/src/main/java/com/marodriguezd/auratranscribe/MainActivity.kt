@@ -17,12 +17,10 @@ import android.util.Log
 import android.util.SparseArray
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
@@ -43,13 +41,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.marodriguezd.auratranscribe.ui.components.AuraBottomBar
 import com.marodriguezd.auratranscribe.ui.components.AuraDestination
 import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryScreen
 import com.marodriguezd.auratranscribe.ui.dictionary.DictionaryState
+import com.marodriguezd.auratranscribe.ui.firstrun.FirstRunDialog
+import com.marodriguezd.auratranscribe.ui.firstrun.FirstRunDialogHost
 import com.marodriguezd.auratranscribe.ui.home.HomePipelineState
 import com.marodriguezd.auratranscribe.ui.home.HomeScreen
 import com.marodriguezd.auratranscribe.ui.home.HomeSetupState
@@ -156,6 +155,17 @@ class MainActivity : AppCompatActivity() {
     /** Title of the first-run pack download this screen waits on, or null. */
     private var pendingFirstRunPackTitle: String? = null
     private var modelChooserShowing = false
+
+    /** The first-run dialog up on the shell, or null (wave 7: the
+     *  flow renders in Compose — see [FirstRunDialogHost]). */
+    private var firstRunDialog by mutableStateOf<FirstRunDialog?>(null)
+
+    /** The chooser's resolved recommended pack, kept beside its
+     *  rendered card for the pick. */
+    private var firstRunChooserPack: ModelPacks.ResolvedPack? = null
+
+    /** The engine choice's resolved variants, in label order. */
+    private var firstRunEnginePacks: List<ModelPacks.ResolvedPack> = emptyList()
 
     private val voiceTestLauncher: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -486,6 +496,16 @@ class MainActivity : AppCompatActivity() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                    )
+                    FirstRunDialogHost(
+                        dialog = firstRunDialog,
+                        onModelPicked = ::onFirstRunModelPicked,
+                        onPackPicked = ::onFirstRunPackPicked,
+                        onChooserCancelled = ::onFirstRunChooserCancelled,
+                        onEnginePicked = ::onFirstRunEnginePicked,
+                        onEngineDismissed = ::onFirstRunEngineDismissed,
+                        onStyleContinue = ::onFirstRunStyleContinue,
+                        onStyleSkip = ::onFirstRunStyleSkip,
                     )
                 }
             }
@@ -2034,23 +2054,15 @@ class MainActivity : AppCompatActivity() {
         if (modelChooserShowing || isFinishing || isDestroyed) return
         var body = getString(R.string.model_choice_body)
         if (!error.isNullOrEmpty()) body = error + "\n\n" + body
-        val content = layoutInflater.inflate(R.layout.dialog_model_choice, null)
         // The window's three options (Miguel's design, 2026-12-25):
         // Lite is the Canary alone, Standard is the Cohere alone,
         // and below the divider the recommended pack (Cohere with
         // its Qwen companion on phones that fit it). The Nemotron
         // is not here: it is the streaming surface's engine and
-        // lives in Settings, downloadable there.
-        val optionIds = intArrayOf(R.id.model_option_canary, R.id.model_option_nano)
-        val labelIds = intArrayOf(
-            R.id.model_option_canary_label, R.id.model_option_nano_label
-        )
-        val badgeIds = intArrayOf(
-            R.id.model_option_canary_badge, R.id.model_option_nano_badge
-        )
-        val gradeIds = intArrayOf(
-            R.id.model_option_canary_grade, R.id.model_option_nano_grade
-        )
+        // lives in Settings, downloadable there. Since wave 7 the
+        // popup renders in Compose (ui/firstrun); the strings are
+        // computed here exactly as the classic binding computed
+        // them, so the content cannot drift.
         val labelRes = intArrayOf(
             R.string.model_choice_canary, R.string.model_choice_nano
         )
@@ -2059,24 +2071,13 @@ class MainActivity : AppCompatActivity() {
         )
         val recommended = ModelRecommendation.recommendForDevice(this)
         val languageTag = Locale.getDefault().toLanguageTag()
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.model_choice_title)
-            .setMessage(body)
-            .setView(content)
-            .setNegativeButton(R.string.debug_model_cancel) { _, _ ->
-                setModelStatus(R.string.debug_model_cancelled)
-            }
-            .setCancelable(false)
-            .create()
-        dialog.setOnDismissListener { modelChooserShowing = false }
+        val options = ArrayList<FirstRunDialog.ModelOption>()
         for (i in modelKeys.indices) {
             // Both options resolve from the download catalog: URL, file
             // name, exact size and pinned SHA-256 live only there, so
             // the first run can never drift from the verified pins.
             val entry = ModelDownloadCatalog.forKey(modelKeys[i]) ?: continue
             val modelKey = modelKeys[i]
-            content.findViewById<TextView>(labelIds[i])
-                .setText(getString(labelRes[i], formatModelSize(entry.sizeBytes)))
             // The badge line names the surface the model serves (from
             // ModelSurfaceRecommendation), with the device recommendation
             // appended when this phone's pick is this card. It lives on
@@ -2097,28 +2098,23 @@ class MainActivity : AppCompatActivity() {
             if (modelKey == ModelRecommendation.modelKeyFor(recommended)) {
                 badgeText += " · " + getString(R.string.model_badge_recommended)
             }
-            val badge = content.findViewById<TextView>(badgeIds[i])
-            badge.setText(badgeText)
-            badge.visibility = View.VISIBLE
-            val gradeView = content.findViewById<TextView>(gradeIds[i])
-            val gradeLine = ModelLanguageGrades.formatGradeLine(
-                resources, languageTag, modelKeys[i], null
+            options.add(
+                FirstRunDialog.ModelOption(
+                    key = modelKey,
+                    label = getString(labelRes[i], formatModelSize(entry.sizeBytes)),
+                    badge = badgeText,
+                    gradeLine = ModelLanguageGrades.formatGradeLine(
+                        resources, languageTag, modelKeys[i], null
+                    ),
+                )
             )
-            if (gradeLine == null) {
-                gradeView.visibility = View.GONE
-            } else {
-                gradeView.setText(gradeLine)
-                gradeView.visibility = View.VISIBLE
-            }
-            content.findViewById<View>(optionIds[i]).setOnClickListener {
-                selectedModelKey = modelKey
-                dialog.dismiss()
-                requestNotificationPermissionThenStartDownload()
-            }
         }
-        bindFirstRunPackOption(content, dialog)
+        firstRunDialog = FirstRunDialog.Chooser(
+            body = body,
+            models = options,
+            pack = firstRunPackOption(),
+        )
         modelChooserShowing = true
-        dialog.show()
     }
 
     /**
@@ -2129,31 +2125,21 @@ class MainActivity : AppCompatActivity() {
      * logic here; picking it hands the resolved pack to the same
      * first-run download flow as the Models screen (the service skips
      * pieces already installed in verified form and activates the pair
-     * on full success), by way of the style step.
+     * on full success), by way of the style step. Returns the card's
+     * render data, or null when this phone has no installable
+     * recommended pack — the whole subsection then stays out of the
+     * popup, as the classic binding hid it.
      */
-    private fun bindFirstRunPackOption(
-        content: View,
-        dialog: AlertDialog
-    ) {
+    private fun firstRunPackOption(): FirstRunDialog.PackOption? {
         val tier = SettingsManager(this).deviceRamTier
         val resolved = ModelPacks.resolve(ModelPacks.recommendedPackForTier(tier), tier)
         val asr = if (resolved != null) ModelDownloadCatalog.forKey(resolved.def.asrKey) else null
         val llm = if (resolved != null) LlmDownloadCatalog.forKey(resolved.llmKey) else null
         if (resolved == null || !resolved.installable() || asr == null) {
-            // No installable recommended pack for this phone: the whole
-            // subsection (divider, header, card) stays out of the popup.
-            content.findViewById<View>(R.id.model_choice_divider).visibility = View.GONE
-            content.findViewById<View>(R.id.model_choice_pack_header).visibility = View.GONE
-            content.findViewById<View>(R.id.model_option_pack).visibility = View.GONE
-            return
+            firstRunChooserPack = null
+            return null
         }
-        content.findViewById<TextView>(R.id.model_option_pack_label).setText(
-            getString(packTitleRes(resolved.def.id)) + " · " +
-                formatModelSize(resolved.totalBytes())
-        )
-        val packBadge = content.findViewById<TextView>(R.id.model_option_pack_badge)
-        packBadge.setText(R.string.model_choice_pack_badge)
-        packBadge.visibility = View.VISIBLE
+        firstRunChooserPack = resolved
         var desc = getString(
             if (llm == null) {
                 R.string.model_choice_pack_desc_solo
@@ -2164,20 +2150,46 @@ class MainActivity : AppCompatActivity() {
         if (llm != null && resolved.availability == ModelPacks.Availability.AVAILABLE_DEGRADED) {
             desc += " " + getString(R.string.modelpack_degraded_note, llm.displayName)
         }
-        val packDesc = content.findViewById<TextView>(R.id.model_option_pack_desc)
-        packDesc.setText(desc)
-        packDesc.visibility = View.VISIBLE
-        content.findViewById<View>(R.id.model_option_pack).setOnClickListener {
-            if (resolved.def.extraAsrKey != null) {
-                // The one pack with an engine choice: ask which
-                // speech model(s) to install before the style step.
-                showFirstRunEngineChoice(resolved, dialog)
-                return@setOnClickListener
-            }
-            selectedFirstRunPack = resolved
-            dialog.dismiss()
-            showFirstRunStyleStep()
+        return FirstRunDialog.PackOption(
+            label = getString(packTitleRes(resolved.def.id)) + " · " +
+                formatModelSize(resolved.totalBytes()),
+            badge = getString(R.string.model_choice_pack_badge),
+            desc = desc,
+        )
+    }
+
+    /** A speech-model card picked: the classic card's own order —
+     *  remember the key, close the popup, and let the notification
+     *  permission gate the download's start. */
+    private fun onFirstRunModelPicked(key: String) {
+        selectedModelKey = key
+        firstRunDialog = null
+        modelChooserShowing = false
+        requestNotificationPermissionThenStartDownload()
+    }
+
+    /** The pack card picked: the one pack with an engine choice
+     *  asks it first (the chooser stays underneath); every other
+     *  pack goes straight to the style step. */
+    private fun onFirstRunPackPicked() {
+        val resolved = firstRunChooserPack ?: return
+        val chooser = firstRunDialog as? FirstRunDialog.Chooser ?: return
+        if (resolved.def.extraAsrKey != null) {
+            showFirstRunEngineChoice(resolved, chooser)
+            return
         }
+        selectedFirstRunPack = resolved
+        firstRunDialog = null
+        modelChooserShowing = false
+        showFirstRunStyleStep()
+    }
+
+    /** The chooser's Cancel: the status line says so, as the
+     *  classic negative button did. */
+    private fun onFirstRunChooserCancelled() {
+        firstRunDialog = null
+        modelChooserShowing = false
+        setModelStatus(R.string.debug_model_cancelled)
     }
 
     /**
@@ -2189,11 +2201,11 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showFirstRunEngineChoice(
         resolved: ModelPacks.ResolvedPack,
-        chooserDialog: AlertDialog
+        chooser: FirstRunDialog.Chooser
     ) {
         val tier = SettingsManager(this).deviceRamTier
         val options = ArrayList<ModelPacks.ResolvedPack>()
-        val labels = ArrayList<CharSequence>()
+        val labels = ArrayList<String>()
         for (key in resolved.def.asrKeys()) {
             val variant = ModelPacks.resolveVariant(resolved.def.id, tier, key)
             if (variant == null || !variant.installable()) continue
@@ -2222,15 +2234,28 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.modelpack_engine_both) + " · "
                 + formatModelSize(resolved.totalBytes())
         )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.modelpack_choose_engine_title)
-            .setItems(labels.toTypedArray()) { _, which ->
-                selectedFirstRunPack = options[which]
-                chooserDialog.dismiss()
-                showFirstRunStyleStep()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        firstRunEnginePacks = options
+        firstRunDialog = FirstRunDialog.EngineChoice(
+            labels = labels,
+            chooser = chooser,
+        )
+    }
+
+    /** An engine variant picked: the chooser closes with it (the
+     *  classic list dismissed both dialogs) and the style step
+     *  follows. */
+    private fun onFirstRunEnginePicked(index: Int) {
+        selectedFirstRunPack = firstRunEnginePacks[index]
+        firstRunDialog = null
+        modelChooserShowing = false
+        showFirstRunStyleStep()
+    }
+
+    /** The engine choice cancelled: back to the chooser it was
+     *  stacked over, which never closed. */
+    private fun onFirstRunEngineDismissed() {
+        val engine = firstRunDialog as? FirstRunDialog.EngineChoice ?: return
+        firstRunDialog = engine.chooser
     }
 
     /**
@@ -2246,34 +2271,22 @@ class MainActivity : AppCompatActivity() {
             requestNotificationPermissionThenStartDownload()
             return
         }
-        val content = layoutInflater.inflate(R.layout.dialog_first_run_style, null)
-        val chips = content.findViewById<ChipGroup>(R.id.first_run_chip_group_style)
-        chips.check(R.id.first_run_chip_casual)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.pp_style_chips_label)
-            .setMessage(R.string.first_run_style_body)
-            .setView(content)
-            .setPositiveButton(R.string.first_run_style_continue) { _, _ ->
-                applyFirstRunStyle(
-                    StyleChips.firstRunProfile(
-                        firstRunStyleTag(chips.checkedChipId), false
-                    )
-                )
-            }
-            .setNegativeButton(R.string.first_run_style_skip) { _, _ ->
-                applyFirstRunStyle(StyleChips.firstRunProfile(null, true))
-            }
-            .setCancelable(false)
-            .show()
+        firstRunDialog = FirstRunDialog.Style
     }
 
-    private fun firstRunStyleTag(chipId: Int): String? {
-        if (chipId == R.id.first_run_chip_formal) return PromptProfiles.FORMAL_ID
-        if (chipId == R.id.first_run_chip_casual) return PromptProfiles.CASUAL_ID
-        if (chipId == R.id.first_run_chip_very_casual) return PromptProfiles.VERY_CASUAL_ID
-        if (chipId == R.id.first_run_chip_excited) return PromptProfiles.EXCITED_ID
-        if (chipId == R.id.first_run_chip_custom) return StyleChips.CUSTOM_TAG
-        return null
+    /** The style step's Continue: apply the checked chip's style
+     *  (the dialog's chip row carries the same tag map the classic
+     *  view ids fed) and start the download behind it. */
+    private fun onFirstRunStyleContinue(tag: String?) {
+        firstRunDialog = null
+        applyFirstRunStyle(StyleChips.firstRunProfile(tag, false))
+    }
+
+    /** The style step's Skip: the shipped default template stays
+     *  the implicit base, and the download starts all the same. */
+    private fun onFirstRunStyleSkip() {
+        firstRunDialog = null
+        applyFirstRunStyle(StyleChips.firstRunProfile(null, true))
     }
 
     private fun applyFirstRunStyle(profileId: String?) {

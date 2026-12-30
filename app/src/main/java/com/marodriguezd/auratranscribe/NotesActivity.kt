@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.marodriguezd.auratranscribe.ui.notes.NotesScreen
+import com.marodriguezd.auratranscribe.ui.theme.AuraAuroraShell
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -34,13 +35,15 @@ class NotesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AuraTheme {
-                NotesScreen(
-                    notes = notes,
-                    onBack = { finish() },
-                    onCopyNote = { copyNote(it) },
-                    onSaveNote = { existing, typed -> saveNote(existing, typed) },
-                    onDeleteNote = { deleteNote(it) },
-                )
+                AuraAuroraShell {
+                    NotesScreen(
+                        notes = notes,
+                        onBack = { finish() },
+                        onCopyNote = { copyNote(it) },
+                        onSaveNote = { existing, typed -> saveNote(existing, typed) },
+                        onDeleteNote = { deleteNote(it) },
+                    )
+                }
             }
         }
         loadNotesAsync()

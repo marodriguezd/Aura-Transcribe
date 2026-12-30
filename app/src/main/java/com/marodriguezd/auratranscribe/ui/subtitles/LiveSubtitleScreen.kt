@@ -2,7 +2,10 @@ package com.marodriguezd.auratranscribe.ui.subtitles
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,11 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,10 +40,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
-import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
+import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
+import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /**
  * The subtitle screen's render state: the two language pickers (tags
@@ -96,7 +104,7 @@ fun LiveSubtitleScreen(
             item {
                 Text(
                     text = stringResource(R.string.live_subs_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = AuraT3Type.ScreenHeadline,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
@@ -159,7 +167,7 @@ fun LiveSubtitleScreen(
             }
             if (state.srtAvailable) {
                 item {
-                    OutlinedButton(
+                    AuraSecondaryButton(
                         onClick = onSaveSrtClick,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) {
@@ -239,6 +247,8 @@ private fun SelectorRow(
 // The picker's dialog, in the Settings screen's shape: the same
 // options in the same order the spinner offered, applied on tap. The
 // list scrolls — the source list is longer than the Settings pickers'.
+// Since wave 7 (§3.9) it is the house dialog, opaque, with the
+// Settings pickers' radio tint.
 @Composable
 private fun PickerDialog(
     @StringRes titleRes: Int,
@@ -247,7 +257,7 @@ private fun PickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {
@@ -263,6 +273,10 @@ private fun PickerDialog(
                         RadioButton(
                             selected = index == selectedIndex,
                             onClick = { onSelect(index) },
+                            colors = RadioButtonDefaults.colors(
+                                unselectedColor =
+                                    MaterialTheme.colorScheme.outline,
+                            ),
                         )
                         Text(
                             text = label,
@@ -282,21 +296,24 @@ private fun PickerDialog(
     )
 }
 
-/** The PROJECT_MEDIA appops help: the old Material dialog's title,
- *  body (with the two adb commands interpolated) and its two actions
- *  — OK closes, Copy puts the allow command on the clipboard. */
+/** The PROJECT_MEDIA appops help: the house dialog's title, body
+ *  and its two actions — OK closes, Copy puts the allow command on
+ *  the clipboard. Since wave 7 (§3.9) the two adb commands rest in
+ *  their own surfaceWell blocks in the MonoLicense register; the
+ *  body string is split around the commands it interpolates, so
+ *  the words are the shipped ones, in the shipped order. */
 @Composable
 private fun AdvancedDialog(
     commands: Pair<String, String>,
     onCopy: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.subs_advanced_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.subs_advanced_body, commands.first, commands.second))
+                AdvancedBody(commands = commands)
             }
         },
         confirmButton = {
@@ -310,6 +327,65 @@ private fun AdvancedDialog(
             }
         },
     )
+}
+
+/** The advanced help's body: prose in the dialog's register, the
+ *  two commands lifted into well blocks. A command the formatted
+ *  body does not contain (it always contains both) leaves the
+ *  whole body as one prose block — the fallback changes nothing. */
+@Composable
+private fun AdvancedBody(commands: Pair<String, String>) {
+    val body = stringResource(
+        R.string.subs_advanced_body, commands.first, commands.second
+    )
+    val firstAt = body.indexOf(commands.first)
+    val secondAt = if (firstAt >= 0) {
+        body.indexOf(commands.second, firstAt + commands.first.length)
+    } else {
+        -1
+    }
+    if (firstAt < 0 || secondAt < 0) {
+        Text(body)
+        return
+    }
+    val segments = listOf(
+        body.substring(0, firstAt).trim(),
+        body.substring(firstAt + commands.first.length, secondAt).trim(),
+        body.substring(secondAt + commands.second.length).trim(),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (segments[0].isNotEmpty()) Text(segments[0])
+        AdvancedCommandBlock(commands.first)
+        if (segments[1].isNotEmpty()) Text(segments[1])
+        AdvancedCommandBlock(commands.second)
+        if (segments[2].isNotEmpty()) Text(segments[2])
+    }
+}
+
+/** One adb command in its well (§3.9): the acoustic well on dark,
+ *  the container step on light, the small squircle, MonoLicense. */
+@Composable
+private fun AdvancedCommandBlock(command: String) {
+    val dark = LocalAuraDarkTheme.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = if (dark) {
+                    AuraDesignTokens.Acoustic.Well
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+                shape = AuraSquircleSmall,
+            )
+            .padding(12.dp),
+    ) {
+        Text(
+            text = command,
+            style = AuraT3Type.MonoLicense,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 @Preview(showBackground = true)

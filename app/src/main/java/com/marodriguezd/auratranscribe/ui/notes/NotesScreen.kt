@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,7 +70,7 @@ private sealed interface NotesDialog {
 // The Notes screen in the N1 grammar (DV-6.5 · «Lectura primero»): a
 // reading room. The close button keeps its corner, the title is the
 // screen's own headline in the T3 register with the new-note pill
-// beside it, and each note is a wide tinted-glass reading card —
+// beside it, and each note is a wide MonolithFlow reading card —
 // its first line as a generous title, the rest as body, the date
 // quiet at the foot. The store holds only timestamp and text, so
 // the card shows nothing else: no origin, no duration, no invented
@@ -92,6 +93,11 @@ fun NotesScreen(
     }
     Scaffold(
         modifier = modifier,
+        // Transparent over the shell's canvas (§3.7: the N0
+        // canvas with its zenithal breath shows through, the
+        // cohesion with Home the seat asks for — the Models
+        // screen's own wiring over AuraAuroraShell).
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
