@@ -14,7 +14,8 @@ import com.google.android.material.color.MaterialColors
  * [InsightsStats.ACTIVITY_DAYS] days, oldest first, height
  * proportional to the words dictated that day. Plain [Canvas]
  * drawing in theme colours only (`colorPrimary` bars on a
- * `colorSurfaceVariant` baseline); a day with no dictation gets a
+ * `colorSurfaceContainerHighest` baseline, §3.13); a day with no
+ * dictation gets a
  * short stub so the time axis stays readable. The view carries no text —
  * the screen sets a localized content description for accessibility.
  */
@@ -47,7 +48,7 @@ class InsightsChartView : View {
         stubPaint.style = Paint.Style.FILL
         stubPaint.color = MaterialColors.getColor(
             this,
-            com.google.android.material.R.attr.colorSurfaceVariant, Color.GRAY
+            com.google.android.material.R.attr.colorSurfaceContainerHighest, Color.GRAY
         )
     }
 

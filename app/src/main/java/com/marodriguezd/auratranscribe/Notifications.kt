@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /** Foreground-service notification plumbing shared by the overlay and the subtitles. */
 object Notifications {
@@ -42,6 +43,9 @@ object Notifications {
             .setContentTitle(ctx.getString(titleRes))
             .setContentText(ctx.getString(bodyRes))
             .setSmallIcon(iconRes)
+            // The ongoing service notifications wear the
+            // affirmative action colour (§3.20).
+            .setColor(ContextCompat.getColor(ctx, R.color.aura_action_affirmative))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setContentIntent(contentIntent)
