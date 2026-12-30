@@ -45,11 +45,24 @@ class AccessibilityDisclosureActivity : AppCompatActivity() {
         mContinueButton = findViewById(R.id.btn_disclosure_continue)
         mDeclineButton = findViewById(R.id.btn_disclosure_decline)
 
-        // §3.16 (Neon re-audit nº 2, R-11): the consent button
-        // wears the house Lamé corners, not Material's circular
-        // arc — the treatment rides its own shape drawable, so
-        // the affirmative fill and hairline are untouched.
-        mContinueButton?.let { AuraLameShapes.applyButton(it) }
+        // §3.16 (Neon re-audit nº 3, R-11): the consent button
+        // wears the house Lamé corners painted by the drawable
+        // itself, not Material's shape drawable. The nº 2 piece
+        // rode the curve on the button's shape model
+        // (AuraLameShapes.applyButton), but at this seat the
+        // 24 dp corner span overlaps the ~40 dp button height
+        // inside Material's path provider: the render measured
+        // a near-circular arc plus a straight stroke spur at
+        // both vertical edges, where the provider folds the
+        // negative-length edges. The layout annuls the button's
+        // own tint, stroke and insets; the drawable paints the
+        // one capped path with the style's own state fills and
+        // the button's resolved ripple colour.
+        mContinueButton?.let {
+            it.background = AuraSquircleDrawable.primaryButtonBackground(
+                this, it.rippleColor
+            )
+        }
 
         if (savedInstanceState != null) {
             mAwaitingReturn = savedInstanceState.getBoolean(STATE_AWAITING_RETURN, false)

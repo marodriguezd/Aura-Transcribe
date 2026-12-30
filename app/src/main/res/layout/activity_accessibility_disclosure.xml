@@ -38,10 +38,22 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <!-- The face rides a direct fontFamily, not the
+                     appearance alone (Neon re-audit nº 3, R-09):
+                     a layout TextView's main attribute array
+                     resolves android:fontFamily from the theme
+                     (AppTheme's Inter) and the constructor's
+                     appearance pass does not override a family
+                     already resolved there, so the headline
+                     rendered Inter despite the appearance's Syne.
+                     The explicit attribute outranks the theme
+                     fallback; the appearance keeps the register
+                     (size, line height). -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/a11y_disclosure_title"
+                    android:fontFamily="@font/syne_bold"
                     android:textAppearance="@style/TextAppearance.Aura.Headline"
                     android:textColor="?attr/colorOnSurface"
                     android:layout_marginBottom="16dp" />
@@ -129,13 +141,22 @@
             android:textColor="?attr/colorOnSurface"
             android:visibility="gone" />
 
-        <!-- §3.16: the consent action is the house primary button. -->
+        <!-- §3.16: the consent action is the house primary button.
+             Its own shape drawable is annulled (Neon re-audit nº 3,
+             R-11): the Lamé background the activity installs
+             (AuraSquircleDrawable.primaryButtonBackground) paints
+             the curve itself, so no tint, stroke or inset of the
+             MaterialShapeDrawable may ride underneath it. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_disclosure_continue"
             style="@style/Widget.Aura.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:backgroundTint="@null"
+            app:strokeWidth="0dp"
             android:text="@string/a11y_disclosure_consent" />
 
         <com.google.android.material.button.MaterialButton
