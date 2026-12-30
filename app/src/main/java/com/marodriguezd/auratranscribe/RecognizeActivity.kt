@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 
 class RecognizeActivity : AppCompatActivity() {
 
@@ -73,7 +74,19 @@ class RecognizeActivity : AppCompatActivity() {
 
         refreshSnippetsAsync()
 
+        // The panel and its record well wear the Lamé squircle
+        // itself (LENGUAJE.md §3.11, Fase A): the panel in the
+        // overlay register of MonolithFloating, the well in the
+        // acoustic invariant, and the level meter in the mark's
+        // green — the dark register in both schemes, because the
+        // panel floats over other apps.
+        findViewById<View>(R.id.voice_panel).background =
+            AuraSquircleDrawable.voicePanel(this)
+        findViewById<View>(R.id.record_disc).background =
+            AuraSquircleDrawable.recordWell(this)
+
         micLevel = findViewById(R.id.mic_level)
+        micLevel?.setColor(ContextCompat.getColor(this, R.color.aura_mark))
         status = findViewById(R.id.txt_status)
 
         val micIcon = findViewById<ImageView>(R.id.mic_icon)
