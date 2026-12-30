@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.os.StrictMode
 import android.util.Log
-import com.google.android.material.color.DynamicColors
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ExecutorService
@@ -17,7 +16,11 @@ class App : Application() {
         enableStrictModeInDebug()
         ThemePrefs.apply(this)
         LocalePrefs.apply(this)
-        DynamicColors.applyToActivitiesIfAvailable(this)
+        // No DynamicColors: the Verdigrís Acústico language is one
+        // fixed palette on every device (LENGUAJE.md §4, wave 2) —
+        // the classic theme carries it in AppTheme and the Compose
+        // half in its own scheme, and the wallpaper never recolours
+        // either world.
         AudioDeviceManager.primeMicMode(this)
 
         // Queued from onCreate, before the bootstrap thread starts: the
