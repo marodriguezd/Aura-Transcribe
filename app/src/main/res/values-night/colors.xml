@@ -1,21 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Night overrides for the two semantic tokens in values/colors.xml.
-         The app's actual surfaces/text/icons come from Material 3 theme
-         attributes (colorSurface / colorOnSurface / …) which already adapt,
-         and the overlay scrims are intentionally identical in both themes
-         because they are drawn over third-party content. -->
+    <!-- Night half of the Verdigrís Acústico token page
+         (LENGUAJE.md §2.1, bridge table §4.3): the dark values of
+         the resources in values/colors.xml. AppTheme maps the M3
+         attributes onto the resources, so this file is the classic
+         world's whole dark scheme. The invariant tokens (the
+         affirmative container, the acoustic well, the caption
+         surface, the mark, the overlay register) are declared once
+         in values/colors.xml and intentionally not overridden
+         here. Pinned against Color.kt by
+         ClassicBridgeTokenContractTest. -->
 
     <!-- The fondo: Project Mountain's background, sampled from its
          rendered device captures (the Verdigrís table's fondo —
          its inbox canvas measures exactly #11131A) and adopted for
-         Aura by the maintainer's similarity pass (2026-12-19). The
-         Compose scheme carries the same value as SurfaceDark; this
-         resource is the classic theme's half of the one register,
-         so the toolbar band, the app bars and the window background
-         stop painting the neutral grey the dynamic palette gave
-         them (#131313 measured on the maintainer's 1.3.4 captures). -->
+         Aura by the maintainer's similarity pass (2026-12-19). -->
     <color name="aura_canvas">#11131A</color>
+
+    <!-- The surface container scale (§2.1). -->
+    <color name="aura_surface_container_lowest">#0D1016</color>
+    <color name="aura_surface_container_low">#1A1B23</color>
+    <color name="aura_surface_container">#1E262B</color>
+    <color name="aura_surface_container_high">#242E33</color>
+    <color name="aura_surface_container_highest">#273136</color>
+    <color name="aura_surface_variant">#242E33</color>
+    <color name="aura_surface_bright">#273136</color>
+
+    <!-- Content on surfaces (§2.1). -->
+    <color name="aura_on_surface">#EDF4EE</color>
+    <color name="aura_on_surface_sub">#C4D2CB</color>
+    <color name="aura_on_surface_variant">#A8B8B2</color>
+    <color name="aura_bar_unselected_content">#B8C8C1</color>
+    <color name="aura_input_hint">#8C9E97</color>
+
+    <!-- Primary family (§2.1). -->
+    <color name="aura_primary">#A5D48B</color>
+    <color name="aura_on_primary">#123802</color>
+    <color name="aura_primary_container">#224434</color>
+    <color name="aura_on_primary_container">#C4EEB2</color>
+    <color name="aura_primary_inverse">#26593C</color>
+
+    <!-- The deep affirmative action's per-scheme steps (§2.1); the
+         container itself is invariant and lives in values/. -->
+    <color name="aura_action_affirmative_pressed">#2A5440</color>
+    <color name="aura_action_affirmative_disabled">#1E2D27</color>
+    <color name="aura_on_action_affirmative">#C4EEB2</color>
+    <color name="aura_on_action_affirmative_disabled">#6D8779</color>
+    <!-- Widget.Aura.Button.Secondary (§4.3/§2.6). -->
+    <color name="aura_button_secondary_fill">#273136</color>
+    <color name="aura_button_secondary_pressed">#2F3B41</color>
+    <color name="aura_button_secondary_stroke">#2BD4EDE0</color>
+
+    <!-- Secondary family (§2.1). -->
+    <color name="aura_secondary">#85D7AE</color>
+    <color name="aura_on_secondary">#0B2E24</color>
+    <color name="aura_secondary_container">#1D3831</color>
+    <color name="aura_on_secondary_container">#B4EED1</color>
+    <color name="aura_status_pill">#253330</color>
+
+    <!-- Tertiary (amber) family (§2.1). -->
+    <color name="aura_tertiary">#FFB86A</color>
+    <color name="aura_on_tertiary">#3B2106</color>
+    <color name="aura_tertiary_container">#33251B</color>
+    <color name="aura_on_tertiary_container">#FFE0BC</color>
+
+    <!-- Error family (§2.1). -->
+    <color name="aura_error">#F2746B</color>
+    <color name="aura_error_text">#F4948C</color>
+    <color name="aura_on_error">#3D0E0C</color>
+    <color name="aura_error_container">#2E1E22</color>
+    <color name="aura_on_error_container">#F4948C</color>
+
+    <!-- Outlines (§2.1). -->
+    <color name="aura_outline">#6E827B</color>
+    <color name="aura_outline_variant">#2C363B</color>
+
+    <!-- Inverse surfaces (§2.1). -->
+    <color name="aura_inverse_surface">#E4EDE7</color>
+    <color name="aura_inverse_on_surface">#13191D</color>
+
+    <!-- The monolith tiers of §2.2 (see values/colors.xml). -->
+    <color name="aura_monolith_elevated">#1E262B</color>
+    <color name="aura_monolith_floating">#242E33</color>
+
+    <!-- The acoustic sub-control inside #242E33 pieces (§2.1). -->
+    <color name="aura_sub_control">#1B2327</color>
+
+    <!-- Text-field fill (§3.14/§3.15): the well in dark. -->
+    <color name="aura_field_fill">#13191D</color>
+
+    <!-- MaterialSwitch's off track (§3.15): the well in dark. -->
+    <color name="aura_switch_track_off">#13191D</color>
 
     <!-- Brighter green so the "ready" state still reads against a dark surface. -->
     <color name="status_ok">#81C784</color>
