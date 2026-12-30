@@ -50,6 +50,7 @@ import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
 import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
 import com.marodriguezd.auratranscribe.ui.components.AuraTextField
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
@@ -281,7 +282,7 @@ fun DictionaryScreen(
             }
         }
         item {
-            AuraButton(
+            AuraSecondaryButton(
                 onClick = onSnippetsClick,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) {
