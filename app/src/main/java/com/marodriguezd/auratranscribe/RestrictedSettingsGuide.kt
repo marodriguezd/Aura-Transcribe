@@ -123,6 +123,15 @@ object RestrictedSettingsGuide {
             if (!acted[0] && onDismiss != null) onDismiss.run()
         }
         dialog.show()
+        // The panel itself wears the Lamé curve (§3.18, Neon
+        // re-audit nº 3, N-03): the theme overlay's panel is a
+        // MaterialShapeDrawable at the circular 26 dp dialog
+        // span, so the window background is replaced with the
+        // drawable at AuraSquircleLarge (38 dp, n = 3.8) in the
+        // MonolithFloating tier, hairline included.
+        dialog.window?.setBackgroundDrawable(
+            AuraSquircleDrawable.dialogPanel(activity)
+        )
         return true
     }
 

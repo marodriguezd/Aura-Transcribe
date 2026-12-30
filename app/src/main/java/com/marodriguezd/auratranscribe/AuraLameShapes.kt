@@ -73,6 +73,25 @@ class AuraLameCornerTreatment(
  * AuraSquircleBubble (16 dp equivalent, span 28 dp,
  * n = 3.8), cards at AuraSquircleLarge (26 dp equivalent,
  * span 38 dp, n = 3.8).
+ *
+ * One seat left this mechanism at re-audit nº 3 (R-11): the
+ * disclosure consent button. Its 24 dp span overlaps its
+ * ~40 dp height (two spans exceed the seat's short axis), and
+ * Material's path provider folds the resulting
+ * negative-length vertical edges into an overlapped path it
+ * unions back — the device render measured a near-circular
+ * arc and a straight stroke spur at both vertical edges. That
+ * seat wears AuraSquircleDrawable.primaryButtonBackground
+ * instead, whose path caps each axis' span at half the seat.
+ * The seats remaining here are accounted for against that
+ * same threshold — a seat folds when its short axis falls
+ * below two spans: every PostProcess button on applyButton
+ * carries the 48 dp minHeight floor in its layout, exactly
+ * twice the 24 dp span (a zero-length edge, the same exact
+ * fit as the snippets FAB: 28 dp span on the standard 56 dp
+ * seat), and the PostProcess cards on applyCard stand at
+ * least 80 dp tall against the 76 dp two-span threshold
+ * of their 38 dp span.
  */
 object AuraLameShapes {
 

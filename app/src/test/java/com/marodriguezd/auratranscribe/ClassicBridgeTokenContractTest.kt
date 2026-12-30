@@ -483,12 +483,16 @@ class ClassicBridgeTokenContractTest {
         }
         // R-11's application sites: a seat that stops applying
         // its model falls back to the circular overlay silently,
-        // so each host is pinned.
+        // so each host is pinned. The disclosure seat is the one
+        // exception since re-audit nº 3: its span overlaps its
+        // height inside the path provider, so it left this
+        // mechanism for the drawable itself — pinned in
+        // reaudit3DisclosureHeadlineCtaAndGuidePanel below.
         val disclosure = RepoSource.read(
             "app/src/main/java/com/marodriguezd/auratranscribe/" +
                 "AccessibilityDisclosureActivity.kt"
         )
-        assertTrue(disclosure.contains("AuraLameShapes.applyButton"))
+        assertFalse(disclosure.contains("AuraLameShapes.applyButton"))
         val postProcess = RepoSource.read(
             "app/src/main/java/com/marodriguezd/auratranscribe/" +
                 "PostProcessSettingsActivity.kt"
@@ -511,5 +515,171 @@ class ClassicBridgeTokenContractTest {
             guide.split("AuraSquircleDrawable.guideStepBadge(activity)").size - 1,
         )
         assertFalse(guide.contains("val badge = AuraSquircleDrawable.guideStepBadge"))
+    }
+
+    @Test
+    fun reaudit3DisclosureHeadlineCtaAndGuidePanel() {
+        // Neon re-audit nº 3, R-09: the disclosure headline
+        // rendered Inter despite wearing the house headline
+        // appearance — a layout TextView's main attribute array
+        // resolves android:fontFamily from the theme (AppTheme's
+        // Inter) and the constructor's appearance pass does not
+        // override a family already resolved there. The face now
+        // rides a direct layout attribute, which outranks the
+        // theme fallback; the appearance stays for the register.
+        val disclosureLayout = RepoSource.read(
+            "app/src/main/res/layout/activity_accessibility_disclosure.xml"
+        )
+        assertTrue(
+            disclosureLayout.contains(
+                "android:fontFamily=\"@font/syne_bold\""
+            )
+        )
+        assertTrue(
+            disclosureLayout.contains(
+                "android:textAppearance=\"@style/TextAppearance.Aura.Headline\""
+            )
+        )
+        // R-11: the consent button's own shape drawable is
+        // annulled in the layout (no tint, no stroke, no
+        // insets), and the activity installs the Lamé background
+        // the drawable paints — the shape-model route measured
+        // circular with a stroke spur on this seat, because its
+        // 24 dp span overlaps the ~40 dp button height inside
+        // Material's path provider.
+        for (pin in listOf(
+            "app:backgroundTint=\"@null\"",
+            "app:strokeWidth=\"0dp\"",
+            "android:insetTop=\"0dp\"",
+            "android:insetBottom=\"0dp\"",
+        )) {
+            assertTrue(
+                "disclosure CTA must annul its shape drawable: $pin",
+                disclosureLayout.contains(pin),
+            )
+        }
+        val disclosure = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "AccessibilityDisclosureActivity.kt"
+        )
+        assertTrue(
+            disclosure.contains(
+                "AuraSquircleDrawable.primaryButtonBackground("
+            )
+        )
+        assertTrue(disclosure.contains("it.rippleColor"))
+        // The factory's own pins: the button token (24 dp span,
+        // n = 3.7), the §1.1 affirmative hairline stops, the
+        // style's three fill registers, and the state/ripple
+        // carriers that keep the button's behaviour.
+        val drawable = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "AuraSquircleDrawable.kt"
+        )
+        for (pin in listOf(
+            "fun primaryButtonBackground(",
+            "span, span, 3.7f",
+            "0x5CA5D48B",
+            "0x2485D7AE",
+            "R.color.aura_action_affirmative",
+            "R.color.aura_action_affirmative_pressed",
+            "R.color.aura_action_affirmative_disabled",
+            "StateListDrawable()",
+            "RippleDrawable(ripple, states, mask)",
+        )) {
+            assertTrue(
+                "AuraSquircleDrawable must carry: $pin",
+                drawable.contains(pin),
+            )
+        }
+        // N-03: the guide dialog's window panel is the drawable
+        // at AuraSquircleLarge (38 dp, n = 3.8) in the
+        // MonolithFloating tier with its §2.2 hairline stops,
+        // installed by the guide on the shown dialog.
+        for (pin in listOf(
+            "fun dialogPanel(",
+            "span, span, 3.8f",
+            "R.color.aura_monolith_floating",
+            "0x42D8EFE2",
+            "0x1F85D7AE",
+            "0x12E2F4EC",
+            "0xE6FFFFFF",
+            "0xFFB9CBC0",
+        )) {
+            assertTrue(
+                "AuraSquircleDrawable must carry: $pin",
+                drawable.contains(pin),
+            )
+        }
+        val guide = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "RestrictedSettingsGuide.kt"
+        )
+        assertTrue(guide.contains("setBackgroundDrawable("))
+        assertTrue(
+            guide.contains("AuraSquircleDrawable.dialogPanel(activity)")
+        )
+    }
+
+    @Test
+    fun reaudit3PostProcessButtonSeatsKeepTheFoldFloor() {
+        // Neon re-audit nº 3, R-11 — the latent remainder the
+        // fresh critique of this piece caught (HIGH-1): the
+        // fold is geometric. A button seat on applyButton
+        // wears the 24 dp span on both ends of its height, so
+        // below 48 dp of height Material's path provider gets
+        // negative-length vertical edges and folds the path —
+        // the disclosure CTA's near-circular arc and stroke
+        // spur, unmeasured on this screen because re-audit
+        // nº 3 did not recapture it. Every seat on the
+        // activity's applyButton list must therefore carry
+        // the 48 dp floor in the layout (the minHeight dimen,
+        // or an explicit layout_height at or above it); the
+        // list is read from the activity itself, so a seat
+        // added there without the floor fails here too.
+        val dimens = RepoSource.read("app/src/main/res/values/dimens.xml")
+        assertTrue(
+            dimens.contains(
+                "<dimen name=\"min_touch_target\">48dp</dimen>"
+            )
+        )
+        val activity = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "PostProcessSettingsActivity.kt"
+        )
+        val seatList = activity
+            .substringAfter("private fun applyLameCorners()")
+            .substringBefore("AuraLameShapes.applyButton(it)")
+        val seatIds = Regex("""R\.id\.(\w+)""")
+            .findAll(seatList)
+            .map { it.groupValues[1] }
+            .toList()
+        assertTrue(
+            "the applyButton seat list must not read empty",
+            seatIds.isNotEmpty(),
+        )
+        val layout = RepoSource.read(
+            "app/src/main/res/layout/activity_post_process_settings.xml"
+        )
+        val height = Regex("""android:layout_height="([0-9.]+)dp"""")
+        for (id in seatIds) {
+            val marker = "android:id=\"@+id/$id\""
+            val at = layout.indexOf(marker)
+            assertTrue("layout must carry the seat $id", at >= 0)
+            val block = layout.substring(
+                layout.lastIndexOf('<', at),
+                layout.indexOf("/>", at) + 2,
+            )
+            val explicit = height.find(block)
+                ?.groupValues?.get(1)?.toFloat()
+            assertTrue(
+                "applyButton seat $id must carry the 48 dp fold " +
+                    "floor (minHeight=@dimen/min_touch_target or " +
+                    "an explicit layout_height >= 48dp)",
+                block.contains(
+                    "android:minHeight=\"@dimen/min_touch_target\""
+                ) || (explicit != null && explicit >= 48f),
+            )
+        }
     }
 }
