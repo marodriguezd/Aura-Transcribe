@@ -59,8 +59,9 @@ import com.marodriguezd.auratranscribe.OverlayPillPolicy
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.WaveformEnvelope
 import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBubble
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleCapsule
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 
 /**
  * The floating bubble's pill as a pure composable.
@@ -106,10 +107,13 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  *    dispatched-to-composition, and the root listener starves
  *    (the 1.3.0 tap failure — see [BubbleSurface]).
  *  - The waveform is the REAL one: [BubbleWaveform] runs the same
- *    [WaveformEnvelope] math, frame rules and bar geometry as the
- *    original `WaveformView.onDraw` (the View-era original, removed
- *    in the escoba — its last version lives in git history), fed by
- *    the same level values.
+ *    [WaveformEnvelope] math and frame rules as the original
+ *    `WaveformView.onDraw` (the View-era original, removed in the
+ *    escoba — its last version lives in git history), fed by the
+ *    same level values. The centre visor's bar geometry is the
+ *    seed's fixed 11-bar drawing (see the fidelity note below);
+ *    the envelope's targets and weights are count-parameterised,
+ *    so the shaping the level drives is unchanged.
  *
  * **The material since the maintainer's Ruta B verdict
  * (2026-12-27).** The pill no longer wears the tinted glass: on
@@ -137,23 +141,34 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  * the target's hover feedback (the growth, the glyph's rise to
  * full alpha) is the View era's, re-painted.
  *
- * Transfers from the proposal that are NOT literal, by design:
- * the proposal's per-piece Lamé exponents (3,1–3,8) are drawn with
- * the house's single exponent-4 squircle — the curve family of
- * the approved 2026-12-24 reference, pinned in `Shapes.kt` — at
- * the proposal's radii; the proposal's wave drawing (11 bars of
- * 3,0 dp) is its preview's rendering, while the shipped wave is
- * the 9-bar [WaveformEnvelope] port whose geometry is parity with
- * the original `WaveformView` — it keeps its real geometry,
- * centred in the visor, in the token's primary; and the mark
- * keeps the house vector `ic_aura_mark` (the A of five bars is
- * the app-wide brand asset, drawn in Home, Dictionary and
- * Settings too) at the proposal's 26 dp in the primary — the
- * proposal's 3,1 dp stroke and midline bar heights are its own
- * redrawing of that mark, and the contrast defect it measured is
- * answered by the well beneath it, not by redrawing the brand.
- * Geometry, glyph precedence and badge logic are §11.1's and do
- * not move.
+ * Fidelity to the proposal (audit D-34): the per-piece Lamé
+ * exponents are literal — the resting chamber rides
+ * [AuraSquircleBubble] (n = 3,8) with its well at n = 3,6, the
+ * centre capsule rides [AuraSquircleCapsule] (n = 3,2) with
+ * its visor at n = 3,1, and the action tiles draw at n = 3,7,
+ * each at the proposal's radii on the house curve family of
+ * `Shapes.kt`; and the centre wave is drawn at the seed's
+ * fixed geometry (11 bars of 3,0 dp, 4,0 dp gaps, heights
+ * 7–24 dp, centred in the visor) over the [WaveformEnvelope]
+ * shaping math; and the resting mark renders at the seed's
+ * 3,1 dp stroke in its 26 dp box, through the bubble-weight
+ * cut of the brand asset (`ic_aura_mark_bubble` — the base
+ * asset's 2,4 stroke is the hero's own §2.6 weight at 56 dp
+ * and renders only 2,6 dp here). What remains a transfer,
+ * stated plainly: the mark's drawing itself. The house A of
+ * five bars with its crossbar split is the app-wide asset
+ * (§3.21 seam 5 fixes one mark geometry for every seat, its
+ * weights calibrated per size); the proposal's mark is a
+ * different drawing of the five bars — plain, midline-
+ * centred, heights [8,5, 16,5, 25, 16, 9,5] dp, gap 2,6 dp —
+ * and adopting it is a brand redraw, not a fidelity fix, so
+ * it stays for the maintainer to rule on. The card header's
+ * miniature wave is not the seed's seat and keeps the
+ * envelope port's 9-bar geometry, as does the IME strip;
+ * and the card's layout stays content-sized against the
+ * proposal's nominal 236 × 174 dp.
+ * Geometry, glyph precedence and badge logic are §11.1's and
+ * do not move.
  */
 @Composable
 fun BubblePill(
@@ -210,7 +225,10 @@ fun BubblePill(
  * caller's content over it all. The chain is [BubbleSurface]'s
  * (graphicsLayer shadow with clip off, border, background) and
  * installs no pointer-input node, so the pill's touch fall-through
- * holds exactly as it did under the glass.
+ * holds exactly as it did under the glass. The well and its
+ * bevel ring draw at [wellExponent], the seed's Lamé exponent
+ * for the caller's seat (SEMILLA-BURBUJA §4.1: the resting
+ * well at n = 3,6, the centre visor at n = 3,1).
  */
 @Composable
 private fun ChamberSurface(
@@ -218,6 +236,7 @@ private fun ChamberSurface(
     well: Color,
     outerShape: Shape,
     wellRadius: Dp,
+    wellExponent: Float,
     wellGlow: Boolean,
     border: List<Color> = AuraBubbleTokens.BorderOuter,
     modifier: Modifier = Modifier,
@@ -242,7 +261,7 @@ private fun ChamberSurface(
             )
             .background(bezel, outerShape)
     ) {
-        val wellShape = AuraSquircleShape(wellRadius)
+        val wellShape = AuraSquircleShape(wellRadius, wellExponent)
         Box(
             Modifier
                 .matchParentSize()
@@ -280,7 +299,7 @@ private fun ChamberSurface(
                         AuraBubbleTokens.BorderWidth,
                         Brush.verticalGradient(AuraBubbleTokens.BorderWellBevel),
                     ),
-                    AuraSquircleShape(wellRadius - 0.5.dp),
+                    AuraSquircleShape(wellRadius - 0.5.dp, wellExponent),
                 )
         )
         content()
@@ -312,8 +331,9 @@ private fun RestingSquare(state: BubblePillState) {
         } else {
             AuraBubbleTokens.BorderOuter
         },
-        outerShape = AuraSquircleSmall,
+        outerShape = AuraSquircleBubble,
         wellRadius = AuraBubbleTokens.RestingWellRadius,
+        wellExponent = 3.6f,
         wellGlow = true,
         modifier = Modifier.size(56.dp),
     ) {
@@ -321,7 +341,11 @@ private fun RestingSquare(state: BubblePillState) {
             DeliveryCheckGlyph(Modifier.align(Alignment.Center))
         } else {
             Icon(
-                painter = painterResource(R.drawable.ic_aura_mark),
+                // The bubble-weight cut of the brand asset: its
+                // 2,86 stroke renders the seed's 3,1 dp at this
+                // 26 dp seat (the base asset's 2,4 is the hero's
+                // own calibrated weight — see the drawable).
+                painter = painterResource(R.drawable.ic_aura_mark_bubble),
                 contentDescription = null,
                 tint = AuraBubbleTokens.BrandPrimary,
                 modifier = Modifier
@@ -451,8 +475,9 @@ private fun ActiveCapsule(
         ChamberSurface(
             bezel = AuraBubbleTokens.BezelBase,
             well = AuraBubbleTokens.WellSurface,
-            outerShape = AuraSquircleShape(24.dp),
+            outerShape = AuraSquircleCapsule,
             wellRadius = AuraBubbleTokens.CentreWellRadius,
+            wellExponent = 3.1f,
             // While processing, the well carries no base glow:
             // the light there is the processing glow itself.
             wellGlow = state.glyph != OverlayPillPolicy.Glyph.BUSY,
@@ -471,8 +496,16 @@ private fun ActiveCapsule(
                     dimmed = state.glyph == OverlayPillPolicy.Glyph.BUSY,
                     active = waveformActive,
                     barColor = AuraBubbleTokens.BrandPrimary,
+                    barCount = AuraBubbleTokens.WaveBarCount,
+                    barWidth = AuraBubbleTokens.WaveBarWidth,
+                    barGap = AuraBubbleTokens.WaveBarGap,
+                    minBarHeight = AuraBubbleTokens.WaveMinBarHeight,
+                    maxBarHeight = AuraBubbleTokens.WaveMaxBarHeight,
                     modifier = Modifier
-                        .size(width = 56.dp, height = 24.dp)
+                        .size(
+                            width = AuraBubbleTokens.WaveWidth,
+                            height = AuraBubbleTokens.WaveHeight,
+                        )
                         .align(Alignment.Center),
                 )
             } else {
@@ -700,7 +733,7 @@ private fun ActionTile(
     content: @Composable () -> Unit,
 ) {
     BubbleSurface(
-        shape = AuraSquircleShape(14.dp),
+        shape = AuraSquircleShape(14.dp, 3.7f),
         color = background,
         shadowElevation = AuraBubbleTokens.Elevation,
         spotColor = AuraBubbleTokens.SpotShadowColor,
@@ -718,15 +751,25 @@ private fun ActionTile(
 }
 
 /**
- * The live waveform, ported — not approximated — from the original
- * `WaveformView` (removed in the escoba; this port is now the only
- * copy, and the original lives in git history):
- * same [WaveformEnvelope] targets, same one-pole advance, same 0.4 s
- * level timeout, same 50 ms idle cadence, same bar geometry
- * (unit = w / (count + (count − 1) · 0.65), min height 1.15 · bar
- * width, max height 0.92 · h, per-bar alpha from the envelope weight),
- * and the same degradation: with animations disabled or TalkBack's
- * touch exploration on, the envelope is drawn statically.
+ * The live waveform: its shaping is ported — not approximated —
+ * from the original `WaveformView` (removed in the escoba; this
+ * port is now the only copy, and the original lives in git
+ * history): same [WaveformEnvelope] targets, same one-pole
+ * advance, same 0.4 s level timeout, same 50 ms idle cadence,
+ * per-bar alpha from the envelope weight, and the same
+ * degradation: with animations disabled or TalkBack's touch
+ * exploration on, the envelope is drawn statically.
+ *
+ * Bar geometry is the caller's. By default it is the port's own
+ * ([WaveformEnvelope.BAR_COUNT] bars; unit = w / (count +
+ * (count − 1) · 0.65); min height 1.15 · bar width capped by
+ * the envelope; max height 0.92 · h), which the card header's
+ * miniature and the IME strip keep. The pill's centre visor
+ * passes the seed's fixed geometry instead (SEMILLA-BURBUJA
+ * §4.2: 11 bars of 3,0 dp, 4,0 dp gaps, heights 7–24 dp — the
+ * wave tokens on [AuraBubbleTokens]); the envelope's targets
+ * and weights are count-parameterised, so the shaping the
+ * level drives is identical either way.
  */
 @Composable
 internal fun BubbleWaveform(
@@ -736,10 +779,15 @@ internal fun BubbleWaveform(
     recording: Boolean = true,
     modifier: Modifier = Modifier,
     barColor: Color? = null,
+    barCount: Int = WaveformEnvelope.BAR_COUNT,
+    barWidth: Dp? = null,
+    barGap: Dp? = null,
+    minBarHeight: Dp? = null,
+    maxBarHeight: Dp? = null,
 ) {
     val context = LocalContext.current
     val animate = remember(context) { waveformAnimationsAllowed(context) }
-    val barLevels = remember { FloatArray(WaveformEnvelope.BAR_COUNT) }
+    val barLevels = remember(barCount) { FloatArray(barCount) }
     val currentLevel by rememberUpdatedState(level)
     var frameTick by remember { mutableLongStateOf(0L) }
 
@@ -814,23 +862,24 @@ internal fun BubbleWaveform(
         if (w <= 0f || h <= 0f) return@Canvas
         val count = barLevels.size
         val unit = w / (count + (count - 1) * GAP_RATIO)
-        val barWidth = maxOf(1f, unit)
-        val gap = barWidth * GAP_RATIO
-        val radius = barWidth / 2f
-        val rowWidth = count * barWidth + (count - 1) * gap
+        val barWidthPx = barWidth?.toPx() ?: maxOf(1f, unit)
+        val gapPx = barGap?.toPx() ?: barWidthPx * GAP_RATIO
+        val radius = barWidthPx / 2f
+        val rowWidth = count * barWidthPx + (count - 1) * gapPx
         val start = (w - rowWidth) / 2f
-        val minHeight = WaveformEnvelope.minBarHeight(barWidth, h)
-        val maxHeight = h * MAX_BAR_HEIGHT_FRACTION
+        val minHeight = minBarHeight?.toPx()
+            ?: WaveformEnvelope.minBarHeight(barWidthPx, h)
+        val maxHeight = maxBarHeight?.toPx() ?: h * MAX_BAR_HEIGHT_FRACTION
         val centerY = h / 2f
         for (i in 0 until count) {
             val amplitude = barLevels[i].coerceIn(0f, 1f)
             val height = minHeight + (maxHeight - minHeight) * amplitude
-            val left = start + i * (barWidth + gap)
+            val left = start + i * (barWidthPx + gapPx)
             val weight = WaveformEnvelope.weight(i, count)
             drawRoundRect(
                 color = paint,
                 topLeft = Offset(left, centerY - height / 2f),
-                size = Size(barWidth, height),
+                size = Size(barWidthPx, height),
                 cornerRadius = CornerRadius(radius, radius),
                 alpha = 1f - (1f - weight) * 70f / 255f,
             )
