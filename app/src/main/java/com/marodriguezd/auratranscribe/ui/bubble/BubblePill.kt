@@ -59,8 +59,9 @@ import com.marodriguezd.auratranscribe.OverlayPillPolicy
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.WaveformEnvelope
 import com.marodriguezd.auratranscribe.ui.theme.AuraBubbleTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBubble
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleCapsule
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleShape
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 
 /**
  * The floating bubble's pill as a pure composable.
@@ -137,23 +138,26 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
  * the target's hover feedback (the growth, the glyph's rise to
  * full alpha) is the View era's, re-painted.
  *
- * Transfers from the proposal that are NOT literal, by design:
- * the proposal's per-piece Lamé exponents (3,1–3,8) are drawn with
- * the house's single exponent-4 squircle — the curve family of
- * the approved 2026-12-24 reference, pinned in `Shapes.kt` — at
- * the proposal's radii; the proposal's wave drawing (11 bars of
- * 3,0 dp) is its preview's rendering, while the shipped wave is
- * the 9-bar [WaveformEnvelope] port whose geometry is parity with
- * the original `WaveformView` — it keeps its real geometry,
- * centred in the visor, in the token's primary; and the mark
- * keeps the house vector `ic_aura_mark` (the A of five bars is
- * the app-wide brand asset, drawn in Home, Dictionary and
- * Settings too) at the proposal's 26 dp in the primary — the
- * proposal's 3,1 dp stroke and midline bar heights are its own
- * redrawing of that mark, and the contrast defect it measured is
- * answered by the well beneath it, not by redrawing the brand.
- * Geometry, glyph precedence and badge logic are §11.1's and do
- * not move.
+ * Fidelity to the proposal (audit D-34): the per-piece Lamé
+ * exponents are literal — the resting chamber rides
+ * [AuraSquircleBubble] (n = 3,8) with its well at n = 3,6, the
+ * centre capsule rides [AuraSquircleCapsule] (n = 3,2) with
+ * its visor at n = 3,1, and the action tiles draw at n = 3,7,
+ * each at the proposal's radii on the house curve family of
+ * `Shapes.kt`. Two transfers remain, by design: the proposal's
+ * wave drawing (11 bars of 3,0 dp) is its preview's rendering,
+ * while the shipped wave is the 9-bar [WaveformEnvelope] port
+ * whose geometry is parity with the original `WaveformView` —
+ * it keeps its real geometry, centred in the visor, in the
+ * token's primary; and the mark keeps the house vector
+ * `ic_aura_mark` (the A of five bars is the app-wide brand
+ * asset, drawn in Home, Dictionary and Settings too) at the
+ * proposal's 26 dp in the primary — the proposal's 3,1 dp
+ * stroke and midline bar heights are its own redrawing of
+ * that mark, and the contrast defect it measured is answered
+ * by the well beneath it, not by redrawing the brand.
+ * Geometry, glyph precedence and badge logic are §11.1's and
+ * do not move.
  */
 @Composable
 fun BubblePill(
@@ -210,7 +214,10 @@ fun BubblePill(
  * caller's content over it all. The chain is [BubbleSurface]'s
  * (graphicsLayer shadow with clip off, border, background) and
  * installs no pointer-input node, so the pill's touch fall-through
- * holds exactly as it did under the glass.
+ * holds exactly as it did under the glass. The well and its
+ * bevel ring draw at [wellExponent], the seed's Lamé exponent
+ * for the caller's seat (SEMILLA-BURBUJA §4.1: the resting
+ * well at n = 3,6, the centre visor at n = 3,1).
  */
 @Composable
 private fun ChamberSurface(
@@ -218,6 +225,7 @@ private fun ChamberSurface(
     well: Color,
     outerShape: Shape,
     wellRadius: Dp,
+    wellExponent: Float,
     wellGlow: Boolean,
     border: List<Color> = AuraBubbleTokens.BorderOuter,
     modifier: Modifier = Modifier,
@@ -242,7 +250,7 @@ private fun ChamberSurface(
             )
             .background(bezel, outerShape)
     ) {
-        val wellShape = AuraSquircleShape(wellRadius)
+        val wellShape = AuraSquircleShape(wellRadius, wellExponent)
         Box(
             Modifier
                 .matchParentSize()
@@ -280,7 +288,7 @@ private fun ChamberSurface(
                         AuraBubbleTokens.BorderWidth,
                         Brush.verticalGradient(AuraBubbleTokens.BorderWellBevel),
                     ),
-                    AuraSquircleShape(wellRadius - 0.5.dp),
+                    AuraSquircleShape(wellRadius - 0.5.dp, wellExponent),
                 )
         )
         content()
@@ -312,8 +320,9 @@ private fun RestingSquare(state: BubblePillState) {
         } else {
             AuraBubbleTokens.BorderOuter
         },
-        outerShape = AuraSquircleSmall,
+        outerShape = AuraSquircleBubble,
         wellRadius = AuraBubbleTokens.RestingWellRadius,
+        wellExponent = 3.6f,
         wellGlow = true,
         modifier = Modifier.size(56.dp),
     ) {
@@ -451,8 +460,9 @@ private fun ActiveCapsule(
         ChamberSurface(
             bezel = AuraBubbleTokens.BezelBase,
             well = AuraBubbleTokens.WellSurface,
-            outerShape = AuraSquircleShape(24.dp),
+            outerShape = AuraSquircleCapsule,
             wellRadius = AuraBubbleTokens.CentreWellRadius,
+            wellExponent = 3.1f,
             // While processing, the well carries no base glow:
             // the light there is the processing glow itself.
             wellGlow = state.glyph != OverlayPillPolicy.Glyph.BUSY,
@@ -700,7 +710,7 @@ private fun ActionTile(
     content: @Composable () -> Unit,
 ) {
     BubbleSurface(
-        shape = AuraSquircleShape(14.dp),
+        shape = AuraSquircleShape(14.dp, 3.7f),
         color = background,
         shadowElevation = AuraBubbleTokens.Elevation,
         spotColor = AuraBubbleTokens.SpotShadowColor,

@@ -36,12 +36,12 @@ import kotlin.math.sign
  * curve family, and the bar episode of the similarity pass
  * proved curve families read differently on screen.
  *
- * The default exponent stays the shipped exponent 4: the seats
- * that construct this shape ad hoc without a §2.3 token — above
- * all the bubble pill's chamber shapes (Ruta B, shipped
- * 2026-12-27; the bubble's own geometry is wave 4's) — keep
- * their exact curve. Every named token below passes its §2.3
- * exponent explicitly.
+ * The default exponent stays the shipped exponent 4 for the
+ * seats that construct this shape ad hoc without a §2.3 token.
+ * Every named token below passes its §2.3 exponent explicitly,
+ * and the bubble pill's chamber shapes — the one family that
+ * used to ride on the default — pass the seed's per-piece
+ * exponents the same way (SEMILLA-BURBUJA §2/§4.1; audit D-34).
  */
 class AuraSquircleShape(
     topStart: CornerSize,

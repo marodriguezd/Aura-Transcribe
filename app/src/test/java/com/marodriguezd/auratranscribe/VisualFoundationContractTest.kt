@@ -282,13 +282,12 @@ class VisualFoundationContractTest {
         val shapes = mainSource("ui/theme/Shapes.kt")
         assertTrue(shapes.contains("class AuraSquircleShape"))
         // The shipped exponent-4 curve stays the shape's default
-        // (the bubble pill's chamber shapes ride on it, and they
-        // keep riding on it: wave 4 left the pill's geometry
-        // exactly as #341 shipped it, the maintainer's parity
-        // call — audit D-34 records the transfers as by design);
-        // the §2.3 tokens name their spans and exponents, the
-        // bar's included — no circular corner survives in the
-        // scale.
+        // for ad-hoc seats without a token (the bubble pill's
+        // chamber shapes rode on it until the fidelity piece
+        // gave them the seed's per-piece exponents — audit
+        // D-34); the §2.3 tokens name their spans and exponents,
+        // the bar's included — no circular corner survives in
+        // the scale.
         assertTrue(shapes.contains("const val DEFAULT_EXPONENT: Float = 4f"))
         assertTrue(
             shapes.contains(
