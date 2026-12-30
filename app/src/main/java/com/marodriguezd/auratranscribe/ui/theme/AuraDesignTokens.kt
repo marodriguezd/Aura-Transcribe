@@ -54,9 +54,10 @@ object AuraDesignTokens {
         val BorderLight = listOf(Color(0x428F4D08), Color(0x1A8F4D08))  // #8F4D08 26 % -> 10 %
     }
 
-    // ── Menta de listo (banner de voz de Ajustes, §2.2/§3.5) ─────────
-    // The mint hairline of §2.2, the voice banner's ring when the
-    // voice is ready (wave 6): the scheme's secondary green
+    // ── Menta de listo (§2.2) ────────────────────────────────────────
+    // The mint hairline of §2.2: the voice banner's ring when the
+    // voice is ready (§3.5) and the download card's frame (§3.6),
+    // both since wave 6: the scheme's secondary green
     // #85D7AE at 26 % -> 8 % on dark; on light the deep mint ink
     // #146655 at 26 % -> 10 %. Amber's sibling above, same stops
     // grammar.

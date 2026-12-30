@@ -147,6 +147,13 @@ class ModelsVisualContractTest {
         // raw OutlinedButton it replaced is gone from the card.
         assertTrue(card.contains("AuraSecondaryButton("))
         assertFalse(card.contains("OutlinedButton("))
+        // §3.6's frame for the protagonist is the mint
+        // hairline of §2.2 (wave 6, critic pass): the Mint
+        // token's two stop lists on the card's own surface,
+        // not the elevated tier's generic hairline.
+        assertTrue(card.contains("borderBrush"))
+        assertTrue(card.contains("AuraDesignTokens.Mint.BorderDark"))
+        assertTrue(card.contains("AuraDesignTokens.Mint.BorderLight"))
     }
 
     @Test

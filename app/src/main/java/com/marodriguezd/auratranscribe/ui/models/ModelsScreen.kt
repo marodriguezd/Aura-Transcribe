@@ -979,12 +979,17 @@ private fun InstalledModelCard(
  *  piece, so the card follows the piece; a pack-aggregate
  *  percent is not data this screen has (see the piece report).
  *  The reference's speed and remaining-time figures are not
- *  painted either: the state carries neither reading. */
+ *  painted either: the state carries neither reading. The
+ *  card's frame is §3.6's mint hairline — the Mint token of
+ *  §2.2, the stops the Settings voice banner wears — while
+ *  the phrase's «primary» already lives in the ring's arc
+ *  and the progress bar below. */
 @Composable
 private fun DownloadCard(
     state: ModelsState,
     onCancel: () -> Unit,
 ) {
+    val dark = LocalAuraDarkTheme.current
     val presentation = ModelCardPresentation(
         state = if (state.downloadVerifying) {
             ModelCardState.VERIFYING
@@ -1001,6 +1006,13 @@ private fun DownloadCard(
     )
     AuraSurface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        borderBrush = Brush.verticalGradient(
+            if (dark) {
+                AuraDesignTokens.Mint.BorderDark
+            } else {
+                AuraDesignTokens.Mint.BorderLight
+            }
+        ),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
