@@ -1,6 +1,8 @@
 package com.marodriguezd.auratranscribe.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,9 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBlock
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
 
 /**
  * The selected block of the floating glass bar, aligned with
@@ -47,6 +52,12 @@ import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleBlock
  * cut, not an animation: per DV-4 the chrome does not move; only
  * the voice signal does. The bar itself decides placement; this
  * component is only the block.
+ *
+ * Since wave 3 the selected block also wears the hairline
+ * §3.1 fixes for it: the affirmative border of §2.2 — the
+ * gradient on the dark scheme, the primary-ink gradient on the
+ * light scheme's pale fill — drawn inside the same squircle, so
+ * the selected destination reads by edge as well as by fill.
  */
 @Composable
 fun AuraSelectedIndicator(
@@ -56,6 +67,11 @@ fun AuraSelectedIndicator(
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     content: @Composable () -> Unit,
 ) {
+    val selectedBorder = if (LocalAuraDarkTheme.current) {
+        Brush.verticalGradient(AuraDesignTokens.Affirmative.Border)
+    } else {
+        Brush.verticalGradient(AuraDesignTokens.Affirmative.BorderLight)
+    }
     CompositionLocalProvider(
         LocalContentColor provides if (selected) contentColor else LocalContentColor.current
     ) {
@@ -66,6 +82,16 @@ fun AuraSelectedIndicator(
                 .background(
                     color = if (selected) containerColor else Color.Transparent,
                     shape = AuraSquircleBlock,
+                )
+                .then(
+                    if (selected) {
+                        Modifier.border(
+                            BorderStroke(1.dp, selectedBorder),
+                            AuraSquircleBlock,
+                        )
+                    } else {
+                        Modifier
+                    }
                 ),
             contentAlignment = Alignment.Center,
         ) {

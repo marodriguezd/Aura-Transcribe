@@ -41,6 +41,11 @@ object AuraDesignTokens {
         val ContentDisabledDark = Color(0xFF6D8779)  // 3.69:1
         val ContentDisabledLight = Color(0xFF60726A) // 3.81:1
         val Border = listOf(Color(0x5CA5D48B), Color(0x2485D7AE))
+
+        // The same hairline read on the light scheme's selected
+        // fill (#D7ECDF), where §2.2 fixes it in the primary ink:
+        // #26593C at 28 % -> 12 %.
+        val BorderLight = listOf(Color(0x4726593C), Color(0x1F26593C))
     }
 
     // ── Elevación y sombras duales (0 % blur) ──────────────────────────

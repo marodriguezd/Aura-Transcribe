@@ -1,6 +1,9 @@
 package com.marodriguezd.auratranscribe.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -14,42 +17,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.marodriguezd.auratranscribe.ui.theme.AuraShapes
+import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquirclePressed
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
+import com.marodriguezd.auratranscribe.ui.theme.LocalAuraDarkTheme
+import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubDark
+import com.marodriguezd.auratranscribe.ui.theme.OnSurfaceSubLight
 
-// The primary action of the frames: the house squircle in
-// Mountain's button register — solid primary with onPrimary
-// content (#A5D48B / #123802 on the dark scheme), never a
-// capsule. The register's history is two corrections deep.
-// The visual correction pass (VC-1, 2026-12-19) took the
-// frames' filled buttons off Material's default and dressed
-// them in the dark container (#295017 / #C0F0A5), reading
-// Mountain's bar block and Pomodoro duration chip as its
-// button treatment. The refinement pass's measurement (RF-2,
-// the same day) sampled Mountain's pixels again and showed
-// that pair is its SELECTION register — the bar's selected
-// block, the selected chips, the selected option card —
-// while every one of its action buttons wears bright green
-// with dark text: its themed FilledButton is primary /
-// onPrimary in every captured dialog and screen, without
-// exception. The maintainer's eye caught the green-on-green
-// read the container pair gave these buttons (its contrast
-// was never the problem, 7.21:1) and he decided the ordinary
-// The finesse pass (2026-12-23, D1) gives the button its
-// Expressive press morph: the corner travels from the small
-// squircle (16) to the theme scale's medium (12) while pressed,
-// the native morph's direction, in the house curve family at
-// both ends — the resting shape Miguel approved does not move.
-// button (option A, 2026-12-19): this button returns to
-// primary / onPrimary, here so every call site inherits it,
-// and the container register stays where selection lives —
-// the bar's selected block and the chips' selected state
-// keep it, untouched. The disabled colours stay
-// ButtonDefaults' own.
+// The buttons of the language (LENGUAJE.md §2.8, kit items 3
+// and 4). The primary action is the deep affirmative register
+// the bubble's Ruta B taught the house: the invariant container
+// #224434 with the scheme's affirmative content (#C4EEB2 dark /
+// #E6F8DE light — 8.34:1 / 9.69:1 AAA, §2.7), ringed by the
+// affirmative hairline (§2.2) and wearing the small squircle,
+// which morphs to the pressed squircle (16 -> 12 dp, §2.3)
+// while pressed as its container steps within the family
+// (#2A5440 dark / #1A3629 light); busy or disabled it rests on
+// the design's disabled pair, layout unmoved (§2.6).
+//
+// The register's history: the frames' first correction (VC-1,
+// 2026-12-19) dressed these buttons in the dark container, the
+// refinement measurement (RF-2, the same day) moved them to the
+// bright primary / onPrimary pair — Mountain's action register,
+// the maintainer's option A — and the selection surfaces kept
+// the container. The closed Verdigrís Acústico design
+// (2026-12-27) supersedes that split for the shared button:
+// §2.1 names the deep affirmative as the one primary CTA, in
+// both schemes, and §2.8 fixes this component on it. Selection
+// keeps the container register still (the bar's block, the
+// chips' selected state), and the bubble card's own raw button
+// is re-seated with the bubble in wave 4.
 @Composable
 fun AuraButton(
     onClick: () -> Unit,
@@ -57,24 +63,114 @@ fun AuraButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val dark = LocalAuraDarkTheme.current
+    val affirmative = AuraDesignTokens.Affirmative
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val containerColor = when {
+        !enabled -> if (dark) {
+            affirmative.ContainerDisabledDark
+        } else {
+            affirmative.ContainerDisabledLight
+        }
+        pressed -> if (dark) {
+            affirmative.ContainerPressedDark
+        } else {
+            affirmative.ContainerPressedLight
+        }
+        else -> affirmative.Container
+    }
+    val contentColor = when {
+        !enabled -> if (dark) {
+            affirmative.ContentDisabledDark
+        } else {
+            affirmative.ContentDisabledLight
+        }
+        else -> if (dark) affirmative.ContentDark else affirmative.ContentLight
+    }
     Button(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        interactionSource = interactionSource,
         shapes = ButtonDefaults.shapes(
             shape = AuraSquircleSmall,
-            pressedShape = AuraShapes.medium,
+            pressedShape = AuraSquirclePressed,
         ),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = containerColor,
+            disabledContentColor = contentColor,
+        ),
+        border = BorderStroke(
+            1.dp,
+            Brush.verticalGradient(affirmative.Border),
         ),
         content = content,
     )
 }
 
+// The quiet filled action (§2.8, kit item 4): the secondary
+// tile step (surfaceContainerHighest — #273136 dark / #E2EAE4
+// light) with the priority support content (onSurfaceSub,
+// #C4D2CB / #2E3E37 — 8.50:1 / 9.20:1 AAA, §2.7), ringed by the
+// neutral hairline of §2.2 (the pale gradient on dark, the solid
+// #C3D2C9 on light) and wearing the same squircle and pressed
+// morph as the primary. Pressed it steps within its family
+// (#2F3B41 dark / #D7E1DA light, §2.6); disabled it falls to
+// the plain container step with the quiet content colour —
+// §2.6 fixes no disabled pair for the secondary, so it takes
+// the scheme's nearest steps.
+@Composable
+fun AuraSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val dark = LocalAuraDarkTheme.current
+    val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val containerColor = when {
+        !enabled -> scheme.surfaceContainer
+        pressed -> if (dark) Color(0xFF2F3B41) else Color(0xFFD7E1DA)
+        else -> scheme.surfaceContainerHighest
+    }
+    val contentColor = if (enabled) {
+        if (dark) OnSurfaceSubDark else OnSurfaceSubLight
+    } else {
+        scheme.onSurfaceVariant
+    }
+    val borderBrush = if (dark) {
+        Brush.verticalGradient(listOf(Color(0x2BD4EDE0), Color(0x0DD4EDE0)))
+    } else {
+        SolidColor(Color(0xFFC3D2C9))
+    }
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shapes = ButtonDefaults.shapes(
+            shape = AuraSquircleSmall,
+            pressedShape = AuraSquirclePressed,
+        ),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = containerColor,
+            disabledContentColor = contentColor,
+        ),
+        border = BorderStroke(1.dp, borderBrush),
+        content = content,
+    )
+}
+
 // The quiet action of the frames (e.g. "Borrar historial"): a text
-// button in the theme's primary colour, same squircle shape.
+// button in the theme's primary colour, same squircle shape and
+// pressed morph as the filled pair.
 @Composable
 fun AuraTextButton(
     onClick: () -> Unit,
@@ -88,7 +184,7 @@ fun AuraTextButton(
         enabled = enabled,
         shapes = ButtonDefaults.shapes(
             shape = AuraSquircleSmall,
-            pressedShape = AuraShapes.medium,
+            pressedShape = AuraSquirclePressed,
         ),
         content = content,
     )
@@ -105,6 +201,9 @@ private fun AuraButtonsLightPreview() {
             AuraButton(onClick = {}) {
                 Icon(Icons.Filled.Mic, contentDescription = null)
                 Text("Mostrar la burbuja")
+            }
+            AuraSecondaryButton(onClick = {}) {
+                Text("Guardar subtítulos (.srt)")
             }
             AuraTextButton(onClick = {}) {
                 Text("Borrar historial")
@@ -124,6 +223,9 @@ private fun AuraButtonsDarkPreview() {
             AuraButton(onClick = {}) {
                 Icon(Icons.Filled.Mic, contentDescription = null)
                 Text("Mostrar la burbuja")
+            }
+            AuraSecondaryButton(onClick = {}) {
+                Text("Guardar subtítulos (.srt)")
             }
             AuraTextButton(onClick = {}) {
                 Text("Borrar historial")
