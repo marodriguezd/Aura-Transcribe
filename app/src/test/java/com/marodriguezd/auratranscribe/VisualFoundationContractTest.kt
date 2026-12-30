@@ -601,9 +601,12 @@ class VisualFoundationContractTest {
                 "<item name=\"android:background\">?attr/colorSurface</item>"
             )
         )
+        // The Insights app bar left this list in wave 8: its
+        // screen migrated to Compose (§4.2 Fase B) and its layout
+        // is deleted with the migration; the composed app bar's
+        // canvas is pinned by the wave-8 Insights contract.
         for (layout in listOf(
             "activity_main.xml",
-            "activity_insights.xml",
             "activity_post_process_settings.xml",
             "activity_snippets.xml",
         )) {
