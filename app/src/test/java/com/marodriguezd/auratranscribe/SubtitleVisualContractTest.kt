@@ -36,6 +36,11 @@ class SubtitleVisualContractTest {
             "ui/subtitles/SubtitleComposeHost.kt"
     )
 
+    private fun shapesSource(): String = RepoSource.read(
+        "app/src/main/java/com/marodriguezd/auratranscribe/" +
+            "ui/theme/Shapes.kt"
+    )
+
     @Test
     fun theStripIsTheHouseSurfaceNotTheScrimCard() {
         // DV-6.9: the caption strip is the house surface, the
@@ -43,11 +48,24 @@ class SubtitleVisualContractTest {
         // glass until wave 1) — the black
         // scrim card of the XML era is gone from this surface.
         // Wave 5 (§3.10) pins the seat's invariant member: the
-        // caption overlay token on the capsule squircle.
+        // caption overlay token on the strip's own squircle.
+        // §2.3's Capsule row gives the strip its own measures
+        // (18 dp / n = 3.6), apart from the bubble capsule's
+        // (24 dp / 3.2f), so the pin fixes the token's declared
+        // measures in Shapes.kt — not the token name alone —
+        // and the strip cannot drift back onto the capsule's
+        // geometry in silence.
         val source = captionSource()
         assertTrue(source.contains("AuraSurface("))
         assertTrue(source.contains("AuraDesignTokens.Acoustic.CaptionOverlayBg"))
-        assertTrue(source.contains("AuraSquircleCapsule"))
+        assertTrue(source.contains("AuraSquircleCaption"))
+        assertFalse(source.contains("AuraSquircleCapsule"))
+        assertTrue(
+            shapesSource().contains(
+                "val AuraSquircleCaption: AuraSquircleShape = " +
+                    "AuraSquircleShape(18.dp, 3.6f)"
+            )
+        )
         assertFalse(source.contains("ScrimColor"))
         assertFalse(source.contains("RoundedCornerShape(12.dp)"))
     }

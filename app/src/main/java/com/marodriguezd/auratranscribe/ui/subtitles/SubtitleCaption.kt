@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.theme.AuraDesignTokens
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleCapsule
+import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleCaption
 import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
@@ -44,8 +44,9 @@ import com.marodriguezd.auratranscribe.ui.theme.SurfaceBrightDark
  * - strip: the house surface ([AuraSurface], the floating tier)
  *   in the seat's own invariant material — the caption overlay
  *   background #182024 at full opacity (the token the language
- *   carries since wave 1 for exactly this seat), on the capsule
- *   squircle (§2.3: the subtitle strip's own row of the scale),
+ *   carries since wave 1 for exactly this seat), on the strip's
+ *   own squircle (§2.3's Capsule row at the strip's measures:
+ *   18 dp, n = 3.6 — not the bubble capsule's 24 dp / 3.2f),
  *   with §3.10's hairline (the pale green at 22 % falling to the
  *   mint at 10 %) and its 12 dp dual shadow — spanning the
  *   caption's full width, with a horizontal row inside, 12 dp
@@ -101,7 +102,7 @@ fun SubtitleCaption(
         AuraSurface(
             modifier = Modifier.fillMaxWidth(),
             tier = AuraSurfaceTier.MonolithFloating,
-            shape = AuraSquircleCapsule,
+            shape = AuraSquircleCaption,
             containerColor = AuraDesignTokens.Acoustic.CaptionOverlayBg,
             borderBrush = Brush.verticalGradient(
                 listOf(Color(0x38D8EFE2), Color(0x1A85D7AE)),

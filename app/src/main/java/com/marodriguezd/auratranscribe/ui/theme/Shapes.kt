@@ -203,8 +203,13 @@ val AuraSquircleMedium: AuraSquircleShape = AuraSquircleShape(26.dp, 3.7f)
 /** The bubble at rest / delivered (16 dp equiv.; wave 4). */
 val AuraSquircleBubble: AuraSquircleShape = AuraSquircleShape(28.dp, 3.8f)
 
-/** The bubble's active capsule and the subtitle strip (24 dp). */
+/** The bubble's active capsule (24 dp). */
 val AuraSquircleCapsule: AuraSquircleShape = AuraSquircleShape(24.dp, 3.2f)
+
+/** The subtitle strip (18 dp equiv., n = 3.6): §2.3's Capsule
+ * row gives the strip its own measures, apart from the bubble
+ * capsule's 24 dp / 3.2f (§3.10). */
+val AuraSquircleCaption: AuraSquircleShape = AuraSquircleShape(18.dp, 3.6f)
 
 /** Buttons, 48 dp tiles, search fields, text fields, IME keys
  * (16 dp equiv.; 14 dp on the 48×48 seat, by the same span). */
