@@ -128,9 +128,17 @@ class OverlayDismissTarget(
         }
         this.host = host
         val density = service.resources.displayMetrics.density
+        // The window is 96 dp since wave 4: the target's 72 dp
+        // body plus the 12 dp margin its dual shadow needs on
+        // every side (the pill window keeps the same kind of
+        // margin). The bottom offset falls by the margin, so the
+        // body's centre rests exactly where the old 72 dp
+        // window's centre rested — the target does not move on
+        // screen, and isOverTarget's centre math follows the
+        // window's new half (48 dp).
         params = WindowManager.LayoutParams(
-            (72 * density).toInt(),
-            (72 * density).toInt(),
+            (96 * density).toInt(),
+            (96 * density).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -138,7 +146,7 @@ class OverlayDismissTarget(
             PixelFormat.TRANSLUCENT
         )
         params?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        params?.y = service.systemBarInsets()[1] + (36 * density).toInt()
+        params?.y = service.systemBarInsets()[1] + (24 * density).toInt()
     }
 
     private fun setHover(over: Boolean) {
@@ -162,7 +170,9 @@ class OverlayDismissTarget(
             density: Float,
         ): Boolean {
             val targetCenterX = screenWidth / 2f
-            val targetCenterY = screenHeight - targetY - (36 * density)
+            // Half the 96 dp window (wave 4): the target's centre
+            // sits that far above the window's bottom offset.
+            val targetCenterY = screenHeight - targetY - (48 * density)
             val bubbleCenterX = bubbleX + (32 * density)
             val bubbleCenterY = bubbleY + (32 * density)
             val bubbleDist = hypot(bubbleCenterX - targetCenterX, bubbleCenterY - targetCenterY)
