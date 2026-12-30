@@ -103,7 +103,16 @@ fun NotesScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.Filled.Close, contentDescription = null)
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = null,
+                        // The close glyph takes the scheme's
+                        // onSurface explicitly: left to the
+                        // ambient content colour it rendered in a
+                        // fixed near-black and vanished on the
+                        // dark canvas — reaudit R-02.
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
             LazyColumn(
