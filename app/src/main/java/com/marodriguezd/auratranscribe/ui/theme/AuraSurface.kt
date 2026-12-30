@@ -116,7 +116,7 @@ fun AuraSurface(
     } else {
         Brush.verticalGradient(borderStops)
     }
-    val borderBrush = borderBrush ?: tierBorderBrush
+    val resolvedBorderBrush = borderBrush ?: tierBorderBrush
     val elevation = shadowElevation ?: when (tier) {
         AuraSurfaceTier.MonolithFlow -> 0.dp
         AuraSurfaceTier.MonolithElevated ->
@@ -154,7 +154,7 @@ fun AuraSurface(
                     spotColor = spot,
                 )
                 .background(color = fill, shape = shape)
-                .border(BorderStroke(1.dp, borderBrush), shape)
+                .border(BorderStroke(1.dp, resolvedBorderBrush), shape)
                 .clip(shape)
         ) {
             content()
