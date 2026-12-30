@@ -123,7 +123,11 @@ class ModelsVisualContractTest {
         assertTrue(card.contains("state.downloadText"))
         assertTrue(card.contains("MaterialTheme.typography.headlineMedium"))
         assertTrue(card.contains("R.string.model_download_cancel"))
-        assertTrue(card.contains("OutlinedButton("))
+        // The cancel wears the kit's secondary button since
+        // wave 3 (§3.6 unifies it on AuraSecondaryButton); the
+        // raw OutlinedButton it replaced is gone from the card.
+        assertTrue(card.contains("AuraSecondaryButton("))
+        assertFalse(card.contains("OutlinedButton("))
     }
 
     @Test

@@ -68,6 +68,10 @@ enum class AuraDestination(
 // its BAR_* edge/highlight alphas and the capture-and-blur mode
 // of polish pass P1 — is retired with the glass kit: the
 // monolith is uniform, opaque, and frosts nothing.
+// The bar casts the floating tier's own dual shadow — 12 dp,
+// the measure §3.1 and §2.2 fix for what floats (the explicit
+// 8 dp of the similarity register left with wave 3, which also
+// gave the selected block its Affirmative hairline, §3.1).
 // The selected destination is the kit's block
 // (AuraSelectedIndicator): the dark-green primaryContainer block
 // with the icon over the label inside it, vertically centred in
@@ -122,7 +126,6 @@ fun AuraBottomBar(
         AuraSurface(
             shape = AuraSquircleBar,
             tier = AuraSurfaceTier.MonolithFloating,
-            shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             val unselectedContentColor = if (LocalAuraDarkTheme.current) {

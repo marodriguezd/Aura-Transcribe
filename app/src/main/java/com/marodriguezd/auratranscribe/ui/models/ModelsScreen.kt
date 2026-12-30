@@ -28,16 +28,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -59,10 +55,13 @@ import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
 import com.marodriguezd.auratranscribe.ui.components.AuraChip
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
+import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
+import com.marodriguezd.auratranscribe.ui.components.AuraTextField
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
-import com.marodriguezd.auratranscribe.ui.theme.AuraSquircleSmall
 import com.marodriguezd.auratranscribe.ui.theme.AuraT3Type
 import com.marodriguezd.auratranscribe.ui.theme.AuraTheme
 import java.util.Locale
@@ -436,7 +435,7 @@ fun ModelsScreen(
                                 modifier = Modifier.padding(top = 12.dp),
                             )
                             if (state.cloudUrlVisible) {
-                                OutlinedTextField(
+                                AuraTextField(
                                     value = cloudUrl,
                                     onValueChange = onCloudUrlChange,
                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -447,7 +446,7 @@ fun ModelsScreen(
                                     singleLine = true,
                                 )
                             }
-                            OutlinedTextField(
+                            AuraTextField(
                                 value = cloudModel,
                                 onValueChange = onCloudModelChange,
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -457,7 +456,7 @@ fun ModelsScreen(
                                 ),
                                 singleLine = true,
                             )
-                            OutlinedTextField(
+                            AuraTextField(
                                 value = cloudKey,
                                 onValueChange = onCloudKeyChange,
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -540,7 +539,7 @@ fun ModelsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(
+                            AuraSwitch(
                                 checked = state.translateChecked,
                                 onCheckedChange = onTranslateChange,
                             )
@@ -673,7 +672,7 @@ fun ModelsScreen(
         null -> Unit
     }
     if (links != null) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onLinksDismiss,
             title = { Text(stringResource(R.string.models_links_title)) },
             text = {
@@ -712,7 +711,7 @@ fun ModelsScreen(
         )
     }
     if (recommendations != null) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onRecommendationsDismiss,
             title = { Text(stringResource(R.string.models_recommendations)) },
             text = {
@@ -766,7 +765,7 @@ fun ModelsScreen(
         )
     }
     if (engineOptions != null) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onEngineOptionsDismiss,
             title = { Text(stringResource(R.string.modelpack_choose_engine_title)) },
             text = {
@@ -793,7 +792,7 @@ fun ModelsScreen(
         )
     }
     if (deleteTarget != null) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onDeleteDismiss,
             title = { Text(stringResource(R.string.models_delete)) },
             text = {
@@ -812,7 +811,7 @@ fun ModelsScreen(
         )
     }
     if (importBadVisible) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onImportBadDismiss,
             title = { Text(stringResource(R.string.models_import_bad_title)) },
             text = {
@@ -826,7 +825,7 @@ fun ModelsScreen(
         )
     }
     if (unverifiedPackTitle != null) {
-        AlertDialog(
+        AuraDialog(
             onDismissRequest = onUnverifiedDismiss,
             title = { Text(unverifiedPackTitle) },
             text = {
@@ -989,13 +988,14 @@ private fun DownloadCard(
                 modifier = Modifier.padding(top = 12.dp),
             )
             // The reference's wide cancel bar (2026-12-24): the
-            // old area's exact action at the card's full width.
+            // old area's exact action at the card's full width,
+            // wearing the kit's secondary button since wave 3
+            // (SS3.6 unifies the cancel on AuraSecondaryButton).
             // Its pause sibling is not painted — the download
             // has no pause action to wire it to.
-            OutlinedButton(
+            AuraSecondaryButton(
                 onClick = onCancel,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                shape = AuraSquircleSmall,
             ) {
                 Text(stringResource(R.string.model_download_cancel))
             }
@@ -1163,7 +1163,7 @@ private fun PickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(titleRes)) },
         text = {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -24,14 +23,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,6 +49,10 @@ import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraBarClearance
 import com.marodriguezd.auratranscribe.ui.components.AuraBlockDivider
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraSecondaryButton
+import com.marodriguezd.auratranscribe.ui.components.AuraSwitch
+import com.marodriguezd.auratranscribe.ui.components.AuraTextField
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -189,18 +186,13 @@ fun DictionaryScreen(
             )
         }
         item {
-            // The corrections search in the flat register (the
-            // similarity pass, 2026-12-19): a filled field on
-            // the card step, no outline and no indicator — the
-            // same move as Home's history search. The filter
-            // behaviour is the old field's exactly; the dialog
-            // fields keep their outline, being modal furniture.
-            // Its outline is Home's field's own 16 dp rounded
-            // corner (the visual correction pass, 2026-12-19):
-            // the 50% capsule the similarity pass left here made
-            // the two sibling search fields read as different
-            // furniture.
-            TextField(
+            // The corrections search is the kit's field
+            // (AuraTextField, wave 3): the recessed well of
+            // SS3.3 with its hairline ring, over the same query
+            // state and hint as the flat filled field of the
+            // similarity pass (2026-12-19) it succeeds. The
+            // filter behaviour is the old field's exactly.
+            AuraTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth()
@@ -209,15 +201,6 @@ fun DictionaryScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 enabled = state.loaded,
-                shape = RoundedCornerShape(16.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }
@@ -282,7 +265,7 @@ fun DictionaryScreen(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                Switch(
+                AuraSwitch(
                     checked = state.autoLearn,
                     onCheckedChange = onAutoLearnChange,
                     enabled = state.loaded,
@@ -299,7 +282,7 @@ fun DictionaryScreen(
             }
         }
         item {
-            AuraButton(
+            AuraSecondaryButton(
                 onClick = onSnippetsClick,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) {
@@ -653,7 +636,7 @@ private fun EntryEditDialog(
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -666,7 +649,7 @@ private fun EntryEditDialog(
                         modifier = Modifier.padding(bottom = 16.dp),
                     )
                 }
-                OutlinedTextField(
+                AuraTextField(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -698,7 +681,7 @@ private fun EntryDeleteDialog(
     onDismiss: () -> Unit,
     confirmLabel: String? = null,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },

@@ -24,11 +24,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.marodriguezd.auratranscribe.NotesStore
 import com.marodriguezd.auratranscribe.R
 import com.marodriguezd.auratranscribe.ui.components.AuraButton
+import com.marodriguezd.auratranscribe.ui.components.AuraDialog
+import com.marodriguezd.auratranscribe.ui.components.AuraTextField
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurface
 import com.marodriguezd.auratranscribe.ui.theme.AuraSurfaceTier
 import com.marodriguezd.auratranscribe.ui.components.AuraTextButton
@@ -254,7 +254,7 @@ private fun NoteEditDialog(
         val initial = existing?.text ?: ""
         mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     }
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -264,7 +264,7 @@ private fun NoteEditDialog(
             )
         },
         text = {
-            OutlinedTextField(
+            AuraTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -294,7 +294,7 @@ private fun NoteDeleteDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AuraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.notes_delete_title)) },
         text = { Text(stringResource(R.string.notes_delete_message)) },

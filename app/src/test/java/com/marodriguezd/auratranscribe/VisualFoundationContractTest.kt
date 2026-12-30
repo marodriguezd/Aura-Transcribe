@@ -261,7 +261,11 @@ class VisualFoundationContractTest {
         assertTrue(selector.contains("SingleChoiceSegmentedButtonRow"))
         assertTrue(selector.contains("baseShape = AuraSquircleMedium"))
         val models = mainSource("ui/models/ModelsScreen.kt")
-        assertTrue(models.contains("shape = AuraSquircleSmall"))
+        // The models cancel bar's own squircle seat moved into
+        // the kit with wave 3: the screen calls AuraSecondaryButton
+        // (pinned at its card in ModelsVisualContractTest) and the
+        // squircle lives on the button itself, asserted above on
+        // the buttons source.
         assertFalse(models.contains("CircleShape"))
         val dictionary = mainSource("ui/dictionary/DictionaryScreen.kt")
         assertFalse(dictionary.contains("CircleShape"))
@@ -364,9 +368,11 @@ class VisualFoundationContractTest {
         assertFalse(home.contains("fontWeight = FontWeight.ExtraBold"))
         // No re-scoped screen spends the old poster registers on a
         // header or a card title any more: title-large survives
-        // only in the AuraCard previews, and headline-medium only
-        // as the Models download card's progress sentence (its
-        // largest type, by that card's own pin).
+        // nowhere in the screens (the AuraCard previews that were
+        // its last seat left with the card in wave 3), and
+        // headline-medium only as the Models download card's
+        // progress sentence (its largest type, by that card's own
+        // pin).
         for (screen in listOf(
             "ui/dictionary/DictionaryScreen.kt",
             "ui/home/HomeScreen.kt",
@@ -652,35 +658,37 @@ class VisualFoundationContractTest {
     }
 
     @Test
-    fun filledButtonsWearThePrimaryRegisterAndSelectionKeepsTheContainer() {
-        // The decided rule (RF-2, 2026-12-19, the maintainer's
-        // option A): a filled BUTTON wears Mountain's button
-        // register — solid primary with onPrimary content
-        // (#A5D48B / #123802 on the dark scheme), the pair on
-        // every action button in Mountain's captures — while
-        // SELECTION keeps the dark container register (#224434
-        // with #C4EEB2 content, since §2.1). The visual correction pass
-        // (VC-1, earlier the same day) had dressed the buttons
-        // in that container, reading Mountain's bar block and
-        // Pomodoro duration chip as its button treatment;
-        // RF-2's pixel measurement showed both are selection
-        // surfaces — Mountain's themed FilledButton is primary /
-        // onPrimary without exception — and the maintainer's
-        // eye struck the green-on-green read the container pair
-        // gave the buttons (its contrast was never the
-        // problem: 7.21:1). So the button register lives on
-        // the shared AuraButton, every call site inherits it,
-        // and the bubble card's one raw full-width Button wears
-        // it too; the bar's selected block and the chips'
-        // selected state keep the container register, asserted
-        // below at the seats this pin can reach.
+    fun filledButtonsWearTheAffirmativeRegisterAndSelectionKeepsTheContainer() {
+        // Wave 3 supersedes the register this pin used to fix.
+        // The rule it replaced (RF-2, 2026-12-19, the
+        // maintainer's option A) dressed a filled BUTTON in
+        // Mountain's button register — solid primary with
+        // onPrimary content — while SELECTION kept the dark
+        // container register; that split belonged to the
+        // similarity system. The closed Verdigris Acoustic
+        // design (2026-12-27, LENGUAJE.md §2.1) names the deep
+        // affirmative container — invariant #224434 with the
+        // Affirmative content pair — as the one primary CTA
+        // fill of the language, so the shared AuraButton wears
+        // the Affirmative tokens now and the bright primary pair
+        // leaves the kit's buttons. Selection keeps the
+        // container register (the bar's selected block and the
+        // chips' selected state, asserted below at the seats
+        // this pin can reach), and the bar's block additionally
+        // wears the Affirmative hairline §3.1 fixes for it. The
+        // bubble card's one raw full-width Button still wears
+        // the old pair: its seat is re-fixed with wave 4, which
+        // owns the bubble.
         val buttons = mainSource("ui/components/AuraButtons.kt")
-        assertTrue(
+        assertTrue(buttons.contains("AuraDesignTokens.Affirmative"))
+        assertTrue(buttons.contains("affirmative.Container"))
+        assertTrue(buttons.contains("affirmative.ContentDark"))
+        assertFalse(
             buttons.contains(
                 "containerColor = MaterialTheme.colorScheme.primary,"
             )
         )
-        assertTrue(
+        assertFalse(
             buttons.contains(
                 "contentColor = MaterialTheme.colorScheme.onPrimary,"
             )
@@ -718,6 +726,11 @@ class VisualFoundationContractTest {
                 "contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer"
             )
         )
+        // And the selected block wears the §3.1 hairline: the
+        // Affirmative border of §2.2, gradient on the dark
+        // scheme and the primary-ink gradient on the light one.
+        assertTrue(indicator.contains("AuraDesignTokens.Affirmative.Border"))
+        assertTrue(indicator.contains("AuraDesignTokens.Affirmative.BorderLight"))
         val chip = mainSource("ui/components/AuraChip.kt")
         assertTrue(
             chip.contains(
@@ -735,9 +748,9 @@ class VisualFoundationContractTest {
         // filled Button( call sites in the whole Compose UI, so
         // no filled button anywhere can fall back to an
         // unregistered fill — every other button seat is an
-        // AuraButton, an AuraTextButton, an OutlinedButton or an
-        // IconButton, none of which paints a filled register of
-        // its own.
+        // AuraButton, an AuraSecondaryButton, an AuraTextButton,
+        // an OutlinedButton or an IconButton, none of which
+        // paints a filled register of its own.
         val uiDir = generateSequence(
             File(System.getProperty("user.dir")).absoluteFile
         ) { it.parentFile }
@@ -758,6 +771,31 @@ class VisualFoundationContractTest {
             listOf("AuraButtons.kt", "BubbleCard.kt").sorted(),
             offenders.sorted(),
         )
+    }
+
+    @Test
+    fun waveThreeKitSeatsExistAndTheBarCastsTheFloatingShadow() {
+        // Wave 3's closing conditions (§5 row 3, §2.8, §3.1):
+        // the switch, the field and the dialog exist as kit
+        // components seated on the design's own tokens — the
+        // switch's deep affirmative track and acoustic well,
+        // the field's well and small squircle, the dialog's
+        // floating monolith over the §2.2 scrim — and the bar
+        // casts the floating tier's own 12 dp shadow: no
+        // explicit elevation survives on its surface call (the
+        // 8 dp of the similarity register is gone).
+        val switch = mainSource("ui/components/AuraSwitch.kt")
+        assertTrue(switch.contains("AuraDesignTokens.Affirmative.Container"))
+        assertTrue(switch.contains("AuraDesignTokens.Acoustic.Well"))
+        val field = mainSource("ui/components/AuraTextField.kt")
+        assertTrue(field.contains("AuraDesignTokens.Acoustic.Well"))
+        assertTrue(field.contains("AuraSquircleSmall"))
+        val dialog = mainSource("ui/components/AuraDialog.kt")
+        assertTrue(dialog.contains("AuraSurfaceTier.MonolithFloating"))
+        assertTrue(dialog.contains("AuraDesignTokens.Elevation.ScrimDark"))
+        val bar = mainSource("ui/components/AuraBottomBar.kt")
+        assertFalse(bar.contains("shadowElevation = 8.dp"))
+        assertTrue(bar.contains("tier = AuraSurfaceTier.MonolithFloating"))
     }
 
     @Test
