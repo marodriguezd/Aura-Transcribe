@@ -10,19 +10,23 @@ import androidx.compose.ui.unit.dp
  * (concentric acoustic chamber) that the Neon proposal specified
  * and the maintainer chose over the opaque-monolith route.
  *
- * The bubble no longer wears the tinted glass of [AuraGlass]:
- * the glass recipe couples the pill to whatever sits behind the
- * overlay window — on a light app the translucent tint washed
- * the resting square out and the matte veil composed into the
- * whitish inner patch the maintainer measured on device
- * (2026-12-27). Ruta B replaces the accident with a deliberate
- * interior: an opaque matte bezel frames a sunken concentric
- * well, and the well is reserved to the surfaces where Aura
- * *listens* — the resting square and the active capsule's centre.
- * The action tiles stay single-plane solids in the same tonal
- * family. Every value here is a literal, invariant across the
- * light and dark schemes: an overlay does not know the luminance
- * of the app beneath it, so the family is anchored to the dark
+ * The family is the whole material of the overlay window, and
+ * since wave 4 of the Verdigrís Acústico language it is the
+ * window's only material: the pill's chamber (an opaque matte
+ * bezel framing the sunken well reserved to the surfaces where
+ * Aura *listens* — the resting square and the active capsule's
+ * centre — with the action tiles as single-plane solids of the
+ * same family), the expanded card (this bezel as its body, the
+ * well as its header band, the deep affirmative as its one
+ * action) and the drag-to-dismiss target (the contained coral
+ * register below). The window itself is opaque and carries no
+ * blur: the surface alpha the retired blur verdict used to push
+ * into the card's state has no consumer left, and neither has
+ * the scrim paint the target wore before this wave.
+ *
+ * Every value here is a literal, invariant across the light and
+ * dark schemes: an overlay does not know the luminance of the
+ * app beneath it, so the family is anchored to the dark
  * Verdigrís register on both themes, exactly as the proposal's
  * §1 argues.
  *
@@ -89,6 +93,16 @@ object AuraBubbleTokens {
     val SurfaceConfirm: Color = Color(0xFF224434)
     val SurfaceConfirmBusy: Color = Color(0xFF1E2D27)
 
+    /** The dismiss target's fill: the contained coral register —
+     * the dark scheme's errorContainer, invariant like the rest
+     * of the family (§3.21 names this pair the scrim's opaque
+     * successor for the discard seat). */
+    val DismissSurface: Color = Color(0xFF2E1E22)
+
+    /** The dismiss glyph, and the card record row's glyph while
+     * recording: the dark scheme's onErrorContainer. */
+    val DismissGlyph: Color = Color(0xFFF4948C)
+
     // ── Borders (1 dp vertical gradients, top → mid → bottom) ─
     /** The family's one border width: the outer hairline, the
      * carved bevel ring and every tile border are all 1 dp. */
@@ -107,6 +121,10 @@ object AuraBubbleTokens {
     val BorderConfirm: List<Color> = listOf(Color(0x5CA5D48B), Color(0x2485D7AE))
     val BorderConfirmBusy: List<Color> = listOf(Color(0x24A5D48B), Color(0x0D85D7AE))
     val BorderCopy: List<Color> = listOf(Color(0x4285D7AE), Color(0x1485D7AE))
+
+    /** The dismiss target's hairline: the error ink (#F2746B)
+     * at 38 % -> 12 %, the Ruta B table's gradient. */
+    val BorderDismiss: List<Color> = listOf(Color(0x61F2746B), Color(0x1FF2746B))
 
     // ── Chamber geometry ─────────────────────────────────────
     /** The well's uniform inset from the bezel's edge. */
