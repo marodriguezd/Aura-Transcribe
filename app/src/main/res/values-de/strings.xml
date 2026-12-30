@@ -410,7 +410,7 @@
     <string name="ime_cd_space">Leertaste</string>
     <string name="ime_cd_enter">Eingabe</string>
     <string name="ime_cd_backspace">Rücktaste</string>
-    <string name="rec_mic_permission_required">Mikrofonberechtigung erforderlich.\nErteile sie in der Haupt-App.</string>
+    <string name="rec_mic_permission_required">Mikrofonberechtigung erforderlich.\nErteile sie in den Systemeinstellungen für diese App.</string>
     <string name="rec_listening_tap_stop">Ich höre zu… (tippen zum Beenden)</string>
     <string name="rec_processing">Verarbeite…</string>
     <string name="rec_refining">Verfeinere…</string>
