@@ -1111,10 +1111,37 @@ private fun CatalogueCard(
                         else -> null
                     }
                     if (pillRes != null) {
+                        // §3.6 enumerates the pill's three fills —
+                        // installed, partial, available — which the
+                        // chip's binary selected/unselected pair
+                        // cannot express (partial lost its amber
+                        // family and available its highest step), so
+                        // the card hands the static chip this seat's
+                        // own fill pair per state.
+                        val pillContainer = when (presentation.state) {
+                            ModelCardState.INSTALLED ->
+                                MaterialTheme.colorScheme.primaryContainer
+                            ModelCardState.PARTIAL ->
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            ModelCardState.AVAILABLE ->
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            else -> Color.Unspecified
+                        }
+                        val pillContent = when (presentation.state) {
+                            ModelCardState.INSTALLED ->
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            ModelCardState.PARTIAL ->
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            ModelCardState.AVAILABLE ->
+                                MaterialTheme.colorScheme.onSurface
+                            else -> Color.Unspecified
+                        }
                         AuraChip(
                             label = stringResource(pillRes),
                             selected = presentation.state == ModelCardState.INSTALLED,
                             onClick = null,
+                            containerColor = pillContainer,
+                            contentColor = pillContent,
                         )
                     }
                 }

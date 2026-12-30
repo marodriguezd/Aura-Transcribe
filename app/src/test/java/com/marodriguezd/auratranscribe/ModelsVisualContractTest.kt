@@ -175,6 +175,20 @@ class ModelsVisualContractTest {
         assertTrue(card.contains("R.string.modelpack_status_installed"))
         assertTrue(card.contains("R.string.model_card_partial"))
         assertTrue(card.contains("R.string.model_card_available"))
+        // §3.6's pill fills are a ternary enumeration (wave 6,
+        // critic pass): partial keeps its amber container and
+        // available its highest step, handed to the static chip
+        // through its opt-in fill pair — whose defaults in the
+        // kit keep every other seat on the binary pair.
+        assertTrue(card.contains("MaterialTheme.colorScheme.tertiaryContainer"))
+        assertTrue(card.contains("MaterialTheme.colorScheme.onTertiaryContainer"))
+        assertTrue(card.contains("MaterialTheme.colorScheme.surfaceContainerHighest"))
+        val chip = RepoSource.read(
+            "app/src/main/java/com/marodriguezd/auratranscribe/" +
+                "ui/components/AuraChip.kt"
+        )
+        assertTrue(chip.contains("containerColor: Color = Color.Unspecified"))
+        assertTrue(chip.contains("contentColor: Color = Color.Unspecified"))
     }
 
     @Test
