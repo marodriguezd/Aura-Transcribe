@@ -397,4 +397,54 @@ class ClassicBridgeTokenContractTest {
         )
         assertTrue(disclosure.contains("style=\"@style/Widget.Aura.Button\""))
     }
+
+    @Test
+    fun toolbarCloseSeatsWearTheSolidTintedGlyph() {
+        // Neon re-audit nº 2, R-03/R-08/R-09: every classic
+        // toolbar's close seat wears the one solid glyph
+        // (@drawable/ic_close — white-filled by itself) tinted
+        // with the on-surface role; the hollow framework glyph
+        // (ic_menu_close_clear_cancel) painted it 1,10:1 on the
+        // light canvas, and the untinted disclosure seat did
+        // the same with the solid one. The tint rides the
+        // shared AuraToolbar style so no seat can drift back,
+        // and the disclosure repeats it on its own toolbar.
+        val styles = RepoSource.read("app/src/main/res/values/styles.xml")
+        assertTrue(
+            styles.contains(
+                "<item name=\"navigationIconTint\">?attr/colorOnSurface</item>"
+            )
+        )
+        for (layout in listOf(
+            "activity_snippets.xml",
+            "activity_post_process_settings.xml",
+            "activity_accessibility_disclosure.xml",
+        )) {
+            val source = RepoSource.read("app/src/main/res/layout/$layout")
+            assertTrue(
+                "$layout must wear the solid close glyph",
+                source.contains("app:navigationIcon=\"@drawable/ic_close\""),
+            )
+            assertFalse(
+                "$layout still wears the hollow framework glyph",
+                source.contains("ic_menu_close_clear_cancel"),
+            )
+        }
+        // R-09: the disclosure's long consent question no
+        // longer rides the toolbar's single line (it truncated
+        // there); it heads the scroll body in the headline
+        // register, and the bar keeps only the close seat.
+        val disclosure = RepoSource.read(
+            "app/src/main/res/layout/activity_accessibility_disclosure.xml"
+        )
+        assertFalse(disclosure.contains("app:title="))
+        assertTrue(
+            disclosure.contains("android:text=\"@string/a11y_disclosure_title\"")
+        )
+        assertTrue(
+            disclosure.contains(
+                "android:textAppearance=\"@style/TextAppearance.Aura.Headline\""
+            )
+        )
+    }
 }
